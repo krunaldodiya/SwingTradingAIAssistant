@@ -1,12 +1,14 @@
 # PRD: Research Level & Exit Evidence v1
 
-Status: **Proposed — not approved for implementation**
+Status: **Proposed — narrowed implementation started under Plan 87; portfolio/GTT portion withdrawn**
 Date: 2026-11-29
 Owner: repository owner
 Tracking issue: [#447](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/447)
 Scope: Indian NSE listed-equity swing-trading **research and analysis only**. No automation, broker execution, position sizing, advice, or target-price recommendation.
 
 This document contains the 2026-11-29 reference-repository R&D and a complete PRD for the first proposed slice. No implementation is authorised until the owner approves this PRD and a governing Plan is frozen.
+
+> **Owner scope correction — 2026-11-29.** The portfolio/GTT comparison is removed from product scope. GTT is one person's optional external preference, not product truth, and must never be a dependency of the general research tool. A user with no GTT rules must receive the same level evidence. The implemented slice is therefore `research-levels@v1` plus `swing-analysis --levels`; the GTT sections below are retained as historical proposal and are **not** accepted requirements. See `docs/plans/87-research-level-evidence.md`.
 
 ---
 
@@ -30,7 +32,7 @@ The candidate brief and the portfolio commands do not expose these levels as fir
 - the portfolio can list GTT rules but cannot compare a GTT trigger with admitted support/resistance;
 - users may infer or invent targets, or receive `UNKNOWN` even when admitted levels exist.
 
-The proposed first slice, **Research Level & Exit Evidence v1**, exposes the existing level facts as a versioned, descriptive contract and adds a read-only GTT level check. It adds no indicator and no target recommendation. A second, evaluation-only phase measures whether the levels are useful over completed windows; no level is promoted into the qualification policy without evidence and owner approval.
+The proposed first slice, **Research Level & Exit Evidence v1**, exposes the existing level facts as a versioned, descriptive contract and adds a read-only GTT level check (GTT portion withdrawn by the 2026-11-29 owner correction). It adds no indicator and no target recommendation. A second, evaluation-only phase measures whether the levels are useful over completed windows; no level is promoted into the qualification policy without evidence and owner approval.
 
 The R&D pass reviewed 547 unique GitHub repositories, shortlisted 23 Indian-market research/analysis repositories, cloned 16 for read-only code inspection and inspected four large repositories through GitHub. The strongest cross-repository patterns were:
 
@@ -41,7 +43,7 @@ The R&D pass reviewed 547 unique GitHub repositories, shortlisted 23 Indian-mark
 5. breadth, sector RS/RRG and multi-horizon relative strength as **context**, not signals (xang1234, Myra, RRG-Sector-Rotation-India);
 6. fail-closed source status, coverage reporting and snapshot diffs (amitashwinibhagat, xang1234).
 
-The selected first slice is deliberately smaller than the full opportunity map. It directly addresses the owner’s repeated questions about target/exit levels and GTT achievability while preserving the project’s research-only, no-advice boundary.
+The selected first slice is deliberately smaller than the full opportunity map. It directly addresses the owner’s repeated questions about target/exit levels and structural context while preserving the project’s research-only, no-advice boundary. GTT achievability is personal context, not a product requirement.
 
 ---
 
