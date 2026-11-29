@@ -72,6 +72,8 @@ def _member(**overrides: object) -> dict[str, object]:
                 "touches": 2,
                 "last_session": "2026-03-15",
             },
+            "resistance_distance_atr": "1.20",
+            "support_distance_atr": "0.50",
         },
         "analysis_identity_sha256": "b" * 64,
     }
@@ -153,6 +155,9 @@ def test_one_sided_levels_are_partial() -> None:
 def test_missing_atr_is_partial_and_distances_are_null() -> None:
     member = _member()
     member["atr20"] = None
+    levels = cast(dict[str, object], member["levels"])
+    levels["resistance_distance_atr"] = None
+    levels["support_distance_atr"] = None
     report = module.build_research_levels_report(_analysis(member), _scan())
     result = cast(dict[str, object], report["members"][0])  # type: ignore[index]
     assert result["status"] == "PARTIAL"
@@ -182,7 +187,8 @@ def test_missing_current_price_is_unavailable() -> None:
     result = cast(dict[str, object], report["members"][0])  # type: ignore[index]
     assert result["status"] == "UNAVAILABLE"
     assert "CURRENT_PRICE_UNAVAILABLE" in cast(list[str], result["limitations"])
-    assert result["nearest_resistance"]["distance_inr"] is None  # type: ignore[index]
+    assert result["nearest_resistance"] is None
+    assert result["nearest_support"] is None
 
 
 def test_scan_analysis_identity_mismatch_fails_closed() -> None:
@@ -215,6 +221,15 @@ def test_publication_gate_accepts_not_a_target_disclaimer() -> None:
     assert report["publication_gate"] == "PASS"
     member = cast(dict[str, object], report["members"][0])  # type: ignore[index]
     assert member["not_a_target"] is True
+
+
+def test_nearest_distance_atr_reuses_analysis_value() -> None:
+    member = _member()
+    levels = cast(dict[str, object], member["levels"])
+    levels["resistance_distance_atr"] = "9.99"
+    report = module.build_research_levels_report(_analysis(member), _scan())
+    result = cast(dict[str, object], report["members"][0])  # type: ignore[index]
+    assert result["nearest_resistance"]["distance_atr"] == "9.99"  # type: ignore[index]
 
 
 def test_report_is_deterministic() -> None:

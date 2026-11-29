@@ -118,28 +118,12 @@ def _candidate_price(
     return price if price is not None and price > 0 else None
 
 
-def _level(
-    cluster: Mapping[str, object],
-    *,
-    side: str,
-    current: Decimal | None,
-    atr: Decimal | None,
-) -> Json | None:
+def _level_ref(cluster: Mapping[str, object]) -> Json | None:
     price = _decimal(cluster.get("price"))
     if price is None or price <= 0:
         return None
-    distance: Decimal | None = None
-    if current is not None:
-        distance = price - current if side == "RESISTANCE" else current - price
-        if distance <= 0:
-            return None
-    distance_atr: Decimal | None = None
-    if distance is not None and atr is not None and atr > 0:
-        distance_atr = (distance / atr).quantize(Decimal("0.01"))
     return {
         "price_inr": _decimal_text(price),
-        "distance_inr": _decimal_text(distance),
-        "distance_atr": _decimal_text(distance_atr),
         "kind": _text(cluster.get("kind")),
         "touches": cluster.get("touches")
         if type(cluster.get("touches")) is int
@@ -148,16 +132,34 @@ def _level(
     }
 
 
-def _levels_side(
-    source: object,
+def _nearest_level(
+    cluster: Mapping[str, object],
     *,
     side: str,
     current: Decimal | None,
-    atr: Decimal | None,
-) -> list[Json]:
+    distance_atr: str | None,
+) -> Json | None:
+    """Add display distances to one already-computed nearest cluster."""
+    if current is None:
+        return None
+    level = _level_ref(cluster)
+    if level is None:
+        return None
+    price = _decimal(cluster.get("price"))
+    if price is None:
+        return None
+    distance = price - current if side == "RESISTANCE" else current - price
+    if distance <= 0:
+        return None
+    level["distance_inr"] = _decimal_text(distance)
+    level["distance_atr"] = _text(distance_atr)
+    return level
+
+
+def _levels_side(source: object) -> list[Json]:
     result: list[Json] = []
     for item in _sequence(source):
-        mapped = _level(_mapping(item), side=side, current=current, atr=atr)
+        mapped = _level_ref(_mapping(item))
         if mapped is not None:
             result.append(mapped)
         if len(result) >= MAX_LEVELS:
@@ -198,44 +200,36 @@ def _member_document(  # noqa: C901 - explicit projection of bounded facts
     atr = _decimal(member.get("atr20"))
     if atr is not None and atr <= 0:
         atr = None
-    resistance = _levels_side(
-        levels.get("resistance"), side="RESISTANCE", current=current, atr=atr
-    )
-    support = _levels_side(
-        levels.get("support"), side="SUPPORT", current=current, atr=atr
-    )
-    nearest_resistance = _level(
+    resistance = _levels_side(levels.get("resistance"))
+    support = _levels_side(levels.get("support"))
+    nearest_resistance = _nearest_level(
         _mapping(levels.get("nearest_resistance")),
         side="RESISTANCE",
         current=current,
-        atr=atr,
+        distance_atr=_text(levels.get("resistance_distance_atr")),
     )
-    nearest_support = _level(
+    nearest_support = _nearest_level(
         _mapping(levels.get("nearest_support")),
         side="SUPPORT",
         current=current,
-        atr=atr,
+        distance_atr=_text(levels.get("support_distance_atr")),
     )
-    if nearest_resistance is None and resistance:
-        nearest_resistance = resistance[0]
-    if nearest_support is None and support:
-        nearest_support = support[0]
 
     limitations: list[str] = []
     if current is None:
         limitations.append("CURRENT_PRICE_UNAVAILABLE")
     if atr is None:
         limitations.append("ATR_UNAVAILABLE")
-    if current is not None and not resistance:
+    if current is not None and nearest_resistance is None:
         limitations.append("NO_RESISTANCE_ABOVE_CLOSE")
-    if current is not None and not support:
+    if current is not None and nearest_support is None:
         limitations.append("NO_SUPPORT_BELOW_CLOSE")
-    if not resistance and not support:
+    if nearest_resistance is None and nearest_support is None:
         limitations.append("NO_ADMITTED_LEVELS")
 
-    if current is None or (not resistance and not support):
+    if current is None or (nearest_resistance is None and nearest_support is None):
         status = "UNAVAILABLE"
-    elif atr is None or not resistance or not support:
+    elif atr is None or nearest_resistance is None or nearest_support is None:
         status = "PARTIAL"
     else:
         status = "AVAILABLE"

@@ -94,13 +94,12 @@ One member document per symbol:
 Rules:
 
 - Decimal strings only; no floating-point arithmetic in the contract.
-- `distance_inr = level.price - current_price` for resistance and `current_price - level.price` for support.
-- `distance_atr = distance_inr / atr20`, quantized to two decimals.
-- `resistance_levels` and `support_levels` contain at most five clusters, nearest first; ties are broken deterministically by exact price, then last session.
-- `status`:
-  - `AVAILABLE`: at least one nearest level on each side and ATR present;
-  - `PARTIAL`: one side, ATR missing, or one distance unavailable;
-  - `UNAVAILABLE`: no usable levels or no exact current price.
+- `nearest_resistance`/`nearest_support` add a display `distance_inr` (`level.price - current_price` for resistance, `current_price - level.price` for support). Their `distance_atr` is the existing `levels.resistance_distance_atr`/`levels.support_distance_atr`, not a second calculation.
+- `resistance_levels` and `support_levels` expose only the admitted cluster facts (`price_inr`, `kind`, `touches`, `last_session`), at most five, nearest first. They do not derive new ATR distances.
+- `status` is based on the nearest sides:
+  - `AVAILABLE`: both nearest sides and ATR present;
+  - `PARTIAL`: one nearest side, ATR missing, or one distance unavailable;
+  - `UNAVAILABLE`: no usable nearest level or no exact current price.
 - `limitations` may include `NO_RESISTANCE_ABOVE_CLOSE`, `NO_SUPPORT_BELOW_CLOSE`, `ATR_UNAVAILABLE`, `CURRENT_PRICE_UNAVAILABLE`.
 - `not_a_target` is always true.
 - Forbidden keys/words: `target`, `reward`, `take_profit`, `recommendation`, `buy`, `sell`, `hold` are not emitted. `assert_publishable` rejects a forbidden key or an advice phrase before the report identity is minted. `not_a_target` is the only allowed key containing `target`.
