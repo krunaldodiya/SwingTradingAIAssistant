@@ -22,7 +22,7 @@ The capability is deliberately portfolio-agnostic. It never reads broker account
   - `--output json|table`.
 - Level fields projected from `swing-analysis@v2` member `levels` and the scan candidate's exact `current_price_inr`.
 - A publication gate that rejects forbidden target/advice keys and wording in the generated report.
-- Tests for available, partial, unavailable, missing-price, identity-mismatch, unknown-symbol, tie/decimal, publication-gate and no-advice cases.
+- Tests for available, partial, unavailable, missing-price, identity-mismatch, unknown-symbol, exact-decimal, publication-gate and no-advice cases.
 - Documentation in `docs/agent-usage.md` and the existing workflow doc.
 
 ## Design
