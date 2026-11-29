@@ -493,6 +493,26 @@ volume versus prior 20-session median (strong ≥1.5x, moderate ≥1.0x), weekly
 (UPTREND strong; RANGE above the 20-week average moderate), and candle body
 (bullish ≥60% strong, 40–60% moderate).
 
+### Descriptive structural levels (Phase 1a)
+
+`swing-analysis --levels` projects the support/resistance, ATR and stop facts
+already calculated by `swing-analysis@v2` into a standalone
+`research-levels@v1` report. It does not change the analysis or scan schema.
+
+```bash
+swing-analysis --levels \
+  --scan-json ~/SwingTradingAIAssistantData/daily-scan/scan-YYYY-MM-DD.json \
+  --analysis-json ~/SwingTradingAIAssistantData/daily-scan/analysis-YYYY-MM-DD.json \
+  --output table
+```
+
+The report exposes the nearest admitted resistance/support, distances in INR
+and ATR, the broken high, structural stop, risk per share and risk/extension in
+ATR. Status is `AVAILABLE`, `PARTIAL` or `UNAVAILABLE`; every member carries
+`not_a_target: true`. These are descriptive structural levels, not target
+prices, forecasts, recommendations, orders or GTT instructions. If a level or
+the exact current price is unavailable, the report says so instead of guessing.
+
 The tier is `PROVISIONAL_RESEARCH`: a research watchlist, not a strict finalist,
 trade eligibility, target or recommendation. The daily report and private ledger
 show the watchlist alongside the unchanged strict policy outcome.

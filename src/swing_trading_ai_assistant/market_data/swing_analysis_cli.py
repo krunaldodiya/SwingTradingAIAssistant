@@ -9,14 +9,20 @@ import sys
 from pathlib import Path
 from typing import cast
 
+from .research_levels import (
+    build_research_levels_report,
+    render_research_levels_table,
+)
 from .research_tier import (
     build_research_tier_report,
     render_research_tier_table,
     verify_analysis_identity,
 )
+from .scan_decision_evidence import admit_retained_scan_document_v1
 from .swing_analysis import SCHEMA, analyze_lifecycle, analyze_scan
 
 _MAX_ANALYSIS_BYTES = 8 * 1024 * 1024
+_MAX_SCAN_BYTES = 16 * 1024 * 1024
 
 
 def _read_analysis(path: Path) -> tuple[dict[str, object], str]:
@@ -47,6 +53,42 @@ def _run_research_tier(args: argparse.Namespace) -> int:
     )
     if args.output == "table":
         sys.stdout.write(render_research_tier_table(report) + "\n")
+    else:
+        sys.stdout.write(
+            json.dumps(report, ensure_ascii=True, sort_keys=True, allow_nan=False)
+            + "\n"
+        )
+    return 0
+
+
+def _read_scan(path: Path) -> tuple[dict[str, object], str]:
+    if not path.is_absolute():
+        raise ValueError("absolute scan path required")
+    raw = path.read_bytes()
+    if len(raw) > _MAX_SCAN_BYTES:
+        raise ValueError("scan document is too large")
+    scan = admit_retained_scan_document_v1(raw)
+    return scan, hashlib.sha256(raw).hexdigest()
+
+
+def _run_levels(args: argparse.Namespace) -> int:
+    if args.lifecycle or args.research_tier:
+        raise ValueError("levels cannot run with lifecycle or research tier")
+    if args.storage_root is not None:
+        raise ValueError("levels reads only --scan-json and --analysis-json")
+    if args.scan_json is None or args.analysis_json is None:
+        raise ValueError("--scan-json and --analysis-json are required")
+    analysis, analysis_sha256 = _read_analysis(args.analysis_json)
+    scan, scan_sha256 = _read_scan(args.scan_json)
+    report = build_research_levels_report(
+        analysis,
+        scan,
+        analysis_document_sha256=analysis_sha256,
+        scan_document_sha256=scan_sha256,
+        symbol=args.symbol,
+    )
+    if args.output == "table":
+        sys.stdout.write(render_research_levels_table(report) + "\n")
     else:
         sys.stdout.write(
             json.dumps(report, ensure_ascii=True, sort_keys=True, allow_nan=False)
@@ -87,9 +129,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--analysis-json", type=Path)
     parser.add_argument("--lifecycle", action="store_true")
     parser.add_argument("--research-tier", action="store_true")
+    parser.add_argument("--levels", action="store_true")
+    parser.add_argument("--symbol")
     parser.add_argument("--output", choices=("json", "table"), required=True)
     args = parser.parse_args(argv)
     try:
+        if args.levels:
+            return _run_levels(args)
         if args.research_tier:
             return _run_research_tier(args)
         return _run_analysis(args)
