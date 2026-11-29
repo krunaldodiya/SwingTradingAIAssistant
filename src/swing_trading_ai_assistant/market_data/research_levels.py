@@ -17,10 +17,40 @@ from .research_tier import verify_analysis_identity
 
 SCHEMA = "research-levels@v1"
 REPORT_SCHEMA = "research-levels-report@v1"
+ANALYSIS_SCHEMA = "swing-analysis@v2"
 MAX_LEVELS = 5
 _MAX_DECIMAL = Decimal("1e18")
 _MIN_DECIMAL = Decimal("1e-18")
 _STATUSES = {"AVAILABLE", "PARTIAL", "UNAVAILABLE"}
+_ALLOWED_KEYS = frozenset({"not_a_target"})
+_FORBIDDEN_KEYS = frozenset(
+    {
+        "target",
+        "target_price",
+        "target_price_inr",
+        "reward",
+        "reward_multiple",
+        "take_profit",
+        "take_profit_price",
+        "recommendation",
+        "buy",
+        "sell",
+        "hold",
+        "position_size",
+        "order",
+    }
+)
+_FORBIDDEN_PHRASES = (
+    "target price",
+    "price target",
+    "profit target",
+    "take profit",
+    "reward multiple",
+    "position size",
+    "recommend buying",
+    "recommend selling",
+    "we recommend",
+)
 
 Json = dict[str, object]
 
@@ -135,6 +165,26 @@ def _levels_side(
     return result
 
 
+def assert_publishable(value: object, *, path: str = "") -> None:
+    """Reject target/advice keys or wording from generated level evidence."""
+    if isinstance(value, Mapping):
+        for key, item in cast(Mapping[object, object], value).items():
+            name = str(key)
+            if name not in _ALLOWED_KEYS and name.casefold() in _FORBIDDEN_KEYS:
+                raise ValueError(f"forbidden level field at {path or '/'}{name}")
+            assert_publishable(item, path=f"{path}/{name}")
+        return
+    if isinstance(value, list):
+        for index, item in enumerate(cast(list[object], value)):
+            assert_publishable(item, path=f"{path}/{index}")
+        return
+    if isinstance(value, str):
+        lowered = value.casefold()
+        for phrase in _FORBIDDEN_PHRASES:
+            if phrase in lowered:
+                raise ValueError(f"forbidden advice wording at {path or '/'}")
+
+
 def _member_document(  # noqa: C901 - explicit projection of bounded facts
     member: Mapping[str, object],
     candidates: Mapping[str, Mapping[str, object]],
@@ -235,6 +285,10 @@ def build_research_levels_report(
     symbol: str | None = None,
 ) -> Json:
     """Project descriptive level evidence from one analysis/scan pair."""
+    if analysis.get("schema") != ANALYSIS_SCHEMA:
+        raise ValueError("unsupported analysis schema")
+    if not verify_analysis_identity(analysis):
+        raise ValueError("analysis identity is not verified")
     analysis_identity = _text(analysis.get("scan_result_identity_sha256"))
     scan_identity = _text(scan.get("result_identity_sha256"))
     if (
@@ -279,7 +333,9 @@ def build_research_levels_report(
             for status in ("AVAILABLE", "PARTIAL", "UNAVAILABLE")
         },
         "members": members,
+        "publication_gate": "PASS",
     }
+    assert_publishable(report)
     report["report_identity_sha256"] = _digest(report)
     return report
 
@@ -316,9 +372,11 @@ def render_research_levels_table(report: Mapping[str, object]) -> str:
 
 
 __all__ = [
+    "ANALYSIS_SCHEMA",
     "MAX_LEVELS",
     "REPORT_SCHEMA",
     "SCHEMA",
+    "assert_publishable",
     "build_research_levels_report",
     "render_research_levels_table",
 ]

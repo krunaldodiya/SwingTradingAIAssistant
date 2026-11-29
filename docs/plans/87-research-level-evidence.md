@@ -10,6 +10,8 @@ Expose the level facts already computed by `swing-analysis@v2` as a new standalo
 
 Phase 1a does **not** change the existing `swing-analysis@v2`, `swing-trade-brief@v1`, or `swing-trade-scan@v3` schemas. A later Phase 1b may add additive host versions for brief integration.
 
+The capability is deliberately portfolio-agnostic. It never reads broker accounts, holdings, orders, positions or GTT rules. A GTT is one optional personal consumer of a level fact, not a product dependency or a source of truth; another user with no GTT rules must get the same general evidence.
+
 ## Scope
 
 - New `research_levels.py` projector and canonical report identity.
@@ -19,7 +21,8 @@ Phase 1a does **not** change the existing `swing-analysis@v2`, `swing-trade-brie
   - optional `--symbol SYMBOL`;
   - `--output json|table`.
 - Level fields projected from `swing-analysis@v2` member `levels` and the scan candidate's exact `current_price_inr`.
-- Tests for available, partial, unavailable, missing-price, identity-mismatch, unknown-symbol, tie/decimal and no-advice cases.
+- A publication gate that rejects forbidden target/advice keys and wording in the generated report.
+- Tests for available, partial, unavailable, missing-price, identity-mismatch, unknown-symbol, tie/decimal, publication-gate and no-advice cases.
 - Documentation in `docs/agent-usage.md` and the existing workflow doc.
 
 ## Design
@@ -100,7 +103,7 @@ Rules:
   - `UNAVAILABLE`: no usable levels or no exact current price.
 - `limitations` may include `NO_RESISTANCE_ABOVE_CLOSE`, `NO_SUPPORT_BELOW_CLOSE`, `ATR_UNAVAILABLE`, `CURRENT_PRICE_UNAVAILABLE`.
 - `not_a_target` is always true.
-- Forbidden keys/words: `target`, `reward`, `take_profit`, `recommendation`, `buy`, `sell`, `hold` are not emitted.
+- Forbidden keys/words: `target`, `reward`, `take_profit`, `recommendation`, `buy`, `sell`, `hold` are not emitted. `assert_publishable` rejects a forbidden key or an advice phrase before the report identity is minted. `not_a_target` is the only allowed key containing `target`.
 
 ### Report
 
@@ -138,13 +141,13 @@ swing-analysis --levels \
 |---|---|---|
 | 1a | Standalone `research-levels@v1` report and `swing-analysis --levels` | **This Plan** |
 | 1b | Additive brief v2 / scan v4 integration | Separate bounded change after 1a review |
-| 2 | Read-only `portfolio gtt-levels` comparison | Separate bounded change after 1a |
+| 2 | ~~Read-only `portfolio gtt-levels` comparison~~ | **Removed from product scope on 2026-11-29.** GTT is a personal external consumer, not product truth. The tool stays portfolio-agnostic. |
 | 3 | Descriptive completed-window evaluation (10 sessions, next-open, costs) | Separate evaluation Plan |
 
 ## Non-goals
 
 - No target price, reward multiple, profit-taking exit, recommendation, position size, or order.
-- No GTT mutation or broker execution.
+- No portfolio, GTT or broker integration; no GTT mutation or broker execution. GTT comparison is not a product requirement.
 - No new indicator (Fibonacci, pivots, order blocks, VCP, chart patterns).
 - No change to candidate detection, safety, qualification, research tier, or Nifty 100 priority.
 - No provider capture for level evidence; the mode is retained-only.
@@ -156,7 +159,7 @@ swing-analysis --levels \
 2. One-side/ATR-missing cases return `PARTIAL` with explicit limitations.
 3. No-level/missing-current-price cases return `UNAVAILABLE`, not guessed values.
 4. A scan/analysis identity mismatch, unknown symbol, relative path, or malformed document fails closed.
-5. No target/reward/advice key or wording is present in generated JSON or table output.
+5. `assert_publishable` rejects target/advice keys and wording; generated JSON and table output contain no target/reward/advice claim.
 6. Existing `swing-analysis`, `swing-analysis --research-tier`, `--lifecycle`, scan and brief tests remain green.
 7. Focused tests pass; Ruff format/check, Pyright, Vulture, build and the full suite pass on the final candidate.
 8. Documentation routes the question to the new report and states the no-target/no-advice boundary.
@@ -168,5 +171,5 @@ swing-analysis --levels \
 | Level read as target | `not_a_target`, naming, no target keys, docs, tests |
 | Floating-point drift | Decimal strings and exact arithmetic |
 | Stale/mismatched scan/analysis | Identity binding and fail-closed behavior |
-| Scope creep into brief/GTT | Phase 1a is standalone-only; later phases separate |
+| Scope creep into portfolio/GTT | The capability is standalone and portfolio-agnostic; GTT is an external personal consumer |
 | Data privacy | Retained evidence only; no provider/broker access |

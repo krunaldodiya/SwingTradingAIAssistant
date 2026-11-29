@@ -195,10 +195,104 @@ def test_unknown_symbol_fails_closed() -> None:
         module.build_research_levels_report(_analysis(), _scan(), symbol="OTHER")
 
 
+def test_publication_gate_rejects_target_field() -> None:
+    report = module.build_research_levels_report(_analysis(), _scan())
+    report["target_price_inr"] = "120.00"
+    with pytest.raises(ValueError, match="forbidden level field"):
+        module.assert_publishable(report)
+
+
+def test_publication_gate_rejects_advice_wording() -> None:
+    report = module.build_research_levels_report(_analysis(), _scan())
+    report["note"] = "Buy at 100 with a target price of 120"
+    with pytest.raises(ValueError, match="forbidden advice wording"):
+        module.assert_publishable(report)
+
+
+def test_publication_gate_accepts_not_a_target_disclaimer() -> None:
+    report = module.build_research_levels_report(_analysis(), _scan())
+    module.assert_publishable(report)
+    assert report["publication_gate"] == "PASS"
+    member = cast(dict[str, object], report["members"][0])  # type: ignore[index]
+    assert member["not_a_target"] is True
+
+
 def test_report_is_deterministic() -> None:
     first = module.build_research_levels_report(_analysis(), _scan())
     second = module.build_research_levels_report(_analysis(), _scan())
     assert first == second
+
+
+def test_tampered_analysis_identity_fails_closed() -> None:
+    analysis = _analysis()
+    analysis["members"] = []
+    with pytest.raises(ValueError, match="identity is not verified"):
+        module.build_research_levels_report(analysis, _scan())
+
+
+def test_unsupported_analysis_schema_fails_closed() -> None:
+    analysis = _analysis()
+    analysis["schema"] = "swing-analysis@v1"
+    with pytest.raises(ValueError, match="unsupported analysis schema"):
+        module.build_research_levels_report(analysis, _scan())
+
+
+def test_table_has_no_advice_wording() -> None:
+    report = module.build_research_levels_report(_analysis(), _scan())
+    table = module.render_research_levels_table(report).casefold()
+    for phrase in module._FORBIDDEN_PHRASES:  # pyright: ignore[reportPrivateUsage]
+        assert phrase not in table
+
+
+def test_cli_levels_rejects_lifecycle_combination(tmp_path: Path, capsys) -> None:
+    code = cli.main(
+        [
+            "--levels",
+            "--lifecycle",
+            "--scan-json",
+            str(tmp_path / "scan.json"),
+            "--analysis-json",
+            str(tmp_path / "analysis.json"),
+            "--output",
+            "json",
+        ]
+    )
+    assert code == 1
+    assert "swing analysis unavailable: ValueError" in capsys.readouterr().err
+
+
+def test_cli_levels_rejects_relative_path(capsys) -> None:
+    code = cli.main(
+        [
+            "--levels",
+            "--scan-json",
+            "scan.json",
+            "--analysis-json",
+            "analysis.json",
+            "--output",
+            "json",
+        ]
+    )
+    assert code == 1
+    assert "swing analysis unavailable: ValueError" in capsys.readouterr().err
+
+
+def test_cli_levels_rejects_storage_root(tmp_path: Path, capsys) -> None:
+    code = cli.main(
+        [
+            "--levels",
+            "--storage-root",
+            str(tmp_path),
+            "--scan-json",
+            str(tmp_path / "scan.json"),
+            "--analysis-json",
+            str(tmp_path / "analysis.json"),
+            "--output",
+            "json",
+        ]
+    )
+    assert code == 1
+    assert "swing analysis unavailable: ValueError" in capsys.readouterr().err
 
 
 def test_cli_levels_json(tmp_path: Path, monkeypatch, capsys) -> None:
