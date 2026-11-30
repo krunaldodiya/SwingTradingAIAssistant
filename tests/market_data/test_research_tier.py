@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from swing_trading_ai_assistant.market_data.research_tier import (
+    POLICY_GATE_IDS,
     TIER_INSUFFICIENT,
     TIER_NOT_QUALIFIED,
     TIER_RESEARCH_QUALIFIED,
@@ -11,6 +12,7 @@ from swing_trading_ai_assistant.market_data.research_tier import (
     analysis_identity_sha256,
     build_research_tier_report,
     evaluate_research_tier,
+    render_research_tier_table,
     summarize_research_tiers,
 )
 from swing_trading_ai_assistant.market_data.swing_analysis_cli import main
@@ -393,3 +395,61 @@ def test_cli_table_and_invalid_schema(
         == 1
     )
     assert "swing analysis unavailable" in capsys.readouterr().err
+
+
+def test_report_includes_all_strict_policy_gates() -> None:
+    member = _member(
+        "GATES",
+        event_volume=200,
+        prior_median=100,
+        weekly_trend="DOWNTREND",
+        above_twenty_week_average=False,
+        candle_direction="BULLISH",
+        candle_body="80",
+        risk_atr="2.00",
+    )
+    member["policy"]["gates"] = [
+        _gate("ATR_AVAILABLE", "PASS", "10.00"),
+        _gate("VOLUME_EXPANSION", "PASS", "2.00"),
+        _gate(
+            "CANDLE_BODY_QUALITY",
+            "PASS",
+            {"direction": "BULLISH", "body_percent": "80.00"},
+        ),
+        _gate("RETEST_CONFIRMED", "PENDING", "NO_RETEST"),
+        _gate("WEEKLY_TREND_UP", "FAIL", "DOWNTREND"),
+        _gate("DEMAND_ZONE_VALID", "PASS", {}),
+        _gate("EXTENSION_WITHIN_2_ATR", "FAIL", "2.50"),
+        _gate("RISK_POSITIVE", "PASS", "2.00"),
+    ]
+    report = build_research_tier_report({"members": [member]})
+    gates = report["members"][0]["policy_gates"]
+    assert [gate["id"] for gate in gates] == list(POLICY_GATE_IDS)
+    statuses = {gate["id"]: gate["status"] for gate in gates}
+    assert statuses["RETEST_CONFIRMED"] == "PENDING"
+    assert statuses["WEEKLY_TREND_UP"] == "FAIL"
+    assert statuses["EXTENSION_WITHIN_2_ATR"] == "FAIL"
+    table = render_research_tier_table(report)
+    assert "Strict policy gates" in table
+    assert "GATES" in table
+    assert "PASS" in table
+    assert "FAIL" in table
+    assert "PEND" in table
+
+
+def test_missing_policy_gate_is_unavailable_not_passed() -> None:
+    member = _member(
+        "PARTIAL",
+        event_volume=200,
+        prior_median=100,
+        weekly_trend="UPTREND",
+        above_twenty_week_average=True,
+        candle_direction="BULLISH",
+        candle_body="80",
+        risk_atr="2.00",
+    )
+    report = build_research_tier_report({"members": [member]})
+    gates = report["members"][0]["policy_gates"]
+    statuses = {gate["id"]: gate["status"] for gate in gates}
+    assert statuses["VOLUME_EXPANSION"] == "UNAVAILABLE"
+    assert statuses["WEEKLY_TREND_UP"] == "UNAVAILABLE"

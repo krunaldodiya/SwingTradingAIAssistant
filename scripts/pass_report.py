@@ -32,6 +32,23 @@ from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
 
 Json = dict[str, object]
 
+_POLICY_GATE_IDS = (
+    "ATR_AVAILABLE",
+    "VOLUME_EXPANSION",
+    "CANDLE_BODY_QUALITY",
+    "RETEST_CONFIRMED",
+    "WEEKLY_TREND_UP",
+    "DEMAND_ZONE_VALID",
+    "EXTENSION_WITHIN_2_ATR",
+    "RISK_POSITIVE",
+)
+_GATE_DISPLAY = {
+    "PASS": "PASS",
+    "FAIL": "FAIL",
+    "PENDING": "PEND",
+    "UNAVAILABLE": "UNAV",
+}
+
 
 def _mapping(value: object) -> Json:
     if not isinstance(value, dict):
@@ -151,6 +168,23 @@ def _research_rows(analysis: Json | None) -> list[Json]:
             ),
             None,
         )
+        levels = _mapping(member.get("levels"))
+        retest = _mapping(member.get("retest"))
+        last_close = _text(retest.get("last_close"))
+        broken_high = _text(levels.get("broken_high"))
+        stop = _text(levels.get("display_stop")) or _text(levels.get("structural_stop"))
+        vs_level_pct = None
+        try:
+            if last_close is not None and broken_high is not None:
+                lc = float(last_close)
+                bh = float(broken_high)
+                if bh:
+                    vs_level_pct = f"{((lc - bh) / bh) * 100:+.2f}%"
+        except (TypeError, ValueError):
+            vs_level_pct = None
+        nearest_resistance = _mapping(levels.get("nearest_resistance"))
+        policy = _mapping(member.get("policy"))
+        policy_gates = _rows(policy.get("gates"))
         rows.append(
             {
                 "symbol": _text(member.get("symbol")) or "?",
@@ -159,6 +193,23 @@ def _research_rows(analysis: Json | None) -> list[Json]:
                 "weekly": _soft_strength(tier, "WEEKLY_TREND_UP"),
                 "candle": _soft_strength(tier, "CANDLE_BODY_QUALITY"),
                 "risk": risk,
+                "policy_outcome": _text(policy.get("outcome")),
+                "gate_status": {
+                    _text(gate.get("id")) or "?": _text(gate.get("status"))
+                    or "UNAVAILABLE"
+                    for gate in policy_gates
+                    if _text(gate.get("id")) is not None
+                },
+                "event_session": _text(member.get("event_session")),
+                "age_sessions": retest.get("sessions_after_event"),
+                "retest_state": _text(retest.get("state")),
+                "last_close": last_close,
+                "broken_high": broken_high,
+                "vs_level_pct": vs_level_pct,
+                "stop": stop,
+                "support_distance_atr": _text(levels.get("support_distance_atr")),
+                "resistance_distance_atr": _text(levels.get("resistance_distance_atr")),
+                "nearest_resistance": _text(nearest_resistance.get("price")),
                 "flags": ", ".join(str(flag) for flag in _sequence(tier.get("flags"))),
             }
         )
@@ -187,6 +238,13 @@ def _candidate_rows(analysis: Json | None, scan: Json) -> list[Json]:
                 "stop": _text(summary.get("supporting_stop_reference_inr")),
                 "risk": _text(summary.get("risk_per_share_inr")),
                 "outcome": _text(policy.get("outcome")),
+                "policy_outcome": _text(policy.get("outcome")),
+                "gate_status": {
+                    _text(gate.get("id")) or "?": _text(gate.get("status"))
+                    or "UNAVAILABLE"
+                    for gate in gates
+                    if _text(gate.get("id")) is not None
+                },
                 "failed": [
                     _text(gate.get("id"))
                     for gate in gates
@@ -291,6 +349,14 @@ def gate_bullet(row: Json) -> str | None:
     return f"- `{row['symbol']}`: " + "; ".join(parts) + "."
 
 
+def _gate_cells(row: Json) -> str:
+    statuses = _mapping(row.get("gate_status"))
+    return " | ".join(
+        f"`{_GATE_DISPLAY.get(str(statuses.get(gate_id) or ''), '—')}`"
+        for gate_id in _POLICY_GATE_IDS
+    )
+
+
 def render(report: Json) -> str:
     breadth = _mapping(report.get("breadth"))
     freshness = _mapping(report.get("freshness"))
@@ -347,6 +413,22 @@ def render(report: Json) -> str:
             for bullet in (gate_bullet(row) for row in rows)
             if bullet is not None
         )
+        lines.extend(
+            [
+                "",
+                "### Strict policy gates (facts; not advice)",
+                "",
+                "Displayed from `swing-analysis-policy@v1`; no gate is re-evaluated here.",
+                "",
+                "| Symbol | Outcome | ATR | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |",
+                "|---|---|---|---|---|---|---|---|---|---|",
+            ]
+        )
+        lines.extend(
+            f"| {row['symbol']} | `{row.get('policy_outcome') or '—'}` | "
+            f"{_gate_cells(row)} |"
+            for row in rows
+        )
     elif _admits_market_facts(report):
         lines.append("No candidate passed the causal and safety screen this session.")
     else:
@@ -363,16 +445,36 @@ def render(report: Json) -> str:
                 "## Research watchlist",
                 "",
                 "Provisional watch tier only; not a strict finalist or a recommendation.",
+                "The strict policy gate matrix above lists PASS/FAIL/PENDING/UNAVAILABLE for every candidate, including these watchlist symbols.",
                 "",
                 "| Symbol | Tier | Volume | Weekly | Candle | Risk ATR | Flags |",
                 "|---|---|---|---|---|---:|---|",
             ]
         )
         lines.extend(
-            f"| {row['symbol']} | `{row.get('tier')}` | "
+            f"| {row.get('symbol') or '—'} | `{row.get('tier')}` | "
             f"{row.get('volume') or '—'} | {row.get('weekly') or '—'} | "
             f"{row.get('candle') or '—'} | {row.get('risk') or '—'} | "
             f"{row.get('flags') or '—'} |"
+            for row in research_rows
+        )
+        lines.extend(
+            [
+                "",
+                "### Artifact-observed progress",
+                "",
+                "Progress is copied from retained analysis; no watchlist-entry price or position is tracked, and it is not P&L or a performance claim.",
+                "",
+                "| Symbol | Last | Vs level | Stop | Stop ATR | Retest | Age | Res ATR |",
+                "|---|---:|---:|---:|---:|---|---:|---:|",
+            ]
+        )
+        lines.extend(
+            f"| {row.get('symbol') or '—'} | {row.get('last_close') or '—'} | "
+            f"{row.get('vs_level_pct') or '—'} | {row.get('stop') or '—'} | "
+            f"{row.get('support_distance_atr') or '—'} | "
+            f"{row.get('retest_state') or '—'} | {row.get('age_sessions') if row.get('age_sessions') is not None else '—'} | "
+            f"{row.get('resistance_distance_atr') or '—'} |"
             for row in research_rows
         )
 

@@ -58,6 +58,33 @@ point-in-time broker snapshots, not stored position history, and are not
 long-term portfolio advice. No order, position-conversion, or GTT mutation
 surface exists.
 
+### 1.1 Required presentation format for every research/analysis response
+
+When presenting scan, candidate, research-watchlist, level, or single-stock
+research results, always include the evidence-backed facts below for every
+symbol. Do not summarize only the tier or the outcome; the owner needs to see
+*why* a stock qualified or failed.
+
+1. **Strict policy gate matrix** — all 8 `swing-analysis-policy@v1` gates with
+   `PASS` / `FAIL` / `PEND` / `UNAV`: `ATR`, `VOL`, `CANDLE`, `RETEST`,
+   `WEEKLY`, `DEMAND`, `EXT`, `RISK`. Copy the existing facts; never
+   re-evaluate or relax a gate in the explanation.
+2. **Artifact-observed progress** — latest close, breakout level
+   (`broken_high`), close-vs-level percent, stop, stop distance in ATR, retest
+   state, age in sessions, nearest resistance and resistance distance in ATR.
+   Label it as artifact-observed only, **not** P&L, not a position, and not a
+   performance claim.
+3. **Two distinct labels** — the strict `QUALIFIED` / `WATCH` /
+   `NOT_QUALIFIED` / `INSUFFICIENT` outcome and the additive
+   `RESEARCH_QUALIFIED` / `RESEARCH_WATCH` tier. Never present
+   `RESEARCH_WATCH` as a strict finalist.
+4. **Evidence binding** — completed session and evidence handle when
+   available; source identities for single-stock research.
+
+The daily pass report (`scripts/pass_report.py`) and the research-tier table
+already emit these facts. Reproduce them faithfully rather than inventing a
+summary or a new calculation.
+
 ## 2. Universal rules before running anything
 
 ### 2.1 Commands and credential injection
