@@ -12,7 +12,7 @@ import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 
 MAX_OUTPUT_BYTES: Final = 1_048_576
 DEFAULT_TIMEOUT_SECONDS: Final = 120
@@ -54,10 +54,13 @@ def _optional_symbols(arguments: Mapping[str, Any]) -> list[str]:
     value = arguments.get("symbols")
     if value is None:
         return []
-    if not isinstance(value, list) or not 1 <= len(value) <= 100:
+    if not isinstance(value, list):
+        raise ToolError("symbols must be a list of 1-100 symbols")
+    items = cast(list[object], value)
+    if not 1 <= len(items) <= 100:
         raise ToolError("symbols must be a list of 1-100 symbols")
     symbols: list[str] = []
-    for item in value:
+    for item in items:
         if not isinstance(item, str) or not item.strip():
             raise ToolError("symbols must contain only non-empty strings")
         symbols.append(item.strip())
@@ -413,9 +416,7 @@ def list_tools() -> list[Json]:
     ]
 
 
-def call_tool(
-    name: str, arguments: Mapping[str, Any] | None, *, runner: Runner | None = None
-) -> Json:
+def call_tool(name: str, arguments: object, *, runner: Runner | None = None) -> Json:
     """Validate and run one allowlisted tool, returning an MCP CallToolResult."""
     tool = _BY_NAME.get(name)
     if tool is None:
@@ -430,9 +431,10 @@ def call_tool(
             "content": [{"type": "text", "text": "arguments must be an object"}],
             "isError": True,
         }
+    args = cast(Mapping[str, Any], arguments)
     execute = runner or _run
     try:
-        command = tool.builder(arguments)
+        command = tool.builder(args)
         text = execute(command, tool.timeout_seconds)
     except ToolError as error:
         return {

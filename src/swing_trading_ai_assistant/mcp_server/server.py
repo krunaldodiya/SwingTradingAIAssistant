@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from . import __version__
 from .tools import call_tool, list_tools
@@ -46,9 +46,10 @@ def handle(request: Mapping[str, Any]) -> Json | None:
     if method == "tools/list":
         return _response(request_id, {"tools": list_tools()})
     if method == "tools/call":
-        params = request.get("params") or {}
-        if not isinstance(params, Mapping):
+        params_value = request.get("params")
+        if not isinstance(params_value, Mapping):
             return _error(request_id, -32602, "invalid params")
+        params = cast(Mapping[str, Any], params_value)
         name = params.get("name")
         arguments = params.get("arguments")
         if not isinstance(name, str):
@@ -71,7 +72,7 @@ def main() -> int:
             continue
         if not isinstance(request, Mapping):
             continue
-        response = handle(request)
+        response = handle(cast(Mapping[str, Any], request))
         if response is not None:
             sys.stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
             sys.stdout.flush()
