@@ -16,6 +16,19 @@ operator assisting it. Repository mission and hard boundaries:
 development-agent workflow; that is [AGENTS.md](../AGENTS.md) plus
 [agent-workflow.md](agent-workflow.md).
 
+**Agent entry points:** OpenCode project skills live under
+`.opencode/skills/` (`swing-research`, `swing-scan`, `swing-portfolio`). They
+route common questions to the commands below and point back to this guide for
+the full contract map. Load them by ID instead of scanning the repository.
+
+**MCP server:** a read-only stdio MCP server exposes the same contracts as
+structured tools (`research_current`, `research_run_current`, `scan`,
+`swing_analysis`, `research_tier`, `levels`, `portfolio_review`,
+`portfolio_snapshot`). Start it with `python -m
+swing_trading_ai_assistant.mcp_server` or the installed `mcp-server` console
+script; the repository `opencode.jsonc` shows the server configuration. It
+never changes a research contract and never places orders.
+
 **Contents**
 
 1. [Your role: facts from the tool, explanation from you](#1-your-role-facts-from-the-tool-explanation-from-you)
