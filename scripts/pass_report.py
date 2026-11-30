@@ -280,9 +280,7 @@ def _candidate_rows(analysis: Json | None, scan: Json) -> list[Json]:
                     _mapping(summary.get("relative_strength")).get("excess_return")
                 ),
                 "relative_strength": _text(
-                    _mapping(summary.get("relative_strength")).get(
-                        "relative_strength"
-                    )
+                    _mapping(summary.get("relative_strength")).get("relative_strength")
                 ),
                 "industry_candidate_count": _mapping(
                     summary.get("sector_participation")
@@ -296,9 +294,7 @@ def _candidate_rows(analysis: Json | None, scan: Json) -> list[Json]:
                     )
                 ),
                 "peer_candidates": _sequence(
-                    _mapping(summary.get("sector_participation")).get(
-                        "peer_candidates"
-                    )
+                    _mapping(summary.get("sector_participation")).get("peer_candidates")
                 ),
                 "outcome": _text(policy.get("outcome")),
                 "policy_outcome": _text(policy.get("outcome")),
