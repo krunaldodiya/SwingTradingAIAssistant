@@ -109,7 +109,7 @@ MARKET_DATA_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "public_query.py": "a275937d925824d3721049e5bbb10824481eaed9c18c6cb1e1af0559f9129d46",
     "range_ingestion.py": "113c08a1b1885896b58def3ddc1220320357e76c786dba67086282ecbb432cf7",
     "research_levels.py": "5ff6714e247625eb21f8955927a0db98d370db3a8dd8f27915596c4d5de2d0f8",
-    "research_tier.py": "4fe74154aa260b667f34376f1b0a5d8dc16f17b3ae92fb3ccda12cbc6c40bcb1",
+    "research_tier.py": "1f848af236b64bb1700c9b624e3651a61d3de649c15a3871f9cab713a2a357d0",
     "runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
     "scan_decision_evidence.py": "c39f25156e2ae05408494962ca8b199e9a198931629b2248ca2272dd9588df04",
     "scan_decision_measurement.py": "c797148d53a3e62d6a567c0ff918a9ee5eafcabd3b96bdfb9408f6de5375ef15",

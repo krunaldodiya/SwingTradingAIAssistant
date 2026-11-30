@@ -42,6 +42,26 @@ _STRUCTURAL_POLICY_GATES = (
     ("DEMAND_ZONE_VALID", "zone available and close >= zone low"),
 )
 
+# Canonical strict policy gate order, used only to display the already-computed
+# `swing-analysis-policy@v1` facts. It never re-evaluates or changes the policy.
+POLICY_GATE_IDS = (
+    "ATR_AVAILABLE",
+    "VOLUME_EXPANSION",
+    "CANDLE_BODY_QUALITY",
+    "RETEST_CONFIRMED",
+    "WEEKLY_TREND_UP",
+    "DEMAND_ZONE_VALID",
+    "EXTENSION_WITHIN_2_ATR",
+    "RISK_POSITIVE",
+)
+
+_GATE_STATUS_DISPLAY = {
+    "PASS": "PASS",
+    "FAIL": "FAIL",
+    "PENDING": "PEND",
+    "UNAVAILABLE": "UNAV",
+}
+
 Json = dict[str, object]
 
 
@@ -83,6 +103,23 @@ def _gate_map(member: Mapping[str, object]) -> dict[str, Json]:
         for gate in (_mapping(item) for item in _sequence(policy.get("gates")))
         if _text(gate.get("id")) is not None
     }
+
+
+def _policy_gate_rows(member: Mapping[str, object]) -> list[Json]:
+    """Project the existing strict policy gates without re-evaluating them."""
+    gates = _gate_map(member)
+    rows: list[Json] = []
+    for gate_id in POLICY_GATE_IDS:
+        gate = gates.get(gate_id)
+        rows.append(
+            {
+                "id": gate_id,
+                "status": _text(gate.get("status")) if gate else "UNAVAILABLE",
+                "observed": gate.get("observed") if gate else None,
+                "requirement": _text(gate.get("requirement")) if gate else None,
+            }
+        )
+    return rows
 
 
 def _hard_gate(
@@ -353,6 +390,8 @@ def build_research_tier_report(
             {
                 "symbol": _text(member.get("symbol")),
                 "tier": tier["tier"],
+                "policy_outcome": _text(_mapping(member.get("policy")).get("outcome")),
+                "policy_gates": _policy_gate_rows(member),
                 "hard_gates": tier["hard_gates"],
                 "soft_gates": tier["soft_gates"],
                 "weak_soft_gates": tier["weak_soft_gates"],
@@ -384,7 +423,8 @@ def render_research_tier_table(report: Mapping[str, object]) -> str:
         "Symbol        Tier                Volume      Weekly       Candle       Flags",
         "------------  ------------------  ----------  -----------  -----------  ------------------------------",
     ]
-    for member in (_mapping(item) for item in _sequence(report.get("members"))):
+    members = [_mapping(item) for item in _sequence(report.get("members"))]
+    for member in members:
         soft = {
             str(gate.get("id")): gate
             for gate in (_mapping(item) for item in _sequence(member.get("soft_gates")))
@@ -397,11 +437,36 @@ def render_research_tier_table(report: Mapping[str, object]) -> str:
             f"{str(_mapping(soft.get('CANDLE_BODY_QUALITY')).get('strength') or '-'):11}  "
             f"{flags}"
         )
+    lines.extend(
+        [
+            "",
+            "Strict policy gates (swing-analysis-policy@v1 facts; displayed, not re-evaluated):",
+            "Symbol        Outcome         ATR   VOL   CANDLE RETEST WEEKLY DEMAND EXT   RISK",
+            "------------  --------------  ----  ----  ------ ------ ------ ------ ----  ----",
+        ]
+    )
+    for member in members:
+        gates = {
+            str(gate.get("id")): str(gate.get("status") or "")
+            for gate in (
+                _mapping(item) for item in _sequence(member.get("policy_gates"))
+            )
+        }
+        cells = [
+            _GATE_STATUS_DISPLAY.get(gates.get(gate_id, ""), "-")
+            for gate_id in POLICY_GATE_IDS
+        ]
+        lines.append(
+            f"{str(member.get('symbol')):12}  "
+            f"{str(member.get('policy_outcome') or '-'):14}  "
+            + "  ".join(f"{cell:6}" for cell in cells)
+        )
     return "\n".join(lines)
 
 
 __all__ = [
     "MODE",
+    "POLICY_GATE_IDS",
     "REPORT_SCHEMA",
     "SCHEMA",
     "TIER_INSUFFICIENT",

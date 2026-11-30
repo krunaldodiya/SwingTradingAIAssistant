@@ -493,6 +493,13 @@ volume versus prior 20-session median (strong ≥1.5x, moderate ≥1.0x), weekly
 (UPTREND strong; RANGE above the 20-week average moderate), and candle body
 (bullish ≥60% strong, 40–60% moderate).
 
+The table output also prints the strict `swing-analysis-policy@v1` gate matrix
+(`ATR`, `VOL`, `CANDLE`, `RETEST`, `WEEKLY`, `DEMAND`, `EXT`, `RISK`) with
+`PASS` / `FAIL` / `PEND` / `UNAV` per symbol. The JSON report includes the same
+facts under `members[].policy_gates` and `members[].policy_outcome`. The daily
+pass report prints the matrix under `### Strict policy gates`. These are copies
+of the existing policy facts; the matrix never re-evaluates or changes a gate.
+
 ### Descriptive structural levels (Phase 1a)
 
 `swing-analysis --levels` projects the support/resistance, ATR and stop facts

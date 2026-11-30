@@ -295,3 +295,19 @@ def test_observation_layer_stop_is_flagged_in_the_report(tmp_path: Path) -> None
 
     assert "Every member stopped at the observation layer" in text
     assert "Verify provider credentials" in text
+
+
+def test_report_includes_strict_policy_gate_matrix(tmp_path: Path) -> None:
+    root = _fixture(tmp_path)
+
+    text = report.render(report.build_report(root, "2026-11-04"))
+
+    assert "### Strict policy gates (facts; not advice)" in text
+    assert (
+        "| Symbol | Outcome | ATR | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |"
+        in text
+    )
+    assert (
+        "| AAA | `NOT_QUALIFIED` | `PASS` | `FAIL` | `PASS` | `PEND` | "
+        "`PEND` | `PASS` | `PASS` | `PASS` |"
+    ) in text
