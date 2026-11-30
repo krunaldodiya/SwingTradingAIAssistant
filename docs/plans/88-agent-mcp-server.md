@@ -20,6 +20,10 @@ runs it with a timeout, bounds the output, and returns the JSON result. The
 server never changes a research contract, never derives facts from raw bars,
 and never places orders.
 
+The server is **agent-neutral**: any MCP-compatible client (Claude Desktop,
+Cursor, or another agent) can connect over stdio. OpenCode project skills are
+an optional OpenCode convenience, not a requirement for using the MCP server.
+
 ## Scope
 
 ### In scope
