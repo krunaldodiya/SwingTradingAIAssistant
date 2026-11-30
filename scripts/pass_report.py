@@ -231,12 +231,71 @@ def _candidate_rows(analysis: Json | None, scan: Json) -> list[Json]:
             {
                 "symbol": symbol,
                 "tier": _text(candidate.get("universe_tier")),
+                "industry": _text(summary.get("industry")),
+                "safety_status": _text(
+                    _mapping(candidate.get("safety_eligibility")).get("status")
+                ),
+                "setup_direction": _text(summary.get("setup_direction")),
                 "event": _text(summary.get("setup_event")),
                 "event_session": _text(summary.get("event_session")),
                 "age": summary.get("age_completed_sessions"),
                 "price": _text(summary.get("current_price_inr")),
+                "broken_high": _text(summary.get("broken_high_level_inr")),
                 "stop": _text(summary.get("supporting_stop_reference_inr")),
                 "risk": _text(summary.get("risk_per_share_inr")),
+                "breakout_percent": _text(
+                    _mapping(summary.get("breakout_distance")).get("percent")
+                ),
+                "breakout_state": _text(
+                    _mapping(summary.get("breakout_distance")).get("state")
+                ),
+                "breakout_stop_span": _text(
+                    _mapping(summary.get("breakout_distance")).get("stop_span_inr")
+                ),
+                "breakout_volume": _mapping(summary.get("volume_analysis")).get(
+                    "breakout_volume"
+                ),
+                "rvol": _text(_mapping(summary.get("volume_analysis")).get("rvol")),
+                "twenty_day_avg_volume": _mapping(summary.get("volume_analysis")).get(
+                    "twenty_day_avg_volume"
+                ),
+                "volume_expansion": _mapping(summary.get("volume_analysis")).get(
+                    "volume_expansion"
+                ),
+                "candle_body_percent": _text(
+                    _mapping(summary.get("price_action_quality")).get("body_percent")
+                ),
+                "candle_direction": _text(
+                    _mapping(summary.get("price_action_quality")).get(
+                        "candle_direction"
+                    )
+                ),
+                "candle_quality": _text(
+                    _mapping(summary.get("price_action_quality")).get("quality")
+                ),
+                "return_20d": _text(
+                    _mapping(summary.get("relative_strength")).get("return_20d")
+                ),
+                "excess_return": _text(
+                    _mapping(summary.get("relative_strength")).get("excess_return")
+                ),
+                "relative_strength": _text(
+                    _mapping(summary.get("relative_strength")).get("relative_strength")
+                ),
+                "industry_candidate_count": _mapping(
+                    summary.get("sector_participation")
+                ).get("industry_candidate_count"),
+                "industry_total_stocks": _mapping(
+                    summary.get("sector_participation")
+                ).get("industry_total_stocks"),
+                "sector_participation_rate": _text(
+                    _mapping(summary.get("sector_participation")).get(
+                        "sector_participation_rate"
+                    )
+                ),
+                "peer_candidates": _sequence(
+                    _mapping(summary.get("sector_participation")).get("peer_candidates")
+                ),
                 "outcome": _text(policy.get("outcome")),
                 "policy_outcome": _text(policy.get("outcome")),
                 "gate_status": {
@@ -357,6 +416,23 @@ def _gate_cells(row: Json) -> str:
     )
 
 
+def _candidate_detail_lines(row: Json) -> list[str]:
+    """Render the full candidate detail block from the retained summary."""
+    details = [
+        f"### {row['symbol']}",
+        "",
+        f"- Universe tier `{row.get('tier') or '—'}`; industry {row.get('industry') or '—'}; safety `{row.get('safety_status') or '—'}`.",
+        f"- Setup {row.get('setup_direction') or '—'} `{row.get('event') or '—'}` on {row.get('event_session') or '—'}; age {row.get('age') if row.get('age') is not None else '—'} completed session(s).",
+        f"- Price INR {row.get('price') or '—'}; broken high INR {row.get('broken_high') or '—'}; display stop reference INR {row.get('stop') or '—'}; display-implied risk per share INR {row.get('risk') or '—'}.",
+        f"- Distance from broken high {row.get('breakout_percent') or '—'} (`{row.get('breakout_state') or '—'}`); structural span INR {row.get('breakout_stop_span') or '—'}.",
+        f"- Breakout volume expansion {row.get('volume_expansion') if row.get('volume_expansion') is not None else '—'}; relative volume {row.get('rvol') or '—'}; 20-day average volume {row.get('twenty_day_avg_volume') or '—'}; breakout volume {row.get('breakout_volume') or '—'}.",
+        f"- Event candle {row.get('candle_quality') or '—'} ({row.get('candle_direction') or '—'} body {row.get('candle_body_percent') or '—'} of range).",
+        f"- 20-session relative strength `{row.get('relative_strength') or '—'}`: return {row.get('return_20d') or '—'}, excess {row.get('excess_return') or '—'}.",
+        f"- Sector participation: {row.get('industry_candidate_count') or '—'} of {row.get('industry_total_stocks') or '—'} candidates in {row.get('industry') or '—'} ({row.get('sector_participation_rate') or '—'}); peers: {', '.join(str(peer) for peer in row.get('peer_candidates') or []) or '—'}.",
+    ]
+    return details
+
+
 def render(report: Json) -> str:
     breadth = _mapping(report.get("breadth"))
     freshness = _mapping(report.get("freshness"))
@@ -429,6 +505,8 @@ def render(report: Json) -> str:
             f"{_gate_cells(row)} |"
             for row in rows
         )
+        for row in rows:
+            lines.extend(_candidate_detail_lines(row))
     elif _admits_market_facts(report):
         lines.append("No candidate passed the causal and safety screen this session.")
     else:

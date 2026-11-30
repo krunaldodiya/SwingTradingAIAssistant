@@ -311,3 +311,23 @@ def test_report_includes_strict_policy_gate_matrix(tmp_path: Path) -> None:
         "| AAA | `NOT_QUALIFIED` | `PASS` | `FAIL` | `PASS` | `PEND` | "
         "`PEND` | `PASS` | `PASS` | `PASS` |"
     ) in text
+
+
+def test_report_includes_detailed_candidate_block(tmp_path: Path) -> None:
+    root = _fixture(tmp_path)
+
+    text = report.render(report.build_report(root, "2026-11-04"))
+
+    assert "### AAA" in text
+    assert "Universe tier `NIFTY_100`" in text
+    assert "industry" in text
+    assert "Setup" in text
+    assert "Price INR 100" in text
+    assert "broken high INR" in text
+    assert "display stop reference INR 90" in text
+    assert "display-implied risk per share INR 10" in text
+    assert "Distance from broken high" in text
+    assert "Breakout volume expansion" in text
+    assert "Event candle" in text
+    assert "20-session relative strength" in text
+    assert "Sector participation" in text
