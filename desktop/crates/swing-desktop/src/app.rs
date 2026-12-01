@@ -211,6 +211,14 @@ impl AppState {
             cx.notify();
             return;
         }
+        if matches!(view, DailyView::MainScan | DailyView::PostMarket)
+            && !daily::is_today_ist(&self.daily.day)
+        {
+            self.daily.history_message =
+                Some("After-close generation writes today's session only.".to_string());
+            cx.notify();
+            return;
+        }
         if view == DailyView::Custom
             && let Some(input) = &self.custom_input
         {
