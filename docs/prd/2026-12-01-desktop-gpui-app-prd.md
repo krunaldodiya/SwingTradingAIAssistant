@@ -124,19 +124,40 @@ labels. Each gap states what is missing, why, and which governing record owns it
 
 ---
 
+### 2.4 Coverage of the repository inventory
+
+The desktop PRD covers the repository's existing feature groups as follows.
+Anything marked deferred remains unavailable until its own governed contract
+exists.
+
+| Inventory group | Desktop coverage |
+|---|---|
+| Core analytical facts: regime, structure, price action, Industry, volume, RS, current price context, research packets, loss calculator | Dashboard, stock dossier, market context (6.1, 6.2, 6.5) |
+| Candidate research, setup lifecycle, AI dossier V1–V6, observations, continuity, invalidation, age, levels, gates, tier | Daily research, stock dossier, candidate analysis, setup lifecycle (6.2–6.4, 6.6) |
+| Market data acquisition, storage, provider captures, catalog, schedules, universes, revisions, coverage/query, downloads | Data health, operations, action launcher (6.10, 6.13, 6.7) |
+| Historical evaluation, point-in-time snapshots, census, readiness gates | Paper and evaluation lab (6.9) |
+| Portfolio, broker records, MCP, integrations | Portfolio and action launcher (6.10, 6.7) |
+| Operator reports, scheduler, capture logs, backup, ledger/sync | Research diary, operations, daily research timers (6.12, 6.13, 6.6) |
+| Fundamentals, FII/DII, global macro, news sentiment, official-index RS, broad SMC, alerts, generic export center, execution | Deferred or explicitly unavailable; Phase 6 for governed analytics (6.6, 6.7, Phase 6) |
+
+The full deep-scan inventory remains the reference for detail; this table
+prevents a feature group from being silently dropped while keeping the PRD
+scoped to facts the tool actually produces.
+
 ## 3. Goals and outcomes
 
 ### 3.1 Goals
 
 1. **Visual research browsing** — open any past scan/report and see the full per-stock picture.
-2. **Per-stock detailed view** — strict gates, research tier, progress, sector, volume, price action/SMC, event context, evidence provenance, and lifecycle in one place.
-3. **Actionable research launch** — run a Nifty scan, single-stock research, watchlist screen, or data download from the UI.
-4. **Explicit watchlist** — add/remove symbols and run the existing factual watchlist screen.
-5. **Export** — save the displayed facts as JSON, Markdown, or CSV.
-6. **Data download** — run the existing provider download commands with visible progress, bounds, and exit status.
-7. **Portfolio visibility** — read-only holdings, positions, orders, trades, GTT, and snapshot.
-8. **Evidence trust** — show handles, identities, timestamps, missing states, and stale states exactly.
-9. **Agent-neutral backend** — reuse the same CLI/MCP boundaries, not a second implementation.
+2. **Daily research workspace** — pre-market, main scan, post-market and custom views for a selected day, with run state and timers.
+3. **Per-stock detailed view** — strict gates, research tier, progress, sector, volume, price action/SMC, event context, evidence provenance, and lifecycle in one place.
+4. **Actionable research launch** — run a Nifty scan, single-stock research, watchlist screen, or data download from the UI.
+5. **Explicit watchlist** — add/remove symbols and run the existing factual watchlist screen.
+6. **Export** — save the displayed facts as JSON, Markdown, or CSV.
+7. **Data download** — run the existing provider download commands with visible progress, bounds, and exit status.
+8. **Portfolio visibility** — read-only holdings, positions, orders, trades, GTT, and snapshot.
+9. **Evidence trust** — show handles, identities, timestamps, missing states, and stale states exactly.
+10. **Agent-neutral backend** — reuse the same CLI/MCP boundaries, not a second implementation.
 
 ### 3.2 Success criteria
 
@@ -144,6 +165,7 @@ labels. Each gap states what is missing, why, and which governing record owns it
 - A user can run a new Nifty 200 scan from the app and view the resulting report.
 - A user can export the displayed report and reconcile it with the CLI output.
 - All displayed values match the retained artifacts exactly in meaning and precision.
+- A user can generate and view pre-market, main scan, post-market and custom research for a day, including timer status.
 - No research contract, policy, or gate outcome changes.
 
 ---
@@ -299,7 +321,87 @@ Layered view matching the dossier contract:
 - Benchmark freshness and caveat.
 - **Not global macro.** The UI must say "scanned-member cohort breadth" wherever the regime is shown.
 
-### 6.6 Action Launcher
+### 6.6 Daily Research Sessions
+
+A date-based workspace with four views of the same day. Each view has an
+explicit run state, the artifact timestamps, and a **Generate now** action.
+
+| View | Purpose | Primary source |
+|---|---|---|
+| **Pre-market** | Prior completed-session context and watchlist state before the open | New `premarket-brief@v1` projection |
+| **Main scan** | Daily Nifty scan, candidate cards, regime and eligibility counts | Existing `swing-trade-scan@v3` |
+| **Post-market** | Full completed-session analysis, strict gates, levels, lifecycle, report and ledger status | Existing `swing-analysis@v2`, policy, tier, levels, report |
+| **Custom** | One explicit stock for one explicit day | Existing `market-data research-run-current` / `research-current` |
+
+**Run states.** `NOT_GENERATED`, `QUEUED`, `RUNNING`, `GENERATED`,
+`GENERATED_STALE`, `FAILED`, `BLOCKED`, `SKIPPED_NON_TRADING_DAY`. Every state
+shows the reason, exact source session, timestamps and process exit code where
+applicable. A missing or failed view never falls back to a different session.
+
+**Pre-market view.** Shows:
+
+- the latest completed session strictly before the selected trading day;
+- prior scan summary, regime and scanned-member breadth;
+- prior candidate and research-watchlist status;
+- the app watchlist with prior-session close direction (`UP`/`DOWN`/`UNCHANGED`)
+  from retained bars, not a live quote;
+- corporate actions and admitted event notices already present in retained
+  artifacts;
+- explicit `NOT_IMPLEMENTED` panels for global markets, FII/DII and news
+  sentiment.
+
+Pre-market is a **projection**, not a new market model. It may not compute new
+indicators, sentiment, global context or recommendations. It must not present
+pre-open prices as a completed session.
+
+**`premarket-brief@v1`.** New deterministic CLI:
+
+```text
+market-data premarket-brief --storage-root ROOT --for-session YYYY-MM-DD   [--watchlist-file FILE] --output json
+```
+
+It writes `daily-scan/desktop/premarket-<date>.json` with:
+
+- `for_session`, `as_of_session`, `latest_completed_session`;
+- `prior_context`: scan/analysis/report/breadth/freshness identities and facts;
+- `watchlist`: symbols, prior-session direction, source identities;
+- `event_context`: corporate actions and admitted notices, or typed absence;
+- `unavailable_families`: global macro, FII/DII, news sentiment, fundamentals;
+- `limitations`, `generated_at`, `runtime_code_identity_sha256`.
+
+It fails closed on non-trading days (`SKIPPED_NON_TRADING_DAY`), missing prior
+artifacts (`BLOCKED`), identity mismatch, or unsupported schema.
+
+**Main scan and post-market.** These are two views of the same after-close run.
+The scan page and full report use the existing artifacts. No second scan is
+created for the post-market view.
+
+**Custom research.** The user selects a symbol and day, then runs the existing
+single-stock CLI. The result is shown with its source session, identity,
+limitations and artifact path. It never changes the scan or watchlist.
+
+**Timers.** The OS scheduler owns execution so runs happen when the app is
+closed:
+
+- Pre-market: `swing-premarket.timer`, weekdays at **08:30 IST**.
+- After-close scan/report: existing `swing-daily-scan.timer`, weekdays at
+  **20:30 IST**.
+- Times are configurable; the app shows next run, last run, unit state, last
+  exit, and a **Generate now** button.
+- Installing or changing timers requires explicit confirmation and runs the
+  repository installer; the app never edits systemd units itself.
+- A timer run and a Generate Now click use the same fixed CLI command and the
+  same run-state record; overlapping runs are rejected by the storage lease.
+
+**Watchlist dependency.** Pre-market and custom views use
+`desktop-watchlist@v1` (add/remove/reorder, maximum 50 symbols), separate from
+the scan's `RESEARCH_WATCH` tier.
+
+**Run history.** Each attempt records view, requested day, started/finished
+times, exit code, source identities, artifact path, and failure reason. History
+is app state, not a new research claim.
+
+### 6.7 Action Launcher
 
 - Run `signal-decisions scan` for Nifty 50 / Next 50 / 100 / 200 or an explicit symbol list.
 - Run `market-data research-run-current` for an explicit symbol.
@@ -313,7 +415,7 @@ Layered view matching the dossier contract:
 - Cancel a running process; report termination explicitly.
 - Never auto-retry a provider call.
 
-### 6.7 Watchlist
+### 6.8 Watchlist
 
 - App-managed explicit list, separate from the scan's `RESEARCH_WATCH` tier.
 - Add any valid NSE symbol for research, even when it is not in the current scan universe.
@@ -323,7 +425,7 @@ Layered view matching the dossier contract:
 - Run the factual close-direction screen with an explicit direction.
 - Show the difference between "my watchlist" and "research watch tier" plainly.
 
-### 6.8 Paper & Evaluation Lab
+### 6.9 Paper & Evaluation Lab
 
 - Paper observation registry (`paper-trade-record@v1`).
 - Paper tracking report (counts, win rate, average R, trades).
@@ -331,7 +433,7 @@ Layered view matching the dossier contract:
 - G09 series aggregation.
 - Historical census and capability gate (diagnostic only).
 
-### 6.9 Portfolio (read-only)
+### 6.10 Portfolio (read-only)
 
 - Account registry: list/add/verify.
 - Holdings with invested/current, P&L, day change.
@@ -340,7 +442,7 @@ Layered view matching the dossier contract:
 - Full snapshot with degraded-section handling.
 - No mutation surface.
 
-### 6.10 Data Health & Provenance
+### 6.11 Data Health & Provenance
 
 - Coverage (`VERIFIED`/`PROVISIONAL`/`MISSING`/`STALE`/`CORRUPT`/`SCHEDULE_UNPROVEN`).
 - Benchmark freshness (`FRESH`/`STALE`/`UNKNOWN`).
@@ -349,14 +451,14 @@ Layered view matching the dossier contract:
 - Runtime source identities.
 - Source failures and missing evidence.
 
-### 6.11 Research Diary
+### 6.12 Research Diary
 
 - Daily Markdown report.
 - Private ledger entries.
 - Coverage gaps (`OK`/`MISSING`/`DEGENERATE_ONLY`).
 - Backup/sync status.
 
-### 6.12 Operations
+### 6.13 Operations
 
 - Capture jobs and checkpoints.
 - Scheduler units and status.
@@ -412,17 +514,20 @@ Layered view matching the dossier contract:
 - Export current view as JSON/Markdown/CSV.
 - No subprocess, no network, no watchlist mutation.
 
-### Phase 2 — Action launcher and data download
+### Phase 2 — Daily research sessions and watchlist
 
-- Run a Nifty scan.
-- Run single-stock research.
-- Run `equity-data-download` and `market-data download`.
-- Progress, cancellation, exit-code mapping, and result navigation.
+- Four views: pre-market, main scan, post-market, custom.
+- `premarket-brief@v1` projection over retained facts, with explicit gaps.
+- App watchlist add/remove/reorder.
+- Generate Now, run states, run history, cancellation and exit-code display.
+- OS scheduler units for pre-market 08:30 IST and after-close 20:30 IST.
+- Timer status, next/last run, install/verify confirmation.
 
-### Phase 3 — Watchlist and comparison
+### Phase 3 — Action launcher, data download, and comparison
 
-- App watchlist persistence.
-- Factual watchlist screen.
+- Direct scan/research/watchlist-screen launchers.
+- `equity-data-download` and `market-data download`, coverage and query.
+- Progress, cancellation, timeout, exit-code mapping, and result navigation.
 - Compare two observations.
 
 ### Phase 4 — Portfolio and data health
@@ -459,16 +564,21 @@ Layered view matching the dossier contract:
 - No research logic is recomputed.
 - Schema, identity, corruption, symlink, and size failures are visible and fail closed.
 
-### Phase 2 (Action launcher)
+### Phase 2 (Daily research sessions and watchlist)
 
-- User can trigger a Nifty 200 scan and see the resulting report.
-- User can run single-stock research and see the result.
-- User can run both download commands and see retained-data results.
-- Errors, timeouts, cancellations, and non-results are displayed explicitly, not hidden.
+- User can select a day and see Pre-market, Main scan, Post-market and Custom views.
+- Each view shows `NOT_GENERATED`, `RUNNING`, `GENERATED`, `GENERATED_STALE`, `FAILED`, `BLOCKED` or `SKIPPED_NON_TRADING_DAY` with the exact reason.
+- Generate Now produces or refreshes the selected view through the fixed CLI.
+- Pre-market uses the prior completed session and prior-session watchlist direction; it never invents global/FII/news facts.
+- Main scan and post-market show the same after-close run without creating a second scan.
+- Custom research runs for an explicit symbol and day and shows its identity and limitations.
+- Timers run while the app is closed; app shows real next/last run and unit state.
+- Watchlist add/remove/reorder is persisted separately from `RESEARCH_WATCH`.
+- Errors, timeouts, cancellations, overlapping runs and non-results are explicit.
 
 ### Phase 3+ (later phases)
 
-- Defined per phase in the implementation plan.
+- Action launcher/download, comparison, portfolio/data health, paper/evaluation, and governed analytics as defined in the implementation plan.
 
 ---
 
@@ -487,17 +597,19 @@ Layered view matching the dossier contract:
 
 ### Open questions
 
-1. Which export formats are required first? Plan 89 includes JSON, Markdown, and CSV.
-2. Should the watchlist live beside app config or in the storage root? Plan 89 chooses app config.
-3. Should new research invoke the CLI directly or go through the MCP server? Plan 89 chooses the CLI directly; MCP remains the agent surface.
-4. Which GPUI version/commit should be pinned? Plan 89 pins `gpui-kit 0.12.0`.
-5. Single binary per platform or hybrid? Plan 89 builds a native binary; no web view.
+1. Pre-market v1 uses prior-session close direction, not live pre-open quotes. Is a live pre-open quote contract needed later?
+2. Should the after-close timer remain at 20:30 IST or move earlier once capture/publication timing is proven?
+3. Which additional inventory screens (levels explorer, comparison, paper/G09) should follow immediately after the daily workspace?
 
 ---
 
 ## 12. Approval
 
 The owner approved starting the read-only Phase 1 slice on 2026-12-01 and chose
-`gpui-kit 0.12.0`. Later phases require their own plan updates and, where noted,
-separate analytics authority. The CLI, MCP server, and all versioned contracts
-remain unchanged.
+`gpui-kit 0.12.0`. On the same date the owner approved the four-view daily
+research workspace (pre-market, main scan, post-market, custom), OS-level
+timers, prior-session pre-market context, and the watchlist dependency. These
+features now live in this PRD; the separate tracking Issue is not a second
+product specification. Later phases require their own plan updates and, where
+noted, separate analytics authority. The CLI, MCP server, and all versioned
+contracts remain unchanged.
