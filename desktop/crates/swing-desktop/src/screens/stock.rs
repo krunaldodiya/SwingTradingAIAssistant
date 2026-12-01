@@ -1,5 +1,8 @@
 use super::dashboard::{gate_observed, tone_for_outcome};
-use super::{joined, opt, opt_num, visible_deferred_capabilities};
+use super::{
+    artifact_or_missing, artifact_or_missing_num, joined, opt, opt_num,
+    visible_deferred_capabilities,
+};
 use crate::app::AppState;
 use crate::components;
 use crate::theme::*;
@@ -21,12 +24,7 @@ pub fn render(state: &AppState, symbol: &str, cx: &mut Context<AppState>) -> Any
         .into_any_element();
     };
     let member = candidate.analysis_member.as_ref();
-    let outcome = candidate
-        .analysis_member
-        .as_ref()
-        .and_then(|member| member.policy_outcome.clone())
-        .or_else(|| candidate.decision.clone())
-        .unwrap_or_else(|| "UNKNOWN".to_string());
+    let outcome = candidate.outcome().to_string();
     let tier = candidate
         .analysis_member
         .as_ref()
@@ -45,9 +43,11 @@ pub fn render(state: &AppState, symbol: &str, cx: &mut Context<AppState>) -> Any
     root = root.child(price_action_panel(session, candidate));
     root = root.child(sector_panel(candidate));
     root = root.child(event_panel(candidate));
+    root = root.child(research_panel(session, candidate));
+    root = root.child(decision_context_panel(candidate));
     root = root.child(safety_panel(candidate));
     root = root.child(capability_panel(session));
-    root = root.child(evidence_panel(session));
+    root = root.child(evidence_panel(session, symbol));
     root = root.child(lifecycle_panel(session, symbol));
     root = root.child(guidance_panel(candidate));
     root.into_any_element()
@@ -309,18 +309,42 @@ fn progress_panel(session: &SessionView, symbol: &str) -> impl IntoElement {
         .flex_col()
         .gap_1()
         .w_full()
-        .child(components::kv("Latest close", opt(&row.latest_close)))
-        .child(components::kv("Broken high", opt(&row.broken_high)))
-        .child(components::kv("Vs level", opt(&row.vs_level_percent)))
-        .child(components::kv("Display stop", opt(&row.display_stop)))
-        .child(components::kv("Stop ATR", opt(&row.stop_atr)))
-        .child(components::kv("Retest state", opt(&row.retest_state)))
-        .child(components::kv("Age (sessions)", opt_num(row.age_sessions)))
+        .child(components::kv(
+            "Latest close",
+            artifact_or_missing(&row.latest_close),
+        ))
+        .child(components::kv(
+            "Broken high",
+            artifact_or_missing(&row.broken_high),
+        ))
+        .child(components::kv(
+            "Vs level",
+            artifact_or_missing(&row.vs_level_percent),
+        ))
+        .child(components::kv(
+            "Display stop",
+            artifact_or_missing(&row.display_stop),
+        ))
+        .child(components::kv(
+            "Stop ATR",
+            artifact_or_missing(&row.stop_atr),
+        ))
+        .child(components::kv(
+            "Retest state",
+            artifact_or_missing(&row.retest_state),
+        ))
+        .child(components::kv(
+            "Age (sessions)",
+            artifact_or_missing_num(row.age_sessions),
+        ))
         .child(components::kv(
             "Nearest resistance",
-            opt(&row.nearest_resistance),
+            artifact_or_missing(&row.nearest_resistance),
         ))
-        .child(components::kv("Resistance ATR", opt(&row.resistance_atr)))
+        .child(components::kv(
+            "Resistance ATR",
+            artifact_or_missing(&row.resistance_atr),
+        ))
         .child(components::note(
             "Copied from retained analysis; not P&L or a performance claim.",
         ));
@@ -777,7 +801,215 @@ fn capability_panel(session: &SessionView) -> impl IntoElement {
     components::section("Fundamentals, flows, and global market", body)
 }
 
-fn evidence_panel(session: &SessionView) -> impl IntoElement {
+fn research_panel(session: &SessionView, candidate: &CandidateView) -> impl IntoElement {
+    let mut body = div().flex().flex_col().gap_2().w_full();
+    match session.research_member(&candidate.symbol) {
+        Some(research) => {
+            body = body
+                .child(components::kv(
+                    "Research status",
+                    format!(
+                        "{} / {}",
+                        opt(&research.research_status),
+                        opt(&research.research_code)
+                    ),
+                ))
+                .child(components::kv(
+                    "Research stage",
+                    opt(&research.research_stage),
+                ))
+                .child(components::kv(
+                    "Selected evidence end session",
+                    opt(&research.selected_evidence_end_session),
+                ))
+                .child(components::kv(
+                    "Latest official completed session",
+                    opt(&research.latest_official_completed_session),
+                ))
+                .child(components::kv(
+                    "Lagged official sessions",
+                    opt_num(research.lag_official_sessions),
+                ))
+                .child(components::kv("Price basis", opt(&research.price_basis)))
+                .child(components::kv(
+                    "Research result identity",
+                    opt(&research.research_result_identity),
+                ))
+                .child(components::kv(
+                    "Data selection time",
+                    opt(&research.data_selection_time),
+                ))
+                .child(components::kv(
+                    "Evidence known at",
+                    opt(&research.research_evidence_known_at),
+                ));
+
+            if let Some(research_view) = session.research.available() {
+                for limitation in &research_view.limitations {
+                    body = body.child(components::note(&format!("LIMITATION: {limitation}")));
+                }
+            }
+
+            body = body.child(components::note("Context availability"));
+            body = body.child(components::table_header(vec![
+                ("Feature", 260.),
+                ("Availability", 160.),
+                ("Reason", 520.),
+            ]));
+            if research.context.is_empty() {
+                body = body.child(components::note("No context rows are present."));
+            }
+            for row in &research.context {
+                body = body.child(components::row(vec![
+                    components::cell(260., row.feature.clone()).into_any_element(),
+                    components::cell(160., opt(&row.availability)).into_any_element(),
+                    components::cell(520., row.reason.clone().unwrap_or_else(|| "—".to_string()))
+                        .into_any_element(),
+                ]));
+            }
+
+            body = body.child(components::note("Observed research features"));
+            body = body.child(components::table_header(vec![
+                ("Feature", 220.),
+                ("Availability", 130.),
+                ("Support", 110.),
+                ("Comparability", 130.),
+                ("Fact", 360.),
+                ("Known at", 190.),
+            ]));
+            if research.features.is_empty() {
+                body = body.child(components::note("No research feature facts are present."));
+            }
+            for feature in &research.features {
+                let fact = if feature.fact.is_null() {
+                    "—".to_string()
+                } else {
+                    serde_json::to_string(&feature.fact).unwrap_or_else(|_| "—".to_string())
+                };
+                body = body.child(components::row(vec![
+                    components::cell(220., feature.name.clone()).into_any_element(),
+                    components::cell(130., opt(&feature.availability)).into_any_element(),
+                    components::cell(110., opt(&feature.support)).into_any_element(),
+                    components::cell(130., opt(&feature.comparability)).into_any_element(),
+                    components::cell(360., fact).into_any_element(),
+                    components::cell(190., opt(&feature.known_at)).into_any_element(),
+                ]));
+            }
+        }
+        None => {
+            body = body.child(components::note(
+                "No research observation member is present for this symbol (NOT_AVAILABLE).",
+            ));
+        }
+    }
+    div()
+        .id("research-observation")
+        .test_support()
+        .w_full()
+        .child(components::section("Research observation", body))
+}
+
+fn decision_context_panel(candidate: &CandidateView) -> impl IntoElement {
+    let mut body = div().flex().flex_col().gap_1().w_full();
+    let join = match candidate.analysis_join {
+        swing_core::JoinStatus::Matched => "MATCHED",
+        swing_core::JoinStatus::NoMember => "NO_ANALYSIS_MEMBER",
+        swing_core::JoinStatus::IsinMismatch => "ISIN_MISMATCH",
+        swing_core::JoinStatus::MemberMissingIdentity => "MEMBER_IDENTITY_MISSING",
+    };
+    body = body.child(components::kv("Analysis join", join));
+    if candidate.analysis_join != swing_core::JoinStatus::Matched {
+        body = body.child(components::note(
+            "The analysis member was not joined to this candidate; gates are UNAV and no analysis fact is shown as current.",
+        ));
+    }
+    body = body
+        .child(components::kv(
+            "Policy disposition",
+            opt(&candidate.policy_decision.disposition),
+        ))
+        .child(components::kv(
+            "Decision code",
+            opt(&candidate.policy_decision.decision_code),
+        ))
+        .child(components::kv(
+            "Decision identity",
+            opt(&candidate.policy_decision.decision_identity),
+        ))
+        .child(components::kv(
+            "Current observation identity",
+            opt(&candidate.policy_decision.current_observation_identity),
+        ))
+        .child(components::kv(
+            "Decision policy",
+            opt(&candidate.policy_decision.decision_policy_identifier),
+        ))
+        .child(components::kv(
+            "Decision policy identity",
+            opt(&candidate.policy_decision.decision_policy_identity),
+        ))
+        .child(components::kv(
+            "Safety policy",
+            opt(&candidate.policy_decision.safety_policy_identifier),
+        ));
+
+    let causal = &candidate.policy_decision.causal_evidence;
+    body = body
+        .child(components::kv(
+            "Causal age",
+            opt_num(causal.candidate_age_sessions),
+        ))
+        .child(components::kv(
+            "Causal age status",
+            opt(&causal.candidate_age_status),
+        ))
+        .child(components::kv(
+            "Continuity",
+            format!(
+                "{} / {}",
+                opt(&causal.continuity_status),
+                opt(&causal.continuity_reason)
+            ),
+        ))
+        .child(components::kv(
+            "Invalidation",
+            format!(
+                "{} / {}",
+                opt(&causal.invalidation_status),
+                opt(&causal.invalidation_reason)
+            ),
+        ))
+        .child(components::kv(
+            "Level relation",
+            format!(
+                "{} / {}",
+                opt(&causal.level_status),
+                opt(&causal.level_relation)
+            ),
+        ))
+        .child(components::kv(
+            "Setup evidence identity",
+            opt(&causal.setup_evidence_identity),
+        ));
+
+    if let Some(context) = &candidate.optional_context {
+        let pretty = serde_json::to_string_pretty(context).unwrap_or_else(|_| "—".to_string());
+        body = body.child(components::note("Optional artifact context"));
+        body = body.child(div().text_xs().text_color(text()).child(pretty));
+    } else {
+        body = body.child(components::note(
+            "Optional artifact context is not present (NOT_AVAILABLE).",
+        ));
+    }
+
+    div()
+        .id("decision-context")
+        .test_support()
+        .w_full()
+        .child(components::section("Decision context", body))
+}
+
+fn evidence_panel(session: &SessionView, symbol: &str) -> impl IntoElement {
     let evidence = session.evidence();
     let mut body = div().flex().flex_col().gap_1().w_full();
     for (label, value) in [
@@ -814,11 +1046,40 @@ fn evidence_panel(session: &SessionView) -> impl IntoElement {
             body = body.child(components::kv(label, value.to_string()));
         }
     }
+    if let Some(provider) = evidence
+        .provider_evidence
+        .iter()
+        .find(|provider| provider.symbol.eq_ignore_ascii_case(symbol))
+    {
+        body = body.child(components::kv(
+            "Provider requests",
+            opt_num(provider.request_count),
+        ));
+        body = body.child(components::kv(
+            "Provider retrieved at",
+            opt(&provider.retrieved_at),
+        ));
+    }
+    if let Some(research) = session.research_member(symbol) {
+        body = body
+            .child(components::kv(
+                "Research result identity",
+                opt(&research.research_result_identity),
+            ))
+            .child(components::kv(
+                "Research data selection time",
+                opt(&research.data_selection_time),
+            ))
+            .child(components::kv(
+                "Research evidence known at",
+                opt(&research.research_evidence_known_at),
+            ));
+    }
     body = body.child(components::table_header(vec![
         ("Kind", 100.),
         ("File", 230.),
         ("Bytes", 80.),
-        ("SHA-256", 540.),
+        ("raw_file_sha256", 540.),
         ("Schema", 220.),
     ]));
     for artifact in &session.artifacts {
@@ -841,21 +1102,36 @@ fn evidence_panel(session: &SessionView) -> impl IntoElement {
 }
 
 fn lifecycle_panel(session: &SessionView, symbol: &str) -> impl IntoElement {
-    let Some(member) = lifecycle_member(session, symbol) else {
+    if !session.lifecycle.is_available() {
         return components::availability_notice("Lifecycle", &session.lifecycle).into_any_element();
+    }
+    let Some(member) = lifecycle_member(session, symbol) else {
+        return components::section(
+            "Lifecycle",
+            components::note(
+                "Lifecycle member is not present for this symbol (MEMBER_NOT_PRESENT).",
+            ),
+        )
+        .into_any_element();
     };
     let mut body = div().flex().flex_col().gap_2().w_full();
     body = body.child(components::kv("Lifecycle identity", opt(&member.identity)));
     body = body.child(components::table_header(vec![
         ("Stage", 200.),
         ("Status", 100.),
-        ("Observed", 700.),
+        ("Observed", 600.),
+        ("Reason", 220.),
     ]));
     for stage in &member.stages {
         body = body.child(components::row(vec![
             components::cell(200., stage.id.clone()).into_any_element(),
             components::cell(100., opt(&stage.status)).into_any_element(),
-            components::cell(700., stage.observed_display.clone()).into_any_element(),
+            components::cell(600., stage.observed_display.clone()).into_any_element(),
+            components::cell(
+                220.,
+                stage.reason.clone().unwrap_or_else(|| "—".to_string()),
+            )
+            .into_any_element(),
         ]));
     }
     components::section("Lifecycle", body).into_any_element()

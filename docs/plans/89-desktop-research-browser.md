@@ -602,6 +602,46 @@ delivery outcome; later phases start only after Phase 1 is merged and verified.
 | UI implies advice | Boundary text on dashboard, dossier, and every export; no target/ranking fields. |
 | Rust gate blocks unrelated PRs | Path-filtered workflow; first PR keeps the Python gate unchanged. |
 
+## Review corrections (2026-12-01)
+
+The first independent functional review found the following gaps. The current
+candidate closes them and adds discriminating tests:
+
+- **Canonical identity** — scan, analysis, and lifecycle identities must be
+  non-empty lowercase SHA-256 values. Empty, whitespace, uppercase, or malformed
+  identities fail closed. `analysis.latest_session` must equal the selected
+  session.
+- **Strict JSON** — duplicate object keys are rejected recursively. Duplicate
+  candidate symbols, analysis-member symbols, and lifecycle stages are rejected
+  as ambiguous.
+- **Progress fidelity** — `stop_atr` is the artifact's `levels.risk_atr` (risk to
+  stop), not `support_distance_atr`. `display_stop` has no structural-stop
+  fallback. Missing values render as `— (not in artifact)`.
+- **Lifecycle** — the dossier always shows the seven ordered stages; an absent
+  stage is `UNAVAILABLE` with reason `NOT_PRESENT_IN_ARTIFACT`.
+- **Research and decision context** — the dossier renders the research member
+  status, context, features, result identity, timestamps, limitations, policy
+  causal evidence, optional context, and the analysis/member join status.
+- **Evidence** — the panel includes lifecycle bindings, breadth window,
+  benchmark namespace/store/expected session, scan timestamp, provider
+  retrieval, research timestamps, and labels file hashes `raw_file_sha256`.
+- **Labels** — total scanned and evaluated are shown separately; regime is
+  labelled cohort breadth; benchmark is labelled scanned-member median with its
+  caveat.
+- **Overwrite** — confirmation is scoped to the exact format and session; a
+  conflict in one target cannot authorize overwriting another. Export writes use
+  a same-directory temporary file and rename; symlinked export files and CSV
+  bundle directories are rejected and never followed.
+- **Missing evidence** — when scan or analysis is unavailable, the dashboard and
+  exports say `UNAVAILABLE` / `MISSING_DEPENDENCY`; they do not say “no
+  candidates”, “no watch members”, or fall back to the scan decision. An
+  unjoined candidate outcome is `ANALYSIS_UNAVAILABLE`.
+- **Storage-root ownership** — on Unix the root owner must match the current
+  effective UID; a foreign-owned root is rejected. Loose mode remains a warning
+  and blocks exports into that root.
+- **Strict JSON and duplicates** — duplicate object keys, candidate/member
+  symbols, and lifecycle stages are rejected.
+
 ## Approval
 
 Owner approved the read-only Phase 1 slice and `gpui-kit 0.12.0` on 2026-12-01.

@@ -28,7 +28,7 @@ pub struct AppState {
     pub notice: Option<String>,
     pub export_dir: PathBuf,
     pub export_message: Option<(bool, String)>,
-    pub overwrite_exports: bool,
+    pub pending_overwrite: Option<(ExportFormat, String)>,
 }
 
 impl AppState {
@@ -52,7 +52,7 @@ impl AppState {
             notice: None,
             export_dir,
             export_message: None,
-            overwrite_exports: false,
+            pending_overwrite: None,
         };
         state.refresh_inner();
         if let Some(symbol) = initial_symbol {
@@ -71,6 +71,7 @@ impl AppState {
     fn refresh_inner(&mut self) {
         self.error = None;
         self.notice = None;
+        self.pending_overwrite = None;
         let path = self.storage_path();
         let root = match StorageRoot::open(&path) {
             Ok(root) => root,
@@ -135,22 +136,26 @@ impl AppState {
     pub fn select_session(&mut self, session: String, cx: &mut Context<Self>) {
         self.load_session_inner(&session);
         self.export_message = None;
+        self.pending_overwrite = None;
         cx.notify();
     }
 
     pub fn select_stock(&mut self, symbol: String, cx: &mut Context<Self>) {
         self.screen = Screen::Stock(symbol);
         self.export_message = None;
+        self.pending_overwrite = None;
         cx.notify();
     }
 
     pub fn show_dashboard(&mut self, cx: &mut Context<Self>) {
         self.screen = Screen::Dashboard;
+        self.pending_overwrite = None;
         cx.notify();
     }
 
     pub fn show_report(&mut self, cx: &mut Context<Self>) {
         self.screen = Screen::Report;
+        self.pending_overwrite = None;
         cx.notify();
     }
 
@@ -172,18 +177,18 @@ impl AppState {
             return;
         }
         let generated_at = now_rfc3339();
+        let session_key = session.session.clone();
+        let overwrite = overwrite_is_confirmed(&self.pending_overwrite, format, &session_key);
         let result = write_export(
             &session,
             format,
             &self.export_dir,
             &generated_at,
-            &ExportOptions {
-                overwrite: self.overwrite_exports,
-            },
+            &ExportOptions { overwrite },
         );
         match result {
             Ok(paths) => {
-                self.overwrite_exports = false;
+                self.pending_overwrite = None;
                 let first = paths
                     .first()
                     .map(|path| path.display().to_string())
@@ -194,7 +199,7 @@ impl AppState {
                 ));
             }
             Err(ExportError::Exists(path)) => {
-                self.overwrite_exports = true;
+                self.pending_overwrite = Some((format, session_key));
                 self.export_message = Some((
                     false,
                     format!(
@@ -203,7 +208,7 @@ impl AppState {
                 ));
             }
             Err(error) => {
-                self.overwrite_exports = false;
+                self.pending_overwrite = None;
                 self.export_message = Some((false, format!("Export failed: {error}")));
             }
         }
@@ -448,6 +453,18 @@ impl AppState {
     }
 }
 
+fn overwrite_is_confirmed(
+    pending: &Option<(ExportFormat, String)>,
+    format: ExportFormat,
+    session: &str,
+) -> bool {
+    pending
+        .as_ref()
+        .is_some_and(|(pending_format, pending_session)| {
+            *pending_format == format && pending_session == session
+        })
+}
+
 fn export_button(
     id: &'static str,
     label: &str,
@@ -531,7 +548,7 @@ fn export_dir_path() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::now_rfc3339;
+    use super::{ExportFormat, now_rfc3339, overwrite_is_confirmed};
     use time::OffsetDateTime;
     use time::format_description::well_known::Rfc3339;
 
@@ -540,5 +557,30 @@ mod tests {
         let value = now_rfc3339();
         OffsetDateTime::parse(&value, &Rfc3339).expect("valid RFC 3339");
         assert!(value.ends_with('Z'));
+    }
+
+    #[test]
+    fn overwrite_confirmation_is_scoped_to_format_and_session() {
+        let pending = Some((ExportFormat::Json, "2026-11-30".to_string()));
+        assert!(overwrite_is_confirmed(
+            &pending,
+            ExportFormat::Json,
+            "2026-11-30"
+        ));
+        assert!(!overwrite_is_confirmed(
+            &pending,
+            ExportFormat::Csv,
+            "2026-11-30"
+        ));
+        assert!(!overwrite_is_confirmed(
+            &pending,
+            ExportFormat::Json,
+            "2026-11-27"
+        ));
+        assert!(!overwrite_is_confirmed(
+            &None,
+            ExportFormat::Json,
+            "2026-11-30"
+        ));
     }
 }

@@ -1,3 +1,4 @@
+use crate::strict_json::StrictValue;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -88,6 +89,14 @@ pub enum RootError {
     NotFound(String),
     #[error("storage root is not a directory: {0}")]
     NotDirectory(String),
+    #[error(
+        "storage root is owned by uid {owner}, not the current effective uid {effective}: {path}"
+    )]
+    NotOwned {
+        path: String,
+        owner: u32,
+        effective: u32,
+    },
     #[error("could not inspect storage root {path}: {source}")]
     Io {
         path: String,
@@ -182,6 +191,20 @@ impl StorageRoot {
         })?;
         if !metadata.is_dir() {
             return Err(RootError::NotDirectory(canonical.display().to_string()));
+        }
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let owner = metadata.uid();
+            let effective = unsafe { libc::geteuid() };
+            if !root_owner_ok(owner, effective) {
+                return Err(RootError::NotOwned {
+                    path: canonical.display().to_string(),
+                    owner,
+                    effective,
+                });
+            }
         }
 
         let mut warnings = Vec::new();
@@ -361,8 +384,9 @@ impl StorageRoot {
         let bytes_len = bytes.len() as u64;
 
         if kind.is_json() {
-            let json: Value =
-                serde_json::from_slice(&bytes).map_err(|error| ArtifactError::Corrupt {
+            let json: Value = serde_json::from_slice::<StrictValue>(&bytes)
+                .map(|value| value.0)
+                .map_err(|error| ArtifactError::Corrupt {
                     detail: format!("{file_name}: {error}"),
                 })?;
             if !json.is_object() {
@@ -421,6 +445,18 @@ fn hex_sha256(bytes: &[u8]) -> String {
     out
 }
 
+#[cfg(unix)]
+fn root_owner_ok(owner: u32, effective: u32) -> bool {
+    owner == effective
+}
+
+pub fn is_canonical_sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
 pub fn is_session_date(value: &str) -> bool {
     if !value.is_ascii() {
         return false;
@@ -451,7 +487,7 @@ pub fn is_session_date(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_session_date;
+    use super::{is_canonical_sha256, is_session_date};
 
     #[test]
     fn validates_real_calendar_dates() {
@@ -464,5 +500,25 @@ mod tests {
         assert!(!is_session_date("../../etc"));
         assert!(!is_session_date("2026-1-1"));
         assert!(!is_session_date("20é6-11-30"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn root_owner_must_match_the_effective_uid() {
+        assert!(super::root_owner_ok(1000, 1000));
+        assert!(!super::root_owner_ok(1000, 0));
+        assert!(!super::root_owner_ok(0, 1000));
+    }
+
+    #[test]
+    fn validates_canonical_lowercase_sha256_identities() {
+        assert!(is_canonical_sha256(
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ));
+        assert!(!is_canonical_sha256(""));
+        assert!(!is_canonical_sha256(
+            "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef"
+        ));
+        assert!(!is_canonical_sha256("not-a-hash"));
     }
 }

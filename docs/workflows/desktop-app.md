@@ -70,9 +70,12 @@ Environment variables (Phase 1):
 | `SWING_DESKTOP_STORAGE_ROOT` | `~/SwingTradingAIAssistantData` |
 | `SWING_DESKTOP_EXPORT_DIR` | `~/Documents/SwingResearchExports` |
 
-The storage root must be absolute, owner-owned, and mode `0700`. A loose root is
-shown as a warning and blocks exports into that root. Exported files are created
-with mode `0600`.
+The storage root must be absolute and owner-owned. On Unix, the root owner UID
+must match the current effective UID; a foreign-owned root is refused. A root
+with group/world permission bits is shown as a warning and blocks exports into
+that root. Exported files are created with mode `0600` through a same-directory
+temporary file and rename; symlinked export files or CSV bundle directories are
+refused.
 
 No credential variable is read by the app. Phase 1 never invokes the CLI.
 
@@ -125,6 +128,7 @@ published report, and write a JSON export without opening a desktop window.
 |---|---|---|
 | `Could not open the storage root` | Path missing, not absolute, or not a directory | Set `SWING_DESKTOP_STORAGE_ROOT` to the owner-private root |
 | `storage root permissions are 0755` | Root is group/world-readable | `chmod 0700 <root>` |
+| `storage root is owned by uid ...` | Root belongs to another user | Point the app at the owner-owned root |
 | `analysis identity mismatch` | The analysis file belongs to a different scan | Regenerate the pair; the app will not display the mismatched values |
 | `unsupported schema` | A newer artifact contract | Update the app and its explicit schema allowlist |
 | `libxkbcommon-x11` link error | Missing Linux package | Install `libxkbcommon-x11-dev` |

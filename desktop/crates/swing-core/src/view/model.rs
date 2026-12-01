@@ -366,6 +366,23 @@ pub struct CandidateView {
     pub raw: Value,
 }
 
+impl CandidateView {
+    /// The analysis outcome or tier. An unjoined candidate is explicitly
+    /// `ANALYSIS_UNAVAILABLE`, never the scan's display decision.
+    pub fn outcome(&self) -> &str {
+        self.analysis_member
+            .as_ref()
+            .and_then(|member| member.policy_outcome.as_deref())
+            .or_else(|| {
+                self.analysis_member
+                    .as_ref()
+                    .and_then(|member| member.tier.as_ref())
+                    .map(|tier| tier.tier.as_str())
+            })
+            .unwrap_or("ANALYSIS_UNAVAILABLE")
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct OtherStockView {
     pub symbol: String,
@@ -663,6 +680,7 @@ pub struct LifecycleStageView {
     pub status: Option<String>,
     pub observed: Value,
     pub observed_display: String,
+    pub reason: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -703,6 +721,13 @@ pub struct BenchmarkView {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ProviderEvidenceView {
+    pub symbol: String,
+    pub request_count: Option<u64>,
+    pub retrieved_at: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct EvidenceView {
     pub evidence_handle: Option<String>,
     pub scan_result_identity: Option<String>,
@@ -712,9 +737,17 @@ pub struct EvidenceView {
     pub analysis_scan_binding: Option<String>,
     pub analysis_runtime_identity: Option<String>,
     pub lifecycle_report_identity: Option<String>,
+    pub lifecycle_scan_binding: Option<String>,
+    pub lifecycle_analysis_binding: Option<String>,
     pub research_contract: Option<String>,
     pub breadth_schema: Option<String>,
+    pub breadth_window_first: Option<String>,
+    pub breadth_window_last: Option<String>,
     pub benchmark_state: Option<String>,
+    pub benchmark_store_namespace: Option<String>,
+    pub benchmark_store_last_session: Option<String>,
+    pub benchmark_expected_session: Option<String>,
+    pub provider_evidence: Vec<ProviderEvidenceView>,
     pub artifacts: Vec<ArtifactReceipt>,
 }
 

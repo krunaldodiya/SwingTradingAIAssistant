@@ -47,6 +47,11 @@ impl Fixture {
             "# Research pass\n\nBoundary: not a recommendation.\n",
         )
         .expect("report");
+        fs::write(
+            daily.join("research-2026-11-30.json"),
+            serde_json::to_vec_pretty(&research_page()).expect("json"),
+        )
+        .expect("research");
         let export = dir.path().join("exports");
         Self {
             _dir: dir,
@@ -175,6 +180,45 @@ fn analysis_page() -> Value {
     })
 }
 
+fn research_page() -> Value {
+    json!({
+        "contract_version": "agent-current-research-run@v2",
+        "jointly_comparable": false,
+        "comparison_reason": "Independent current observations.",
+        "limitations": ["Context not acquired."],
+        "members": [{
+            "requested_symbol": "AAA",
+            "canonical_stock": {
+                "effective_symbol": "AAA",
+                "exchange": "NSE",
+                "isin": "INE000A01001",
+                "mapping_identity_sha256": MEMBER_ID
+            },
+            "research_status": "NOT_READY",
+            "research_code": "QUESTION_NOT_READY",
+            "research_stage": "complete",
+            "selected_evidence_end_session": "2026-11-30",
+            "latest_official_completed_session": "2026-11-30",
+            "lag_official_sessions": 0,
+            "price_basis": "BHARATSTOCK_SOURCE_REPORTED_OHLC",
+            "data_selection_time": "2026-11-30T15:15:30Z",
+            "research_evidence_known_at": "2026-11-30T15:15:32Z",
+            "research_result_identity_sha256": MEMBER_ID,
+            "context": [{"feature": "EVENT_NOTICES", "availability": "NOT_ATTEMPTED", "reason": "RETAINED_CONTEXT_NOT_PROVIDED"}],
+            "features": {
+                "MARKET_STRUCTURE": {
+                    "availability": "OBSERVED",
+                    "support": "SUPPORTED",
+                    "comparability": "SUPPORTED",
+                    "fact": {"session": "2026-11-30", "trend": "UPTREND"},
+                    "known_at": "2026-11-30T15:15:32Z",
+                    "source_profile": "BHARATSTOCK_CAPTURE_FORWARD_DAILY_V3"
+                }
+            }
+        }]
+    })
+}
+
 fn open_app(cx: &mut TestAppContext, fixture: &Fixture) -> (WindowHandle<Root>, Entity<AppState>) {
     let root = fixture.root.clone();
     let export = fixture.export.clone();
@@ -224,7 +268,18 @@ fn dashboard_opens_a_candidate_and_renders_the_dossier(cx: &mut TestAppContext) 
         window.click("candidate-AAA", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Stock("AAA".to_string()));
+        assert!(
+            content
+                .read(cx)
+                .session
+                .as_ref()
+                .expect("session")
+                .research
+                .is_available()
+        );
         assert!(window.try_find("stock-back").is_some());
+        assert!(window.try_find("research-observation").is_some());
+        assert!(window.try_find("decision-context").is_some());
         window.click("stock-back", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Dashboard);

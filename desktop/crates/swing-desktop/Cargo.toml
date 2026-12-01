@@ -9,6 +9,7 @@ description = "GPUI desktop research browser for SwingTradingAIAssistant"
 [dependencies]
 gpui-kit = "=0.12.0"
 swing-core = { path = "../swing-core" }
+serde_json.workspace = true
 time = { version = "0.3", features = ["formatting", "parsing"] }
 
 [dev-dependencies]

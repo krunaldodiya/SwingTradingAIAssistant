@@ -26,7 +26,7 @@ impl SessionView {
         let mut artifacts = Vec::new();
         let mut warnings = root.warnings().to_vec();
 
-        let (scan, receipt) = load_json(
+        let (mut scan, receipt) = load_json(
             root,
             ArtifactKind::Scan,
             session,
@@ -106,37 +106,72 @@ impl SessionView {
         let report = report.0;
 
         // Identity binding. Independent artifacts remain viewable; dependent
-        // artifacts fail closed.
+        // artifacts fail closed. A missing, empty, or non-canonical identity is
+        // never treated as a binding.
+        if let Some(scan_value) = scan.available()
+            && !crate::artifacts::is_canonical_sha256(
+                scan_value.result_identity.as_deref().unwrap_or_default(),
+            )
+        {
+            warnings
+                .push("scan identity is missing or not a canonical lowercase SHA-256".to_string());
+            scan = Availability::corrupt(
+                "scan result_identity_sha256 is missing or not a canonical lowercase SHA-256",
+            );
+        }
         let scan_result_identity = scan
             .available()
             .and_then(|scan| scan.result_identity.clone());
 
         let mut analysis = analysis;
         if analysis.is_available() {
-            if !scan.is_available() {
+            let latest_session = analysis
+                .available()
+                .map(|analysis| analysis.latest_session.clone())
+                .unwrap_or_default();
+            let report_identity = analysis
+                .available()
+                .and_then(|analysis| analysis.report_identity.clone())
+                .unwrap_or_default();
+            let analysis_scan_identity = analysis
+                .available()
+                .and_then(|analysis| analysis.scan_result_identity.clone())
+                .unwrap_or_default();
+
+            if latest_session != session {
+                warnings.push(format!(
+                    "analysis session mismatch: {latest_session} != {session}"
+                ));
+                analysis =
+                    Availability::identity_mismatch("latest_session", session, latest_session);
+            } else if !crate::artifacts::is_canonical_sha256(&report_identity) {
+                warnings.push(
+                    "analysis identity mismatch: report_identity_sha256 is not canonical"
+                        .to_string(),
+                );
+                analysis = Availability::identity_mismatch(
+                    "report_identity_sha256",
+                    "canonical lowercase SHA-256",
+                    report_identity,
+                );
+            } else if !crate::artifacts::is_canonical_sha256(&analysis_scan_identity) {
+                warnings.push(
+                    "analysis identity mismatch: scan_result_identity_sha256 is not canonical"
+                        .to_string(),
+                );
+                analysis = Availability::identity_mismatch(
+                    "scan_result_identity_sha256",
+                    "canonical lowercase SHA-256",
+                    analysis_scan_identity,
+                );
+            } else if !scan.is_available() {
                 analysis = Availability::missing_dependency("scan artifact is unavailable");
             } else if let Some(scan_identity) = &scan_result_identity {
                 let analysis_identity = analysis
                     .available()
                     .and_then(|analysis| analysis.scan_result_identity.clone());
                 match analysis_identity {
-                    Some(observed) if &observed == scan_identity => {
-                        if analysis
-                            .available()
-                            .and_then(|analysis| analysis.report_identity.clone())
-                            .is_none()
-                        {
-                            warnings.push(
-                                "analysis identity mismatch: report_identity_sha256 is missing"
-                                    .to_string(),
-                            );
-                            analysis = Availability::identity_mismatch(
-                                "report_identity_sha256",
-                                "<present>",
-                                "<absent>",
-                            );
-                        }
-                    }
+                    Some(observed) if &observed == scan_identity => {}
                     Some(observed) => {
                         warnings.push(format!(
                             "analysis identity mismatch: scan binding {observed} != {scan_identity}"
@@ -167,43 +202,70 @@ impl SessionView {
 
         let mut lifecycle = lifecycle;
         if lifecycle.is_available() {
-            match (scan.available(), analysis.available()) {
-                (Some(scan), Some(analysis)) => {
-                    let expected_scan = scan.result_identity.as_deref().unwrap_or("<absent>");
-                    let observed_scan = lifecycle
-                        .available()
-                        .and_then(|lifecycle| lifecycle.scan_result_identity.as_deref())
-                        .unwrap_or("<absent>");
-                    if expected_scan != observed_scan {
-                        warnings.push("lifecycle identity mismatch: scan binding".to_string());
-                        lifecycle = Availability::identity_mismatch(
-                            "scan_result_identity_sha256",
-                            expected_scan,
-                            observed_scan,
-                        );
-                    } else {
-                        let expected_analysis =
-                            analysis.report_identity.as_deref().unwrap_or("<absent>");
-                        let observed_analysis = lifecycle
+            let report_identity = lifecycle
+                .available()
+                .and_then(|lifecycle| lifecycle.report_identity.clone())
+                .unwrap_or_default();
+            let scan_binding = lifecycle
+                .available()
+                .and_then(|lifecycle| lifecycle.scan_result_identity.clone())
+                .unwrap_or_default();
+            let analysis_binding = lifecycle
+                .available()
+                .and_then(|lifecycle| lifecycle.analysis_report_identity.clone())
+                .unwrap_or_default();
+            if !crate::artifacts::is_canonical_sha256(&report_identity) {
+                warnings.push("lifecycle identity is not canonical".to_string());
+                lifecycle = Availability::corrupt(
+                    "lifecycle report_identity_sha256 is missing or not a canonical lowercase SHA-256",
+                );
+            } else if !crate::artifacts::is_canonical_sha256(&scan_binding)
+                || !crate::artifacts::is_canonical_sha256(&analysis_binding)
+            {
+                warnings.push("lifecycle binding identity is not canonical".to_string());
+                lifecycle = Availability::corrupt(
+                    "lifecycle bindings are missing or not canonical lowercase SHA-256 values",
+                );
+            } else {
+                match (scan.available(), analysis.available()) {
+                    (Some(scan), Some(analysis)) => {
+                        let expected_scan = scan.result_identity.as_deref().unwrap_or("<absent>");
+                        let observed_scan = lifecycle
                             .available()
-                            .and_then(|lifecycle| lifecycle.analysis_report_identity.as_deref())
+                            .and_then(|lifecycle| lifecycle.scan_result_identity.as_deref())
                             .unwrap_or("<absent>");
-                        if expected_analysis != observed_analysis {
-                            warnings.push(
-                                "lifecycle identity mismatch: analysis report binding".to_string(),
-                            );
+                        if expected_scan != observed_scan {
+                            warnings.push("lifecycle identity mismatch: scan binding".to_string());
                             lifecycle = Availability::identity_mismatch(
-                                "analysis_report_identity_sha256",
-                                expected_analysis,
-                                observed_analysis,
+                                "scan_result_identity_sha256",
+                                expected_scan,
+                                observed_scan,
                             );
+                        } else {
+                            let expected_analysis =
+                                analysis.report_identity.as_deref().unwrap_or("<absent>");
+                            let observed_analysis = lifecycle
+                                .available()
+                                .and_then(|lifecycle| lifecycle.analysis_report_identity.as_deref())
+                                .unwrap_or("<absent>");
+                            if expected_analysis != observed_analysis {
+                                warnings.push(
+                                    "lifecycle identity mismatch: analysis report binding"
+                                        .to_string(),
+                                );
+                                lifecycle = Availability::identity_mismatch(
+                                    "analysis_report_identity_sha256",
+                                    expected_analysis,
+                                    observed_analysis,
+                                );
+                            }
                         }
                     }
-                }
-                _ => {
-                    lifecycle = Availability::missing_dependency(
-                        "scan and bound analysis artifacts are required",
-                    );
+                    _ => {
+                        lifecycle = Availability::missing_dependency(
+                            "scan and bound analysis artifacts are required",
+                        );
+                    }
                 }
             }
         }
@@ -347,14 +409,10 @@ impl SessionView {
                     latest_close: member.and_then(|member| member.retest.last_close.clone()),
                     broken_high: member.and_then(|member| member.levels.broken_high.clone()),
                     vs_level_percent: candidate.summary.vs_level_percent.clone(),
-                    display_stop: member.and_then(|member| {
-                        member
-                            .levels
-                            .display_stop
-                            .clone()
-                            .or_else(|| member.levels.structural_stop.clone())
-                    }),
-                    stop_atr: member.and_then(|member| member.levels.support_distance_atr.clone()),
+                    display_stop: member.and_then(|member| member.levels.display_stop.clone()),
+                    // Stop ATR is the artifact's risk-to-stop distance, not the
+                    // nearest-support distance.
+                    stop_atr: member.and_then(|member| member.levels.risk_atr.clone()),
                     retest_state: member.and_then(|member| member.retest.state.clone()),
                     age_sessions: member.and_then(|member| member.retest.sessions_after_event),
                     nearest_resistance: member.and_then(|member| {
@@ -405,6 +463,14 @@ impl SessionView {
                 .lifecycle
                 .available()
                 .and_then(|lifecycle| lifecycle.report_identity.clone()),
+            lifecycle_scan_binding: self
+                .lifecycle
+                .available()
+                .and_then(|lifecycle| lifecycle.scan_result_identity.clone()),
+            lifecycle_analysis_binding: self
+                .lifecycle
+                .available()
+                .and_then(|lifecycle| lifecycle.analysis_report_identity.clone()),
             research_contract: self
                 .research
                 .available()
@@ -413,10 +479,45 @@ impl SessionView {
                 .breadth
                 .available()
                 .map(|breadth| breadth.schema.clone()),
+            breadth_window_first: self
+                .breadth
+                .available()
+                .and_then(|breadth| breadth.window_first.clone()),
+            breadth_window_last: self
+                .breadth
+                .available()
+                .and_then(|breadth| breadth.window_last.clone()),
             benchmark_state: self
                 .benchmark
                 .available()
                 .and_then(|benchmark| benchmark.state.clone()),
+            benchmark_store_namespace: self
+                .benchmark
+                .available()
+                .and_then(|benchmark| benchmark.store_namespace.clone()),
+            benchmark_store_last_session: self
+                .benchmark
+                .available()
+                .and_then(|benchmark| benchmark.store_last_session.clone()),
+            benchmark_expected_session: self
+                .benchmark
+                .available()
+                .and_then(|benchmark| benchmark.expected_session.clone()),
+            provider_evidence: self
+                .analysis
+                .available()
+                .map(|analysis| {
+                    analysis
+                        .members
+                        .iter()
+                        .map(|member| ProviderEvidenceView {
+                            symbol: member.symbol.clone(),
+                            request_count: member.provider_history.request_count,
+                            retrieved_at: member.provider_history.retrieved_at.clone(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             artifacts: self.artifacts.clone(),
         }
     }

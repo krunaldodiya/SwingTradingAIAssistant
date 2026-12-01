@@ -69,6 +69,9 @@ fn markdown_export_contains_the_gate_matrix_and_boundary() {
     assert!(text.contains("| AAA |"));
     assert!(text.contains("PEND"));
     assert!(text.contains("FAIL"));
+    assert!(text.contains("Scanned: **3**; evaluated: 3"));
+    assert!(text.contains("Scanned-member median return"));
+    assert!(text.contains("Benchmark caveat"));
     assert!(text.contains("## Boundary"));
     assert!(text.contains("not a recommendation"));
     assert!(text.contains("Fundamentals"));
@@ -251,4 +254,31 @@ fn markdown_export_survives_zero_candidates() {
     let text = markdown_export(&session);
     assert!(text.contains("No candidates"));
     assert!(text.contains("## Boundary"));
+}
+
+#[test]
+fn markdown_marks_a_missing_scan_as_unavailable_not_empty() {
+    let fixture = Fixture::full();
+    fixture.remove("scan-2026-11-30.json");
+    let session = load(&fixture);
+    let text = markdown_export(&session);
+    assert!(text.contains("Scan unavailable"));
+    assert!(!text.contains("No candidates."));
+    assert!(!text.contains("No progress rows."));
+}
+
+#[test]
+fn markdown_marks_a_missing_analysis_outcome_as_unavailable() {
+    let fixture = Fixture::full();
+    fixture.remove("analysis-2026-11-30.json");
+    let session = load(&fixture);
+    let text = markdown_export(&session);
+    assert!(text.contains("ANALYSIS_UNAVAILABLE"));
+    assert!(text.contains("Analysis unavailable"));
+    assert!(!text.contains("No research-watch members."));
+    assert!(
+        !text.contains(
+            "| AAA | NIFTY_100 | BOS | 5 | 102.00 | 90.00 | 12.00 | RESEARCH_CANDIDATE |"
+        )
+    );
 }

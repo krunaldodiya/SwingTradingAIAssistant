@@ -40,6 +40,8 @@ pub enum ExportError {
     NotDirectory(String),
     #[error("export target already exists: {0}")]
     Exists(String),
+    #[error("export path is not a safe regular path: {0}")]
+    InsecurePath(String),
     #[error("export into a storage root with loose permissions is blocked")]
     InsecureStorageRoot,
     #[error("could not write export {path}: {source}")]
@@ -97,8 +99,12 @@ pub fn markdown_export(session: &SessionView) -> String {
                 out.push_str(&format!("- Evidence handle: `{handle}`\n"));
             }
             out.push_str(&format!(
-                "- Members evaluated: **{}** (eligible {}, ineligible {}, unknown {})\n",
-                scan.total_stocks, scan.eligible_count, scan.ineligible_count, scan.unknown_count
+                "- Scanned: **{}**; evaluated: {} (eligible {}, ineligible {}, unknown {})\n",
+                scan.total_stocks,
+                scan.evaluated_count,
+                scan.eligible_count,
+                scan.ineligible_count,
+                scan.unknown_count
             ));
             out.push_str(&format!("- Candidates: **{}**\n", scan.candidate_count));
             if let Some(regime) = &scan.market_regime.regime {
@@ -112,9 +118,14 @@ pub fn markdown_export(session: &SessionView) -> String {
                 ));
             }
             if let Some(benchmark) = &scan.benchmark_median_return_20d {
-                out.push_str(&format!(
-                    "- Benchmark median return: {benchmark} (scanned-member median)\n"
-                ));
+                out.push_str(&format!("- Scanned-member median return: {benchmark}\n"));
+            }
+            if let Some(caveat) = session
+                .benchmark
+                .available()
+                .and_then(|benchmark| benchmark.caveat.as_deref())
+            {
+                out.push_str(&format!("- Benchmark caveat: {caveat}\n"));
             }
         }
         None => {
@@ -126,121 +137,129 @@ pub fn markdown_export(session: &SessionView) -> String {
     out.push('\n');
 
     out.push_str("## Candidates\n\n");
-    let candidates = session
-        .scan
-        .available()
-        .map(|scan| scan.candidates.as_slice())
-        .unwrap_or(&[]);
-    if candidates.is_empty() {
-        out.push_str("No candidates.\n\n");
+    if !session.scan.is_available() {
+        out.push_str("- Scan unavailable: ");
+        out.push_str(&availability_text(&session.scan));
+        out.push_str("\n\n");
     } else {
-        out.push_str("| Symbol | Tier | Event | Age | Price | Stop | Risk/share | Outcome |\n");
-        out.push_str("|---|---|---|---:|---:|---:|---:|---|\n");
-        for candidate in candidates {
-            out.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
-                md_cell(&candidate.symbol),
-                md_cell(candidate.universe_tier.as_deref().unwrap_or("—")),
-                md_cell(candidate.summary.setup_event.as_deref().unwrap_or("—")),
-                candidate
-                    .summary
-                    .age_completed_sessions
-                    .map(|value| value.to_string())
-                    .unwrap_or_else(|| "—".to_string()),
-                md_cell(
-                    candidate
-                        .summary
-                        .current_price_inr
-                        .as_deref()
-                        .unwrap_or("—")
-                ),
-                md_cell(
-                    candidate
-                        .summary
-                        .supporting_stop_inr
-                        .as_deref()
-                        .unwrap_or("—")
-                ),
-                md_cell(
-                    candidate
-                        .summary
-                        .risk_per_share_inr
-                        .as_deref()
-                        .unwrap_or("—")
-                ),
-                md_cell(candidate_outcome(candidate))
-            ));
-        }
-        out.push('\n');
-
-        for candidate in candidates {
-            let failed: Vec<&str> = candidate
-                .gates
-                .iter()
-                .filter(|gate| gate.status == crate::view::GateStatus::Fail)
-                .map(|gate| gate.id.as_str())
-                .collect();
-            let pending: Vec<&str> = candidate
-                .gates
-                .iter()
-                .filter(|gate| gate.status == crate::view::GateStatus::Pending)
-                .map(|gate| gate.id.as_str())
-                .collect();
-            if !failed.is_empty() || !pending.is_empty() {
+        let candidates = session
+            .scan
+            .available()
+            .map(|scan| scan.candidates.as_slice())
+            .unwrap_or(&[]);
+        if candidates.is_empty() {
+            out.push_str("No candidates.\n\n");
+        } else {
+            out.push_str("| Symbol | Tier | Event | Age | Price | Stop | Risk/share | Outcome |\n");
+            out.push_str("|---|---|---|---:|---:|---:|---:|---|\n");
+            for candidate in candidates {
                 out.push_str(&format!(
-                    "- `{}`: FAIL {}; PENDING {}.\n",
-                    candidate.symbol,
-                    if failed.is_empty() {
-                        "—".to_string()
-                    } else {
-                        failed.join(", ")
-                    },
-                    if pending.is_empty() {
-                        "—".to_string()
-                    } else {
-                        pending.join(", ")
-                    }
+                    "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                    md_cell(&candidate.symbol),
+                    md_cell(candidate.universe_tier.as_deref().unwrap_or("—")),
+                    md_cell(candidate.summary.setup_event.as_deref().unwrap_or("—")),
+                    candidate
+                        .summary
+                        .age_completed_sessions
+                        .map(|value| value.to_string())
+                        .unwrap_or_else(|| "—".to_string()),
+                    md_cell(
+                        candidate
+                            .summary
+                            .current_price_inr
+                            .as_deref()
+                            .unwrap_or("—")
+                    ),
+                    md_cell(
+                        candidate
+                            .summary
+                            .supporting_stop_inr
+                            .as_deref()
+                            .unwrap_or("—")
+                    ),
+                    md_cell(
+                        candidate
+                            .summary
+                            .risk_per_share_inr
+                            .as_deref()
+                            .unwrap_or("—")
+                    ),
+                    md_cell(candidate_outcome(candidate))
                 ));
             }
+            out.push('\n');
+
+            for candidate in candidates {
+                let failed: Vec<&str> = candidate
+                    .gates
+                    .iter()
+                    .filter(|gate| gate.status == crate::view::GateStatus::Fail)
+                    .map(|gate| gate.id.as_str())
+                    .collect();
+                let pending: Vec<&str> = candidate
+                    .gates
+                    .iter()
+                    .filter(|gate| gate.status == crate::view::GateStatus::Pending)
+                    .map(|gate| gate.id.as_str())
+                    .collect();
+                if !failed.is_empty() || !pending.is_empty() {
+                    out.push_str(&format!(
+                        "- `{}`: FAIL {}; PENDING {}.\n",
+                        candidate.symbol,
+                        if failed.is_empty() {
+                            "—".to_string()
+                        } else {
+                            failed.join(", ")
+                        },
+                        if pending.is_empty() {
+                            "—".to_string()
+                        } else {
+                            pending.join(", ")
+                        }
+                    ));
+                }
+            }
+            out.push('\n');
+        }
+
+        out.push_str("### Strict policy gates\n\n");
+        out.push_str(
+            "Displayed from `swing-analysis-policy@v1`; no gate is re-evaluated here.\n\n",
+        );
+        out.push_str(
+            "| Symbol | Outcome | ATR | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |\n",
+        );
+        out.push_str("|---|---|---|---|---|---|---|---|---|---|\n");
+        let mut wrote_gate_row = false;
+        for candidate in candidates {
+            let cells: Vec<&str> = candidate
+                .gates
+                .iter()
+                .take(8)
+                .map(|gate| gate.status.short_label())
+                .collect();
+            if cells.len() == 8 {
+                out.push_str(&format!(
+                    "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                    md_cell(&candidate.symbol),
+                    md_cell(candidate_outcome(candidate)),
+                    cells[0],
+                    cells[1],
+                    cells[2],
+                    cells[3],
+                    cells[4],
+                    cells[5],
+                    cells[6],
+                    cells[7]
+                ));
+                wrote_gate_row = true;
+            }
+        }
+        if !wrote_gate_row {
+            out.push_str("| — | — | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV |\n");
         }
         out.push('\n');
     }
-
-    out.push_str("### Strict policy gates\n\n");
-    out.push_str("Displayed from `swing-analysis-policy@v1`; no gate is re-evaluated here.\n\n");
-    out.push_str(
-        "| Symbol | Outcome | ATR | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |\n",
-    );
-    out.push_str("|---|---|---|---|---|---|---|---|---|---|\n");
-    let mut wrote_gate_row = false;
-    for candidate in candidates {
-        let cells: Vec<&str> = candidate
-            .gates
-            .iter()
-            .take(8)
-            .map(|gate| gate.status.short_label())
-            .collect();
-        if cells.len() == 8 {
-            out.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
-                md_cell(&candidate.symbol),
-                md_cell(candidate_outcome(candidate)),
-                cells[0],
-                cells[1],
-                cells[2],
-                cells[3],
-                cells[4],
-                cells[5],
-                cells[6],
-                cells[7]
-            ));
-            wrote_gate_row = true;
-        }
-    }
-    if !wrote_gate_row {
-        out.push_str("| — | — | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV |\n");
-    }
-    out.push('\n');
 
     out.push_str("## Research watchlist and artifact-observed progress\n\n");
     out.push_str("Provisional watch tier only; not a strict finalist or a recommendation.\n\n");
@@ -259,7 +278,11 @@ pub fn markdown_export(session: &SessionView) -> String {
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    if watch_rows.is_empty() {
+    if !session.analysis.is_available() {
+        out.push_str("- Analysis unavailable: ");
+        out.push_str(&availability_text(&session.analysis));
+        out.push_str("\n\n");
+    } else if watch_rows.is_empty() {
         out.push_str("No research-watch members.\n\n");
     } else {
         out.push_str("| Symbol | Tier | Volume | Weekly | Candle | Risk ATR | Flags |\n");
@@ -291,7 +314,15 @@ pub fn markdown_export(session: &SessionView) -> String {
     out.push_str(
         "Progress is copied from retained analysis; it is not P&L or a performance claim.\n\n",
     );
-    if progress.is_empty() {
+    if !session.scan.is_available() {
+        out.push_str("- Progress unavailable: ");
+        out.push_str(&availability_text(&session.scan));
+        out.push_str("\n\n");
+    } else if !session.analysis.is_available() {
+        out.push_str("- Progress unavailable: ");
+        out.push_str(&availability_text(&session.analysis));
+        out.push_str("\n\n");
+    } else if progress.is_empty() {
         out.push_str("No progress rows.\n\n");
     } else {
         out.push_str("| Symbol | Last | Vs level | Stop | Stop ATR | Retest | Age | Res ATR |\n");
@@ -300,15 +331,23 @@ pub fn markdown_export(session: &SessionView) -> String {
             out.push_str(&format!(
                 "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 md_cell(&row.symbol),
-                md_cell(row.latest_close.as_deref().unwrap_or("—")),
-                md_cell(row.vs_level_percent.as_deref().unwrap_or("—")),
-                md_cell(row.display_stop.as_deref().unwrap_or("—")),
-                md_cell(row.stop_atr.as_deref().unwrap_or("—")),
-                md_cell(row.retest_state.as_deref().unwrap_or("—")),
+                md_cell(row.latest_close.as_deref().unwrap_or("— (not in artifact)")),
+                md_cell(
+                    row.vs_level_percent
+                        .as_deref()
+                        .unwrap_or("— (not in artifact)")
+                ),
+                md_cell(row.display_stop.as_deref().unwrap_or("— (not in artifact)")),
+                md_cell(row.stop_atr.as_deref().unwrap_or("— (not in artifact)")),
+                md_cell(row.retest_state.as_deref().unwrap_or("— (not in artifact)")),
                 row.age_sessions
                     .map(|value| value.to_string())
                     .unwrap_or_else(|| "—".to_string()),
-                md_cell(row.resistance_atr.as_deref().unwrap_or("—")),
+                md_cell(
+                    row.resistance_atr
+                        .as_deref()
+                        .unwrap_or("— (not in artifact)")
+                ),
             ));
         }
         out.push('\n');
@@ -608,13 +647,36 @@ pub fn write_export(
         ExportFormat::Csv => {
             let bundle = csv_export(session);
             let path = directory.join(format!("swing-research-{}-csv", session.session));
-            if path.exists() && !options.overwrite {
-                return Err(ExportError::Exists(path.display().to_string()));
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) if metadata.file_type().is_symlink() => {
+                    return Err(ExportError::InsecurePath(format!(
+                        "{} is a symbolic link",
+                        path.display()
+                    )));
+                }
+                Ok(metadata) if !metadata.is_dir() => {
+                    return Err(ExportError::InsecurePath(format!(
+                        "{} is not a directory",
+                        path.display()
+                    )));
+                }
+                Ok(_) if !options.overwrite => {
+                    return Err(ExportError::Exists(path.display().to_string()));
+                }
+                Ok(_) => {}
+                Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                    fs::create_dir_all(&path).map_err(|source| ExportError::Io {
+                        path: path.display().to_string(),
+                        source,
+                    })?;
+                }
+                Err(source) => {
+                    return Err(ExportError::Io {
+                        path: path.display().to_string(),
+                        source,
+                    });
+                }
             }
-            fs::create_dir_all(&path).map_err(|source| ExportError::Io {
-                path: path.display().to_string(),
-                source,
-            })?;
             let mut paths = Vec::new();
             for (name, text) in [
                 ("candidates.csv", bundle.candidates),
@@ -632,51 +694,92 @@ pub fn write_export(
 }
 
 fn write_file(path: &Path, bytes: &[u8], overwrite: bool) -> Result<(), ExportError> {
-    if path.exists() && !overwrite {
-        return Err(ExportError::Exists(path.display().to_string()));
+    if let Ok(metadata) = fs::symlink_metadata(path) {
+        if metadata.file_type().is_symlink() {
+            return Err(ExportError::InsecurePath(format!(
+                "{} is a symbolic link",
+                path.display()
+            )));
+        }
+        if !metadata.is_file() {
+            return Err(ExportError::InsecurePath(format!(
+                "{} is not a regular file",
+                path.display()
+            )));
+        }
+        if !overwrite {
+            return Err(ExportError::Exists(path.display().to_string()));
+        }
     }
-    let mut options = fs::OpenOptions::new();
-    options.write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    if overwrite {
-        options.create(true).truncate(true);
-    } else {
-        options.create_new(true);
-    }
-    let mut file = options.open(path).map_err(|source| ExportError::Io {
-        path: path.display().to_string(),
-        source,
-    })?;
-    file.write_all(bytes).map_err(|source| ExportError::Io {
-        path: path.display().to_string(),
-        source,
-    })?;
+
+    let parent = path
+        .parent()
+        .ok_or_else(|| ExportError::NotDirectory(path.display().to_string()))?;
+    let mut temporary = tempfile::Builder::new()
+        .prefix(".swing-export-")
+        .tempfile_in(parent)
+        .map_err(|source| ExportError::Io {
+            path: path.display().to_string(),
+            source,
+        })?;
+    temporary
+        .write_all(bytes)
+        .map_err(|source| ExportError::Io {
+            path: path.display().to_string(),
+            source,
+        })?;
+    temporary
+        .as_file()
+        .sync_all()
+        .map_err(|source| ExportError::Io {
+            path: path.display().to_string(),
+            source,
+        })?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+        fs::set_permissions(temporary.path(), fs::Permissions::from_mode(0o600)).map_err(
+            |source| ExportError::Io {
+                path: path.display().to_string(),
+                source,
+            },
+        )?;
+    }
+
+    if overwrite {
+        temporary.persist(path).map_err(|error| ExportError::Io {
+            path: path.display().to_string(),
+            source: error.error,
+        })?;
+    } else {
+        temporary
+            .persist_noclobber(path)
+            .map_err(|error| match error.error.kind() {
+                std::io::ErrorKind::AlreadyExists => {
+                    ExportError::Exists(path.display().to_string())
+                }
+                _ => ExportError::Io {
+                    path: path.display().to_string(),
+                    source: error.error,
+                },
+            })?;
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600)).map_err(|source| {
+            ExportError::Io {
+                path: path.display().to_string(),
+                source,
+            }
+        })?;
     }
     Ok(())
 }
 
 fn candidate_outcome(candidate: &CandidateView) -> &str {
-    candidate
-        .analysis_member
-        .as_ref()
-        .and_then(|member| member.policy_outcome.as_deref())
-        .or_else(|| {
-            candidate
-                .analysis_member
-                .as_ref()
-                .and_then(|member| member.tier.as_ref())
-                .map(|tier| tier.tier.as_str())
-        })
-        .or(candidate.decision.as_deref())
-        .unwrap_or("UNKNOWN")
+    candidate.outcome()
 }
 
 fn soft_strength(tier: &crate::view::ResearchTierView, id: &str) -> String {

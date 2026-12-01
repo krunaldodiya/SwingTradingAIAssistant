@@ -54,6 +54,10 @@ pub fn parse_scan(raw: &RawArtifact) -> Result<ScanView, String> {
         .iter()
         .map(parse_candidate)
         .collect::<Result<Vec<_>, _>>()?;
+    ensure_unique_symbols(
+        candidates.iter().map(|candidate| &candidate.symbol),
+        "candidate",
+    )?;
 
     let other_stocks = scan
         .get("other_stocks")
@@ -300,6 +304,10 @@ pub fn parse_analysis(raw: &RawArtifact) -> Result<AnalysisView, String> {
         .iter()
         .map(parse_analysis_member)
         .collect::<Result<Vec<_>, _>>()?;
+    ensure_unique_symbols(
+        members.iter().map(|member| &member.symbol),
+        "analysis member",
+    )?;
 
     Ok(AnalysisView {
         schema,
@@ -684,23 +692,53 @@ pub fn parse_lifecycle(raw: &RawArtifact) -> Result<LifecycleView, String> {
         .iter()
         .map(|member| {
             let symbol = text_at(member, &["symbol"]).ok_or("lifecycle symbol is missing")?;
+            let mut by_id = std::collections::BTreeMap::new();
+            for stage in rows_at(member, &["stages"]) {
+                let id = text_at(stage, &["id"]).ok_or("lifecycle stage id is missing")?;
+                if by_id.contains_key(&id) {
+                    return Err(format!("duplicate lifecycle stage {id}"));
+                }
+                let observed = value_at(stage, &["observed"]);
+                by_id.insert(
+                    id.clone(),
+                    LifecycleStageView {
+                        id,
+                        status: text_at(stage, &["status"]),
+                        observed_display: display_value(&observed),
+                        observed,
+                        reason: None,
+                    },
+                );
+            }
+            let mut stages = Vec::new();
+            for id in [
+                "UNIVERSE",
+                "DATA",
+                "SAFETY",
+                "STRUCTURE",
+                "POLICY",
+                "CANDIDATE_ANALYSIS",
+                "BASKET",
+            ] {
+                if let Some(stage) = by_id.remove(id) {
+                    stages.push(stage);
+                } else {
+                    stages.push(LifecycleStageView {
+                        id: id.to_string(),
+                        status: Some("UNAVAILABLE".to_string()),
+                        observed_display: "—".to_string(),
+                        observed: Value::Null,
+                        reason: Some("NOT_PRESENT_IN_ARTIFACT".to_string()),
+                    });
+                }
+            }
+            stages.extend(by_id.into_values());
             Ok(LifecycleMemberView {
                 symbol,
                 industry: text_at(member, &["industry"]),
                 decision: text_at(member, &["decision"]),
                 identity: text_at(member, &["lifecycle_identity_sha256"]),
-                stages: rows_at(member, &["stages"])
-                    .iter()
-                    .map(|stage| {
-                        let observed = value_at(stage, &["observed"]);
-                        LifecycleStageView {
-                            id: text_at(stage, &["id"]).unwrap_or_else(|| "?".to_string()),
-                            status: text_at(stage, &["status"]),
-                            observed_display: display_value(&observed),
-                            observed,
-                        }
-                    })
-                    .collect(),
+                stages,
                 raw: member.clone(),
             })
         })
@@ -717,6 +755,19 @@ pub fn parse_lifecycle(raw: &RawArtifact) -> Result<LifecycleView, String> {
         members,
         raw: value.clone(),
     })
+}
+
+fn ensure_unique_symbols<'a>(
+    symbols: impl Iterator<Item = &'a String>,
+    kind: &str,
+) -> Result<(), String> {
+    let mut seen = std::collections::BTreeSet::new();
+    for symbol in symbols {
+        if !seen.insert(symbol.to_ascii_uppercase()) {
+            return Err(format!("duplicate {kind} symbol: {symbol}"));
+        }
+    }
+    Ok(())
 }
 
 pub fn parse_benchmark(raw: &RawArtifact) -> Result<BenchmarkView, String> {

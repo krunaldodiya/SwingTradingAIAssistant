@@ -1,4 +1,7 @@
-use super::{joined, opt, opt_num, soft_strength, visible_deferred_capabilities};
+use super::{
+    artifact_or_missing, artifact_or_missing_num, joined, opt, opt_num, soft_strength,
+    visible_deferred_capabilities,
+};
 use crate::app::AppState;
 use crate::components::{self, Tone};
 use crate::theme::*;
@@ -96,39 +99,43 @@ fn summary(session: &SessionView, scan: &swing_core::ScanView) -> impl IntoEleme
         .available()
         .and_then(|benchmark| benchmark.state.clone())
         .unwrap_or_else(|| "UNAVAILABLE".to_string());
-    let watch = session
-        .analysis
-        .available()
-        .map(|analysis| {
-            analysis
-                .members
-                .iter()
-                .filter(|member| {
-                    member.tier.as_ref().is_some_and(|tier| {
-                        tier.tier == "RESEARCH_QUALIFIED" || tier.tier == "RESEARCH_WATCH"
-                    })
+    let watch = session.analysis.available().map(|analysis| {
+        analysis
+            .members
+            .iter()
+            .filter(|member| {
+                member.tier.as_ref().is_some_and(|tier| {
+                    tier.tier == "RESEARCH_QUALIFIED" || tier.tier == "RESEARCH_WATCH"
                 })
-                .count()
-        })
-        .unwrap_or(0);
+            })
+            .count()
+            .to_string()
+    });
+    let watch_sub = match watch {
+        Some(count) => format!("{count} research-watch"),
+        None => "analysis unavailable".to_string(),
+    };
 
-    div()
+    let row = div()
         .flex()
         .flex_row()
         .gap_3()
         .w_full()
         .child(components::metric_card(
-            "MEMBERS EVALUATED",
+            "TOTAL SCANNED",
             scan.total_stocks.to_string(),
             &format!(
-                "eligible {} · ineligible {} · unknown {}",
-                scan.eligible_count, scan.ineligible_count, scan.unknown_count
+                "evaluated {} · eligible {} · ineligible {} · unknown {}",
+                scan.evaluated_count,
+                scan.eligible_count,
+                scan.ineligible_count,
+                scan.unknown_count
             ),
         ))
         .child(components::metric_card(
             "CANDIDATES",
             scan.candidate_count.to_string(),
-            &format!("{} research-watch", watch),
+            &watch_sub,
         ))
         .child(components::metric_card(
             "REGIME",
@@ -145,13 +152,25 @@ fn summary(session: &SessionView, scan: &swing_core::ScanView) -> impl IntoEleme
         .child(components::metric_card(
             "BENCHMARK",
             benchmark,
-            &format!("median return {}", opt(&scan.benchmark_median_return_20d)),
-        ))
+            &format!(
+                "scanned-member median return {}",
+                opt(&scan.benchmark_median_return_20d)
+            ),
+        ));
+    let mut column = div().flex().flex_col().gap_2().w_full().child(row);
+    if let Some(caveat) = session
+        .benchmark
+        .available()
+        .and_then(|benchmark| benchmark.caveat.as_deref())
+    {
+        column = column.child(components::note(&format!("Benchmark caveat: {caveat}")));
+    }
+    column
 }
 
 fn candidates(session: &SessionView, cx: &mut Context<AppState>) -> AnyElement {
     let Some(scan) = session.scan.available() else {
-        return div().into_any_element();
+        return components::availability_notice("Candidates", &session.scan).into_any_element();
     };
     let mut body = div().flex().flex_col().gap_2().w_full();
     body = body.child(components::table_header(vec![
@@ -170,19 +189,7 @@ fn candidates(session: &SessionView, cx: &mut Context<AppState>) -> AnyElement {
     }
 
     for candidate in &scan.candidates {
-        let outcome = candidate
-            .analysis_member
-            .as_ref()
-            .and_then(|member| member.policy_outcome.clone())
-            .or_else(|| {
-                candidate
-                    .analysis_member
-                    .as_ref()
-                    .and_then(|member| member.tier.as_ref())
-                    .map(|tier| tier.tier.clone())
-            })
-            .or_else(|| candidate.decision.clone())
-            .unwrap_or_else(|| "UNKNOWN".to_string());
+        let outcome = candidate.outcome().to_string();
         let tone = tone_for_outcome(&outcome);
         let symbol = candidate.symbol.clone();
 
@@ -225,7 +232,8 @@ fn candidates(session: &SessionView, cx: &mut Context<AppState>) -> AnyElement {
 
 fn gate_matrix(session: &SessionView) -> AnyElement {
     let Some(scan) = session.scan.available() else {
-        return div().into_any_element();
+        return components::availability_notice("Strict policy gates", &session.scan)
+            .into_any_element();
     };
     let mut body = div().flex().flex_col().gap_2().w_full();
     let mut headers = vec![("Symbol", 110.)];
@@ -242,11 +250,7 @@ fn gate_matrix(session: &SessionView) -> AnyElement {
         for gate in candidate.gates.iter().take(8) {
             cells.push(components::status_cell(78., gate.status));
         }
-        let outcome = candidate
-            .analysis_member
-            .as_ref()
-            .and_then(|member| member.policy_outcome.clone())
-            .unwrap_or_else(|| "UNKNOWN".to_string());
+        let outcome = candidate.outcome().to_string();
         cells.push(
             div()
                 .w(px(170.))
@@ -323,7 +327,15 @@ fn watchlist(session: &SessionView) -> impl IntoElement {
     components::section("Research watchlist", body).into_any_element()
 }
 
-fn progress(session: &SessionView) -> impl IntoElement {
+fn progress(session: &SessionView) -> AnyElement {
+    if !session.scan.is_available() {
+        return components::availability_notice("Artifact-observed progress", &session.scan)
+            .into_any_element();
+    }
+    if !session.analysis.is_available() {
+        return components::availability_notice("Artifact-observed progress", &session.analysis)
+            .into_any_element();
+    }
     let rows = session.progress_rows();
     let mut body = div().flex().flex_col().gap_2().w_full();
     body = body.child(components::table_header(vec![
@@ -342,19 +354,19 @@ fn progress(session: &SessionView) -> impl IntoElement {
     for row in &rows {
         body = body.child(components::row(vec![
             components::cell(110., row.symbol.clone()).into_any_element(),
-            components::cell(95., opt(&row.latest_close)).into_any_element(),
-            components::cell(95., opt(&row.vs_level_percent)).into_any_element(),
-            components::cell(95., opt(&row.display_stop)).into_any_element(),
-            components::cell(95., opt(&row.stop_atr)).into_any_element(),
-            components::cell(95., opt(&row.retest_state)).into_any_element(),
-            components::cell(55., opt_num(row.age_sessions)).into_any_element(),
-            components::cell(90., opt(&row.resistance_atr)).into_any_element(),
+            components::cell(95., artifact_or_missing(&row.latest_close)).into_any_element(),
+            components::cell(95., artifact_or_missing(&row.vs_level_percent)).into_any_element(),
+            components::cell(95., artifact_or_missing(&row.display_stop)).into_any_element(),
+            components::cell(95., artifact_or_missing(&row.stop_atr)).into_any_element(),
+            components::cell(95., artifact_or_missing(&row.retest_state)).into_any_element(),
+            components::cell(55., artifact_or_missing_num(row.age_sessions)).into_any_element(),
+            components::cell(90., artifact_or_missing(&row.resistance_atr)).into_any_element(),
         ]));
     }
     body = body.child(components::note(
         "Progress is copied from retained analysis; it is not P&L or a performance claim.",
     ));
-    components::section("Artifact-observed progress", body)
+    components::section("Artifact-observed progress", body).into_any_element()
 }
 
 fn breadth(session: &SessionView) -> impl IntoElement {

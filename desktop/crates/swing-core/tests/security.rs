@@ -173,3 +173,59 @@ fn hard_linked_artifact_is_rejected() {
         ));
     }
 }
+
+#[test]
+fn symlinked_export_file_is_rejected_and_target_is_unchanged() {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let fixture = Fixture::full();
+        let session = load(&fixture);
+        let out = tempfile::tempdir().expect("out");
+        let outside = out.path().join("outside.txt");
+        std::fs::write(&outside, "SAFE").expect("outside");
+        let link = out.path().join("swing-research-2026-11-30.json");
+        symlink(&outside, &link).expect("symlink");
+
+        let error = write_export(
+            &session,
+            ExportFormat::Json,
+            out.path(),
+            "2026-12-01T00:00:00Z",
+            &ExportOptions { overwrite: true },
+        )
+        .expect_err("must reject symlink");
+        assert!(matches!(
+            error,
+            swing_core::export::ExportError::InsecurePath(_)
+        ));
+        assert_eq!(std::fs::read_to_string(&outside).expect("read"), "SAFE");
+    }
+}
+
+#[test]
+fn symlinked_csv_bundle_directory_is_rejected() {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let fixture = Fixture::full();
+        let session = load(&fixture);
+        let out = tempfile::tempdir().expect("out");
+        let outside = tempfile::tempdir().expect("outside");
+        let link = out.path().join("swing-research-2026-11-30-csv");
+        symlink(outside.path(), &link).expect("symlink");
+
+        let error = write_export(
+            &session,
+            ExportFormat::Csv,
+            out.path(),
+            "2026-12-01T00:00:00Z",
+            &ExportOptions { overwrite: true },
+        )
+        .expect_err("must reject symlinked bundle");
+        assert!(matches!(
+            error,
+            swing_core::export::ExportError::InsecurePath(_)
+        ));
+    }
+}

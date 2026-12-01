@@ -14,6 +14,18 @@ pub fn opt_num(value: Option<u64>) -> String {
         .unwrap_or_else(|| "—".to_string())
 }
 
+pub fn artifact_or_missing(value: &Option<String>) -> String {
+    value
+        .clone()
+        .unwrap_or_else(|| "— (not in artifact)".to_string())
+}
+
+pub fn artifact_or_missing_num(value: Option<u64>) -> String {
+    value
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "— (not in artifact)".to_string())
+}
+
 pub fn joined(values: &[String]) -> String {
     if values.is_empty() {
         "—".to_string()

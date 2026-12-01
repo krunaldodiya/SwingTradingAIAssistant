@@ -573,3 +573,232 @@ fn raw_value_helper_is_available_for_advanced_evidence() {
     let raw: &Value = &candidate.raw;
     assert_eq!(raw["symbol"], "AAA");
 }
+
+#[test]
+fn empty_report_identity_is_not_a_binding() {
+    let fixture = Fixture::full();
+    let mut analysis = analysis_page(SCAN_ID);
+    analysis["report_identity_sha256"] = json!("");
+    fixture.write_json("analysis-2026-11-30.json", analysis);
+
+    let session = load(&fixture);
+    assert!(!session.analysis.is_available());
+    assert!(matches!(
+        session.analysis,
+        Availability::IdentityMismatch { .. }
+    ));
+}
+
+#[test]
+fn empty_scan_identity_fails_closed_and_blocks_analysis() {
+    let fixture = Fixture::full();
+    let mut scan = scan_page(SCAN_ID, RUNTIME_ID);
+    scan["scan"]["result_identity_sha256"] = json!("");
+    fixture.write_json("scan-2026-11-30.json", scan);
+
+    let session = load(&fixture);
+    assert!(!session.scan.is_available());
+    assert!(!session.analysis.is_available());
+}
+
+#[test]
+fn whitespace_identity_is_not_a_binding() {
+    let fixture = Fixture::full();
+    let mut scan = scan_page(SCAN_ID, RUNTIME_ID);
+    scan["scan"]["result_identity_sha256"] = json!("   ");
+    fixture.write_json("scan-2026-11-30.json", scan);
+
+    let session = load(&fixture);
+    assert!(!session.scan.is_available());
+    assert!(!session.analysis.is_available());
+}
+
+#[test]
+fn analysis_latest_session_must_match_the_selected_session() {
+    let fixture = Fixture::full();
+    let mut analysis = analysis_page(SCAN_ID);
+    analysis["latest_session"] = json!("2026-11-29");
+    fixture.write_json("analysis-2026-11-30.json", analysis);
+
+    let session = load(&fixture);
+    match &session.analysis {
+        Availability::IdentityMismatch { field, .. } => assert_eq!(field, "latest_session"),
+        other => panic!("expected session mismatch, got {other:?}"),
+    }
+}
+
+#[test]
+fn duplicate_json_object_keys_are_corrupt() {
+    let fixture = Fixture::full();
+    let text = serde_json::to_string(&scan_page(SCAN_ID, RUNTIME_ID)).expect("json");
+    let duplicate = text.replacen(
+        "\"schema\":\"scan-decision-evidence-envelope@v1\"",
+        "\"schema\":\"scan-decision-evidence-envelope@v1\",\"schema\":\"scan-decision-evidence-envelope@v1\"",
+        1,
+    );
+    assert_ne!(text, duplicate);
+    fixture.write_bytes("scan-2026-11-30.json", duplicate.as_bytes());
+
+    let session = load(&fixture);
+    assert!(
+        matches!(session.scan, Availability::Corrupt { .. }),
+        "scan: {:?}",
+        session.scan
+    );
+}
+
+#[test]
+fn duplicate_candidate_symbols_are_corrupt() {
+    let fixture = Fixture::full();
+    let mut scan = scan_page(SCAN_ID, RUNTIME_ID);
+    let duplicate = scan["scan"]["candidates"][0].clone();
+    scan["scan"]["candidates"]
+        .as_array_mut()
+        .expect("candidates")
+        .push(duplicate);
+    fixture.write_json("scan-2026-11-30.json", scan);
+
+    let session = load(&fixture);
+    assert!(matches!(session.scan, Availability::Corrupt { .. }));
+}
+
+#[test]
+fn duplicate_analysis_member_symbols_are_corrupt() {
+    let fixture = Fixture::full();
+    let mut analysis = analysis_page(SCAN_ID);
+    let duplicate = analysis["members"][0].clone();
+    analysis["members"]
+        .as_array_mut()
+        .expect("members")
+        .push(duplicate);
+    fixture.write_json("analysis-2026-11-30.json", analysis);
+
+    let session = load(&fixture);
+    assert!(matches!(session.analysis, Availability::Corrupt { .. }));
+}
+
+#[test]
+fn progress_uses_the_artifact_stop_risk_atr_and_does_not_substitute_a_stop() {
+    let fixture = Fixture::full();
+    let session = load(&fixture);
+    let row = session
+        .progress_rows()
+        .into_iter()
+        .find(|row| row.symbol == "AAA")
+        .expect("progress row");
+    assert_eq!(row.stop_atr.as_deref(), Some("1.20"));
+    assert_eq!(row.display_stop.as_deref(), Some("90.00"));
+
+    let mut analysis = analysis_page(SCAN_ID);
+    analysis["members"][0]["levels"]
+        .as_object_mut()
+        .expect("levels")
+        .remove("display_stop");
+    fixture.write_json("analysis-2026-11-30.json", analysis);
+    let session = load(&fixture);
+    let row = session
+        .progress_rows()
+        .into_iter()
+        .find(|row| row.symbol == "AAA")
+        .expect("progress row");
+    assert_eq!(row.display_stop, None);
+}
+
+#[test]
+fn partial_lifecycle_keeps_all_seven_stages_with_unavailable_placeholders() {
+    let fixture = Fixture::full();
+    let mut lifecycle = lifecycle_page();
+    lifecycle["members"][0]["stages"] = json!([
+        {"id": "UNIVERSE", "status": "PASS", "observed": {"membership": "NIFTY_200"}}
+    ]);
+    fixture.write_json("lifecycle-2026-11-30.json", lifecycle);
+
+    let session = load(&fixture);
+    let member = session
+        .lifecycle
+        .available()
+        .expect("lifecycle")
+        .members
+        .iter()
+        .find(|member| member.symbol == "AAA")
+        .expect("member");
+    assert_eq!(member.stages.len(), 7);
+    assert_eq!(member.stages[0].id, "UNIVERSE");
+    let missing = member
+        .stages
+        .iter()
+        .find(|stage| stage.id == "BASKET")
+        .expect("basket");
+    assert_eq!(missing.status.as_deref(), Some("UNAVAILABLE"));
+    assert_eq!(missing.reason.as_deref(), Some("NOT_PRESENT_IN_ARTIFACT"));
+}
+
+#[test]
+fn empty_breadth_window_is_not_a_binding() {
+    let fixture = Fixture::full();
+    let mut breadth = breadth_page();
+    breadth["window"]["last"] = json!("");
+    fixture.write_json("breadth-2026-11-30.json", breadth);
+    let session = load(&fixture);
+    assert!(!session.breadth.is_available());
+    assert!(matches!(
+        session.breadth,
+        Availability::IdentityMismatch { .. }
+    ));
+}
+
+#[test]
+fn empty_benchmark_expected_session_is_not_a_binding() {
+    let fixture = Fixture::full();
+    let mut benchmark = benchmark_page();
+    benchmark["expected_session"] = json!("");
+    fixture.write_json("benchmark-freshness-2026-11-30.json", benchmark);
+    let session = load(&fixture);
+    assert!(!session.benchmark.is_available());
+    assert!(matches!(
+        session.benchmark,
+        Availability::IdentityMismatch { .. }
+    ));
+}
+
+#[test]
+fn candidate_without_analysis_member_is_explicitly_unavailable() {
+    let fixture = Fixture::full();
+    fixture.remove("analysis-2026-11-30.json");
+    let session = load(&fixture);
+    let candidate = session.candidate("AAA").expect("candidate");
+    assert_eq!(candidate.outcome(), "ANALYSIS_UNAVAILABLE");
+    assert_eq!(candidate.analysis_join, swing_core::JoinStatus::NoMember);
+}
+
+#[test]
+fn invalid_analysis_scan_binding_is_rejected() {
+    let fixture = Fixture::full();
+    let mut analysis = analysis_page(SCAN_ID);
+    analysis["scan_result_identity_sha256"] = json!("not-a-sha256");
+    fixture.write_json("analysis-2026-11-30.json", analysis);
+    let session = load(&fixture);
+    assert!(!session.analysis.is_available());
+}
+
+#[test]
+fn empty_lifecycle_identity_is_rejected() {
+    let fixture = Fixture::full();
+    let mut lifecycle = lifecycle_page();
+    lifecycle["report_identity_sha256"] = json!("");
+    fixture.write_json("lifecycle-2026-11-30.json", lifecycle);
+    let session = load(&fixture);
+    assert!(!session.lifecycle.is_available());
+    assert!(matches!(session.lifecycle, Availability::Corrupt { .. }));
+}
+
+#[test]
+fn empty_lifecycle_binding_is_rejected() {
+    let fixture = Fixture::full();
+    let mut lifecycle = lifecycle_page();
+    lifecycle["scan_result_identity_sha256"] = json!("");
+    fixture.write_json("lifecycle-2026-11-30.json", lifecycle);
+    let session = load(&fixture);
+    assert!(!session.lifecycle.is_available());
+    assert!(matches!(session.lifecycle, Availability::Corrupt { .. }));
+}
