@@ -328,6 +328,8 @@ def test_schedule_installer_tracks_every_unit() -> None:
     """Both schedules must be restorable from the repository alone."""
     root = Path(__file__).parents[1] / "scripts"
     units = {
+        "swing-premarket.service",
+        "swing-premarket.timer",
         "swing-daily-scan.service",
         "swing-daily-scan.timer",
         "research-ledger-sync.service",

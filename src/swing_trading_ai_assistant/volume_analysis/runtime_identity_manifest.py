@@ -13,7 +13,7 @@ VOLUME_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/bounded_nifty50_workflow.py": "a19c2a4c1ddcd1dbf281e8c92f7db0f21f51eadf5aa394310118c5595270dde5",
     "src/swing_trading_ai_assistant/market_data/capture_forward_adjusted_ohlcv.py": "392431179a4ec08d18f117fc584c6c8b413e5646102f20618b8745bfa292b8b7",
     "src/swing_trading_ai_assistant/market_data/catalog.py": "ae17eac5475a39d5ff08173e9b2154c0cf33778f573e7d894656a2ba685294ac",
-    "src/swing_trading_ai_assistant/market_data/cli.py": "4bd73e7a5ee79a61ac48d69664a5f19ac1421853c460a00d2b75735f291ffff6",
+    "src/swing_trading_ai_assistant/market_data/cli.py": "73f4a68407f3e07d5f035652a291bf2c6d5dfb5783dd5204dbb26c0e0ac5d3c7",
     "src/swing_trading_ai_assistant/market_data/corporate_actions.py": "65507d4b4dc08f33a871716c77b5b04fbfdc01fbc08ef1d224a620991c4973fb",
     "src/swing_trading_ai_assistant/market_data/credentials.py": "bc6b8847a2c57647071d636a43bcb82b3521bfe435944ce289822fbf583b675b",
     "src/swing_trading_ai_assistant/market_data/current_cohort.py": "4408415c58284d10b14bfbe9e6bc4a2989209fc09ebe381c8558cab4f4457153",
@@ -90,5 +90,5 @@ VOLUME_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/volume_analysis/request.py": "241fa165aa3e684037499a187d18779f835997ce9c064a6a32a2c542dc6ecc97",
     "src/swing_trading_ai_assistant/volume_analysis/service.py": "3c23777c5825f2b4c46c6b5ff9de184826c25910688ef2ec432dfc86da096893",
     "src/swing_trading_ai_assistant/market_data/setup_screen.py": "23dad05aae687deff03e1bbd0670cef93332c1d19d5e1abd92968181df84fa60",
-    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "264690eb8e985ef3306a0a2da5f82ec375aef1697c050513dacc397d928b2527",
+    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "2fb75d0fe8d0515a7d8389fa18123e75f25b81d9069a71d79c15ec08546d598c",
 }

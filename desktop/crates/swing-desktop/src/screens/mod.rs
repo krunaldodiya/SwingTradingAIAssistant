@@ -1,3 +1,4 @@
+pub mod daily;
 pub mod dashboard;
 pub mod report;
 pub mod stock;

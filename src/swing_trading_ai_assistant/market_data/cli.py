@@ -186,6 +186,11 @@ from .open_month_query import (
     CurrentAwareQueryServiceV1,
     OpenMonthOneMinuteQueryServiceV1,
 )
+from .premarket_brief import (
+    PremarketBlocked,
+    PremarketInvalidRequest,
+    write_premarket_brief,
+)
 from .preview_admission import PreviewAdmissionPolicyV1
 from .probe import ProbeRequest, run_capability_probe
 from .public_contract import (
@@ -666,6 +671,30 @@ def build_parser() -> argparse.ArgumentParser:
         "--close-direction", choices=("UP", "DOWN", "UNCHANGED"), required=True
     )
     watchlist.add_argument("--output", choices=("json",), required=True)
+    premarket = commands.add_parser(
+        "premarket-brief",
+        help="project prior completed-session facts into one pre-market brief",
+        description=(
+            "Deterministic projection over retained scan, analysis, breadth, "
+            "lifecycle, benchmark and watchlist facts. It never reads a live "
+            "quote or computes a new research fact."
+        ),
+    )
+    premarket.add_argument(
+        "--storage-root",
+        type=Path,
+        required=True,
+        metavar="ABSOLUTE_OWNER_PRIVATE_ROOT",
+    )
+    premarket.add_argument(
+        "--for-session", type=_date, required=True, metavar="YYYY-MM-DD"
+    )
+    premarket.add_argument(
+        "--watchlist-file",
+        type=Path,
+        metavar="ABSOLUTE_DESKTOP_WATCHLIST_JSON",
+    )
+    premarket.add_argument("--output", choices=("json",), required=True)
     agent_run = commands.add_parser(
         "research-run-current",
         help="return compact admitted current research facts for an explicit stock list",
@@ -776,6 +805,8 @@ def main(  # noqa: C901 - command dispatch remains explicit.
             return _run_current_cohort_command(
                 args, current_cohort_service, trusted_clock or _SystemClock()
             )
+        if args.command == "premarket-brief":
+            return _run_premarket_brief_command(args)
         if args.command == "research-current":
             return _run_research_current_command(
                 args, current_stock_research, current_stock_research_v2
@@ -814,9 +845,51 @@ def main(  # noqa: C901 - command dispatch remains explicit.
     except _RequestInvalid as error:
         _render_request_invalid(error)
         return 2
+    except PremarketInvalidRequest:
+        sys.stderr.write("request_invalid\n")
+        return 2
     except Exception:
         sys.stderr.write("internal_error\n")
         return 2
+
+
+def _run_premarket_brief_command(args: argparse.Namespace) -> int:
+    if args.output != "json":
+        raise PremarketInvalidRequest("premarket output must be json")
+    storage_root = args.storage_root
+    if not storage_root.is_absolute():
+        raise PremarketInvalidRequest("storage root must be absolute")
+    generated_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    try:
+        payload, _path = write_premarket_brief(
+            storage_root,
+            args.for_session,
+            watchlist_file=args.watchlist_file,
+            generated_at=generated_at,
+        )
+    except PremarketBlocked as blocked:
+        sys.stdout.write(
+            json.dumps(
+                {
+                    "schema": "premarket-brief@v1",
+                    "status": "BLOCKED",
+                    "reason": blocked.reason,
+                },
+                ensure_ascii=True,
+                sort_keys=True,
+            )
+            + "\n"
+        )
+        return 3
+    sys.stdout.write(
+        json.dumps(payload, ensure_ascii=True, sort_keys=True, allow_nan=False) + "\n"
+    )
+    status = payload.get("status")
+    if status == "SKIPPED_NON_TRADING_DAY":
+        return 4
+    if status == "BLOCKED":
+        return 3
+    return 0
 
 
 def _run_selection_research_command(
