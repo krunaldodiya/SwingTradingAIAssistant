@@ -1,5 +1,5 @@
 use super::dashboard::{gate_observed, tone_for_outcome};
-use super::{joined, opt, opt_num};
+use super::{joined, opt, opt_num, visible_deferred_capabilities};
 use crate::app::AppState;
 use crate::components;
 use crate::theme::*;
@@ -742,7 +742,7 @@ fn capability_panel(session: &SessionView) -> impl IntoElement {
             &capability.governing,
         ));
     }
-    for capability in session.deferred_capabilities() {
+    for capability in visible_deferred_capabilities(session) {
         body = body.child(components::capability_row(
             &capability.capability,
             &capability.status,

@@ -1,4 +1,4 @@
-use super::{joined, opt, opt_num, soft_strength};
+use super::{joined, opt, opt_num, soft_strength, visible_deferred_capabilities};
 use crate::app::AppState;
 use crate::components::{self, Tone};
 use crate::theme::*;
@@ -137,7 +137,7 @@ fn summary(session: &SessionView, scan: &swing_core::ScanView) -> impl IntoEleme
                 .clone()
                 .unwrap_or_else(|| "—".to_string()),
             &format!(
-                "uptrend {} · downtrend {}",
+                "cohort breadth · uptrend {} · downtrend {}",
                 opt(&scan.market_regime.uptrend_percent),
                 opt(&scan.market_regime.downtrend_percent)
             ),
@@ -460,7 +460,7 @@ fn capability_gaps(session: &SessionView) -> impl IntoElement {
             &capability.governing,
         ));
     }
-    for capability in session.deferred_capabilities() {
+    for capability in visible_deferred_capabilities(session) {
         body = body.child(components::capability_row(
             &capability.capability,
             &capability.status,

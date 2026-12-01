@@ -2,7 +2,7 @@ pub mod dashboard;
 pub mod report;
 pub mod stock;
 
-use swing_core::ResearchTierView;
+use swing_core::{ResearchTierView, SessionView, UnavailableCapability};
 
 pub fn opt(value: &Option<String>) -> String {
     value.clone().unwrap_or_else(|| "—".to_string())
@@ -20,6 +20,19 @@ pub fn joined(values: &[String]) -> String {
     } else {
         values.join(", ")
     }
+}
+
+pub fn visible_deferred_capabilities(session: &SessionView) -> Vec<UnavailableCapability> {
+    let explicit = session.unavailable_capabilities();
+    session
+        .deferred_capabilities()
+        .into_iter()
+        .filter(|capability| {
+            !explicit
+                .iter()
+                .any(|explicit| explicit.capability == capability.capability)
+        })
+        .collect()
 }
 
 pub fn soft_strength(tier: &ResearchTierView, id: &str) -> String {

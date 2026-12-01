@@ -48,6 +48,8 @@ Run on a real desktop session or WSLg:
 
 ```bash
 DISPLAY=:0 cargo run -p swing-desktop
+# or, under WSLg:
+desktop/run-wslg.sh
 ```
 
 Open one stock dossier at startup:

@@ -1,5 +1,5 @@
 use crate::artifacts::ArtifactReceipt;
-use crate::view::{Availability, CandidateView, SessionView};
+use crate::view::{Availability, CandidateView, SessionView, UnavailableCapability};
 use serde::Serialize;
 use std::fs;
 use std::io::Write;
@@ -58,15 +58,27 @@ struct JsonExport<'a> {
     generated_at: &'a str,
     session: &'a SessionView,
     artifacts: &'a [ArtifactReceipt],
+    unavailable_capabilities: Vec<UnavailableCapability>,
     boundary: [&'static str; 4],
 }
 
 pub fn json_export(session: &SessionView, generated_at: &str) -> Result<String, ExportError> {
+    let mut unavailable_capabilities = session.unavailable_capabilities();
+    for capability in session.deferred_capabilities() {
+        if unavailable_capabilities
+            .iter()
+            .any(|explicit| explicit.capability == capability.capability)
+        {
+            continue;
+        }
+        unavailable_capabilities.push(capability);
+    }
     let export = JsonExport {
         schema: EXPORT_SCHEMA,
         generated_at,
         session,
         artifacts: &session.artifacts,
+        unavailable_capabilities,
         boundary: BOUNDARY,
     };
     serde_json::to_string_pretty(&export).map_err(|error| ExportError::Serialize(error.to_string()))
@@ -416,13 +428,20 @@ pub fn markdown_export(session: &SessionView) -> String {
     out.push('\n');
 
     out.push_str("## Unavailable capabilities\n\n");
-    for capability in session.unavailable_capabilities() {
+    let explicit = session.unavailable_capabilities();
+    for capability in &explicit {
         out.push_str(&format!(
             "- **{}** — `{}`. {} ({})\n",
             capability.capability, capability.status, capability.reason, capability.governing
         ));
     }
     for capability in session.deferred_capabilities() {
+        if explicit
+            .iter()
+            .any(|explicit| explicit.capability == capability.capability)
+        {
+            continue;
+        }
         out.push_str(&format!(
             "- **{}** — `{}`. {} ({})\n",
             capability.capability, capability.status, capability.reason, capability.governing

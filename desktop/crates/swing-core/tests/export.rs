@@ -28,6 +28,14 @@ fn json_export_is_deterministic_and_self_describing() {
     assert_eq!(parsed["session"]["session"], SESSION);
     assert_eq!(parsed["artifacts"].as_array().expect("artifacts").len(), 7);
     assert!(parsed["boundary"].as_array().expect("boundary").len() >= 3);
+    let capabilities = parsed["unavailable_capabilities"]
+        .as_array()
+        .expect("capabilities");
+    assert!(capabilities.iter().any(|capability| {
+        capability["capability"] == "FUNDAMENTALS"
+            && capability["status"] == "NOT_IMPLEMENTED"
+            && capability["value"].is_null()
+    }));
 }
 
 #[test]

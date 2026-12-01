@@ -27,11 +27,11 @@ DISPLAY=:0 cargo run -p swing-desktop -- --symbol INDUSINDBK
 On WSLg:
 
 ```bash
-export XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir
-export WAYLAND_DISPLAY=wayland-0
-export DISPLAY=:0
-cargo run -p swing-desktop
+./run-wslg.sh
 ```
+
+`run-wslg.sh` sets `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`, `DISPLAY`, and
+`PULSE_SERVER` for the WSLg compositor, then runs the app.
 
 ## Test
 
