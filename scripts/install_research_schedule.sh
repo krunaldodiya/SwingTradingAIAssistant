@@ -17,7 +17,7 @@
 # Environment overrides:
 #   SWING_STORAGE_ROOT, SWING_DESKTOP_CONFIG_DIR, SWING_DOPPLER_PROJECT,
 #   SWING_DOPPLER_CONFIG, SWING_BACKUP_DOPPLER_CONFIG, SWING_LEDGER_ROOT,
-#   SWING_SYNC_LOG_DIR
+#   SWING_SYNC_LOG_DIR, SWING_RCLONE_BIN
 set -eu
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -27,6 +27,7 @@ STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
 DESKTOP_CONFIG=${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}
 LEDGER=${SWING_LEDGER_ROOT:-$HOME/SwingTradingAIAgentLedgerVault}
 LOGDIR=${SWING_SYNC_LOG_DIR:-$HOME/.local/state/rclone}
+RCLONE=${SWING_RCLONE_BIN:-$(command -v rclone || true)}
 PROJECT=${SWING_DOPPLER_PROJECT:-swing-trading}
 CONFIG=${SWING_DOPPLER_CONFIG:-dev}
 BACKUP_CONFIG=${SWING_BACKUP_DOPPLER_CONFIG:-dev_backup}
@@ -46,6 +47,13 @@ status() {
   systemctl --user list-timers "$PREMARKET_TIMER" "$CAPTURE_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER" --no-pager 2>/dev/null || true
 }
 
+require_rclone() {
+  if [ -z "$RCLONE" ] || [ ! -x "$RCLONE" ]; then
+    echo "install_failed: rclone is not executable; set SWING_RCLONE_BIN" >&2
+    exit 3
+  fi
+}
+
 render() {
   sed -e "s|@REPO@|$REPO|g" \
       -e "s|@STORE@|$STORE|g" \
@@ -55,6 +63,7 @@ render() {
       -e "s|@BACKUP_CONFIG@|$BACKUP_CONFIG|g" \
       -e "s|@LEDGER@|$LEDGER|g" \
       -e "s|@LOGDIR@|$LOGDIR|g" \
+      -e "s|@RCLONE@|$RCLONE|g" \
       "$1"
 }
 
@@ -101,6 +110,7 @@ case "${1:-}" in
     exit 0
     ;;
   --check)
+    require_rclone
     verify
     exit $?
     ;;
@@ -125,6 +135,7 @@ case "${1:-}" in
     ;;
 esac
 
+require_rclone
 mkdir -p "$UNIT_DST" "$LOGDIR"
 "$REPO/scripts/ensure_local_environment.sh" --quiet || {
   echo "install_failed: the checkout-local Python environment could not be prepared" >&2

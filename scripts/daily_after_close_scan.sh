@@ -510,9 +510,9 @@ if [ -n "${SWING_LEDGER_ROOT:-}" ]; then
 
   # Push the new entry off-device immediately. The hourly timer is a fallback for
   # manual writes; it must not be the only path between a pass and its backup.
-  RCLONE=${SWING_RCLONE_BIN:-/usr/bin/rclone}
+  RCLONE=${SWING_RCLONE_BIN:-$(command -v rclone || true)}
   LEDGER_REMOTE=${SWING_LEDGER_REMOTE:-gdrive:SwingResearchLedger}
-  if [ -x "$RCLONE" ]; then
+  if [ -n "$RCLONE" ] && [ -x "$RCLONE" ]; then
     "$RCLONE" copy "$SWING_LEDGER_ROOT" "$LEDGER_REMOTE" --update \
       --exclude ".staged-*" \
       --log-file "${SWING_SYNC_LOG_DIR:-$HOME/.local/state/rclone}/research-ledger.log" \
@@ -552,7 +552,8 @@ print(value if isinstance(value, str) and len(value) == 64 else "")' "$PAGE"
       exit "$coverage_code"
     fi
   else
-    echo "$(date -Is) ledger sync failed: $RCLONE not executable" >> "$LOG/scan-$STAMP.err"
+    echo "$(date -Is) ledger sync failed: rclone not executable (SWING_RCLONE_BIN=${RCLONE:-unset})" \
+      >> "$LOG/scan-$STAMP.err"
     exit 1
   fi
 else

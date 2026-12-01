@@ -75,6 +75,18 @@ this exact directory and rebuilds it from `uv.lock` with `uv sync --frozen
 a move or fresh clone, and re-run `scripts/install_research_schedule.sh`; its
 `--check` now reports `STALE: <unit>` when an installed unit still names another
 checkout.
+
+The same preflight verifies source-at-rest permissions before any provider
+work. The runtime identity verifier rejects group/other-writable source, and a
+checkout written under `umask 002` can leave tracked `.py` files at `0664` after
+`git pull` or a merge. The preflight removes only those write bits under
+`src/swing_trading_ai_assistant` and records the repaired count in
+`environment-<date>.log`. It never changes source content or runtime-identity
+manifests, and it stops on a symlinked, hard-linked, foreign-owned, or otherwise
+changing source path. A content/manifest mismatch is not repaired: the pass
+still fails closed. `scripts/ensure_local_environment.sh --check` reports the
+same condition as `environment_stale` without writing.
+
 The OCI image is unaffected by host paths: it installs into `/opt/app` and
 receives private storage through a bind mount.
 
@@ -574,9 +586,12 @@ than inferring a session from the run label. Unattended writes are marked
 
 Immediately after writing, the runner pushes the ledger to
 `gdrive:SwingResearchLedger` with one `rclone copy --update`. That makes the
-off-device copy part of the pass rather than a later hope. Set
-`SWING_RCLONE_BIN`, `SWING_LEDGER_REMOTE` or `SWING_SYNC_LOG_DIR` to override the
-defaults.
+off-device copy part of the pass rather than a later hope. The runner resolves
+rclone from `SWING_RCLONE_BIN`, then `PATH`; it does not assume
+`/usr/bin/rclone`. Set `SWING_RCLONE_BIN`, `SWING_LEDGER_REMOTE` or
+`SWING_SYNC_LOG_DIR` to override the defaults. The installer resolves the same
+absolute rclone path into the tracked ledger-sync unit, so a fresh install does
+not need a machine-local drop-in.
 
 The same installer also installs and enables `swing-data-capture.timer` at
 20:00 IST. The PRD treats this head start as optional. `--check` requires all
@@ -667,8 +682,10 @@ without that reuse flag.
 The same installer also enables `research-ledger-sync.timer`, an hourly one-way
 `rclone copy` for entries written outside a scheduled run (backfills, manual
 passes). Both paths copy new and changed files only and never delete anything on
-the Drive side. Keep all three schedules installed together: a ledger written but
-never synced is still single copy. `scripts/install_research_schedule.sh --check` fails when any of the three schedules
+the Drive side. The installer requires an executable rclone (from
+`SWING_RCLONE_BIN` or `PATH`) and renders its absolute path; a missing binary
+fails the install instead of writing an unusable unit. Keep all three schedules
+installed together: a ledger written but never synced is still single copy. `scripts/install_research_schedule.sh --check` fails when any of the three schedules
 is missing, so a vanished home directory is detected rather than assumed healthy.
 
 The writer refuses a degenerate page because recording it would create a false

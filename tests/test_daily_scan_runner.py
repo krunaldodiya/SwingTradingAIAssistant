@@ -483,6 +483,97 @@ def test_runner_syncs_ledger_off_device_after_write(tmp_path: Path) -> None:
     assert "--update" in calls[0]
 
 
+def test_runner_resolves_rclone_from_path(tmp_path: Path) -> None:
+    """A configured rclone outside /usr/bin must still deliver the ledger."""
+    repo, _ = _ledger_stub_repo(tmp_path)
+    script = repo / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    source = tmp_path / "scan-source.json"
+    _page(source, ["AAA"])
+    doppler = tmp_path / "doppler"
+    stub_log = tmp_path / "calls.log"
+    _stub_doppler(doppler, stub_log, source)
+    bin_dir = tmp_path / "path-bin"
+    bin_dir.mkdir()
+    rclone = bin_dir / "rclone"
+    rclone_log = tmp_path / "rclone.log"
+    rclone.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$RCLONE_LOG"\n')
+    rclone.chmod(0o755)
+    ledger_root = tmp_path / "ledger"
+    (ledger_root / "entries" / "2026").mkdir(parents=True)
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        **_capture_env(tmp_path, log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_ALLOW_OVERWRITE": "1",
+        "SWING_REPO": str(repo),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "DOPPLER_BIN": str(doppler),
+        "STUB_LOG": str(stub_log),
+        "STUB_SOURCE": str(source),
+        "SWING_LEDGER_ROOT": str(ledger_root),
+        "LEDGER_CALL_LOG": str(tmp_path / "ledger.log"),
+        "SWING_SYNC_LOG_DIR": str(tmp_path),
+        "RCLONE_LOG": str(rclone_log),
+        "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
+    }
+    env.pop("SWING_RCLONE_BIN", None)
+
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+
+    assert result.returncode == 0, result.stderr
+    calls = rclone_log.read_text().splitlines()
+    assert len(calls) == 1
+    assert "copy" in calls[0]
+    assert str(ledger_root) in calls[0]
+    assert "gdrive:SwingResearchLedger" in calls[0]
+
+
+def test_runner_fails_when_rclone_is_missing(tmp_path: Path) -> None:
+    """A missing sync binary must fail the pass, not silently skip delivery."""
+    repo, _ = _ledger_stub_repo(tmp_path)
+    script = repo / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    source = tmp_path / "scan-source.json"
+    _page(source, ["AAA"])
+    doppler = tmp_path / "doppler"
+    stub_log = tmp_path / "calls.log"
+    _stub_doppler(doppler, stub_log, source)
+    ledger_root = tmp_path / "ledger"
+    (ledger_root / "entries" / "2026").mkdir(parents=True)
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        **_capture_env(tmp_path, log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_ALLOW_OVERWRITE": "1",
+        "SWING_REPO": str(repo),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "DOPPLER_BIN": str(doppler),
+        "STUB_LOG": str(stub_log),
+        "STUB_SOURCE": str(source),
+        "SWING_LEDGER_ROOT": str(ledger_root),
+        "LEDGER_CALL_LOG": str(tmp_path / "ledger.log"),
+        "SWING_RCLONE_BIN": str(tmp_path / "missing-rclone"),
+        "SWING_SYNC_LOG_DIR": str(tmp_path),
+    }
+
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+
+    assert result.returncode == 1
+    err = (log / "scan-2026-10-23.err").read_text()
+    assert "ledger sync failed: rclone not executable" in err
+
+
 def test_runner_fails_when_ledger_write_fails(tmp_path: Path) -> None:
     """A pass that cannot record itself must not report success."""
     repo, stub = _ledger_stub_repo(tmp_path)

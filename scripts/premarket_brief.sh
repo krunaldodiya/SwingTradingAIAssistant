@@ -7,13 +7,15 @@
 #
 # Environment overrides:
 #   SWING_REPO, SWING_STORAGE_ROOT, SWING_DESKTOP_CONFIG_DIR,
-#   SWING_DATE_OVERRIDE (YYYY-MM-DD, for tests/dry runs), SWING_DRY_RUN=1
+#   SWING_DATE_OVERRIDE (YYYY-MM-DD, for tests/dry runs), SWING_DRY_RUN=1,
+#   SWING_ENSURE_ENVIRONMENT=0 (skip the local environment/source preflight)
 set -u
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
 CONFIG=${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}
 STAMP=${SWING_DATE_OVERRIDE:-$(TZ=Asia/Kolkata date +%F)}
+ENSURE_ENVIRONMENT=${SWING_ENSURE_ENVIRONMENT:-1}
 umask 077
 WATCHLIST="$CONFIG/watchlist.json"
 MARKET_DATA="$REPO/.venv/bin/market-data"
@@ -22,6 +24,17 @@ LOG="$STORE/daily-scan/desktop/premarket.log"
 if [ "${SWING_DRY_RUN:-0}" = "1" ]; then
   echo "WOULD_PROJECT $STAMP"
   exit 0
+fi
+# The pre-market projection is read-only, but it still imports reviewed source.
+# Repair a moved environment and the safe source-permission regression before
+# the CLI is invoked, so a checkout issue is named here instead of surfacing as
+# a missing or unusable command.
+if [ "$ENSURE_ENVIRONMENT" != "0" ] &&
+    [ -x "$REPO/scripts/ensure_local_environment.sh" ]; then
+  if ! "$REPO/scripts/ensure_local_environment.sh" --quiet; then
+    echo "premarket_unavailable: local environment could not be prepared" >&2
+    exit 78
+  fi
 fi
 if [ ! -x "$MARKET_DATA" ]; then
   echo "premarket_unavailable: $MARKET_DATA" >&2

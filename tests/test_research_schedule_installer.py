@@ -34,6 +34,7 @@ def _render(template: Path, tmp_path: Path) -> str:
         "@CONFIG@": "dev",
         "@DESKTOP_CONFIG@": str(tmp_path / "config" / "swing-research"),
         "@BACKUP_CONFIG@": "dev_backup",
+        "@RCLONE@": "/usr/bin/true",
     }
     for placeholder, value in replacements.items():
         text = text.replace(placeholder, value)
@@ -86,6 +87,7 @@ def _env(
         "SWING_DOPPLER_PROJECT": "swing-trading",
         "SWING_DOPPLER_CONFIG": "dev",
         "SWING_BACKUP_DOPPLER_CONFIG": "dev_backup",
+        "SWING_RCLONE_BIN": "/usr/bin/true",
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
     }
 
@@ -162,3 +164,25 @@ def test_check_reports_units_left_behind_by_a_moved_checkout(tmp_path: Path) -> 
 
     assert result.returncode == 1
     assert "STALE: swing-daily-scan.service" in result.stderr
+
+
+def test_check_renders_the_resolved_rclone_path(tmp_path: Path) -> None:
+    """A fresh install must not assume rclone lives at /usr/bin."""
+    result = _run(_env(tmp_path, capture_enabled=True))
+
+    assert result.returncode == 0, result.stderr
+    unit = (
+        tmp_path / "config" / "systemd" / "user" / "research-ledger-sync.service"
+    ).read_text()
+    assert "ExecStart=/usr/bin/true copy" in unit
+    assert "/usr/bin/rclone" not in unit
+
+
+def test_check_fails_without_an_executable_rclone(tmp_path: Path) -> None:
+    env = _env(tmp_path, capture_enabled=True)
+    env["SWING_RCLONE_BIN"] = str(tmp_path / "missing-rclone")
+
+    result = _run(env)
+
+    assert result.returncode == 3
+    assert "rclone is not executable" in result.stderr
