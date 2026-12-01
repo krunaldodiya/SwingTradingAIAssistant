@@ -159,11 +159,11 @@ def _bounded_depth(value: object, limit: int = 64) -> None:
         if depth > limit:
             raise ValueError("retained JSON nesting is too deep")
         if isinstance(item, dict):
-            for child in cast("dict[str, object]", item).values():
-                stack.append((child, depth + 1))
+            stack.extend(
+                (child, depth + 1) for child in cast("dict[str, object]", item).values()
+            )
         elif isinstance(item, list):
-            for child in cast("list[object]", item):
-                stack.append((child, depth + 1))
+            stack.extend((child, depth + 1) for child in cast("list[object]", item))
 
 
 def _read_json(
