@@ -581,13 +581,30 @@ fn watchlist_error_text(error: WatchlistError) -> String {
     }
 }
 
-fn read_json_limited(path: &Path, limit: u64) -> Option<Value> {
-    let metadata = std::fs::symlink_metadata(path).ok()?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > limit {
+fn read_limited(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+    let file = options.open(path).ok()?;
+    let metadata = file.metadata().ok()?;
+    if !metadata.is_file() || metadata.len() > limit {
         return None;
     }
-    let raw = std::fs::read(path).ok()?;
-    serde_json::from_slice(&raw).ok()
+    let mut raw = Vec::new();
+    file.take(limit + 1).read_to_end(&mut raw).ok()?;
+    if raw.len() as u64 > limit {
+        return None;
+    }
+    Some(raw)
+}
+
+fn read_json_limited(path: &Path, limit: u64) -> Option<Value> {
+    serde_json::from_slice(&read_limited(path, limit)?).ok()
 }
 
 pub fn today_ist() -> String {
@@ -1818,10 +1835,7 @@ fn ledger_status(state: &crate::app::AppState) -> String {
     let error = root
         .join("daily-scan")
         .join(format!("ledger-{}.err", state.daily.day));
-    let text = std::fs::read(&log)
-        .ok()
-        .filter(|bytes| bytes.len() <= 64 * 1024)
-        .and_then(|bytes| String::from_utf8(bytes).ok());
+    let text = read_limited(&log, 64 * 1024).and_then(|bytes| String::from_utf8(bytes).ok());
     match text {
         Some(text) if text.contains("ledger_entry_written") => {
             format!("Ledger: WRITTEN · {}", log.display())
