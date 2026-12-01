@@ -462,8 +462,6 @@ impl DailyWorkspace {
                     self.day
                 ));
             }
-        } else if status.source_session.is_none() && view == DailyView::Custom {
-            status.source_session = Some(self.day.clone());
         }
         if outcome.success
             && matches!(view, DailyView::MainScan | DailyView::PostMarket)
