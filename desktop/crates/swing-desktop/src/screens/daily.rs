@@ -399,9 +399,14 @@ impl DailyWorkspace {
                 _ => {}
             }
         }
-        if outcome.success && view == DailyView::Custom {
+        let custom_source = if outcome.success && view == DailyView::Custom {
             self.custom_research = serde_json::from_str(&outcome.stdout).ok();
-        }
+            self.custom_research
+                .as_ref()
+                .and_then(custom_source_session)
+        } else {
+            None
+        };
         self.running = None;
         self.refresh(storage_root);
         let status = self.statuses.entry(view).or_default();
@@ -411,7 +416,16 @@ impl DailyWorkspace {
         if status.generated_at.is_none() {
             status.generated_at = Some(finished_at.to_string());
         }
-        if status.source_session.is_none() && view == DailyView::Custom {
+        if let Some(session) = custom_source {
+            status.source_session = Some(session.clone());
+            if session != self.day {
+                status.state = RunState::GeneratedStale;
+                status.reason = Some(format!(
+                    "current research source session {session} differs from selected day {}",
+                    self.day
+                ));
+            }
+        } else if status.source_session.is_none() && view == DailyView::Custom {
             status.source_session = Some(self.day.clone());
         }
         if outcome.success
@@ -1332,6 +1346,15 @@ fn watchlist_direction_table(value: &Value) -> AnyElement {
     body.child(table).into_any_element()
 }
 
+fn custom_source_session(value: &Value) -> Option<String> {
+    let member = value.get("members")?.as_array()?.first()?;
+    member
+        .get("selected_evidence_end_session")
+        .or_else(|| member.get("latest_official_completed_session"))
+        .and_then(Value::as_str)
+        .map(str::to_string)
+}
+
 fn source_label(row: &Value) -> String {
     let file = row
         .get("source_file")
@@ -1900,7 +1923,7 @@ fn custom_panel(
                         div()
                             .text_xs()
                             .text_color(crate::theme::muted())
-                            .child("One explicit stock and one explicit day. The run never changes the scan or watchlist."),
+                            .child("One explicit stock. The current CLI returns the latest retained completed session; the actual source session is shown. It never changes the scan or watchlist."),
                     ),
             )
             .child(generate_button(state, DailyView::Custom, cx)),
@@ -2262,6 +2285,30 @@ mod tests {
         assert_eq!(DailyView::PostMarket.key(), "post_market");
         assert_eq!(DailyView::Custom.key(), "custom");
         assert_eq!(RunState::Generated.label(), "GENERATED");
+    }
+
+    #[test]
+    fn custom_source_prefers_the_retained_evidence_session() {
+        use super::custom_source_session;
+        use serde_json::json;
+
+        assert_eq!(
+            custom_source_session(&json!({
+                "members": [{
+                    "selected_evidence_end_session": "2026-11-30",
+                    "latest_official_completed_session": "2026-12-01"
+                }]
+            })),
+            Some("2026-11-30".to_string())
+        );
+        assert_eq!(
+            custom_source_session(&json!({
+                "members": [{"latest_official_completed_session": "2026-11-27"}]
+            })),
+            Some("2026-11-27".to_string())
+        );
+        assert_eq!(custom_source_session(&json!({"members": []})), None);
+        assert_eq!(custom_source_session(&json!({})), None);
     }
 
     #[test]
