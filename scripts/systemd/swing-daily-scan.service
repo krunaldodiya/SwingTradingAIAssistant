@@ -14,5 +14,6 @@ Environment=SWING_DOPPLER_PROJECT=@PROJECT@
 Environment=SWING_DOPPLER_CONFIG=@CONFIG@
 # Every real pass must reach the private ledger; the runner writes the entry.
 Environment=SWING_LEDGER_ROOT=@LEDGER@
-# One run at a time; a scan takes several minutes.
-TimeoutStartSec=3600
+# One run at a time. The 2026-12-01 200-member scan took about 1609 s; the
+# service covers the full bounded preflight + scan + post-scan pass.
+TimeoutStartSec=5400

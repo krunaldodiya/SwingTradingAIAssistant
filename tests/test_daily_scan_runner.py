@@ -1063,12 +1063,15 @@ def test_preflight_budget_fits_the_scan_service_timeout() -> None:
     kill_after = default("SWING_CAPTURE_KILL_AFTER")
     service = re.search(r"^TimeoutStartSec=([0-9]+)$", unit, re.M)
     assert service is not None
-    assert (preflight, capture, scan, kill_after) == (1740, 1200, 1200, 30)
+    # The 2026-12-01 pass took about 1609 s; 2400 s leaves 13 minutes of
+    # headroom while keeping the full worst-case pass inside the service limit.
+    assert (preflight, capture, scan, kill_after) == (1740, 1200, 2400, 30)
     assert capture <= preflight
     # Worst case: the full preflight deadline, the timeout kill-after grace,
     # the scan, and the post-scan analysis/research/ledger stages.
     post_scan_reserve = 600
     assert preflight + kill_after + scan + post_scan_reserve <= int(service.group(1))
+    assert int(service.group(1)) == 5400
 
 
 def test_timed_out_preflight_does_not_leave_a_child_process(

@@ -142,7 +142,7 @@ fi
 # Suppose the provider stops answering mid-scan. Without a deadline one stalled
 # request consumes the whole pass and systemd eventually kills the unit, leaving
 # an empty page and no record. Fail fast, name the stage, and leave no artifact.
-SCAN_TIMEOUT=${SWING_SCAN_TIMEOUT:-1200}
+SCAN_TIMEOUT=${SWING_SCAN_TIMEOUT:-2400}
 SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-evidence --output json)
 
 # Provider capture preflight, before any scan, research, or analysis. The capture
@@ -153,12 +153,13 @@ SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-eviden
 CAPTURE_RECEIPT="$LOG/capture-$STAMP.json"
 CAPTURE_COMMAND=${SWING_CAPTURE_COMMAND:-$REPO/scripts/capture_provider_data.sh}
 CAPTURE_SERVICE=${SWING_CAPTURE_SERVICE:-swing-data-capture.service}
-# The whole pass must fit swing-daily-scan.service TimeoutStartSec=3600:
+# The whole pass must fit swing-daily-scan.service TimeoutStartSec=5400:
 #   preflight (unit/lease wait + capture resume) 1740
 #   + capture kill-after grace 30
-#   + scan 1200
+#   + scan 2400
 #   + post-scan analysis/research/ledger reserve 600
-#   = 3570, leaving 30 seconds of margin.
+#   = 4770, leaving 630 seconds of margin.
+# The 2026-12-01 200-member scan took about 1609 seconds; 1200 was too short.
 # The preflight budget is one deadline shared by the unit wait, the storage
 # lease wait, and the capture resume, so no path can exceed it.
 CAPTURE_PREFLIGHT_BUDGET=${SWING_CAPTURE_PREFLIGHT_BUDGET:-1740}
