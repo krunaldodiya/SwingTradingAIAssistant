@@ -131,7 +131,8 @@ pub fn metric_card(label: &str, value: impl Into<SharedString>, sub: &str) -> im
         .bg(surface())
         .border_1()
         .border_color(border())
-        .flex_1()
+        .w(px(240.))
+        .flex_shrink_0()
         .child(
             div()
                 .text_xs()
@@ -192,6 +193,8 @@ pub fn kv(key: &str, value: impl Into<SharedString>) -> impl IntoElement {
 
 pub fn note(message: &str) -> impl IntoElement {
     div()
+        .w_full()
+        .max_w(px(1000.))
         .text_sm()
         .text_color(muted())
         .child(message.to_string())

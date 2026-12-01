@@ -192,11 +192,11 @@ fn gate_matrix(candidate: &CandidateView) -> impl IntoElement {
 fn gate_detail(candidate: &CandidateView) -> impl IntoElement {
     let mut body = div().flex().flex_col().gap_2().w_full();
     body = body.child(components::table_header(vec![
-        ("Gate", 220.),
-        ("Status", 90.),
-        ("Observed", 240.),
-        ("Requirement", 340.),
-        ("Reason", 220.),
+        ("Gate", 180.),
+        ("Status", 80.),
+        ("Observed", 220.),
+        ("Requirement", 320.),
+        ("Reason", 180.),
     ]));
     for gate in &candidate.gates {
         body = body.child(gate_row(gate));
@@ -522,10 +522,10 @@ fn analysis_panel(candidate: &CandidateView) -> impl IntoElement {
         .gap_4()
         .w_full()
         .child(components::table_header(vec![
-            ("Volume", 300.),
-            ("Weekly", 300.),
-            ("Retest", 300.),
-            ("Demand zone", 300.),
+            ("Volume", 240.),
+            ("Weekly", 240.),
+            ("Retest", 240.),
+            ("Demand zone", 240.),
         ]))
         .child(components::row(vec![
             div()
@@ -691,15 +691,15 @@ fn event_panel(candidate: &CandidateView) -> impl IntoElement {
 
     if !candidate.analytical_scope.is_empty() {
         body = body.child(components::table_header(vec![
-            ("Analytical family", 360.),
-            ("Disposition", 160.),
-            ("Reason", 520.),
+            ("Analytical family", 300.),
+            ("Disposition", 140.),
+            ("Reason", 460.),
         ]));
         for row in &candidate.analytical_scope {
             body = body.child(components::row(vec![
-                components::cell(360., row.family.clone()).into_any_element(),
-                components::cell(160., row.disposition.clone()).into_any_element(),
-                components::cell(520., row.reason.clone()).into_any_element(),
+                components::cell(300., row.family.clone()).into_any_element(),
+                components::cell(140., row.disposition.clone()).into_any_element(),
+                components::cell(460., row.reason.clone()).into_any_element(),
             ]));
         }
     }
@@ -714,10 +714,10 @@ fn safety_panel(candidate: &CandidateView) -> impl IntoElement {
         ));
     } else {
         body = body.child(components::table_header(vec![
-            ("Rule", 300.),
-            ("Outcome", 90.),
-            ("Reason code", 300.),
-            ("Explanation", 520.),
+            ("Rule", 240.),
+            ("Outcome", 80.),
+            ("Reason code", 240.),
+            ("Explanation", 400.),
         ]));
         for rule in &candidate.safety.rules {
             body = body.child(safety_row(rule));
@@ -726,10 +726,10 @@ fn safety_panel(candidate: &CandidateView) -> impl IntoElement {
     if !candidate.policy_decision.eligibility_rules.is_empty() {
         body = body.child(components::note("Decision-policy eligibility ledger"));
         body = body.child(components::table_header(vec![
-            ("Rule", 300.),
-            ("Outcome", 90.),
-            ("Reason code", 300.),
-            ("Explanation", 520.),
+            ("Rule", 240.),
+            ("Outcome", 80.),
+            ("Reason code", 240.),
+            ("Explanation", 400.),
         ]));
         for rule in &candidate.policy_decision.eligibility_rules {
             body = body.child(safety_row(rule));
@@ -749,24 +749,24 @@ fn safety_row(rule: &SafetyRuleView) -> impl IntoElement {
     };
     components::row(vec![
         components::cell(
-            300.,
+            240.,
             rule.rule_id.clone().unwrap_or_else(|| "—".to_string()),
         )
         .into_any_element(),
         div()
-            .w(px(90.))
+            .w(px(80.))
             .flex_shrink_0()
             .px_2()
             .py_2()
             .child(components::badge(outcome, tone))
             .into_any_element(),
         components::cell(
-            300.,
+            240.,
             rule.reason_code.clone().unwrap_or_else(|| "—".to_string()),
         )
         .into_any_element(),
         components::cell(
-            520.,
+            400.,
             rule.explanation.clone().unwrap_or_else(|| "—".to_string()),
         )
         .into_any_element(),
@@ -883,9 +883,9 @@ fn research_panel(session: &SessionView, candidate: &CandidateView) -> AnyElemen
 
             body = body.child(components::note("Context availability"));
             body = body.child(components::table_header(vec![
-                ("Feature", 260.),
-                ("Availability", 160.),
-                ("Reason", 520.),
+                ("Feature", 240.),
+                ("Availability", 140.),
+                ("Reason", 460.),
             ]));
             if research.context.is_empty() {
                 body = body.child(components::note("No context rows are present."));
@@ -901,12 +901,12 @@ fn research_panel(session: &SessionView, candidate: &CandidateView) -> AnyElemen
 
             body = body.child(components::note("Observed research features"));
             body = body.child(components::table_header(vec![
-                ("Feature", 220.),
-                ("Availability", 130.),
-                ("Support", 110.),
-                ("Comparability", 130.),
-                ("Fact", 360.),
-                ("Known at", 190.),
+                ("Feature", 200.),
+                ("Availability", 110.),
+                ("Support", 90.),
+                ("Comparability", 110.),
+                ("Fact", 320.),
+                ("Known at", 160.),
             ]));
             if research.features.is_empty() {
                 body = body.child(components::note("No research feature facts are present."));
@@ -918,12 +918,12 @@ fn research_panel(session: &SessionView, candidate: &CandidateView) -> AnyElemen
                     serde_json::to_string(&feature.fact).unwrap_or_else(|_| "—".to_string())
                 };
                 body = body.child(components::row(vec![
-                    components::cell(220., feature.name.clone()).into_any_element(),
-                    components::cell(130., opt(&feature.availability)).into_any_element(),
-                    components::cell(110., opt(&feature.support)).into_any_element(),
-                    components::cell(130., opt(&feature.comparability)).into_any_element(),
-                    components::cell(360., fact).into_any_element(),
-                    components::cell(190., opt(&feature.known_at)).into_any_element(),
+                    components::cell(200., feature.name.clone()).into_any_element(),
+                    components::cell(110., opt(&feature.availability)).into_any_element(),
+                    components::cell(90., opt(&feature.support)).into_any_element(),
+                    components::cell(110., opt(&feature.comparability)).into_any_element(),
+                    components::cell(320., fact).into_any_element(),
+                    components::cell(160., opt(&feature.known_at)).into_any_element(),
                 ]));
             }
         }
@@ -1137,20 +1137,20 @@ fn evidence_panel(session: &SessionView, symbol: &str) -> impl IntoElement {
             ));
     }
     body = body.child(components::table_header(vec![
-        ("Kind", 100.),
-        ("File", 230.),
-        ("Bytes", 80.),
-        ("raw_file_sha256", 540.),
-        ("Schema", 220.),
+        ("Kind", 90.),
+        ("File", 200.),
+        ("Bytes", 70.),
+        ("raw_file_sha256", 400.),
+        ("Schema", 180.),
     ]));
     for artifact in &session.artifacts {
         body = body.child(components::row(vec![
-            components::cell(100., artifact.kind.clone()).into_any_element(),
-            components::cell(230., artifact.file.clone()).into_any_element(),
-            components::cell(80., artifact.bytes.to_string()).into_any_element(),
-            components::muted_cell(540., artifact.sha256.clone()).into_any_element(),
+            components::cell(90., artifact.kind.clone()).into_any_element(),
+            components::cell(200., artifact.file.clone()).into_any_element(),
+            components::cell(70., artifact.bytes.to_string()).into_any_element(),
+            components::muted_cell(400., artifact.sha256.clone()).into_any_element(),
             components::cell(
-                220.,
+                180.,
                 artifact.schema.clone().unwrap_or_else(|| "—".to_string()),
             )
             .into_any_element(),
@@ -1178,18 +1178,18 @@ fn lifecycle_panel(session: &SessionView, symbol: &str) -> impl IntoElement {
     let mut body = div().flex().flex_col().gap_2().w_full();
     body = body.child(components::kv("Lifecycle identity", opt(&member.identity)));
     body = body.child(components::table_header(vec![
-        ("Stage", 200.),
-        ("Status", 100.),
-        ("Observed", 600.),
-        ("Reason", 220.),
+        ("Stage", 180.),
+        ("Status", 90.),
+        ("Observed", 500.),
+        ("Reason", 180.),
     ]));
     for stage in &member.stages {
         body = body.child(components::row(vec![
-            components::cell(200., stage.id.clone()).into_any_element(),
-            components::cell(100., opt(&stage.status)).into_any_element(),
-            components::cell(600., stage.observed_display.clone()).into_any_element(),
+            components::cell(180., stage.id.clone()).into_any_element(),
+            components::cell(90., opt(&stage.status)).into_any_element(),
+            components::cell(500., stage.observed_display.clone()).into_any_element(),
             components::cell(
-                220.,
+                180.,
                 stage.reason.clone().unwrap_or_else(|| "—".to_string()),
             )
             .into_any_element(),

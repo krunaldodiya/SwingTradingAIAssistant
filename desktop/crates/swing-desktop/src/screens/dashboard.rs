@@ -61,6 +61,7 @@ fn header(
         .items_start()
         .justify_between()
         .gap_4()
+        .pr(px(16.))
         .w_full()
         .child(
             div()
@@ -119,6 +120,7 @@ fn summary(session: &SessionView, scan: &swing_core::ScanView) -> impl IntoEleme
     let row = div()
         .flex()
         .flex_row()
+        .flex_wrap()
         .gap_3()
         .w_full()
         .child(components::metric_card(

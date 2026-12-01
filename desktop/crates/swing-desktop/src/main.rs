@@ -16,6 +16,11 @@ fn main() {
         .with_assets(gpui_kit::assets::Assets)
         .run(|cx| {
             gpui_kit::init(cx);
+            let scrollbar = gpui_kit::base::Theme::global(cx)
+                .scrollbar
+                .clone()
+                .with_mode(gpui_kit::base::ScrollbarMode::Always);
+            gpui_kit::base::Theme::global_mut(cx).scrollbar = scrollbar;
             Theme::update(cx, |theme| {
                 theme.mode = ThemeMode::Dark;
                 theme.radius = px(12.);

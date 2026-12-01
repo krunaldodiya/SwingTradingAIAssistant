@@ -2,10 +2,10 @@ use crate::components;
 use crate::screens;
 use crate::theme::*;
 use gpui_kit::TestSupportExt as _;
-use gpui_kit::component::TitleBar;
-use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::scroll::{ScrollableElement, Scrollbar, ScrollbarAxis, ScrollbarMode};
+use gpui_kit::component::{Icon, IconName, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{FontWeight, Window, div, px};
+use gpui_kit::{FontWeight, ScrollHandle, Window, div, point, px};
 use std::path::PathBuf;
 use swing_core::export::{
     ExportError, ExportFormat, ExportOptions, ensure_export_directory, write_export,
@@ -30,6 +30,7 @@ pub struct AppState {
     pub export_dir: PathBuf,
     pub export_message: Option<(bool, String)>,
     pub pending_overwrite: Option<(ExportFormat, String)>,
+    pub main_scroll: ScrollHandle,
 }
 
 impl AppState {
@@ -54,6 +55,7 @@ impl AppState {
             export_dir,
             export_message: None,
             pending_overwrite: None,
+            main_scroll: ScrollHandle::new(),
         };
         state.refresh_inner();
         if let Some(symbol) = initial_symbol {
@@ -256,6 +258,7 @@ impl AppState {
             .w(px(270.))
             .flex_shrink_0()
             .h_full()
+            .min_h(px(0.))
             .flex()
             .flex_col()
             .gap_4()
@@ -316,7 +319,7 @@ impl AppState {
                             .on_click(cx.listener(|this, _, _, cx| this.show_report(cx))),
                     ),
             )
-            .child(div().flex_1().overflow_y_scrollbar().child(session_list))
+            .child(div().flex_1().overflow_scrollbar().child(session_list))
             .child(
                 div()
                     .flex()
@@ -338,16 +341,15 @@ impl AppState {
     fn topbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         div()
             .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .gap_4()
+            .flex_col()
+            .gap_2()
             .w_full()
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap_1()
+                    .min_w(px(0.))
                     .child(
                         div()
                             .text_xs()
@@ -369,8 +371,10 @@ impl AppState {
                 div()
                     .flex()
                     .flex_row()
+                    .flex_wrap()
                     .items_center()
                     .gap_2()
+                    .w_full()
                     .when(self.screen != Screen::Dashboard, |this| {
                         this.child(
                             div()
@@ -408,7 +412,7 @@ impl AppState {
             )
     }
 
-    fn main(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn main(&self, cx: &mut Context<Self>, width: f32, height: f32) -> impl IntoElement + use<> {
         let content: gpui_kit::AnyElement = match &self.screen {
             Screen::Dashboard => screens::dashboard::render(self, cx).into_any_element(),
             Screen::Stock(symbol) => screens::stock::render(self, symbol, cx).into_any_element(),
@@ -416,41 +420,121 @@ impl AppState {
         };
 
         div()
-            .id("main-scroll")
-            .flex_1()
+            .w(px(width))
+            .h(px(height))
+            .flex_shrink_0()
             .min_w(px(0.))
-            .h_full()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .p_6()
-            .overflow_y_scrollbar()
-            .child(self.topbar(cx))
-            .when(self.error.is_some(), |this| {
-                this.child(components::error_panel(
-                    self.error.as_deref().unwrap_or_default(),
-                ))
-            })
-            .when(self.notice.is_some(), |this| {
-                this.child(components::warning_panel(
-                    self.notice.as_deref().unwrap_or_default(),
-                ))
-            })
-            .when(self.export_message.is_some(), |this| {
-                let (ok, message) = self
-                    .export_message
-                    .clone()
-                    .unwrap_or((false, String::new()));
-                if ok {
-                    this.child(components::section(
-                        "Export",
-                        div().text_sm().text_color(pass_fg()).child(message),
-                    ))
-                } else {
-                    this.child(components::error_panel(&message))
-                }
-            })
-            .child(content)
+            .min_h(px(0.))
+            .relative()
+            .child(
+                div()
+                    .id("main-scroll")
+                    .size_full()
+                    .track_scroll(&self.main_scroll)
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap_4()
+                    .p_6()
+                    .child(self.topbar(cx))
+                    .when(self.error.is_some(), |this| {
+                        this.child(components::error_panel(
+                            self.error.as_deref().unwrap_or_default(),
+                        ))
+                    })
+                    .when(self.notice.is_some(), |this| {
+                        this.child(components::warning_panel(
+                            self.notice.as_deref().unwrap_or_default(),
+                        ))
+                    })
+                    .when(self.export_message.is_some(), |this| {
+                        let (ok, message) = self
+                            .export_message
+                            .clone()
+                            .unwrap_or((false, String::new()));
+                        if ok {
+                            this.child(components::section(
+                                "Export",
+                                div().text_sm().text_color(pass_fg()).child(message),
+                            ))
+                        } else {
+                            this.child(components::error_panel(&message))
+                        }
+                    })
+                    .child(content),
+            )
+            .child(
+                div().absolute().inset_0().child(
+                    Scrollbar::new(&self.main_scroll)
+                        .axis(ScrollbarAxis::Vertical)
+                        .mode(ScrollbarMode::Always)
+                        .viewport_from_layout(),
+                ),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .right(px(18.))
+                    .bottom(px(64.))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .id("scroll-up")
+                            .test_support()
+                            .w(px(34.))
+                            .h(px(30.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .border_1()
+                            .border_color(border())
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_sm().text_color(text()).child("↑"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let offset = this.main_scroll.offset();
+                                let y = if offset.y > px(240.) {
+                                    offset.y - px(240.)
+                                } else {
+                                    px(0.)
+                                };
+                                this.main_scroll.set_offset(point(offset.x, y));
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("scroll-down")
+                            .test_support()
+                            .w(px(34.))
+                            .h(px(30.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .border_1()
+                            .border_color(border())
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_sm().text_color(text()).child("↓"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let offset = this.main_scroll.offset();
+                                let max = this.main_scroll.max_offset();
+                                let y = if offset.y + px(240.) < max.y {
+                                    offset.y + px(240.)
+                                } else {
+                                    max.y
+                                };
+                                this.main_scroll.set_offset(point(offset.x, y));
+                                cx.notify();
+                            })),
+                    ),
+            )
     }
 }
 
@@ -488,9 +572,13 @@ fn export_button(
 }
 
 impl Render for AppState {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let sidebar = self.sidebar(cx);
-        let main = self.main(cx);
+        let viewport_width: f32 = window.viewport_size().width.into();
+        let viewport_height: f32 = window.viewport_size().height.into();
+        let main_width = (viewport_width - 294.0).max(0.0);
+        let main_height = (viewport_height - 34.0).max(0.0);
+        let main = self.main(cx, main_width, main_height);
         div()
             .id("app-root")
             .size_full()
@@ -499,14 +587,88 @@ impl Render for AppState {
             .bg(bg())
             .text_color(text())
             .child(
-                TitleBar::new().bg(bg()).child(
-                    div().flex().flex_row().items_center().gap_2().px_2().child(
+                div()
+                    .id("custom-titlebar")
+                    .h(px(34.))
+                    .w_full()
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .px_2()
+                    .bg(bg())
+                    .child(div().w(px(138.)).flex_shrink_0())
+                    .child(
                         div()
-                            .text_xs()
-                            .text_color(muted())
-                            .child("Swing Research · read-only"),
+                            .flex_1()
+                            .flex()
+                            .justify_center()
+                            .on_mouse_down(
+                                gpui_kit::MouseButton::Left,
+                                cx.listener(|_, _, window, _| window.start_window_move()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted())
+                                    .child("Swing Research · read-only"),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_end()
+                            .w(px(138.))
+                            .flex_shrink_0()
+                            .child(
+                                div()
+                                    .id("window-minimize")
+                                    .test_support()
+                                    .w(px(46.))
+                                    .h(px(34.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .hover(|style| style.bg(hover()))
+                                    .child(Icon::new(IconName::Minus).small().text_color(muted()))
+                                    .on_click(
+                                        cx.listener(|_, _, window, _| window.minimize_window()),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .id("window-maximize")
+                                    .test_support()
+                                    .w(px(46.))
+                                    .h(px(34.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .hover(|style| style.bg(hover()))
+                                    .child(Icon::new(IconName::Square).small().text_color(muted()))
+                                    .on_click(cx.listener(|_, _, window, _| window.zoom_window())),
+                            )
+                            .child(
+                                div()
+                                    .id("window-close")
+                                    .test_support()
+                                    .w(px(46.))
+                                    .h(px(34.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .hover(|style| style.bg(fail_bg()))
+                                    .child(Icon::new(IconName::Close).small().text_color(muted()))
+                                    .on_click(
+                                        cx.listener(|_, _, window, _| window.remove_window()),
+                                    ),
+                            ),
                     ),
-                ),
             )
             .child(
                 div()
@@ -515,6 +677,9 @@ impl Render for AppState {
                     .flex_row()
                     .flex_1()
                     .w_full()
+                    .min_w(px(0.))
+                    .min_h(px(0.))
+                    .overflow_hidden()
                     .child(sidebar)
                     .child(main),
             )
