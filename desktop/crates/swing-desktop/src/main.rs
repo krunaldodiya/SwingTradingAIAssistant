@@ -27,9 +27,10 @@ fn main() {
             });
 
             let mut options = TitleBar::window_options();
+            options.window_decorations = Some(WindowDecorations::Client);
             options.window_bounds =
                 Some(WindowBounds::centered(None, size(px(1360.), px(900.)), cx));
-            options.window_min_size = Some(size(px(1120.), px(720.)));
+            options.window_min_size = Some(size(px(1360.), px(720.)));
             options.titlebar = Some(TitlebarOptions {
                 title: Some("Swing Research".into()),
                 ..TitleBar::title_bar_options()

@@ -11,6 +11,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, FontWeight, div, px};
 use swing_core::{CandidateView, GateRow, LifecycleMemberView, SafetyRuleView, SessionView};
 
+const GATE_COLUMNS: [f32; 5] = [180., 80., 220., 320., 180.];
+const ANALYSIS_COLUMNS: [f32; 4] = [240., 240., 240., 240.];
+const RESEARCH_CONTEXT_COLUMNS: [f32; 3] = [240., 140., 460.];
+
 pub fn render(state: &AppState, symbol: &str, cx: &mut Context<AppState>) -> AnyElement {
     let Some(session) = state.session.as_ref() else {
         return components::section("Stock research", components::note("No session is loaded."))
@@ -192,11 +196,11 @@ fn gate_matrix(candidate: &CandidateView) -> impl IntoElement {
 fn gate_detail(candidate: &CandidateView) -> impl IntoElement {
     let mut body = div().flex().flex_col().gap_2().w_full();
     body = body.child(components::table_header(vec![
-        ("Gate", 180.),
-        ("Status", 80.),
-        ("Observed", 220.),
-        ("Requirement", 320.),
-        ("Reason", 180.),
+        ("Gate", GATE_COLUMNS[0]),
+        ("Status", GATE_COLUMNS[1]),
+        ("Observed", GATE_COLUMNS[2]),
+        ("Requirement", GATE_COLUMNS[3]),
+        ("Reason", GATE_COLUMNS[4]),
     ]));
     for gate in &candidate.gates {
         body = body.child(gate_row(gate));
@@ -206,12 +210,15 @@ fn gate_detail(candidate: &CandidateView) -> impl IntoElement {
 
 fn gate_row(gate: &GateRow) -> impl IntoElement {
     components::row(vec![
-        components::cell(220., gate.id.clone()).into_any_element(),
-        components::status_cell(90., gate.status),
-        components::cell(240., gate_observed(gate)).into_any_element(),
-        components::cell(340., gate.requirement.clone()).into_any_element(),
-        components::cell(220., gate.reason.clone().unwrap_or_else(|| "—".to_string()))
-            .into_any_element(),
+        components::cell(GATE_COLUMNS[0], gate.id.clone()).into_any_element(),
+        components::status_cell(GATE_COLUMNS[1], gate.status),
+        components::cell(GATE_COLUMNS[2], gate_observed(gate)).into_any_element(),
+        components::cell(GATE_COLUMNS[3], gate.requirement.clone()).into_any_element(),
+        components::cell(
+            GATE_COLUMNS[4],
+            gate.reason.clone().unwrap_or_else(|| "—".to_string()),
+        )
+        .into_any_element(),
     ])
 }
 
@@ -522,32 +529,32 @@ fn analysis_panel(candidate: &CandidateView) -> impl IntoElement {
         .gap_4()
         .w_full()
         .child(components::table_header(vec![
-            ("Volume", 240.),
-            ("Weekly", 240.),
-            ("Retest", 240.),
-            ("Demand zone", 240.),
+            ("Volume", ANALYSIS_COLUMNS[0]),
+            ("Weekly", ANALYSIS_COLUMNS[1]),
+            ("Retest", ANALYSIS_COLUMNS[2]),
+            ("Demand zone", ANALYSIS_COLUMNS[3]),
         ]))
         .child(components::row(vec![
             div()
-                .w(px(300.))
+                .w(px(ANALYSIS_COLUMNS[0]))
                 .flex_shrink_0()
                 .p_2()
                 .child(volume)
                 .into_any_element(),
             div()
-                .w(px(300.))
+                .w(px(ANALYSIS_COLUMNS[1]))
                 .flex_shrink_0()
                 .p_2()
                 .child(weekly)
                 .into_any_element(),
             div()
-                .w(px(300.))
+                .w(px(ANALYSIS_COLUMNS[2]))
                 .flex_shrink_0()
                 .p_2()
                 .child(retest)
                 .into_any_element(),
             div()
-                .w(px(300.))
+                .w(px(ANALYSIS_COLUMNS[3]))
                 .flex_shrink_0()
                 .p_2()
                 .child(zone)
@@ -883,19 +890,24 @@ fn research_panel(session: &SessionView, candidate: &CandidateView) -> AnyElemen
 
             body = body.child(components::note("Context availability"));
             body = body.child(components::table_header(vec![
-                ("Feature", 240.),
-                ("Availability", 140.),
-                ("Reason", 460.),
+                ("Feature", RESEARCH_CONTEXT_COLUMNS[0]),
+                ("Availability", RESEARCH_CONTEXT_COLUMNS[1]),
+                ("Reason", RESEARCH_CONTEXT_COLUMNS[2]),
             ]));
             if research.context.is_empty() {
                 body = body.child(components::note("No context rows are present."));
             }
             for row in &research.context {
                 body = body.child(components::row(vec![
-                    components::cell(260., row.feature.clone()).into_any_element(),
-                    components::cell(160., opt(&row.availability)).into_any_element(),
-                    components::cell(520., row.reason.clone().unwrap_or_else(|| "—".to_string()))
+                    components::cell(RESEARCH_CONTEXT_COLUMNS[0], row.feature.clone())
                         .into_any_element(),
+                    components::cell(RESEARCH_CONTEXT_COLUMNS[1], opt(&row.availability))
+                        .into_any_element(),
+                    components::cell(
+                        RESEARCH_CONTEXT_COLUMNS[2],
+                        row.reason.clone().unwrap_or_else(|| "—".to_string()),
+                    )
+                    .into_any_element(),
                 ]));
             }
 
@@ -1224,4 +1236,17 @@ fn guidance_panel(candidate: &CandidateView) -> impl IntoElement {
         body = body.child(components::note(&format!("• {claim}")));
     }
     components::section("AI guidance boundary", body)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ANALYSIS_COLUMNS, GATE_COLUMNS, RESEARCH_CONTEXT_COLUMNS};
+
+    #[test]
+    fn stock_table_columns_fit_the_default_content_width() {
+        const CONTENT_WIDTH: f32 = 1018.;
+        assert!(GATE_COLUMNS.iter().sum::<f32>() <= CONTENT_WIDTH);
+        assert!(ANALYSIS_COLUMNS.iter().sum::<f32>() <= CONTENT_WIDTH);
+        assert!(RESEARCH_CONTEXT_COLUMNS.iter().sum::<f32>() <= CONTENT_WIDTH);
+    }
 }
