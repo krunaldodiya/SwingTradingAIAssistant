@@ -728,6 +728,14 @@ pub struct ProviderEvidenceView {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchEvidenceView {
+    pub symbol: String,
+    pub result_identity: Option<String>,
+    pub data_selection_time: Option<String>,
+    pub evidence_known_at: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct EvidenceView {
     pub evidence_handle: Option<String>,
     pub scan_result_identity: Option<String>,
@@ -748,6 +756,7 @@ pub struct EvidenceView {
     pub benchmark_store_last_session: Option<String>,
     pub benchmark_expected_session: Option<String>,
     pub provider_evidence: Vec<ProviderEvidenceView>,
+    pub research_evidence: Vec<ResearchEvidenceView>,
     pub artifacts: Vec<ArtifactReceipt>,
 }
 

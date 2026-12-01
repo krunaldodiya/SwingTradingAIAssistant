@@ -132,6 +132,7 @@ published report, and write a JSON export without opening a desktop window.
 | `Could not open the storage root` | Path missing, not absolute, or not a directory | Set `SWING_DESKTOP_STORAGE_ROOT` to the owner-private root |
 | `storage root permissions are 0755` | Root is group/world-readable | `chmod 0700 <root>` |
 | `storage root is owned by uid ...` | Root belongs to another user | Point the app at the owner-owned root |
+| Export directory has mode `0755` | Shared/legacy export directory | `chmod 0700 <export dir>` or choose a new directory |
 | `analysis identity mismatch` | The analysis file belongs to a different scan | Regenerate the pair; the app will not display the mismatched values |
 | `unsupported schema` | A newer artifact contract | Update the app and its explicit schema allowlist |
 | `libxkbcommon-x11` link error | Missing Linux package | Install `libxkbcommon-x11-dev` |

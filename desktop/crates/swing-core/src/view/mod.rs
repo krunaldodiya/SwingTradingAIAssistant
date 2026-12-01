@@ -521,6 +521,22 @@ impl SessionView {
                         .collect()
                 })
                 .unwrap_or_default(),
+            research_evidence: self
+                .research
+                .available()
+                .map(|research| {
+                    research
+                        .members
+                        .iter()
+                        .map(|member| ResearchEvidenceView {
+                            symbol: member.requested_symbol.clone(),
+                            result_identity: member.research_result_identity.clone(),
+                            data_selection_time: member.data_selection_time.clone(),
+                            evidence_known_at: member.research_evidence_known_at.clone(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             artifacts: self.artifacts.clone(),
         }
     }

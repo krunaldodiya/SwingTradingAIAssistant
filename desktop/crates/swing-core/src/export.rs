@@ -442,6 +442,10 @@ pub fn markdown_export(session: &SessionView) -> String {
             "Analysis scan binding",
             evidence.analysis_scan_binding.as_deref(),
         ),
+        (
+            "Analysis runtime identity",
+            evidence.analysis_runtime_identity.as_deref(),
+        ),
         ("Scan timestamp", evidence.scan_timestamp.as_deref()),
         (
             "Lifecycle report identity",
@@ -456,6 +460,7 @@ pub fn markdown_export(session: &SessionView) -> String {
             evidence.lifecycle_analysis_binding.as_deref(),
         ),
         ("Research contract", evidence.research_contract.as_deref()),
+        ("Breadth schema", evidence.breadth_schema.as_deref()),
         (
             "Breadth window start",
             evidence.breadth_window_first.as_deref(),
@@ -495,6 +500,44 @@ pub fn markdown_export(session: &SessionView) -> String {
         ));
     }
     out.push('\n');
+
+    out.push_str("### Provider evidence\n\n");
+    if evidence.provider_evidence.is_empty() {
+        out.push_str("No provider evidence rows.\n\n");
+    } else {
+        out.push_str("| Symbol | Requests | Retrieved at |\n");
+        out.push_str("|---|---:|---|\n");
+        for provider in &evidence.provider_evidence {
+            out.push_str(&format!(
+                "| {} | {} | {} |\n",
+                md_cell(&provider.symbol),
+                provider
+                    .request_count
+                    .map(|value| value.to_string())
+                    .unwrap_or_else(|| "—".to_string()),
+                md_cell(provider.retrieved_at.as_deref().unwrap_or("—"))
+            ));
+        }
+        out.push('\n');
+    }
+
+    out.push_str("### Research evidence\n\n");
+    if evidence.research_evidence.is_empty() {
+        out.push_str("No research evidence rows.\n\n");
+    } else {
+        out.push_str("| Symbol | Result identity | Data selection time | Evidence known at |\n");
+        out.push_str("|---|---|---|---|\n");
+        for research in &evidence.research_evidence {
+            out.push_str(&format!(
+                "| {} | {} | {} | {} |\n",
+                md_cell(&research.symbol),
+                md_cell(research.result_identity.as_deref().unwrap_or("—")),
+                md_cell(research.data_selection_time.as_deref().unwrap_or("—")),
+                md_cell(research.evidence_known_at.as_deref().unwrap_or("—"))
+            ));
+        }
+        out.push('\n');
+    }
 
     out.push_str("## Unavailable capabilities\n\n");
     let explicit = session.unavailable_capabilities();

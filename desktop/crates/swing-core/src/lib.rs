@@ -11,6 +11,6 @@ pub use view::{
     AnalysisMemberView, AnalysisView, Availability, AvailabilityStatus, BenchmarkView, BreadthView,
     CandidateSummaryView, CandidateView, EvidenceView, GateRow, GateStatus, JoinStatus,
     LevelPointView, LifecycleMemberView, LifecycleStageView, LifecycleView, ProgressRow,
-    ProviderEvidenceView, ResearchMemberView, ResearchTierView, ResearchView, SafetyRuleView,
-    ScanView, SessionView, TierGateView, UnavailableCapability,
+    ProviderEvidenceView, ResearchEvidenceView, ResearchMemberView, ResearchTierView, ResearchView,
+    SafetyRuleView, ScanView, SessionView, TierGateView, UnavailableCapability,
 };

@@ -76,6 +76,10 @@ fn markdown_export_contains_the_gate_matrix_and_boundary() {
     assert!(text.contains("Breadth window end"));
     assert!(text.contains("Benchmark expected session"));
     assert!(text.contains("raw_file_sha256"));
+    assert!(text.contains("### Provider evidence"));
+    assert!(text.contains("2026-11-30T15:00:00+00:00"));
+    assert!(text.contains("### Research evidence"));
+    assert!(text.contains("2026-11-30T15:15:30Z"));
     assert!(text.contains("## Boundary"));
     assert!(text.contains("not a recommendation"));
     assert!(text.contains("Fundamentals"));
