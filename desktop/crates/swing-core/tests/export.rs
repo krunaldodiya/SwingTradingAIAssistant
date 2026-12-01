@@ -72,6 +72,10 @@ fn markdown_export_contains_the_gate_matrix_and_boundary() {
     assert!(text.contains("Scanned: **3**; evaluated: 3"));
     assert!(text.contains("Scanned-member median return"));
     assert!(text.contains("Benchmark caveat"));
+    assert!(text.contains("Lifecycle scan binding"));
+    assert!(text.contains("Breadth window end"));
+    assert!(text.contains("Benchmark expected session"));
+    assert!(text.contains("raw_file_sha256"));
     assert!(text.contains("## Boundary"));
     assert!(text.contains("not a recommendation"));
     assert!(text.contains("Fundamentals"));
@@ -108,8 +112,14 @@ fn csv_export_has_stable_headers() {
     );
     assert_eq!(
         csv.evidence.lines().next().expect("header"),
-        "kind,file,bytes,sha256,schema"
+        "kind,file,bytes,raw_file_sha256,schema"
     );
+    assert_eq!(
+        csv.availability.lines().next().expect("header"),
+        "kind,status,detail"
+    );
+    assert!(csv.availability.contains("scan,AVAILABLE"));
+    assert!(csv.availability.contains("analysis,AVAILABLE"));
     assert_eq!(csv.gates.lines().count(), 17);
 }
 
@@ -144,7 +154,7 @@ fn json_export_preserves_unavailable_states() {
 fn writes_json_export_to_the_chosen_directory() {
     let fixture = Fixture::full();
     let session = load(&fixture);
-    let out = tempfile::tempdir().expect("out");
+    let out = secure_tempdir();
     let paths = write_export(
         &session,
         ExportFormat::Json,
@@ -167,7 +177,7 @@ fn writes_json_export_to_the_chosen_directory() {
 fn writes_csv_export_as_a_directory_of_tables() {
     let fixture = Fixture::full();
     let session = load(&fixture);
-    let out = tempfile::tempdir().expect("out");
+    let out = secure_tempdir();
     let paths = write_export(
         &session,
         ExportFormat::Csv,
@@ -187,7 +197,8 @@ fn writes_csv_export_as_a_directory_of_tables() {
             "candidates.csv",
             "gates.csv",
             "progress.csv",
-            "evidence.csv"
+            "evidence.csv",
+            "availability.csv"
         ]
     );
     assert!(paths.iter().all(|path| path.exists()));
@@ -197,7 +208,7 @@ fn writes_csv_export_as_a_directory_of_tables() {
 fn existing_export_is_not_overwritten_without_confirmation() {
     let fixture = Fixture::full();
     let session = load(&fixture);
-    let out = tempfile::tempdir().expect("out");
+    let out = secure_tempdir();
     let options = ExportOptions::default();
     write_export(
         &session,
@@ -223,7 +234,7 @@ fn existing_export_is_not_overwritten_without_confirmation() {
 fn overwrite_can_be_explicitly_allowed() {
     let fixture = Fixture::full();
     let session = load(&fixture);
-    let out = tempfile::tempdir().expect("out");
+    let out = secure_tempdir();
     let options = ExportOptions { overwrite: true };
     write_export(
         &session,
@@ -281,4 +292,56 @@ fn markdown_marks_a_missing_analysis_outcome_as_unavailable() {
             "| AAA | NIFTY_100 | BOS | 5 | 102.00 | 90.00 | 12.00 | RESEARCH_CANDIDATE |"
         )
     );
+}
+
+#[test]
+fn csv_availability_reports_missing_scan_and_analysis() {
+    let fixture = Fixture::full();
+    fixture.remove("scan-2026-11-30.json");
+    let session = load(&fixture);
+    let csv = csv_export(&session);
+    assert!(
+        csv.availability
+            .lines()
+            .any(|line| line == "scan,MISSING,not present")
+    );
+    assert!(
+        csv.availability
+            .lines()
+            .any(|line| line.starts_with("analysis,MISSING_DEPENDENCY,"))
+    );
+
+    let fixture = Fixture::full();
+    fixture.remove("analysis-2026-11-30.json");
+    let session = load(&fixture);
+    let csv = csv_export(&session);
+    assert!(
+        csv.availability
+            .lines()
+            .any(|line| line == "analysis,MISSING,not present")
+    );
+    assert!(csv.candidates.contains("ANALYSIS_UNAVAILABLE"));
+}
+
+#[test]
+fn csv_progress_marks_missing_values_with_the_same_reason_as_markdown() {
+    let fixture = Fixture::full();
+    let mut analysis = analysis_page(SCAN_ID);
+    analysis["members"][0]["levels"]
+        .as_object_mut()
+        .expect("levels")
+        .remove("display_stop");
+    analysis["members"][0]["levels"]
+        .as_object_mut()
+        .expect("levels")
+        .remove("risk_atr");
+    fixture.write_json("analysis-2026-11-30.json", analysis);
+    let session = load(&fixture);
+    let csv = csv_export(&session);
+    let row = csv
+        .progress
+        .lines()
+        .find(|line| line.starts_with("AAA,"))
+        .expect("progress row");
+    assert!(row.contains("— (not in artifact)"));
 }

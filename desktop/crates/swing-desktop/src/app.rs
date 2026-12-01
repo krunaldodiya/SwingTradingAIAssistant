@@ -6,9 +6,10 @@ use gpui_kit::component::TitleBar;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
 use gpui_kit::{FontWeight, Window, div, px};
-use std::fs;
 use std::path::PathBuf;
-use swing_core::export::{ExportError, ExportFormat, ExportOptions, write_export};
+use swing_core::export::{
+    ExportError, ExportFormat, ExportOptions, ensure_export_directory, write_export,
+};
 use swing_core::{ReaderOptions, SessionView, StorageRoot};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -165,11 +166,11 @@ impl AppState {
             cx.notify();
             return;
         };
-        if let Err(error) = fs::create_dir_all(&self.export_dir) {
+        if let Err(error) = ensure_export_directory(&self.export_dir) {
             self.export_message = Some((
                 false,
                 format!(
-                    "Could not create export directory {}: {error}",
+                    "Export directory {} is not usable: {error}",
                     self.export_dir.display()
                 ),
             ));

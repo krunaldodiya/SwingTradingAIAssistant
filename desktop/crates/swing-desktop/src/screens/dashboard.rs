@@ -1,6 +1,6 @@
 use super::{
-    artifact_or_missing, artifact_or_missing_num, joined, opt, opt_num, soft_strength,
-    visible_deferred_capabilities,
+    artifact_or_missing, artifact_or_missing_num, availability_detail, availability_status, joined,
+    opt, opt_num, soft_strength, visible_deferred_capabilities,
 };
 use crate::app::AppState;
 use crate::components::{self, Tone};
@@ -50,7 +50,7 @@ fn header(
     let subtitle = match session.scan.available() {
         Some(scan) => format!(
             "Completed session {} · {} candidates · {} members evaluated",
-            session.session, scan.candidate_count, scan.total_stocks
+            session.session, scan.candidate_count, scan.evaluated_count
         ),
         None => format!("Session {}", session.session),
     };
@@ -432,9 +432,57 @@ fn breadth(session: &SessionView) -> impl IntoElement {
 fn quality(session: &SessionView) -> impl IntoElement {
     let mut body = div().flex().flex_col().gap_2().w_full();
     body = body.child(components::kv(
-        "Artifacts loaded",
+        "Artifact receipts",
         format!("{} of 7", session.artifacts.len()),
     ));
+    body = body.child(components::table_header(vec![
+        ("Artifact", 120.),
+        ("Status", 170.),
+        ("Detail", 620.),
+    ]));
+    for (kind, status, detail) in [
+        (
+            "scan",
+            availability_status(&session.scan),
+            availability_detail(&session.scan),
+        ),
+        (
+            "analysis",
+            availability_status(&session.analysis),
+            availability_detail(&session.analysis),
+        ),
+        (
+            "research",
+            availability_status(&session.research),
+            availability_detail(&session.research),
+        ),
+        (
+            "breadth",
+            availability_status(&session.breadth),
+            availability_detail(&session.breadth),
+        ),
+        (
+            "lifecycle",
+            availability_status(&session.lifecycle),
+            availability_detail(&session.lifecycle),
+        ),
+        (
+            "benchmark",
+            availability_status(&session.benchmark),
+            availability_detail(&session.benchmark),
+        ),
+        (
+            "report",
+            availability_status(&session.report),
+            availability_detail(&session.report),
+        ),
+    ] {
+        body = body.child(components::row(vec![
+            components::cell(120., kind).into_any_element(),
+            components::cell(170., status).into_any_element(),
+            components::cell(620., detail).into_any_element(),
+        ]));
+    }
     body = body.child(components::table_header(vec![
         ("Kind", 110.),
         ("File", 250.),

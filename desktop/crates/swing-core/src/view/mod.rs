@@ -400,6 +400,9 @@ impl SessionView {
         let Some(scan) = self.scan.available() else {
             return Vec::new();
         };
+        if self.analysis.available().is_none() {
+            return Vec::new();
+        }
         scan.candidates
             .iter()
             .map(|candidate| {

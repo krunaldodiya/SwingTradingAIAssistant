@@ -50,7 +50,7 @@ fn exported_files_are_owner_only() {
         use std::os::unix::fs::PermissionsExt;
         let fixture = Fixture::full();
         let session = load(&fixture);
-        let out = tempfile::tempdir().expect("out");
+        let out = secure_tempdir();
         let paths = write_export(
             &session,
             ExportFormat::Json,
@@ -80,7 +80,7 @@ fn markdown_export_has_no_absolute_path() {
 fn export_target_must_be_a_directory() {
     let fixture = Fixture::full();
     let session = load(&fixture);
-    let out = tempfile::tempdir().expect("out");
+    let out = secure_tempdir();
     let file = out.path().join("not-a-dir");
     std::fs::write(&file, "x").expect("file");
     let error = write_export(
@@ -119,7 +119,7 @@ fn report_is_not_loaded_from_an_unexpected_file_name() {
 fn export_rejects_a_target_inside_a_missing_directory() {
     let fixture = Fixture::full();
     let session = load(&fixture);
-    let out = tempfile::tempdir().expect("out");
+    let out = secure_tempdir();
     let missing = out.path().join("missing").join("deeper");
     let error = write_export(
         &session,
@@ -181,7 +181,7 @@ fn symlinked_export_file_is_rejected_and_target_is_unchanged() {
         use std::os::unix::fs::symlink;
         let fixture = Fixture::full();
         let session = load(&fixture);
-        let out = tempfile::tempdir().expect("out");
+        let out = secure_tempdir();
         let outside = out.path().join("outside.txt");
         std::fs::write(&outside, "SAFE").expect("outside");
         let link = out.path().join("swing-research-2026-11-30.json");
@@ -210,7 +210,7 @@ fn symlinked_csv_bundle_directory_is_rejected() {
         use std::os::unix::fs::symlink;
         let fixture = Fixture::full();
         let session = load(&fixture);
-        let out = tempfile::tempdir().expect("out");
+        let out = secure_tempdir();
         let outside = tempfile::tempdir().expect("outside");
         let link = out.path().join("swing-research-2026-11-30-csv");
         symlink(outside.path(), &link).expect("symlink");
@@ -227,5 +227,31 @@ fn symlinked_csv_bundle_directory_is_rejected() {
             error,
             swing_core::export::ExportError::InsecurePath(_)
         ));
+    }
+}
+
+#[test]
+fn csv_bundle_directory_is_owner_only() {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let fixture = Fixture::full();
+        let session = load(&fixture);
+        let out = secure_tempdir();
+        let paths = write_export(
+            &session,
+            ExportFormat::Csv,
+            out.path(),
+            "2026-12-01T00:00:00Z",
+            &ExportOptions::default(),
+        )
+        .expect("export");
+        let directory = paths[0].parent().expect("bundle");
+        let mode = std::fs::metadata(directory)
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o700);
     }
 }

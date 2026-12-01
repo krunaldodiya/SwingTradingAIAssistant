@@ -90,6 +90,17 @@ impl Fixture {
     }
 }
 
+pub fn secure_tempdir() -> TempDir {
+    let directory = tempfile::tempdir().expect("temp dir");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(directory.path(), fs::Permissions::from_mode(0o700))
+            .expect("temp mode");
+    }
+    directory
+}
+
 pub fn scan_page(scan_id: &str, runtime_id: &str) -> Value {
     json!({
         "schema": "scan-decision-evidence-envelope@v1",

@@ -2,7 +2,7 @@ pub mod dashboard;
 pub mod report;
 pub mod stock;
 
-use swing_core::{ResearchTierView, SessionView, UnavailableCapability};
+use swing_core::{Availability, ResearchTierView, SessionView, UnavailableCapability};
 
 pub fn opt(value: &Option<String>) -> String {
     value.clone().unwrap_or_else(|| "—".to_string())
@@ -31,6 +31,40 @@ pub fn joined(values: &[String]) -> String {
         "—".to_string()
     } else {
         values.join(", ")
+    }
+}
+
+pub fn availability_status<T>(availability: &Availability<T>) -> String {
+    availability.status().as_str().to_string()
+}
+
+pub fn availability_detail<T>(availability: &Availability<T>) -> String {
+    match availability {
+        Availability::Available(_) => "—".to_string(),
+        Availability::Missing {} => "No retained artifact for this session.".to_string(),
+        Availability::MissingDependency { detail } => detail.clone(),
+        Availability::UnsupportedSchema { observed, expected } => format!(
+            "Observed schema {:?}; expected {}.",
+            observed,
+            expected.join(", ")
+        ),
+        Availability::Corrupt { detail } => detail.clone(),
+        Availability::IdentityMismatch {
+            field,
+            expected,
+            observed,
+        } => format!("Identity mismatch on {field}: {observed} != {expected}."),
+        Availability::Oversized { bytes, limit } => {
+            format!("Artifact is {bytes} bytes; the limit is {limit}.")
+        }
+        Availability::InsecurePath { detail } => detail.clone(),
+        Availability::NotImplemented {
+            capability,
+            governing,
+        } => format!("{capability} is not implemented. {governing}."),
+        Availability::Deferred { capability, reason } => {
+            format!("{capability} is deferred. {reason}.")
+        }
     }
 }
 

@@ -296,7 +296,27 @@ fn tier_panel(candidate: &CandidateView) -> impl IntoElement {
     components::section("Research tier", body).into_any_element()
 }
 
-fn progress_panel(session: &SessionView, symbol: &str) -> impl IntoElement {
+fn progress_panel(session: &SessionView, symbol: &str) -> AnyElement {
+    if !session.scan.is_available() {
+        return components::availability_notice("Artifact-observed progress", &session.scan)
+            .into_any_element();
+    }
+    if !session.analysis.is_available() {
+        return components::availability_notice("Artifact-observed progress", &session.analysis)
+            .into_any_element();
+    }
+    let Some(candidate) = session.candidate(symbol) else {
+        return components::note("Candidate is not present.").into_any_element();
+    };
+    if candidate.analysis_member.is_none() {
+        return components::section(
+            "Artifact-observed progress",
+            components::note(
+                "The analysis member was not joined to this candidate; no analysis progress is shown.",
+            ),
+        )
+        .into_any_element();
+    }
     let row = session
         .progress_rows()
         .into_iter()
@@ -801,7 +821,18 @@ fn capability_panel(session: &SessionView) -> impl IntoElement {
     components::section("Fundamentals, flows, and global market", body)
 }
 
-fn research_panel(session: &SessionView, candidate: &CandidateView) -> impl IntoElement {
+fn research_panel(session: &SessionView, candidate: &CandidateView) -> AnyElement {
+    if !session.research.is_available() {
+        return div()
+            .id("research-observation")
+            .test_support()
+            .w_full()
+            .child(components::availability_notice(
+                "Research observation",
+                &session.research,
+            ))
+            .into_any_element();
+    }
     let mut body = div().flex().flex_col().gap_2().w_full();
     match session.research_member(&candidate.symbol) {
         Some(research) => {
@@ -907,6 +938,7 @@ fn research_panel(session: &SessionView, candidate: &CandidateView) -> impl Into
         .test_support()
         .w_full()
         .child(components::section("Research observation", body))
+        .into_any_element()
 }
 
 fn decision_context_panel(candidate: &CandidateView) -> impl IntoElement {
@@ -1034,13 +1066,42 @@ fn evidence_panel(session: &SessionView, symbol: &str) -> impl IntoElement {
             "Analysis runtime identity",
             evidence.analysis_runtime_identity.as_deref(),
         ),
+        ("Scan timestamp", evidence.scan_timestamp.as_deref()),
         (
             "Lifecycle report identity",
             evidence.lifecycle_report_identity.as_deref(),
         ),
+        (
+            "Lifecycle scan binding",
+            evidence.lifecycle_scan_binding.as_deref(),
+        ),
+        (
+            "Lifecycle analysis binding",
+            evidence.lifecycle_analysis_binding.as_deref(),
+        ),
         ("Research contract", evidence.research_contract.as_deref()),
         ("Breadth schema", evidence.breadth_schema.as_deref()),
+        (
+            "Breadth window start",
+            evidence.breadth_window_first.as_deref(),
+        ),
+        (
+            "Breadth window end",
+            evidence.breadth_window_last.as_deref(),
+        ),
         ("Benchmark state", evidence.benchmark_state.as_deref()),
+        (
+            "Benchmark store namespace",
+            evidence.benchmark_store_namespace.as_deref(),
+        ),
+        (
+            "Benchmark store last session",
+            evidence.benchmark_store_last_session.as_deref(),
+        ),
+        (
+            "Benchmark expected session",
+            evidence.benchmark_expected_session.as_deref(),
+        ),
     ] {
         if let Some(value) = value {
             body = body.child(components::kv(label, value.to_string()));

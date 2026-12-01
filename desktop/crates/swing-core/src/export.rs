@@ -32,6 +32,7 @@ pub struct CsvBundle {
     pub gates: String,
     pub progress: String,
     pub evidence: String,
+    pub availability: String,
 }
 
 #[derive(Debug, Error)]
@@ -441,18 +442,47 @@ pub fn markdown_export(session: &SessionView) -> String {
             "Analysis scan binding",
             evidence.analysis_scan_binding.as_deref(),
         ),
+        ("Scan timestamp", evidence.scan_timestamp.as_deref()),
         (
             "Lifecycle report identity",
             evidence.lifecycle_report_identity.as_deref(),
         ),
+        (
+            "Lifecycle scan binding",
+            evidence.lifecycle_scan_binding.as_deref(),
+        ),
+        (
+            "Lifecycle analysis binding",
+            evidence.lifecycle_analysis_binding.as_deref(),
+        ),
         ("Research contract", evidence.research_contract.as_deref()),
+        (
+            "Breadth window start",
+            evidence.breadth_window_first.as_deref(),
+        ),
+        (
+            "Breadth window end",
+            evidence.breadth_window_last.as_deref(),
+        ),
+        (
+            "Benchmark store namespace",
+            evidence.benchmark_store_namespace.as_deref(),
+        ),
+        (
+            "Benchmark store last session",
+            evidence.benchmark_store_last_session.as_deref(),
+        ),
+        (
+            "Benchmark expected session",
+            evidence.benchmark_expected_session.as_deref(),
+        ),
     ] {
         if let Some(value) = value {
             out.push_str(&format!("- {label}: `{value}`\n"));
         }
     }
     out.push('\n');
-    out.push_str("| Kind | File | Bytes | SHA-256 | Schema |\n");
+    out.push_str("| Kind | File | Bytes | raw_file_sha256 | Schema |\n");
     out.push_str("|---|---|---:|---|---|\n");
     for artifact in &session.artifacts {
         out.push_str(&format!(
@@ -501,6 +531,7 @@ pub fn csv_export(session: &SessionView) -> CsvBundle {
         gates: gates_csv(session),
         progress: progress_csv(session),
         evidence: evidence_csv(session),
+        availability: availability_csv(session),
     }
 }
 
@@ -575,15 +606,17 @@ fn progress_csv(session: &SessionView) -> String {
             &mut out,
             &[
                 row.symbol,
-                opt(&row.latest_close),
-                opt(&row.broken_high),
-                opt(&row.vs_level_percent),
-                opt(&row.display_stop),
-                opt(&row.stop_atr),
-                opt(&row.retest_state),
-                opt_u64(row.age_sessions),
-                opt(&row.nearest_resistance),
-                opt(&row.resistance_atr),
+                csv_artifact_value(&row.latest_close),
+                csv_artifact_value(&row.broken_high),
+                csv_artifact_value(&row.vs_level_percent),
+                csv_artifact_value(&row.display_stop),
+                csv_artifact_value(&row.stop_atr),
+                csv_artifact_value(&row.retest_state),
+                row.age_sessions
+                    .map(|value| value.to_string())
+                    .unwrap_or_else(|| "— (not in artifact)".to_string()),
+                csv_artifact_value(&row.nearest_resistance),
+                csv_artifact_value(&row.resistance_atr),
             ],
         );
     }
@@ -592,7 +625,7 @@ fn progress_csv(session: &SessionView) -> String {
 
 fn evidence_csv(session: &SessionView) -> String {
     let mut out = String::new();
-    out.push_str("kind,file,bytes,sha256,schema\n");
+    out.push_str("kind,file,bytes,raw_file_sha256,schema\n");
     for artifact in &session.artifacts {
         push_csv_row(
             &mut out,
@@ -608,6 +641,108 @@ fn evidence_csv(session: &SessionView) -> String {
     out
 }
 
+fn availability_csv(session: &SessionView) -> String {
+    let mut out = String::new();
+    out.push_str("kind,status,detail\n");
+    for (kind, status, detail) in [
+        (
+            "scan",
+            session.scan.status().as_str().to_string(),
+            availability_detail(&session.scan),
+        ),
+        (
+            "analysis",
+            session.analysis.status().as_str().to_string(),
+            availability_detail(&session.analysis),
+        ),
+        (
+            "research",
+            session.research.status().as_str().to_string(),
+            availability_detail(&session.research),
+        ),
+        (
+            "breadth",
+            session.breadth.status().as_str().to_string(),
+            availability_detail(&session.breadth),
+        ),
+        (
+            "lifecycle",
+            session.lifecycle.status().as_str().to_string(),
+            availability_detail(&session.lifecycle),
+        ),
+        (
+            "benchmark",
+            session.benchmark.status().as_str().to_string(),
+            availability_detail(&session.benchmark),
+        ),
+        (
+            "report",
+            session.report.status().as_str().to_string(),
+            availability_detail(&session.report),
+        ),
+    ] {
+        push_csv_row(&mut out, &[kind.to_string(), status, detail]);
+    }
+    out
+}
+
+fn csv_artifact_value(value: &Option<String>) -> String {
+    value
+        .clone()
+        .unwrap_or_else(|| "— (not in artifact)".to_string())
+}
+
+pub fn ensure_export_directory(directory: &Path) -> Result<PathBuf, ExportError> {
+    if fs::symlink_metadata(directory).is_err() {
+        fs::create_dir_all(directory).map_err(|source| ExportError::Io {
+            path: directory.display().to_string(),
+            source,
+        })?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(directory, fs::Permissions::from_mode(0o700)).map_err(
+                |source| ExportError::Io {
+                    path: directory.display().to_string(),
+                    source,
+                },
+            )?;
+        }
+    }
+    validate_export_directory(directory)
+}
+
+fn validate_export_directory(directory: &Path) -> Result<PathBuf, ExportError> {
+    let directory = fs::canonicalize(directory)
+        .map_err(|_| ExportError::NotDirectory(directory.display().to_string()))?;
+    let metadata = fs::metadata(&directory)
+        .map_err(|_| ExportError::NotDirectory(directory.display().to_string()))?;
+    if !metadata.is_dir() {
+        return Err(ExportError::NotDirectory(directory.display().to_string()));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        use std::os::unix::fs::PermissionsExt;
+        let owner = metadata.uid();
+        let effective = unsafe { libc::geteuid() };
+        if owner != effective {
+            return Err(ExportError::InsecurePath(format!(
+                "{} is owned by uid {owner}, not the current effective uid {effective}",
+                directory.display()
+            )));
+        }
+        let mode = metadata.permissions().mode() & 0o777;
+        if mode & 0o077 != 0 {
+            return Err(ExportError::InsecurePath(format!(
+                "{} has mode {mode:03o}; the export directory must be owner-only",
+                directory.display()
+            )));
+        }
+    }
+    Ok(directory)
+}
+
 pub fn write_export(
     session: &SessionView,
     format: ExportFormat,
@@ -615,20 +750,10 @@ pub fn write_export(
     generated_at: &str,
     options: &ExportOptions,
 ) -> Result<Vec<PathBuf>, ExportError> {
-    let metadata = fs::metadata(directory)
-        .map_err(|_| ExportError::NotDirectory(directory.display().to_string()))?;
-    if !metadata.is_dir() {
-        return Err(ExportError::NotDirectory(directory.display().to_string()));
-    }
+    let directory = validate_export_directory(directory)?;
 
-    if !session.storage_root_permissions_ok {
-        let canonical_target = fs::canonicalize(directory).map_err(|source| ExportError::Io {
-            path: directory.display().to_string(),
-            source,
-        })?;
-        if canonical_target.starts_with(&session.storage_root) {
-            return Err(ExportError::InsecureStorageRoot);
-        }
+    if !session.storage_root_permissions_ok && directory.starts_with(&session.storage_root) {
+        return Err(ExportError::InsecureStorageRoot);
     }
 
     match format {
@@ -677,14 +802,35 @@ pub fn write_export(
                     });
                 }
             }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).map_err(
+                    |source| ExportError::Io {
+                        path: path.display().to_string(),
+                        source,
+                    },
+                )?;
+            }
+            let canonical_bundle = fs::canonicalize(&path).map_err(|source| ExportError::Io {
+                path: path.display().to_string(),
+                source,
+            })?;
+            if !canonical_bundle.starts_with(&directory) {
+                return Err(ExportError::InsecurePath(format!(
+                    "{} resolves outside the export directory",
+                    path.display()
+                )));
+            }
             let mut paths = Vec::new();
             for (name, text) in [
                 ("candidates.csv", bundle.candidates),
                 ("gates.csv", bundle.gates),
                 ("progress.csv", bundle.progress),
                 ("evidence.csv", bundle.evidence),
+                ("availability.csv", bundle.availability),
             ] {
-                let file = path.join(name);
+                let file = canonical_bundle.join(name);
                 write_file(&file, text.as_bytes(), options.overwrite)?;
                 paths.push(file);
             }
@@ -765,16 +911,8 @@ fn write_file(path: &Path, bytes: &[u8], overwrite: bool) -> Result<(), ExportEr
             })?;
     }
 
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600)).map_err(|source| {
-            ExportError::Io {
-                path: path.display().to_string(),
-                source,
-            }
-        })?;
-    }
+    // The temporary inode already carries mode 0600. Renaming it into place
+    // preserves that mode and never follows a symlink planted at the target.
     Ok(())
 }
 
@@ -788,6 +926,36 @@ fn soft_strength(tier: &crate::view::ResearchTierView, id: &str) -> String {
         .find(|gate| gate.id == id)
         .and_then(|gate| gate.strength.clone())
         .unwrap_or_else(|| "UNAVAILABLE".to_string())
+}
+
+fn availability_detail<T>(availability: &Availability<T>) -> String {
+    match availability {
+        Availability::Available(_) => String::new(),
+        Availability::Missing {} => "not present".to_string(),
+        Availability::MissingDependency { detail } => detail.clone(),
+        Availability::UnsupportedSchema { observed, expected } => format!(
+            "unsupported schema {:?}; expected {}",
+            observed,
+            expected.join(", ")
+        ),
+        Availability::Corrupt { detail } => detail.clone(),
+        Availability::IdentityMismatch {
+            field,
+            expected,
+            observed,
+        } => format!("identity mismatch on {field}: {observed} != {expected}"),
+        Availability::Oversized { bytes, limit } => {
+            format!("{bytes} bytes exceeds the {limit} byte limit")
+        }
+        Availability::InsecurePath { detail } => detail.clone(),
+        Availability::NotImplemented {
+            capability,
+            governing,
+        } => format!("{capability} is not implemented ({governing})"),
+        Availability::Deferred { capability, reason } => {
+            format!("{capability} is deferred ({reason})")
+        }
+    }
 }
 
 fn availability_text<T>(availability: &Availability<T>) -> String {
@@ -848,4 +1016,89 @@ fn csv_cell(value: &str) -> String {
 
 fn md_cell(value: &str) -> String {
     value.replace('|', "\\|").replace(['\n', '\r'], " ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn availability_details_cover_every_failure_state() {
+        assert_eq!(availability_detail(&Availability::<()>::present(())), "");
+        assert_eq!(
+            availability_detail(&Availability::<()>::missing()),
+            "not present"
+        );
+        assert_eq!(
+            availability_detail(&Availability::<()>::missing_dependency("dep")),
+            "dep"
+        );
+        assert!(
+            availability_detail(&Availability::<()>::unsupported(
+                Some("v2".to_string()),
+                vec!["v1".to_string()]
+            ))
+            .contains("v2")
+        );
+        assert_eq!(
+            availability_detail(&Availability::<()>::corrupt("bad")),
+            "bad"
+        );
+        assert!(
+            availability_detail(&Availability::<()>::identity_mismatch("field", "a", "b"))
+                .contains("field")
+        );
+        assert!(availability_detail(&Availability::<()>::oversized(20, 10)).contains("20"));
+        assert_eq!(
+            availability_detail(&Availability::<()>::insecure("link")),
+            "link"
+        );
+        assert!(
+            availability_detail(&Availability::<()>::not_implemented(
+                "fundamentals",
+                "issue"
+            ))
+            .contains("fundamentals")
+        );
+        assert!(
+            availability_detail(&Availability::<()>::deferred("news", "wait")).contains("news")
+        );
+
+        assert_eq!(
+            availability_text(&Availability::<()>::present(())),
+            "available"
+        );
+        assert!(availability_text(&Availability::<()>::missing()).contains("missing"));
+    }
+
+    #[test]
+    fn ensure_export_directory_creates_an_owner_only_directory() {
+        let parent = tempfile::tempdir().expect("parent");
+        let target = parent.path().join("nested").join("exports");
+        let created = ensure_export_directory(&target).expect("ensure");
+        assert!(created.is_dir());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&created)
+                .expect("metadata")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o700);
+        }
+    }
+
+    #[test]
+    fn ensure_export_directory_rejects_a_loose_directory() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let directory = tempfile::tempdir().expect("dir");
+            std::fs::set_permissions(directory.path(), std::fs::Permissions::from_mode(0o755))
+                .expect("mode");
+            let error = ensure_export_directory(directory.path()).expect_err("must reject");
+            assert!(matches!(error, ExportError::InsecurePath(_)));
+        }
+    }
 }

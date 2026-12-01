@@ -86,8 +86,11 @@ No credential variable is read by the app. Phase 1 never invokes the CLI.
 - **Markdown** — one `swing-research-<session>.md` file with the session summary,
   candidates, 8-gate matrix, research watchlist, progress, breadth, data quality,
   evidence, unavailable capabilities, and boundary.
-- **CSV** — a `swing-research-<session>-csv/` directory with `candidates.csv`,
-  `gates.csv`, `progress.csv`, and `evidence.csv`.
+- **CSV** — a mode `0700` `swing-research-<session>-csv/` directory with
+  `candidates.csv`, `gates.csv`, `progress.csv`, `evidence.csv`, and
+  `availability.csv`; files are mode `0600`. The availability table states each
+  optional artifact's status and reason, so header-only tables are not mistaken
+  for zero results.
 
 The first click on an existing target reports the conflict; the second click
 confirms overwrite. Exports contain basenames only, never absolute private paths

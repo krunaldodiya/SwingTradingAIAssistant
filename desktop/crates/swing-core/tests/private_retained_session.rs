@@ -30,6 +30,11 @@ fn reads_the_latest_owner_session_and_exports_it() {
     );
 
     let out = tempfile::tempdir().expect("export dir");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(out.path(), fs::Permissions::from_mode(0o700)).expect("export mode");
+    }
     let paths = write_export(
         &view,
         ExportFormat::Json,

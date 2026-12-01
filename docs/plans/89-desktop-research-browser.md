@@ -370,6 +370,7 @@ CSV export writes a directory containing:
 - `gates.csv`
 - `progress.csv`
 - `evidence.csv`
+- `availability.csv` (kind, status, detail for every optional artifact)
 
 Fixed column order, UTF-8, RFC 4180 quoting, no locale-dependent formatting.
 The export fails if a target file exists unless the user confirms overwrite.
@@ -630,12 +631,16 @@ candidate closes them and adds discriminating tests:
   caveat.
 - **Overwrite** — confirmation is scoped to the exact format and session; a
   conflict in one target cannot authorize overwriting another. Export writes use
-  a same-directory temporary file and rename; symlinked export files and CSV
-  bundle directories are rejected and never followed.
+  a same-directory temporary file and rename; the export directory is
+  canonicalized; the export directory must be owner-owned and owner-only; the
+  app creates it `0700`; symlinked export files and CSV bundle directories are
+  rejected and never followed; the CSV bundle directory is mode `0700`.
 - **Missing evidence** — when scan or analysis is unavailable, the dashboard and
   exports say `UNAVAILABLE` / `MISSING_DEPENDENCY`; they do not say “no
   candidates”, “no watch members”, or fall back to the scan decision. An
-  unjoined candidate outcome is `ANALYSIS_UNAVAILABLE`.
+  unjoined candidate outcome is `ANALYSIS_UNAVAILABLE`. CSV bundles carry an
+  `availability.csv`; progress CSVs use the same `— (not in artifact)` sentinel
+  as the UI/Markdown.
 - **Storage-root ownership** — on Unix the root owner must match the current
   effective UID; a foreign-owned root is rejected. Loose mode remains a warning
   and blocks exports into that root.
