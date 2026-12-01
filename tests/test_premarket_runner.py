@@ -86,7 +86,9 @@ def test_wrapper_creates_an_owner_only_desktop_directory(tmp_path: Path) -> None
     path.chmod(0o755)
     result = _run(repo, tmp_path)
     assert result.returncode == 0, result.stderr
-    assert (tmp_path / "data" / "daily-scan" / "desktop").stat().st_mode & 0o777 == 0o700
+    assert (
+        tmp_path / "data" / "daily-scan" / "desktop"
+    ).stat().st_mode & 0o777 == 0o700
 
 
 def test_blocked_day_propagates_exit_three(tmp_path: Path) -> None:
