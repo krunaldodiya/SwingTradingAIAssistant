@@ -33,6 +33,9 @@ an order, or recompute any research fact.
   - `swing-desktop`: GPUI application shell and screens.
 - Synthetic fixture tests for the reader, view model, and exports.
 - Session dashboard, per-stock dossier, evidence panel, and export.
+- `--symbol SYM` launch flag to open one dossier directly.
+- Headless GPUI interaction tests for dashboard → dossier → back, the published
+  report, and export.
 - Path-filtered hosted Rust gate.
 - A short operator guide at `docs/workflows/desktop-app.md`.
 
@@ -367,6 +370,7 @@ CSV export writes a directory containing:
 - `gates.csv`
 - `progress.csv`
 - `evidence.csv`
+- `availability.csv` (kind, status, detail for every optional artifact)
 
 Fixed column order, UTF-8, RFC 4180 quoting, no locale-dependent formatting.
 The export fails if a target file exists unless the user confirms overwrite.
@@ -434,7 +438,10 @@ File: `${XDG_CONFIG_HOME:-~/.config}/swing-desktop/watchlist.json`
 - Add any valid NSE symbol, even if it is outside the current scan universe.
 - Removing a symbol never deletes research artifacts.
 
-## Configuration
+## Configuration (Phase 2; Phase 1 uses environment variables)
+
+Phase 1 reads `SWING_DESKTOP_STORAGE_ROOT` and `SWING_DESKTOP_EXPORT_DIR`.
+The TOML file below is the Phase 2 contract:
 
 File: `${XDG_CONFIG_HOME:-~/.config}/swing-desktop/config.toml`
 
@@ -463,9 +470,9 @@ desktop/
     src/artifacts/{mod.rs,discover.rs,read.rs,validate.rs,receipt.rs}
     src/view/{mod.rs,session.rs,candidate.rs,analysis.rs,gate.rs,evidence.rs,availability.rs}
     src/export/{mod.rs,json.rs,markdown.rs,csv.rs}
-    src/cli/{mod.rs,command.rs,resolve.rs}        # types only in Phase 1
+    src/cli/{mod.rs,command.rs,resolve.rs}        # Phase 2 command allowlist
     tests/{discovery.rs,validation.rs,view_model.rs,export.rs,security.rs}
-    tests/fixtures/...                             # synthetic only
+    tests/                                         # generated synthetic builders only
   crates/swing-desktop/
     Cargo.toml
     src/main.rs
@@ -542,8 +549,9 @@ Documentation:
    action, event context, deferred scope, unavailable panels, numeric fidelity.
 6. **Export tests** — deterministic JSON, Markdown sections, CSV quoting, no
    private paths.
-7. **GPUI state tests** — selection, navigation, load failure, export command
-   wiring.
+7. **GPUI headless tests** — render the real dashboard with
+   `gpui-kit`'s `test-support` harness, click a candidate, assert the dossier,
+   navigate back, open the published report, and write a JSON export.
 8. **UI smoke** — launch on WSLg, open 2026-11-30, select INDUSINDBK, inspect all
    panels, export three formats, reopen exports, screenshot.
 
@@ -594,6 +602,50 @@ delivery outcome; later phases start only after Phase 1 is merged and verified.
 | UI implies unavailable analytics exist | Dedicated `NOT_IMPLEMENTED` / `DEFERRED` states from `analytical_scope`; no empty neutral values. |
 | UI implies advice | Boundary text on dashboard, dossier, and every export; no target/ranking fields. |
 | Rust gate blocks unrelated PRs | Path-filtered workflow; first PR keeps the Python gate unchanged. |
+
+## Review corrections (2026-12-01)
+
+The first independent functional review found the following gaps. The current
+candidate closes them and adds discriminating tests:
+
+- **Canonical identity** — scan, analysis, and lifecycle identities must be
+  non-empty lowercase SHA-256 values. Empty, whitespace, uppercase, or malformed
+  identities fail closed. `analysis.latest_session` must equal the selected
+  session.
+- **Strict JSON** — duplicate object keys are rejected recursively. Duplicate
+  candidate symbols, analysis-member symbols, and lifecycle stages are rejected
+  as ambiguous.
+- **Progress fidelity** — `stop_atr` is the artifact's `levels.risk_atr` (risk to
+  stop), not `support_distance_atr`. `display_stop` has no structural-stop
+  fallback. Missing values render as `— (not in artifact)`.
+- **Lifecycle** — the dossier always shows the seven ordered stages; an absent
+  stage is `UNAVAILABLE` with reason `NOT_PRESENT_IN_ARTIFACT`.
+- **Research and decision context** — the dossier renders the research member
+  status, context, features, result identity, timestamps, limitations, policy
+  causal evidence, optional context, and the analysis/member join status.
+- **Evidence** — the panel includes lifecycle bindings, breadth window,
+  benchmark namespace/store/expected session, scan timestamp, provider
+  retrieval, research timestamps, and labels file hashes `raw_file_sha256`.
+- **Labels** — total scanned and evaluated are shown separately; regime is
+  labelled cohort breadth; benchmark is labelled scanned-member median with its
+  caveat.
+- **Overwrite** — confirmation is scoped to the exact format and session; a
+  conflict in one target cannot authorize overwriting another. Export writes use
+  a same-directory temporary file and rename; the export directory is
+  canonicalized; the export directory must be owner-owned and owner-only; the
+  app creates it `0700`; symlinked export files and CSV bundle directories are
+  rejected and never followed; the CSV bundle directory is mode `0700`.
+- **Missing evidence** — when scan or analysis is unavailable, the dashboard and
+  exports say `UNAVAILABLE` / `MISSING_DEPENDENCY`; they do not say “no
+  candidates”, “no watch members”, or fall back to the scan decision. An
+  unjoined candidate outcome is `ANALYSIS_UNAVAILABLE`. CSV bundles carry an
+  `availability.csv`; progress CSVs use the same `— (not in artifact)` sentinel
+  as the UI/Markdown.
+- **Storage-root ownership** — on Unix the root owner must match the current
+  effective UID; a foreign-owned root is rejected. Loose mode remains a warning
+  and blocks exports into that root.
+- **Strict JSON and duplicates** — duplicate object keys, candidate/member
+  symbols, and lifecycle stages are rejected.
 
 ## Approval
 

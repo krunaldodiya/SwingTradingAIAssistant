@@ -1,0 +1,752 @@
+use crate::components;
+use crate::screens;
+use crate::theme::*;
+use gpui_kit::TestSupportExt as _;
+use gpui_kit::component::scroll::{ScrollableElement, Scrollbar, ScrollbarAxis, ScrollbarMode};
+use gpui_kit::component::{Icon, IconName, Sizable as _};
+use gpui_kit::prelude::*;
+use gpui_kit::{FontWeight, ScrollHandle, Window, div, point, px};
+use std::path::PathBuf;
+use swing_core::export::{
+    ExportError, ExportFormat, ExportOptions, ensure_export_directory, write_export,
+};
+use swing_core::{ReaderOptions, SessionView, StorageRoot};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Screen {
+    Dashboard,
+    Stock(String),
+    Report,
+}
+
+pub struct AppState {
+    pub configured_root: PathBuf,
+    pub root: Option<StorageRoot>,
+    pub sessions: Vec<String>,
+    pub session: Option<SessionView>,
+    pub screen: Screen,
+    pub error: Option<String>,
+    pub notice: Option<String>,
+    pub export_dir: PathBuf,
+    pub export_message: Option<(bool, String)>,
+    pub pending_overwrite: Option<(ExportFormat, String)>,
+    pub main_scroll: ScrollHandle,
+}
+
+impl AppState {
+    pub fn new(initial_symbol: Option<String>, cx: &mut Context<Self>) -> Self {
+        Self::with_paths(storage_root_path(), export_dir_path(), initial_symbol, cx)
+    }
+
+    pub fn with_paths(
+        configured_root: PathBuf,
+        export_dir: PathBuf,
+        initial_symbol: Option<String>,
+        _cx: &mut Context<Self>,
+    ) -> Self {
+        let mut state = Self {
+            configured_root,
+            root: None,
+            sessions: Vec::new(),
+            session: None,
+            screen: Screen::Dashboard,
+            error: None,
+            notice: None,
+            export_dir,
+            export_message: None,
+            pending_overwrite: None,
+            main_scroll: ScrollHandle::new(),
+        };
+        state.refresh_inner();
+        if let Some(symbol) = initial_symbol {
+            state.screen = Screen::Stock(symbol);
+        }
+        state
+    }
+
+    fn storage_path(&self) -> PathBuf {
+        self.root
+            .as_ref()
+            .map(|root| root.path().to_path_buf())
+            .unwrap_or_else(|| self.configured_root.clone())
+    }
+
+    fn refresh_inner(&mut self) {
+        self.error = None;
+        self.notice = None;
+        self.pending_overwrite = None;
+        let path = self.storage_path();
+        let root = match StorageRoot::open(&path) {
+            Ok(root) => root,
+            Err(error) => {
+                self.error = Some(format!(
+                    "Could not open the storage root {}: {error}\n\nSet SWING_DESKTOP_STORAGE_ROOT to the owner-private data directory.",
+                    path.display()
+                ));
+                self.root = None;
+                self.sessions.clear();
+                self.session = None;
+                return;
+            }
+        };
+
+        match root.sessions() {
+            Ok(sessions) => {
+                self.sessions = sessions;
+                self.root = Some(root);
+                match self.sessions.first().cloned() {
+                    Some(session) => self.load_session_inner(&session),
+                    None => {
+                        self.session = None;
+                        self.notice = Some("No retained sessions found in daily-scan.".to_string());
+                    }
+                }
+            }
+            Err(error) => {
+                self.root = Some(root);
+                self.sessions.clear();
+                self.session = None;
+                self.error = Some(format!("Could not list retained sessions: {error}"));
+            }
+        }
+    }
+
+    fn load_session_inner(&mut self, session: &str) {
+        let Some(root) = &self.root else {
+            self.error = Some("Storage root is unavailable.".to_string());
+            return;
+        };
+        match root.load_session(session, &ReaderOptions::default()) {
+            Ok(view) => {
+                self.session = Some(view);
+                self.screen = Screen::Dashboard;
+                self.error = None;
+                self.notice = None;
+            }
+            Err(error) => {
+                self.session = None;
+                self.error = Some(format!("Could not load session {session}: {error}"));
+            }
+        }
+    }
+
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.refresh_inner();
+        self.export_message = None;
+        cx.notify();
+    }
+
+    pub fn select_session(&mut self, session: String, cx: &mut Context<Self>) {
+        self.load_session_inner(&session);
+        self.export_message = None;
+        self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    pub fn select_stock(&mut self, symbol: String, cx: &mut Context<Self>) {
+        self.screen = Screen::Stock(symbol);
+        self.export_message = None;
+        self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    pub fn show_dashboard(&mut self, cx: &mut Context<Self>) {
+        self.screen = Screen::Dashboard;
+        self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    pub fn show_report(&mut self, cx: &mut Context<Self>) {
+        self.screen = Screen::Report;
+        self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    pub fn export(&mut self, format: ExportFormat, cx: &mut Context<Self>) {
+        let Some(session) = self.session.clone() else {
+            self.export_message = Some((false, "No session is loaded.".to_string()));
+            cx.notify();
+            return;
+        };
+        if let Err(error) = ensure_export_directory(&self.export_dir) {
+            self.export_message = Some((
+                false,
+                format!(
+                    "Export directory {} is not usable: {error}",
+                    self.export_dir.display()
+                ),
+            ));
+            cx.notify();
+            return;
+        }
+        let generated_at = now_rfc3339();
+        let session_key = session.session.clone();
+        let overwrite = overwrite_is_confirmed(&self.pending_overwrite, format, &session_key);
+        let result = write_export(
+            &session,
+            format,
+            &self.export_dir,
+            &generated_at,
+            &ExportOptions { overwrite },
+        );
+        match result {
+            Ok(paths) => {
+                self.pending_overwrite = None;
+                let first = paths
+                    .first()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_else(|| self.export_dir.display().to_string());
+                self.export_message = Some((
+                    true,
+                    format!("Exported {} file(s). First path: {first}", paths.len()),
+                ));
+            }
+            Err(ExportError::Exists(path)) => {
+                self.pending_overwrite = Some((format, session_key));
+                self.export_message = Some((
+                    false,
+                    format!(
+                        "{path} exists. Confirm overwrite by clicking the same export button again."
+                    ),
+                ));
+            }
+            Err(error) => {
+                self.pending_overwrite = None;
+                self.export_message = Some((false, format!("Export failed: {error}")));
+            }
+        }
+        cx.notify();
+    }
+
+    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let mut session_list = div().flex().flex_col().gap_1().w_full();
+        if self.sessions.is_empty() {
+            session_list = session_list.child(components::note("No sessions"));
+        }
+        for session in &self.sessions {
+            let name = session.clone();
+            let selected = self
+                .session
+                .as_ref()
+                .is_some_and(|view| &view.session == session);
+            session_list = session_list.child(
+                div()
+                    .id(format!("session-{session}"))
+                    .test_support()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .px_3()
+                    .py_2()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .when(selected, |this| {
+                        this.bg(surface_alt()).border_1().border_color(accent())
+                    })
+                    .hover(|style| style.bg(hover()))
+                    .child(div().text_sm().text_color(text()).child(session.clone()))
+                    .child(div().text_xs().text_color(muted()).child("scan"))
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.select_session(name.clone(), cx)),
+                    ),
+            );
+        }
+
+        div()
+            .id("sidebar")
+            .w(px(270.))
+            .flex_shrink_0()
+            .h_full()
+            .min_h(px(0.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .p_4()
+            .bg(surface())
+            .border_r_1()
+            .border_color(border())
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(text())
+                            .child("SWING RESEARCH"),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted())
+                            .child("Read-only desktop browser"),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap_2()
+                    .child(
+                        div()
+                            .id("refresh-data")
+                            .test_support()
+                            .flex_1()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_xs().text_color(text()).child("Refresh"))
+                            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                    )
+                    .child(
+                        div()
+                            .id("open-report")
+                            .test_support()
+                            .flex_1()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_xs().text_color(text()).child("Report"))
+                            .on_click(cx.listener(|this, _, _, cx| this.show_report(cx))),
+                    ),
+            )
+            .child(div().flex_1().overflow_scrollbar().child(session_list))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .border_1()
+                    .border_color(border())
+                    .pt_3()
+                    .child(div().text_xs().text_color(muted()).child("Data root"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted())
+                            .child(self.storage_path().display().to_string()),
+                    ),
+            )
+    }
+
+    fn topbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .w_full()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .min_w(px(0.))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted())
+                            .child("Deterministic research facts · no advice"),
+                    )
+                    .child(
+                        div()
+                            .text_lg()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(text())
+                            .child(match &self.session {
+                                Some(session) => format!("Session {}", session.session),
+                                None => "No session".to_string(),
+                            }),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_2()
+                    .w_full()
+                    .when(self.screen != Screen::Dashboard, |this| {
+                        this.child(
+                            div()
+                                .id("back-dashboard")
+                                .px_3()
+                                .py_2()
+                                .rounded_md()
+                                .bg(surface_alt())
+                                .border_1()
+                                .border_color(border())
+                                .cursor_pointer()
+                                .hover(|style| style.bg(hover()))
+                                .child(div().text_xs().text_color(text()).child("Dashboard"))
+                                .on_click(cx.listener(|this, _, _, cx| this.show_dashboard(cx))),
+                        )
+                    })
+                    .child(export_button(
+                        "export-json",
+                        "Export JSON",
+                        cx,
+                        ExportFormat::Json,
+                    ))
+                    .child(export_button(
+                        "export-markdown",
+                        "Export Markdown",
+                        cx,
+                        ExportFormat::Markdown,
+                    ))
+                    .child(export_button(
+                        "export-csv",
+                        "Export CSV",
+                        cx,
+                        ExportFormat::Csv,
+                    )),
+            )
+    }
+
+    fn main(&self, cx: &mut Context<Self>, width: f32, height: f32) -> impl IntoElement + use<> {
+        let content: gpui_kit::AnyElement = match &self.screen {
+            Screen::Dashboard => screens::dashboard::render(self, cx).into_any_element(),
+            Screen::Stock(symbol) => screens::stock::render(self, symbol, cx).into_any_element(),
+            Screen::Report => screens::report::render(self, cx).into_any_element(),
+        };
+
+        div()
+            .w(px(width))
+            .h(px(height))
+            .flex_shrink_0()
+            .min_w(px(0.))
+            .min_h(px(0.))
+            .relative()
+            .child(
+                div()
+                    .id("main-scroll")
+                    .size_full()
+                    .track_scroll(&self.main_scroll)
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap_4()
+                    .p_6()
+                    .child(self.topbar(cx))
+                    .when(self.error.is_some(), |this| {
+                        this.child(components::error_panel(
+                            self.error.as_deref().unwrap_or_default(),
+                        ))
+                    })
+                    .when(self.notice.is_some(), |this| {
+                        this.child(components::warning_panel(
+                            self.notice.as_deref().unwrap_or_default(),
+                        ))
+                    })
+                    .when(self.export_message.is_some(), |this| {
+                        let (ok, message) = self
+                            .export_message
+                            .clone()
+                            .unwrap_or((false, String::new()));
+                        if ok {
+                            this.child(components::section(
+                                "Export",
+                                div().text_sm().text_color(pass_fg()).child(message),
+                            ))
+                        } else {
+                            this.child(components::error_panel(&message))
+                        }
+                    })
+                    .child(content),
+            )
+            .child(
+                div().absolute().inset_0().child(
+                    Scrollbar::new(&self.main_scroll)
+                        .axis(ScrollbarAxis::Vertical)
+                        .mode(ScrollbarMode::Always)
+                        .viewport_from_layout(),
+                ),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .right(px(18.))
+                    .bottom(px(64.))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .id("scroll-up")
+                            .test_support()
+                            .w(px(34.))
+                            .h(px(30.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .border_1()
+                            .border_color(border())
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_sm().text_color(text()).child("↑"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let offset = this.main_scroll.offset();
+                                let y = if offset.y > px(240.) {
+                                    offset.y - px(240.)
+                                } else {
+                                    px(0.)
+                                };
+                                this.main_scroll.set_offset(point(offset.x, y));
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("scroll-down")
+                            .test_support()
+                            .w(px(34.))
+                            .h(px(30.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .border_1()
+                            .border_color(border())
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_sm().text_color(text()).child("↓"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let offset = this.main_scroll.offset();
+                                let max = this.main_scroll.max_offset();
+                                let y = if offset.y + px(240.) < max.y {
+                                    offset.y + px(240.)
+                                } else {
+                                    max.y
+                                };
+                                this.main_scroll.set_offset(point(offset.x, y));
+                                cx.notify();
+                            })),
+                    ),
+            )
+    }
+}
+
+fn overwrite_is_confirmed(
+    pending: &Option<(ExportFormat, String)>,
+    format: ExportFormat,
+    session: &str,
+) -> bool {
+    pending
+        .as_ref()
+        .is_some_and(|(pending_format, pending_session)| {
+            *pending_format == format && pending_session == session
+        })
+}
+
+fn export_button(
+    id: &'static str,
+    label: &str,
+    cx: &mut Context<AppState>,
+    format: ExportFormat,
+) -> impl IntoElement + use<> {
+    div()
+        .id(id)
+        .test_support()
+        .px_3()
+        .py_2()
+        .rounded_md()
+        .bg(surface_alt())
+        .border_1()
+        .border_color(border())
+        .cursor_pointer()
+        .hover(|style| style.bg(hover()))
+        .child(div().text_xs().text_color(text()).child(label.to_string()))
+        .on_click(cx.listener(move |this, _, _, cx| this.export(format, cx)))
+}
+
+impl Render for AppState {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let sidebar = self.sidebar(cx);
+        let viewport_width: f32 = window.viewport_size().width.into();
+        let viewport_height: f32 = window.viewport_size().height.into();
+        let main_width = (viewport_width - 294.0).max(0.0);
+        let main_height = (viewport_height - 34.0).max(0.0);
+        let main = self.main(cx, main_width, main_height);
+        div()
+            .id("app-root")
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(bg())
+            .text_color(text())
+            .child(
+                div()
+                    .id("custom-titlebar")
+                    .h(px(34.))
+                    .w_full()
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .px_2()
+                    .bg(bg())
+                    .child(div().w(px(138.)).flex_shrink_0())
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .justify_center()
+                            .on_mouse_down(
+                                gpui_kit::MouseButton::Left,
+                                cx.listener(|_, _, window, _| window.start_window_move()),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted())
+                                    .child("Swing Research · read-only"),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_end()
+                            .w(px(138.))
+                            .flex_shrink_0()
+                            .child(
+                                div()
+                                    .id("window-minimize")
+                                    .test_support()
+                                    .w(px(46.))
+                                    .h(px(34.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .hover(|style| style.bg(hover()))
+                                    .child(Icon::new(IconName::Minus).small().text_color(muted()))
+                                    .on_click(
+                                        cx.listener(|_, _, window, _| window.minimize_window()),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .id("window-maximize")
+                                    .test_support()
+                                    .w(px(46.))
+                                    .h(px(34.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .hover(|style| style.bg(hover()))
+                                    .child(Icon::new(IconName::Square).small().text_color(muted()))
+                                    .on_click(cx.listener(|_, _, window, _| window.zoom_window())),
+                            )
+                            .child(
+                                div()
+                                    .id("window-close")
+                                    .test_support()
+                                    .w(px(46.))
+                                    .h(px(34.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .hover(|style| style.bg(fail_bg()))
+                                    .child(Icon::new(IconName::Close).small().text_color(muted()))
+                                    .on_click(
+                                        cx.listener(|_, _, window, _| window.remove_window()),
+                                    ),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .id("app-content")
+                    .flex()
+                    .flex_row()
+                    .flex_1()
+                    .w_full()
+                    .min_w(px(0.))
+                    .min_h(px(0.))
+                    .overflow_hidden()
+                    .child(sidebar)
+                    .child(main),
+            )
+    }
+}
+
+fn now_rfc3339() -> String {
+    use time::OffsetDateTime;
+    use time::format_description::well_known::Rfc3339;
+    OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_string())
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn storage_root_path() -> PathBuf {
+    std::env::var_os("SWING_DESKTOP_STORAGE_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join("SwingTradingAIAssistantData"))
+}
+
+fn export_dir_path() -> PathBuf {
+    std::env::var_os("SWING_DESKTOP_EXPORT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join("Documents").join("SwingResearchExports"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ExportFormat, now_rfc3339, overwrite_is_confirmed};
+    use time::OffsetDateTime;
+    use time::format_description::well_known::Rfc3339;
+
+    #[test]
+    fn generated_timestamp_is_rfc3339() {
+        let value = now_rfc3339();
+        OffsetDateTime::parse(&value, &Rfc3339).expect("valid RFC 3339");
+        assert!(value.ends_with('Z'));
+    }
+
+    #[test]
+    fn overwrite_confirmation_is_scoped_to_format_and_session() {
+        let pending = Some((ExportFormat::Json, "2026-11-30".to_string()));
+        assert!(overwrite_is_confirmed(
+            &pending,
+            ExportFormat::Json,
+            "2026-11-30"
+        ));
+        assert!(!overwrite_is_confirmed(
+            &pending,
+            ExportFormat::Csv,
+            "2026-11-30"
+        ));
+        assert!(!overwrite_is_confirmed(
+            &pending,
+            ExportFormat::Json,
+            "2026-11-27"
+        ));
+        assert!(!overwrite_is_confirmed(
+            &None,
+            ExportFormat::Json,
+            "2026-11-30"
+        ));
+    }
+}

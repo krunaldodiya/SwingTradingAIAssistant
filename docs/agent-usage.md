@@ -219,6 +219,13 @@ the authoritative contract; §4 adds exits, boundaries and prerequisites.
 | Inspect fixed owner-staged NSE safety evidence | `stock-safety-evidence inspect --storage-root ROOT --observation HANDLE --output json` | [owner-staged-nse-safety-evidence.md](workflows/owner-staged-nse-safety-evidence.md) |
 | Live read-only broker portfolio review | `portfolio accounts add --storage-root ROOT --broker angel-one --account-id ID --display-name NAME --credential-prefix PREFIX`; `portfolio accounts list --storage-root ROOT`; `portfolio accounts verify --storage-root ROOT --account ID`; `portfolio review --storage-root ROOT --account ID --output json` | [Plan 84](plans/84-live-broker-portfolio-accounts.md) |
 | Live read-only broker records | `portfolio holdings`, `positions`, `orders`, `trades`, `gtt` each with `--storage-root ROOT --account ID --output json`; `portfolio snapshot --storage-root ROOT --account ID --output json` | [Plan 85](plans/85-read-only-broker-records.md) |
+| View past retained research in a desktop window | `desktop/crates/swing-desktop` (read-only; no CLI invocation in Phase 1) | [desktop-app.md](workflows/desktop-app.md), [Plan 89](plans/89-desktop-research-browser.md) |
+
+**Desktop app.** The Rust + GPUI desktop app is a read-only presentation layer
+over the same retained artifacts. It does not run research, recompute facts, or
+replace the CLI. Fundamentals, FII/DII, global macro, and news sentiment are not
+implemented there and are shown as explicit gaps. See
+[desktop-app.md](workflows/desktop-app.md).
 
 **Descriptive structural levels.** `swing-analysis --levels` is a read-only
 projection of existing support/resistance, ATR and stop facts. It returns
