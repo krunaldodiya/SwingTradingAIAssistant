@@ -173,7 +173,12 @@ def _read_json(
     try:
         payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
         _bounded_depth(payload)
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+    except (
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        ValueError,
+        RecursionError,
+    ) as error:
         raise ValueError("retained JSON is invalid") from error
     if not isinstance(payload, dict):
         raise ValueError("retained JSON is not an object")
