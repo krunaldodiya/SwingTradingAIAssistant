@@ -38,10 +38,10 @@ recomputed in the desktop app.
 - Python tests for generated, blocked, skipped, malformed, identity-mismatch,
   watchlist-direction, and path-safety outcomes.
 - Rust `swing-core`: `desktop-watchlist@v1` store and `desktop-run-history@v1`
-  store; both atomic, owner-only, bounded and tested.
+  store (with source identity); both atomic, owner-only, bounded and tested.
 - Rust `swing-desktop`: Daily workspace screen, four tabs, date navigation,
-  Generate Now, run states/history, watchlist editor, timer status panel and
-  confirmed installer action.
+  Generate Now, run states/history (including source identity), watchlist
+  editor, timer status with last exit, and confirmed installer action.
 - `scripts/systemd/swing-premarket.{service,timer}` plus installer support and
   status/verification integration.
 - Hosted gates: existing Python quality/CI and Rust desktop workflow; focused
@@ -69,7 +69,7 @@ from the app configuration and the repository root:
 |---|---|
 | Pre-market | `market-data premarket-brief --storage-root ROOT --for-session YYYY-MM-DD [--watchlist-file FILE] --output json` |
 | Main scan / Post-market | `scripts/daily_after_close_scan.sh` |
-| Custom | `market-data research-run-current --symbol SYM --storage-root ROOT --output json` |
+| Custom | `market-data research-run-current --symbol SYM --storage-root ROOT --contract-version v2 --output json` |
 | Timer install | `scripts/install_research_schedule.sh` |
 
 No shell is used. Arguments are passed as an argument vector. The environment
@@ -132,7 +132,8 @@ Rules:
    `BLOCKED` and exits 3.
 4. Watchlist direction uses retained adjusted-daily bars only. It is the latest
    two completed sessions strictly before `for_session`; no live or pre-open
-   price is read. Missing bars produce `UNAVAILABLE`, not a fabricated value.
+   price is read. Bar files are opened with `O_NOFOLLOW`, and a missing,
+   symlinked or unreadable source produces `UNAVAILABLE`, not a fabricated value.
 5. Corporate actions and event notices are projected only when already retained
    and admitted; otherwise the field records a typed absence.
 6. Every JSON read is size-bounded, rejects duplicate keys and symlinks, and
@@ -157,8 +158,9 @@ Rules:
 ## `desktop-run-history@v1`
 
 Bounded app state (200 most recent attempts) recording view, requested day,
-state, started/finished times, exit code, executable basename, artifact path and
-failure reason. It is app state, not a research claim, and never substitutes for
+state, started/finished times, exit code, executable basename, artifact path,
+source identity and failure reason. The UI shows the finished time, source
+identity and artifact path beneath each row. It is app state, not a research claim, and never substitutes for
 the retained artifact.
 
 ## Run states
@@ -183,8 +185,9 @@ the retained artifact.
   recorded.
 - `scripts/install_research_schedule.sh` installs/verifies the new units and
   keeps the existing 20:30 after-close unit.
-- The app reads `systemctl --user list-timers` and `is-enabled`/`is-active`
-  status; it never edits units. Installation requires a second explicit click.
+- The app reads `systemctl --user` unit state, next/last trigger and the last
+  exit (`ExecMainStatus`/`Result`); it never edits units. Installation requires
+  a second explicit click.
 
 ## Acceptance evidence
 
@@ -233,3 +236,15 @@ Local evidence on the candidate tree:
   offset convention. The headless daily-workspace test asserts that down moves
   the viewport and up returns it to zero; WSLg shows the watchlist, timers and
   run history after scrolling.
+
+## Review corrections
+
+- Custom research now invokes the v2 contract, which carries the actual retained
+  source session; the view shows it and marks a selected-day mismatch stale.
+- Timer status includes the last exit (`ExecMainStatus`/`Result`).
+- Run history records and displays the source identity.
+- Corrupt or unsupported scan/analysis artifacts are `FAILED`, not `GENERATED`.
+- Watchlist parquet reads are no-follow; the premarket brief rejects symlinked or
+  unreadable bar sources.
+- `market_data/runtime_identity_manifest.py` now includes
+  `premarket_brief.py` and every current package source digest exactly.

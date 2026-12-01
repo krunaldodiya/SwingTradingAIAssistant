@@ -37,6 +37,8 @@ pub struct RunRecord {
     pub artifact_path: Option<String>,
     #[serde(default)]
     pub reason: Option<String>,
+    #[serde(default)]
+    pub source_identity: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -72,6 +74,7 @@ impl RunHistory {
         id
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn update_finished(
         &mut self,
         id: u64,
@@ -80,6 +83,7 @@ impl RunHistory {
         exit_code: Option<i32>,
         artifact_path: Option<String>,
         reason: Option<String>,
+        source_identity: Option<String>,
     ) -> bool {
         let Some(record) = self.records.iter_mut().find(|record| record.id == id) else {
             return false;
@@ -89,6 +93,7 @@ impl RunHistory {
         record.exit_code = exit_code;
         record.artifact_path = artifact_path;
         record.reason = reason;
+        record.source_identity = source_identity;
         true
     }
 
@@ -184,6 +189,7 @@ mod tests {
             executable: "market-data".to_string(),
             artifact_path: None,
             reason: None,
+            source_identity: None,
         }
     }
 
@@ -219,14 +225,20 @@ mod tests {
             Some(3),
             None,
             Some("blocked".to_string()),
+            Some("a".repeat(64)),
         ));
         let stored = &history.records()[0];
         assert_eq!(stored.state, "FAILED");
         assert_eq!(stored.exit_code, Some(3));
+        assert_eq!(
+            stored.source_identity.as_deref(),
+            Some("a".repeat(64).as_str())
+        );
         assert!(!history.update_finished(
             999,
             "FAILED",
             "2026-12-01T03:00:05Z".to_string(),
+            None,
             None,
             None,
             None,

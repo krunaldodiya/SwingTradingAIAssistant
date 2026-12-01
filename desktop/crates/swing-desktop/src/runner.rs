@@ -153,6 +153,8 @@ pub fn plan_custom(config: &RunnerConfig, symbol: &str) -> Result<CommandPlan, R
             symbol.to_string(),
             "--storage-root".to_string(),
             config.storage_root.display().to_string(),
+            "--contract-version".to_string(),
+            "v2".to_string(),
             "--output".to_string(),
             "json".to_string(),
         ],
@@ -439,6 +441,8 @@ pub struct TimerStatus {
     pub unit_file_state: String,
     pub next_elapse: String,
     pub last_trigger: String,
+    pub last_exit: String,
+    pub result: String,
 }
 
 pub const TIMER_UNITS: [&str; 2] = ["swing-premarket.timer", "swing-daily-scan.timer"];
@@ -455,6 +459,8 @@ pub fn read_timer_status() -> Result<Vec<TimerStatus>, RunnerError> {
                 "--property=UnitFileState",
                 "--property=NextElapseUSecRealtime",
                 "--property=LastTriggerUSec",
+                "--property=ExecMainStatus",
+                "--property=Result",
             ])
             .output()
             .map_err(|error| RunnerError::Io(error.to_string()))?;
@@ -465,6 +471,8 @@ pub fn read_timer_status() -> Result<Vec<TimerStatus>, RunnerError> {
                 unit_file_state: "unavailable".to_string(),
                 next_elapse: "—".to_string(),
                 last_trigger: "—".to_string(),
+                last_exit: "—".to_string(),
+                result: "unavailable".to_string(),
             });
             continue;
         }
@@ -479,6 +487,8 @@ pub fn parse_timer_status(unit: &str, text: &str) -> TimerStatus {
     let mut unit_file_state = "unknown".to_string();
     let mut next_elapse = "—".to_string();
     let mut last_trigger = "—".to_string();
+    let mut last_exit = "—".to_string();
+    let mut result = "unknown".to_string();
     for line in text.lines() {
         let Some((key, value)) = line.split_once('=') else {
             continue;
@@ -489,6 +499,8 @@ pub fn parse_timer_status(unit: &str, text: &str) -> TimerStatus {
             "UnitFileState" => unit_file_state = value.to_string(),
             "NextElapseUSecRealtime" if !value.is_empty() => next_elapse = value.to_string(),
             "LastTriggerUSec" if !value.is_empty() => last_trigger = value.to_string(),
+            "ExecMainStatus" if !value.is_empty() => last_exit = value.to_string(),
+            "Result" if !value.is_empty() => result = value.to_string(),
             _ => {}
         }
     }
@@ -498,6 +510,8 @@ pub fn parse_timer_status(unit: &str, text: &str) -> TimerStatus {
         unit_file_state,
         next_elapse,
         last_trigger,
+        last_exit,
+        result,
     }
 }
 
@@ -548,6 +562,16 @@ mod tests {
         fs::write(config.watchlist_file.as_ref().unwrap(), "{}").unwrap();
         let plan = plan_premarket(&config, "2026-12-01").unwrap();
         assert!(plan.args.iter().any(|arg| arg == "--watchlist-file"));
+    }
+
+    #[test]
+    fn custom_plan_requests_the_v2_source_session_contract() {
+        let root = tempfile::tempdir().unwrap();
+        let config = config(&root);
+        let plan = plan_custom(&config, "TCS").unwrap();
+        assert!(plan.args.iter().any(|arg| arg == "--contract-version"));
+        assert!(plan.args.iter().any(|arg| arg == "v2"));
+        assert_eq!(plan.args.last().map(String::as_str), Some("json"));
     }
 
     #[test]
@@ -675,10 +699,12 @@ mod tests {
     fn timer_status_parser_keeps_explicit_absence() {
         let status = parse_timer_status(
             "swing-premarket.timer",
-            "ActiveState=active\nUnitFileState=enabled\nNextElapseUSecRealtime=\nLastTriggerUSec=2026-12-01 08:30:00 IST\n",
+            "ActiveState=active\nUnitFileState=enabled\nNextElapseUSecRealtime=\nLastTriggerUSec=2026-12-01 08:30:00 IST\nExecMainStatus=3\nResult=exit-code\n",
         );
         assert_eq!(status.active_state, "active");
         assert_eq!(status.next_elapse, "—");
         assert!(status.last_trigger.contains("2026-12-01"));
+        assert_eq!(status.last_exit, "3");
+        assert_eq!(status.result, "exit-code");
     }
 }

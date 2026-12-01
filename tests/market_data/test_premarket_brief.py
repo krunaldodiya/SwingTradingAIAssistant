@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pyarrow as pa
@@ -15,6 +16,7 @@ from swing_trading_ai_assistant.market_data.premarket_brief import (
     _bar_directions,
     _calendar_decision,
     _corporate_actions,
+    _direction_row,
     _event_notices,
     _load_analysis,
     _load_benchmark,
@@ -780,6 +782,47 @@ def test_bar_direction_limits_and_conflicts(tmp_path: Path) -> None:
         root, ["TCS"], date(2026, 12, 1), date(2026, 11, 30)
     )
     assert missing_prior["TCS"]["reason"] == "NO_RETAINED_BARS"
+
+
+def test_symlinked_parquet_cannot_supply_a_direction(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    directory = root / "adjusted_daily" / "provider=bharatstock"
+    directory.mkdir(parents=True)
+    outside = tmp_path / "outside.parquet"
+    pq.write_table(
+        pa.table(
+            {
+                "symbol": ["TCS", "TCS"],
+                "session": [date(2026, 11, 27), date(2026, 11, 30)],
+                "close": [100.0, 110.0],
+            }
+        ),
+        outside,
+    )
+    (directory / "linked.parquet").symlink_to(outside)
+
+    rows = _bar_directions(root, ["TCS"], date(2026, 12, 1), date(2026, 11, 30))
+    assert rows["TCS"]["direction"] == "UNAVAILABLE"
+    assert rows["TCS"]["reason"] == "NO_RETAINED_BARS"
+
+
+def test_unreadable_bar_source_does_not_emit_a_direction(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.parquet"
+    bars = {
+        date(2026, 11, 27): (Decimal("100"), missing),
+        date(2026, 11, 30): (Decimal("110"), missing),
+    }
+    assert _direction_row("TCS", bars, False, tmp_path, date(2026, 11, 30)) == {
+        "direction": "UNAVAILABLE",
+        "reason": "UNREADABLE_BAR_SOURCE",
+    }
+
+
+def test_deeply_nested_json_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "deep.json"
+    path.write_text("[" * 80 + "0" + "]" * 80, encoding="utf-8")
+    with pytest.raises(ValueError):
+        _read_json(path)
 
 
 def test_corporate_actions_and_notices_exclude_malformed_and_old_rows(

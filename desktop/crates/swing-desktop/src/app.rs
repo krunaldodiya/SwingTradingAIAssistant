@@ -247,6 +247,7 @@ impl AppState {
                     None,
                     None,
                     Some(error.to_string()),
+                    None,
                 );
                 cx.notify();
                 return;
@@ -301,7 +302,7 @@ impl AppState {
     ) {
         let finished = daily::now_rfc3339();
         let storage_root = self.storage_path();
-        let (state, reason, artifact) =
+        let (state, reason, artifact, source_identity) =
             self.daily
                 .finish_run(view, &outcome, &finished, &storage_root);
         self.daily.complete_history(
@@ -311,6 +312,7 @@ impl AppState {
             outcome.exit_code,
             artifact,
             reason.clone(),
+            source_identity,
         );
         self.daily.history_message = Some(if outcome.success {
             format!("{} finished in {} ms", view.label(), outcome.elapsed_ms)

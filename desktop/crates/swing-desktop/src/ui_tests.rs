@@ -511,3 +511,41 @@ JSON
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn corrupt_daily_artifacts_are_failed_not_generated(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    fs::write(fixture.root.join("daily-scan/scan-2026-11-30.json"), b"{}").unwrap();
+    fs::write(
+        fixture.root.join("daily-scan/analysis-2026-11-30.json"),
+        b"not-json",
+    )
+    .unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        content.update(cx, |state, cx| {
+            state.screen = Screen::Daily;
+            state.daily.day = "2026-11-30".to_string();
+            state.daily.refresh(&fixture.root);
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+        assert_eq!(
+            content
+                .read(cx)
+                .daily
+                .status(crate::screens::daily::DailyView::MainScan)
+                .state,
+            crate::screens::daily::RunState::Failed
+        );
+        assert_eq!(
+            content
+                .read(cx)
+                .daily
+                .status(crate::screens::daily::DailyView::PostMarket)
+                .state,
+            crate::screens::daily::RunState::Failed
+        );
+    })
+    .unwrap();
+}

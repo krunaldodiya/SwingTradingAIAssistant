@@ -608,17 +608,36 @@ def _session_value(value: object) -> date | None:
     return _date_text(value)
 
 
+def _read_bar_table(path: Path) -> tuple[Any, int]:
+    descriptor = os.open(
+        path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    )
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.geteuid():
+            raise ValueError("unsafe retained bar file")
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = -1
+            table: Any = _PARQUET.read_table(
+                handle, columns=["symbol", "session", "close"]
+            )
+        return table, metadata.st_size
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def _collect_bar_file(
     path: Path,
     wanted: set[str],
     before: date,
     by_symbol: dict[str, dict[date, tuple[Decimal, Path]]],
     conflicts: set[str],
-) -> None:
+) -> int:
     try:
-        table: Any = _PARQUET.read_table(path, columns=["symbol", "session", "close"])
+        table, size = _read_bar_table(path)
     except (OSError, ValueError):
-        return
+        return 0
     symbols_col = cast("list[object]", table["symbol"].to_pylist())
     sessions_col = cast("list[object]", table["session"].to_pylist())
     closes_col = cast("list[object]", table["close"].to_pylist())
@@ -637,6 +656,7 @@ def _collect_bar_file(
             conflicts.add(symbol)
             continue
         by_symbol[symbol][session] = (close, path)
+    return size
 
 
 def _direction_row(
@@ -666,11 +686,11 @@ def _direction_row(
     elif latest_close < previous_close:
         direction = "DOWN"
     try:
-        source_sha: str | None = hashlib.sha256(
+        source_sha = hashlib.sha256(
             _read_bytes(latest_file, MAX_ARTIFACT_BYTES)
         ).hexdigest()
     except (OSError, ValueError):
-        source_sha = None
+        return {"direction": "UNAVAILABLE", "reason": "UNREADABLE_BAR_SOURCE"}
     try:
         source_file = str(latest_file.relative_to(storage_root))
     except ValueError:
@@ -714,13 +734,9 @@ def _bar_directions(
         }
     total_bytes = 0
     for path in files:
-        try:
-            total_bytes += path.stat().st_size
-        except OSError:
-            continue
         if total_bytes > MAX_BAR_FILE_BYTES:
             break
-        _collect_bar_file(path, wanted, before, by_symbol, conflicts)
+        total_bytes += _collect_bar_file(path, wanted, before, by_symbol, conflicts)
     return {
         symbol: _direction_row(
             symbol, by_symbol[symbol], symbol in conflicts, storage_root, as_of

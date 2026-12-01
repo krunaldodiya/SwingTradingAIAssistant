@@ -276,6 +276,36 @@ impl DailyWorkspace {
                 ..ViewStatus::default()
             };
         }
+        let Some(value) = read_json_limited(&artifact, 4 * 1024 * 1024) else {
+            return ViewStatus {
+                state: RunState::Failed,
+                reason: Some("scan artifact is corrupt or unreadable".to_string()),
+                source_session: Some(self.day.clone()),
+                artifact: Some(artifact),
+                ..ViewStatus::default()
+            };
+        };
+        let schema = value.get("schema").and_then(Value::as_str);
+        let supported = match schema {
+            Some("scan-decision-evidence-envelope@v1") => {
+                value
+                    .get("scan")
+                    .and_then(|scan| scan.get("schema"))
+                    .and_then(Value::as_str)
+                    == Some("swing-trade-scan@v3")
+            }
+            Some("swing-trade-scan@v3") => true,
+            _ => false,
+        };
+        if !supported {
+            return ViewStatus {
+                state: RunState::Failed,
+                reason: Some("scan artifact schema is unsupported".to_string()),
+                source_session: Some(self.day.clone()),
+                artifact: Some(artifact),
+                ..ViewStatus::default()
+            };
+        }
         ViewStatus {
             state: RunState::Generated,
             source_session: Some(self.day.clone()),
@@ -298,23 +328,23 @@ impl DailyWorkspace {
                     .and_then(Value::as_str)
                     .map(str::to_string)
             });
-            return match session {
-                Some(session) => ViewStatus {
-                    state: if session == self.day {
-                        RunState::Generated
-                    } else {
-                        RunState::GeneratedStale
-                    },
-                    source_session: Some(session),
+            let Some(session) = session else {
+                return ViewStatus {
+                    state: RunState::Failed,
+                    reason: Some("analysis latest_session is missing".to_string()),
                     artifact: Some(analysis),
                     ..ViewStatus::default()
+                };
+            };
+            return ViewStatus {
+                state: if session == self.day {
+                    RunState::Generated
+                } else {
+                    RunState::GeneratedStale
                 },
-                None => ViewStatus {
-                    state: RunState::Generated,
-                    source_session: Some(self.day.clone()),
-                    artifact: Some(analysis),
-                    ..ViewStatus::default()
-                },
+                source_session: Some(session),
+                artifact: Some(analysis),
+                ..ViewStatus::default()
             };
         }
         if scan.is_file() {
@@ -354,7 +384,7 @@ impl DailyWorkspace {
         outcome: &CommandOutcome,
         finished_at: &str,
         storage_root: &Path,
-    ) -> (RunState, Option<String>, Option<PathBuf>) {
+    ) -> (RunState, Option<String>, Option<PathBuf>, Option<String>) {
         let mut state = if outcome.cancelled || outcome.timed_out {
             RunState::Failed
         } else if outcome.success {
@@ -399,8 +429,15 @@ impl DailyWorkspace {
                 _ => {}
             }
         }
-        let custom_source = if outcome.success && view == DailyView::Custom {
+        let custom_source = if view == DailyView::Custom && !outcome.cancelled && !outcome.timed_out
+        {
             self.custom_research = serde_json::from_str(&outcome.stdout).ok();
+            if !outcome.success
+                && let Some(value) = &self.custom_research
+                && let Some(code) = custom_research_code(value)
+            {
+                reason = Some(format!("research {code}"));
+            }
             self.custom_research
                 .as_ref()
                 .and_then(custom_source_session)
@@ -436,7 +473,32 @@ impl DailyWorkspace {
             status.reason = Some("command exited 0 but no artifact was written".to_string());
         }
         let artifact = status.artifact.clone();
-        (state, reason, artifact)
+        let source_identity = match view {
+            DailyView::Premarket => self
+                .premarket
+                .as_ref()
+                .and_then(|value| value.get("prior_context"))
+                .and_then(|context| context.get("scan"))
+                .and_then(|scan| scan.get("facts"))
+                .and_then(|facts| facts.get("result_identity_sha256"))
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            DailyView::MainScan => self
+                .session
+                .as_ref()
+                .and_then(|session| session.scan.available())
+                .and_then(|scan| scan.result_identity.clone()),
+            DailyView::PostMarket => self
+                .session
+                .as_ref()
+                .and_then(|session| session.analysis.available())
+                .and_then(|analysis| analysis.report_identity.clone()),
+            DailyView::Custom => self
+                .custom_research
+                .as_ref()
+                .and_then(custom_result_identity),
+        };
+        (state, reason, artifact, source_identity)
     }
 
     pub fn push_history(
@@ -461,12 +523,14 @@ impl DailyWorkspace {
                 .as_ref()
                 .map(|path| path.display().to_string()),
             reason: None,
+            source_identity: None,
         };
         let id = self.history.push(record);
         self.save_history();
         id
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn complete_history(
         &mut self,
         id: u64,
@@ -475,6 +539,7 @@ impl DailyWorkspace {
         exit_code: Option<i32>,
         artifact: Option<PathBuf>,
         reason: Option<String>,
+        source_identity: Option<String>,
     ) {
         self.history.update_finished(
             id,
@@ -483,6 +548,7 @@ impl DailyWorkspace {
             exit_code,
             artifact.map(|path| path.display().to_string()),
             reason,
+            source_identity,
         );
         self.save_history();
     }
@@ -602,7 +668,7 @@ fn read_limited(path: &Path, limit: u64) -> Option<Vec<u8>> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
     }
     let file = options.open(path).ok()?;
     let metadata = file.metadata().ok()?;
@@ -1344,6 +1410,23 @@ fn watchlist_direction_table(value: &Value) -> AnyElement {
         ]));
     }
     body.child(table).into_any_element()
+}
+
+fn custom_research_code(value: &Value) -> Option<String> {
+    let member = value.get("members")?.as_array()?.first()?;
+    let status = member.get("research_status")?.as_str()?;
+    let code = member.get("research_code")?.as_str()?;
+    Some(format!("{status}: {code}"))
+}
+
+fn custom_result_identity(value: &Value) -> Option<String> {
+    value
+        .get("members")?
+        .as_array()?
+        .first()?
+        .get("research_result_identity_sha256")?
+        .as_str()
+        .map(str::to_string)
 }
 
 fn custom_source_session(value: &Value) -> Option<String> {
@@ -2188,19 +2271,22 @@ fn timer_panel(state: &crate::app::AppState, cx: &mut Context<crate::app::AppSta
         ));
     } else {
         body = body.child(crate::components::table_header(vec![
-            ("Unit", 220.),
-            ("Active", 100.),
-            ("Enabled", 110.),
-            ("Next", 220.),
-            ("Last", 220.),
+            ("Unit", 210.),
+            ("Active", 90.),
+            ("Enabled", 100.),
+            ("Next", 200.),
+            ("Last", 200.),
+            ("Last exit", 160.),
         ]));
         for timer in &state.daily.timers {
             body = body.child(crate::components::row(vec![
-                crate::components::cell(220., timer.unit.clone()).into_any_element(),
-                crate::components::cell(100., timer.active_state.clone()).into_any_element(),
-                crate::components::cell(110., timer.unit_file_state.clone()).into_any_element(),
-                crate::components::cell(220., timer.next_elapse.clone()).into_any_element(),
-                crate::components::cell(220., timer.last_trigger.clone()).into_any_element(),
+                crate::components::cell(210., timer.unit.clone()).into_any_element(),
+                crate::components::cell(90., timer.active_state.clone()).into_any_element(),
+                crate::components::cell(100., timer.unit_file_state.clone()).into_any_element(),
+                crate::components::cell(200., timer.next_elapse.clone()).into_any_element(),
+                crate::components::cell(200., timer.last_trigger.clone()).into_any_element(),
+                crate::components::cell(160., format!("{} / {}", timer.last_exit, timer.result))
+                    .into_any_element(),
             ]));
         }
     }
@@ -2233,7 +2319,22 @@ fn history_panel(state: &crate::app::AppState) -> AnyElement {
             ("Reason", 250.),
         ]));
         for record in records.iter().take(10) {
-            body = body.child(crate::components::row(vec![
+            let detail = format!(
+                "finished {} · source {} · artifact {}",
+                record
+                    .finished_at
+                    .clone()
+                    .unwrap_or_else(|| "—".to_string()),
+                record
+                    .source_identity
+                    .clone()
+                    .unwrap_or_else(|| "—".to_string()),
+                record
+                    .artifact_path
+                    .clone()
+                    .unwrap_or_else(|| "—".to_string())
+            );
+            let row = crate::components::row(vec![
                 crate::components::cell(110., record.view.clone()).into_any_element(),
                 crate::components::cell(110., record.day.clone()).into_any_element(),
                 crate::components::cell(190., record.state.clone()).into_any_element(),
@@ -2251,7 +2352,15 @@ fn history_panel(state: &crate::app::AppState) -> AnyElement {
                     record.reason.clone().unwrap_or_else(|| "—".to_string()),
                 )
                 .into_any_element(),
-            ]));
+            ]);
+            body = body.child(
+                div().flex().flex_col().w_full().child(row).child(
+                    div()
+                        .text_xs()
+                        .text_color(crate::theme::muted())
+                        .child(detail),
+                ),
+            );
         }
     }
     crate::components::section("Run history", body).into_any_element()
