@@ -979,6 +979,25 @@ def test_symlinked_retained_directories_are_not_read(tmp_path: Path) -> None:
     assert payload["event_context"]["notices"]["availability"] == "MISSING"
 
 
+def test_fresh_store_writes_a_blocked_artifact(tmp_path: Path) -> None:
+    root = tmp_path / "fresh"
+    root.mkdir()
+    root.chmod(0o700)
+
+    payload, path = write_premarket_brief(
+        root,
+        date(2026, 12, 1),
+        watchlist_file=None,
+        generated_at="2026-12-01T03:00:00Z",
+    )
+
+    assert payload["status"] == "BLOCKED"
+    assert payload["reason"] == "DAILY_SCAN_MISSING"
+    assert path.is_file()
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+    assert (root / "daily-scan").stat().st_mode & 0o777 == 0o700
+
+
 def test_symlinked_daily_scan_blocks_the_projection(tmp_path: Path) -> None:
     root = _root(tmp_path)
     _artifacts(root)

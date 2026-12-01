@@ -1155,6 +1155,19 @@ def build_premarket_brief(
     """Build one deterministic projection; raises for invalid requests only."""
     if not storage_root.is_absolute():
         raise PremarketInvalidRequest("storage root must be absolute")
+    daily = storage_root / "daily-scan"
+    if not os.path.lexists(daily):
+        return _payload(
+            status=_STATUS_BLOCKED,
+            reason="DAILY_SCAN_MISSING",
+            for_session=for_session,
+            as_of_session=None,
+            prior_context=None,
+            watchlist=None,
+            event_context=None,
+            calendar={"availability": "MISSING", "decision": "UNKNOWN"},
+            generated_at=generated_at,
+        )
     if _admitted_retained_directory(storage_root, "daily-scan") is None:
         return _payload(
             status=_STATUS_BLOCKED,
@@ -1256,7 +1269,15 @@ def build_premarket_brief(
 
 def _write_payload(storage_root: Path, payload: Mapping[str, object]) -> Path:
     daily = storage_root / "daily-scan"
-    if daily.is_symlink() or not daily.is_dir():
+    if daily.is_symlink():
+        raise PremarketInvalidRequest("daily-scan directory is unavailable")
+    if not daily.exists():
+        os.mkdir(daily, 0o700)
+    daily_metadata = os.lstat(daily)
+    if (
+        not stat.S_ISDIR(daily_metadata.st_mode)
+        or daily_metadata.st_uid != os.geteuid()
+    ):
         raise PremarketInvalidRequest("daily-scan directory is unavailable")
     desktop = daily / "desktop"
     if desktop.is_symlink():
