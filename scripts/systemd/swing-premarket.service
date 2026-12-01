@@ -1,0 +1,16 @@
+[Unit]
+Description=Pre-market projection of prior completed-session facts
+Documentation=file://@REPO@/docs/workflows/desktop-app.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/scripts/premarket_brief.sh
+Environment=SWING_REPO=@REPO@
+Environment=SWING_STORAGE_ROOT=@STORE@
+Environment=SWING_DESKTOP_CONFIG_DIR=@DESKTOP_CONFIG@
+# The projection is read-only over retained artifacts; it never calls a
+# provider. A retry cannot produce a different market fact.
+TimeoutStartSec=300

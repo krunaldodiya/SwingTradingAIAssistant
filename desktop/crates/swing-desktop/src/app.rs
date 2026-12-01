@@ -1,12 +1,17 @@
 use crate::components;
+use crate::runner::{self, RunnerConfig};
 use crate::screens;
+use crate::screens::daily::{self, DailyView, RunState};
 use crate::theme::*;
 use gpui_kit::TestSupportExt as _;
+use gpui_kit::component::input::InputState;
 use gpui_kit::component::scroll::{ScrollableElement, Scrollbar, ScrollbarAxis, ScrollbarMode};
 use gpui_kit::component::{Icon, IconName, Sizable as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{FontWeight, ScrollHandle, Window, div, point, px};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use swing_core::export::{
     ExportError, ExportFormat, ExportOptions, ensure_export_directory, write_export,
 };
@@ -14,6 +19,7 @@ use swing_core::{ReaderOptions, SessionView, StorageRoot};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Screen {
+    Daily,
     Dashboard,
     Stock(String),
     Report,
@@ -31,31 +37,47 @@ pub struct AppState {
     pub export_message: Option<(bool, String)>,
     pub pending_overwrite: Option<(ExportFormat, String)>,
     pub main_scroll: ScrollHandle,
+    pub daily: daily::DailyWorkspace,
+    pub runner: RunnerConfig,
+    pub watchlist_input: Option<gpui_kit::Entity<InputState>>,
+    pub custom_input: Option<gpui_kit::Entity<InputState>>,
 }
 
 impl AppState {
     pub fn new(initial_symbol: Option<String>, cx: &mut Context<Self>) -> Self {
-        Self::with_paths(storage_root_path(), export_dir_path(), initial_symbol, cx)
+        Self::with_paths(
+            storage_root_path(),
+            export_dir_path(),
+            swing_core::config::config_dir(),
+            initial_symbol,
+            cx,
+        )
     }
 
     pub fn with_paths(
         configured_root: PathBuf,
         export_dir: PathBuf,
+        config_dir: PathBuf,
         initial_symbol: Option<String>,
         _cx: &mut Context<Self>,
     ) -> Self {
+        let daily = daily::DailyWorkspace::new(&configured_root, &config_dir);
         let mut state = Self {
             configured_root,
             root: None,
             sessions: Vec::new(),
             session: None,
-            screen: Screen::Dashboard,
+            screen: Screen::Daily,
             error: None,
             notice: None,
             export_dir,
             export_message: None,
             pending_overwrite: None,
             main_scroll: ScrollHandle::new(),
+            daily,
+            runner: RunnerConfig::from_env(),
+            watchlist_input: None,
+            custom_input: None,
         };
         state.refresh_inner();
         if let Some(symbol) = initial_symbol {
@@ -76,6 +98,7 @@ impl AppState {
         self.notice = None;
         self.pending_overwrite = None;
         let path = self.storage_path();
+        self.daily.refresh(&path);
         let root = match StorageRoot::open(&path) {
             Ok(root) => root,
             Err(error) => {
@@ -119,7 +142,6 @@ impl AppState {
         match root.load_session(session, &ReaderOptions::default()) {
             Ok(view) => {
                 self.session = Some(view);
-                self.screen = Screen::Dashboard;
                 self.error = None;
                 self.notice = None;
             }
@@ -138,6 +160,7 @@ impl AppState {
 
     pub fn select_session(&mut self, session: String, cx: &mut Context<Self>) {
         self.load_session_inner(&session);
+        self.screen = Screen::Dashboard;
         self.export_message = None;
         self.pending_overwrite = None;
         cx.notify();
@@ -159,6 +182,236 @@ impl AppState {
     pub fn show_report(&mut self, cx: &mut Context<Self>) {
         self.screen = Screen::Report;
         self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    pub fn daily_select_view(&mut self, view: DailyView, cx: &mut Context<Self>) {
+        self.daily.view = view;
+        cx.notify();
+    }
+
+    pub fn daily_shift_day(&mut self, delta: i64, cx: &mut Context<Self>) {
+        self.daily.day = daily::shift_day(&self.daily.day, delta);
+        let path = self.storage_path();
+        self.daily.refresh(&path);
+        cx.notify();
+    }
+
+    pub fn daily_today(&mut self, cx: &mut Context<Self>) {
+        self.daily.day = daily::today_ist();
+        let path = self.storage_path();
+        self.daily.refresh(&path);
+        cx.notify();
+    }
+
+    pub fn daily_generate(&mut self, view: DailyView, cx: &mut Context<Self>) {
+        if self.daily.running.is_some() {
+            self.daily.history_message =
+                Some("Another research command is already running.".to_string());
+            cx.notify();
+            return;
+        }
+        if matches!(view, DailyView::MainScan | DailyView::PostMarket)
+            && !daily::is_today_ist(&self.daily.day)
+        {
+            self.daily.history_message =
+                Some("After-close generation writes today's session only.".to_string());
+            cx.notify();
+            return;
+        }
+        if view == DailyView::Custom
+            && let Some(input) = &self.custom_input
+        {
+            self.daily.custom_symbol = input.read(cx).value().trim().to_ascii_uppercase();
+        }
+        let plan = match daily::plan_for(
+            &self.runner,
+            view,
+            &self.daily.day,
+            &self.daily.custom_symbol,
+        ) {
+            Ok(plan) => plan,
+            Err(error) => {
+                let started = daily::now_rfc3339();
+                self.daily.history_message = Some(format!("Command was not started: {error}"));
+                let status = self.daily.statuses.entry(view).or_default();
+                status.state = RunState::Failed;
+                status.reason = Some(error.to_string());
+                let id = self
+                    .daily
+                    .push_history(view, RunState::Failed, &started, "not-started");
+                self.daily.complete_history(
+                    id,
+                    RunState::Failed,
+                    &started,
+                    None,
+                    None,
+                    Some(error.to_string()),
+                    None,
+                );
+                cx.notify();
+                return;
+            }
+        };
+        let started = daily::now_rfc3339();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.daily
+            .set_running(view, started.clone(), cancel.clone());
+        let history_id =
+            self.daily
+                .push_history(view, RunState::Queued, &started, &plan.executable_name());
+        let display = plan.display();
+        self.daily.history_message = Some(format!("Running: {display}"));
+        cx.spawn(async move |this, cx| {
+            let outcome = cx
+                .background_executor()
+                .spawn(async move { runner::run_plan(&plan, cancel) })
+                .await;
+            if let Some(this) = this.upgrade() {
+                this.update(cx, |state, cx| match outcome {
+                    Ok(outcome) => state.daily_finished(view, history_id, outcome, cx),
+                    Err(error) => state.daily_finished(
+                        view,
+                        history_id,
+                        runner::CommandOutcome {
+                            exit_code: None,
+                            success: false,
+                            cancelled: false,
+                            timed_out: false,
+                            elapsed_ms: 0,
+                            stdout: String::new(),
+                            stderr: error.to_string(),
+                            stdout_truncated: false,
+                            stderr_truncated: false,
+                        },
+                        cx,
+                    ),
+                });
+            }
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn daily_finished(
+        &mut self,
+        view: DailyView,
+        history_id: u64,
+        outcome: runner::CommandOutcome,
+        cx: &mut Context<Self>,
+    ) {
+        let finished = daily::now_rfc3339();
+        let storage_root = self.storage_path();
+        let (state, reason, artifact, source_identity) =
+            self.daily
+                .finish_run(view, &outcome, &finished, &storage_root);
+        self.daily.complete_history(
+            history_id,
+            state,
+            &finished,
+            outcome.exit_code,
+            artifact,
+            reason.clone(),
+            source_identity,
+        );
+        self.daily.history_message = Some(if outcome.success {
+            format!("{} finished in {} ms", view.label(), outcome.elapsed_ms)
+        } else {
+            format!("{} failed: {}", view.label(), outcome.failure_reason())
+        });
+        cx.notify();
+    }
+
+    pub fn daily_cancel(&mut self, view: DailyView, cx: &mut Context<Self>) {
+        if let Some(running) = &self.daily.running
+            && running.view == view
+        {
+            running.cancel.store(true, Ordering::Relaxed);
+            self.daily.history_message =
+                Some("Cancellation requested; the process tree will be terminated.".to_string());
+        }
+        cx.notify();
+    }
+
+    pub fn daily_add_watchlist(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(input) = self.watchlist_input.clone() else {
+            return;
+        };
+        let symbol = input.read(cx).value().trim().to_string();
+        if symbol.is_empty() {
+            self.daily.watchlist_message = Some((false, "Enter an NSE symbol.".to_string()));
+            cx.notify();
+            return;
+        }
+        let updated = daily::now_rfc3339();
+        if self.daily.add_watchlist(&symbol, &updated) {
+            input.update(cx, |state, cx| state.set_value("", window, cx));
+        }
+        cx.notify();
+    }
+
+    pub fn daily_remove_watchlist(&mut self, symbol: String, cx: &mut Context<Self>) {
+        let updated = daily::now_rfc3339();
+        self.daily.remove_watchlist(&symbol, &updated);
+        cx.notify();
+    }
+
+    pub fn daily_move_watchlist(&mut self, index: usize, up: bool, cx: &mut Context<Self>) {
+        let updated = daily::now_rfc3339();
+        self.daily.move_watchlist(index, up, &updated);
+        cx.notify();
+    }
+
+    pub fn daily_refresh_timers(&mut self, cx: &mut Context<Self>) {
+        self.daily.refresh_timers();
+        cx.notify();
+    }
+
+    pub fn daily_install_timers(&mut self, cx: &mut Context<Self>) {
+        if self.daily.install_running {
+            return;
+        }
+        if !self.daily.pending_install {
+            self.daily.pending_install = true;
+            self.daily.timer_message = Some(
+                "Click again to confirm installing or refreshing the repository-owned timer units."
+                    .to_string(),
+            );
+            cx.notify();
+            return;
+        }
+        self.daily.pending_install = false;
+        let plan = match runner::plan_install_timers(&self.runner) {
+            Ok(plan) => plan,
+            Err(error) => {
+                self.daily.timer_message = Some(format!("Installer was not started: {error}"));
+                cx.notify();
+                return;
+            }
+        };
+        self.daily.install_running = true;
+        self.daily.timer_message = Some("Installing timers…".to_string());
+        cx.spawn(async move |this, cx| {
+            let outcome = cx
+                .background_executor()
+                .spawn(async move { runner::run_plan(&plan, Arc::new(AtomicBool::new(false))) })
+                .await;
+            if let Some(this) = this.upgrade() {
+                this.update(cx, |state, cx| {
+                    state.daily.install_running = false;
+                    state.daily.timer_message = Some(match outcome {
+                        Ok(outcome) if outcome.success => {
+                            "Installer finished; timer status refreshed.".to_string()
+                        }
+                        Ok(outcome) => format!("Installer failed: {}", outcome.failure_reason()),
+                        Err(error) => format!("Installer failed: {error}"),
+                    });
+                    state.daily.refresh_timers();
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
         cx.notify();
     }
 
@@ -282,8 +535,27 @@ impl AppState {
                         div()
                             .text_xs()
                             .text_color(muted())
-                            .child("Read-only desktop browser"),
+                            .child("Local research workspace"),
                     ),
+            )
+            .child(
+                div()
+                    .id("open-daily")
+                    .test_support()
+                    .px_3()
+                    .py_2()
+                    .rounded_md()
+                    .bg(surface_alt())
+                    .border_1()
+                    .border_color(border())
+                    .cursor_pointer()
+                    .hover(|style| style.bg(hover()))
+                    .child(div().text_xs().text_color(text()).child("Daily research"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.screen = Screen::Daily;
+                        this.daily.refresh(&this.storage_path());
+                        cx.notify();
+                    })),
             )
             .child(
                 div()
@@ -379,6 +651,7 @@ impl AppState {
                         this.child(
                             div()
                                 .id("back-dashboard")
+                                .test_support()
                                 .px_3()
                                 .py_2()
                                 .rounded_md()
@@ -414,6 +687,7 @@ impl AppState {
 
     fn main(&self, cx: &mut Context<Self>, width: f32, height: f32) -> impl IntoElement + use<> {
         let content: gpui_kit::AnyElement = match &self.screen {
+            Screen::Daily => screens::daily::render(self, cx).into_any_element(),
             Screen::Dashboard => screens::dashboard::render(self, cx).into_any_element(),
             Screen::Stock(symbol) => screens::stock::render(self, symbol, cx).into_any_element(),
             Screen::Report => screens::report::render(self, cx).into_any_element(),
@@ -436,7 +710,7 @@ impl AppState {
                     .flex_col()
                     .gap_4()
                     .p_6()
-                    .child(self.topbar(cx))
+                    .child(div().flex_shrink_0().w_full().child(self.topbar(cx)))
                     .when(self.error.is_some(), |this| {
                         this.child(components::error_panel(
                             self.error.as_deref().unwrap_or_default(),
@@ -461,7 +735,7 @@ impl AppState {
                             this.child(components::error_panel(&message))
                         }
                     })
-                    .child(content),
+                    .child(div().flex_shrink_0().w_full().child(content)),
             )
             .child(
                 div().absolute().inset_0().child(
@@ -497,11 +771,7 @@ impl AppState {
                             .child(div().text_sm().text_color(text()).child("↑"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let offset = this.main_scroll.offset();
-                                let y = if offset.y > px(240.) {
-                                    offset.y - px(240.)
-                                } else {
-                                    px(0.)
-                                };
+                                let y = (offset.y + px(240.)).min(px(0.));
                                 this.main_scroll.set_offset(point(offset.x, y));
                                 cx.notify();
                             })),
@@ -525,11 +795,7 @@ impl AppState {
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let offset = this.main_scroll.offset();
                                 let max = this.main_scroll.max_offset();
-                                let y = if offset.y + px(240.) < max.y {
-                                    offset.y + px(240.)
-                                } else {
-                                    max.y
-                                };
+                                let y = (offset.y - px(240.)).max(-max.y);
                                 this.main_scroll.set_offset(point(offset.x, y));
                                 cx.notify();
                             })),
@@ -573,6 +839,7 @@ fn export_button(
 
 impl Render for AppState {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        daily::ensure_inputs(self, window, cx);
         let sidebar = self.sidebar(cx);
         let viewport_width: f32 = window.viewport_size().width.into();
         let viewport_height: f32 = window.viewport_size().height.into();
@@ -611,7 +878,7 @@ impl Render for AppState {
                                 div()
                                     .text_xs()
                                     .text_color(muted())
-                                    .child("Swing Research · read-only"),
+                                    .child("Swing Research · facts, not advice"),
                             ),
                     )
                     .child(

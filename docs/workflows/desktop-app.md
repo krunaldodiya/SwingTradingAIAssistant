@@ -1,16 +1,32 @@
 # Desktop research browser
 
-Status: **Phase 1 read-only application**. The desktop app does not run research,
-recompute facts, contact a provider, or place orders.
+Status: **Phase 2 daily research workspace**. The app browses retained facts,
+runs a fixed allowlist of repository commands after an explicit click, and never
+recomputes research, contacts a provider directly, or places orders.
 
 Governing PRD: `docs/prd/2026-12-01-desktop-gpui-app-prd.md`
-Governing plan: `docs/plans/89-desktop-research-browser.md`
+Governing plans: `docs/plans/89-desktop-research-browser.md`,
+`docs/plans/90-desktop-daily-research.md`
 
 ## What it is
 
 A native Rust + GPUI window over the retained session artifacts in
 `~/SwingTradingAIAssistantData/daily-scan/`. It lists past sessions, renders the
-pass-report facts, opens a per-stock dossier, and exports the displayed facts.
+pass-report facts, opens a per-stock dossier, exports the displayed facts, and
+adds a date-based **Daily research** workspace with Pre-market, Main scan,
+Post-market and Custom views.
+
+Phase 2 adds:
+
+- explicit run state, source session, timestamps and exit code per view;
+- **Generate now** for the fixed commands below;
+- app-owned `desktop-watchlist@v1` with add, remove and reorder;
+- `premarket-brief@v1` at `daily-scan/desktop/premarket-<date>.json`;
+- read-only systemd timer status and a confirmed repository installer action;
+- bounded `desktop-run-history@v1` app state.
+
+The app still makes no target, ranking, advice, position-size, order or GTT
+claim.
 
 It reads:
 
@@ -63,12 +79,24 @@ headlessly; visual verification requires a display server.
 
 ## Configuration
 
-Environment variables (Phase 1):
+Environment variables:
 
 | Variable | Default |
 |---|---|
 | `SWING_DESKTOP_STORAGE_ROOT` | `~/SwingTradingAIAssistantData` |
 | `SWING_DESKTOP_EXPORT_DIR` | `~/Documents/SwingResearchExports` |
+| `SWING_DESKTOP_CONFIG_DIR` | `${XDG_CONFIG_HOME:-~/.config}/swing-research` |
+| `SWING_MARKET_DATA_BIN` | `<repo>/.venv/bin/market-data` |
+| `SWING_DESKTOP_REPO` | repository root inferred from the build tree |
+| `SWING_DESKTOP_WATCHLIST_FILE` | `<config>/watchlist.json` |
+
+App state lives outside the research store:
+
+- `watchlist.json` — `desktop-watchlist@v1`, 0–50 unique symbols, user order;
+- `run-history.json` — `desktop-run-history@v1`, newest 200 attempts.
+
+Both files are owner-only (`0600`) and their directory is `0700`. Writes use a
+same-directory temporary file and rename; symlinked targets are refused.
 
 The storage root must be absolute and owner-owned. On Unix, the root owner UID
 must match the current effective UID; a foreign-owned root is refused. A root
@@ -77,7 +105,56 @@ that root. Exported files are created with mode `0600` through a same-directory
 temporary file and rename; symlinked export files or CSV bundle directories are
 refused.
 
-No credential variable is read by the app. Phase 1 never invokes the CLI.
+The runner does not copy ambient credentials into logs. It passes a reduced
+environment (`PATH`, `HOME`, `LANG`, `LC_ALL`, `TZ`, the storage root and the
+explicit Doppler scope names); the after-close script obtains provider
+credentials through its own `doppler run` step. No shell is used and no
+arbitrary command is accepted.
+
+## Daily research commands
+
+Only these commands are executable from the app:
+
+| View | Command |
+|---|---|
+| Pre-market | `market-data premarket-brief --storage-root ROOT --for-session YYYY-MM-DD [--watchlist-file FILE] --output json` |
+| Main scan / Post-market | `scripts/daily_after_close_scan.sh` |
+| Custom | `market-data research-run-current --symbol SYM --storage-root ROOT --output json` |
+| Timer install | `scripts/install_research_schedule.sh` |
+
+Main scan and Post-market are two views of the same after-close run. **Generate
+now** for those views is enabled only for the current IST day. Each run has a
+65-minute timeout, 1 MiB stdout and 256 KiB stderr caps, explicit cancellation,
+and no automatic retry.
+
+Pre-market is a projection of the latest completed session strictly before the
+selected day. It uses retained scan, analysis, report, breadth, lifecycle and
+benchmark facts, and the watchlist close direction from the latest two retained
+adjusted-daily bars. It never reads a live or pre-open price. Global markets,
+FII/DII, news sentiment and fundamentals remain explicit `NOT_IMPLEMENTED`
+families.
+
+## Timers
+
+The repository installer owns the units; the app only shows status and runs the
+installer after a second confirmation click.
+
+| Unit | Schedule |
+|---|---|
+| `swing-premarket.timer` | weekdays 08:30 IST |
+| `swing-daily-scan.timer` | daily 20:30 IST, with in-script weekend/holiday checks |
+
+Install or verify:
+
+```bash
+scripts/install_research_schedule.sh
+scripts/install_research_schedule.sh --check
+scripts/install_research_schedule.sh --status
+```
+
+A closed day exits `4` from the CLI and is recorded as
+`SKIPPED_NON_TRADING_DAY`; the pre-market wrapper treats that as a successful
+decision, not a unit failure.
 
 ## Export
 
@@ -120,10 +197,18 @@ cargo test -p swing-core
 cargo test -p swing-desktop
 ```
 
+Python tests cover `premarket-brief` generation, blocked and skipped states,
+identity mismatch, duplicate keys, symlinks, watchlist bounds, non-trading days,
+retained bar direction and event context:
+
+```bash
+.venv/bin/pytest tests/market_data/test_premarket_brief.py
+```
+
 `swing-core` tests use synthetic JSON only. No retained market data or account
 data is committed. The `swing-desktop` tests use GPUI's headless harness: they
-render the real dashboard, click a candidate, open the dossier, switch to the
-published report, and write a JSON export without opening a desktop window.
+render the dashboard and daily workspace, click a candidate, switch views, and
+write a JSON export without opening a desktop window.
 
 ## Troubleshooting
 
@@ -137,10 +222,14 @@ published report, and write a JSON export without opening a desktop window.
 | `unsupported schema` | A newer artifact contract | Update the app and its explicit schema allowlist |
 | `libxkbcommon-x11` link error | Missing Linux package | Install `libxkbcommon-x11-dev` |
 | App exits without a window | No `DISPLAY` / `WAYLAND_DISPLAY` | Run under WSLg or a desktop session |
+| `Command was not started: required executable is missing` | `.venv` absent or moved | Run `scripts/ensure_local_environment.sh`, or set `SWING_MARKET_DATA_BIN` |
+| Pre-market shows `BLOCKED` | No prior scan/analysis or identity mismatch | Run the after-close pass; the app never falls back to another session |
+| Pre-market shows `SKIPPED_NON_TRADING_DAY` | Retained calendar says the day is closed | Expected; the artifact records the decision |
 
 ## Later phases
 
-Phase 2 adds CLI subprocess actions and data download. Phase 3 adds the app
-watchlist and factual watchlist screen. Phase 4 adds read-only portfolio and data
-health. Phase 5 adds paper/evaluation. Phase 6 is separately governed analytics
-for fundamentals, FII/DII, global market, and news/sentiment. See Plan 89.
+Phase 3 adds the action launcher (scan/research/watchlist-screen), downloads,
+comparison and progress/cancellation for those actions. Phase 4 adds read-only
+portfolio and data health. Phase 5 adds paper/evaluation. Phase 6 is separately
+governed analytics for fundamentals, FII/DII, global market, and news/sentiment.
+See PRD sections 6.7–6.13 and Plan 90.

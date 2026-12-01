@@ -317,7 +317,6 @@ impl SessionView {
             .map(|analysis| analysis.members.clone())
             .unwrap_or_default();
 
-        let mut scan = scan;
         if let Availability::Available(scan_value) = &mut scan {
             for candidate in &mut scan_value.candidates {
                 let member = analysis_members

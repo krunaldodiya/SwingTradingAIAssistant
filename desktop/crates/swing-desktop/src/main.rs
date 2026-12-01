@@ -1,6 +1,7 @@
 #![recursion_limit = "256"]
 mod app;
 mod components;
+mod runner;
 mod screens;
 mod theme;
 

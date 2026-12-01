@@ -9,6 +9,8 @@ from pathlib import Path
 SCRIPT = Path(__file__).parents[1] / "scripts" / "install_research_schedule.sh"
 _TEMPLATE_DIR = Path(__file__).parents[1] / "scripts" / "systemd"
 _UNITS = (
+    "swing-premarket.service",
+    "swing-premarket.timer",
     "swing-data-capture.service",
     "swing-data-capture.timer",
     "swing-daily-scan.service",
@@ -30,6 +32,7 @@ def _render(template: Path, tmp_path: Path) -> str:
         "@LOGDIR@": str(tmp_path / "rclone"),
         "@PROJECT@": "swing-trading",
         "@CONFIG@": "dev",
+        "@DESKTOP_CONFIG@": str(tmp_path / "config" / "swing-research"),
         "@BACKUP_CONFIG@": "dev_backup",
     }
     for placeholder, value in replacements.items():
@@ -77,6 +80,7 @@ def _env(
     return os.environ | {
         "XDG_CONFIG_HOME": str(tmp_path / "config"),
         "SWING_STORAGE_ROOT": str(tmp_path / "data"),
+        "SWING_DESKTOP_CONFIG_DIR": str(tmp_path / "config" / "swing-research"),
         "SWING_LEDGER_ROOT": str(tmp_path / "ledger"),
         "SWING_SYNC_LOG_DIR": str(tmp_path / "rclone"),
         "SWING_DOPPLER_PROJECT": "swing-trading",
