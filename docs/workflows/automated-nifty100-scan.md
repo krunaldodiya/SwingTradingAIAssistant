@@ -85,7 +85,9 @@ checkout written under `umask 002` can leave tracked `.py` files at `0664` after
 manifests, and it stops on a symlinked, hard-linked, foreign-owned, or otherwise
 changing source path. A content/manifest mismatch is not repaired: the pass
 still fails closed. `scripts/ensure_local_environment.sh --check` reports the
-same condition as `environment_stale` without writing.
+same condition as `environment_stale` without writing. A missing or
+non-executable preflight stops the timer with `environment_unavailable`; it is
+never silently skipped.
 
 The OCI image is unaffected by host paths: it installs into `/opt/app` and
 receives private storage through a bind mount.
@@ -684,9 +686,10 @@ without that reuse flag.
 The same installer also enables `research-ledger-sync.timer`, an hourly one-way
 `rclone copy` for entries written outside a scheduled run (backfills, manual
 passes). Both paths copy new and changed files only and never delete anything on
-the Drive side. The installer requires an executable rclone (from
-`SWING_RCLONE_BIN` or `PATH`) and renders its absolute path; a missing binary
-fails the install instead of writing an unusable unit. Keep all three schedules
+the Drive side. The installer requires an executable regular-file rclone (from
+`SWING_RCLONE_BIN` or `PATH`) and renders its absolute path; a missing binary,
+directory, relative path, or path with unit/sed-ambiguous characters fails the
+install instead of writing an unusable unit. Keep all three schedules
 installed together: a ledger written but never synced is still single copy. `scripts/install_research_schedule.sh --check` fails when any of the three schedules
 is missing, so a vanished home directory is detected rather than assumed healthy.
 

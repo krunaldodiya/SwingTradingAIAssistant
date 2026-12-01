@@ -29,8 +29,11 @@ fi
 # Repair a moved environment and the safe source-permission regression before
 # the CLI is invoked, so a checkout issue is named here instead of surfacing as
 # a missing or unusable command.
-if [ "$ENSURE_ENVIRONMENT" != "0" ] &&
-    [ -x "$REPO/scripts/ensure_local_environment.sh" ]; then
+if [ "$ENSURE_ENVIRONMENT" != "0" ]; then
+  if [ ! -x "$REPO/scripts/ensure_local_environment.sh" ]; then
+    echo "premarket_unavailable: local environment could not be prepared" >&2
+    exit 78
+  fi
   if ! "$REPO/scripts/ensure_local_environment.sh" --quiet; then
     echo "premarket_unavailable: local environment could not be prepared" >&2
     exit 78

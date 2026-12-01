@@ -160,7 +160,8 @@ Both timer wrappers run `scripts/ensure_local_environment.sh` before their CLI.
 Besides rebuilding a moved `.venv`, that preflight removes group/other write
 bits from runtime source files created by a `umask 002` checkout and logs the
 repair. It never changes source content or runtime-identity manifests, and it
-stops on a symlinked, hard-linked, or foreign-owned source path.
+stops on a symlinked, hard-linked, or foreign-owned source path. A missing
+preflight blocks the run instead of being silently skipped.
 
 ## Export
 

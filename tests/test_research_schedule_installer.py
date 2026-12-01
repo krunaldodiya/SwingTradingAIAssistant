@@ -186,3 +186,36 @@ def test_check_fails_without_an_executable_rclone(tmp_path: Path) -> None:
 
     assert result.returncode == 3
     assert "rclone is not executable" in result.stderr
+
+
+def test_check_rejects_a_directory_as_rclone(tmp_path: Path) -> None:
+    env = _env(tmp_path, capture_enabled=True)
+    env["SWING_RCLONE_BIN"] = str(tmp_path)
+
+    result = _run(env)
+
+    assert result.returncode == 3
+    assert "rclone is not executable" in result.stderr
+
+
+def test_check_rejects_a_relative_rclone_path(tmp_path: Path) -> None:
+    env = _env(tmp_path, capture_enabled=True)
+    env["SWING_RCLONE_BIN"] = os.path.relpath(SCRIPT, Path.cwd())
+
+    result = _run(env)
+
+    assert result.returncode == 3
+    assert "rclone path must be absolute" in result.stderr
+
+
+def test_check_rejects_unsupported_rclone_characters(tmp_path: Path) -> None:
+    env = _env(tmp_path, capture_enabled=True)
+    rclone = tmp_path / "rclone&bad"
+    rclone.write_text("#!/usr/bin/env bash\nexit 0\n")
+    rclone.chmod(0o755)
+    env["SWING_RCLONE_BIN"] = str(rclone)
+
+    result = _run(env)
+
+    assert result.returncode == 3
+    assert "unsupported characters" in result.stderr

@@ -404,6 +404,30 @@ def test_runner_writes_ledger_entry_for_real_pass(tmp_path: Path) -> None:
     assert "--research-json" in calls[0]
 
 
+def test_runner_fails_closed_without_environment_preflight(tmp_path: Path) -> None:
+    """A missing preflight must stop the pass, not be silently skipped."""
+    repo, _ = _ledger_stub_repo(tmp_path)
+    script = repo / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(repo),
+        "SWING_ENSURE_ENVIRONMENT": "1",
+    }
+
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+
+    assert result.returncode == 3
+    err = (log / "scan-2026-10-23.err").read_text()
+    assert "environment_unavailable" in err
+
+
 def test_runner_fails_without_configured_ledger_root(tmp_path: Path) -> None:
     """A scheduled pass without a ledger root has not met the delivery gate."""
     script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
@@ -534,8 +558,11 @@ def test_runner_resolves_rclone_from_path(tmp_path: Path) -> None:
     assert "gdrive:SwingResearchLedger" in calls[0]
 
 
-def test_runner_fails_when_rclone_is_missing(tmp_path: Path) -> None:
-    """A missing sync binary must fail the pass, not silently skip delivery."""
+@pytest.mark.parametrize("rclone_kind", ["missing", "directory"])
+def test_runner_fails_when_rclone_is_not_a_file(
+    tmp_path: Path, rclone_kind: str
+) -> None:
+    """A missing or non-file sync path must fail, not silently skip delivery."""
     repo, _ = _ledger_stub_repo(tmp_path)
     script = repo / "scripts" / "daily_after_close_scan.sh"
     _schedule(tmp_path, closed=None)
@@ -561,7 +588,9 @@ def test_runner_fails_when_rclone_is_missing(tmp_path: Path) -> None:
         "STUB_SOURCE": str(source),
         "SWING_LEDGER_ROOT": str(ledger_root),
         "LEDGER_CALL_LOG": str(tmp_path / "ledger.log"),
-        "SWING_RCLONE_BIN": str(tmp_path / "missing-rclone"),
+        "SWING_RCLONE_BIN": str(
+            tmp_path / "missing-rclone" if rclone_kind == "missing" else tmp_path
+        ),
         "SWING_SYNC_LOG_DIR": str(tmp_path),
     }
 

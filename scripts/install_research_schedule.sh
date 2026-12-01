@@ -48,10 +48,26 @@ status() {
 }
 
 require_rclone() {
-  if [ -z "$RCLONE" ] || [ ! -x "$RCLONE" ]; then
+  if [ -z "$RCLONE" ] || [ ! -f "$RCLONE" ] || [ ! -x "$RCLONE" ]; then
     echo "install_failed: rclone is not executable; set SWING_RCLONE_BIN" >&2
     exit 3
   fi
+  case "$RCLONE" in
+    /*) ;;
+    *)
+      echo "install_failed: rclone path must be absolute: $RCLONE" >&2
+      exit 3
+      ;;
+  esac
+  # The path is inserted into a systemd ExecStart and a sed expression. Reject
+  # characters that would make the unit ambiguous or the substitution unsafe;
+  # the owner can point SWING_RCLONE_BIN at a space-free absolute path instead.
+  case "$RCLONE" in
+    *[[:space:]]*|*'&'*|*'|'*|*'`'*|*'$'*|*'<'*|*'>'*|*'"'*|*"'"*|*'\'*)
+      echo "install_failed: rclone path contains unsupported characters: $RCLONE" >&2
+      exit 3
+      ;;
+  esac
 }
 
 render() {

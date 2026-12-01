@@ -19,6 +19,11 @@ Safety rules:
   closed instead of being followed or rewritten.
 - ``--check`` reports the stale modes without writing.
 
+The traversal is path-based and does not pin directory edges with ``openat``.
+The runtime verifier independently re-pins them during the pass. A same-user or
+group co-owner able to rewrite a source directory can race this preflight, but
+cannot change source content through it.
+
 Exit codes: 0 healthy or repaired, 1 stale in check mode, 2 invalid input or
 missing source root, 3 unsafe path or failed repair.
 """

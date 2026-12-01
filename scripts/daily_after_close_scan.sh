@@ -125,8 +125,12 @@ cd "$REPO" || exit 1
 # A copied or moved .venv keeps absolute shebangs and an editable-install path.
 # Verify (and, by default, rebuild) it before any provider work so a relocation
 # fails here with a precise record instead of midway through the scan.
-if [ "$ENSURE_ENVIRONMENT" != "0" ] &&
-    [ -x "$REPO/scripts/ensure_local_environment.sh" ]; then
+if [ "$ENSURE_ENVIRONMENT" != "0" ]; then
+  if [ ! -x "$REPO/scripts/ensure_local_environment.sh" ]; then
+    echo "$(date -Is) environment_unavailable: $REPO/scripts/ensure_local_environment.sh" \
+      >> "$LOG/scan-$STAMP.err"
+    exit 3
+  fi
   if ! "$REPO/scripts/ensure_local_environment.sh" --quiet \
       > "$LOG/environment-$STAMP.log" 2>&1; then
     echo "$(date -Is) environment_unavailable: see $LOG/environment-$STAMP.log" \
@@ -513,7 +517,7 @@ if [ -n "${SWING_LEDGER_ROOT:-}" ]; then
   # manual writes; it must not be the only path between a pass and its backup.
   RCLONE=${SWING_RCLONE_BIN:-$(command -v rclone || true)}
   LEDGER_REMOTE=${SWING_LEDGER_REMOTE:-gdrive:SwingResearchLedger}
-  if [ -n "$RCLONE" ] && [ -x "$RCLONE" ]; then
+  if [ -n "$RCLONE" ] && [ -f "$RCLONE" ] && [ -x "$RCLONE" ]; then
     "$RCLONE" copy "$SWING_LEDGER_ROOT" "$LEDGER_REMOTE" --update \
       --exclude ".staged-*" \
       --log-file "${SWING_SYNC_LOG_DIR:-$HOME/.local/state/rclone}/research-ledger.log" \
