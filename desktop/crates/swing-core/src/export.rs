@@ -505,17 +505,15 @@ pub fn markdown_export(session: &SessionView) -> String {
     if evidence.provider_evidence.is_empty() {
         out.push_str("No provider evidence rows.\n\n");
     } else {
-        out.push_str("| Symbol | Requests | Retrieved at |\n");
-        out.push_str("|---|---:|---|\n");
         for provider in &evidence.provider_evidence {
             out.push_str(&format!(
-                "| {} | {} | {} |\n",
-                md_cell(&provider.symbol),
+                "- `{}` — Provider requests: {}; Provider retrieved at: `{}`\n",
+                provider.symbol,
                 provider
                     .request_count
                     .map(|value| value.to_string())
                     .unwrap_or_else(|| "—".to_string()),
-                md_cell(provider.retrieved_at.as_deref().unwrap_or("—"))
+                provider.retrieved_at.as_deref().unwrap_or("—")
             ));
         }
         out.push('\n');
@@ -525,15 +523,13 @@ pub fn markdown_export(session: &SessionView) -> String {
     if evidence.research_evidence.is_empty() {
         out.push_str("No research evidence rows.\n\n");
     } else {
-        out.push_str("| Symbol | Result identity | Data selection time | Evidence known at |\n");
-        out.push_str("|---|---|---|---|\n");
         for research in &evidence.research_evidence {
             out.push_str(&format!(
-                "| {} | {} | {} | {} |\n",
-                md_cell(&research.symbol),
-                md_cell(research.result_identity.as_deref().unwrap_or("—")),
-                md_cell(research.data_selection_time.as_deref().unwrap_or("—")),
-                md_cell(research.evidence_known_at.as_deref().unwrap_or("—"))
+                "- `{}` — Research result identity: `{}`; Research data selection time: `{}`; Research evidence known at: `{}`\n",
+                research.symbol,
+                research.result_identity.as_deref().unwrap_or("—"),
+                research.data_selection_time.as_deref().unwrap_or("—"),
+                research.evidence_known_at.as_deref().unwrap_or("—")
             ));
         }
         out.push('\n');
