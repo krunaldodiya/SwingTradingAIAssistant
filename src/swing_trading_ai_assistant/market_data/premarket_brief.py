@@ -152,12 +152,27 @@ def _read_bytes(path: Path, limit: int) -> bytes:
         os.close(descriptor)
 
 
+def _bounded_depth(value: object, limit: int = 64) -> None:
+    stack: list[tuple[object, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > limit:
+            raise ValueError("retained JSON nesting is too deep")
+        if isinstance(item, dict):
+            for child in cast("dict[str, object]", item).values():
+                stack.append((child, depth + 1))
+        elif isinstance(item, list):
+            for child in cast("list[object]", item):
+                stack.append((child, depth + 1))
+
+
 def _read_json(
     path: Path, limit: int = MAX_ARTIFACT_BYTES
 ) -> tuple[dict[str, object], str]:
     raw = _read_bytes(path, limit)
     try:
         payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        _bounded_depth(payload)
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
         raise ValueError("retained JSON is invalid") from error
     if not isinstance(payload, dict):
@@ -608,13 +623,41 @@ def _session_value(value: object) -> date | None:
     return _date_text(value)
 
 
-def _read_bar_table(path: Path) -> tuple[Any, int]:
+def _admitted_bar_directory(storage_root: Path) -> Path | None:
+    adjusted = storage_root / "adjusted_daily"
+    base = adjusted / "provider=bharatstock"
+    for path in (adjusted, base):
+        try:
+            metadata = os.lstat(path)
+        except OSError:
+            return None
+        if (
+            stat.S_ISLNK(metadata.st_mode)
+            or not stat.S_ISDIR(metadata.st_mode)
+            or metadata.st_uid != os.geteuid()
+        ):
+            return None
+    try:
+        if not base.resolve(strict=True).is_relative_to(
+            storage_root.resolve(strict=True)
+        ):
+            return None
+    except OSError:
+        return None
+    return base
+
+
+def _read_bar_table(path: Path, remaining_bytes: int) -> tuple[Any, int]:
     descriptor = os.open(
         path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
     )
     try:
         metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.geteuid():
+        if (
+            not stat.S_ISREG(metadata.st_mode)
+            or metadata.st_uid != os.geteuid()
+            or metadata.st_size > remaining_bytes
+        ):
             raise ValueError("unsafe retained bar file")
         with os.fdopen(descriptor, "rb") as handle:
             descriptor = -1
@@ -633,9 +676,10 @@ def _collect_bar_file(
     before: date,
     by_symbol: dict[str, dict[date, tuple[Decimal, Path]]],
     conflicts: set[str],
+    remaining_bytes: int,
 ) -> int:
     try:
-        table, size = _read_bar_table(path)
+        table, size = _read_bar_table(path, remaining_bytes)
     except (OSError, ValueError):
         return 0
     symbols_col = cast("list[object]", table["symbol"].to_pylist())
@@ -687,7 +731,7 @@ def _direction_row(
         direction = "DOWN"
     try:
         source_sha = hashlib.sha256(
-            _read_bytes(latest_file, MAX_ARTIFACT_BYTES)
+            _read_bytes(latest_file, MAX_BAR_FILE_BYTES)
         ).hexdigest()
     except (OSError, ValueError):
         return {"direction": "UNAVAILABLE", "reason": "UNREADABLE_BAR_SOURCE"}
@@ -712,8 +756,8 @@ def _bar_directions(
     before: date,
     as_of: date,
 ) -> dict[str, dict[str, object]]:
-    base = storage_root / "adjusted_daily" / "provider=bharatstock"
-    if not symbols or not base.is_dir():
+    base = _admitted_bar_directory(storage_root)
+    if not symbols or base is None:
         return {
             symbol: {"direction": "UNAVAILABLE", "reason": "NO_RETAINED_BARS"}
             for symbol in symbols
@@ -733,10 +777,23 @@ def _bar_directions(
             for symbol in symbols
         }
     total_bytes = 0
+    base_resolved = base.resolve(strict=True)
     for path in files:
-        if total_bytes > MAX_BAR_FILE_BYTES:
+        if total_bytes >= MAX_BAR_FILE_BYTES:
             break
-        total_bytes += _collect_bar_file(path, wanted, before, by_symbol, conflicts)
+        try:
+            if not path.resolve(strict=True).is_relative_to(base_resolved):
+                continue
+        except OSError:
+            continue
+        total_bytes += _collect_bar_file(
+            path,
+            wanted,
+            before,
+            by_symbol,
+            conflicts,
+            MAX_BAR_FILE_BYTES - total_bytes,
+        )
     return {
         symbol: _direction_row(
             symbol, by_symbol[symbol], symbol in conflicts, storage_root, as_of

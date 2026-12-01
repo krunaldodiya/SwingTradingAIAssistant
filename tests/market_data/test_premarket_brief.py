@@ -26,6 +26,7 @@ from swing_trading_ai_assistant.market_data.premarket_brief import (
     _load_report,
     _load_scan,
     _prior_trading_session,
+    _read_bar_table,
     _read_bytes,
     _read_json,
     _read_watchlist,
@@ -806,6 +807,48 @@ def test_symlinked_parquet_cannot_supply_a_direction(tmp_path: Path) -> None:
     assert rows["TCS"]["reason"] == "NO_RETAINED_BARS"
 
 
+def test_symlinked_provider_directory_cannot_supply_a_direction(
+    tmp_path: Path,
+) -> None:
+    root = _root(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    pq.write_table(
+        pa.table(
+            {
+                "symbol": ["TCS", "TCS"],
+                "session": [date(2026, 11, 27), date(2026, 11, 30)],
+                "close": [100.0, 130.0],
+            }
+        ),
+        outside / "data.parquet",
+    )
+    adjusted = root / "adjusted_daily"
+    adjusted.mkdir()
+    (adjusted / "provider=bharatstock").symlink_to(outside)
+
+    rows = _bar_directions(root, ["TCS"], date(2026, 12, 1), date(2026, 11, 30))
+    assert rows["TCS"]["direction"] == "UNAVAILABLE"
+    assert rows["TCS"]["reason"] == "NO_RETAINED_BARS"
+
+
+def test_bar_size_is_checked_before_reading(tmp_path: Path) -> None:
+
+    path = tmp_path / "data.parquet"
+    pq.write_table(
+        pa.table(
+            {
+                "symbol": ["TCS", "TCS"],
+                "session": [date(2026, 11, 27), date(2026, 11, 30)],
+                "close": [100.0, 110.0],
+            }
+        ),
+        path,
+    )
+    with pytest.raises(ValueError):
+        _read_bar_table(path, 1)
+
+
 def test_unreadable_bar_source_does_not_emit_a_direction(tmp_path: Path) -> None:
     missing = tmp_path / "missing.parquet"
     bars = {
@@ -820,7 +863,7 @@ def test_unreadable_bar_source_does_not_emit_a_direction(tmp_path: Path) -> None
 
 def test_deeply_nested_json_is_rejected(tmp_path: Path) -> None:
     path = tmp_path / "deep.json"
-    path.write_text("[" * 80 + "0" + "]" * 80, encoding="utf-8")
+    path.write_text('{"a":' + "[" * 80 + "0" + "]" * 80 + "}", encoding="utf-8")
     with pytest.raises(ValueError):
         _read_json(path)
 

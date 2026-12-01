@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use swing_core::{
     DesktopWatchlist, RunHistory, RunRecord, SessionView, StorageRoot, WatchlistError,
+    is_canonical_sha256,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -306,6 +307,22 @@ impl DailyWorkspace {
                 ..ViewStatus::default()
             };
         }
+        let identity = match schema {
+            Some("scan-decision-evidence-envelope@v1") => value
+                .get("scan")
+                .and_then(|scan| scan.get("result_identity_sha256")),
+            _ => value.get("result_identity_sha256"),
+        }
+        .and_then(Value::as_str);
+        if !identity.is_some_and(is_canonical_sha256) {
+            return ViewStatus {
+                state: RunState::Failed,
+                reason: Some("scan result identity is missing".to_string()),
+                source_session: Some(self.day.clone()),
+                artifact: Some(artifact),
+                ..ViewStatus::default()
+            };
+        }
         ViewStatus {
             state: RunState::Generated,
             source_session: Some(self.day.clone()),
@@ -322,13 +339,39 @@ impl DailyWorkspace {
             .join("daily-scan")
             .join(format!("analysis-{}.json", self.day));
         if analysis.is_file() {
-            let session = read_json_limited(&analysis, 4 * 1024 * 1024).and_then(|value| {
-                value
-                    .get("latest_session")
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-            });
-            let Some(session) = session else {
+            let Some(value) = read_json_limited(&analysis, 4 * 1024 * 1024) else {
+                return ViewStatus {
+                    state: RunState::Failed,
+                    reason: Some("analysis artifact is corrupt or unreadable".to_string()),
+                    artifact: Some(analysis),
+                    ..ViewStatus::default()
+                };
+            };
+            if value.get("schema").and_then(Value::as_str) != Some("swing-analysis@v2") {
+                return ViewStatus {
+                    state: RunState::Failed,
+                    reason: Some("analysis artifact schema is unsupported".to_string()),
+                    artifact: Some(analysis),
+                    ..ViewStatus::default()
+                };
+            }
+            if !["scan_result_identity_sha256", "report_identity_sha256"]
+                .iter()
+                .all(|field| {
+                    value
+                        .get(*field)
+                        .and_then(Value::as_str)
+                        .is_some_and(is_canonical_sha256)
+                })
+            {
+                return ViewStatus {
+                    state: RunState::Failed,
+                    reason: Some("analysis identities are missing".to_string()),
+                    artifact: Some(analysis),
+                    ..ViewStatus::default()
+                };
+            }
+            let Some(session) = value.get("latest_session").and_then(Value::as_str) else {
                 return ViewStatus {
                     state: RunState::Failed,
                     reason: Some("analysis latest_session is missing".to_string()),
@@ -342,7 +385,7 @@ impl DailyWorkspace {
                 } else {
                     RunState::GeneratedStale
                 },
-                source_session: Some(session),
+                source_session: Some(session.to_string()),
                 artifact: Some(analysis),
                 ..ViewStatus::default()
             };
@@ -462,6 +505,8 @@ impl DailyWorkspace {
                     self.day
                 ));
             }
+        } else if view == DailyView::Custom && !outcome.success {
+            status.source_session = None;
         }
         if outcome.success
             && matches!(view, DailyView::MainScan | DailyView::PostMarket)

@@ -549,3 +549,44 @@ fn corrupt_daily_artifacts_are_failed_not_generated(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn identity_less_daily_artifacts_are_failed(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    fs::write(
+        fixture.root.join("daily-scan/scan-2026-11-30.json"),
+        br#"{"schema":"swing-trade-scan@v3"}"#,
+    )
+    .unwrap();
+    fs::write(
+        fixture.root.join("daily-scan/analysis-2026-11-30.json"),
+        br#"{"schema":"swing-analysis@v2","latest_session":"2026-11-30"}"#,
+    )
+    .unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        content.update(cx, |state, cx| {
+            state.daily.day = "2026-11-30".to_string();
+            state.daily.refresh(&fixture.root);
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+        assert_eq!(
+            content
+                .read(cx)
+                .daily
+                .status(crate::screens::daily::DailyView::MainScan)
+                .state,
+            crate::screens::daily::RunState::Failed
+        );
+        assert_eq!(
+            content
+                .read(cx)
+                .daily
+                .status(crate::screens::daily::DailyView::PostMarket)
+                .state,
+            crate::screens::daily::RunState::Failed
+        );
+    })
+    .unwrap();
+}

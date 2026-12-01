@@ -98,7 +98,7 @@ MARKET_DATA_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "partition_recovery.py": "c31327aee55daa953f7fd9b1b4b91304007a8b68540ad67cc9a7d6649d4cfa02",
     "point_in_time_snapshot_v1.py": "8fd96f4efbecac152648e7ac32de8eabdb4e75bda9d28b899ea69e17ba671972",
     "point_in_time_snapshot_v1_cli.py": "64a01119f98660e1b7be9707feac692906c1b9540c79bd4b3218d8abc643490e",
-    "premarket_brief.py": "7fad3bfe2465ed28ac2e3f92701e2684c0e36124bb3f770a52fd6d628a44f706",
+    "premarket_brief.py": "0e9448078cb314c3f0ff92279e1916a848ce5aab1022f8d6140d8658e7361aeb",
     "preview_admission.py": "a55822a6c73f56795d87daf3aa6428a071ace0637af7d85b4127628d961290a5",
     "probe.py": "ed9f2cb92dd3b72766a75f8368e73ef44e053c66c6f02c10d781973038ecbb94",
     "provisional_metadata.py": "e95075fd960cca0aa5594688db9bd9dcec656e1c976b657ac98ce180750a81c4",
