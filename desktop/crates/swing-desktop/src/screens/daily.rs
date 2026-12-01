@@ -193,6 +193,27 @@ impl DailyWorkspace {
     }
 
     pub fn refresh(&mut self, storage_root: &Path) {
+        let daily = storage_root.join("daily-scan");
+        if std::fs::symlink_metadata(&daily).is_ok_and(|metadata| metadata.file_type().is_symlink())
+        {
+            self.premarket = None;
+            self.session = None;
+            self.session_error = Some("daily-scan is a symbolic link".to_string());
+            self.statuses = DailyView::ALL
+                .into_iter()
+                .map(|view| {
+                    (
+                        view,
+                        ViewStatus {
+                            state: RunState::Failed,
+                            reason: Some("daily-scan is a symbolic link".to_string()),
+                            ..ViewStatus::default()
+                        },
+                    )
+                })
+                .collect();
+            return;
+        }
         self.premarket = read_json_limited(
             &storage_root
                 .join("daily-scan")
@@ -238,6 +259,16 @@ impl DailyWorkspace {
                 ..ViewStatus::default()
             };
         };
+        let schema = value.get("schema").and_then(Value::as_str);
+        let for_session = value.get("for_session").and_then(Value::as_str);
+        if schema != Some("premarket-brief@v1") || for_session != Some(self.day.as_str()) {
+            return ViewStatus {
+                state: RunState::Failed,
+                reason: Some("premarket artifact identity does not match this day".to_string()),
+                artifact: Some(artifact),
+                ..ViewStatus::default()
+            };
+        }
         let status = value
             .get("status")
             .and_then(Value::as_str)
@@ -505,7 +536,7 @@ impl DailyWorkspace {
                     self.day
                 ));
             }
-        } else if view == DailyView::Custom && !outcome.success {
+        } else if view == DailyView::Custom {
             status.source_session = None;
         }
         if outcome.success

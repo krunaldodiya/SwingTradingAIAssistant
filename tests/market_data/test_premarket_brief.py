@@ -919,6 +919,83 @@ def test_corporate_actions_and_notices_exclude_malformed_and_old_rows(
     assert notices["notices"] == []
 
 
+def test_symlinked_retained_directories_are_not_read(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    _artifacts(root)
+    outside = tmp_path / "outside-calendar"
+    _write(
+        outside / "calendar.json",
+        {
+            "covered_from": "2026-11-01",
+            "covered_to": "2026-12-31",
+            "as_of": "2026-11-30T00:00:00Z",
+            "closures": [{"trade_date": "2026-12-01"}],
+            "sessions": [{"trade_date": "2026-12-01"}],
+        },
+    )
+    (root / "calendar-schedules").symlink_to(outside)
+    corporate_outside = tmp_path / "outside-corporate"
+    _write(
+        corporate_outside / "isin=INE1" / "sha256=a" / "snapshot.json",
+        {
+            "schema_version": 1,
+            "isin": "INE1",
+            "source": "upstox-fundamentals-v2",
+            "source_release": "corporate-actions-v1",
+            "events": [{"effective_date": "2026-12-05", "kind": "DIVIDEND"}],
+        },
+    )
+    (root / "corporate_action_snapshots").symlink_to(corporate_outside)
+    notice_outside = tmp_path / "outside-notices"
+    _write(
+        notice_outside / "snapshot.snapshot.json",
+        {
+            "contract_version": "current-supplied-cohort-event-notice@v1",
+            "members": [
+                {
+                    "notices": [
+                        {
+                            "affected_identity": {"symbol": "TCS"},
+                            "subject": "outside",
+                            "broadcast_at": "2026-11-28T00:00:00Z",
+                        }
+                    ]
+                }
+            ],
+        },
+    )
+    (root / ".current-event-notice-v1").symlink_to(notice_outside)
+
+    payload = build_premarket_brief(
+        root,
+        date(2026, 12, 1),
+        watchlist_file=None,
+        generated_at="2026-12-01T03:00:00Z",
+    )
+
+    assert payload["status"] == "GENERATED"
+    assert payload["calendar"]["availability"] == "MISSING"
+    assert payload["event_context"]["corporate_actions"]["availability"] == "MISSING"
+    assert payload["event_context"]["notices"]["availability"] == "MISSING"
+
+
+def test_symlinked_daily_scan_blocks_the_projection(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    _artifacts(root)
+    outside = tmp_path / "outside-daily"
+    (root / "daily-scan").rename(outside)
+    (root / "daily-scan").symlink_to(outside)
+
+    payload = build_premarket_brief(
+        root,
+        date(2026, 12, 1),
+        watchlist_file=None,
+        generated_at="2026-12-01T03:00:00Z",
+    )
+    assert payload["status"] == "BLOCKED"
+    assert payload["reason"] == "DAILY_SCAN_UNSAFE"
+
+
 def test_write_rejects_a_symlinked_desktop_directory(tmp_path: Path) -> None:
     root = _root(tmp_path)
     _calendar(root)

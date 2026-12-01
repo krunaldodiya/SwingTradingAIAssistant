@@ -590,3 +590,30 @@ fn identity_less_daily_artifacts_are_failed(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn symlinked_daily_scan_fails_closed(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let outside = fixture._dir.path().join("outside-daily");
+    fs::rename(fixture.root.join("daily-scan"), &outside).unwrap();
+    std::os::unix::fs::symlink(&outside, fixture.root.join("daily-scan")).unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        content.update(cx, |state, cx| {
+            state.daily.day = "2026-11-30".to_string();
+            state.daily.refresh(&fixture.root);
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+        for view in [
+            crate::screens::daily::DailyView::MainScan,
+            crate::screens::daily::DailyView::PostMarket,
+        ] {
+            assert_eq!(
+                content.read(cx).daily.status(view).state,
+                crate::screens::daily::RunState::Failed
+            );
+        }
+    })
+    .unwrap();
+}

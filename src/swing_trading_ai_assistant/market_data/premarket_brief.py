@@ -254,10 +254,57 @@ def _available(
     }
 
 
+def _admitted_retained_directory(storage_root: Path, *parts: str) -> Path | None:
+    current = storage_root
+    for part in parts:
+        if not _SAFE_COMPONENT.fullmatch(part):
+            return None
+        current = current / part
+        try:
+            metadata = os.lstat(current)
+        except OSError:
+            return None
+        if (
+            stat.S_ISLNK(metadata.st_mode)
+            or not stat.S_ISDIR(metadata.st_mode)
+            or metadata.st_uid != os.geteuid()
+        ):
+            return None
+    try:
+        if not current.resolve(strict=True).is_relative_to(
+            storage_root.resolve(strict=True)
+        ):
+            return None
+    except OSError:
+        return None
+    return current
+
+
+def _contained_paths(base: Path, pattern: str, limit: int) -> list[Path]:
+    try:
+        base_resolved = base.resolve(strict=True)
+    except OSError:
+        return []
+    paths: list[Path] = []
+    for path in sorted(base.glob(pattern)):
+        if len(paths) >= limit:
+            break
+        try:
+            if not path.resolve(strict=True).is_relative_to(base_resolved):
+                continue
+        except OSError:
+            continue
+        paths.append(path)
+    return paths
+
+
 def _artifact_path(storage_root: Path, name: str) -> Path:
     if not _SAFE_COMPONENT.fullmatch(name):
         raise PremarketInvalidRequest("unsafe artifact name")
-    return storage_root / "daily-scan" / name
+    daily = _admitted_retained_directory(storage_root, "daily-scan")
+    if daily is None:
+        raise PremarketInvalidRequest("daily-scan directory is unsafe")
+    return daily / name
 
 
 def _load_scan(storage_root: Path, session: str) -> dict[str, object]:
@@ -466,13 +513,11 @@ def _load_benchmark(storage_root: Path, session: str) -> dict[str, object]:
 
 
 def _load_calendar(storage_root: Path) -> list[dict[str, object]]:
-    base = storage_root / "calendar-schedules"
-    if not base.is_dir():
+    base = _admitted_retained_directory(storage_root, "calendar-schedules")
+    if base is None:
         return []
     coverage: list[dict[str, object]] = []
-    for path in sorted(base.glob("**/*.json")):
-        if len(coverage) >= 200:
-            break
+    for path in _contained_paths(base, "**/*.json", 200):
         try:
             payload, _ = _read_json(path, limit=MAX_ARTIFACT_BYTES)
         except (OSError, ValueError):
@@ -866,8 +911,12 @@ def _corporate_snapshot_events(
 
 
 def _corporate_actions(storage_root: Path, for_session: date) -> dict[str, object]:
-    base = storage_root / "corporate_action_snapshots"
-    paths = sorted(base.glob("isin=*/sha256=*/snapshot.json")) if base.is_dir() else []
+    base = _admitted_retained_directory(storage_root, "corporate_action_snapshots")
+    paths = (
+        _contained_paths(base, "isin=*/sha256=*/snapshot.json", 200)
+        if base is not None
+        else []
+    )
     if not paths:
         return {
             "availability": "MISSING",
@@ -943,8 +992,8 @@ def _notice_rows(
 
 
 def _event_notices(storage_root: Path, for_session: date) -> dict[str, object]:
-    base = storage_root / ".current-event-notice-v1"
-    paths = sorted(base.glob("*.snapshot.json")) if base.is_dir() else []
+    base = _admitted_retained_directory(storage_root, ".current-event-notice-v1")
+    paths = _contained_paths(base, "*.snapshot.json", 200) if base is not None else []
     if not paths:
         return {
             "availability": "MISSING",
@@ -1106,6 +1155,18 @@ def build_premarket_brief(
     """Build one deterministic projection; raises for invalid requests only."""
     if not storage_root.is_absolute():
         raise PremarketInvalidRequest("storage root must be absolute")
+    if _admitted_retained_directory(storage_root, "daily-scan") is None:
+        return _payload(
+            status=_STATUS_BLOCKED,
+            reason="DAILY_SCAN_UNSAFE",
+            for_session=for_session,
+            as_of_session=None,
+            prior_context=None,
+            watchlist=None,
+            event_context=None,
+            calendar={"availability": "MISSING", "decision": "UNKNOWN"},
+            generated_at=generated_at,
+        )
     coverage = _load_calendar(storage_root)
     decision, entry = _calendar_decision(coverage, for_session)
     calendar = {
