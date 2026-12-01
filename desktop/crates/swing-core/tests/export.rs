@@ -42,6 +42,10 @@ fn json_export_contains_no_absolute_owner_private_path() {
         "export leaked a relative path"
     );
     assert!(text.contains("scan-2026-11-30.json"));
+    assert!(
+        !text.contains("\"raw\""),
+        "export leaked raw artifact payloads"
+    );
 }
 
 #[test]

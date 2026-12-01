@@ -1,0 +1,293 @@
+use crate::app::{AppState, Screen};
+use gpui_kit::base::Root;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{
+    AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds, WindowHandle,
+    WindowOptions, px, size,
+};
+use serde_json::{Value, json};
+use std::fs;
+use std::path::PathBuf;
+use tempfile::TempDir;
+
+const SCAN_ID: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+const RUNTIME_ID: &str = "2222222222222222222222222222222222222222222222222222222222222222";
+const ANALYSIS_ID: &str = "3333333333333333333333333333333333333333333333333333333333333333";
+const MEMBER_ID: &str = "4444444444444444444444444444444444444444444444444444444444444444";
+
+struct Fixture {
+    _dir: TempDir,
+    root: PathBuf,
+    export: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().expect("temp");
+        let root = dir.path().join("data");
+        let daily = root.join("daily-scan");
+        fs::create_dir_all(&daily).expect("daily");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).expect("root mode");
+        }
+        fs::write(
+            daily.join("scan-2026-11-30.json"),
+            serde_json::to_vec_pretty(&scan_page()).expect("json"),
+        )
+        .expect("scan");
+        fs::write(
+            daily.join("analysis-2026-11-30.json"),
+            serde_json::to_vec_pretty(&analysis_page()).expect("json"),
+        )
+        .expect("analysis");
+        fs::write(
+            daily.join("report-2026-11-30.md"),
+            "# Research pass\n\nBoundary: not a recommendation.\n",
+        )
+        .expect("report");
+        let export = dir.path().join("exports");
+        Self {
+            _dir: dir,
+            export,
+            root,
+        }
+    }
+}
+
+fn scan_page() -> Value {
+    json!({
+        "schema": "scan-decision-evidence-envelope@v1",
+        "decision_evidence_handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scan": {
+            "schema": "swing-trade-scan@v3",
+            "result_identity_sha256": SCAN_ID,
+            "runtime_code_identity_sha256": RUNTIME_ID,
+            "scan_timestamp": "2026-11-30T15:00:00Z",
+            "universe_type": "NIFTY_200",
+            "total_stocks_scanned": 1,
+            "evaluated_symbols": ["AAA"],
+            "eligible_count": 1,
+            "ineligible_count": 0,
+            "unknown_count": 0,
+            "candidate_count": 1,
+            "priority_validated_candidate_count": 0,
+            "tier2_fallback_triggered": false,
+            "benchmark_median_return_20d": "+1.00%",
+            "market_regime": {
+                "regime": "RANGE_OR_TRANSITION",
+                "uptrend_percent": "20.0%",
+                "downtrend_percent": "10.0%",
+                "total_cohort_size": 1
+            },
+            "candidates": [{
+                "symbol": "AAA",
+                "isin": "INE000A01001",
+                "exchange": "NSE",
+                "universe_tier": "NIFTY_100",
+                "decision": "RESEARCH_CANDIDATE",
+                "candidate_summary": {
+                    "setup_event": "BOS",
+                    "setup_direction": "UP",
+                    "event_session": "2026-11-20",
+                    "age_completed_sessions": 5,
+                    "current_price_inr": "102.00",
+                    "broken_high_level_inr": "100.00",
+                    "supporting_stop_reference_inr": "90.00",
+                    "risk_per_share_inr": "12.00",
+                    "breakout_distance": {"percent": "+2.00%", "state": "ABOVE_BROKEN_HIGH"},
+                    "volume_analysis": {"breakout_volume": 1000, "rvol": "2.50x", "twenty_day_avg_volume": 400, "volume_expansion": true},
+                    "price_action_quality": {"body_percent": "81.00%", "candle_direction": "BULLISH", "quality": "DECISIVE_BODY"},
+                    "relative_strength": {"excess_return": "+1.00%", "relative_strength": "OUTPERFORMING", "return_20d": "+2.00%"},
+                    "industry": "Financial Services",
+                    "sector_participation": {"industry_candidate_count": 1, "industry_total_stocks": 10, "sector_participation_rate": "10.0%", "peer_candidates": ["AAA"]},
+                    "invalidation_condition": "Daily close below stop"
+                },
+                "policy_decision": {
+                    "disposition": "RESEARCH_CANDIDATE",
+                    "decision_code": "SUPPORTED_CAUSAL_POLICY_PASSED",
+                    "decision_identity_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "current_observation_identity_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "decision_policy": {"identifier": "supported-signal-decision-policy@v2", "identity_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "safety_policy_identifier": "supported-signal-safety-policy@v1"},
+                    "causal_evidence": {"candidate_age_sessions": 5, "continuity_status": "SAME_EVENT", "invalidation_status": "NO_CONTRADICTION_OBSERVED", "level_relation": "ABOVE"},
+                    "analytical_scope": [{"family": "FUNDAMENTALS_NEWS_SURVEILLANCE_AND_BROADER_PATTERNS", "disposition": "DEFERRED", "reason": "needs contracts"}]
+                },
+                "safety_eligibility": {"explanation_ledger": [{"rule_id": "CANONICAL_NSE_EQUITY_IDENTITY", "outcome": "PASS", "reason_code": "BOUND", "explanation": "identity bound", "derived_measurements": {}, "evidence_references": {}}]},
+                "ai_guidance": {"allowed_claims": ["State the facts"], "forbidden_claims": ["Do not set targets"]}
+            }],
+            "other_stocks": []
+        }
+    })
+}
+
+fn analysis_page() -> Value {
+    json!({
+        "schema": "swing-analysis@v2",
+        "latest_session": "2026-11-30",
+        "report_identity_sha256": ANALYSIS_ID,
+        "scan_result_identity_sha256": SCAN_ID,
+        "scan_runtime_code_identity_sha256": RUNTIME_ID,
+        "scan_timestamp": "2026-11-30T15:00:00Z",
+        "policy": {"schema": "swing-analysis-policy@v1", "mode": "PROVISIONAL_RESEARCH", "gate_counts": {}, "outcome_counts": {"NOT_QUALIFIED": 1}},
+        "research_tier": {"schema": "swing-analysis-research-tier@v1", "mode": "PROVISIONAL_RESEARCH", "tier_counts": {"RESEARCH_WATCH": 1}},
+        "members": [{
+            "symbol": "AAA",
+            "isin": "INE000A01001",
+            "exchange": "NSE",
+            "analysis_identity_sha256": MEMBER_ID,
+            "latest_session": "2026-11-30",
+            "event_session": "2026-11-20",
+            "atr20": "10.00",
+            "atr_percent": "2.00",
+            "history": {"first_session": "2025-11-24", "last_session": "2026-11-30", "sessions": 252},
+            "provider_history": {"request_count": 1, "response_sha256s": ["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"], "retrieved_at": "2026-11-30T15:00:00Z"},
+            "flags": [],
+            "policy": {
+                "outcome": "NOT_QUALIFIED",
+                "failed_gates": ["WEEKLY_TREND_UP"],
+                "gates": [
+                    {"id": "ATR_AVAILABLE", "status": "PASS", "observed": "10.00", "requirement": "atr20 present"},
+                    {"id": "VOLUME_EXPANSION", "status": "PASS", "observed": "2.50", "requirement": ">=1.50"},
+                    {"id": "CANDLE_BODY_QUALITY", "status": "PASS", "observed": {"body_percent": "81.00", "direction": "BULLISH"}, "requirement": "bullish >=60%"},
+                    {"id": "RETEST_CONFIRMED", "status": "PENDING", "observed": "NO_RETEST", "requirement": "state == RETEST_CONFIRMED"},
+                    {"id": "WEEKLY_TREND_UP", "status": "FAIL", "observed": "DOWNTREND", "requirement": "weekly trend == UPTREND"},
+                    {"id": "DEMAND_ZONE_VALID", "status": "PASS", "observed": {"zone_low": "90.00"}, "requirement": "zone available"},
+                    {"id": "EXTENSION_WITHIN_2_ATR", "status": "PASS", "observed": "0.50", "requirement": "<=2.00"},
+                    {"id": "RISK_POSITIVE", "status": "PASS", "observed": "1.20", "requirement": "close above stop"}
+                ]
+            },
+            "research_tier": {
+                "schema": "swing-analysis-research-tier@v1",
+                "mode": "PROVISIONAL_RESEARCH",
+                "tier": "RESEARCH_WATCH",
+                "flags": ["RETEST_CONFIRMED_PENDING"],
+                "hard_gates": [{"id": "RISK_WITHIN_3_5_ATR", "kind": "CRITICAL", "status": "PASS", "observed": "1.20", "requirement": "<=3.50 ATR"}],
+                "soft_gates": [{"id": "VOLUME_EXPANSION", "observed": "2.50", "requirement": ">=1.50", "strength": "STRONG"}],
+                "weak_soft_gates": []
+            },
+            "volume": {"event_volume": 1000, "prior_average": "400.00", "prior_median": "350.00", "prior_sessions": 20, "ratio": "2.50"},
+            "weekly": {"trend": "DOWNTREND", "twenty_week_average": "99.00", "last_week_close": "102.00", "above_twenty_week_average": true, "weeks": 10, "sessions": 50},
+            "retest": {"state": "NO_RETEST", "sessions_after_event": 5, "last_close": "102.00", "low_since_event": "95.00"},
+            "demand_zone": {"low": "90.00", "high": "95.00", "kind": "LAST_BEARISH_CANDLE", "origin_session": "2026-11-18", "tested_after_event": false},
+            "levels": {"broken_high": "100.00", "display_stop": "90.00", "structural_stop": "89.00", "structural_stop_source": "POLICY_STRUCTURAL", "risk_per_share": "12.00", "risk_atr": "1.20", "extension_atr": "0.50", "support_distance_atr": "0.20", "resistance_distance_atr": "0.30", "nearest_resistance": {"kind": "SWING_HIGH", "last_session": "2026-10-01", "price": "105.00", "touches": 3}, "support": [], "resistance": []}
+        }]
+    })
+}
+
+fn open_app(cx: &mut TestAppContext, fixture: &Fixture) -> (WindowHandle<Root>, Entity<AppState>) {
+    let root = fixture.root.clone();
+    let export = fixture.export.clone();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let bounds = Bounds {
+            origin: Point::default(),
+            size: size(px(1360.), px(900.)),
+        };
+        let (window, content) = gpui_kit::open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
+            cx,
+            move |_, cx| {
+                let root = root.clone();
+                let export = export.clone();
+                cx.new(move |cx| AppState::with_paths(root.clone(), export.clone(), None, cx))
+            },
+        )
+        .expect("window");
+        (window.downcast::<Root>().expect("Root"), content)
+    })
+}
+
+#[gpui_kit::test]
+fn dashboard_opens_a_candidate_and_renders_the_dossier(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Dashboard);
+        assert!(
+            content.read(cx).session.is_some(),
+            "session missing: {:?}",
+            content.read(cx).error
+        );
+        assert!(
+            window.try_find("open-report").is_some(),
+            "open-report missing"
+        );
+        assert!(
+            window.try_find("candidate-AAA").is_some(),
+            "candidate missing"
+        );
+        window.click("candidate-AAA", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Stock("AAA".to_string()));
+        assert!(window.try_find("stock-back").is_some());
+        window.click("stock-back", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Dashboard);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn report_button_opens_the_published_report(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        window.click("open-report", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Report);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn export_button_writes_the_session_file(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, _content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        window.click("export-json", cx);
+        window.draw(cx).clear(cx);
+    })
+    .unwrap();
+    let path = fixture.export.join("swing-research-2026-11-30.json");
+    assert!(path.exists(), "expected export at {}", path.display());
+}
+
+#[gpui_kit::test]
+fn missing_storage_root_shows_an_error_instead_of_panicking(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let missing = fixture.root.join("does-not-exist");
+    let export = fixture.export.clone();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let bounds = Bounds {
+            origin: Point::default(),
+            size: size(px(1360.), px(900.)),
+        };
+        let (window, content) = gpui_kit::open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
+            cx,
+            move |_, cx| {
+                let missing = missing.clone();
+                let export = export.clone();
+                cx.new(move |cx| AppState::with_paths(missing.clone(), export.clone(), None, cx))
+            },
+        )
+        .expect("window");
+        let handle = window.downcast::<Root>().expect("Root");
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.draw(cx).clear(cx);
+            assert!(content.read(cx).error.is_some());
+        })
+        .unwrap();
+    });
+}

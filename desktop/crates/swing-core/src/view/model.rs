@@ -362,6 +362,7 @@ pub struct CandidateView {
     pub optional_context: Option<Value>,
     pub analysis_join: JoinStatus,
     pub analysis_member: Option<AnalysisMemberView>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -418,6 +419,7 @@ pub struct ScanView {
     pub candidates: Vec<CandidateView>,
     pub other_stocks: Vec<OtherStockView>,
     pub universe_evidence: Option<UniverseEvidenceView>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -542,6 +544,7 @@ pub struct AnalysisMemberView {
     pub history: HistoryView,
     pub provider_history: ProviderHistoryView,
     pub flags: Vec<String>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -561,6 +564,7 @@ pub struct AnalysisView {
     pub tier_mode: Option<String>,
     pub tier_counts: Value,
     pub members: Vec<AnalysisMemberView>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -601,6 +605,7 @@ pub struct ResearchMemberView {
     pub research_result_identity: Option<String>,
     pub context: Vec<ResearchContextView>,
     pub features: Vec<ResearchFeatureView>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -611,6 +616,7 @@ pub struct ResearchView {
     pub comparison_reason: Option<String>,
     pub limitations: Vec<String>,
     pub members: Vec<ResearchMemberView>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -647,6 +653,7 @@ pub struct BreadthView {
     pub threshold_pp: Option<String>,
     pub minimum_sessions_for_trend: Option<u64>,
     pub sessions: Vec<BreadthSessionView>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -665,6 +672,7 @@ pub struct LifecycleMemberView {
     pub decision: Option<String>,
     pub identity: Option<String>,
     pub stages: Vec<LifecycleStageView>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -678,6 +686,7 @@ pub struct LifecycleView {
     pub scan_timestamp: Option<String>,
     pub universe_type: Option<String>,
     pub members: Vec<LifecycleMemberView>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -689,6 +698,7 @@ pub struct BenchmarkView {
     pub expected_session: Option<String>,
     pub state: Option<String>,
     pub caveat: Option<String>,
+    #[serde(skip)]
     pub raw: Value,
 }
 
@@ -747,4 +757,94 @@ pub struct SessionView {
     pub storage_root: PathBuf,
     #[serde(skip)]
     pub storage_root_permissions_ok: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn serialized<T: Serialize>(value: &Availability<T>) -> Value {
+        serde_json::to_value(value).expect("serialize availability")
+    }
+
+    #[test]
+    fn every_availability_state_has_a_stable_status_and_detail() {
+        let available = serialized(&Availability::present(json!({"a": 1})));
+        assert_eq!(available["status"], "AVAILABLE");
+        assert_eq!(available["value"]["a"], 1);
+
+        assert_eq!(
+            serialized(&Availability::<()>::missing())["status"],
+            "MISSING"
+        );
+
+        let dependency = serialized(&Availability::<()>::missing_dependency("dep"));
+        assert_eq!(dependency["status"], "MISSING_DEPENDENCY");
+        assert_eq!(dependency["detail"], "dep");
+
+        let unsupported = serialized(&Availability::<()>::unsupported(
+            Some("v99".to_string()),
+            vec!["v1".to_string()],
+        ));
+        assert_eq!(unsupported["status"], "UNSUPPORTED_SCHEMA");
+        assert_eq!(unsupported["observed"], "v99");
+        assert_eq!(unsupported["expected"][0], "v1");
+
+        let unsupported_missing = serialized(&Availability::<()>::unsupported(None, vec![]));
+        assert!(unsupported_missing.get("observed").is_none());
+
+        let corrupt = serialized(&Availability::<()>::corrupt("bad"));
+        assert_eq!(corrupt["status"], "CORRUPT");
+        assert_eq!(corrupt["detail"], "bad");
+
+        let mismatch = serialized(&Availability::<()>::identity_mismatch("f", "a", "b"));
+        assert_eq!(mismatch["status"], "IDENTITY_MISMATCH");
+        assert_eq!(mismatch["field"], "f");
+        assert_eq!(mismatch["expected"], "a");
+        assert_eq!(mismatch["observed"], "b");
+
+        let oversized = serialized(&Availability::<()>::oversized(20, 10));
+        assert_eq!(oversized["status"], "OVERSIZED");
+        assert_eq!(oversized["bytes"], 20);
+        assert_eq!(oversized["limit"], 10);
+
+        let insecure = serialized(&Availability::<()>::insecure("symlink"));
+        assert_eq!(insecure["status"], "INSECURE_PATH");
+        assert_eq!(insecure["detail"], "symlink");
+
+        let not_implemented = serialized(&Availability::<()>::not_implemented(
+            "fundamentals",
+            "issue 178",
+        ));
+        assert_eq!(not_implemented["status"], "NOT_IMPLEMENTED");
+        assert_eq!(not_implemented["capability"], "fundamentals");
+        assert_eq!(not_implemented["governing"], "issue 178");
+
+        let deferred = serialized(&Availability::<()>::deferred("news", "reason"));
+        assert_eq!(deferred["status"], "DEFERRED");
+        assert_eq!(deferred["capability"], "news");
+        assert_eq!(deferred["reason"], "reason");
+    }
+
+    #[test]
+    fn availability_helpers_do_not_treat_errors_as_values() {
+        let missing = Availability::<u8>::missing();
+        assert!(!missing.is_available());
+        assert!(missing.available().is_none());
+        assert_eq!(missing.status(), AvailabilityStatus::Missing);
+
+        let present = Availability::present(7u8);
+        assert!(present.is_available());
+        assert_eq!(present.available(), Some(&7));
+        assert_eq!(present.status(), AvailabilityStatus::Available);
+    }
+
+    #[test]
+    fn gate_status_labels_are_stable() {
+        assert_eq!(GateStatus::Pass.short_label(), "PASS");
+        assert_eq!(GateStatus::Fail.short_label(), "FAIL");
+        assert_eq!(GateStatus::Pending.short_label(), "PEND");
+        assert_eq!(GateStatus::Unavailable.short_label(), "UNAV");
+    }
 }

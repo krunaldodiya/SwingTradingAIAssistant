@@ -9,6 +9,7 @@ pub use artifacts::{
 pub use view::{
     AnalysisMemberView, AnalysisView, Availability, AvailabilityStatus, BenchmarkView, BreadthView,
     CandidateSummaryView, CandidateView, EvidenceView, GateRow, GateStatus, JoinStatus,
-    LifecycleView, ProgressRow, ResearchMemberView, ResearchView, ScanView, SessionView,
-    UnavailableCapability,
+    LevelPointView, LifecycleMemberView, LifecycleStageView, LifecycleView, ProgressRow,
+    ResearchMemberView, ResearchTierView, ResearchView, SafetyRuleView, ScanView, SessionView,
+    TierGateView, UnavailableCapability,
 };

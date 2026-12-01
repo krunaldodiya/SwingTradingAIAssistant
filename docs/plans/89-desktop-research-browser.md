@@ -33,6 +33,9 @@ an order, or recompute any research fact.
   - `swing-desktop`: GPUI application shell and screens.
 - Synthetic fixture tests for the reader, view model, and exports.
 - Session dashboard, per-stock dossier, evidence panel, and export.
+- `--symbol SYM` launch flag to open one dossier directly.
+- Headless GPUI interaction tests for dashboard → dossier → back, the published
+  report, and export.
 - Path-filtered hosted Rust gate.
 - A short operator guide at `docs/workflows/desktop-app.md`.
 
@@ -434,7 +437,10 @@ File: `${XDG_CONFIG_HOME:-~/.config}/swing-desktop/watchlist.json`
 - Add any valid NSE symbol, even if it is outside the current scan universe.
 - Removing a symbol never deletes research artifacts.
 
-## Configuration
+## Configuration (Phase 2; Phase 1 uses environment variables)
+
+Phase 1 reads `SWING_DESKTOP_STORAGE_ROOT` and `SWING_DESKTOP_EXPORT_DIR`.
+The TOML file below is the Phase 2 contract:
 
 File: `${XDG_CONFIG_HOME:-~/.config}/swing-desktop/config.toml`
 
@@ -463,9 +469,9 @@ desktop/
     src/artifacts/{mod.rs,discover.rs,read.rs,validate.rs,receipt.rs}
     src/view/{mod.rs,session.rs,candidate.rs,analysis.rs,gate.rs,evidence.rs,availability.rs}
     src/export/{mod.rs,json.rs,markdown.rs,csv.rs}
-    src/cli/{mod.rs,command.rs,resolve.rs}        # types only in Phase 1
+    src/cli/{mod.rs,command.rs,resolve.rs}        # Phase 2 command allowlist
     tests/{discovery.rs,validation.rs,view_model.rs,export.rs,security.rs}
-    tests/fixtures/...                             # synthetic only
+    tests/                                         # generated synthetic builders only
   crates/swing-desktop/
     Cargo.toml
     src/main.rs
@@ -542,8 +548,9 @@ Documentation:
    action, event context, deferred scope, unavailable panels, numeric fidelity.
 6. **Export tests** — deterministic JSON, Markdown sections, CSV quoting, no
    private paths.
-7. **GPUI state tests** — selection, navigation, load failure, export command
-   wiring.
+7. **GPUI headless tests** — render the real dashboard with
+   `gpui-kit`'s `test-support` harness, click a candidate, assert the dossier,
+   navigate back, open the published report, and write a JSON export.
 8. **UI smoke** — launch on WSLg, open 2026-11-30, select INDUSINDBK, inspect all
    panels, export three formats, reopen exports, screenshot.
 

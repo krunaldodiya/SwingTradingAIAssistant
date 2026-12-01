@@ -13,6 +13,9 @@ node_modules/
 dist/
 build/
 
+# Rust
+target/
+
 # Environment and secrets
 .env
 .env.*

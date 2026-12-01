@@ -1,0 +1,544 @@
+use crate::components;
+use crate::screens;
+use crate::theme::*;
+use gpui_kit::TestSupportExt as _;
+use gpui_kit::component::TitleBar;
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::prelude::*;
+use gpui_kit::{FontWeight, Window, div, px};
+use std::fs;
+use std::path::PathBuf;
+use swing_core::export::{ExportError, ExportFormat, ExportOptions, write_export};
+use swing_core::{ReaderOptions, SessionView, StorageRoot};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Screen {
+    Dashboard,
+    Stock(String),
+    Report,
+}
+
+pub struct AppState {
+    pub configured_root: PathBuf,
+    pub root: Option<StorageRoot>,
+    pub sessions: Vec<String>,
+    pub session: Option<SessionView>,
+    pub screen: Screen,
+    pub error: Option<String>,
+    pub notice: Option<String>,
+    pub export_dir: PathBuf,
+    pub export_message: Option<(bool, String)>,
+    pub overwrite_exports: bool,
+}
+
+impl AppState {
+    pub fn new(initial_symbol: Option<String>, cx: &mut Context<Self>) -> Self {
+        Self::with_paths(storage_root_path(), export_dir_path(), initial_symbol, cx)
+    }
+
+    pub fn with_paths(
+        configured_root: PathBuf,
+        export_dir: PathBuf,
+        initial_symbol: Option<String>,
+        _cx: &mut Context<Self>,
+    ) -> Self {
+        let mut state = Self {
+            configured_root,
+            root: None,
+            sessions: Vec::new(),
+            session: None,
+            screen: Screen::Dashboard,
+            error: None,
+            notice: None,
+            export_dir,
+            export_message: None,
+            overwrite_exports: false,
+        };
+        state.refresh_inner();
+        if let Some(symbol) = initial_symbol {
+            state.screen = Screen::Stock(symbol);
+        }
+        state
+    }
+
+    fn storage_path(&self) -> PathBuf {
+        self.root
+            .as_ref()
+            .map(|root| root.path().to_path_buf())
+            .unwrap_or_else(|| self.configured_root.clone())
+    }
+
+    fn refresh_inner(&mut self) {
+        self.error = None;
+        self.notice = None;
+        let path = self.storage_path();
+        let root = match StorageRoot::open(&path) {
+            Ok(root) => root,
+            Err(error) => {
+                self.error = Some(format!(
+                    "Could not open the storage root {}: {error}\n\nSet SWING_DESKTOP_STORAGE_ROOT to the owner-private data directory.",
+                    path.display()
+                ));
+                self.root = None;
+                self.sessions.clear();
+                self.session = None;
+                return;
+            }
+        };
+
+        match root.sessions() {
+            Ok(sessions) => {
+                self.sessions = sessions;
+                self.root = Some(root);
+                match self.sessions.first().cloned() {
+                    Some(session) => self.load_session_inner(&session),
+                    None => {
+                        self.session = None;
+                        self.notice = Some("No retained sessions found in daily-scan.".to_string());
+                    }
+                }
+            }
+            Err(error) => {
+                self.root = Some(root);
+                self.sessions.clear();
+                self.session = None;
+                self.error = Some(format!("Could not list retained sessions: {error}"));
+            }
+        }
+    }
+
+    fn load_session_inner(&mut self, session: &str) {
+        let Some(root) = &self.root else {
+            self.error = Some("Storage root is unavailable.".to_string());
+            return;
+        };
+        match root.load_session(session, &ReaderOptions::default()) {
+            Ok(view) => {
+                self.session = Some(view);
+                self.screen = Screen::Dashboard;
+                self.error = None;
+                self.notice = None;
+            }
+            Err(error) => {
+                self.session = None;
+                self.error = Some(format!("Could not load session {session}: {error}"));
+            }
+        }
+    }
+
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.refresh_inner();
+        self.export_message = None;
+        cx.notify();
+    }
+
+    pub fn select_session(&mut self, session: String, cx: &mut Context<Self>) {
+        self.load_session_inner(&session);
+        self.export_message = None;
+        cx.notify();
+    }
+
+    pub fn select_stock(&mut self, symbol: String, cx: &mut Context<Self>) {
+        self.screen = Screen::Stock(symbol);
+        self.export_message = None;
+        cx.notify();
+    }
+
+    pub fn show_dashboard(&mut self, cx: &mut Context<Self>) {
+        self.screen = Screen::Dashboard;
+        cx.notify();
+    }
+
+    pub fn show_report(&mut self, cx: &mut Context<Self>) {
+        self.screen = Screen::Report;
+        cx.notify();
+    }
+
+    pub fn export(&mut self, format: ExportFormat, cx: &mut Context<Self>) {
+        let Some(session) = self.session.clone() else {
+            self.export_message = Some((false, "No session is loaded.".to_string()));
+            cx.notify();
+            return;
+        };
+        if let Err(error) = fs::create_dir_all(&self.export_dir) {
+            self.export_message = Some((
+                false,
+                format!(
+                    "Could not create export directory {}: {error}",
+                    self.export_dir.display()
+                ),
+            ));
+            cx.notify();
+            return;
+        }
+        let generated_at = now_rfc3339();
+        let result = write_export(
+            &session,
+            format,
+            &self.export_dir,
+            &generated_at,
+            &ExportOptions {
+                overwrite: self.overwrite_exports,
+            },
+        );
+        match result {
+            Ok(paths) => {
+                self.overwrite_exports = false;
+                let first = paths
+                    .first()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_else(|| self.export_dir.display().to_string());
+                self.export_message = Some((
+                    true,
+                    format!("Exported {} file(s). First path: {first}", paths.len()),
+                ));
+            }
+            Err(ExportError::Exists(path)) => {
+                self.overwrite_exports = true;
+                self.export_message = Some((
+                    false,
+                    format!(
+                        "{path} exists. Confirm overwrite by clicking the same export button again."
+                    ),
+                ));
+            }
+            Err(error) => {
+                self.overwrite_exports = false;
+                self.export_message = Some((false, format!("Export failed: {error}")));
+            }
+        }
+        cx.notify();
+    }
+
+    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let mut session_list = div().flex().flex_col().gap_1().w_full();
+        if self.sessions.is_empty() {
+            session_list = session_list.child(components::note("No sessions"));
+        }
+        for session in &self.sessions {
+            let name = session.clone();
+            let selected = self
+                .session
+                .as_ref()
+                .is_some_and(|view| &view.session == session);
+            session_list = session_list.child(
+                div()
+                    .id(format!("session-{session}"))
+                    .test_support()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .px_3()
+                    .py_2()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .when(selected, |this| {
+                        this.bg(surface_alt()).border_1().border_color(accent())
+                    })
+                    .hover(|style| style.bg(hover()))
+                    .child(div().text_sm().text_color(text()).child(session.clone()))
+                    .child(div().text_xs().text_color(muted()).child("scan"))
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.select_session(name.clone(), cx)),
+                    ),
+            );
+        }
+
+        div()
+            .id("sidebar")
+            .w(px(270.))
+            .flex_shrink_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .p_4()
+            .bg(surface())
+            .border_r_1()
+            .border_color(border())
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(text())
+                            .child("SWING RESEARCH"),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted())
+                            .child("Read-only desktop browser"),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap_2()
+                    .child(
+                        div()
+                            .id("refresh-data")
+                            .test_support()
+                            .flex_1()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_xs().text_color(text()).child("Refresh"))
+                            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                    )
+                    .child(
+                        div()
+                            .id("open-report")
+                            .test_support()
+                            .flex_1()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_xs().text_color(text()).child("Report"))
+                            .on_click(cx.listener(|this, _, _, cx| this.show_report(cx))),
+                    ),
+            )
+            .child(div().flex_1().overflow_y_scrollbar().child(session_list))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .border_1()
+                    .border_color(border())
+                    .pt_3()
+                    .child(div().text_xs().text_color(muted()).child("Data root"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted())
+                            .child(self.storage_path().display().to_string()),
+                    ),
+            )
+    }
+
+    fn topbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .gap_4()
+            .w_full()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted())
+                            .child("Deterministic research facts · no advice"),
+                    )
+                    .child(
+                        div()
+                            .text_lg()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(text())
+                            .child(match &self.session {
+                                Some(session) => format!("Session {}", session.session),
+                                None => "No session".to_string(),
+                            }),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
+                    .when(self.screen != Screen::Dashboard, |this| {
+                        this.child(
+                            div()
+                                .id("back-dashboard")
+                                .px_3()
+                                .py_2()
+                                .rounded_md()
+                                .bg(surface_alt())
+                                .border_1()
+                                .border_color(border())
+                                .cursor_pointer()
+                                .hover(|style| style.bg(hover()))
+                                .child(div().text_xs().text_color(text()).child("Dashboard"))
+                                .on_click(cx.listener(|this, _, _, cx| this.show_dashboard(cx))),
+                        )
+                    })
+                    .child(export_button(
+                        "export-json",
+                        "Export JSON",
+                        cx,
+                        ExportFormat::Json,
+                    ))
+                    .child(export_button(
+                        "export-markdown",
+                        "Export Markdown",
+                        cx,
+                        ExportFormat::Markdown,
+                    ))
+                    .child(export_button(
+                        "export-csv",
+                        "Export CSV",
+                        cx,
+                        ExportFormat::Csv,
+                    )),
+            )
+    }
+
+    fn main(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let content: gpui_kit::AnyElement = match &self.screen {
+            Screen::Dashboard => screens::dashboard::render(self, cx).into_any_element(),
+            Screen::Stock(symbol) => screens::stock::render(self, symbol, cx).into_any_element(),
+            Screen::Report => screens::report::render(self, cx).into_any_element(),
+        };
+
+        div()
+            .id("main-scroll")
+            .flex_1()
+            .min_w(px(0.))
+            .h_full()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .p_6()
+            .overflow_y_scrollbar()
+            .child(self.topbar(cx))
+            .when(self.error.is_some(), |this| {
+                this.child(components::error_panel(
+                    self.error.as_deref().unwrap_or_default(),
+                ))
+            })
+            .when(self.notice.is_some(), |this| {
+                this.child(components::warning_panel(
+                    self.notice.as_deref().unwrap_or_default(),
+                ))
+            })
+            .when(self.export_message.is_some(), |this| {
+                let (ok, message) = self
+                    .export_message
+                    .clone()
+                    .unwrap_or((false, String::new()));
+                if ok {
+                    this.child(components::section(
+                        "Export",
+                        div().text_sm().text_color(pass_fg()).child(message),
+                    ))
+                } else {
+                    this.child(components::error_panel(&message))
+                }
+            })
+            .child(content)
+    }
+}
+
+fn export_button(
+    id: &'static str,
+    label: &str,
+    cx: &mut Context<AppState>,
+    format: ExportFormat,
+) -> impl IntoElement + use<> {
+    div()
+        .id(id)
+        .test_support()
+        .px_3()
+        .py_2()
+        .rounded_md()
+        .bg(surface_alt())
+        .border_1()
+        .border_color(border())
+        .cursor_pointer()
+        .hover(|style| style.bg(hover()))
+        .child(div().text_xs().text_color(text()).child(label.to_string()))
+        .on_click(cx.listener(move |this, _, _, cx| this.export(format, cx)))
+}
+
+impl Render for AppState {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let sidebar = self.sidebar(cx);
+        let main = self.main(cx);
+        div()
+            .id("app-root")
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(bg())
+            .text_color(text())
+            .child(
+                TitleBar::new().bg(bg()).child(
+                    div().flex().flex_row().items_center().gap_2().px_2().child(
+                        div()
+                            .text_xs()
+                            .text_color(muted())
+                            .child("Swing Research · read-only"),
+                    ),
+                ),
+            )
+            .child(
+                div()
+                    .id("app-content")
+                    .flex()
+                    .flex_row()
+                    .flex_1()
+                    .w_full()
+                    .child(sidebar)
+                    .child(main),
+            )
+    }
+}
+
+fn now_rfc3339() -> String {
+    use time::OffsetDateTime;
+    use time::format_description::well_known::Rfc3339;
+    OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_string())
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn storage_root_path() -> PathBuf {
+    std::env::var_os("SWING_DESKTOP_STORAGE_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join("SwingTradingAIAssistantData"))
+}
+
+fn export_dir_path() -> PathBuf {
+    std::env::var_os("SWING_DESKTOP_EXPORT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join("Documents").join("SwingResearchExports"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::now_rfc3339;
+    use time::OffsetDateTime;
+    use time::format_description::well_known::Rfc3339;
+
+    #[test]
+    fn generated_timestamp_is_rfc3339() {
+        let value = now_rfc3339();
+        OffsetDateTime::parse(&value, &Rfc3339).expect("valid RFC 3339");
+        assert!(value.ends_with('Z'));
+    }
+}
