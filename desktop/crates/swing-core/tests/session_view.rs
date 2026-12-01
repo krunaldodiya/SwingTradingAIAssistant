@@ -307,6 +307,13 @@ fn candidate_and_analysis_members_join_by_symbol_and_isin() {
         swing_core::JoinStatus::IsinMismatch
     );
     assert!(candidate.analysis_member.is_none());
+    assert!(
+        !session
+            .progress_rows()
+            .iter()
+            .any(|row| row.symbol == "AAA"),
+        "progress must not use scan-only fields when the analysis member is unjoined"
+    );
 }
 
 #[test]

@@ -405,29 +405,29 @@ impl SessionView {
         }
         scan.candidates
             .iter()
-            .map(|candidate| {
-                let member = candidate.analysis_member.as_ref();
-                ProgressRow {
+            .filter_map(|candidate| {
+                // Progress is analysis-derived. A candidate without a joined
+                // analysis member has no progress row, so scan-only fields are
+                // never shown under the analysis panel.
+                let member = candidate.analysis_member.as_ref()?;
+                Some(ProgressRow {
                     symbol: candidate.symbol.clone(),
-                    latest_close: member.and_then(|member| member.retest.last_close.clone()),
-                    broken_high: member.and_then(|member| member.levels.broken_high.clone()),
+                    latest_close: member.retest.last_close.clone(),
+                    broken_high: member.levels.broken_high.clone(),
                     vs_level_percent: candidate.summary.vs_level_percent.clone(),
-                    display_stop: member.and_then(|member| member.levels.display_stop.clone()),
+                    display_stop: member.levels.display_stop.clone(),
                     // Stop ATR is the artifact's risk-to-stop distance, not the
                     // nearest-support distance.
-                    stop_atr: member.and_then(|member| member.levels.risk_atr.clone()),
-                    retest_state: member.and_then(|member| member.retest.state.clone()),
-                    age_sessions: member.and_then(|member| member.retest.sessions_after_event),
-                    nearest_resistance: member.and_then(|member| {
-                        member
-                            .levels
-                            .nearest_resistance
-                            .as_ref()
-                            .and_then(|level| level.price.clone())
-                    }),
-                    resistance_atr: member
-                        .and_then(|member| member.levels.resistance_distance_atr.clone()),
-                }
+                    stop_atr: member.levels.risk_atr.clone(),
+                    retest_state: member.retest.state.clone(),
+                    age_sessions: member.retest.sessions_after_event,
+                    nearest_resistance: member
+                        .levels
+                        .nearest_resistance
+                        .as_ref()
+                        .and_then(|level| level.price.clone()),
+                    resistance_atr: member.levels.resistance_distance_atr.clone(),
+                })
             })
             .collect()
     }
