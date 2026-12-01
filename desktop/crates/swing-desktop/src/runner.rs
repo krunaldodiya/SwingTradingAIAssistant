@@ -459,8 +459,6 @@ pub fn read_timer_status() -> Result<Vec<TimerStatus>, RunnerError> {
                 "--property=UnitFileState",
                 "--property=NextElapseUSecRealtime",
                 "--property=LastTriggerUSec",
-                "--property=ExecMainStatus",
-                "--property=Result",
             ])
             .output()
             .map_err(|error| RunnerError::Io(error.to_string()))?;
@@ -476,7 +474,24 @@ pub fn read_timer_status() -> Result<Vec<TimerStatus>, RunnerError> {
             });
             continue;
         }
-        let text = String::from_utf8_lossy(&output.stdout);
+        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+        if let Some(service) = unit.strip_suffix(".timer") {
+            let service = format!("{service}.service");
+            if let Ok(exit_output) = Command::new("systemctl")
+                .args([
+                    "--user",
+                    "show",
+                    &service,
+                    "--property=ExecMainStatus",
+                    "--property=Result",
+                ])
+                .output()
+                && exit_output.status.success()
+            {
+                text.push('\n');
+                text.push_str(&String::from_utf8_lossy(&exit_output.stdout));
+            }
+        }
         rows.push(parse_timer_status(unit, &text));
     }
     Ok(rows)
