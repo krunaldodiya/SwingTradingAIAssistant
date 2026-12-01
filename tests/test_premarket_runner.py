@@ -74,6 +74,21 @@ def test_closed_day_exit_four_is_a_successful_decision(tmp_path: Path) -> None:
     assert "2026-12-01" in args
 
 
+def test_wrapper_creates_an_owner_only_desktop_directory(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    path = repo / ".venv" / "bin" / "market-data"
+    path.write_text(
+        "#!/usr/bin/env bash\n"
+        'mode=$(stat -c %a "$SWING_STORAGE_ROOT/daily-scan/desktop")\n'
+        'if [ "$mode" != "700" ]; then exit 9; fi\n'
+        "exit 0\n"
+    )
+    path.chmod(0o755)
+    result = _run(repo, tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "data" / "daily-scan" / "desktop").stat().st_mode & 0o777 == 0o700
+
+
 def test_blocked_day_propagates_exit_three(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _market_data(repo, 3)

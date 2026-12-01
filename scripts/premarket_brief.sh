@@ -14,6 +14,7 @@ REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
 CONFIG=${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}
 STAMP=${SWING_DATE_OVERRIDE:-$(TZ=Asia/Kolkata date +%F)}
+umask 077
 WATCHLIST="$CONFIG/watchlist.json"
 MARKET_DATA="$REPO/.venv/bin/market-data"
 LOG="$STORE/daily-scan/desktop/premarket.log"
@@ -28,6 +29,11 @@ if [ ! -x "$MARKET_DATA" ]; then
 fi
 
 mkdir -p "$STORE/daily-scan/desktop"
+if [ -L "$STORE/daily-scan/desktop" ]; then
+  echo "premarket_unavailable: desktop directory is a symlink" >&2
+  exit 75
+fi
+chmod 700 "$STORE/daily-scan/desktop"
 ARGS=(premarket-brief --storage-root "$STORE" --for-session "$STAMP" --output json)
 if [ -f "$WATCHLIST" ]; then
   ARGS+=(--watchlist-file "$WATCHLIST")
