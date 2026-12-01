@@ -221,8 +221,8 @@ Local evidence on the candidate tree:
   `tests/test_scan_ledger_entry.py` — the pre-market units are installed,
   verified and tracked.
 - `cargo test -p swing-core -p swing-desktop` — watchlist/store/history,
-  command allowlist, bounded output, timeout, cancellation, daily workspace and
-  Generate-Now headless tests pass.
+  command allowlist, bounded output, timeout, cancellation, daily workspace,
+  custom-source and Generate-Now headless tests pass.
 - `cargo fmt --all --check` and
   `cargo clippy -p swing-core -p swing-desktop --all-targets -- -D warnings`.
 - WSLg manual check: Daily research opens first, four tabs render, pre-market
