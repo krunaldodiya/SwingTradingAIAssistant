@@ -1,0 +1,14 @@
+[package]
+name = "swing-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "GPUI desktop research browser for SwingTradingAIAssistant"
+
+[dependencies]
+gpui-kit = "=0.12.0"
+swing-core = { path = "../swing-core" }
+
+[dev-dependencies]
+tempfile.workspace = true

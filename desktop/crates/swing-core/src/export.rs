@@ -1,0 +1,729 @@
+use crate::artifacts::ArtifactReceipt;
+use crate::view::{Availability, CandidateView, SessionView};
+use serde::Serialize;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use thiserror::Error;
+
+const EXPORT_SCHEMA: &str = "swing-desktop-session-export@v1";
+const BOUNDARY: [&str; 4] = [
+    "Every value is copied from a retained artifact; this is not a recommendation.",
+    "No target, ranking, or performance claim is made.",
+    "Fundamentals, FII/DII, global macro, and news sentiment are not implemented.",
+    "This export is owner-private research evidence.",
+];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExportFormat {
+    Json,
+    Markdown,
+    Csv,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ExportOptions {
+    pub overwrite: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CsvBundle {
+    pub candidates: String,
+    pub gates: String,
+    pub progress: String,
+    pub evidence: String,
+}
+
+#[derive(Debug, Error)]
+pub enum ExportError {
+    #[error("export target is not a directory: {0}")]
+    NotDirectory(String),
+    #[error("export target already exists: {0}")]
+    Exists(String),
+    #[error("export into a storage root with loose permissions is blocked")]
+    InsecureStorageRoot,
+    #[error("could not write export {path}: {source}")]
+    Io {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("could not serialize the export: {0}")]
+    Serialize(String),
+}
+
+#[derive(Serialize)]
+struct JsonExport<'a> {
+    schema: &'static str,
+    generated_at: &'a str,
+    session: &'a SessionView,
+    artifacts: &'a [ArtifactReceipt],
+    boundary: [&'static str; 4],
+}
+
+pub fn json_export(session: &SessionView, generated_at: &str) -> Result<String, ExportError> {
+    let export = JsonExport {
+        schema: EXPORT_SCHEMA,
+        generated_at,
+        session,
+        artifacts: &session.artifacts,
+        boundary: BOUNDARY,
+    };
+    serde_json::to_string_pretty(&export).map_err(|error| ExportError::Serialize(error.to_string()))
+}
+
+pub fn markdown_export(session: &SessionView) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("# Swing research — {}\n\n", session.session));
+    out.push_str("> Read-only desktop export. Every value is copied from a retained artifact.\n\n");
+
+    out.push_str("## Session summary\n\n");
+    match session.scan.available() {
+        Some(scan) => {
+            out.push_str(&format!("- Completed session: **{}**\n", session.session));
+            if let Some(handle) = &scan.evidence_handle {
+                out.push_str(&format!("- Evidence handle: `{handle}`\n"));
+            }
+            out.push_str(&format!(
+                "- Members evaluated: **{}** (eligible {}, ineligible {}, unknown {})\n",
+                scan.total_stocks, scan.eligible_count, scan.ineligible_count, scan.unknown_count
+            ));
+            out.push_str(&format!("- Candidates: **{}**\n", scan.candidate_count));
+            if let Some(regime) = &scan.market_regime.regime {
+                out.push_str(&format!(
+                    "- Regime: `{regime}` (uptrend {}, downtrend {})\n",
+                    scan.market_regime.uptrend_percent.as_deref().unwrap_or("—"),
+                    scan.market_regime
+                        .downtrend_percent
+                        .as_deref()
+                        .unwrap_or("—")
+                ));
+            }
+            if let Some(benchmark) = &scan.benchmark_median_return_20d {
+                out.push_str(&format!(
+                    "- Benchmark median return: {benchmark} (scanned-member median)\n"
+                ));
+            }
+        }
+        None => {
+            out.push_str("- Scan unavailable: ");
+            out.push_str(&availability_text(&session.scan));
+            out.push('\n');
+        }
+    }
+    out.push('\n');
+
+    out.push_str("## Candidates\n\n");
+    let candidates = session
+        .scan
+        .available()
+        .map(|scan| scan.candidates.as_slice())
+        .unwrap_or(&[]);
+    if candidates.is_empty() {
+        out.push_str("No candidates.\n\n");
+    } else {
+        out.push_str("| Symbol | Tier | Event | Age | Price | Stop | Risk/share | Outcome |\n");
+        out.push_str("|---|---|---|---:|---:|---:|---:|---|\n");
+        for candidate in candidates {
+            out.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                md_cell(&candidate.symbol),
+                md_cell(candidate.universe_tier.as_deref().unwrap_or("—")),
+                md_cell(candidate.summary.setup_event.as_deref().unwrap_or("—")),
+                candidate
+                    .summary
+                    .age_completed_sessions
+                    .map(|value| value.to_string())
+                    .unwrap_or_else(|| "—".to_string()),
+                md_cell(
+                    candidate
+                        .summary
+                        .current_price_inr
+                        .as_deref()
+                        .unwrap_or("—")
+                ),
+                md_cell(
+                    candidate
+                        .summary
+                        .supporting_stop_inr
+                        .as_deref()
+                        .unwrap_or("—")
+                ),
+                md_cell(
+                    candidate
+                        .summary
+                        .risk_per_share_inr
+                        .as_deref()
+                        .unwrap_or("—")
+                ),
+                md_cell(candidate_outcome(candidate))
+            ));
+        }
+        out.push('\n');
+
+        for candidate in candidates {
+            let failed: Vec<&str> = candidate
+                .gates
+                .iter()
+                .filter(|gate| gate.status == crate::view::GateStatus::Fail)
+                .map(|gate| gate.id.as_str())
+                .collect();
+            let pending: Vec<&str> = candidate
+                .gates
+                .iter()
+                .filter(|gate| gate.status == crate::view::GateStatus::Pending)
+                .map(|gate| gate.id.as_str())
+                .collect();
+            if !failed.is_empty() || !pending.is_empty() {
+                out.push_str(&format!(
+                    "- `{}`: FAIL {}; PENDING {}.\n",
+                    candidate.symbol,
+                    if failed.is_empty() {
+                        "—".to_string()
+                    } else {
+                        failed.join(", ")
+                    },
+                    if pending.is_empty() {
+                        "—".to_string()
+                    } else {
+                        pending.join(", ")
+                    }
+                ));
+            }
+        }
+        out.push('\n');
+    }
+
+    out.push_str("### Strict policy gates\n\n");
+    out.push_str("Displayed from `swing-analysis-policy@v1`; no gate is re-evaluated here.\n\n");
+    out.push_str(
+        "| Symbol | Outcome | ATR | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |\n",
+    );
+    out.push_str("|---|---|---|---|---|---|---|---|---|---|\n");
+    let mut wrote_gate_row = false;
+    for candidate in candidates {
+        let cells: Vec<&str> = candidate
+            .gates
+            .iter()
+            .take(8)
+            .map(|gate| gate.status.short_label())
+            .collect();
+        if cells.len() == 8 {
+            out.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                md_cell(&candidate.symbol),
+                md_cell(candidate_outcome(candidate)),
+                cells[0],
+                cells[1],
+                cells[2],
+                cells[3],
+                cells[4],
+                cells[5],
+                cells[6],
+                cells[7]
+            ));
+            wrote_gate_row = true;
+        }
+    }
+    if !wrote_gate_row {
+        out.push_str("| — | — | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV | UNAV |\n");
+    }
+    out.push('\n');
+
+    out.push_str("## Research watchlist and artifact-observed progress\n\n");
+    out.push_str("Provisional watch tier only; not a strict finalist or a recommendation.\n\n");
+    let watch_rows = session
+        .analysis
+        .available()
+        .map(|analysis| {
+            analysis
+                .members
+                .iter()
+                .filter(|member| {
+                    member.tier.as_ref().is_some_and(|tier| {
+                        tier.tier == "RESEARCH_QUALIFIED" || tier.tier == "RESEARCH_WATCH"
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if watch_rows.is_empty() {
+        out.push_str("No research-watch members.\n\n");
+    } else {
+        out.push_str("| Symbol | Tier | Volume | Weekly | Candle | Risk ATR | Flags |\n");
+        out.push_str("|---|---|---|---|---|---:|---|\n");
+        for member in &watch_rows {
+            let tier = member.tier.as_ref().expect("filtered");
+            out.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} |\n",
+                md_cell(&member.symbol),
+                md_cell(&tier.tier),
+                md_cell(&soft_strength(tier, "VOLUME_EXPANSION")),
+                md_cell(&soft_strength(tier, "WEEKLY_TREND_UP")),
+                md_cell(&soft_strength(tier, "CANDLE_BODY_QUALITY")),
+                md_cell(
+                    tier.hard_gates
+                        .iter()
+                        .find(|gate| gate.id == "RISK_WITHIN_3_5_ATR")
+                        .map(|gate| gate.observed_display.as_str())
+                        .unwrap_or("—")
+                ),
+                md_cell(&tier.flags.join(", "))
+            ));
+        }
+        out.push('\n');
+    }
+
+    let progress = session.progress_rows();
+    out.push_str("### Artifact-observed progress\n\n");
+    out.push_str(
+        "Progress is copied from retained analysis; it is not P&L or a performance claim.\n\n",
+    );
+    if progress.is_empty() {
+        out.push_str("No progress rows.\n\n");
+    } else {
+        out.push_str("| Symbol | Last | Vs level | Stop | Stop ATR | Retest | Age | Res ATR |\n");
+        out.push_str("|---|---:|---:|---:|---:|---|---:|---:|\n");
+        for row in &progress {
+            out.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                md_cell(&row.symbol),
+                md_cell(row.latest_close.as_deref().unwrap_or("—")),
+                md_cell(row.vs_level_percent.as_deref().unwrap_or("—")),
+                md_cell(row.display_stop.as_deref().unwrap_or("—")),
+                md_cell(row.stop_atr.as_deref().unwrap_or("—")),
+                md_cell(row.retest_state.as_deref().unwrap_or("—")),
+                row.age_sessions
+                    .map(|value| value.to_string())
+                    .unwrap_or_else(|| "—".to_string()),
+                md_cell(row.resistance_atr.as_deref().unwrap_or("—")),
+            ));
+        }
+        out.push('\n');
+    }
+
+    out.push_str("## Market breadth\n\n");
+    match session.breadth.available() {
+        Some(breadth) => {
+            out.push_str(&format!(
+                "- Trend: `{}`; confluence: `{}`\n",
+                breadth.trend.as_deref().unwrap_or("—"),
+                breadth.confluence.as_deref().unwrap_or("—")
+            ));
+            out.push_str(&format!(
+                "- Sessions observed: {}; unavailable records: {}\n",
+                breadth
+                    .sessions_observed
+                    .map(|value| value.to_string())
+                    .unwrap_or_else(|| "—".to_string()),
+                breadth
+                    .unavailable_evidence_records
+                    .map(|value| value.to_string())
+                    .unwrap_or_else(|| "—".to_string())
+            ));
+            if let Some(caveat) = &breadth.caveat {
+                out.push_str(&format!("- Caveat: {caveat}\n"));
+            }
+        }
+        None => {
+            out.push_str("- Breadth unavailable: ");
+            out.push_str(&availability_text(&session.breadth));
+            out.push('\n');
+        }
+    }
+    if let Some(benchmark) = session.benchmark.available() {
+        out.push_str(&format!(
+            "- Benchmark freshness: `{}`; expected session {}; store session {}\n",
+            benchmark.state.as_deref().unwrap_or("—"),
+            benchmark.expected_session.as_deref().unwrap_or("—"),
+            benchmark.store_last_session.as_deref().unwrap_or("—")
+        ));
+    }
+    out.push('\n');
+
+    out.push_str("## Data quality and warnings\n\n");
+    out.push_str(&format!(
+        "- Artifacts loaded: {} of 7\n",
+        session.artifacts.len()
+    ));
+    for artifact in &session.artifacts {
+        out.push_str(&format!(
+            "- `{}`: `{}` ({} bytes)\n",
+            artifact.kind, artifact.file, artifact.bytes
+        ));
+    }
+    for (kind, available) in [
+        ("scan", session.scan.is_available()),
+        ("analysis", session.analysis.is_available()),
+        ("research", session.research.is_available()),
+        ("breadth", session.breadth.is_available()),
+        ("lifecycle", session.lifecycle.is_available()),
+        ("benchmark", session.benchmark.is_available()),
+        ("report", session.report.is_available()),
+    ] {
+        if !available {
+            out.push_str(&format!("- `{kind}` is not available for this session.\n"));
+        }
+    }
+    for warning in &session.warnings {
+        out.push_str(&format!("- WARNING: {warning}\n"));
+    }
+    out.push('\n');
+
+    out.push_str("## Evidence\n\n");
+    let evidence = session.evidence();
+    for (label, value) in [
+        ("Evidence handle", evidence.evidence_handle.as_deref()),
+        (
+            "Scan result identity",
+            evidence.scan_result_identity.as_deref(),
+        ),
+        (
+            "Scan runtime identity",
+            evidence.scan_runtime_identity.as_deref(),
+        ),
+        (
+            "Analysis report identity",
+            evidence.analysis_report_identity.as_deref(),
+        ),
+        (
+            "Analysis scan binding",
+            evidence.analysis_scan_binding.as_deref(),
+        ),
+        (
+            "Lifecycle report identity",
+            evidence.lifecycle_report_identity.as_deref(),
+        ),
+        ("Research contract", evidence.research_contract.as_deref()),
+    ] {
+        if let Some(value) = value {
+            out.push_str(&format!("- {label}: `{value}`\n"));
+        }
+    }
+    out.push('\n');
+    out.push_str("| Kind | File | Bytes | SHA-256 | Schema |\n");
+    out.push_str("|---|---|---:|---|---|\n");
+    for artifact in &session.artifacts {
+        out.push_str(&format!(
+            "| {} | {} | {} | `{}` | {} |\n",
+            md_cell(&artifact.kind),
+            md_cell(&artifact.file),
+            artifact.bytes,
+            artifact.sha256,
+            md_cell(artifact.schema.as_deref().unwrap_or("—"))
+        ));
+    }
+    out.push('\n');
+
+    out.push_str("## Unavailable capabilities\n\n");
+    for capability in session.unavailable_capabilities() {
+        out.push_str(&format!(
+            "- **{}** — `{}`. {} ({})\n",
+            capability.capability, capability.status, capability.reason, capability.governing
+        ));
+    }
+    for capability in session.deferred_capabilities() {
+        out.push_str(&format!(
+            "- **{}** — `{}`. {} ({})\n",
+            capability.capability, capability.status, capability.reason, capability.governing
+        ));
+    }
+    out.push('\n');
+
+    out.push_str("## Boundary\n\n");
+    for line in BOUNDARY {
+        out.push_str(&format!("- {line}\n"));
+    }
+    out
+}
+
+pub fn csv_export(session: &SessionView) -> CsvBundle {
+    CsvBundle {
+        candidates: candidates_csv(session),
+        gates: gates_csv(session),
+        progress: progress_csv(session),
+        evidence: evidence_csv(session),
+    }
+}
+
+fn candidates_csv(session: &SessionView) -> String {
+    let mut out = String::new();
+    out.push_str("symbol,isin,exchange,universe_tier,decision,setup_event,setup_direction,event_session,age_completed_sessions,current_price_inr,broken_high_inr,supporting_stop_inr,risk_per_share_inr,rvol,industry,sector_participation_rate,outcome\n");
+    let candidates = session
+        .scan
+        .available()
+        .map(|scan| scan.candidates.as_slice())
+        .unwrap_or(&[]);
+    for candidate in candidates {
+        let summary = &candidate.summary;
+        push_csv_row(
+            &mut out,
+            &[
+                candidate.symbol.clone(),
+                opt(&candidate.isin),
+                opt(&candidate.exchange),
+                opt(&candidate.universe_tier),
+                opt(&candidate.decision),
+                opt(&summary.setup_event),
+                opt(&summary.setup_direction),
+                opt(&summary.event_session),
+                opt_u64(summary.age_completed_sessions),
+                opt(&summary.current_price_inr),
+                opt(&summary.broken_high_inr),
+                opt(&summary.supporting_stop_inr),
+                opt(&summary.risk_per_share_inr),
+                opt(&summary.rvol),
+                opt(&summary.industry),
+                opt(&summary.sector_participation_rate),
+                candidate_outcome(candidate).to_string(),
+            ],
+        );
+    }
+    out
+}
+
+fn gates_csv(session: &SessionView) -> String {
+    let mut out = String::new();
+    out.push_str("symbol,gate_id,status,status_raw,observed,requirement,reason\n");
+    let candidates = session
+        .scan
+        .available()
+        .map(|scan| scan.candidates.as_slice())
+        .unwrap_or(&[]);
+    for candidate in candidates {
+        for gate in &candidate.gates {
+            push_csv_row(
+                &mut out,
+                &[
+                    candidate.symbol.clone(),
+                    gate.id.clone(),
+                    gate.status.short_label().to_string(),
+                    gate.status_raw.clone().unwrap_or_default(),
+                    gate.observed_display.clone(),
+                    gate.requirement.clone(),
+                    gate.reason.clone().unwrap_or_default(),
+                ],
+            );
+        }
+    }
+    out
+}
+
+fn progress_csv(session: &SessionView) -> String {
+    let mut out = String::new();
+    out.push_str("symbol,latest_close,broken_high,vs_level_percent,display_stop,stop_atr,retest_state,age_sessions,nearest_resistance,resistance_atr\n");
+    for row in session.progress_rows() {
+        push_csv_row(
+            &mut out,
+            &[
+                row.symbol,
+                opt(&row.latest_close),
+                opt(&row.broken_high),
+                opt(&row.vs_level_percent),
+                opt(&row.display_stop),
+                opt(&row.stop_atr),
+                opt(&row.retest_state),
+                opt_u64(row.age_sessions),
+                opt(&row.nearest_resistance),
+                opt(&row.resistance_atr),
+            ],
+        );
+    }
+    out
+}
+
+fn evidence_csv(session: &SessionView) -> String {
+    let mut out = String::new();
+    out.push_str("kind,file,bytes,sha256,schema\n");
+    for artifact in &session.artifacts {
+        push_csv_row(
+            &mut out,
+            &[
+                artifact.kind.clone(),
+                artifact.file.clone(),
+                artifact.bytes.to_string(),
+                artifact.sha256.clone(),
+                artifact.schema.clone().unwrap_or_default(),
+            ],
+        );
+    }
+    out
+}
+
+pub fn write_export(
+    session: &SessionView,
+    format: ExportFormat,
+    directory: &Path,
+    generated_at: &str,
+    options: &ExportOptions,
+) -> Result<Vec<PathBuf>, ExportError> {
+    let metadata = fs::metadata(directory)
+        .map_err(|_| ExportError::NotDirectory(directory.display().to_string()))?;
+    if !metadata.is_dir() {
+        return Err(ExportError::NotDirectory(directory.display().to_string()));
+    }
+
+    if !session.storage_root_permissions_ok {
+        let canonical_target = fs::canonicalize(directory).map_err(|source| ExportError::Io {
+            path: directory.display().to_string(),
+            source,
+        })?;
+        if canonical_target.starts_with(&session.storage_root) {
+            return Err(ExportError::InsecureStorageRoot);
+        }
+    }
+
+    match format {
+        ExportFormat::Json => {
+            let path = directory.join(format!("swing-research-{}.json", session.session));
+            let text = json_export(session, generated_at)?;
+            write_file(&path, text.as_bytes(), options.overwrite)?;
+            Ok(vec![path])
+        }
+        ExportFormat::Markdown => {
+            let path = directory.join(format!("swing-research-{}.md", session.session));
+            let text = markdown_export(session);
+            write_file(&path, text.as_bytes(), options.overwrite)?;
+            Ok(vec![path])
+        }
+        ExportFormat::Csv => {
+            let bundle = csv_export(session);
+            let path = directory.join(format!("swing-research-{}-csv", session.session));
+            if path.exists() && !options.overwrite {
+                return Err(ExportError::Exists(path.display().to_string()));
+            }
+            fs::create_dir_all(&path).map_err(|source| ExportError::Io {
+                path: path.display().to_string(),
+                source,
+            })?;
+            let mut paths = Vec::new();
+            for (name, text) in [
+                ("candidates.csv", bundle.candidates),
+                ("gates.csv", bundle.gates),
+                ("progress.csv", bundle.progress),
+                ("evidence.csv", bundle.evidence),
+            ] {
+                let file = path.join(name);
+                write_file(&file, text.as_bytes(), options.overwrite)?;
+                paths.push(file);
+            }
+            Ok(paths)
+        }
+    }
+}
+
+fn write_file(path: &Path, bytes: &[u8], overwrite: bool) -> Result<(), ExportError> {
+    if path.exists() && !overwrite {
+        return Err(ExportError::Exists(path.display().to_string()));
+    }
+    let mut options = fs::OpenOptions::new();
+    options.write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    if overwrite {
+        options.create(true).truncate(true);
+    } else {
+        options.create_new(true);
+    }
+    let mut file = options.open(path).map_err(|source| ExportError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    file.write_all(bytes).map_err(|source| ExportError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+fn candidate_outcome(candidate: &CandidateView) -> &str {
+    candidate
+        .analysis_member
+        .as_ref()
+        .and_then(|member| member.policy_outcome.as_deref())
+        .or_else(|| {
+            candidate
+                .analysis_member
+                .as_ref()
+                .and_then(|member| member.tier.as_ref())
+                .map(|tier| tier.tier.as_str())
+        })
+        .or(candidate.decision.as_deref())
+        .unwrap_or("UNKNOWN")
+}
+
+fn soft_strength(tier: &crate::view::ResearchTierView, id: &str) -> String {
+    tier.soft_gates
+        .iter()
+        .find(|gate| gate.id == id)
+        .and_then(|gate| gate.strength.clone())
+        .unwrap_or_else(|| "UNAVAILABLE".to_string())
+}
+
+fn availability_text<T>(availability: &Availability<T>) -> String {
+    match availability {
+        Availability::Available(_) => "available".to_string(),
+        Availability::Missing {} => "missing".to_string(),
+        Availability::MissingDependency { detail } => detail.clone(),
+        Availability::UnsupportedSchema { observed, expected } => format!(
+            "unsupported schema {:?}; expected {}",
+            observed,
+            expected.join(", ")
+        ),
+        Availability::Corrupt { detail } => detail.clone(),
+        Availability::IdentityMismatch {
+            field,
+            expected,
+            observed,
+        } => format!("identity mismatch on {field}: {observed} != {expected}"),
+        Availability::Oversized { bytes, limit } => {
+            format!("{bytes} bytes exceeds the {limit} byte limit")
+        }
+        Availability::InsecurePath { detail } => detail.clone(),
+        Availability::NotImplemented {
+            capability,
+            governing,
+        } => format!("{capability} is not implemented ({governing})"),
+        Availability::Deferred { capability, reason } => {
+            format!("{capability} is deferred ({reason})")
+        }
+    }
+}
+
+fn opt(value: &Option<String>) -> String {
+    value.clone().unwrap_or_default()
+}
+
+fn opt_u64(value: Option<u64>) -> String {
+    value.map(|value| value.to_string()).unwrap_or_default()
+}
+
+fn push_csv_row(out: &mut String, cells: &[String]) {
+    for (index, cell) in cells.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        out.push_str(&csv_cell(cell));
+    }
+    out.push('\n');
+}
+
+fn csv_cell(value: &str) -> String {
+    if value.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_string()
+    }
+}
+
+fn md_cell(value: &str) -> String {
+    value.replace('|', "\\|").replace(['\n', '\r'], " ")
+}
