@@ -617,3 +617,88 @@ fn symlinked_daily_scan_fails_closed(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+#[gpui_kit::test]
+fn failed_custom_result_stays_failed_even_with_a_prior_source(cx: &mut TestAppContext) {
+    use crate::runner::RunnerConfig;
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = Fixture::new();
+    let script = fixture._dir.path().join("market-data");
+    fs::write(
+        &script,
+        r#"#!/bin/sh
+cat <<'JSON'
+{"contract_version":"agent-current-research-run@v2","members":[{"latest_official_completed_session":"2026-11-27","selected_evidence_end_session":"2026-11-27","research_status":"NOT_READY","research_code":"QUESTION_NOT_READY","research_result_identity_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+JSON
+exit 1
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        content.update(cx, |state, cx| {
+            state.screen = Screen::Daily;
+            state.daily.view = crate::screens::daily::DailyView::Custom;
+            state.daily.day = "2026-11-30".to_string();
+            state.daily.custom_symbol = "TCS".to_string();
+            state.custom_input = None;
+            state.runner = RunnerConfig {
+                repo_root: fixture._dir.path().to_path_buf(),
+                market_data_bin: script.clone(),
+                storage_root: fixture.root.clone(),
+                watchlist_file: None,
+            };
+            state.daily_generate(crate::screens::daily::DailyView::Custom, cx);
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(
+            content
+                .read(cx)
+                .daily
+                .status(crate::screens::daily::DailyView::Custom)
+                .state,
+            crate::screens::daily::RunState::Failed
+        );
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn symlinked_desktop_directory_is_not_read(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let outside = fixture._dir.path().join("outside-desktop");
+    fs::create_dir(&outside).unwrap();
+    fs::write(
+        outside.join("premarket-2026-11-30.json"),
+        br#"{"schema":"premarket-brief@v1","status":"GENERATED","for_session":"2026-11-30","as_of_session":"2026-11-27","generated_at":"2026-12-01T03:00:00Z"}"#,
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(&outside, fixture.root.join("daily-scan/desktop")).unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        content.update(cx, |state, cx| {
+            state.daily.day = "2026-11-30".to_string();
+            state.daily.refresh(&fixture.root);
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+        assert_eq!(
+            content
+                .read(cx)
+                .daily
+                .status(crate::screens::daily::DailyView::Premarket)
+                .state,
+            crate::screens::daily::RunState::Failed
+        );
+        assert!(content.read(cx).daily.premarket.is_none());
+    })
+    .unwrap();
+}

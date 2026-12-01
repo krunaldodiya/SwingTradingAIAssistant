@@ -194,6 +194,9 @@ impl DailyWorkspace {
 
     pub fn refresh(&mut self, storage_root: &Path) {
         let daily = storage_root.join("daily-scan");
+        let desktop = daily.join("desktop");
+        let desktop_unsafe = std::fs::symlink_metadata(&desktop)
+            .is_ok_and(|metadata| metadata.file_type().is_symlink());
         if std::fs::symlink_metadata(&daily).is_ok_and(|metadata| metadata.file_type().is_symlink())
         {
             self.premarket = None;
@@ -214,15 +217,28 @@ impl DailyWorkspace {
                 .collect();
             return;
         }
-        self.premarket = read_json_limited(
-            &storage_root
-                .join("daily-scan")
-                .join("desktop")
-                .join(format!("premarket-{}.json", self.day)),
-            4 * 1024 * 1024,
-        );
+        self.premarket = if desktop_unsafe {
+            None
+        } else {
+            read_json_limited(
+                &desktop.join(format!("premarket-{}.json", self.day)),
+                4 * 1024 * 1024,
+            )
+        };
         let mut statuses = BTreeMap::new();
-        statuses.insert(DailyView::Premarket, self.premarket_status(storage_root));
+        statuses.insert(
+            DailyView::Premarket,
+            if desktop_unsafe {
+                ViewStatus {
+                    state: RunState::Failed,
+                    reason: Some("desktop directory is a symbolic link".to_string()),
+                    artifact: Some(desktop.join(format!("premarket-{}.json", self.day))),
+                    ..ViewStatus::default()
+                }
+            } else {
+                self.premarket_status(storage_root)
+            },
+        );
         statuses.insert(DailyView::MainScan, self.scan_status(storage_root));
         statuses.insert(DailyView::PostMarket, self.analysis_status(storage_root));
         let previous_custom = self
@@ -261,6 +277,7 @@ impl DailyWorkspace {
         };
         let schema = value.get("schema").and_then(Value::as_str);
         let for_session = value.get("for_session").and_then(Value::as_str);
+        let as_of_session = value.get("as_of_session").and_then(Value::as_str);
         if schema != Some("premarket-brief@v1") || for_session != Some(self.day.as_str()) {
             return ViewStatus {
                 state: RunState::Failed,
@@ -273,6 +290,16 @@ impl DailyWorkspace {
             .get("status")
             .and_then(Value::as_str)
             .unwrap_or("FAILED");
+        if status == "GENERATED"
+            && !as_of_session.is_some_and(|session| session < self.day.as_str())
+        {
+            return ViewStatus {
+                state: RunState::Failed,
+                reason: Some("premarket source session is not before the selected day".to_string()),
+                artifact: Some(artifact),
+                ..ViewStatus::default()
+            };
+        }
         let state = match status {
             "GENERATED" => RunState::Generated,
             "BLOCKED" => RunState::Blocked,
@@ -529,7 +556,7 @@ impl DailyWorkspace {
         }
         if let Some(session) = custom_source {
             status.source_session = Some(session.clone());
-            if session != self.day {
+            if outcome.success && session != self.day {
                 status.state = RunState::GeneratedStale;
                 status.reason = Some(format!(
                     "current research source session {session} differs from selected day {}",
@@ -547,6 +574,8 @@ impl DailyWorkspace {
             status.reason = Some("command exited 0 but no artifact was written".to_string());
         }
         let artifact = status.artifact.clone();
+        let final_state = status.state;
+        let final_reason = status.reason.clone();
         let source_identity = match view {
             DailyView::Premarket => self
                 .premarket
@@ -572,7 +601,7 @@ impl DailyWorkspace {
                 .as_ref()
                 .and_then(custom_result_identity),
         };
-        (state, reason, artifact, source_identity)
+        (final_state, final_reason, artifact, source_identity)
     }
 
     pub fn push_history(
