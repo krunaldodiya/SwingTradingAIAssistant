@@ -15,6 +15,14 @@ const RUNTIME_ID: &str = "222222222222222222222222222222222222222222222222222222
 const ANALYSIS_ID: &str = "3333333333333333333333333333333333333333333333333333333333333333";
 const MEMBER_ID: &str = "4444444444444444444444444444444444444444444444444444444444444444";
 
+fn rendered_text(window: &gpui_kit::Window) -> String {
+    gpui_kit::base::test_support::texts(window)
+        .into_iter()
+        .map(|text| text.text().to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 struct Fixture {
     _dir: TempDir,
     root: PathBuf,
@@ -45,7 +53,7 @@ impl Fixture {
         .expect("analysis");
         fs::write(
             daily.join("report-2026-11-30.md"),
-            "# Research pass\n\nBoundary: not a recommendation.\n",
+            "# Research pass\n\n**Boundary:** not a recommendation.\n\n| Metric | Value |\n|---|---|\n| Candidates | 1 |\n\n- first item\n- second item\n",
         )
         .expect("report");
         fs::write(
@@ -415,12 +423,62 @@ fn dashboard_opens_a_candidate_and_renders_the_dossier(cx: &mut TestAppContext) 
 #[gpui_kit::test]
 fn report_button_opens_the_published_report(cx: &mut TestAppContext) {
     let fixture = Fixture::new();
+    let daily = fixture.root.join("daily-scan");
+    for name in ["scan", "analysis", "research"] {
+        fs::copy(
+            daily.join(format!("{name}-2026-11-30.json")),
+            daily.join(format!("{name}-2026-12-01.json")),
+        )
+        .unwrap();
+    }
+    fs::write(
+        daily.join("report-2026-12-01.md"),
+        "# Second report\n\nSecond boundary.\n",
+    )
+    .unwrap();
     let (handle, content) = open_app(cx, &fixture);
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
         window.click("open-report", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Report);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert!(window.try_find("published-report-screen").is_some());
+        let second = rendered_text(window);
+        assert!(second.contains("Second report"), "{second}");
+        window.click("session-2026-11-30", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Report);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        let text = rendered_text(window);
+        assert!(text.contains("Research pass"), "{text}");
+        assert!(text.contains("Candidates"), "{text}");
+        assert!(text.contains("first item"), "{text}");
+        assert!(!text.contains("**Boundary"), "raw bold remained: {text}");
+        assert!(!text.contains("| Metric"), "raw table remained: {text}");
+        assert_eq!(
+            content
+                .read(cx)
+                .session
+                .as_ref()
+                .map(|session| session.session.as_str()),
+            Some("2026-11-30")
+        );
+        let today = content.read(cx).daily.today_for_ui();
+        let today_id = format!("session-{today}");
+        window.click(today_id, cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Report);
+        assert!(content.read(cx).session.is_none());
+        assert!(content.read(cx).notice.is_some());
     })
     .unwrap();
 }
