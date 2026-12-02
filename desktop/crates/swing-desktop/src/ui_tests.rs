@@ -259,10 +259,119 @@ fn open_app(cx: &mut TestAppContext, fixture: &Fixture) -> (WindowHandle<Root>, 
 }
 
 #[gpui_kit::test]
+fn home_is_default_and_links_to_daily_and_reports(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
+        assert!(window.try_find("home-open-daily").is_some());
+        assert!(window.try_find("home-open-report").is_some());
+        assert!(window.try_find("candidate-AAA").is_some());
+        assert!(window.try_find("home-watchlist").is_some());
+        assert!(window.try_find("home-data-health").is_some());
+        assert!(window.try_find("home-timers").is_some());
+        let session_label = window
+            .find("home-session-subtitle")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(session_label.contains("2026-11-30"));
+        for id in [
+            "home-context-global_macro",
+            "home-context-news_sentiment",
+            "home-context-fii_dii",
+            "home-context-fundamentals",
+        ] {
+            let label = window.find(id).label().unwrap_or_default().to_string();
+            assert!(label.contains("NOT_IMPLEMENTED"), "{id}: {label}");
+        }
+        content.update(cx, |state, cx| {
+            state.session = None;
+            state.show_home(cx);
+        });
+        window.draw(cx).clear(cx);
+        assert!(content.read(cx).session.is_some());
+        window.click("home-open-daily", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Daily);
+        window.click("open-home", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
+        window.click("home-open-report", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Report);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn home_rediscovers_a_newer_session_on_entry(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(
+            content
+                .read(cx)
+                .session
+                .as_ref()
+                .map(|session| session.session.clone()),
+            Some("2026-11-30".to_string())
+        );
+        let source = fixture.root.join("daily-scan/scan-2026-11-30.json");
+        let mut value: Value = serde_json::from_slice(&fs::read(&source).unwrap()).unwrap();
+        value["scan"]["scan_timestamp"] = json!("2026-12-01T15:00:00Z");
+        fs::write(
+            fixture.root.join("daily-scan/scan-2026-12-01.json"),
+            serde_json::to_vec_pretty(&value).unwrap(),
+        )
+        .unwrap();
+        window.click("open-home", cx);
+    })
+    .unwrap();
+
+    cx.update_window(handle.into(), |_, _, cx| {
+        let state = content.read(cx);
+        assert_eq!(
+            state
+                .session
+                .as_ref()
+                .map(|session| session.session.clone()),
+            Some("2026-12-01".to_string())
+        );
+        assert!(state.sessions.iter().any(|session| session == "2026-12-01"));
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn home_handles_invalid_scan(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    fs::write(fixture.root.join("daily-scan/scan-2026-11-30.json"), b"{}").unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
+        assert!(window.try_find("home-scan-unavailable").is_some());
+        let label = window
+            .find("home-context-global_macro")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(label.contains("NOT_IMPLEMENTED"));
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
 fn dashboard_opens_a_candidate_and_renders_the_dossier(cx: &mut TestAppContext) {
     let fixture = Fixture::new();
     let (handle, content) = open_app(cx, &fixture);
     cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
+        window.click("open-daily", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Daily);
         window.click("back-dashboard", cx);
@@ -541,6 +650,7 @@ fn today_sidebar_entry_opens_the_daily_view(cx: &mut TestAppContext) {
     let (handle, content) = open_app(cx, &fixture);
     cx.update_window(handle.into(), |_, window, cx| {
         content.update(cx, |state, cx| {
+            state.screen = Screen::Daily;
             state.daily.day = "2026-12-02".to_string();
             state.daily.test_clock = Some(("2026-12-02".to_string(), 9 * 60));
             cx.notify();
@@ -812,7 +922,16 @@ fn selecting_today_keeps_a_storage_root_error(cx: &mut TestAppContext) {
     let (handle, content) = open_app(cx, &fixture);
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
         assert!(content.read(cx).error.is_some());
+        assert!(window.try_find("home-empty-open-daily").is_some());
+        assert!(window.try_find("home-watchlist").is_some());
+        let label = window
+            .find("home-context-global_macro")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(label.contains("NOT_IMPLEMENTED"));
         let today = content.read(cx).daily.today_for_ui();
         let today_id = format!("session-{today}");
         window.click(today_id, cx);

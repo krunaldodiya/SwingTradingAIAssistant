@@ -1,5 +1,6 @@
 pub mod daily;
 pub mod dashboard;
+pub mod home;
 pub mod report;
 pub mod stock;
 

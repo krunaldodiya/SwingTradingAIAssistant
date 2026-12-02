@@ -28,6 +28,17 @@ Phase 2 adds:
 The app still makes no target, ranking, advice, position-size, order or GTT
 claim.
 
+## Home
+
+The app opens on a presentation-only **Home** overview. It shows the latest
+completed-session stats, candidates and the app watchlist, data health, a
+**Reports** section, Daily research/timer links, and explicit
+`NOT_IMPLEMENTED`/`UNAVAILABLE` panels for global macro, news/events, FII/DII
+and fundamentals. Every market fact is copied from a retained CLI artifact;
+Home does not calculate, infer or invent a value. Reports is a section and
+navigation target, not the default surface. The session dashboard, Daily
+research, dossier and report views remain available.
+
 It reads:
 
 - `scan-<date>.json`

@@ -94,7 +94,7 @@ fn header(
         )
 }
 
-fn summary(session: &SessionView, scan: &swing_core::ScanView) -> impl IntoElement {
+pub(crate) fn summary(session: &SessionView, scan: &swing_core::ScanView) -> impl IntoElement {
     let benchmark = session
         .benchmark
         .available()
@@ -170,7 +170,7 @@ fn summary(session: &SessionView, scan: &swing_core::ScanView) -> impl IntoEleme
     column
 }
 
-fn candidates(session: &SessionView, cx: &mut Context<AppState>) -> AnyElement {
+pub(crate) fn candidates(session: &SessionView, cx: &mut Context<AppState>) -> AnyElement {
     let Some(scan) = session.scan.available() else {
         return components::availability_notice("Candidates", &session.scan).into_any_element();
     };
