@@ -178,7 +178,9 @@ impl AppState {
         self.daily.refresh(&path);
         if has_scan {
             self.load_session_inner(&session);
-            self.screen = Screen::Dashboard;
+            if self.screen != Screen::Report {
+                self.screen = Screen::Dashboard;
+            }
         } else {
             // Today can be selected before its regular scan exists. Keep the
             // owner on the Daily workspace so the available pre-market and

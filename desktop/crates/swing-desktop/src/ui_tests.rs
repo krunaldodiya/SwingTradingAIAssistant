@@ -423,6 +423,15 @@ fn report_button_opens_the_published_report(cx: &mut TestAppContext) {
         assert_eq!(content.read(cx).screen, Screen::Report);
     })
     .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert!(window.try_find("published-report-screen").is_some());
+        window.click("session-2026-11-30", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Report);
+    })
+    .unwrap();
 }
 
 #[gpui_kit::test]

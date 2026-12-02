@@ -159,6 +159,15 @@ adjusted-daily bars. It never reads a live or pre-open price. Global markets,
 FII/DII, news sentiment and fundamentals remain explicit `NOT_IMPLEMENTED`
 families.
 
+## Reports
+
+Published reports are rendered with the UI kit Markdown view (headings,
+paragraphs, lists, emphasis and tables). Rendering is display-only; no research
+fact is recomputed. The left session list selects the report date: while the
+Reports screen is open, selecting a date updates the report and stays on
+Reports. A missing report for the selected date remains an explicit
+availability notice.
+
 ## Timers
 
 The repository installer owns the units; the app only shows status and runs the
