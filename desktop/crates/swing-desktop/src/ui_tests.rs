@@ -259,10 +259,36 @@ fn open_app(cx: &mut TestAppContext, fixture: &Fixture) -> (WindowHandle<Root>, 
 }
 
 #[gpui_kit::test]
+fn home_is_default_and_links_to_daily_and_reports(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
+        assert!(window.try_find("home-open-daily").is_some());
+        assert!(window.try_find("home-open-report").is_some());
+        assert!(window.try_find("home-context-global_macro").is_some());
+        window.click("home-open-daily", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Daily);
+        window.click("open-home", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
+        window.click("home-open-report", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Report);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
 fn dashboard_opens_a_candidate_and_renders_the_dossier(cx: &mut TestAppContext) {
     let fixture = Fixture::new();
     let (handle, content) = open_app(cx, &fixture);
     cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
+        window.click("open-daily", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Daily);
         window.click("back-dashboard", cx);
@@ -541,6 +567,7 @@ fn today_sidebar_entry_opens_the_daily_view(cx: &mut TestAppContext) {
     let (handle, content) = open_app(cx, &fixture);
     cx.update_window(handle.into(), |_, window, cx| {
         content.update(cx, |state, cx| {
+            state.screen = Screen::Daily;
             state.daily.day = "2026-12-02".to_string();
             state.daily.test_clock = Some(("2026-12-02".to_string(), 9 * 60));
             cx.notify();

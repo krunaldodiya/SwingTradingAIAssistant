@@ -19,6 +19,7 @@ use swing_core::{ReaderOptions, SessionView, StorageRoot};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Screen {
+    Home,
     Daily,
     Dashboard,
     Stock(String),
@@ -67,7 +68,7 @@ impl AppState {
             root: None,
             sessions: Vec::new(),
             session: None,
-            screen: Screen::Daily,
+            screen: Screen::Home,
             error: None,
             notice: None,
             export_dir,
@@ -159,7 +160,9 @@ impl AppState {
     }
 
     pub fn sidebar_selected(&self, session: &str) -> bool {
-        if self.screen == Screen::Daily {
+        if self.screen == Screen::Home {
+            false
+        } else if self.screen == Screen::Daily {
             self.daily.day == session
         } else {
             self.session
@@ -200,6 +203,19 @@ impl AppState {
     pub fn select_stock(&mut self, symbol: String, cx: &mut Context<Self>) {
         self.screen = Screen::Stock(symbol);
         self.export_message = None;
+        self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    pub fn show_home(&mut self, cx: &mut Context<Self>) {
+        self.screen = Screen::Home;
+        self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    pub fn show_daily(&mut self, cx: &mut Context<Self>) {
+        self.screen = Screen::Daily;
+        self.daily.refresh(&self.storage_path());
         self.pending_overwrite = None;
         cx.notify();
     }
@@ -569,22 +585,67 @@ impl AppState {
             )
             .child(
                 div()
-                    .id("open-daily")
-                    .test_support()
-                    .px_3()
-                    .py_2()
-                    .rounded_md()
-                    .bg(surface_alt())
-                    .border_1()
-                    .border_color(border())
-                    .cursor_pointer()
-                    .hover(|style| style.bg(hover()))
-                    .child(div().text_xs().text_color(text()).child("Daily research"))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.screen = Screen::Daily;
-                        this.daily.refresh(&this.storage_path());
-                        cx.notify();
-                    })),
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .w_full()
+                    .child(
+                        div()
+                            .id("open-home")
+                            .test_support()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .border_1()
+                            .border_color(if self.screen == Screen::Home {
+                                accent()
+                            } else {
+                                border()
+                            })
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_xs().text_color(text()).child("Home"))
+                            .on_click(cx.listener(|this, _, _, cx| this.show_home(cx))),
+                    )
+                    .child(
+                        div()
+                            .id("open-daily")
+                            .test_support()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .border_1()
+                            .border_color(if self.screen == Screen::Daily {
+                                accent()
+                            } else {
+                                border()
+                            })
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_xs().text_color(text()).child("Daily research"))
+                            .on_click(cx.listener(|this, _, _, cx| this.show_daily(cx))),
+                    )
+                    .child(
+                        div()
+                            .id("open-reports")
+                            .test_support()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .border_1()
+                            .border_color(if self.screen == Screen::Report {
+                                accent()
+                            } else {
+                                border()
+                            })
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_xs().text_color(text()).child("Reports"))
+                            .on_click(cx.listener(|this, _, _, cx| this.show_report(cx))),
+                    ),
             )
             .child(
                 div()
@@ -640,7 +701,9 @@ impl AppState {
     }
 
     fn topbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let title = if self.screen == Screen::Daily {
+        let title = if self.screen == Screen::Home {
+            "Research overview".to_string()
+        } else if self.screen == Screen::Daily {
             format!("Daily research · {}", self.daily.day)
         } else {
             match &self.session {
@@ -721,6 +784,7 @@ impl AppState {
 
     fn main(&self, cx: &mut Context<Self>, width: f32, height: f32) -> impl IntoElement + use<> {
         let content: gpui_kit::AnyElement = match &self.screen {
+            Screen::Home => screens::home::render(self, cx).into_any_element(),
             Screen::Daily => screens::daily::render(self, cx).into_any_element(),
             Screen::Dashboard => screens::dashboard::render(self, cx).into_any_element(),
             Screen::Stock(symbol) => screens::stock::render(self, symbol, cx).into_any_element(),

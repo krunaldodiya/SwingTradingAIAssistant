@@ -323,6 +323,16 @@ Layered view matching the dossier contract:
 
 ### 6.6 Daily Research Sessions
 
+**Home overview (owner direction 2026-12-02).** The app opens on a
+presentation-only **Home** overview, not directly on the Daily research or
+report surface. Home shows the latest completed-session stats, candidate and
+watchlist snapshot, data health, a **Reports** section, Daily research and timer
+links, and explicit `NOT_IMPLEMENTED` / `UNAVAILABLE` panels for global macro,
+news/events, FII/DII and fundamentals. Every market fact is copied from a
+retained CLI artifact; the desktop does not calculate or invent one. Reports is
+a section/navigation target, and the existing session dashboard, Daily research,
+dossier and report views remain available.
+
 A date-based workspace with four views of the same day. Each view has an
 explicit run state, the artifact timestamps, and a **Generate now** action.
 
