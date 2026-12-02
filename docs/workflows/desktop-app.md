@@ -159,6 +159,33 @@ adjusted-daily bars. It never reads a live or pre-open price. Global markets,
 FII/DII, news sentiment and fundamentals remain explicit `NOT_IMPLEMENTED`
 families.
 
+## Actions (Phase 3)
+
+The Actions screen has three read-only tabs. Each builds exactly one fixed
+argument vector and never uses a shell, a provider call or a desktop
+calculation:
+
+```text
+market-data watchlist-screen-current --symbol SYM [--symbol SYM ...] --storage-root ROOT --close-direction UP|DOWN|UNCHANGED --output json
+market-data coverage --segment NSE_EQ --from YYYY-MM-DD --to YYYY-MM-DD --storage-root ROOT --output json (--symbols LIST | --universe nifty50-current)
+market-data query --segment NSE_EQ --from YYYY-MM-DD --to YYYY-MM-DD --storage-root ROOT --output json (--symbols LIST | --universe nifty50-current) --timeframe TF --fields FIELDS --max-rows N
+```
+
+The watchlist screen accepts 2–10 comma- or space-separated symbols and an
+explicit `UP`/`DOWN`/`UNCHANGED` close direction. Coverage and query accept the
+public `NSE_EQ` segment, a date range and either 1–50 symbols or the retained
+`nifty50-current` universe. Query also accepts a documented timeframe (`1m`,
+`3m`, `5m`, `15m`, `30m`, `1h`, `1d`), a subset of `ts,open,high,low,close,volume`
+and a positive row bound. Inputs are uppercased and validated before spawn.
+
+Every command uses the same bounded runner as the Daily workspace: 65-minute
+timeout, 1 MiB stdout and 256 KiB stderr caps, and explicit cancellation. The
+screen shows the exit code, elapsed time and bounded stdout/stderr; it does not
+parse or recompute the CLI result, call a provider or change the scan/watchlist.
+`UNAVAILABLE`, `request_invalid` and other CLI outcomes are displayed as
+returned. Downloads, scan/research launchers and observation comparison remain
+later Phase 3 slices.
+
 ## Reports
 
 Published reports are rendered with the UI kit Markdown view (headings,

@@ -22,6 +22,22 @@ pub enum RunnerError {
     InvalidDay(String),
     #[error("invalid symbol: {0}")]
     InvalidSymbol(String),
+    #[error("invalid close direction: {0}")]
+    InvalidDirection(String),
+    #[error("invalid watchlist screen symbols: {0}")]
+    InvalidSymbolList(String),
+    #[error("invalid read selection: {0}")]
+    InvalidSelection(String),
+    #[error("invalid segment: {0}")]
+    InvalidSegment(String),
+    #[error("invalid date range: {0}..{1}")]
+    InvalidRange(String, String),
+    #[error("invalid query timeframe: {0}")]
+    InvalidTimeframe(String),
+    #[error("invalid query fields: {0}")]
+    InvalidFields(String),
+    #[error("invalid max rows: {0}")]
+    InvalidMaxRows(String),
     #[error("required executable is missing or not executable: {0}")]
     MissingExecutable(String),
     #[error("could not start the command: {0}")]
@@ -160,6 +176,194 @@ pub fn plan_custom(config: &RunnerConfig, symbol: &str) -> Result<CommandPlan, R
         ],
         cwd: config.repo_root.clone(),
         label: format!("Custom research {symbol}"),
+        environment: base_environment(config),
+    })
+}
+
+pub fn plan_watchlist_screen(
+    config: &RunnerConfig,
+    symbols: &[String],
+    direction: &str,
+) -> Result<CommandPlan, RunnerError> {
+    let unique: std::collections::BTreeSet<&str> = symbols.iter().map(String::as_str).collect();
+    if !(2..=10).contains(&symbols.len())
+        || unique.len() != symbols.len()
+        || symbols.iter().any(|symbol| !valid_symbol(symbol))
+    {
+        return Err(RunnerError::InvalidSymbolList(symbols.join(",")));
+    }
+    if !matches!(direction, "UP" | "DOWN" | "UNCHANGED") {
+        return Err(RunnerError::InvalidDirection(direction.to_string()));
+    }
+    require_executable(&config.market_data_bin)?;
+    let mut args = vec!["watchlist-screen-current".to_string()];
+    for symbol in symbols {
+        args.push("--symbol".to_string());
+        args.push(symbol.clone());
+    }
+    args.extend([
+        "--storage-root".to_string(),
+        config.storage_root.display().to_string(),
+        "--close-direction".to_string(),
+        direction.to_string(),
+        "--output".to_string(),
+        "json".to_string(),
+    ]);
+    Ok(CommandPlan {
+        program: config.market_data_bin.clone(),
+        args,
+        cwd: config.repo_root.clone(),
+        label: format!("Watchlist screen {} {}", symbols.join(", "), direction),
+        environment: base_environment(config),
+    })
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ReadSelection {
+    Symbols(Vec<String>),
+    UniverseNifty50Current,
+}
+
+fn validate_read_selection(selection: &ReadSelection) -> Result<(), RunnerError> {
+    match selection {
+        ReadSelection::Symbols(symbols) => {
+            let unique: std::collections::BTreeSet<&str> =
+                symbols.iter().map(String::as_str).collect();
+            if symbols.is_empty()
+                || symbols.len() > 50
+                || unique.len() != symbols.len()
+                || symbols.iter().any(|symbol| !valid_symbol(symbol))
+            {
+                return Err(RunnerError::InvalidSelection(symbols.join(",")));
+            }
+            Ok(())
+        }
+        ReadSelection::UniverseNifty50Current => Ok(()),
+    }
+}
+
+fn append_selection(args: &mut Vec<String>, selection: &ReadSelection) {
+    match selection {
+        ReadSelection::Symbols(symbols) => {
+            args.push("--symbols".to_string());
+            args.push(symbols.join(","));
+        }
+        ReadSelection::UniverseNifty50Current => {
+            args.push("--universe".to_string());
+            args.push("nifty50-current".to_string());
+        }
+    }
+}
+
+fn validate_segment_and_range(segment: &str, from: &str, to: &str) -> Result<(), RunnerError> {
+    if segment != "NSE_EQ" {
+        return Err(RunnerError::InvalidSegment(segment.to_string()));
+    }
+    if !is_session_date(from) || !is_session_date(to) || from > to {
+        return Err(RunnerError::InvalidRange(from.to_string(), to.to_string()));
+    }
+    Ok(())
+}
+
+fn common_range_args(
+    config: &RunnerConfig,
+    command: &str,
+    segment: &str,
+    from: &str,
+    to: &str,
+    selection: &ReadSelection,
+) -> Vec<String> {
+    let mut args = vec![
+        command.to_string(),
+        "--segment".to_string(),
+        segment.to_string(),
+        "--from".to_string(),
+        from.to_string(),
+        "--to".to_string(),
+        to.to_string(),
+        "--storage-root".to_string(),
+        config.storage_root.display().to_string(),
+        "--output".to_string(),
+        "json".to_string(),
+    ];
+    append_selection(&mut args, selection);
+    args
+}
+
+pub fn plan_coverage(
+    config: &RunnerConfig,
+    segment: &str,
+    from: &str,
+    to: &str,
+    selection: &ReadSelection,
+) -> Result<CommandPlan, RunnerError> {
+    validate_segment_and_range(segment, from, to)?;
+    validate_read_selection(selection)?;
+    require_executable(&config.market_data_bin)?;
+    Ok(CommandPlan {
+        program: config.market_data_bin.clone(),
+        args: common_range_args(config, "coverage", segment, from, to, selection),
+        cwd: config.repo_root.clone(),
+        label: format!("Coverage {from}..{to}"),
+        environment: base_environment(config),
+    })
+}
+
+pub struct QuerySpec<'a> {
+    pub segment: &'a str,
+    pub from: &'a str,
+    pub to: &'a str,
+    pub selection: &'a ReadSelection,
+    pub timeframe: &'a str,
+    pub fields: &'a str,
+    pub max_rows: &'a str,
+}
+
+pub fn plan_query(config: &RunnerConfig, spec: &QuerySpec<'_>) -> Result<CommandPlan, RunnerError> {
+    validate_segment_and_range(spec.segment, spec.from, spec.to)?;
+    validate_read_selection(spec.selection)?;
+    const TIMEFRAMES: [&str; 7] = ["1m", "3m", "5m", "15m", "30m", "1h", "1d"];
+    if !TIMEFRAMES.contains(&spec.timeframe) {
+        return Err(RunnerError::InvalidTimeframe(spec.timeframe.to_string()));
+    }
+    const FIELDS: [&str; 6] = ["ts", "open", "high", "low", "close", "volume"];
+    let fields: Vec<&str> = spec.fields.split(',').map(str::trim).collect();
+    let unique: std::collections::BTreeSet<&str> = fields.iter().copied().collect();
+    if fields.is_empty()
+        || fields.len() > FIELDS.len()
+        || unique.len() != fields.len()
+        || fields.iter().any(|field| !FIELDS.contains(field))
+    {
+        return Err(RunnerError::InvalidFields(fields.join(",")));
+    }
+    let max_rows = spec
+        .max_rows
+        .parse::<u32>()
+        .ok()
+        .filter(|rows| (1..=100_000).contains(rows))
+        .ok_or_else(|| RunnerError::InvalidMaxRows(spec.max_rows.to_string()))?;
+    require_executable(&config.market_data_bin)?;
+    let mut args = common_range_args(
+        config,
+        "query",
+        spec.segment,
+        spec.from,
+        spec.to,
+        spec.selection,
+    );
+    args.extend([
+        "--timeframe".to_string(),
+        spec.timeframe.to_string(),
+        "--fields".to_string(),
+        fields.join(","),
+        "--max-rows".to_string(),
+        max_rows.to_string(),
+    ]);
+    Ok(CommandPlan {
+        program: config.market_data_bin.clone(),
+        args,
+        cwd: config.repo_root.clone(),
+        label: format!("Query {}..{} {}", spec.from, spec.to, spec.timeframe),
         environment: base_environment(config),
     })
 }
@@ -587,6 +791,175 @@ mod tests {
         assert!(plan.args.iter().any(|arg| arg == "--contract-version"));
         assert!(plan.args.iter().any(|arg| arg == "v2"));
         assert_eq!(plan.args.last().map(String::as_str), Some("json"));
+    }
+
+    #[test]
+    fn watchlist_screen_plan_uses_an_exact_argument_vector() {
+        let root = tempfile::tempdir().unwrap();
+        let config = config(&root);
+        let symbols = ["TCS".to_string(), "INFY".to_string()];
+        let plan = plan_watchlist_screen(&config, &symbols, "UP").unwrap();
+        assert_eq!(plan.program, config.market_data_bin);
+        assert_eq!(
+            plan.args,
+            vec![
+                "watchlist-screen-current".to_string(),
+                "--symbol".to_string(),
+                "TCS".to_string(),
+                "--symbol".to_string(),
+                "INFY".to_string(),
+                "--storage-root".to_string(),
+                config.storage_root.display().to_string(),
+                "--close-direction".to_string(),
+                "UP".to_string(),
+                "--output".to_string(),
+                "json".to_string(),
+            ]
+        );
+        for direction in ["UP", "DOWN", "UNCHANGED"] {
+            assert!(plan_watchlist_screen(&config, &symbols, direction).is_ok());
+        }
+        assert!(matches!(
+            plan_watchlist_screen(&config, &symbols, "SIDEWAYS"),
+            Err(RunnerError::InvalidDirection(_))
+        ));
+        assert!(matches!(
+            plan_watchlist_screen(&config, &symbols[..1], "UP"),
+            Err(RunnerError::InvalidSymbolList(_))
+        ));
+        let duplicate = ["TCS".to_string(), "TCS".to_string()];
+        assert!(matches!(
+            plan_watchlist_screen(&config, &duplicate, "UP"),
+            Err(RunnerError::InvalidSymbolList(_))
+        ));
+    }
+
+    #[test]
+    fn coverage_plan_uses_an_exact_argument_vector() {
+        let root = tempfile::tempdir().unwrap();
+        let config = config(&root);
+        let selection = ReadSelection::Symbols(vec!["TCS".to_string(), "INFY".to_string()]);
+        let plan =
+            plan_coverage(&config, "NSE_EQ", "2026-11-01", "2026-11-30", &selection).unwrap();
+        assert_eq!(
+            plan.args,
+            vec![
+                "coverage".to_string(),
+                "--segment".to_string(),
+                "NSE_EQ".to_string(),
+                "--from".to_string(),
+                "2026-11-01".to_string(),
+                "--to".to_string(),
+                "2026-11-30".to_string(),
+                "--storage-root".to_string(),
+                config.storage_root.display().to_string(),
+                "--output".to_string(),
+                "json".to_string(),
+                "--symbols".to_string(),
+                "TCS,INFY".to_string(),
+            ]
+        );
+        let universe = plan_coverage(
+            &config,
+            "NSE_EQ",
+            "2026-11-01",
+            "2026-11-30",
+            &ReadSelection::UniverseNifty50Current,
+        )
+        .unwrap();
+        assert!(
+            universe
+                .args
+                .ends_with(&["--universe".to_string(), "nifty50-current".to_string(),])
+        );
+        assert!(matches!(
+            plan_coverage(&config, "NSE_FO", "2026-11-01", "2026-11-30", &selection),
+            Err(RunnerError::InvalidSegment(_))
+        ));
+        assert!(matches!(
+            plan_coverage(&config, "NSE_EQ", "2026-11-30", "2026-11-01", &selection),
+            Err(RunnerError::InvalidRange(_, _))
+        ));
+        assert!(matches!(
+            plan_coverage(
+                &config,
+                "NSE_EQ",
+                "2026-11-01",
+                "2026-11-30",
+                &ReadSelection::Symbols(vec![])
+            ),
+            Err(RunnerError::InvalidSelection(_))
+        ));
+    }
+
+    #[test]
+    fn query_plan_uses_an_exact_argument_vector() {
+        let root = tempfile::tempdir().unwrap();
+        let config = config(&root);
+        let selection = ReadSelection::UniverseNifty50Current;
+        let plan = plan_query(
+            &config,
+            &QuerySpec {
+                segment: "NSE_EQ",
+                from: "2026-11-01",
+                to: "2026-11-30",
+                selection: &selection,
+                timeframe: "1d",
+                fields: "ts,open,high,low,close,volume",
+                max_rows: "30",
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            plan.args,
+            vec![
+                "query".to_string(),
+                "--segment".to_string(),
+                "NSE_EQ".to_string(),
+                "--from".to_string(),
+                "2026-11-01".to_string(),
+                "--to".to_string(),
+                "2026-11-30".to_string(),
+                "--storage-root".to_string(),
+                config.storage_root.display().to_string(),
+                "--output".to_string(),
+                "json".to_string(),
+                "--universe".to_string(),
+                "nifty50-current".to_string(),
+                "--timeframe".to_string(),
+                "1d".to_string(),
+                "--fields".to_string(),
+                "ts,open,high,low,close,volume".to_string(),
+                "--max-rows".to_string(),
+                "30".to_string(),
+            ]
+        );
+        let invalid = |timeframe: &'static str, fields: &'static str, max_rows: &'static str| {
+            plan_query(
+                &config,
+                &QuerySpec {
+                    segment: "NSE_EQ",
+                    from: "2026-11-01",
+                    to: "2026-11-30",
+                    selection: &selection,
+                    timeframe,
+                    fields,
+                    max_rows,
+                },
+            )
+        };
+        assert!(matches!(
+            invalid("2h", "close", "30"),
+            Err(RunnerError::InvalidTimeframe(_))
+        ));
+        assert!(matches!(
+            invalid("1d", "close,vwap", "30"),
+            Err(RunnerError::InvalidFields(_))
+        ));
+        assert!(matches!(
+            invalid("1d", "close", "0"),
+            Err(RunnerError::InvalidMaxRows(_))
+        ));
     }
 
     #[test]

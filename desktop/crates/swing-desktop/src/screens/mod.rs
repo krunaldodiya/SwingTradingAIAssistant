@@ -1,3 +1,4 @@
+pub mod actions;
 pub mod daily;
 pub mod dashboard;
 pub mod home;

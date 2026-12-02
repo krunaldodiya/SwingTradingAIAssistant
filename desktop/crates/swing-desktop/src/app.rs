@@ -1,6 +1,7 @@
 use crate::components;
 use crate::runner::{self, RunnerConfig};
 use crate::screens;
+use crate::screens::actions::{self, ActionOutcome, ActionsWorkspace, RunningAction};
 use crate::screens::daily::{self, DailyView, RunState};
 use crate::theme::*;
 use gpui_kit::TestSupportExt as _;
@@ -21,6 +22,7 @@ use swing_core::{ReaderOptions, SessionView, StorageRoot};
 pub enum Screen {
     Home,
     Daily,
+    Actions,
     Dashboard,
     Stock(String),
     Report,
@@ -39,6 +41,7 @@ pub struct AppState {
     pub pending_overwrite: Option<(ExportFormat, String)>,
     pub main_scroll: ScrollHandle,
     pub daily: daily::DailyWorkspace,
+    pub actions: ActionsWorkspace,
     pub runner: RunnerConfig,
     pub watchlist_input: Option<gpui_kit::Entity<InputState>>,
     pub custom_input: Option<gpui_kit::Entity<InputState>>,
@@ -76,6 +79,7 @@ impl AppState {
             pending_overwrite: None,
             main_scroll: ScrollHandle::new(),
             daily,
+            actions: ActionsWorkspace::new(),
             runner: RunnerConfig::from_env(),
             watchlist_input: None,
             custom_input: None,
@@ -164,6 +168,8 @@ impl AppState {
             false
         } else if self.screen == Screen::Daily {
             self.daily.day == session
+        } else if self.screen == Screen::Actions {
+            false
         } else {
             self.session
                 .as_ref()
@@ -239,6 +245,139 @@ impl AppState {
     pub fn show_report(&mut self, cx: &mut Context<Self>) {
         self.screen = Screen::Report;
         self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    pub fn show_actions(&mut self, cx: &mut Context<Self>) {
+        self.screen = Screen::Actions;
+        self.pending_overwrite = None;
+        cx.notify();
+    }
+
+    fn read_action_input(
+        &self,
+        input: &Option<gpui_kit::Entity<InputState>>,
+        cx: &Context<Self>,
+    ) -> String {
+        input
+            .as_ref()
+            .map(|input| input.read(cx).value().trim().to_string())
+            .unwrap_or_default()
+    }
+
+    fn action_selection(&self, cx: &Context<Self>) -> runner::ReadSelection {
+        if self.actions.universe {
+            runner::ReadSelection::UniverseNifty50Current
+        } else {
+            runner::ReadSelection::Symbols(actions::parse_symbols(
+                &self.read_action_input(&self.actions.selection_input, cx),
+            ))
+        }
+    }
+
+    fn start_action(
+        &mut self,
+        plan: Result<runner::CommandPlan, runner::RunnerError>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(running) = &self.actions.running {
+            running.cancel.store(true, Ordering::Relaxed);
+            self.actions.message =
+                Some("A command is already running; it was asked to cancel.".to_string());
+            cx.notify();
+            return;
+        }
+        let plan = match plan {
+            Ok(plan) => plan,
+            Err(error) => {
+                self.actions.message = Some(format!("Command was not started: {error}"));
+                cx.notify();
+                return;
+            }
+        };
+        let started = daily::now_rfc3339();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.actions.running = Some(RunningAction {
+            started_at: started,
+            cancel: cancel.clone(),
+        });
+        self.actions.outcome = None;
+        self.actions.message = None;
+        cx.spawn(async move |this, cx| {
+            let outcome = cx
+                .background_executor()
+                .spawn(async move { runner::run_plan(&plan, cancel) })
+                .await;
+            if let Some(this) = this.upgrade() {
+                this.update(cx, |state, cx| {
+                    state.actions.running = None;
+                    state.actions.outcome = Some(match outcome {
+                        Ok(outcome) => ActionOutcome::from(outcome),
+                        Err(error) => ActionOutcome {
+                            success: false,
+                            cancelled: false,
+                            timed_out: false,
+                            exit_code: None,
+                            elapsed_ms: 0,
+                            stdout: String::new(),
+                            stderr: error.to_string(),
+                            stdout_truncated: false,
+                            stderr_truncated: false,
+                        },
+                    });
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub fn actions_run_watchlist(&mut self, cx: &mut Context<Self>) {
+        let symbols =
+            actions::parse_symbols(&self.read_action_input(&self.actions.watchlist_input, cx));
+        let plan = runner::plan_watchlist_screen(&self.runner, &symbols, &self.actions.direction);
+        self.start_action(plan, cx);
+    }
+
+    pub fn actions_run_coverage(&mut self, cx: &mut Context<Self>) {
+        let segment = self.read_action_input(&self.actions.segment_input, cx);
+        let from = self.read_action_input(&self.actions.from_input, cx);
+        let to = self.read_action_input(&self.actions.to_input, cx);
+        let selection = self.action_selection(cx);
+        let plan = runner::plan_coverage(&self.runner, &segment, &from, &to, &selection);
+        self.start_action(plan, cx);
+    }
+
+    pub fn actions_run_query(&mut self, cx: &mut Context<Self>) {
+        let segment = self.read_action_input(&self.actions.segment_input, cx);
+        let from = self.read_action_input(&self.actions.from_input, cx);
+        let to = self.read_action_input(&self.actions.to_input, cx);
+        let selection = self.action_selection(cx);
+        let timeframe = self.read_action_input(&self.actions.timeframe_input, cx);
+        let fields = self.read_action_input(&self.actions.fields_input, cx);
+        let max_rows = self.read_action_input(&self.actions.max_rows_input, cx);
+        let plan = runner::plan_query(
+            &self.runner,
+            &runner::QuerySpec {
+                segment: &segment,
+                from: &from,
+                to: &to,
+                selection: &selection,
+                timeframe: &timeframe,
+                fields: &fields,
+                max_rows: &max_rows,
+            },
+        );
+        self.start_action(plan, cx);
+    }
+
+    pub fn actions_cancel(&mut self, cx: &mut Context<Self>) {
+        if let Some(running) = &self.actions.running {
+            running.cancel.store(true, Ordering::Relaxed);
+            self.actions.message =
+                Some("Cancellation requested; the process tree will be terminated.".to_string());
+        }
         cx.notify();
     }
 
@@ -639,6 +778,25 @@ impl AppState {
                     )
                     .child(
                         div()
+                            .id("open-actions")
+                            .test_support()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(surface_alt())
+                            .border_1()
+                            .border_color(if self.screen == Screen::Actions {
+                                accent()
+                            } else {
+                                border()
+                            })
+                            .cursor_pointer()
+                            .hover(|style| style.bg(hover()))
+                            .child(div().text_xs().text_color(text()).child("Actions"))
+                            .on_click(cx.listener(|this, _, _, cx| this.show_actions(cx))),
+                    )
+                    .child(
+                        div()
                             .id("open-reports")
                             .test_support()
                             .px_3()
@@ -715,6 +873,8 @@ impl AppState {
             "Research overview".to_string()
         } else if self.screen == Screen::Daily {
             format!("Daily research · {}", self.daily.day)
+        } else if self.screen == Screen::Actions {
+            "Actions · read-only launcher".to_string()
         } else {
             match &self.session {
                 Some(session) => format!("Session {}", session.session),
@@ -796,6 +956,7 @@ impl AppState {
         let content: gpui_kit::AnyElement = match &self.screen {
             Screen::Home => screens::home::render(self, cx).into_any_element(),
             Screen::Daily => screens::daily::render(self, cx).into_any_element(),
+            Screen::Actions => screens::actions::render(self, cx).into_any_element(),
             Screen::Dashboard => screens::dashboard::render(self, cx).into_any_element(),
             Screen::Stock(symbol) => screens::stock::render(self, symbol, cx).into_any_element(),
             Screen::Report => screens::report::render(self, cx).into_any_element(),
@@ -948,6 +1109,7 @@ fn export_button(
 impl Render for AppState {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         daily::ensure_inputs(self, window, cx);
+        actions::ensure_inputs(self, window, cx);
         let sidebar = self.sidebar(cx);
         let viewport_width: f32 = window.viewport_size().width.into();
         let viewport_height: f32 = window.viewport_size().height.into();

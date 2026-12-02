@@ -1,4 +1,5 @@
 use crate::app::{AppState, Screen};
+use crate::screens::actions::{ActionMode, ActionOutcome, RunningAction};
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
@@ -8,6 +9,8 @@ use gpui_kit::{
 use serde_json::{Value, json};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tempfile::TempDir;
 
 const SCAN_ID: &str = "1111111111111111111111111111111111111111111111111111111111111111";
@@ -309,6 +312,98 @@ fn home_is_default_and_links_to_daily_and_reports(cx: &mut TestAppContext) {
         window.click("home-open-report", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Report);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn actions_screen_is_a_bounded_read_only_launcher(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        window.click("open-actions", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Actions);
+        assert!(window.try_find("actions-run-watchlist").is_some());
+
+        // An empty symbol list must fail before any process can start.
+        window.click("actions-run-watchlist", cx);
+        window.draw(cx).clear(cx);
+        let state = content.read(cx);
+        assert!(state.actions.running.is_none());
+        assert!(state.actions.outcome.is_none());
+        assert!(
+            state
+                .actions
+                .message
+                .as_deref()
+                .unwrap_or_default()
+                .contains("invalid watchlist screen symbols"),
+            "message: {:?}",
+            state.actions.message
+        );
+
+        // Coverage and query share the range form; empty dates fail closed.
+        window.click("actions-mode-coverage", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).actions.mode, ActionMode::Coverage);
+        assert!(window.try_find("actions-run-range").is_some());
+        assert!(window.try_find("actions-form-coverage").is_some());
+        window.click("actions-run-range", cx);
+        window.draw(cx).clear(cx);
+        let state = content.read(cx);
+        assert!(state.actions.running.is_none());
+        let message = window
+            .find("actions-message")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(message.contains("invalid date range"), "message: {message}");
+
+        window.click("actions-mode-query", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).actions.mode, ActionMode::Query);
+        assert!(window.try_find("actions-form-query").is_some());
+        window.click("actions-universe", cx);
+        window.draw(cx).clear(cx);
+        assert!(content.read(cx).actions.universe);
+
+        // Running, cancel and result display are explicit.
+        let cancel = Arc::new(AtomicBool::new(false));
+        let observed = cancel.clone();
+        content.update(cx, |state, cx| {
+            state.actions.running = Some(RunningAction {
+                started_at: "2026-12-02T00:00:00Z".to_string(),
+                cancel: cancel.clone(),
+            });
+            state.actions.outcome = Some(ActionOutcome {
+                success: true,
+                cancelled: false,
+                timed_out: false,
+                exit_code: Some(0),
+                elapsed_ms: 12,
+                stdout: "{\"ok\":true}".to_string(),
+                stderr: String::new(),
+                stdout_truncated: false,
+                stderr_truncated: false,
+            });
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+        assert!(window.try_find("actions-cancel").is_some());
+        assert!(window.try_find("actions-output-stdout").is_some());
+        assert!(window.try_find("actions-output-stderr").is_some());
+        assert_eq!(
+            window.find("actions-result-status").label(),
+            Some("SUCCESS")
+        );
+        window.click("actions-cancel", cx);
+        assert!(observed.load(Ordering::Relaxed));
+
+        window.click("actions-open-home", cx);
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
     })
     .unwrap();
 }
