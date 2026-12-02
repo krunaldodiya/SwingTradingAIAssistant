@@ -4,16 +4,20 @@ FROM docker.io/library/python:3.11.16-slim-bookworm@sha256:4b4c524dc3dce996864e0
 
 COPY --from=ghcr.io/astral-sh/uv:0.9.24@sha256:e4bc0bb4310505e7104f06430c0a2271a58f60a756a3b2c287bb409890081b2a /uv /bin/uv
 COPY requirements.txt /tmp/requirements.txt
-COPY *.whl /tmp/
+# Keep the bytecode-free venv and the expensive runtime dependency layer
+# independent of the app wheel so wheel-only rebuilds reuse it.
+ENV PYTHONDONTWRITEBYTECODE=1
+RUN export UV_LINK_MODE=copy && \
+    uv venv --python /usr/local/bin/python /opt/app && \
+    uv pip install --python /opt/app/bin/python --require-hashes -r /tmp/requirements.txt
 
+COPY *.whl /tmp/
 ARG APP_VERSION
 ARG WHEEL_SHA256
 RUN set -- /tmp/*.whl && \
     test "$#" -eq 1 && \
     if [ "$(sha256sum "$1" | cut -d ' ' -f 1)" != "$WHEEL_SHA256" ]; then echo "wheel digest mismatch" >&2; exit 1; fi && \
     export UV_LINK_MODE=copy && \
-    uv venv --python /usr/local/bin/python /opt/app && \
-    uv pip install --python /opt/app/bin/python --require-hashes -r /tmp/requirements.txt && \
     uv pip install --python /opt/app/bin/python --no-deps /tmp/*.whl && \
     /opt/app/bin/python -c "from importlib.metadata import version; assert version('swing-trading-ai-assistant') == '$APP_VERSION'" && \
     /opt/app/bin/market-data --help >/dev/null
