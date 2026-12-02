@@ -122,10 +122,24 @@ Only these commands are executable from the app:
 | Custom | `market-data research-run-current --symbol SYM --storage-root ROOT --output json` |
 | Timer install | `scripts/install_research_schedule.sh` |
 
-Main scan and Post-market are two views of the same after-close run. **Generate
-now** for those views is enabled only for the current IST day. Each run has a
-65-minute timeout, 1 MiB stdout and 256 KiB stderr caps, explicit cancellation,
-and no automatic retry.
+Main scan and Post-market are two views of the same after-close run. Manual
+generation follows the same-day windows:
+
+- **Pre-market:** current IST day, at or after **06:00 IST**.
+- **Main scan:** current IST day, at or after **20:30 IST**, after the 20:00
+  data capture.
+- **Post-market:** view available at or after **17:00 IST**, but generation
+  requires today's completed scan; otherwise it reports that the regular scan
+  runs after 20:30.
+- **Custom:** not date- or time-gated.
+- **Past dates:** Pre-market and Post-market are blocked; a missed regular
+  session is the Phase 3 gap-fill path and is shown as unavailable until that
+  path exists. Future dates are blocked.
+
+The sidebar always includes today, even before its first scan, and selects it
+by default while the Daily workspace is open. Selecting any sidebar session
+also sets the Daily workspace date. Each run has a 65-minute timeout, 1 MiB
+stdout and 256 KiB stderr caps, explicit cancellation, and no automatic retry.
 
 Pre-market is a projection of the latest completed session strictly before the
 selected day. It uses retained scan, analysis, report, breadth, lifecycle and

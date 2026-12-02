@@ -158,9 +158,40 @@ impl AppState {
         cx.notify();
     }
 
+    pub fn sidebar_selected(&self, session: &str) -> bool {
+        if self.screen == Screen::Daily {
+            self.daily.day == session
+        } else {
+            self.session
+                .as_ref()
+                .is_some_and(|view| view.session == session)
+        }
+    }
+
     pub fn select_session(&mut self, session: String, cx: &mut Context<Self>) {
-        self.load_session_inner(&session);
-        self.screen = Screen::Dashboard;
+        let has_scan = self.sessions.iter().any(|known| known == &session);
+        let path = self.storage_path();
+        self.daily.day = session.clone();
+        self.daily.refresh(&path);
+        if has_scan {
+            self.load_session_inner(&session);
+            self.screen = Screen::Dashboard;
+        } else {
+            // Today can be selected before its regular scan exists. Keep the
+            // owner on the Daily workspace so the available pre-market and
+            // locked-view states remain visible. A failed storage root must
+            // keep its diagnostic, not be replaced by this benign notice.
+            self.session = None;
+            if self.error.is_none() {
+                self.notice = Some(format!(
+                    "No retained scan for {session}; the Daily research view is available."
+                ));
+            } else {
+                // Keep a failed root, discovery or load diagnostic visible.
+                self.notice = None;
+            }
+            self.screen = Screen::Daily;
+        }
         self.export_message = None;
         self.pending_overwrite = None;
         cx.notify();
@@ -211,11 +242,8 @@ impl AppState {
             cx.notify();
             return;
         }
-        if matches!(view, DailyView::MainScan | DailyView::PostMarket)
-            && !daily::is_today_ist(&self.daily.day)
-        {
-            self.daily.history_message =
-                Some("After-close generation writes today's session only.".to_string());
+        if let Some(reason) = self.daily.generation_block_reason(view) {
+            self.daily.history_message = Some(reason);
             cx.notify();
             return;
         }
@@ -472,16 +500,17 @@ impl AppState {
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let mut session_list = div().flex().flex_col().gap_1().w_full();
-        if self.sessions.is_empty() {
-            session_list = session_list.child(components::note("No sessions"));
+        let today = self.daily.today_for_ui();
+        let mut sessions = self.sessions.clone();
+        if !sessions.iter().any(|session| session == &today) {
+            sessions.insert(0, today.clone());
         }
-        for session in &self.sessions {
+        let mut session_list = div().flex().flex_col().gap_1().w_full();
+        for session in &sessions {
             let name = session.clone();
-            let selected = self
-                .session
-                .as_ref()
-                .is_some_and(|view| &view.session == session);
+            let has_scan = self.sessions.iter().any(|known| known == session);
+            let selected = self.sidebar_selected(session);
+            let label = if has_scan { "scan" } else { "today" };
             session_list = session_list.child(
                 div()
                     .id(format!("session-{session}"))
@@ -499,7 +528,7 @@ impl AppState {
                     })
                     .hover(|style| style.bg(hover()))
                     .child(div().text_sm().text_color(text()).child(session.clone()))
-                    .child(div().text_xs().text_color(muted()).child("scan"))
+                    .child(div().text_xs().text_color(muted()).child(label))
                     .on_click(
                         cx.listener(move |this, _, _, cx| this.select_session(name.clone(), cx)),
                     ),
@@ -611,6 +640,14 @@ impl AppState {
     }
 
     fn topbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let title = if self.screen == Screen::Daily {
+            format!("Daily research · {}", self.daily.day)
+        } else {
+            match &self.session {
+                Some(session) => format!("Session {}", session.session),
+                None => "No session".to_string(),
+            }
+        };
         div()
             .flex()
             .flex_col()
@@ -633,10 +670,7 @@ impl AppState {
                             .text_lg()
                             .font_weight(FontWeight::BOLD)
                             .text_color(text())
-                            .child(match &self.session {
-                                Some(session) => format!("Session {}", session.session),
-                                None => "No session".to_string(),
-                            }),
+                            .child(title),
                     ),
             )
             .child(
