@@ -160,6 +160,9 @@ impl AppState {
 
     pub fn select_session(&mut self, session: String, cx: &mut Context<Self>) {
         self.load_session_inner(&session);
+        let path = self.storage_path();
+        self.daily.day = session;
+        self.daily.refresh(&path);
         self.screen = Screen::Dashboard;
         self.export_message = None;
         self.pending_overwrite = None;
@@ -211,11 +214,8 @@ impl AppState {
             cx.notify();
             return;
         }
-        if matches!(view, DailyView::MainScan | DailyView::PostMarket)
-            && !daily::is_today_ist(&self.daily.day)
-        {
-            self.daily.history_message =
-                Some("After-close generation writes today's session only.".to_string());
+        if let Some(reason) = self.daily.generation_block_reason(view) {
+            self.daily.history_message = Some(reason);
             cx.notify();
             return;
         }

@@ -474,6 +474,7 @@ JSON
         content.update(cx, |state, cx| {
             state.screen = Screen::Daily;
             state.daily.day = "2026-11-30".to_string();
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 7 * 60));
             state.daily.refresh(&fixture.root);
             state.runner = RunnerConfig {
                 repo_root: fixture._dir.path().to_path_buf(),
@@ -507,6 +508,55 @@ JSON
                 .root
                 .join("daily-scan/desktop/premarket-2026-11-30.json")
                 .is_file()
+        );
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn selecting_a_sidebar_session_updates_the_daily_date(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        content.update(cx, |state, cx| {
+            state.daily.day = "2026-12-02".to_string();
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+        window.click("session-2026-11-30", cx);
+    })
+    .unwrap();
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).daily.day, "2026-11-30");
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn past_date_generate_is_blocked_before_start(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, _, cx| {
+        content.update(cx, |state, cx| {
+            state.daily.day = "2026-11-29".to_string();
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 7 * 60));
+            state.daily_generate(crate::screens::daily::DailyView::Premarket, cx);
+        });
+    })
+    .unwrap();
+
+    cx.update_window(handle.into(), |_, _, cx| {
+        let state = content.read(cx);
+        assert!(state.daily.running.is_none());
+        assert!(
+            state
+                .daily
+                .history_message
+                .as_deref()
+                .unwrap_or_default()
+                .contains("same day")
         );
     })
     .unwrap();

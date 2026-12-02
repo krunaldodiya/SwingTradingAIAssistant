@@ -326,6 +326,21 @@ Layered view matching the dossier contract:
 A date-based workspace with four views of the same day. Each view has an
 explicit run state, the artifact timestamps, and a **Generate now** action.
 
+**Generation windows (owner decision 2026-12-02).** Selecting a session in the
+sidebar synchronizes the Daily workspace date. Manual generation is restricted
+to the current IST day and the view's window:
+
+- **Pre-market:** at or after **06:00 IST**.
+- **Main scan / Post-market:** at or after **17:00 IST**; these remain two views
+  of the same after-close run.
+- **Custom:** not date- or time-gated; it is per-stock research, not a daily
+  session pass.
+
+Past dates must not generate Pre-market or Post-market. A missed regular
+session is the explicit Phase 3 gap-fill path (`--sessions-back`, oldest to
+newest) and is shown as unavailable until that path exists. Future dates are
+blocked. The OS timers keep their separate 08:30 and 20:30 IST schedules.
+
 | View | Purpose | Primary source |
 |---|---|---|
 | **Pre-market** | Prior completed-session context and watchlist state before the open | New `premarket-brief@v1` projection |

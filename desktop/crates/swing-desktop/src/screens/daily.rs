@@ -140,6 +140,8 @@ pub struct DailyWorkspace {
     pub custom_symbol: String,
     pub session: Option<SessionView>,
     pub session_error: Option<String>,
+    #[cfg(test)]
+    pub test_clock: Option<(String, u32)>,
 }
 
 impl DailyWorkspace {
@@ -187,9 +189,24 @@ impl DailyWorkspace {
             custom_symbol: String::new(),
             session: None,
             session_error: None,
+            #[cfg(test)]
+            test_clock: None,
         };
         workspace.refresh(storage_root);
         workspace
+    }
+
+    pub fn generation_block_reason(&self, view: DailyView) -> Option<String> {
+        let (today, now_minutes) = self.ist_clock();
+        generation_block_reason(view, &self.day, &today, now_minutes)
+    }
+
+    fn ist_clock(&self) -> (String, u32) {
+        #[cfg(test)]
+        if let Some((today, minutes)) = &self.test_clock {
+            return (today.clone(), *minutes);
+        }
+        (today_ist(), now_ist_minutes())
     }
 
     pub fn refresh(&mut self, storage_root: &Path) {
@@ -807,8 +824,52 @@ pub fn now_rfc3339() -> String {
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_string())
 }
 
-pub fn is_today_ist(day: &str) -> bool {
-    today_ist() == day
+const PREMARKET_OPEN_MINUTES: u32 = 6 * 60;
+const AFTER_CLOSE_OPEN_MINUTES: u32 = 17 * 60;
+
+pub fn now_ist_minutes() -> u32 {
+    use time::{OffsetDateTime, UtcOffset};
+    let offset = UtcOffset::from_hms(5, 30, 0).unwrap_or(UtcOffset::UTC);
+    let now = OffsetDateTime::now_utc().to_offset(offset);
+    u32::from(now.hour()) * 60 + u32::from(now.minute())
+}
+
+pub fn generation_block_reason(
+    view: DailyView,
+    day: &str,
+    today: &str,
+    now_minutes: u32,
+) -> Option<String> {
+    if view == DailyView::Custom {
+        return None;
+    }
+    if day > today {
+        return Some("Future dates cannot be generated.".to_string());
+    }
+    if day < today {
+        return Some(match view {
+            DailyView::Premarket => {
+                "Pre-market generation is only available on the same day.".to_string()
+            }
+            DailyView::MainScan => {
+                "Missed-session backfill is not available yet; it is planned for Phase 3."
+                    .to_string()
+            }
+            DailyView::PostMarket => {
+                "Post-market generation is only available on the same day.".to_string()
+            }
+            DailyView::Custom => unreachable!(),
+        });
+    }
+    match view {
+        DailyView::Premarket if now_minutes < PREMARKET_OPEN_MINUTES => {
+            Some("Pre-market generation is available after 06:00 IST.".to_string())
+        }
+        DailyView::MainScan | DailyView::PostMarket if now_minutes < AFTER_CLOSE_OPEN_MINUTES => {
+            Some("After-close generation is available after 17:00 IST.".to_string())
+        }
+        _ => None,
+    }
 }
 
 pub fn shift_day(day: &str, delta: i64) -> String {
@@ -1073,13 +1134,8 @@ fn generate_button(
         .running
         .as_ref()
         .is_some_and(|running| running.view == view);
-    let after_close = matches!(view, DailyView::MainScan | DailyView::PostMarket);
-    let enabled = !running && (!after_close || is_today_ist(&state.daily.day));
-    let reason = if after_close && !is_today_ist(&state.daily.day) {
-        Some("After-close generation writes today's session only.")
-    } else {
-        None
-    };
+    let reason = state.daily.generation_block_reason(view);
+    let enabled = !running && reason.is_none();
     let mut column = div().flex().flex_col().gap_2().items_end();
     column = column.child(
         div()
@@ -2487,7 +2543,7 @@ pub fn ensure_inputs(
 
 #[cfg(test)]
 mod tests {
-    use super::{DailyView, RunState, shift_day, today_ist};
+    use super::{DailyView, RunState, generation_block_reason, shift_day, today_ist};
     use std::path::Path;
 
     #[test]
@@ -2535,5 +2591,73 @@ mod tests {
         let today = today_ist();
         assert_eq!(today.len(), 10);
         assert!(Path::new(&today).is_relative());
+    }
+
+    #[test]
+    fn same_day_premarket_opens_at_0600_ist() {
+        assert!(
+            generation_block_reason(DailyView::Premarket, "2026-12-02", "2026-12-02", 359)
+                .is_some()
+        );
+        assert!(
+            generation_block_reason(DailyView::Premarket, "2026-12-02", "2026-12-02", 360)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn same_day_after_close_opens_at_1700_ist() {
+        for view in [DailyView::MainScan, DailyView::PostMarket] {
+            assert!(
+                generation_block_reason(view, "2026-12-02", "2026-12-02", 1019).is_some(),
+                "{view:?} opened too early"
+            );
+            assert!(
+                generation_block_reason(view, "2026-12-02", "2026-12-02", 1020).is_none(),
+                "{view:?} did not open at 17:00"
+            );
+        }
+    }
+
+    #[test]
+    fn past_dates_block_premarket_and_postmarket_with_same_day_reason() {
+        let premarket =
+            generation_block_reason(DailyView::Premarket, "2026-12-01", "2026-12-02", 600)
+                .expect("premarket blocked");
+        let postmarket =
+            generation_block_reason(DailyView::PostMarket, "2026-12-01", "2026-12-02", 600)
+                .expect("postmarket blocked");
+        assert!(premarket.contains("same day"));
+        assert!(postmarket.contains("same day"));
+    }
+
+    #[test]
+    fn past_main_scan_points_to_the_phase_three_backfill() {
+        let reason = generation_block_reason(DailyView::MainScan, "2026-12-01", "2026-12-02", 600)
+            .expect("past main scan blocked");
+        assert!(reason.contains("Phase 3"));
+    }
+
+    #[test]
+    fn future_dates_are_blocked() {
+        for view in [
+            DailyView::Premarket,
+            DailyView::MainScan,
+            DailyView::PostMarket,
+        ] {
+            let reason = generation_block_reason(view, "2026-12-03", "2026-12-02", 1200)
+                .expect("future date blocked");
+            assert!(reason.contains("Future"));
+        }
+    }
+
+    #[test]
+    fn custom_research_is_never_date_or_time_gated() {
+        assert!(
+            generation_block_reason(DailyView::Custom, "2026-12-01", "2026-12-02", 0).is_none()
+        );
+        assert!(
+            generation_block_reason(DailyView::Custom, "2026-12-03", "2026-12-02", 0).is_none()
+        );
     }
 }
