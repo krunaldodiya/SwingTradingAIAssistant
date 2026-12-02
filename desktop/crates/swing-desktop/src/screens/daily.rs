@@ -198,7 +198,24 @@ impl DailyWorkspace {
 
     pub fn generation_block_reason(&self, view: DailyView) -> Option<String> {
         let (today, now_minutes) = self.ist_clock();
-        generation_block_reason(view, &self.day, &today, now_minutes)
+        let reason = generation_block_reason(view, &self.day, &today, now_minutes);
+        if reason.is_none()
+            && view == DailyView::PostMarket
+            && self.day == today
+            && self.session.is_none()
+        {
+            return Some(
+                self.session_error.clone().unwrap_or_else(|| {
+                    "Today's completed scan is not available yet; the regular scan runs after 20:30 IST."
+                        .to_string()
+                }),
+            );
+        }
+        reason
+    }
+
+    pub fn today_for_ui(&self) -> String {
+        self.ist_clock().0
     }
 
     fn ist_clock(&self) -> (String, u32) {
@@ -825,7 +842,8 @@ pub fn now_rfc3339() -> String {
 }
 
 const PREMARKET_OPEN_MINUTES: u32 = 6 * 60;
-const AFTER_CLOSE_OPEN_MINUTES: u32 = 17 * 60;
+const POST_MARKET_OPEN_MINUTES: u32 = 17 * 60;
+const MAIN_SCAN_OPEN_MINUTES: u32 = 20 * 60 + 30;
 
 pub fn now_ist_minutes() -> u32 {
     use time::{OffsetDateTime, UtcOffset};
@@ -865,8 +883,14 @@ pub fn generation_block_reason(
         DailyView::Premarket if now_minutes < PREMARKET_OPEN_MINUTES => {
             Some("Pre-market generation is available after 06:00 IST.".to_string())
         }
-        DailyView::MainScan | DailyView::PostMarket if now_minutes < AFTER_CLOSE_OPEN_MINUTES => {
-            Some("After-close generation is available after 17:00 IST.".to_string())
+        DailyView::PostMarket if now_minutes < POST_MARKET_OPEN_MINUTES => {
+            Some("Post-market is available after 17:00 IST.".to_string())
+        }
+        DailyView::MainScan if now_minutes < MAIN_SCAN_OPEN_MINUTES => {
+            Some(
+                "The regular after-close scan is available after 20:30 IST, after the 20:00 data capture."
+                    .to_string(),
+            )
         }
         _ => None,
     }
@@ -2606,17 +2630,27 @@ mod tests {
     }
 
     #[test]
-    fn same_day_after_close_opens_at_1700_ist() {
-        for view in [DailyView::MainScan, DailyView::PostMarket] {
-            assert!(
-                generation_block_reason(view, "2026-12-02", "2026-12-02", 1019).is_some(),
-                "{view:?} opened too early"
-            );
-            assert!(
-                generation_block_reason(view, "2026-12-02", "2026-12-02", 1020).is_none(),
-                "{view:?} did not open at 17:00"
-            );
-        }
+    fn same_day_post_market_opens_at_1700_ist() {
+        assert!(
+            generation_block_reason(DailyView::PostMarket, "2026-12-02", "2026-12-02", 1019)
+                .is_some()
+        );
+        assert!(
+            generation_block_reason(DailyView::PostMarket, "2026-12-02", "2026-12-02", 1020)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn same_day_main_scan_opens_at_2030_ist() {
+        assert!(
+            generation_block_reason(DailyView::MainScan, "2026-12-02", "2026-12-02", 1229)
+                .is_some()
+        );
+        assert!(
+            generation_block_reason(DailyView::MainScan, "2026-12-02", "2026-12-02", 1230)
+                .is_none()
+        );
     }
 
     #[test]

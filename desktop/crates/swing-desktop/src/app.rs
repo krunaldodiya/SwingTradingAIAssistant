@@ -159,11 +159,26 @@ impl AppState {
     }
 
     pub fn select_session(&mut self, session: String, cx: &mut Context<Self>) {
-        self.load_session_inner(&session);
+        let has_scan = self.sessions.iter().any(|known| known == &session);
         let path = self.storage_path();
-        self.daily.day = session;
+        self.daily.day = session.clone();
         self.daily.refresh(&path);
-        self.screen = Screen::Dashboard;
+        if has_scan {
+            self.load_session_inner(&session);
+            self.screen = Screen::Dashboard;
+            self.error = None;
+            self.notice = None;
+        } else {
+            // Today can be selected before its regular scan exists. Keep the
+            // owner on the Daily workspace so the available pre-market and
+            // locked-view states remain visible.
+            self.session = None;
+            self.error = None;
+            self.notice = Some(format!(
+                "No retained scan for {session}; the Daily research view is available."
+            ));
+            self.screen = Screen::Daily;
+        }
         self.export_message = None;
         self.pending_overwrite = None;
         cx.notify();
@@ -472,16 +487,23 @@ impl AppState {
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let mut session_list = div().flex().flex_col().gap_1().w_full();
-        if self.sessions.is_empty() {
-            session_list = session_list.child(components::note("No sessions"));
+        let today = self.daily.today_for_ui();
+        let mut sessions = self.sessions.clone();
+        if !sessions.iter().any(|session| session == &today) {
+            sessions.insert(0, today.clone());
         }
-        for session in &self.sessions {
+        let mut session_list = div().flex().flex_col().gap_1().w_full();
+        for session in &sessions {
             let name = session.clone();
-            let selected = self
-                .session
-                .as_ref()
-                .is_some_and(|view| &view.session == session);
+            let has_scan = self.sessions.iter().any(|known| known == session);
+            let selected = if self.screen == Screen::Daily {
+                &self.daily.day == session
+            } else {
+                self.session
+                    .as_ref()
+                    .is_some_and(|view| &view.session == session)
+            };
+            let label = if has_scan { "scan" } else { "today" };
             session_list = session_list.child(
                 div()
                     .id(format!("session-{session}"))
@@ -499,7 +521,7 @@ impl AppState {
                     })
                     .hover(|style| style.bg(hover()))
                     .child(div().text_sm().text_color(text()).child(session.clone()))
-                    .child(div().text_xs().text_color(muted()).child("scan"))
+                    .child(div().text_xs().text_color(muted()).child(label))
                     .on_click(
                         cx.listener(move |this, _, _, cx| this.select_session(name.clone(), cx)),
                     ),

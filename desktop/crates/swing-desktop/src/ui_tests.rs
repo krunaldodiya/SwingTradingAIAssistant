@@ -520,6 +520,7 @@ fn selecting_a_sidebar_session_updates_the_daily_date(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         content.update(cx, |state, cx| {
             state.daily.day = "2026-12-02".to_string();
+            state.daily.test_clock = Some(("2026-12-02".to_string(), 9 * 60));
             cx.notify();
         });
         window.draw(cx).clear(cx);
@@ -530,6 +531,62 @@ fn selecting_a_sidebar_session_updates_the_daily_date(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).daily.day, "2026-11-30");
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn today_sidebar_entry_opens_the_daily_view(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        content.update(cx, |state, cx| {
+            state.daily.day = "2026-12-02".to_string();
+            state.daily.test_clock = Some(("2026-12-02".to_string(), 9 * 60));
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+        assert!(window.try_find("session-2026-12-02").is_some());
+        window.click("session-2026-12-02", cx);
+    })
+    .unwrap();
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        let state = content.read(cx);
+        assert_eq!(state.daily.day, "2026-12-02");
+        assert_eq!(state.screen, Screen::Daily);
+        assert!(state.session.is_none());
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn post_market_generate_waits_for_today_scan(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, _, cx| {
+        content.update(cx, |state, cx| {
+            state.daily.day = "2026-12-02".to_string();
+            state.daily.test_clock = Some(("2026-12-02".to_string(), 17 * 60));
+            state.daily.session = None;
+            state.daily.session_error = None;
+            state.daily_generate(crate::screens::daily::DailyView::PostMarket, cx);
+        });
+    })
+    .unwrap();
+
+    cx.update_window(handle.into(), |_, _, cx| {
+        let state = content.read(cx);
+        assert!(state.daily.running.is_none());
+        assert!(
+            state
+                .daily
+                .history_message
+                .as_deref()
+                .unwrap_or_default()
+                .contains("regular scan")
+        );
     })
     .unwrap();
 }
