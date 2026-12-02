@@ -158,6 +158,16 @@ impl AppState {
         cx.notify();
     }
 
+    pub fn sidebar_selected(&self, session: &str) -> bool {
+        if self.screen == Screen::Daily {
+            self.daily.day == session
+        } else {
+            self.session
+                .as_ref()
+                .is_some_and(|view| view.session == session)
+        }
+    }
+
     pub fn select_session(&mut self, session: String, cx: &mut Context<Self>) {
         let has_scan = self.sessions.iter().any(|known| known == &session);
         let path = self.storage_path();
@@ -166,17 +176,20 @@ impl AppState {
         if has_scan {
             self.load_session_inner(&session);
             self.screen = Screen::Dashboard;
-            self.error = None;
-            self.notice = None;
         } else {
             // Today can be selected before its regular scan exists. Keep the
             // owner on the Daily workspace so the available pre-market and
-            // locked-view states remain visible.
+            // locked-view states remain visible. A failed storage root must
+            // keep its diagnostic, not be replaced by this benign notice.
             self.session = None;
-            self.error = None;
-            self.notice = Some(format!(
-                "No retained scan for {session}; the Daily research view is available."
-            ));
+            if self.root.is_some() {
+                self.error = None;
+                self.notice = Some(format!(
+                    "No retained scan for {session}; the Daily research view is available."
+                ));
+            } else {
+                self.notice = None;
+            }
             self.screen = Screen::Daily;
         }
         self.export_message = None;
@@ -496,13 +509,7 @@ impl AppState {
         for session in &sessions {
             let name = session.clone();
             let has_scan = self.sessions.iter().any(|known| known == session);
-            let selected = if self.screen == Screen::Daily {
-                &self.daily.day == session
-            } else {
-                self.session
-                    .as_ref()
-                    .is_some_and(|view| &view.session == session)
-            };
+            let selected = self.sidebar_selected(session);
             let label = if has_scan { "scan" } else { "today" };
             session_list = session_list.child(
                 div()
@@ -633,6 +640,14 @@ impl AppState {
     }
 
     fn topbar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let title = if self.screen == Screen::Daily {
+            format!("Daily research · {}", self.daily.day)
+        } else {
+            match &self.session {
+                Some(session) => format!("Session {}", session.session),
+                None => "No session".to_string(),
+            }
+        };
         div()
             .flex()
             .flex_col()
@@ -655,10 +670,7 @@ impl AppState {
                             .text_lg()
                             .font_weight(FontWeight::BOLD)
                             .text_color(text())
-                            .child(match &self.session {
-                                Some(session) => format!("Session {}", session.session),
-                                None => "No session".to_string(),
-                            }),
+                            .child(title),
                     ),
             )
             .child(

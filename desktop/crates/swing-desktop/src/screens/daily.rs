@@ -199,11 +199,12 @@ impl DailyWorkspace {
     pub fn generation_block_reason(&self, view: DailyView) -> Option<String> {
         let (today, now_minutes) = self.ist_clock();
         let reason = generation_block_reason(view, &self.day, &today, now_minutes);
-        if reason.is_none()
-            && view == DailyView::PostMarket
-            && self.day == today
-            && self.session.is_none()
-        {
+        let valid_scan = self
+            .session
+            .as_ref()
+            .and_then(|session| session.scan.available())
+            .is_some();
+        if reason.is_none() && view == DailyView::PostMarket && self.day == today && !valid_scan {
             return Some(
                 self.session_error.clone().unwrap_or_else(|| {
                     "Today's completed scan is not available yet; the regular scan runs after 20:30 IST."
