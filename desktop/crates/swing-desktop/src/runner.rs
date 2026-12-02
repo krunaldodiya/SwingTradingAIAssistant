@@ -972,6 +972,87 @@ mod tests {
     }
 
     #[test]
+    fn read_selection_accepts_fifty_and_rejects_oversize_duplicate_or_invalid_lists() {
+        let root = tempfile::tempdir().unwrap();
+        let config = config(&root);
+        let fifty: Vec<String> = (0..50).map(|index| format!("S{index:02}")).collect();
+        assert!(
+            plan_coverage(
+                &config,
+                "NSE_EQ",
+                "2026-11-01",
+                "2026-11-30",
+                &ReadSelection::Symbols(fifty.clone())
+            )
+            .is_ok()
+        );
+        let fifty_one: Vec<String> = (0..51).map(|index| format!("S{index:02}")).collect();
+        assert!(matches!(
+            plan_coverage(
+                &config,
+                "NSE_EQ",
+                "2026-11-01",
+                "2026-11-30",
+                &ReadSelection::Symbols(fifty_one)
+            ),
+            Err(RunnerError::InvalidSelection(_))
+        ));
+        let duplicate = vec!["TCS".to_string(), "TCS".to_string()];
+        assert!(matches!(
+            plan_coverage(
+                &config,
+                "NSE_EQ",
+                "2026-11-01",
+                "2026-11-30",
+                &ReadSelection::Symbols(duplicate)
+            ),
+            Err(RunnerError::InvalidSelection(_))
+        ));
+        let invalid = vec!["tcs".to_string()];
+        assert!(matches!(
+            plan_coverage(
+                &config,
+                "NSE_EQ",
+                "2026-11-01",
+                "2026-11-30",
+                &ReadSelection::Symbols(invalid)
+            ),
+            Err(RunnerError::InvalidSelection(_))
+        ));
+        let selection = ReadSelection::Symbols(fifty);
+        assert!(
+            plan_query(
+                &config,
+                &QuerySpec {
+                    segment: "NSE_EQ",
+                    from: "2026-11-01",
+                    to: "2026-11-30",
+                    selection: &selection,
+                    timeframe: "1d",
+                    fields: "ts,close",
+                    max_rows: "100",
+                }
+            )
+            .is_ok()
+        );
+        assert!(matches!(
+            plan_query(
+                &config,
+                &QuerySpec {
+                    segment: "NSE_EQ",
+                    from: "2026-11-01",
+                    to: "2026-11-30",
+                    selection: &selection,
+                    timeframe: "1d",
+                    fields: "ts,close",
+                    max_rows: "101",
+                }
+            ),
+            Err(RunnerError::InvalidMaxRows(_))
+        ));
+    }
+
+    #[test]
     fn invalid_dates_and_symbols_are_rejected_before_spawn() {
         let root = tempfile::tempdir().unwrap();
         let config = config(&root);
