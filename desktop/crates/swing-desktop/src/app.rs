@@ -182,10 +182,11 @@ impl AppState {
                 self.screen = Screen::Dashboard;
             }
         } else {
-            // Today can be selected before its regular scan exists. Keep the
-            // owner on the Daily workspace so the available pre-market and
-            // locked-view states remain visible. A failed storage root must
-            // keep its diagnostic, not be replaced by this benign notice.
+            // Today can be selected before its regular scan exists. Keep
+            // Reports open when the owner is reading reports; otherwise show
+            // the Daily workspace so available pre-market and locked-view
+            // states remain visible. A failed storage root must keep its
+            // diagnostic, not be replaced by this benign notice.
             self.session = None;
             if self.error.is_none() {
                 self.notice = Some(format!(
@@ -195,7 +196,9 @@ impl AppState {
                 // Keep a failed root, discovery or load diagnostic visible.
                 self.notice = None;
             }
-            self.screen = Screen::Daily;
+            if self.screen != Screen::Report {
+                self.screen = Screen::Daily;
+            }
         }
         self.export_message = None;
         self.pending_overwrite = None;

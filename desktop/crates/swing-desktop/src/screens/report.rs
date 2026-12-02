@@ -46,7 +46,10 @@ pub fn render(state: &AppState, _cx: &mut Context<AppState>) -> gpui_kit::AnyEle
                 .child(div().text_sm().text_color(muted()).child(format!(
                     "Rendered from the published Markdown artifact for {}. Display only; no research fact is recomputed.",
                     session.session
-                ))),
+                )))
+                .child(div().text_sm().text_color(muted()).child(
+                    "Select a date in the left session list to read another published report.",
+                )),
         )
         .child(components::section("As published", body))
         .into_any_element()
