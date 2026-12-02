@@ -296,6 +296,46 @@ fn home_is_default_and_links_to_daily_and_reports(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn home_rediscovers_a_newer_session_on_entry(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(
+            content
+                .read(cx)
+                .session
+                .as_ref()
+                .map(|session| session.session.clone()),
+            Some("2026-11-30".to_string())
+        );
+        let source = fixture.root.join("daily-scan/scan-2026-11-30.json");
+        let mut value: Value = serde_json::from_slice(&fs::read(&source).unwrap()).unwrap();
+        value["scan"]["scan_timestamp"] = json!("2026-12-01T15:00:00Z");
+        fs::write(
+            fixture.root.join("daily-scan/scan-2026-12-01.json"),
+            serde_json::to_vec_pretty(&value).unwrap(),
+        )
+        .unwrap();
+        window.click("open-home", cx);
+    })
+    .unwrap();
+
+    cx.update_window(handle.into(), |_, _, cx| {
+        let state = content.read(cx);
+        assert_eq!(
+            state
+                .session
+                .as_ref()
+                .map(|session| session.session.clone()),
+            Some("2026-12-01".to_string())
+        );
+        assert!(state.sessions.iter().any(|session| session == "2026-12-01"));
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
 fn home_handles_invalid_scan(cx: &mut TestAppContext) {
     let fixture = Fixture::new();
     fs::write(fixture.root.join("daily-scan/scan-2026-11-30.json"), b"{}").unwrap();
