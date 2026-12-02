@@ -1,7 +1,9 @@
 use crate::components;
 use crate::runner::{self, RunnerConfig};
 use crate::screens;
-use crate::screens::actions::{self, ActionOutcome, ActionsWorkspace, RunningAction};
+use crate::screens::actions::{
+    self, ActionCommand, ActionOutcome, ActionsWorkspace, RunningAction,
+};
 use crate::screens::daily::{self, DailyView, RunState};
 use crate::theme::*;
 use gpui_kit::TestSupportExt as _;
@@ -287,21 +289,28 @@ impl AppState {
             cx.notify();
             return;
         }
+        let storage_root = self.runner.storage_root.clone();
+        let home = actions::home_directory();
+        self.actions.outcome = None;
         let plan = match plan {
             Ok(plan) => plan,
             Err(error) => {
-                self.actions.message = Some(format!("Command was not started: {error}"));
+                self.actions.message = Some(format!(
+                    "Command was not started: {}",
+                    actions::redact_text(&error.to_string(), &storage_root, home.as_deref())
+                ));
                 cx.notify();
                 return;
             }
         };
+        let command = ActionCommand::from_plan(&plan, &storage_root, home.as_deref());
         let started = daily::now_rfc3339();
         let cancel = Arc::new(AtomicBool::new(false));
         self.actions.running = Some(RunningAction {
             started_at: started,
+            command: command.clone(),
             cancel: cancel.clone(),
         });
-        self.actions.outcome = None;
         self.actions.message = None;
         cx.spawn(async move |this, cx| {
             let outcome = cx
@@ -312,18 +321,42 @@ impl AppState {
                 this.update(cx, |state, cx| {
                     state.actions.running = None;
                     state.actions.outcome = Some(match outcome {
-                        Ok(outcome) => ActionOutcome::from(outcome),
-                        Err(error) => ActionOutcome {
-                            success: false,
-                            cancelled: false,
-                            timed_out: false,
-                            exit_code: None,
-                            elapsed_ms: 0,
-                            stdout: String::new(),
-                            stderr: error.to_string(),
-                            stdout_truncated: false,
-                            stderr_truncated: false,
-                        },
+                        Ok(outcome) => {
+                            let failure_reason = actions::failure_reason(&outcome);
+                            ActionOutcome {
+                                command: command.clone(),
+                                success: outcome.success,
+                                cancelled: outcome.cancelled,
+                                timed_out: outcome.timed_out,
+                                exit_code: outcome.exit_code,
+                                elapsed_ms: outcome.elapsed_ms,
+                                stdout: outcome.stdout,
+                                stderr: outcome.stderr,
+                                stdout_truncated: outcome.stdout_truncated,
+                                stderr_truncated: outcome.stderr_truncated,
+                                failure_reason,
+                            }
+                        }
+                        Err(error) => {
+                            let message = actions::redact_text(
+                                &error.to_string(),
+                                &storage_root,
+                                home.as_deref(),
+                            );
+                            ActionOutcome {
+                                command: command.clone(),
+                                success: false,
+                                cancelled: false,
+                                timed_out: false,
+                                exit_code: None,
+                                elapsed_ms: 0,
+                                stdout: String::new(),
+                                stderr: message.clone(),
+                                stdout_truncated: false,
+                                stderr_truncated: false,
+                                failure_reason: message,
+                            }
+                        }
                     });
                     cx.notify();
                 });
@@ -331,13 +364,6 @@ impl AppState {
         })
         .detach();
         cx.notify();
-    }
-
-    pub fn actions_run_watchlist(&mut self, cx: &mut Context<Self>) {
-        let symbols =
-            actions::parse_symbols(&self.read_action_input(&self.actions.watchlist_input, cx));
-        let plan = runner::plan_watchlist_screen(&self.runner, &symbols, &self.actions.direction);
-        self.start_action(plan, cx);
     }
 
     pub fn actions_run_coverage(&mut self, cx: &mut Context<Self>) {

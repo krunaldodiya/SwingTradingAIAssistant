@@ -1,6 +1,6 @@
 # Desktop research browser
 
-Status: **Phase 2 daily research workspace**. The app browses retained facts,
+Status: **Phase 3A coverage and query action launcher**. The app browses retained facts,
 runs a fixed allowlist of repository commands after an explicit click, and never
 recomputes research, contacts a provider directly, or places orders.
 
@@ -124,7 +124,7 @@ arbitrary command is accepted.
 
 ## Daily research commands
 
-Only these commands are executable from the app:
+Daily research uses only these commands:
 
 | View | Command |
 |---|---|
@@ -161,30 +161,38 @@ families.
 
 ## Actions (Phase 3)
 
-The Actions screen has three read-only tabs. Each builds exactly one fixed
-argument vector and never uses a shell, a provider call or a desktop
-calculation:
+Phase 3A adds the Coverage and Query tabs. Each builds exactly one fixed
+argument vector and uses no shell:
 
 ```text
-market-data watchlist-screen-current --symbol SYM [--symbol SYM ...] --storage-root ROOT --close-direction UP|DOWN|UNCHANGED --output json
 market-data coverage --segment NSE_EQ --from YYYY-MM-DD --to YYYY-MM-DD --storage-root ROOT --output json (--symbols LIST | --universe nifty50-current)
 market-data query --segment NSE_EQ --from YYYY-MM-DD --to YYYY-MM-DD --storage-root ROOT --output json (--symbols LIST | --universe nifty50-current) --timeframe TF --fields FIELDS --max-rows N
 ```
 
-The watchlist screen accepts 2–10 comma- or space-separated symbols and an
-explicit `UP`/`DOWN`/`UNCHANGED` close direction. Coverage and query accept the
-public `NSE_EQ` segment, a date range and either 1–50 symbols or the retained
-`nifty50-current` universe. Query also accepts a documented timeframe (`1m`,
-`3m`, `5m`, `15m`, `30m`, `1h`, `1d`), a subset of `ts,open,high,low,close,volume`
-and a positive row bound. Inputs are uppercased and validated before spawn.
+Both commands read retained data only; the CLI reports
+`provider_attempt_count: 0`. The desktop accepts the public `NSE_EQ` segment, a
+date range from **2022-01-01** with at most **12 months**, and either **1–50**
+symbols or the retained `nifty50-current` universe. Query also accepts a
+documented timeframe (`1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `1d`), a non-empty
+subset of `ts,open,high,low,close,volume` in canonical order, and a row bound
+that respects the CLI's **10,000** public cap, **366** daily-row cap and
+**5,000** rows across the batch. Invalid input fails before spawn.
 
-Every command uses the same bounded runner as the Daily workspace: 65-minute
-timeout, 1 MiB stdout and 256 KiB stderr caps, and explicit cancellation. The
-screen shows the exit code, elapsed time and bounded stdout/stderr; it does not
-parse or recompute the CLI result, call a provider or change the scan/watchlist.
-`UNAVAILABLE`, `request_invalid` and other CLI outcomes are displayed as
-returned. Downloads, scan/research launchers and observation comparison remain
-later Phase 3 slices.
+At run start the app records and displays the resolved executable, the exact
+argument vector with the storage root redacted as `<storage-root>` and the home
+directory as `~`, the start time, and the command label. The result keeps the
+same command identity and shows the failure reason, exit code, elapsed time and
+bounded stdout/stderr. Every command uses the same bounded runner as the Daily
+workspace: 65-minute timeout, 1 MiB stdout and 256 KiB stderr caps, and explicit
+cancellation. The desktop does not parse or recompute the CLI result, contact a
+provider directly or change the scan/watchlist. `UNAVAILABLE`, `request_invalid`
+and other CLI outcomes are displayed as returned.
+
+The watchlist-screen launcher is deferred to the explicit scan/research slice:
+`watchlist-screen-current` may contact the official calendar/mapping and
+BharatStock price sources and retain evidence even without a refresh flag, so it
+is not read-only under the 3A boundary. It will need its provider effects shown
+and confirmed before it can run from the desktop.
 
 ## Reports
 
@@ -296,8 +304,9 @@ write a JSON export without opening a desktop window.
 
 ## Later phases
 
-Phase 3 adds the action launcher (scan/research/watchlist-screen), downloads,
-comparison and progress/cancellation for those actions. Phase 4 adds read-only
+Phase 3A adds the read-only coverage and query launcher. Later Phase 3 slices
+add the explicit scan/research launcher (including watchlist-screen with its
+provider effects disclosed), downloads, comparison and progress/cancellation. Phase 4 adds read-only
 portfolio and data health. Phase 5 adds paper/evaluation. Phase 6 is separately
 governed analytics for fundamentals, FII/DII, global market, and news/sentiment.
 See PRD sections 6.7–6.13 and Plan 90.

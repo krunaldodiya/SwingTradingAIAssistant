@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use swing_core::is_session_date;
 use thiserror::Error;
+use time::{Date, Month};
 
 pub const STDOUT_LIMIT_BYTES: usize = 1024 * 1024;
 pub const STDERR_LIMIT_BYTES: usize = 256 * 1024;
@@ -22,10 +23,6 @@ pub enum RunnerError {
     InvalidDay(String),
     #[error("invalid symbol: {0}")]
     InvalidSymbol(String),
-    #[error("invalid close direction: {0}")]
-    InvalidDirection(String),
-    #[error("invalid watchlist screen symbols: {0}")]
-    InvalidSymbolList(String),
     #[error("invalid read selection: {0}")]
     InvalidSelection(String),
     #[error("invalid segment: {0}")]
@@ -180,44 +177,6 @@ pub fn plan_custom(config: &RunnerConfig, symbol: &str) -> Result<CommandPlan, R
     })
 }
 
-pub fn plan_watchlist_screen(
-    config: &RunnerConfig,
-    symbols: &[String],
-    direction: &str,
-) -> Result<CommandPlan, RunnerError> {
-    let unique: std::collections::BTreeSet<&str> = symbols.iter().map(String::as_str).collect();
-    if !(2..=10).contains(&symbols.len())
-        || unique.len() != symbols.len()
-        || symbols.iter().any(|symbol| !valid_symbol(symbol))
-    {
-        return Err(RunnerError::InvalidSymbolList(symbols.join(",")));
-    }
-    if !matches!(direction, "UP" | "DOWN" | "UNCHANGED") {
-        return Err(RunnerError::InvalidDirection(direction.to_string()));
-    }
-    require_executable(&config.market_data_bin)?;
-    let mut args = vec!["watchlist-screen-current".to_string()];
-    for symbol in symbols {
-        args.push("--symbol".to_string());
-        args.push(symbol.clone());
-    }
-    args.extend([
-        "--storage-root".to_string(),
-        config.storage_root.display().to_string(),
-        "--close-direction".to_string(),
-        direction.to_string(),
-        "--output".to_string(),
-        "json".to_string(),
-    ]);
-    Ok(CommandPlan {
-        program: config.market_data_bin.clone(),
-        args,
-        cwd: config.repo_root.clone(),
-        label: format!("Watchlist screen {} {}", symbols.join(", "), direction),
-        environment: base_environment(config),
-    })
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ReadSelection {
     Symbols(Vec<String>),
@@ -255,11 +214,31 @@ fn append_selection(args: &mut Vec<String>, selection: &ReadSelection) {
     }
 }
 
+fn parse_session_date(value: &str) -> Option<Date> {
+    if !is_session_date(value) {
+        return None;
+    }
+    let year = value[0..4].parse::<i32>().ok()?;
+    let month = Month::try_from(value[5..7].parse::<u8>().ok()?).ok()?;
+    let day = value[8..10].parse::<u8>().ok()?;
+    Date::from_calendar_date(year, month, day).ok()
+}
+
 fn validate_segment_and_range(segment: &str, from: &str, to: &str) -> Result<(), RunnerError> {
     if segment != "NSE_EQ" {
         return Err(RunnerError::InvalidSegment(segment.to_string()));
     }
-    if !is_session_date(from) || !is_session_date(to) || from > to {
+    let (Some(from_date), Some(to_date)) = (parse_session_date(from), parse_session_date(to))
+    else {
+        return Err(RunnerError::InvalidRange(from.to_string(), to.to_string()));
+    };
+    let earliest = Date::from_calendar_date(2022, Month::January, 1)
+        .expect("the public contract starts in 2022");
+    let month_count = (to_date.year() - from_date.year()) * 12
+        + i32::from(u8::from(to_date.month()))
+        - i32::from(u8::from(from_date.month()))
+        + 1;
+    if from_date > to_date || from_date < earliest || month_count > 12 {
         return Err(RunnerError::InvalidRange(from.to_string(), to.to_string()));
     }
     Ok(())
@@ -329,10 +308,16 @@ pub fn plan_query(config: &RunnerConfig, spec: &QuerySpec<'_>) -> Result<Command
     const FIELDS: [&str; 6] = ["ts", "open", "high", "low", "close", "volume"];
     let fields: Vec<&str> = spec.fields.split(',').map(str::trim).collect();
     let unique: std::collections::BTreeSet<&str> = fields.iter().copied().collect();
+    let canonical: Vec<&str> = FIELDS
+        .iter()
+        .copied()
+        .filter(|field| fields.contains(field))
+        .collect();
     if fields.is_empty()
         || fields.len() > FIELDS.len()
         || unique.len() != fields.len()
         || fields.iter().any(|field| !FIELDS.contains(field))
+        || canonical != fields
     {
         return Err(RunnerError::InvalidFields(fields.join(",")));
     }
@@ -340,8 +325,16 @@ pub fn plan_query(config: &RunnerConfig, spec: &QuerySpec<'_>) -> Result<Command
         .max_rows
         .parse::<u32>()
         .ok()
-        .filter(|rows| (1..=100_000).contains(rows))
+        .filter(|rows| (1..=10_000).contains(rows))
         .ok_or_else(|| RunnerError::InvalidMaxRows(spec.max_rows.to_string()))?;
+    let per_symbol_max = if spec.timeframe == "1d" { 366 } else { 10_000 };
+    let symbol_count = match spec.selection {
+        ReadSelection::Symbols(symbols) => symbols.len() as u32,
+        ReadSelection::UniverseNifty50Current => 50,
+    };
+    if max_rows > per_symbol_max || u64::from(max_rows) * u64::from(symbol_count) > 5_000 {
+        return Err(RunnerError::InvalidMaxRows(spec.max_rows.to_string()));
+    }
     require_executable(&config.market_data_bin)?;
     let mut args = common_range_args(
         config,
@@ -794,47 +787,6 @@ mod tests {
     }
 
     #[test]
-    fn watchlist_screen_plan_uses_an_exact_argument_vector() {
-        let root = tempfile::tempdir().unwrap();
-        let config = config(&root);
-        let symbols = ["TCS".to_string(), "INFY".to_string()];
-        let plan = plan_watchlist_screen(&config, &symbols, "UP").unwrap();
-        assert_eq!(plan.program, config.market_data_bin);
-        assert_eq!(
-            plan.args,
-            vec![
-                "watchlist-screen-current".to_string(),
-                "--symbol".to_string(),
-                "TCS".to_string(),
-                "--symbol".to_string(),
-                "INFY".to_string(),
-                "--storage-root".to_string(),
-                config.storage_root.display().to_string(),
-                "--close-direction".to_string(),
-                "UP".to_string(),
-                "--output".to_string(),
-                "json".to_string(),
-            ]
-        );
-        for direction in ["UP", "DOWN", "UNCHANGED"] {
-            assert!(plan_watchlist_screen(&config, &symbols, direction).is_ok());
-        }
-        assert!(matches!(
-            plan_watchlist_screen(&config, &symbols, "SIDEWAYS"),
-            Err(RunnerError::InvalidDirection(_))
-        ));
-        assert!(matches!(
-            plan_watchlist_screen(&config, &symbols[..1], "UP"),
-            Err(RunnerError::InvalidSymbolList(_))
-        ));
-        let duplicate = ["TCS".to_string(), "TCS".to_string()];
-        assert!(matches!(
-            plan_watchlist_screen(&config, &duplicate, "UP"),
-            Err(RunnerError::InvalidSymbolList(_))
-        ));
-    }
-
-    #[test]
     fn coverage_plan_uses_an_exact_argument_vector() {
         let root = tempfile::tempdir().unwrap();
         let config = config(&root);
@@ -890,6 +842,15 @@ mod tests {
             ),
             Err(RunnerError::InvalidSelection(_))
         ));
+        assert!(matches!(
+            plan_coverage(&config, "NSE_EQ", "2021-12-01", "2021-12-31", &selection),
+            Err(RunnerError::InvalidRange(_, _))
+        ));
+        assert!(matches!(
+            plan_coverage(&config, "NSE_EQ", "2025-01-01", "2026-01-31", &selection),
+            Err(RunnerError::InvalidRange(_, _))
+        ));
+        assert!(plan_coverage(&config, "NSE_EQ", "2022-01-01", "2022-12-01", &selection).is_ok());
     }
 
     #[test]
@@ -958,6 +919,54 @@ mod tests {
         ));
         assert!(matches!(
             invalid("1d", "close", "0"),
+            Err(RunnerError::InvalidMaxRows(_))
+        ));
+        assert!(matches!(
+            invalid("1d", "close", "367"),
+            Err(RunnerError::InvalidMaxRows(_))
+        ));
+        assert!(matches!(
+            invalid("1m", "close", "10001"),
+            Err(RunnerError::InvalidMaxRows(_))
+        ));
+        assert!(matches!(
+            invalid("1d", "close,ts", "30"),
+            Err(RunnerError::InvalidFields(_))
+        ));
+        let too_many = ReadSelection::Symbols(vec![
+            "TCS".to_string(),
+            "INFY".to_string(),
+            "ABB".to_string(),
+        ]);
+        assert!(matches!(
+            plan_query(
+                &config,
+                &QuerySpec {
+                    segment: "NSE_EQ",
+                    from: "2026-11-01",
+                    to: "2026-11-30",
+                    selection: &too_many,
+                    timeframe: "1d",
+                    fields: "ts,close",
+                    max_rows: "2000",
+                }
+            ),
+            Err(RunnerError::InvalidMaxRows(_))
+        ));
+        let universe_too_many = ReadSelection::UniverseNifty50Current;
+        assert!(matches!(
+            plan_query(
+                &config,
+                &QuerySpec {
+                    segment: "NSE_EQ",
+                    from: "2026-11-01",
+                    to: "2026-11-30",
+                    selection: &universe_too_many,
+                    timeframe: "1d",
+                    fields: "ts,close",
+                    max_rows: "101",
+                }
+            ),
             Err(RunnerError::InvalidMaxRows(_))
         ));
     }

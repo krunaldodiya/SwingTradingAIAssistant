@@ -1,5 +1,5 @@
 use crate::app::{AppState, Screen};
-use crate::screens::actions::{ActionMode, ActionOutcome, RunningAction};
+use crate::screens::actions::{ActionCommand, ActionMode, ActionOutcome, RunningAction};
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
@@ -325,35 +325,17 @@ fn actions_screen_is_a_bounded_read_only_launcher(cx: &mut TestAppContext) {
         window.click("open-actions", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Actions);
-        assert!(window.try_find("actions-run-watchlist").is_some());
-
-        // An empty symbol list must fail before any process can start.
-        window.click("actions-run-watchlist", cx);
-        window.draw(cx).clear(cx);
-        let state = content.read(cx);
-        assert!(state.actions.running.is_none());
-        assert!(state.actions.outcome.is_none());
-        assert!(
-            state
-                .actions
-                .message
-                .as_deref()
-                .unwrap_or_default()
-                .contains("invalid watchlist screen symbols"),
-            "message: {:?}",
-            state.actions.message
-        );
-
-        // Coverage and query share the range form; empty dates fail closed.
-        window.click("actions-mode-coverage", cx);
-        window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).actions.mode, ActionMode::Coverage);
         assert!(window.try_find("actions-run-range").is_some());
         assert!(window.try_find("actions-form-coverage").is_some());
+        assert!(window.try_find("actions-mode-watchlist").is_none());
+
+        // Empty dates fail closed before any process can start.
         window.click("actions-run-range", cx);
         window.draw(cx).clear(cx);
         let state = content.read(cx);
         assert!(state.actions.running.is_none());
+        assert!(state.actions.outcome.is_none());
         let message = window
             .find("actions-message")
             .label()
@@ -365,28 +347,47 @@ fn actions_screen_is_a_bounded_read_only_launcher(cx: &mut TestAppContext) {
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).actions.mode, ActionMode::Query);
         assert!(window.try_find("actions-form-query").is_some());
+        assert!(window.try_find("actions-form-coverage").is_none());
         window.click("actions-universe", cx);
         window.draw(cx).clear(cx);
         assert!(content.read(cx).actions.universe);
 
-        // Running, cancel and result display are explicit.
+        // Running, cancel, command provenance and bounded result are explicit.
         let cancel = Arc::new(AtomicBool::new(false));
         let observed = cancel.clone();
+        let command = ActionCommand {
+            label: "Query 2026-12-01..2026-12-01 1d".to_string(),
+            executable: "~/.venv/bin/market-data".to_string(),
+            arguments: vec![
+                "query".to_string(),
+                "--storage-root".to_string(),
+                "<storage-root>".to_string(),
+                "--max-rows".to_string(),
+                "30".to_string(),
+            ],
+        };
+        let long_stdout = (0..205)
+            .map(|index| format!("row-{index}"))
+            .collect::<Vec<_>>()
+            .join("\n");
         content.update(cx, |state, cx| {
             state.actions.running = Some(RunningAction {
                 started_at: "2026-12-02T00:00:00Z".to_string(),
+                command: command.clone(),
                 cancel: cancel.clone(),
             });
             state.actions.outcome = Some(ActionOutcome {
-                success: true,
+                command: command.clone(),
+                success: false,
                 cancelled: false,
                 timed_out: false,
-                exit_code: Some(0),
+                exit_code: Some(4),
                 elapsed_ms: 12,
-                stdout: "{\"ok\":true}".to_string(),
-                stderr: String::new(),
-                stdout_truncated: false,
+                stdout: long_stdout,
+                stderr: "request_invalid".to_string(),
+                stdout_truncated: true,
                 stderr_truncated: false,
+                failure_reason: "exit 4".to_string(),
             });
             cx.notify();
         });
@@ -394,10 +395,22 @@ fn actions_screen_is_a_bounded_read_only_launcher(cx: &mut TestAppContext) {
         assert!(window.try_find("actions-cancel").is_some());
         assert!(window.try_find("actions-output-stdout").is_some());
         assert!(window.try_find("actions-output-stderr").is_some());
-        assert_eq!(
-            window.find("actions-result-status").label(),
-            Some("SUCCESS")
-        );
+        assert!(window.try_find("actions-truncated-stdout").is_some());
+        let running_command = window
+            .find("actions-running-command")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(running_command.contains("~/.venv/bin/market-data"));
+        assert!(running_command.contains("<storage-root>"));
+        let result_command = window
+            .find("actions-result-command")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(result_command.contains("Query 2026-12-01..2026-12-01 1d"));
+        assert_eq!(window.find("actions-result-status").label(), Some("FAILED"));
+        assert_eq!(window.find("actions-result-reason").label(), Some("exit 4"));
         window.click("actions-cancel", cx);
         assert!(observed.load(Ordering::Relaxed));
 

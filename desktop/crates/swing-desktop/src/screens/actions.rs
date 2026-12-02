@@ -1,5 +1,6 @@
-//! Bounded, read-only action launcher. The CLI owns every fact; this screen
-//! only passes a fixed argument vector and displays the bounded result.
+//! Bounded, read-only coverage and query launcher. The CLI owns every fact;
+//! this screen only passes a fixed argument vector and displays the bounded
+//! result with its exact command provenance.
 
 use crate::app::AppState;
 use crate::components;
@@ -10,14 +11,12 @@ use gpui_kit::TestSupportExt as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, FontWeight, Window, div, px};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-pub const DIRECTIONS: [&str; 3] = ["UP", "DOWN", "UNCHANGED"];
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ActionMode {
-    Watchlist,
     Coverage,
     Query,
 }
@@ -25,7 +24,6 @@ pub enum ActionMode {
 impl ActionMode {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Watchlist => "Watchlist screen",
             Self::Coverage => "Coverage",
             Self::Query => "Query",
         }
@@ -33,21 +31,89 @@ impl ActionMode {
 
     pub fn key(self) -> &'static str {
         match self {
-            Self::Watchlist => "watchlist",
             Self::Coverage => "coverage",
             Self::Query => "query",
         }
     }
 }
 
+/// Exact command identity shown to the owner. Private paths are redacted at
+/// construction time so the running and result panels cannot leak them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ActionCommand {
+    pub label: String,
+    pub executable: String,
+    pub arguments: Vec<String>,
+}
+
+impl ActionCommand {
+    pub fn from_plan(plan: &runner::CommandPlan, storage_root: &Path, home: Option<&Path>) -> Self {
+        Self {
+            label: redact_text(&plan.label, storage_root, home),
+            executable: redact_text(&plan.program.display().to_string(), storage_root, home),
+            arguments: plan
+                .args
+                .iter()
+                .map(|argument| redact_text(argument, storage_root, home))
+                .collect(),
+        }
+    }
+
+    pub fn command_line(&self) -> String {
+        self.arguments.join(" ")
+    }
+}
+
+pub fn redact_text(value: &str, storage_root: &Path, home: Option<&Path>) -> String {
+    let mut redacted = value.replace(&storage_root.display().to_string(), "<storage-root>");
+    if let Some(home) = home {
+        redacted = redacted.replace(&home.display().to_string(), "~");
+    }
+    redacted
+}
+
+pub fn home_directory() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
+}
+
+/// Stable one-line reason for the result panel. Stdout is already displayed
+/// separately, so it is not repeated here.
+pub fn failure_reason(outcome: &runner::CommandOutcome) -> String {
+    if outcome.cancelled {
+        return "cancelled".to_string();
+    }
+    if outcome.timed_out {
+        return "timeout".to_string();
+    }
+    if outcome.success {
+        return "ok".to_string();
+    }
+    let code = outcome
+        .exit_code
+        .map(|code| code.to_string())
+        .unwrap_or_else(|| "signal".to_string());
+    let detail = outcome
+        .stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(|line| line.chars().take(160).collect::<String>());
+    match detail {
+        Some(detail) => format!("exit {code}: {detail}"),
+        None => format!("exit {code}"),
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct RunningAction {
     pub started_at: String,
+    pub command: ActionCommand,
     pub cancel: Arc<AtomicBool>,
 }
 
 #[derive(Clone, Debug)]
 pub struct ActionOutcome {
+    pub command: ActionCommand,
     pub success: bool,
     pub cancelled: bool,
     pub timed_out: bool,
@@ -57,28 +123,11 @@ pub struct ActionOutcome {
     pub stderr: String,
     pub stdout_truncated: bool,
     pub stderr_truncated: bool,
-}
-
-impl From<runner::CommandOutcome> for ActionOutcome {
-    fn from(value: runner::CommandOutcome) -> Self {
-        Self {
-            success: value.success,
-            cancelled: value.cancelled,
-            timed_out: value.timed_out,
-            exit_code: value.exit_code,
-            elapsed_ms: value.elapsed_ms,
-            stdout: value.stdout,
-            stderr: value.stderr,
-            stdout_truncated: value.stdout_truncated,
-            stderr_truncated: value.stderr_truncated,
-        }
-    }
+    pub failure_reason: String,
 }
 
 pub struct ActionsWorkspace {
     pub mode: ActionMode,
-    pub direction: String,
-    pub watchlist_input: Option<gpui_kit::Entity<InputState>>,
     pub segment_input: Option<gpui_kit::Entity<InputState>>,
     pub from_input: Option<gpui_kit::Entity<InputState>>,
     pub to_input: Option<gpui_kit::Entity<InputState>>,
@@ -95,9 +144,7 @@ pub struct ActionsWorkspace {
 impl ActionsWorkspace {
     pub fn new() -> Self {
         Self {
-            mode: ActionMode::Watchlist,
-            direction: "UP".to_string(),
-            watchlist_input: None,
+            mode: ActionMode::Coverage,
             segment_input: None,
             from_input: None,
             to_input: None,
@@ -129,11 +176,6 @@ pub fn parse_symbols(value: &str) -> Vec<String> {
 }
 
 pub fn ensure_inputs(state: &mut AppState, window: &mut Window, cx: &mut Context<AppState>) {
-    if state.actions.watchlist_input.is_none() {
-        state.actions.watchlist_input = Some(cx.new(|cx| {
-            InputState::new(window, cx).placeholder("2–10 NSE symbols, comma-separated")
-        }));
-    }
     if state.actions.segment_input.is_none() {
         state.actions.segment_input = Some(cx.new(|cx| {
             InputState::new(window, cx)
@@ -162,10 +204,11 @@ pub fn ensure_inputs(state: &mut AppState, window: &mut Window, cx: &mut Context
         }));
     }
     if state.actions.fields_input.is_none() {
-        state.actions.fields_input =
-            Some(cx.new(|cx| {
-                InputState::new(window, cx).placeholder("ts,open,high,low,close,volume")
-            }));
+        state.actions.fields_input = Some(cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("ts,open,high,low,close,volume")
+                .default_value("ts,open,high,low,close,volume")
+        }));
     }
     if state.actions.max_rows_input.is_none() {
         state.actions.max_rows_input = Some(cx.new(|cx| {
@@ -186,10 +229,7 @@ pub fn render(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
         .w_full();
     root = root.child(header(cx));
     root = root.child(mode_tabs(state, cx));
-    root = root.child(match state.actions.mode {
-        ActionMode::Watchlist => watchlist_form(state, cx),
-        ActionMode::Coverage | ActionMode::Query => range_form(state, cx),
-    });
+    root = root.child(range_form(state, cx));
     if let Some(running) = &state.actions.running {
         root = root.child(running_panel(running, cx));
     }
@@ -210,7 +250,7 @@ fn header(cx: &mut Context<AppState>) -> AnyElement {
                 .child("Action launcher"),
         )
         .child(div().text_sm().text_color(muted()).child(
-            "Read-only commands over retained data. The CLI owns the result; no provider call or research calculation is made here.",
+            "Read-only coverage and query over retained data. The CLI owns the result; no provider call or research calculation is made here.",
         ));
     div()
         .flex()
@@ -235,130 +275,49 @@ fn mode_tabs(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
         .flex_row()
         .gap_1()
         .w_full()
-        .children(
-            [
-                ActionMode::Watchlist,
-                ActionMode::Coverage,
-                ActionMode::Query,
-            ]
-            .map(|mode| {
-                let selected = state.actions.mode == mode;
-                div()
-                    .id(format!("actions-mode-{}", mode.key()))
-                    .test_support()
-                    .px_3()
-                    .py_2()
-                    .rounded_md()
-                    .bg(if selected { accent() } else { surface_alt() })
-                    .border_1()
-                    .border_color(if selected { accent() } else { border() })
-                    .cursor_pointer()
-                    .hover(|style| style.bg(hover()))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(if selected { bg() } else { text() })
-                            .child(mode.label()),
-                    )
-                    .on_click(cx.listener(move |state, _, _, cx| {
-                        state.actions.mode = mode;
-                        state.actions.message = None;
-                        cx.notify();
-                    }))
-            }),
-        )
-        .into_any_element()
-}
-
-fn watchlist_form(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
-    let running = state.actions.running.is_some();
-    let mut form = div()
-        .flex()
-        .flex_col()
-        .gap_3()
-        .w_full()
-        .child(components::note(
-            "Fixed command: market-data watchlist-screen-current --symbol SYMBOL … (2–10, repeated) --storage-root ROOT --close-direction DIRECTION --output json",
-        ))
-        .child(
+        .children([ActionMode::Coverage, ActionMode::Query].map(|mode| {
+            let selected = state.actions.mode == mode;
             div()
-                .flex()
-                .flex_row()
-                .items_end()
-                .gap_3()
-                .w_full()
-                .child(labeled_input(
-                    "Symbols",
-                    280.,
-                    state
-                        .actions
-                        .watchlist_input
-                        .as_ref()
-                        .expect("watchlist input initialized"),
-                ))
+                .id(format!("actions-mode-{}", mode.key()))
+                .test_support()
+                .px_3()
+                .py_2()
+                .rounded_md()
+                .bg(if selected { accent() } else { surface_alt() })
+                .border_1()
+                .border_color(if selected { accent() } else { border() })
+                .cursor_pointer()
+                .hover(|style| style.bg(hover()))
                 .child(
                     div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(div().text_xs().text_color(muted()).child("Close direction"))
-                        .child(div().flex().flex_row().gap_1().children(
-                            DIRECTIONS.iter().map(|direction| {
-                                let selected = state.actions.direction == *direction;
-                                let value = (*direction).to_string();
-                                div()
-                                    .id(format!("action-direction-{direction}"))
-                                    .test_support()
-                                    .px_3()
-                                    .py_2()
-                                    .rounded_md()
-                                    .bg(if selected { accent() } else { surface_alt() })
-                                    .border_1()
-                                    .border_color(if selected { accent() } else { border() })
-                                    .cursor_pointer()
-                                    .hover(|style| style.bg(hover()))
-                                    .child(div().text_xs().text_color(if selected { bg() } else { text() }).child(*direction))
-                                    .on_click(cx.listener(move |state, _, _, cx| {
-                                        state.actions.direction = value.clone();
-                                        cx.notify();
-                                    }))
-                            }),
-                        )),
+                        .text_xs()
+                        .text_color(if selected { bg() } else { text() })
+                        .child(mode.label()),
                 )
-                .child(action_button(
-                    "actions-run-watchlist",
-                    "Run watchlist screen",
-                    cx,
-                    |state, cx| state.actions_run_watchlist(cx),
-                )),
-        )
-        .when(running, |this| {
-            this.child(components::note(
-                "A command is running; cancel it before starting another.",
-            ))
-        });
-    form = form.child(message(status_message(state)));
-    div()
-        .id("actions-form-watchlist")
-        .test_support()
-        .w_full()
-        .child(components::section("Watchlist screen", form))
+                .on_click(cx.listener(move |state, _, _, cx| {
+                    state.actions.mode = mode;
+                    state.actions.outcome = None;
+                    state.actions.message = None;
+                    cx.notify();
+                }))
+        }))
         .into_any_element()
 }
 
 fn range_form(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
     let query = state.actions.mode == ActionMode::Query;
     let command = if query { "query" } else { "coverage" };
+    let note = if query {
+        "Fixed command: market-data query --segment NSE_EQ --from YYYY-MM-DD --to YYYY-MM-DD --storage-root ROOT --output json (--symbols LIST | --universe nifty50-current) --timeframe TF --fields FIELDS --max-rows N"
+    } else {
+        "Fixed command: market-data coverage --segment NSE_EQ --from YYYY-MM-DD --to YYYY-MM-DD --storage-root ROOT --output json (--symbols LIST | --universe nifty50-current)"
+    };
     let mut form = div()
         .flex()
         .flex_col()
         .gap_3()
         .w_full()
-        .child(components::note(if query {
-            "Fixed command: market-data query --segment NSE_EQ --from YYYY-MM-DD --to YYYY-MM-DD --storage-root ROOT --output json (--symbols LIST | --universe nifty50-current) --timeframe TF --fields FIELDS --max-rows N"
-        } else {
-            "Fixed command: market-data coverage --segment NSE_EQ --from YYYY-MM-DD --to YYYY-MM-DD --storage-root ROOT --output json (--symbols LIST | --universe nifty50-current)"
-        }))
+        .child(components::note(note))
         .child(
             div()
                 .flex()
@@ -404,7 +363,7 @@ fn range_form(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
                         state.actions.timeframe_input.as_ref().expect("timeframe input"),
                     ))
                     .child(labeled_input(
-                        "Fields",
+                        "Fields (canonical order)",
                         300.,
                         state.actions.fields_input.as_ref().expect("fields input"),
                     ))
@@ -443,7 +402,7 @@ fn range_form(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
                 "A command is running; cancel it before starting another.",
             ))
         });
-    form = form.child(message(status_message(state)));
+    form = form.child(message(state.actions.message.clone()));
     div()
         .id(if query {
             "actions-form-query"
@@ -496,10 +455,6 @@ fn universe_button(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
         .into_any_element()
 }
 
-fn status_message(state: &AppState) -> Option<String> {
-    state.actions.message.clone()
-}
-
 fn message(value: Option<String>) -> AnyElement {
     match value {
         Some(message) => div()
@@ -534,23 +489,31 @@ fn running_panel(running: &RunningAction, cx: &mut Context<AppState>) -> AnyElem
         "Running",
         div()
             .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
+            .flex_col()
             .gap_3()
             .w_full()
+            .child(command_details("actions-running-command", &running.command))
             .child(
                 div()
-                    .text_sm()
-                    .text_color(text())
-                    .child(format!("Started {}", running.started_at)),
-            )
-            .child(action_button(
-                "actions-cancel",
-                "Cancel",
-                cx,
-                |state, cx| state.actions_cancel(cx),
-            )),
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .w_full()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(text())
+                            .child(format!("Started {}", running.started_at)),
+                    )
+                    .child(action_button(
+                        "actions-cancel",
+                        "Cancel",
+                        cx,
+                        |state, cx| state.actions_cancel(cx),
+                    )),
+            ),
     )
     .into_any_element()
 }
@@ -574,6 +537,7 @@ fn result_panel(outcome: &ActionOutcome) -> AnyElement {
     };
     let mut body = div().flex().flex_col().gap_2().w_full();
     body = body
+        .child(command_details("actions-result-command", &outcome.command))
         .child(
             div()
                 .flex()
@@ -596,6 +560,15 @@ fn result_panel(outcome: &ActionOutcome) -> AnyElement {
                     outcome.elapsed_ms
                 ))),
         )
+        .child(
+            div()
+                .id("actions-result-reason")
+                .test_support()
+                .aria_label(outcome.failure_reason.clone())
+                .text_xs()
+                .text_color(muted())
+                .child(format!("Reason: {}", outcome.failure_reason)),
+        )
         .child(output_block(
             "stdout",
             &outcome.stdout,
@@ -609,6 +582,42 @@ fn result_panel(outcome: &ActionOutcome) -> AnyElement {
     components::section("Result", body).into_any_element()
 }
 
+fn command_details(id: &'static str, command: &ActionCommand) -> AnyElement {
+    div()
+        .id(id)
+        .test_support()
+        .aria_label(format!(
+            "{} | {} | {}",
+            command.label,
+            command.executable,
+            command.command_line()
+        ))
+        .flex()
+        .flex_col()
+        .gap_1()
+        .w_full()
+        .child(
+            div()
+                .text_xs()
+                .font_weight(FontWeight::BOLD)
+                .text_color(text())
+                .child(command.label.clone()),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(muted())
+                .child(format!("Executable: {}", command.executable)),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(muted())
+                .child(format!("Arguments: {}", command.command_line())),
+        )
+        .into_any_element()
+}
+
 fn output_block(label: &str, value: &str, truncated: bool) -> AnyElement {
     let mut body = div().flex().flex_col().gap_1().w_full();
     if value.is_empty() {
@@ -618,9 +627,15 @@ fn output_block(label: &str, value: &str, truncated: bool) -> AnyElement {
             body = body.child(div().text_xs().text_color(text()).child(line.to_string()));
         }
         if truncated || value.lines().count() > 200 {
-            body = body.child(components::note(
-                "Output is bounded/truncated; the complete result remains in the CLI-owned artifact.",
-            ));
+            body = body.child(
+                div()
+                    .id(format!("actions-truncated-{label}"))
+                    .test_support()
+                    .w_full()
+                    .child(components::note(
+                        "Output is bounded/truncated; the desktop does not retain the omitted bytes.",
+                    )),
+            );
         }
     }
     div()
@@ -655,13 +670,15 @@ fn action_button(
 
 #[cfg(test)]
 mod tests {
-    use super::{ActionMode, ActionsWorkspace, parse_symbols};
+    use super::{
+        ActionCommand, ActionMode, ActionsWorkspace, failure_reason, parse_symbols, redact_text,
+    };
+    use std::path::{Path, PathBuf};
 
     #[test]
-    fn direction_and_mode_start_explicit() {
+    fn mode_starts_on_coverage_and_inputs_are_empty() {
         let actions = ActionsWorkspace::new();
-        assert_eq!(actions.direction, "UP");
-        assert_eq!(actions.mode, ActionMode::Watchlist);
+        assert_eq!(actions.mode, ActionMode::Coverage);
         assert!(!actions.universe);
         assert!(actions.running.is_none());
         assert!(actions.outcome.is_none());
@@ -670,13 +687,68 @@ mod tests {
     #[test]
     fn symbols_are_uppercased_split_and_kept_in_order() {
         assert_eq!(
-            parse_symbols(" reliance, POLICYBZR\nABB "),
+            parse_symbols(" reliance, POLICYBZR\nTCS "),
             vec![
                 "RELIANCE".to_string(),
                 "POLICYBZR".to_string(),
-                "ABB".to_string()
+                "TCS".to_string()
             ]
         );
         assert!(parse_symbols(" , \n").is_empty());
+    }
+
+    #[test]
+    fn private_paths_are_redacted_from_command_provenance() {
+        let storage_root = Path::new("/home/owner/private-data");
+        let home = Path::new("/home/owner");
+        let plan = crate::runner::CommandPlan {
+            program: PathBuf::from("/home/owner/.venv/bin/market-data"),
+            args: vec![
+                "coverage".to_string(),
+                "--storage-root".to_string(),
+                storage_root.display().to_string(),
+                "--symbols".to_string(),
+                "TCS,INFY".to_string(),
+            ],
+            cwd: PathBuf::from("/home/owner/repo"),
+            label: "Coverage 2026-11-01..2026-11-30".to_string(),
+            environment: Vec::new(),
+        };
+        let command = ActionCommand::from_plan(&plan, storage_root, Some(home));
+        let rendered = format!(
+            "{} {} {}",
+            command.label,
+            command.executable,
+            command.command_line()
+        );
+        assert!(rendered.contains("<storage-root>"), "{rendered}");
+        assert!(rendered.contains("~/.venv/bin/market-data"), "{rendered}");
+        assert!(!rendered.contains("/home/owner"), "{rendered}");
+        assert_eq!(
+            redact_text("/home/owner/private-data/x", storage_root, Some(home)),
+            "<storage-root>/x"
+        );
+    }
+
+    #[test]
+    fn failure_reason_is_one_line_and_does_not_repeat_stdout() {
+        let outcome = crate::runner::CommandOutcome {
+            exit_code: Some(4),
+            success: false,
+            cancelled: false,
+            timed_out: false,
+            elapsed_ms: 1,
+            stdout: "{\"command\":\"coverage\"}".to_string(),
+            stderr: String::new(),
+            stdout_truncated: false,
+            stderr_truncated: false,
+        };
+        assert_eq!(failure_reason(&outcome), "exit 4");
+        let with_stderr = crate::runner::CommandOutcome {
+            stderr: "request_invalid\n".to_string(),
+            exit_code: Some(2),
+            ..outcome
+        };
+        assert_eq!(failure_reason(&with_stderr), "exit 2: request_invalid");
     }
 }
