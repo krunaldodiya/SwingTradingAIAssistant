@@ -267,6 +267,16 @@ fn home_is_default_and_links_to_daily_and_reports(cx: &mut TestAppContext) {
         assert_eq!(content.read(cx).screen, Screen::Home);
         assert!(window.try_find("home-open-daily").is_some());
         assert!(window.try_find("home-open-report").is_some());
+        assert!(window.try_find("candidate-AAA").is_some());
+        assert!(window.try_find("home-watchlist").is_some());
+        assert!(window.try_find("home-data-health").is_some());
+        assert!(window.try_find("home-timers").is_some());
+        let session_label = window
+            .find("home-session-subtitle")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(session_label.contains("2026-11-30"));
         for id in [
             "home-context-global_macro",
             "home-context-news_sentiment",
@@ -915,6 +925,7 @@ fn selecting_today_keeps_a_storage_root_error(cx: &mut TestAppContext) {
         assert_eq!(content.read(cx).screen, Screen::Home);
         assert!(content.read(cx).error.is_some());
         assert!(window.try_find("home-empty-open-daily").is_some());
+        assert!(window.try_find("home-watchlist").is_some());
         let label = window
             .find("home-context-global_macro")
             .label()

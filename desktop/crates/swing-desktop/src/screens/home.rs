@@ -33,6 +33,7 @@ pub fn render(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
             ),
         ));
         root = root.child(empty_links(state, cx));
+        root = root.child(watchlist(state, cx));
         root = root.child(static_context_gaps());
     }
     root = root.child(timers(state, cx));
@@ -45,7 +46,7 @@ fn header(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
         .as_ref()
         .map(|session| {
             format!(
-                "Latest completed session {} · every value is copied from a retained artifact.",
+                "Latest completed session {} · every market value is copied from a retained artifact; watchlist and timer state are app-owned.",
                 session.session
             )
         })
@@ -62,6 +63,8 @@ fn header(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
                 .flex()
                 .flex_col()
                 .gap_1()
+                .flex_1()
+                .min_w(px(0.))
                 .child(
                     div()
                         .text_xl()
@@ -69,7 +72,15 @@ fn header(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
                         .text_color(text())
                         .child("Latest research"),
                 )
-                .child(div().text_sm().text_color(muted()).child(subtitle)),
+                .child(
+                    div()
+                        .id("home-session-subtitle")
+                        .test_support()
+                        .aria_label(subtitle.clone())
+                        .text_sm()
+                        .text_color(muted())
+                        .child(subtitle),
+                ),
         )
         .child(
             div()
@@ -213,13 +224,20 @@ fn watchlist(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
             ),
         );
     }
+    if let Some((_ok, message)) = &state.daily.watchlist_message {
+        body = body.child(components::note(&format!("Watchlist state: {message}")));
+    }
     body = body.child(action_button(
         "home-open-watchlist",
         "Manage in Daily research",
         cx,
         |state, cx| state.show_daily(cx),
     ));
-    components::section("Watchlist", body).into_any_element()
+    div()
+        .id("home-watchlist")
+        .test_support()
+        .child(components::section("Watchlist", body))
+        .into_any_element()
 }
 
 fn data_health(session: &SessionView) -> AnyElement {
@@ -275,7 +293,11 @@ fn data_health(session: &SessionView) -> AnyElement {
             components::cell(620., detail).into_any_element(),
         ]));
     }
-    components::section("Data health", body).into_any_element()
+    div()
+        .id("home-data-health")
+        .test_support()
+        .child(components::section("Data health", body))
+        .into_any_element()
 }
 
 fn context_gaps(session: &SessionView) -> AnyElement {
@@ -352,6 +374,9 @@ fn timers(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
     body = body.child(components::note(
         "OS scheduler owns execution. The app only reads status; install or change units from Daily research with explicit confirmation.",
     ));
+    if let Some(message) = &state.daily.timer_message {
+        body = body.child(components::note(&format!("Timer status: {message}")));
+    }
     if state.daily.timers.is_empty() {
         body = body.child(components::note("No timer status was read."));
     } else {
@@ -381,7 +406,11 @@ fn timers(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
         cx,
         |state, cx| state.show_daily(cx),
     ));
-    components::section("Research timers", body).into_any_element()
+    div()
+        .id("home-timers")
+        .test_support()
+        .child(components::section("Research timers", body))
+        .into_any_element()
 }
 
 fn action_button(
