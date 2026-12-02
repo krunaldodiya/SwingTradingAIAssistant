@@ -7,6 +7,11 @@
 # or cloning the checkout therefore requires a rebuild, not a copy. This script
 # detects that condition and recreates .venv in place from uv.lock.
 #
+# It also runs the source-at-rest permission preflight. A checkout written under
+# umask 002 can leave tracked source files at 0664; the runtime source verifier
+# rejects group/other write bits. The preflight removes only those bits and
+# never changes file content or runtime-identity manifests.
+#
 # Usage:
 #   scripts/ensure_local_environment.sh            # verify, repair if stale
 #   scripts/ensure_local_environment.sh --check    # verify only, never write
@@ -15,6 +20,7 @@
 # Environment overrides:
 #   SWING_REPO        checkout root (default: parent of this script)
 #   SWING_UV_BIN      uv executable (default: uv on PATH)
+#   SWING_PYTHON      Python 3 executable for the source guard (default: python3)
 #
 # Exit codes: 0 healthy or repaired, 1 stale in --check mode, 2 invalid input,
 # 3 repair failed or uv unavailable.
@@ -42,6 +48,34 @@ say() { [ "$QUIET" -eq 1 ] || echo "environment: $*"; }
 
 VENV="$REPO/.venv"
 PY="$VENV/bin/python"
+SOURCE_GUARD="$REPO/scripts/ensure_source_permissions.py"
+SOURCE_ROOT="$REPO/src/swing_trading_ai_assistant"
+
+# Repair only group/other write bits on runtime source. A missing source root is
+# left to the environment import check, which reports the real failure. Unsafe
+# paths and failed repairs stop before any provider or scan work.
+run_source_guard() {
+  [ -d "$SOURCE_ROOT" ] || return 0
+  if [ ! -f "$SOURCE_GUARD" ]; then
+    echo "environment_failed: missing $SOURCE_GUARD" >&2
+    return 3
+  fi
+  local guard=(--repo "$REPO")
+  [ "$CHECK" -eq 1 ] && guard+=(--check)
+  [ "$QUIET" -eq 1 ] && guard+=(--quiet)
+  "${SWING_PYTHON:-python3}" "$SOURCE_GUARD" "${guard[@]}"
+}
+
+run_source_guard
+guard_code=$?
+if [ "$guard_code" -ne 0 ]; then
+  if [ "$guard_code" -eq 1 ] && [ "$CHECK" -eq 1 ]; then
+    echo "environment_stale: source permissions require repair" >&2
+    exit 1
+  fi
+  echo "environment_failed: source permission preflight failed (exit $guard_code)" >&2
+  exit 3
+fi
 
 # Project entry points declared in pyproject.toml. Each console script carries
 # the absolute interpreter path, so a moved checkout leaves them unrunnable.
@@ -63,16 +97,27 @@ check() {
     "$PY" -c 'import sys, swing_trading_ai_assistant, equity_data_downloader; assert sys.version_info[:2] == (3, 11)' \
       >/dev/null 2>&1 || problems+=("$VENV is not a working Python 3.11 project environment")
   fi
-  local name expected shebang
+  local name expected shebang trampoline
   expected="#!$PY"
+  # uv 0.13+ writes a POSIX trampoline instead of a direct shebang. Its second
+  # line must exec this checkout's interpreter; an old or foreign path is stale.
+  expected_trampoline="'''exec' '$PY' \"\$0\" \"\$@\""
   for name in "${ENTRYPOINTS[@]}"; do
     if [ ! -f "$VENV/bin/$name" ]; then
       problems+=("missing entry point $VENV/bin/$name")
       continue
     fi
     IFS= read -r shebang < "$VENV/bin/$name" || shebang=""
-    [ "$shebang" = "$expected" ] || \
-      problems+=("$name points at ${shebang#\#!} instead of $PY")
+    if [ "$shebang" = "$expected" ]; then
+      continue
+    fi
+    if [ "$shebang" = "#!/bin/sh" ]; then
+      trampoline=$(sed -n '2p' "$VENV/bin/$name")
+      if [ "$trampoline" = "$expected_trampoline" ]; then
+        continue
+      fi
+    fi
+    problems+=("$name does not exec $PY (found: $shebang)")
   done
   local activate="$VENV/bin/activate"
   if [ -f "$activate" ]; then

@@ -15,6 +15,9 @@ def _repo(tmp_path: Path) -> Path:
     (repo / "scripts").mkdir(parents=True)
     (repo / ".venv" / "bin").mkdir(parents=True)
     shutil.copy2(SCRIPT, repo / "scripts" / "premarket_brief.sh")
+    ensure = repo / "scripts" / "ensure_local_environment.sh"
+    ensure.write_text("#!/usr/bin/env bash\nexit 0\n")
+    ensure.chmod(0o755)
     return repo
 
 
@@ -37,6 +40,7 @@ def _run(
         "SWING_STORAGE_ROOT": str(tmp_path / "data"),
         "SWING_DESKTOP_CONFIG_DIR": str(tmp_path / "config"),
         "SWING_DATE_OVERRIDE": "2026-12-01",
+        "SWING_ENSURE_ENVIRONMENT": "1",
     }
     env.update(overrides)
     return subprocess.run(  # noqa: S603 - trusted repository test script
@@ -98,3 +102,44 @@ def test_blocked_day_propagates_exit_three(tmp_path: Path) -> None:
     assert result.returncode == 3
     log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
     assert "premarket-brief" in log
+
+
+def test_environment_failure_blocks_before_the_cli(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+    ensure = repo / "scripts" / "ensure_local_environment.sh"
+    ensure.write_text("#!/usr/bin/env bash\nexit 3\n")
+    ensure.chmod(0o755)
+
+    result = _run(repo, tmp_path)
+
+    assert result.returncode == 78
+    assert "local environment could not be prepared" in result.stderr
+    assert not (tmp_path / "data" / "args.txt").exists()
+
+
+def test_environment_preflight_runs_before_the_cli(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+    marker = tmp_path / "environment-called"
+    ensure = repo / "scripts" / "ensure_local_environment.sh"
+    ensure.write_text(f'#!/usr/bin/env bash\nprintf "yes\\n" > "{marker}"\n')
+    ensure.chmod(0o755)
+
+    result = _run(repo, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert marker.read_text() == "yes\n"
+    assert (tmp_path / "data" / "args.txt").exists()
+
+
+def test_missing_environment_preflight_fails_closed(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+    (repo / "scripts" / "ensure_local_environment.sh").unlink()
+
+    result = _run(repo, tmp_path)
+
+    assert result.returncode == 78
+    assert "local environment could not be prepared" in result.stderr
+    assert not (tmp_path / "data" / "args.txt").exists()

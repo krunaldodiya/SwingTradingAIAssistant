@@ -75,6 +75,20 @@ this exact directory and rebuilds it from `uv.lock` with `uv sync --frozen
 a move or fresh clone, and re-run `scripts/install_research_schedule.sh`; its
 `--check` now reports `STALE: <unit>` when an installed unit still names another
 checkout.
+
+The same preflight verifies source-at-rest permissions before any provider
+work. The runtime identity verifier rejects group/other-writable source, and a
+checkout written under `umask 002` can leave tracked `.py` files at `0664` after
+`git pull` or a merge. The preflight removes only those write bits under
+`src/swing_trading_ai_assistant` and records the repaired count in
+`environment-<date>.log`. It never changes source content or runtime-identity
+manifests, and it stops on a symlinked, hard-linked, foreign-owned, or otherwise
+changing source path. A content/manifest mismatch is not repaired: the pass
+still fails closed. `scripts/ensure_local_environment.sh --check` reports the
+same condition as `environment_stale` without writing. A missing or
+non-executable preflight stops the timer with `environment_unavailable`; it is
+never silently skipped.
+
 The OCI image is unaffected by host paths: it installs into `/opt/app` and
 receives private storage through a bind mount.
 
@@ -574,9 +588,12 @@ than inferring a session from the run label. Unattended writes are marked
 
 Immediately after writing, the runner pushes the ledger to
 `gdrive:SwingResearchLedger` with one `rclone copy --update`. That makes the
-off-device copy part of the pass rather than a later hope. Set
-`SWING_RCLONE_BIN`, `SWING_LEDGER_REMOTE` or `SWING_SYNC_LOG_DIR` to override the
-defaults.
+off-device copy part of the pass rather than a later hope. The runner resolves
+rclone from `SWING_RCLONE_BIN`, then `PATH`; it does not assume
+`/usr/bin/rclone`. Set `SWING_RCLONE_BIN`, `SWING_LEDGER_REMOTE` or
+`SWING_SYNC_LOG_DIR` to override the defaults. The installer resolves the same
+absolute rclone path into the tracked ledger-sync unit, so a fresh install does
+not need a machine-local drop-in.
 
 The same installer also installs and enables `swing-data-capture.timer` at
 20:00 IST. The PRD treats this head start as optional. `--check` requires all
@@ -648,9 +665,11 @@ closed (exit 75) and does not start the scan, because capture and research must
 not run concurrently. When the preflight instead finishes capture, the scan runs
 and reuses the receipt. The preflight capture is bounded with `timeout
 --kill-after` so a terminated capture leaves no provider child behind. The full
-pass fits `swing-daily-scan.service` (`TimeoutStartSec=3600`): preflight 1740 s
-+ capture kill-after grace 30 s + scan 1200 s + post-scan
-analysis/research/ledger reserve 600 s = 3570 s.
+pass fits `swing-daily-scan.service` (`TimeoutStartSec=5400`): preflight 1740 s
++ capture kill-after grace 30 s + scan 2400 s + post-scan
+analysis/research/ledger reserve 600 s = 4770 s, leaving 630 s of margin. The
+2026-12-01 200-member scan took about 1609 s; the earlier 1200 s budget killed
+the scheduled pass after capture had completed.
 
 `$SWING_LOG_DIR/capture-<date>.json` (`provider-capture@v3`) records per-symbol
 status, failed ISINs, per-cohort adjusted status, quota per stage, the latest
@@ -667,8 +686,11 @@ without that reuse flag.
 The same installer also enables `research-ledger-sync.timer`, an hourly one-way
 `rclone copy` for entries written outside a scheduled run (backfills, manual
 passes). Both paths copy new and changed files only and never delete anything on
-the Drive side. Keep all three schedules installed together: a ledger written but
-never synced is still single copy. `scripts/install_research_schedule.sh --check` fails when any of the three schedules
+the Drive side. The installer requires an executable regular-file rclone (from
+`SWING_RCLONE_BIN` or `PATH`) and renders its absolute path; a missing binary,
+directory, relative path, or path with unit/sed-ambiguous characters fails the
+install instead of writing an unusable unit. Keep all three schedules
+installed together: a ledger written but never synced is still single copy. `scripts/install_research_schedule.sh --check` fails when any of the three schedules
 is missing, so a vanished home directory is detected rather than assumed healthy.
 
 The writer refuses a degenerate page because recording it would create a false
@@ -789,9 +811,10 @@ reported the loss.
 
 Three behaviours now make that loud instead of silent:
 
-- **The scan is bounded.** `SWING_SCAN_TIMEOUT` (default `1200` seconds) wraps the
+- **The scan is bounded.** `SWING_SCAN_TIMEOUT` (default `2400` seconds) wraps the
   scan. A timeout exits `124`, logs `scan exceeded Ns; page discarded`, and fails
-  the unit.
+  the unit. The default covers the observed 1609 s 200-member pass; the service
+  deadline is 5400 s so the full preflight, scan, and post-scan stages fit.
 - **A failed scan leaves no page.** Any non-zero scan exit removes
   `scan-YYYY-MM-DD.json`, because a partial or empty page is not evidence and a
   later reader could mistake it for a no-candidate market.

@@ -482,6 +482,8 @@ def test_staging_files_are_excluded_from_off_device_mirror() -> None:
     unit = (root / "scripts" / "systemd" / "research-ledger-sync.service").read_text()
     assert "--exclude" in runner and ".staged-*" in runner
     assert "--exclude" in unit and ".staged-*" in unit
+    assert "@RCLONE@" in unit
+    assert "/usr/bin/rclone" not in unit
 
 
 def _scan_with_relative_strength() -> dict[str, object]:
