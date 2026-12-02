@@ -322,7 +322,8 @@ impl AppState {
                     state.actions.running = None;
                     state.actions.outcome = Some(match outcome {
                         Ok(outcome) => {
-                            let failure_reason = actions::failure_reason(&outcome);
+                            let failure_reason =
+                                actions::failure_reason(&outcome, &storage_root, home.as_deref());
                             ActionOutcome {
                                 command: command.clone(),
                                 success: outcome.success,
@@ -330,8 +331,16 @@ impl AppState {
                                 timed_out: outcome.timed_out,
                                 exit_code: outcome.exit_code,
                                 elapsed_ms: outcome.elapsed_ms,
-                                stdout: outcome.stdout,
-                                stderr: outcome.stderr,
+                                stdout: actions::redact_text(
+                                    &outcome.stdout,
+                                    &storage_root,
+                                    home.as_deref(),
+                                ),
+                                stderr: actions::redact_text(
+                                    &outcome.stderr,
+                                    &storage_root,
+                                    home.as_deref(),
+                                ),
                                 stdout_truncated: outcome.stdout_truncated,
                                 stderr_truncated: outcome.stderr_truncated,
                                 failure_reason,
@@ -536,7 +545,12 @@ impl AppState {
         self.daily.history_message = Some(if outcome.success {
             format!("{} finished in {} ms", view.label(), outcome.elapsed_ms)
         } else {
-            format!("{} failed: {}", view.label(), outcome.failure_reason())
+            let reason = actions::redact_text(
+                &outcome.failure_reason(),
+                &storage_root,
+                actions::home_directory().as_deref(),
+            );
+            format!("{} failed: {}", view.label(), reason)
         });
         cx.notify();
     }
@@ -618,12 +632,28 @@ impl AppState {
             if let Some(this) = this.upgrade() {
                 this.update(cx, |state, cx| {
                     state.daily.install_running = false;
+                    let storage_root = state.storage_path();
+                    let home = actions::home_directory();
                     state.daily.timer_message = Some(match outcome {
                         Ok(outcome) if outcome.success => {
                             "Installer finished; timer status refreshed.".to_string()
                         }
-                        Ok(outcome) => format!("Installer failed: {}", outcome.failure_reason()),
-                        Err(error) => format!("Installer failed: {error}"),
+                        Ok(outcome) => format!(
+                            "Installer failed: {}",
+                            actions::redact_text(
+                                &outcome.failure_reason(),
+                                &storage_root,
+                                home.as_deref(),
+                            )
+                        ),
+                        Err(error) => format!(
+                            "Installer failed: {}",
+                            actions::redact_text(
+                                &error.to_string(),
+                                &storage_root,
+                                home.as_deref()
+                            )
+                        ),
                     });
                     state.daily.refresh_timers();
                     cx.notify();

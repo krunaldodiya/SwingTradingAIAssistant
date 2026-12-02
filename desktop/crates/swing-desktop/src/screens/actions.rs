@@ -77,8 +77,13 @@ pub fn home_directory() -> Option<PathBuf> {
 }
 
 /// Stable one-line reason for the result panel. Stdout is already displayed
-/// separately, so it is not repeated here.
-pub fn failure_reason(outcome: &runner::CommandOutcome) -> String {
+/// separately, so it is not repeated here. Private paths are redacted so the
+/// reason cannot leak storage or home locations that command provenance hides.
+pub fn failure_reason(
+    outcome: &runner::CommandOutcome,
+    storage_root: &Path,
+    home: Option<&Path>,
+) -> String {
     if outcome.cancelled {
         return "cancelled".to_string();
     }
@@ -97,6 +102,7 @@ pub fn failure_reason(outcome: &runner::CommandOutcome) -> String {
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty())
+        .map(|line| redact_text(line, storage_root, home))
         .map(|line| line.chars().take(160).collect::<String>());
     match detail {
         Some(detail) => format!("exit {code}: {detail}"),
@@ -741,7 +747,9 @@ mod tests {
     }
 
     #[test]
-    fn failure_reason_is_one_line_and_does_not_repeat_stdout() {
+    fn failure_reason_is_one_line_redacts_paths_and_does_not_repeat_stdout() {
+        let storage_root = Path::new("/home/owner/private-data");
+        let home = Path::new("/home/owner");
         let outcome = crate::runner::CommandOutcome {
             exit_code: Some(4),
             success: false,
@@ -753,12 +761,26 @@ mod tests {
             stdout_truncated: false,
             stderr_truncated: false,
         };
-        assert_eq!(failure_reason(&outcome), "exit 4");
+        assert_eq!(failure_reason(&outcome, storage_root, Some(home)), "exit 4");
         let with_stderr = crate::runner::CommandOutcome {
             stderr: "request_invalid\n".to_string(),
             exit_code: Some(2),
+            ..outcome.clone()
+        };
+        assert_eq!(
+            failure_reason(&with_stderr, storage_root, Some(home)),
+            "exit 2: request_invalid"
+        );
+        let with_path = crate::runner::CommandOutcome {
+            stderr: "open /home/owner/private-data/duckdb: permission denied\n".to_string(),
+            exit_code: Some(1),
             ..outcome
         };
-        assert_eq!(failure_reason(&with_stderr), "exit 2: request_invalid");
+        let reason = failure_reason(&with_path, storage_root, Some(home));
+        assert_eq!(
+            reason,
+            "exit 1: open <storage-root>/duckdb: permission denied"
+        );
+        assert!(!reason.contains("/home/owner"), "{reason}");
     }
 }

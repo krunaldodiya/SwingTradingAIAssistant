@@ -535,7 +535,11 @@ impl DailyWorkspace {
         let mut reason = if outcome.success {
             None
         } else {
-            Some(outcome.failure_reason())
+            Some(crate::screens::actions::redact_text(
+                &outcome.failure_reason(),
+                storage_root,
+                crate::screens::actions::home_directory().as_deref(),
+            ))
         };
         if outcome.success
             && view == DailyView::Premarket
