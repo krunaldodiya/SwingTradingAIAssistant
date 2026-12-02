@@ -267,7 +267,21 @@ fn home_is_default_and_links_to_daily_and_reports(cx: &mut TestAppContext) {
         assert_eq!(content.read(cx).screen, Screen::Home);
         assert!(window.try_find("home-open-daily").is_some());
         assert!(window.try_find("home-open-report").is_some());
-        assert!(window.try_find("home-context-global_macro").is_some());
+        for id in [
+            "home-context-global_macro",
+            "home-context-news_sentiment",
+            "home-context-fii_dii",
+            "home-context-fundamentals",
+        ] {
+            let label = window.find(id).label().unwrap_or_default().to_string();
+            assert!(label.contains("NOT_IMPLEMENTED"), "{id}: {label}");
+        }
+        content.update(cx, |state, cx| {
+            state.session = None;
+            state.show_home(cx);
+        });
+        window.draw(cx).clear(cx);
+        assert!(content.read(cx).session.is_some());
         window.click("home-open-daily", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Daily);
@@ -277,6 +291,25 @@ fn home_is_default_and_links_to_daily_and_reports(cx: &mut TestAppContext) {
         window.click("home-open-report", cx);
         window.draw(cx).clear(cx);
         assert_eq!(content.read(cx).screen, Screen::Report);
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn home_handles_invalid_scan(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    fs::write(fixture.root.join("daily-scan/scan-2026-11-30.json"), b"{}").unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
+        assert!(window.try_find("home-scan-unavailable").is_some());
+        let label = window
+            .find("home-context-global_macro")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(label.contains("NOT_IMPLEMENTED"));
     })
     .unwrap();
 }
@@ -839,7 +872,15 @@ fn selecting_today_keeps_a_storage_root_error(cx: &mut TestAppContext) {
     let (handle, content) = open_app(cx, &fixture);
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
+        assert_eq!(content.read(cx).screen, Screen::Home);
         assert!(content.read(cx).error.is_some());
+        assert!(window.try_find("home-empty-open-daily").is_some());
+        let label = window
+            .find("home-context-global_macro")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(label.contains("NOT_IMPLEMENTED"));
         let today = content.read(cx).daily.today_for_ui();
         let today_id = format!("session-{today}");
         window.click(today_id, cx);

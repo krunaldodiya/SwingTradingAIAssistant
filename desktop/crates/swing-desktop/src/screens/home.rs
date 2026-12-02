@@ -16,9 +16,8 @@ pub fn render(state: &AppState, cx: &mut Context<AppState>) -> AnyElement {
         if let Some(scan) = session.scan.available() {
             root = root.child(crate::screens::dashboard::summary(session, scan));
         } else {
-            root = root.child(components::availability_notice(
-                "Latest scan",
-                &session.scan,
+            root = root.child(div().id("home-scan-unavailable").test_support().child(
+                components::availability_notice("Latest scan", &session.scan),
             ));
         }
         root = root.child(overview_links(state, session, cx));
@@ -292,6 +291,7 @@ fn context_gaps(session: &SessionView) -> AnyElement {
                     capability.capability.to_ascii_lowercase()
                 ))
                 .test_support()
+                .aria_label(format!("{} {}", capability.capability, capability.status))
                 .child(components::capability_row(
                     &capability.capability,
                     &capability.status,
@@ -335,6 +335,7 @@ fn static_context_gaps() -> AnyElement {
             div()
                 .id(format!("home-context-{}", label.to_ascii_lowercase()))
                 .test_support()
+                .aria_label(format!("{label} NOT_IMPLEMENTED"))
                 .child(components::capability_row(
                     label,
                     "NOT_IMPLEMENTED",

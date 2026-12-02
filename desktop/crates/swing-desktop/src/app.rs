@@ -208,6 +208,12 @@ impl AppState {
     }
 
     pub fn show_home(&mut self, cx: &mut Context<Self>) {
+        // Home is the latest completed-session overview. Reload the newest
+        // retained session so a previously selected older session cannot be
+        // presented as the latest one.
+        if let Some(latest) = self.sessions.first().cloned() {
+            self.load_session_inner(&latest);
+        }
         self.screen = Screen::Home;
         self.pending_overwrite = None;
         cx.notify();
