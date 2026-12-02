@@ -182,12 +182,12 @@ impl AppState {
             // locked-view states remain visible. A failed storage root must
             // keep its diagnostic, not be replaced by this benign notice.
             self.session = None;
-            if self.root.is_some() {
-                self.error = None;
+            if self.error.is_none() {
                 self.notice = Some(format!(
                     "No retained scan for {session}; the Daily research view is available."
                 ));
             } else {
+                // Keep a failed root, discovery or load diagnostic visible.
                 self.notice = None;
             }
             self.screen = Screen::Daily;

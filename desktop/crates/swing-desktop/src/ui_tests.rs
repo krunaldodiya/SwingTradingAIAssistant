@@ -825,6 +825,51 @@ fn selecting_today_keeps_a_storage_root_error(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn selecting_today_keeps_a_daily_scan_discovery_error(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    fs::remove_dir_all(fixture.root.join("daily-scan")).unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.draw(cx).clear(cx);
+        assert!(content.read(cx).error.is_some());
+        let today = content.read(cx).daily.today_for_ui();
+        let today_id = format!("session-{today}");
+        window.click(today_id, cx);
+    })
+    .unwrap();
+    cx.update_window(handle.into(), |_, _, cx| {
+        assert!(content.read(cx).error.is_some());
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn symlinked_scan_file_blocks_post_market(cx: &mut TestAppContext) {
+    let fixture = Fixture::new();
+    let scan = fixture.root.join("daily-scan/scan-2026-11-30.json");
+    let outside = fixture._dir.path().join("outside-scan.json");
+    fs::copy(&scan, &outside).unwrap();
+    fs::remove_file(&scan).unwrap();
+    std::os::unix::fs::symlink(&outside, &scan).unwrap();
+    let (handle, content) = open_app(cx, &fixture);
+    cx.update_window(handle.into(), |_, _, cx| {
+        content.update(cx, |state, cx| {
+            state.daily.day = "2026-11-30".to_string();
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60));
+            state.daily.refresh(&fixture.root);
+            state.daily_generate(crate::screens::daily::DailyView::PostMarket, cx);
+        });
+    })
+    .unwrap();
+    cx.update_window(handle.into(), |_, _, cx| {
+        let state = content.read(cx);
+        assert!(state.daily.running.is_none());
+        assert!(state.daily.history_message.is_some());
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
 fn symlinked_daily_scan_fails_closed(cx: &mut TestAppContext) {
     let fixture = Fixture::new();
     let outside = fixture._dir.path().join("outside-daily");
