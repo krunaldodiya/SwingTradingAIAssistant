@@ -385,7 +385,7 @@ fn actions_screen_is_a_bounded_read_only_launcher(cx: &mut TestAppContext) {
                 elapsed_ms: 12,
                 stdout: long_stdout,
                 stderr: "request_invalid".to_string(),
-                stdout_truncated: true,
+                stdout_truncated: false,
                 stderr_truncated: false,
                 failure_reason: "exit 4".to_string(),
             });
@@ -395,7 +395,35 @@ fn actions_screen_is_a_bounded_read_only_launcher(cx: &mut TestAppContext) {
         assert!(window.try_find("actions-cancel").is_some());
         assert!(window.try_find("actions-output-stdout").is_some());
         assert!(window.try_find("actions-output-stderr").is_some());
-        assert!(window.try_find("actions-truncated-stdout").is_some());
+        let display_note = window
+            .find("actions-truncated-stdout")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(
+            display_note.contains("Showing the first 200 of 205 lines"),
+            "note: {display_note}"
+        );
+        assert!(
+            display_note.contains("retained only for this run"),
+            "note: {display_note}"
+        );
+        content.update(cx, |state, cx| {
+            if let Some(outcome) = &mut state.actions.outcome {
+                outcome.stdout_truncated = true;
+            }
+            cx.notify();
+        });
+        window.draw(cx).clear(cx);
+        let capture_note = window
+            .find("actions-truncated-stdout")
+            .label()
+            .unwrap_or_default()
+            .to_string();
+        assert!(
+            capture_note.contains("capture limit was reached"),
+            "note: {capture_note}"
+        );
         let running_command = window
             .find("actions-running-command")
             .label()

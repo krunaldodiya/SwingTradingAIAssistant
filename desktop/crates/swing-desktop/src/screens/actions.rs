@@ -626,15 +626,25 @@ fn output_block(label: &str, value: &str, truncated: bool) -> AnyElement {
         for line in value.lines().take(200) {
             body = body.child(div().text_xs().text_color(text()).child(line.to_string()));
         }
-        if truncated || value.lines().count() > 200 {
+        let total_lines = value.lines().count();
+        let note = if truncated {
+            "The capture limit was reached; the desktop does not retain the omitted bytes."
+                .to_string()
+        } else if total_lines > 200 {
+            format!(
+                "Showing the first 200 of {total_lines} lines; the bounded captured output is retained only for this run and is not written to disk."
+            )
+        } else {
+            String::new()
+        };
+        if !note.is_empty() {
             body = body.child(
                 div()
                     .id(format!("actions-truncated-{label}"))
                     .test_support()
+                    .aria_label(note.clone())
                     .w_full()
-                    .child(components::note(
-                        "Output is bounded/truncated; the desktop does not retain the omitted bytes.",
-                    )),
+                    .child(components::note(&note)),
             );
         }
     }
@@ -676,7 +686,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     #[test]
-    fn mode_starts_on_coverage_and_inputs_are_empty() {
+    fn mode_starts_on_coverage_and_state_is_idle() {
         let actions = ActionsWorkspace::new();
         assert_eq!(actions.mode, ActionMode::Coverage);
         assert!(!actions.universe);
