@@ -175,22 +175,35 @@ def build_report(*, storage_root: Path, sessions: int, since: date | None) -> Js
     ordered = ordered[-sessions:]
 
     rows: list[Json] = []
+    latest_breadth_v2: Json | None = None
     for day in ordered:
         scan = pages[day]
         regime = _mapping(scan.get("market_regime"))
-        rows.append(
-            {
+        b2 = _mapping(regime.get("breadth_v2"))
+        row: Json = {
+            "session": day,
+            "regime": _text(regime.get("regime")),
+            "uptrend_percent": _text(regime.get("uptrend_percent")),
+            "downtrend_percent": _text(regime.get("downtrend_percent")),
+            "cohort_size": _count(regime.get("total_cohort_size")),
+            "candidates": _count(scan.get("candidate_count")),
+            "eligible": _count(scan.get("eligible_count")),
+            "ineligible": _count(scan.get("ineligible_count")),
+            "unknown": _count(scan.get("unknown_count")),
+        }
+        if b2:
+            b2_snapshot: Json = {
                 "session": day,
-                "regime": _text(regime.get("regime")),
-                "uptrend_percent": _text(regime.get("uptrend_percent")),
-                "downtrend_percent": _text(regime.get("downtrend_percent")),
-                "cohort_size": _count(regime.get("total_cohort_size")),
-                "candidates": _count(scan.get("candidate_count")),
-                "eligible": _count(scan.get("eligible_count")),
-                "ineligible": _count(scan.get("ineligible_count")),
-                "unknown": _count(scan.get("unknown_count")),
+                "regime_v2": _text(b2.get("regime_v2")),
+                "pct_above_sma20": _text(b2.get("pct_above_sma20")),
+                "pct_above_sma50": _text(b2.get("pct_above_sma50")),
+                "pct_above_sma100": _text(b2.get("pct_above_sma100")),
+                "delta_5d_above_sma20": _text(b2.get("delta_5d_above_sma20")),
+                "delta_5d_above_sma50": _text(b2.get("delta_5d_above_sma50")),
             }
-        )
+            row["breadth_v2"] = b2_snapshot
+            latest_breadth_v2 = b2_snapshot
+        rows.append(row)
 
     uptrends = [
         value for row in rows if (value := _percent(row["uptrend_percent"])) is not None
@@ -248,6 +261,7 @@ def build_report(*, storage_root: Path, sessions: int, since: date | None) -> Js
         "confluence": confluence,
         "threshold_pp": str(TREND_THRESHOLD_PP),
         "minimum_sessions_for_trend": MINIMUM_SESSIONS_FOR_TREND,
+        "breadth_v2_latest": latest_breadth_v2,
         "sessions": rows,
     }
 
@@ -287,6 +301,13 @@ def _render(report: Json) -> int:
         f"slope {report['downtrend_slope_pp_per_session']} pp/session; "
         f"confluence {report['confluence']}"
     )
+    latest_v2 = _mapping(report.get("breadth_v2_latest"))
+    if latest_v2:
+        print(
+            f"  breadth_v2 ({latest_v2.get('session')}): {latest_v2.get('regime_v2')}, "
+            f">20D {latest_v2.get('pct_above_sma20')} ({latest_v2.get('delta_5d_above_sma20')}), "
+            f">50D {latest_v2.get('pct_above_sma50')}"
+        )
     print(f"caveat: {report['caveat']}")
     return 0
 

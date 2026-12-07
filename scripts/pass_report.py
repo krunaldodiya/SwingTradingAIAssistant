@@ -24,6 +24,7 @@ from typing import cast
 
 from swing_trading_ai_assistant.market_data.research_tier import (
     evaluate_research_tier,
+    evaluate_research_tier_v2,
 )
 from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
     ScanDecisionEvidenceUnavailable,
@@ -216,6 +217,84 @@ def _research_rows(analysis: Json | None) -> list[Json]:
     return rows
 
 
+def _research_rows_v2(analysis: Json | None) -> list[Json]:
+    if analysis is None:
+        return []
+    rows: list[Json] = []
+    for member in _rows(analysis.get("members")):
+        raw_t2 = member.get("research_tier_v2")
+        has_v2_signals = isinstance(raw_t2, dict) or any(
+            k in member for k in ("breadth_context", "relative_strength", "candle")
+        )
+        if not has_v2_signals:
+            continue
+        tier2 = (
+            _mapping(cast(object, raw_t2))
+            if isinstance(raw_t2, dict)
+            else evaluate_research_tier_v2(member)
+        )
+        label = _text(tier2.get("tier"))
+        if label not in {"RESEARCH_QUALIFIED", "RESEARCH_WATCH"}:
+            continue
+        levels = _mapping(member.get("levels"))
+        eff_risk_atr = _text(levels.get("effective_risk_atr")) or _text(
+            levels.get("risk_atr")
+        )
+        rows.append(
+            {
+                "symbol": _text(member.get("symbol")) or "?",
+                "tier": label,
+                "weekly": _soft_strength(tier2, "WEEKLY_ALIGNMENT"),
+                "candle": _soft_strength(tier2, "CANDLE_QUALITY"),
+                "volume": _soft_strength(tier2, "VOLUME_BALANCE"),
+                "rs": _soft_strength(tier2, "LEADERSHIP_RS"),
+                "headroom": _soft_strength(tier2, "RESISTANCE_HEADROOM"),
+                "effective_risk_atr": eff_risk_atr,
+                "flags": ", ".join(str(flag) for flag in _sequence(tier2.get("flags"))),
+            }
+        )
+    return rows
+
+
+def _paper_tracking_summary(directory: Path, session: str) -> Json | None:
+    payload = _load(directory / f"paper-tracking-{session}.json")
+    if payload is None:
+        return None
+    if "unique_events_count" in payload or "total_tracked_trades" in payload:
+        return {
+            "schema": _text(payload.get("schema")),
+            "source": "unique_events",
+            "total_trades": payload.get("unique_events_count")
+            or payload.get("total_tracked_trades"),
+            "closed_trades": payload.get("unique_resolved_count"),
+            "open_trades": payload.get("unique_active_count")
+            or payload.get("active_trades_count"),
+            "win_rate_percent": payload.get("unique_win_rate_percent")
+            or payload.get("win_rate_percent"),
+            "avg_net_return_multiple_r": payload.get("unique_net_average_r_return")
+            or payload.get("average_r_return"),
+            "profit_factor": payload.get("unique_profit_factor"),
+            "by_source": _mapping(payload.get("by_source")),
+        }
+    metrics = _mapping(payload.get("performance_metrics"))
+    unique = _mapping(metrics.get("unique_events"))
+    source = unique if unique else metrics
+    if not source:
+        return None
+    return {
+        "schema": _text(payload.get("schema")),
+        "source": "unique_events" if unique else "aggregate",
+        "total_trades": source.get("total_trades"),
+        "closed_trades": source.get("closed_trades"),
+        "open_trades": source.get("open_trades"),
+        "win_rate_percent": source.get("win_rate_percent"),
+        "avg_net_return_multiple_r": source.get("avg_net_return_multiple_r")
+        or source.get("avg_return_multiple_r"),
+        "profit_factor": source.get("profit_factor"),
+        "by_source": _mapping(metrics.get("by_source")),
+    }
+
+
 def _candidate_rows(analysis: Json | None, scan: Json) -> list[Json]:
     policies = {
         _text(_mapping(member).get("symbol")): _mapping(_mapping(member).get("policy"))
@@ -343,6 +422,8 @@ def build_report(
     breadth = _load(directory / f"breadth-{session}.json")
     freshness = _load(directory / f"benchmark-freshness-{session}.json")
     regime = _mapping(scan.get("market_regime"))
+    breadth_v2 = _mapping(regime.get("breadth_v2"))
+    leadership_watchlist = _rows(breadth_v2.get("leadership_watchlist"))
     return {
         "run_label": session,
         "session": completed or "unestablished",
@@ -355,9 +436,13 @@ def build_report(
         "regime": _text(regime.get("regime")),
         "uptrend": _text(regime.get("uptrend_percent")),
         "downtrend": _text(regime.get("downtrend_percent")),
+        "breadth_v2": breadth_v2 or None,
+        "leadership_watchlist": leadership_watchlist,
         "outcomes": _mapping((analysis or {}).get("policy")).get("outcome_counts"),
         "rows": _candidate_rows(analysis, scan),
         "research_rows": _research_rows(analysis),
+        "research_rows_v2": _research_rows_v2(analysis),
+        "paper_tracking": _paper_tracking_summary(directory, session),
         "observation_layer_stopped": _observation_layer_stopped(scan),
         "analysis_present": analysis is not None,
         "lifecycle_present": _load(directory / f"lifecycle-{session}.json") is not None,
@@ -433,6 +518,91 @@ def _candidate_detail_lines(row: Json) -> list[str]:
     return details
 
 
+def _render_breadth_v2_lines(report: Json) -> list[str]:
+    breadth_v2 = _mapping(report.get("breadth_v2"))
+    if not breadth_v2:
+        return []
+    return [
+        f"- Breadth v2: `{breadth_v2.get('regime_v2')}` "
+        f"(>20D SMA {breadth_v2.get('pct_above_sma20') or '—'} "
+        f"[{breadth_v2.get('delta_5d_above_sma20') or '—'}], "
+        f">50D SMA {breadth_v2.get('pct_above_sma50') or '—'}, "
+        f">100D SMA {breadth_v2.get('pct_above_sma100') or '—'}; "
+        f"20D bm {breadth_v2.get('benchmark_median_return_20d') or '—'}, "
+        f"60D bm {breadth_v2.get('benchmark_median_return_60d') or '—'})"
+    ]
+
+
+def _render_research_v2_lines(rows: list[Json]) -> list[str]:
+    if not rows:
+        return []
+    lines = [
+        "",
+        "### Research tier v2 (calibrated causal context)",
+        "",
+        "| Symbol | Tier | Weekly | Candle | Volume | RS | Headroom | Eff Risk ATR | Flags |",
+        "|---|---|---|---|---|---|---|---:|---|",
+    ]
+    lines.extend(
+        f"| {row.get('symbol') or '—'} | `{row.get('tier')}` | "
+        f"{row.get('weekly') or '—'} | {row.get('candle') or '—'} | "
+        f"{row.get('volume') or '—'} | {row.get('rs') or '—'} | "
+        f"{row.get('headroom') or '—'} | {row.get('effective_risk_atr') or '—'} | "
+        f"{row.get('flags') or '—'} |"
+        for row in rows
+    )
+    return lines
+
+
+def _render_leadership_lines(rows: list[Json]) -> list[str]:
+    if not rows:
+        return []
+    lines = [
+        "",
+        "## Provisional leadership watchlist (20D high BO)",
+        "",
+        "Provisional 20D leadership breakout research list (`PROVISIONAL_RESEARCH`) only; "
+        "not a frozen `swing-trade-brief` decision or trading advice.",
+        "",
+        "| Symbol | Tier | Price | Prior 20D High | ATR Stop (2.5x) | CLV | RS20 | RS60 |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    lines.extend(
+        f"| {row.get('symbol') or '—'} | `{row.get('universe_tier') or '—'}` | "
+        f"{row.get('current_price_inr') or '—'} | {row.get('prior_20d_high_inr') or '—'} | "
+        f"{row.get('atr_bounded_stop_inr') or '—'} | {row.get('close_location_value') or '—'} | "
+        f"{row.get('excess_return_20d') or '—'} | {row.get('excess_return_60d') or '—'} |"
+        for row in rows
+    )
+    return lines
+
+
+def _render_paper_tracking_lines(paper: Json) -> list[str]:
+    if not paper:
+        return []
+    lines = [
+        "",
+        "## Paper tracking summary",
+        "",
+        f"- Scope `{paper.get('source')}`: total {paper.get('total_trades')}, "
+        f"closed {paper.get('closed_trades')}, open {paper.get('open_trades')}, "
+        f"win rate {paper.get('win_rate_percent') or '—'}, "
+        f"avg net R {paper.get('avg_net_return_multiple_r') or '—'}"
+        + (f", PF {paper.get('profit_factor')}" if paper.get("profit_factor") else "")
+        + ".",
+    ]
+    by_source = _mapping(paper.get("by_source"))
+    for src, raw_stats in by_source.items():
+        stats = _mapping(cast(object, raw_stats))
+        lines.append(
+            f"- Source `{src}`: events {stats.get('unique_events_count')}, "
+            f"resolved {stats.get('resolved_count')}, "
+            f"win {stats.get('win_rate_percent') or '—'}, "
+            f"net avg {stats.get('net_average_r_return') or '—'}."
+        )
+    return lines
+
+
 def render(report: Json) -> str:
     breadth = _mapping(report.get("breadth"))
     freshness = _mapping(report.get("freshness"))
@@ -454,6 +624,7 @@ def render(report: Json) -> str:
         ),
         f"- Regime: `{report.get('regime')}` "
         f"(uptrend {report.get('uptrend')}, downtrend {report.get('downtrend')})",
+        *_render_breadth_v2_lines(report),
     ]
     if freshness.get("present"):
         if freshness.get("state") == "FRESH":
@@ -555,6 +726,9 @@ def render(report: Json) -> str:
             f"{row.get('resistance_distance_atr') or '—'} |"
             for row in research_rows
         )
+    lines.extend(_render_research_v2_lines(_rows(report.get("research_rows_v2"))))
+    lines.extend(_render_leadership_lines(_rows(report.get("leadership_watchlist"))))
+    lines.extend(_render_paper_tracking_lines(_mapping(report.get("paper_tracking"))))
 
     lines.extend(["", "## Market breadth", ""])
     if breadth.get("present"):

@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 from typing import cast
 
 SCHEMA = "swing-analysis-research-tier@v1"
+SCHEMA_V2 = "swing-analysis-research-tier@v2"
 REPORT_SCHEMA = "swing-analysis-research-tier-report@v1"
 MODE = "PROVISIONAL_RESEARCH"
 
@@ -24,11 +25,21 @@ TIER_NOT_QUALIFIED = "NOT_QUALIFIED"
 TIER_INSUFFICIENT = "INSUFFICIENT"
 
 _RISK_MAX_ATR = Decimal("3.50")
+_EFFECTIVE_RISK_MAX_ATR = Decimal("3.00")
 _VOLUME_STRONG = Decimal("1.50")
 _VOLUME_MODERATE = Decimal("1.00")
+_VOLUME_BALANCED_LOW = Decimal("0.80")
+_VOLUME_CLIMAX_HIGH = Decimal("3.50")
 _VOLUME_MAX_RATIO = Decimal("100")
 _CANDLE_STRONG = Decimal("60")
 _CANDLE_MODERATE = Decimal("40")
+_CLV_STRONG = Decimal("0.60")
+_CLV_MODERATE = Decimal("0.45")
+_HEADROOM_STRONG = Decimal("1.50")
+_HEADROOM_MODERATE = Decimal("1.00")
+_UNFAVORABLE_REGIMES_V2 = frozenset(
+    {"EXTENDED_FROTHY", "DETERIORATING", "BEAR_WASHOUT"}
+)
 _MAX_ABS_DECIMAL = Decimal("1e18")
 _MIN_ABS_DECIMAL = Decimal("1e-18")
 
@@ -380,16 +391,333 @@ def summarize_research_tiers(members: Sequence[Mapping[str, object]]) -> Json:
     }
 
 
+def _hard_gates_v2(member: Mapping[str, object]) -> list[Json]:
+    gates = _gate_map(member)
+    levels = _mapping(member.get("levels"))
+    result: list[Json] = []
+    for kind, definitions in (
+        ("CRITICAL", _CRITICAL_POLICY_GATES),
+        ("STRUCTURAL", _STRUCTURAL_POLICY_GATES),
+    ):
+        for gate_id, requirement in definitions:
+            gate = gates.get(gate_id)
+            status = _text(gate.get("status")) if gate else "UNAVAILABLE"
+            observed = gate.get("observed") if gate else None
+            result.append(
+                _hard_gate(
+                    gate_id,
+                    status
+                    if status in {"PASS", "FAIL", "PENDING", "UNAVAILABLE"}
+                    else "UNAVAILABLE",
+                    observed,
+                    requirement,
+                    kind,
+                )
+            )
+    eff_risk = _decimal(levels.get("effective_risk_atr")) or _decimal(
+        levels.get("risk_atr")
+    )
+    if eff_risk is None:
+        r_status = "UNAVAILABLE"
+        r_obs: object = None
+    elif eff_risk <= _EFFECTIVE_RISK_MAX_ATR:
+        r_status = "PASS"
+        r_obs = str(eff_risk.quantize(Decimal("0.01")))
+    else:
+        r_status = "FAIL"
+        r_obs = str(eff_risk.quantize(Decimal("0.01")))
+    result.append(
+        _hard_gate(
+            "EFFECTIVE_RISK_WITHIN_3_0_ATR",
+            r_status,
+            r_obs,
+            "<=3.00 ATR (ATR-bounded)",
+            "CRITICAL",
+        )
+    )
+    return result
+
+
+def _weekly_alignment_soft(member: Mapping[str, object], flags: list[str]) -> Json:
+    weekly = _mapping(member.get("weekly"))
+    alignment = _text(weekly.get("alignment"))
+    trend = _text(weekly.get("trend"))
+    above = weekly.get("above_twenty_week_average") is True
+    if alignment is None and trend is None:
+        strength = "UNAVAILABLE"
+    elif alignment == "ALIGNED_UP" or trend == "UPTREND":
+        strength = "STRONG"
+    elif above:
+        strength = "MODERATE"
+    else:
+        strength = "WEAK"
+    return _soft_gate(
+        "WEEKLY_ALIGNMENT",
+        strength,
+        alignment or trend,
+        "ALIGNED_UP (above rising 20W avg) strong; above 20W avg moderate",
+        flags,
+    )
+
+
+def _candle_quality_soft_v2(member: Mapping[str, object], flags: list[str]) -> Json:
+    event_candle = _mapping(member.get("event_candle"))
+    clv = _decimal(event_candle.get("close_location_value"))
+    direction = _text(event_candle.get("direction"))
+    body = _decimal(event_candle.get("body_percent"))
+    if direction is None:
+        gate = _gate_map(member).get("CANDLE_BODY_QUALITY")
+        observed = _mapping(gate.get("observed")) if gate else {}
+        direction = _text(observed.get("direction"))
+        body = _decimal(observed.get("body_percent"))
+    if direction not in {"BULLISH", "BEARISH"} or (clv is None and body is None):
+        return _soft_gate(
+            "CANDLE_QUALITY",
+            "UNAVAILABLE",
+            None,
+            "bullish CLV >=0.60 or body >=60% strong",
+            flags,
+        )
+    if direction == "BULLISH" and (
+        (clv is not None and clv >= _CLV_STRONG)
+        or (body is not None and body >= _CANDLE_STRONG)
+    ):
+        strength = "STRONG"
+    elif direction == "BULLISH" and (
+        (clv is not None and clv >= _CLV_MODERATE)
+        or (body is not None and body >= _CANDLE_MODERATE)
+    ):
+        strength = "MODERATE"
+    else:
+        strength = "WEAK"
+    return _soft_gate(
+        "CANDLE_QUALITY",
+        strength,
+        {
+            "direction": direction,
+            "clv": str(clv) if clv is not None else None,
+            "body_percent": str(body) if body is not None else None,
+        },
+        "bullish CLV >=0.60 or body >=60% strong",
+        flags,
+    )
+
+
+def _volume_balance_soft(member: Mapping[str, object], flags: list[str]) -> Json:
+    volume = _mapping(member.get("volume"))
+    event_volume = _decimal(volume.get("event_volume"))
+    prior_median = _decimal(volume.get("prior_median"))
+    if (
+        event_volume is None
+        or prior_median is None
+        or event_volume <= 0
+        or prior_median <= 0
+    ):
+        return _soft_gate(
+            "VOLUME_BALANCE",
+            "UNAVAILABLE",
+            None,
+            "1.00-3.50x prior-median strong; 0.80-1.00x or >3.50x moderate",
+            flags,
+        )
+    ratio = event_volume / prior_median
+    if ratio <= 0 or ratio > _VOLUME_MAX_RATIO:
+        return _soft_gate(
+            "VOLUME_BALANCE",
+            "UNAVAILABLE",
+            str(ratio),
+            "1.00-3.50x prior-median strong; 0.80-1.00x or >3.50x moderate",
+            flags,
+        )
+    ratio = ratio.quantize(Decimal("0.01"))
+    if _VOLUME_MODERATE <= ratio <= _VOLUME_CLIMAX_HIGH:
+        strength = "STRONG"
+    elif ratio > _VOLUME_CLIMAX_HIGH:
+        strength = "MODERATE"
+        flags.append("VOLUME_CLIMAX_HIGH")
+    elif ratio >= _VOLUME_BALANCED_LOW:
+        strength = "MODERATE"
+    else:
+        strength = "WEAK"
+    return _soft_gate(
+        "VOLUME_BALANCE",
+        strength,
+        str(ratio),
+        "1.00-3.50x prior-median strong; 0.80-1.00x or >3.50x moderate",
+        flags,
+    )
+
+
+def _leadership_rs_soft(member: Mapping[str, object], flags: list[str]) -> Json:
+    rs = _mapping(member.get("relative_strength"))
+    ex20 = _decimal(rs.get("excess_return_20d"))
+    ex60 = _decimal(rs.get("excess_return_60d"))
+    if ex20 is None and ex60 is None:
+        return _soft_gate(
+            "LEADERSHIP_RS",
+            "UNAVAILABLE",
+            None,
+            "excess_20d > 0 and excess_60d > 0 strong",
+            flags,
+        )
+    pos20 = ex20 is not None and ex20 > 0
+    pos60 = ex60 is not None and ex60 > 0
+    if pos20 and (pos60 or ex60 is None):
+        strength = "STRONG"
+    elif pos20 or pos60:
+        strength = "MODERATE"
+    else:
+        strength = "WEAK"
+    return _soft_gate(
+        "LEADERSHIP_RS",
+        strength,
+        {
+            "excess_return_20d": str(ex20) if ex20 is not None else None,
+            "excess_return_60d": str(ex60) if ex60 is not None else None,
+        },
+        "excess_20d > 0 and excess_60d > 0 strong",
+        flags,
+    )
+
+
+def _resistance_headroom_soft(member: Mapping[str, object], flags: list[str]) -> Json:
+    levels = _mapping(member.get("levels"))
+    rtr = _decimal(levels.get("reward_to_resistance"))
+    if "nearest_resistance" in levels and levels.get("nearest_resistance") is None:
+        return _soft_gate(
+            "RESISTANCE_HEADROOM",
+            "STRONG",
+            "NO_OVERHEAD_RESISTANCE",
+            "reward_to_resistance >=1.50x strong, >=1.00x moderate",
+            flags,
+        )
+    if rtr is None:
+        return _soft_gate(
+            "RESISTANCE_HEADROOM",
+            "UNAVAILABLE",
+            None,
+            "reward_to_resistance >=1.50x strong, >=1.00x moderate",
+            flags,
+        )
+    rtr_q = rtr.quantize(Decimal("0.01"))
+    if rtr_q >= _HEADROOM_STRONG:
+        strength = "STRONG"
+    elif rtr_q >= _HEADROOM_MODERATE:
+        strength = "MODERATE"
+    else:
+        strength = "WEAK"
+        flags.append("OVERHEAD_WALL_NEAR")
+    return _soft_gate(
+        "RESISTANCE_HEADROOM",
+        strength,
+        str(rtr_q),
+        "reward_to_resistance >=1.50x strong, >=1.00x moderate",
+        flags,
+    )
+
+
+def evaluate_research_tier_v2(member: Mapping[str, object]) -> Json:
+    """Return the calibrated additive research-tier v2 object for one member."""
+    flags: list[str] = []
+    hard = _hard_gates_v2(member)
+    soft = [
+        _weekly_alignment_soft(member, flags),
+        _candle_quality_soft_v2(member, flags),
+        _volume_balance_soft(member, flags),
+        _leadership_rs_soft(member, flags),
+        _resistance_headroom_soft(member, flags),
+    ]
+    critical = [g for g in hard if g["kind"] == "CRITICAL"]
+    structural = [g for g in hard if g["kind"] == "STRUCTURAL"]
+    crit_failed = [str(g["id"]) for g in critical if g["status"] == "FAIL"]
+    crit_unav = [
+        str(g["id"]) for g in critical if g["status"] in {"PENDING", "UNAVAILABLE"}
+    ]
+    struct_failed = [str(g["id"]) for g in structural if g["status"] == "FAIL"]
+    flags.extend(
+        f"{g['id']}_{g['status']}"
+        for g in structural
+        if g["status"] in {"PENDING", "UNAVAILABLE"}
+    )
+    flags.extend(f"{gid}_FAIL" for gid in crit_failed)
+    flags.extend(f"{gid}_UNAVAILABLE" for gid in crit_unav)
+    flags.extend(f"{gid}_FAIL" for gid in struct_failed)
+
+    weak_soft = [str(g["id"]) for g in soft if g["strength"] in {"WEAK", "UNAVAILABLE"}]
+    breadth = _mapping(member.get("breadth_context"))
+    regime_v2 = _text(breadth.get("regime_v2"))
+    if regime_v2 is not None:
+        flags.append(f"BREADTH_{regime_v2}")
+
+    rs_strength = next(
+        (str(g["strength"]) for g in soft if g["id"] == "LEADERSHIP_RS"),
+        "UNAVAILABLE",
+    )
+    all_strong = all(g["strength"] == "STRONG" for g in soft)
+    unfavorable_breadth = regime_v2 in _UNFAVORABLE_REGIMES_V2
+
+    if crit_unav:
+        tier = TIER_INSUFFICIENT
+    elif crit_failed or struct_failed:
+        tier = TIER_NOT_QUALIFIED
+    elif all_strong and not unfavorable_breadth:
+        tier = TIER_RESEARCH_QUALIFIED
+    elif len(weak_soft) <= 1 or (len(weak_soft) == 0 and unfavorable_breadth):
+        if unfavorable_breadth and rs_strength == "WEAK":
+            tier = TIER_NOT_QUALIFIED
+        else:
+            tier = TIER_RESEARCH_WATCH
+    else:
+        tier = TIER_NOT_QUALIFIED
+
+    return {
+        "schema": SCHEMA_V2,
+        "mode": MODE,
+        "tier": tier,
+        "breadth_regime_v2": regime_v2,
+        "hard_gates": hard,
+        "soft_gates": soft,
+        "weak_soft_gates": weak_soft,
+        "flags": flags,
+    }
+
+
+def summarize_research_tiers_v2(members: Sequence[Mapping[str, object]]) -> Json:
+    counts = {
+        TIER_RESEARCH_QUALIFIED: 0,
+        TIER_RESEARCH_WATCH: 0,
+        TIER_NOT_QUALIFIED: 0,
+        TIER_INSUFFICIENT: 0,
+    }
+    for member in members:
+        tier = _text(evaluate_research_tier_v2(member).get("tier"))
+        counts[tier if tier in counts else TIER_INSUFFICIENT] += 1
+    return {
+        "schema": SCHEMA_V2,
+        "mode": MODE,
+        "tier_counts": counts,
+    }
+
+
 def build_research_tier_report(
-    analysis: Mapping[str, object], *, source_document_sha256: str | None = None
+    analysis: Mapping[str, object],
+    *,
+    source_document_sha256: str | None = None,
+    tier_version: str = "v1",
 ) -> Json:
+    if tier_version not in {"v1", "v2"}:
+        raise ValueError("tier_version must be v1 or v2")
+    evaluator = (
+        evaluate_research_tier_v2 if tier_version == "v2" else evaluate_research_tier
+    )
     members: list[Json] = []
     for member in (_mapping(item) for item in _sequence(analysis.get("members"))):
-        tier = evaluate_research_tier(member)
+        tier = evaluator(member)
         members.append(
             {
                 "symbol": _text(member.get("symbol")),
                 "tier": tier["tier"],
+                "tier_schema": tier["schema"],
                 "policy_outcome": _text(_mapping(member.get("policy")).get("outcome")),
                 "policy_gates": _policy_gate_rows(member),
                 "hard_gates": tier["hard_gates"],
@@ -430,11 +758,20 @@ def render_research_tier_table(report: Mapping[str, object]) -> str:
             for gate in (_mapping(item) for item in _sequence(member.get("soft_gates")))
         }
         flags = ", ".join(str(flag) for flag in _sequence(member.get("flags")))
+        vol_s = _mapping(
+            soft.get("VOLUME_EXPANSION") or soft.get("VOLUME_BALANCE")
+        ).get("strength")
+        wk_s = _mapping(
+            soft.get("WEEKLY_TREND_UP") or soft.get("WEEKLY_ALIGNMENT")
+        ).get("strength")
+        cnd_s = _mapping(
+            soft.get("CANDLE_BODY_QUALITY") or soft.get("CANDLE_QUALITY")
+        ).get("strength")
         lines.append(
             f"{str(member.get('symbol')):12}  {str(member.get('tier')):18}  "
-            f"{str(_mapping(soft.get('VOLUME_EXPANSION')).get('strength') or '-'):10}  "
-            f"{str(_mapping(soft.get('WEEKLY_TREND_UP')).get('strength') or '-'):11}  "
-            f"{str(_mapping(soft.get('CANDLE_BODY_QUALITY')).get('strength') or '-'):11}  "
+            f"{str(vol_s or '-'):10}  "
+            f"{str(wk_s or '-'):11}  "
+            f"{str(cnd_s or '-'):11}  "
             f"{flags}"
         )
     lines.extend(
@@ -469,6 +806,7 @@ __all__ = [
     "POLICY_GATE_IDS",
     "REPORT_SCHEMA",
     "SCHEMA",
+    "SCHEMA_V2",
     "TIER_INSUFFICIENT",
     "TIER_NOT_QUALIFIED",
     "TIER_RESEARCH_QUALIFIED",
@@ -476,7 +814,9 @@ __all__ = [
     "analysis_identity_sha256",
     "build_research_tier_report",
     "evaluate_research_tier",
+    "evaluate_research_tier_v2",
     "render_research_tier_table",
     "summarize_research_tiers",
+    "summarize_research_tiers_v2",
     "verify_analysis_identity",
 ]

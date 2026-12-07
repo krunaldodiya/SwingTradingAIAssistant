@@ -20,6 +20,7 @@ from .runtime_source_verifier import runtime_source_sha256
 RECORD_SCHEMA: Final = "paper-trade-record@v1"
 REPORT_SCHEMA: Final = "paper-tracking-report@v1"
 _PARQUET: Any = cast(Any, _pyarrow_parquet)
+_ROUND_TRIP_COST_RATE: Final = Decimal("0.0025")
 _SOURCES: Final = (
     "src/swing_trading_ai_assistant/market_data/paper_tracking.py",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py",
@@ -69,6 +70,162 @@ def _runtime_identity() -> str:
     return _digest(observed)
 
 
+def _parse_iso_date(raw: object) -> date | None:
+    if not isinstance(raw, str) or len(raw) < 10:
+        return None
+    try:
+        return date.fromisoformat(raw[:10])
+    except ValueError:
+        return None
+
+
+def _discovery_session_from_scan(scan_result: dict[str, object]) -> str | None:
+    latest = _parse_iso_date(scan_result.get("latest_completed_session"))
+    if latest is not None:
+        return latest.isoformat()
+    ts = _parse_iso_date(scan_result.get("scan_timestamp"))
+    return ts.isoformat() if ts is not None else None
+
+
+def _load_existing_events(
+    registry_dir: Path,
+) -> dict[tuple[str, str], dict[str, object]]:
+    """Index existing records by ``(symbol, entry_session)`` to prevent duplicates."""
+    existing: dict[tuple[str, str], dict[str, object]] = {}
+    for trade_file in sorted(registry_dir.glob("*.json")):
+        if len(trade_file.stem) != 64:
+            continue
+        try:
+            record = cast(dict[str, object], json.loads(trade_file.read_text()))
+        except (OSError, ValueError):
+            continue
+        sym = record.get("symbol")
+        entry_s = record.get("entry_session")
+        if isinstance(sym, str) and isinstance(entry_s, str) and sym and entry_s:
+            existing.setdefault((sym, entry_s), record)
+    return existing
+
+
+def _iter_scan_entries(
+    scan_result: dict[str, object],
+    discovery_session: str | None,
+) -> list[dict[str, object]]:
+    entries: list[dict[str, object]] = []
+    candidates = cast(list[dict[str, object]], scan_result.get("candidates", []))
+    for c in candidates:
+        if c.get("decision") != "RESEARCH_CANDIDATE":
+            continue
+        summary = cast(dict[str, object], c.get("candidate_summary", {}))
+        entries.append(
+            {
+                "symbol": str(c.get("symbol", "")),
+                "isin": str(c.get("isin", "")),
+                "exchange": str(c.get("exchange", "NSE")),
+                "entry_session": str(summary.get("event_session", "")),
+                "entry_price_raw": str(summary.get("current_price_inr", "0")),
+                "stop_price_raw": str(
+                    summary.get("supporting_stop_reference_inr", "0")
+                ),
+                "setup_source": "RESEARCH_CANDIDATE",
+            }
+        )
+    regime = scan_result.get("market_regime")
+    raw_breadth = (
+        cast(dict[str, object], regime).get("breadth_v2")
+        if isinstance(regime, dict)
+        else None
+    )
+    if not isinstance(raw_breadth, dict):
+        return entries
+    breadth_v2 = cast(dict[str, object], raw_breadth)
+    decision_session = str(
+        breadth_v2.get("decision_session") or discovery_session or ""
+    )
+    raw_watchlist = breadth_v2.get("leadership_watchlist")
+    if not isinstance(raw_watchlist, list):
+        return entries
+    for raw_item in cast(list[object], raw_watchlist):
+        if not isinstance(raw_item, dict):
+            continue
+        item = cast(dict[str, object], raw_item)
+        entries.append(
+            {
+                "symbol": str(item.get("symbol", "")),
+                "isin": str(item.get("isin", "")),
+                "exchange": "NSE",
+                "entry_session": decision_session,
+                "entry_price_raw": str(item.get("current_price_inr", "0")),
+                "stop_price_raw": str(item.get("atr_bounded_stop_inr", "0")),
+                "setup_source": "LEADERSHIP_20D_BO",
+            }
+        )
+    return entries
+
+
+def _register_entry(
+    entry: dict[str, object],
+    discovery_session: str | None,
+    registry_dir: Path,
+    existing_by_event: dict[tuple[str, str], dict[str, object]],
+) -> dict[str, object] | None:
+    symbol = str(entry["symbol"])
+    isin = str(entry["isin"])
+    exchange = str(entry["exchange"])
+    entry_session = str(entry["entry_session"])
+    if not symbol or not entry_session:
+        return None
+    if (symbol, entry_session) in existing_by_event:
+        return existing_by_event[(symbol, entry_session)]
+
+    entry_price = Decimal(str(entry["entry_price_raw"]))
+    stop_price = Decimal(str(entry["stop_price_raw"]))
+    risk = entry_price - stop_price
+    if risk <= 0:
+        return None
+
+    trade_seed = (
+        f"{symbol}:{entry_session}:{_decimal_text(entry_price)}:"
+        f"{_decimal_text(stop_price)}"
+    )
+    trade_id = hashlib.sha256(trade_seed.encode("utf-8")).hexdigest()
+    trade_file = registry_dir / f"{trade_id}.json"
+    if trade_file.exists():
+        try:
+            existing = cast(dict[str, object], json.loads(trade_file.read_text()))
+            existing_by_event[(symbol, entry_session)] = existing
+            return existing
+        except (OSError, ValueError):
+            pass
+
+    record: dict[str, object] = {
+        "schema": RECORD_SCHEMA,
+        "trade_id": trade_id,
+        "symbol": symbol,
+        "isin": isin,
+        "exchange": exchange,
+        "setup_source": str(entry["setup_source"]),
+        "entry_session": entry_session,
+        "discovery_session": discovery_session,
+        "entry_price_inr": _decimal_text(entry_price),
+        "stop_reference_inr": _decimal_text(stop_price),
+        "risk_per_share_inr": _decimal_text(risk),
+        "target_1r_inr": _decimal_text(entry_price + risk),
+        "target_2r_inr": _decimal_text(entry_price + (risk * Decimal("2"))),
+        "target_3r_inr": _decimal_text(entry_price + (risk * Decimal("3"))),
+        "status": "ACTIVE",
+        "exit_session": None,
+        "exit_price_inr": None,
+        "return_multiple_r": None,
+        "net_return_multiple_r": None,
+        "max_r_reached": "0.0",
+        "sessions_held": 0,
+    }
+    record["record_identity_sha256"] = _digest(record)
+    trade_file.write_bytes(_canonical_bytes(record))
+    existing_by_event[(symbol, entry_session)] = record
+    return record
+
+
 def log_candidates_from_scan(
     storage_root: Path,
     scan_result: dict[str, object],
@@ -85,66 +242,15 @@ def log_candidates_from_scan(
     inner = scan_result.get("scan")
     if isinstance(inner, dict):
         scan_result = cast(dict[str, object], inner)
-    candidates = cast(list[dict[str, object]], scan_result.get("candidates", []))
+    discovery_session = _discovery_session_from_scan(scan_result)
+    existing_by_event = _load_existing_events(registry_dir)
     logged: list[dict[str, object]] = []
-
-    for c in candidates:
-        if c.get("decision") != "RESEARCH_CANDIDATE":
-            continue
-        summary = cast(dict[str, object], c.get("candidate_summary", {}))
-        symbol = str(c.get("symbol", ""))
-        isin = str(c.get("isin", ""))
-        exchange = str(c.get("exchange", "NSE"))
-        entry_session = str(summary.get("event_session", ""))
-        price_str = str(summary.get("current_price_inr", "0"))
-        stop_str = str(summary.get("supporting_stop_reference_inr", "0"))
-
-        entry_price = Decimal(price_str)
-        stop_price = Decimal(stop_str)
-        risk = entry_price - stop_price
-        if risk <= 0:
-            continue
-
-        trade_seed = f"{symbol}:{entry_session}:{_decimal_text(entry_price)}:{_decimal_text(stop_price)}"
-        trade_id = hashlib.sha256(trade_seed.encode("utf-8")).hexdigest()
-        trade_file = registry_dir / f"{trade_id}.json"
-
-        if trade_file.exists():
-            try:
-                existing = cast(dict[str, object], json.loads(trade_file.read_text()))
-                logged.append(existing)
-                continue
-            except (OSError, ValueError):
-                pass
-
-        target_1r = entry_price + risk
-        target_2r = entry_price + (risk * Decimal("2"))
-        target_3r = entry_price + (risk * Decimal("3"))
-
-        record: dict[str, object] = {
-            "schema": RECORD_SCHEMA,
-            "trade_id": trade_id,
-            "symbol": symbol,
-            "isin": isin,
-            "exchange": exchange,
-            "entry_session": entry_session,
-            "entry_price_inr": _decimal_text(entry_price),
-            "stop_reference_inr": _decimal_text(stop_price),
-            "risk_per_share_inr": _decimal_text(risk),
-            "target_1r_inr": _decimal_text(target_1r),
-            "target_2r_inr": _decimal_text(target_2r),
-            "target_3r_inr": _decimal_text(target_3r),
-            "status": "ACTIVE",
-            "exit_session": None,
-            "exit_price_inr": None,
-            "return_multiple_r": None,
-            "max_r_reached": "0.0",
-            "sessions_held": 0,
-        }
-        record["record_identity_sha256"] = _digest(record)
-        trade_file.write_bytes(_canonical_bytes(record))
-        logged.append(record)
-
+    for entry in _iter_scan_entries(scan_result, discovery_session):
+        record = _register_entry(
+            entry, discovery_session, registry_dir, existing_by_event
+        )
+        if record is not None:
+            logged.append(record)
     return logged
 
 
@@ -227,19 +333,24 @@ def _drop_implausible_moves(
     return kept, dropped
 
 
+def _cutoff_session_for_record(record: dict[str, object]) -> date:
+    discovery = _parse_iso_date(record.get("discovery_session"))
+    if discovery is not None:
+        return discovery
+    return date.fromisoformat(str(record.get("entry_session", "")))
+
+
 def _evaluate_forward_trade(
     record: dict[str, object],
     bars: dict[date, dict[str, Any]],
 ) -> dict[str, object]:
-    entry_session = date.fromisoformat(str(record.get("entry_session", "")))
+    eval_after = _cutoff_session_for_record(record)
     entry_price = Decimal(str(record.get("entry_price_inr", "0")))
     stop_price = Decimal(str(record.get("stop_reference_inr", "0")))
     risk = Decimal(str(record.get("risk_per_share_inr", "0")))
     target_2r = Decimal(str(record.get("target_2r_inr", "0")))
 
-    forward_sessions = sorted([s for s in bars if s > entry_session])[
-        :_HORIZON_SESSIONS
-    ]
+    forward_sessions = sorted([s for s in bars if s > eval_after])[:_HORIZON_SESSIONS]
     max_r = Decimal("0.0")
     sessions_held = 0
     status = "ACTIVE"
@@ -279,6 +390,13 @@ def _evaluate_forward_trade(
         exit_price = last_close
         return_r = (last_close - entry_price) / risk if risk > 0 else Decimal("0")
 
+    net_r: Decimal | None = None
+    if return_r is not None:
+        cost_r = (
+            (_ROUND_TRIP_COST_RATE * entry_price) / risk if risk > 0 else Decimal("0")
+        )
+        net_r = return_r - cost_r
+
     updated = dict(record)
     updated.update(
         {
@@ -290,10 +408,43 @@ def _evaluate_forward_trade(
             if exit_price is not None
             else None,
             "return_multiple_r": f"{return_r:+.2f}R" if return_r is not None else None,
+            "net_return_multiple_r": f"{net_r:+.2f}R" if net_r is not None else None,
         }
     )
     updated["record_identity_sha256"] = _digest(updated)
     return updated
+
+
+def _load_adjusted_bars_for_symbol(
+    storage_root: Path, symbol: str
+) -> dict[date, dict[str, Any]]:
+    adjusted_dir = storage_root / "adjusted_daily" / "provider=bharatstock"
+    bars: dict[date, dict[str, Any]] = {}
+    if not symbol or not adjusted_dir.is_dir():
+        return bars
+    for pq_file in sorted(adjusted_dir.rglob("*.parquet")):
+        try:
+            table: Any = _PARQUET.read_table(pq_file)
+            syms = table["symbol"].to_pylist()
+            if symbol not in syms:
+                continue
+            sessions = table["session"].to_pylist()
+            highs = table["high"].to_pylist()
+            lows = table["low"].to_pylist()
+            closes = table["close"].to_pylist()
+        except (OSError, ValueError):
+            continue
+        for row_sym, sess, hi, lo, cl in zip(
+            syms, sessions, highs, lows, closes, strict=False
+        ):
+            if row_sym != symbol or not isinstance(sess, date):
+                continue
+            bars[sess] = {
+                "high": Decimal(str(hi)),
+                "low": Decimal(str(lo)),
+                "close": Decimal(str(cl)),
+            }
+    return bars
 
 
 def update_paper_trades(storage_root: Path) -> list[dict[str, object]]:
@@ -321,18 +472,106 @@ def update_paper_trades(storage_root: Path) -> list[dict[str, object]]:
         isin = str(record.get("isin") or "")
         exchange = str(record.get("exchange") or "NSE")
         bars, unreadable = _load_retained_bars(storage_root, isin, exchange)
-        bars, implausible = _drop_implausible_moves(bars)
+        if not bars and not isin:
+            bars = _load_adjusted_bars_for_symbol(
+                storage_root, str(record.get("symbol") or "")
+            )
+        cutoff = _cutoff_session_for_record(record)
+        scoped_bars = {s: b for s, b in bars.items() if s >= cutoff}
+        scoped_bars, implausible = _drop_implausible_moves(scoped_bars)
         # Recorded before evaluation so the identity digest covers it.
         record["data_quality"] = {
             "unreadable_records": unreadable,
             "implausible_bars": implausible,
         }
-        updated = _evaluate_forward_trade(record, bars)
+        updated = _evaluate_forward_trade(record, scoped_bars)
 
         trade_file.write_bytes(_canonical_bytes(updated))
         updated_records.append(updated)
 
     return updated_records
+
+
+_RESOLVED_STATUSES: Final = frozenset(
+    {"INVALIDATED", "TARGET_REACHED", "WINDOW_EXPIRED"}
+)
+
+
+def _parse_r(raw: object) -> Decimal | None:
+    text = str(raw or "").rstrip("R").strip()
+    if not text or text == "None":
+        return None
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        return None
+
+
+def _net_r_for_record(record: dict[str, object]) -> Decimal | None:
+    explicit = _parse_r(record.get("net_return_multiple_r"))
+    if explicit is not None:
+        return explicit
+    gross = _parse_r(record.get("return_multiple_r"))
+    if gross is None:
+        return None
+    try:
+        entry = Decimal(str(record.get("entry_price_inr", "0")))
+        risk = Decimal(str(record.get("risk_per_share_inr", "0")))
+    except InvalidOperation:
+        return gross
+    if entry > 0 and risk > 0:
+        return gross - (_ROUND_TRIP_COST_RATE * entry) / risk
+    return gross
+
+
+def _summarize_r(
+    records: list[dict[str, object]],
+) -> tuple[str | None, str | None, str | None, str | None]:
+    resolved = [t for t in records if t.get("status") in _RESOLVED_STATUSES]
+    if not resolved:
+        return None, None, None, None
+    wins = 0
+    total_gross = Decimal("0.0")
+    total_net = Decimal("0.0")
+    gross_wins = Decimal("0.0")
+    gross_losses = Decimal("0.0")
+    for t in resolved:
+        gross = _parse_r(t.get("return_multiple_r"))
+        if gross is not None:
+            total_gross += gross
+            if gross > 0:
+                wins += 1
+        net = _net_r_for_record(t)
+        if net is not None:
+            total_net += net
+            if net > 0:
+                gross_wins += net
+            elif net < 0:
+                gross_losses += abs(net)
+    win_rate = f"{(wins / len(resolved) * 100):.1f}%"
+    avg_r = f"{(total_gross / Decimal(len(resolved))):+.2f}R"
+    net_avg_r = f"{(total_net / Decimal(len(resolved))):+.2f}R"
+    pf = (
+        f"{(gross_wins / gross_losses):.2f}"
+        if gross_losses > 0
+        else ("INF" if gross_wins > 0 else "0.00")
+    )
+    return win_rate, avg_r, net_avg_r, pf
+
+
+def _dedupe_by_event(trades: list[dict[str, object]]) -> list[dict[str, object]]:
+    by_event: dict[tuple[str, str], dict[str, object]] = {}
+    ordered = sorted(
+        trades,
+        key=lambda t: (
+            str(t.get("discovery_session") or t.get("entry_session") or ""),
+            str(t.get("trade_id") or ""),
+        ),
+    )
+    for t in ordered:
+        key = (str(t.get("symbol", "")), str(t.get("entry_session", "")))
+        by_event.setdefault(key, t)
+    return list(by_event.values())
 
 
 def generate_tracking_report(
@@ -348,33 +587,29 @@ def generate_tracking_report(
     target_reached = sum(1 for t in trades if t.get("status") == "TARGET_REACHED")
     expired = sum(1 for t in trades if t.get("status") == "WINDOW_EXPIRED")
 
-    resolved_trades = [
-        t
-        for t in trades
-        if t.get("status") in {"INVALIDATED", "TARGET_REACHED", "WINDOW_EXPIRED"}
-    ]
-    wins = 0
-    total_r = Decimal("0.0")
-
-    for t in resolved_trades:
-        ret_str = str(t.get("return_multiple_r", "")).rstrip("R")
-        if ret_str:
-            try:
-                r_val = Decimal(ret_str)
-                total_r += r_val
-                if r_val > Decimal("0"):
-                    wins += 1
-            except InvalidOperation:
-                pass
-
-    win_rate = (
-        f"{(wins / len(resolved_trades) * 100):.1f}%" if resolved_trades else None
-    )
-    avg_r = (
-        f"{(total_r / Decimal(len(resolved_trades))):+.2f}R"
-        if resolved_trades
-        else None
-    )
+    win_rate, avg_r, _, _ = _summarize_r(trades)
+    unique_trades = _dedupe_by_event(trades)
+    u_win_rate, u_avg_r, u_net_avg_r, u_pf = _summarize_r(unique_trades)
+    by_source: dict[str, dict[str, object]] = {}
+    for source_name in ("RESEARCH_CANDIDATE", "LEADERSHIP_20D_BO"):
+        subset = [
+            t
+            for t in unique_trades
+            if str(t.get("setup_source") or "RESEARCH_CANDIDATE") == source_name
+        ]
+        if not subset:
+            continue
+        s_win, s_avg, s_net, s_pf = _summarize_r(subset)
+        by_source[source_name] = {
+            "unique_events_count": len(subset),
+            "resolved_count": sum(
+                1 for t in subset if t.get("status") in _RESOLVED_STATUSES
+            ),
+            "win_rate_percent": s_win,
+            "average_r_return": s_avg,
+            "net_average_r_return": s_net,
+            "profit_factor": s_pf,
+        }
 
     report: dict[str, object] = {
         "schema": REPORT_SCHEMA,
@@ -387,6 +622,18 @@ def generate_tracking_report(
         "expired_count": expired,
         "win_rate_percent": win_rate,
         "average_r_return": avg_r,
+        "unique_events_count": len(unique_trades),
+        "unique_active_count": sum(
+            1 for t in unique_trades if t.get("status") == "ACTIVE"
+        ),
+        "unique_resolved_count": sum(
+            1 for t in unique_trades if t.get("status") in _RESOLVED_STATUSES
+        ),
+        "unique_win_rate_percent": u_win_rate,
+        "unique_average_r_return": u_avg_r,
+        "unique_net_average_r_return": u_net_avg_r,
+        "unique_profit_factor": u_pf,
+        "by_source": by_source,
         "trades": trades,
         "runtime_code_identity_sha256": _runtime_identity(),
     }
@@ -403,14 +650,25 @@ def format_tracking_table(report: dict[str, object]) -> str:
     expired = report.get("expired_count", 0)
     win_rate = report.get("win_rate_percent") or "N/A"
     avg_r = report.get("average_r_return") or "N/A"
+    u_count = report.get("unique_events_count", total)
+    u_win = report.get("unique_win_rate_percent") or "N/A"
+    u_net = report.get("unique_net_average_r_return") or "N/A"
+    u_pf = report.get("unique_profit_factor") or "N/A"
     ts = str(report.get("report_timestamp", ""))
 
     lines: list[str] = [
         "=" * 88,
         f"FORWARD PAPER OBSERVATION TRACKER (G11) — {ts}",
         "=" * 88,
-        f"Total: {total} | Active: {active} | Targets Reached: {target_reached} | Invalidated: {invalidated} | Expired: {expired}",
-        f"Win Rate: {win_rate} | Average Return: {avg_r}",
+        (
+            f"Total: {total} (Unique Events: {u_count}) | Active: {active} | "
+            f"Targets Reached: {target_reached} | Invalidated: {invalidated} | "
+            f"Expired: {expired}"
+        ),
+        (
+            f"Win Rate: {win_rate} | Avg Return: {avg_r} | "
+            f"Unique Net (25bps): {u_win} win, {u_net} avg, PF {u_pf}"
+        ),
         "-" * 88,
     ]
 

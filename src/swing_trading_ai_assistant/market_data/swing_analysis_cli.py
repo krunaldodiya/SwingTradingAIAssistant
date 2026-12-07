@@ -49,7 +49,9 @@ def _run_research_tier(args: argparse.Namespace) -> int:
         raise ValueError("absolute analysis path required")
     document, document_sha256 = _read_analysis(args.analysis_json)
     report = build_research_tier_report(
-        document, source_document_sha256=document_sha256
+        document,
+        source_document_sha256=document_sha256,
+        tier_version=args.tier_version,
     )
     if args.output == "table":
         sys.stdout.write(render_research_tier_table(report) + "\n")
@@ -131,6 +133,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--research-tier", action="store_true")
     parser.add_argument("--levels", action="store_true")
     parser.add_argument("--symbol")
+    parser.add_argument(
+        "--tier-version",
+        choices=("v1", "v2"),
+        default="v1",
+        help="Research tier policy version (default v1)",
+    )
     parser.add_argument("--output", choices=("json", "table"), required=True)
     args = parser.parse_args(argv)
     try:

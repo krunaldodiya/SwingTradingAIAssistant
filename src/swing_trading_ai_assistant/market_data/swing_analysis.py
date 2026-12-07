@@ -32,7 +32,12 @@ from .bharatstock import (
     BharatStockError,
     BharatStockInstrument,
 )
-from .research_tier import evaluate_research_tier, summarize_research_tiers
+from .research_tier import (
+    evaluate_research_tier,
+    evaluate_research_tier_v2,
+    summarize_research_tiers,
+    summarize_research_tiers_v2,
+)
 from .scan_decision_evidence import admit_retained_scan_document_v1
 from .scanner_observation_pair_state_v1 import read_scanner_pair_state_v1
 from .stock_observations import read_stock_observation_v1
@@ -196,13 +201,33 @@ def _weekly(rows: Sequence[AnalysisBar]) -> dict[str, object]:
     average = sum((item.close for item in weekly[-20:]), Decimal(0)) / Decimal(
         min(20, len(weekly))
     )
+    prior_window = weekly[-21:-1] if len(weekly) >= 21 else weekly[:-1]
+    prior_average = (
+        sum((item.close for item in prior_window), Decimal(0))
+        / Decimal(len(prior_window))
+        if prior_window
+        else average
+    )
+    above_20w = weekly[-1].close > average
+    slope_up = average > prior_average
+    prior_week_low = weekly[-2].low if len(weekly) >= 2 else weekly[-1].low
+    if above_20w and (
+        slope_up or trend == "UPTREND" or weekly[-1].close > prior_week_low
+    ):
+        alignment = "ALIGNED_UP"
+    elif not above_20w and (trend == "DOWNTREND" or not slope_up):
+        alignment = "WEAK"
+    else:
+        alignment = "TRANSITION"
     return {
         "trend": trend,
+        "alignment": alignment,
+        "twenty_week_slope_up": slope_up,
         "weeks": len(weekly),
         "sessions": len(rows),
         "last_week_close": str(weekly[-1].close),
         "twenty_week_average": str(average),
-        "above_twenty_week_average": weekly[-1].close > average,
+        "above_twenty_week_average": above_20w,
     }
 
 
@@ -858,6 +883,7 @@ def _unavailable_member(
         },
     }
     member["research_tier"] = evaluate_research_tier(member)
+    member["research_tier_v2"] = evaluate_research_tier_v2(member)
     member["analysis_identity_sha256"] = _identity(member)
     return member
 
@@ -924,12 +950,150 @@ def _candidate_inputs(
     return event_session, broken_high, display_stop, stop, stop_source
 
 
+_ATR_STOP_MULTIPLIER: Final = Decimal("2.50")
+
+
+def _candle_metrics(candle: AnalysisBar) -> dict[str, object]:
+    span = candle.high - candle.low
+    body = abs(candle.close - candle.open)
+    direction = "BULLISH" if candle.close > candle.open else "BEARISH"
+    if span <= 0:
+        return {
+            "direction": direction,
+            "body_percent": None,
+            "close_location_value": None,
+        }
+    body_pct = (body / span * Decimal("100")).quantize(Decimal("0.01"))
+    clv = ((candle.close - candle.low) / span).quantize(Decimal("0.01"))
+    return {
+        "direction": direction,
+        "body_percent": str(body_pct),
+        "close_location_value": str(clv),
+    }
+
+
+def _effective_risk_and_headroom(
+    close: Decimal,
+    stop: Decimal | None,
+    atr: Decimal | None,
+    nearest_resistance: dict[str, object] | None,
+) -> dict[str, str | None]:
+    atr_stop: Decimal | None = None
+    if atr is not None and atr > 0:
+        cap_stop = close - (atr * _ATR_STOP_MULTIPLIER)
+        atr_stop = max(stop, cap_stop) if stop is not None else cap_stop
+    elif stop is not None:
+        atr_stop = stop
+    eff_risk = close - atr_stop if atr_stop is not None else None
+    eff_risk_atr = eff_risk / atr if eff_risk is not None and atr and atr > 0 else None
+    rtr: Decimal | None = None
+    if (
+        nearest_resistance is not None
+        and eff_risk is not None
+        and eff_risk > 0
+        and nearest_resistance.get("price") is not None
+    ):
+        res_price = Decimal(str(nearest_resistance["price"]))
+        if res_price > close:
+            rtr = (res_price - close) / eff_risk
+    return {
+        "atr_bounded_stop": str(atr_stop.quantize(Decimal("0.01")))
+        if atr_stop is not None
+        else None,
+        "effective_risk_per_share": str(eff_risk.quantize(Decimal("0.01")))
+        if eff_risk is not None
+        else None,
+        "effective_risk_atr": str(eff_risk_atr.quantize(Decimal("0.01")))
+        if eff_risk_atr is not None
+        else None,
+        "reward_to_resistance": str(rtr.quantize(Decimal("0.01")))
+        if rtr is not None
+        else None,
+    }
+
+
+def _pct_return(rows: Sequence[AnalysisBar], lookback: int) -> Decimal | None:
+    if len(rows) <= lookback:
+        return None
+    base = rows[-(lookback + 1)].close
+    if base <= 0:
+        return None
+    return ((rows[-1].close - base) / base * Decimal("100")).quantize(Decimal("0.01"))
+
+
+def _parse_pct_decimal(value: object) -> Decimal | None:
+    if not isinstance(value, str):
+        return None
+    return _finite_decimal(value.rstrip("%").strip())
+
+
+def _member_relative_strength(
+    rows: Sequence[AnalysisBar],
+    candidate: dict[str, object],
+    scan_context: dict[str, object] | None,
+) -> dict[str, object]:
+    ret20 = _pct_return(rows, 20)
+    ret60 = _pct_return(rows, 60)
+    summary = candidate.get("candidate_summary")
+    summary_rs = (
+        cast(dict[str, object], summary).get("relative_strength")
+        if type(summary) is dict
+        else None
+    )
+    nested_breadth = (
+        cast(dict[str, object], scan_context["market_regime"]).get("breadth_v2")
+        if scan_context is not None
+        and isinstance(scan_context.get("market_regime"), dict)
+        and isinstance(
+            cast(dict[str, object], scan_context["market_regime"]).get("breadth_v2"),
+            dict,
+        )
+        else None
+    )
+    bm20 = (
+        _parse_pct_decimal(scan_context.get("benchmark_median_return_20d"))
+        if scan_context is not None
+        else None
+    )
+    raw_bm60 = (
+        scan_context.get("benchmark_median_return_60d")
+        if scan_context is not None
+        and scan_context.get("benchmark_median_return_60d") is not None
+        else (
+            cast(dict[str, object], nested_breadth).get("benchmark_median_return_60d")
+            if nested_breadth is not None
+            else None
+        )
+    )
+    bm60 = _parse_pct_decimal(raw_bm60)
+    ex20: Decimal | None = None
+    if ret20 is not None and bm20 is not None:
+        ex20 = (ret20 - bm20).quantize(Decimal("0.01"))
+    elif type(summary_rs) is dict:
+        ex20 = _parse_pct_decimal(
+            cast(dict[str, object], summary_rs).get("excess_return")
+        )
+    ex60 = (
+        (ret60 - bm60).quantize(Decimal("0.01"))
+        if ret60 is not None and bm60 is not None
+        else None
+    )
+    return {
+        "return_20d": str(ret20) if ret20 is not None else None,
+        "return_60d": str(ret60) if ret60 is not None else None,
+        "excess_return_20d": str(ex20) if ex20 is not None else None,
+        "excess_return_60d": str(ex60) if ex60 is not None else None,
+    }
+
+
 def _analyze_member(
     symbol: str,
     isin: str,
     exchange: str,
     rows: Sequence[BharatStockDailyPrice],
     candidate: dict[str, object],
+    *,
+    scan_context: dict[str, object] | None = None,
 ) -> dict[str, object]:
     bars = _bars(rows)[-_MAX_SESSIONS:]
     try:
@@ -1019,6 +1183,27 @@ def _analyze_member(
         if nearest_support is not None and atr
         else None
     )
+    eff_risk_fields = _effective_risk_and_headroom(
+        current.close, stop, atr, nearest_resistance
+    )
+    rs_context = _member_relative_strength(bars, candidate, scan_context)
+    breadth_context = (
+        scan_context.get("market_regime_v2")
+        if scan_context is not None
+        and isinstance(scan_context.get("market_regime_v2"), dict)
+        else (
+            cast(dict[str, object], scan_context["market_regime"]).get("breadth_v2")
+            if scan_context is not None
+            and isinstance(scan_context.get("market_regime"), dict)
+            and isinstance(
+                cast(dict[str, object], scan_context["market_regime"]).get(
+                    "breadth_v2"
+                ),
+                dict,
+            )
+            else None
+        )
+    )
     flags: list[str] = []
     ratio = volume.get("ratio")
     if ratio is not None and Decimal(str(ratio)) < 1:
@@ -1074,7 +1259,12 @@ def _analyze_member(
             "support_distance_atr": str(support_distance_atr.quantize(Decimal("0.01")))
             if support_distance_atr is not None
             else None,
+            **eff_risk_fields,
         },
+        "event_candle": _candle_metrics(bars[event_index]),
+        "latest_candle": _candle_metrics(current),
+        "relative_strength": rs_context,
+        "breadth_context": breadth_context,
         "weekly": weekly,
         "demand_zone": demand,
         "flags": flags,
@@ -1091,6 +1281,7 @@ def _analyze_member(
         bars[event_index],
     )
     member["research_tier"] = evaluate_research_tier(member)
+    member["research_tier_v2"] = evaluate_research_tier_v2(member)
     member["analysis_identity_sha256"] = _identity(member)
     return member
 
@@ -1162,7 +1353,14 @@ def analyze_scan(scan_path: Path) -> dict[str, object]:
             continue
         rows = sorted(history.rows, key=lambda row: row.session)
         try:
-            member = _analyze_member(symbol, isin, exchange, tuple(rows), candidate)
+            member = _analyze_member(
+                symbol,
+                isin,
+                exchange,
+                tuple(rows),
+                candidate,
+                scan_context=scan,
+            )
         except (ArithmeticError, ValueError) as error:
             members.append(
                 _unavailable_member(
@@ -1200,6 +1398,7 @@ def analyze_scan(scan_path: Path) -> dict[str, object]:
         "scan_runtime_code_identity_sha256": scan.get("runtime_code_identity_sha256"),
         "policy": _policy_summary(members),
         "research_tier": summarize_research_tiers(members),
+        "research_tier_v2": summarize_research_tiers_v2(members),
         "members": members,
     }
     report["report_identity_sha256"] = _identity(report)

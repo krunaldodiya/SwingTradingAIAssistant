@@ -331,3 +331,82 @@ def test_report_includes_detailed_candidate_block(tmp_path: Path) -> None:
     assert "Event candle" in text
     assert "20-session relative strength" in text
     assert "Sector participation" in text
+
+
+def test_report_renders_breadth_v2_tier_v2_watchlist_and_paper_tracking(
+    tmp_path: Path,
+) -> None:
+    directory = tmp_path / "daily-scan"
+    page = _scan_page()
+    scan = page["scan"]
+    assert isinstance(scan, dict)
+    regime = scan["market_regime"]
+    assert isinstance(regime, dict)
+    regime["breadth_v2"] = {
+        "regime_v2": "RECOVERY_THRUST",
+        "pct_above_sma20": "58.0%",
+        "pct_above_sma50": "44.0%",
+        "pct_above_sma100": "39.0%",
+        "delta_5d_above_sma20": "+8.5%",
+        "benchmark_median_return_20d": "+2.10%",
+        "benchmark_median_return_60d": "+4.40%",
+        "leadership_watchlist": [
+            {
+                "symbol": "LEAD1",
+                "universe_tier": "NIFTY_100",
+                "current_price_inr": "150",
+                "prior_20d_high_inr": "142",
+                "atr_bounded_stop_inr": "138",
+                "close_location_value": "0.90",
+                "excess_return_20d": "+9.20%",
+                "excess_return_60d": "+14.50%",
+            }
+        ],
+    }
+    _write(directory, "scan-2026-11-04.json", page)
+
+    analysis = _analysis()
+    members = analysis["members"]
+    assert isinstance(members, list)
+    member = members[0]
+    assert isinstance(member, dict)
+    member["levels"] = {"risk_atr": "3.06", "effective_risk_atr": "2.20"}
+    member["research_tier_v2"] = {
+        "tier": "RESEARCH_QUALIFIED",
+        "soft_gates": [
+            {"id": "WEEKLY_ALIGNMENT", "strength": "STRONG"},
+            {"id": "CANDLE_QUALITY", "strength": "STRONG"},
+            {"id": "VOLUME_BALANCE", "strength": "STRONG"},
+            {"id": "LEADERSHIP_RS", "strength": "STRONG"},
+            {"id": "RESISTANCE_HEADROOM", "strength": "STRONG"},
+        ],
+        "flags": [],
+    }
+    _write(directory, "analysis-2026-11-04.json", analysis)
+    _write(
+        directory,
+        "paper-tracking-2026-11-04.json",
+        {
+            "schema": "swing-paper-tracking@v1",
+            "performance_metrics": {
+                "unique_events": {
+                    "total_trades": 4,
+                    "closed_trades": 2,
+                    "open_trades": 2,
+                    "win_rate_percent": "50.0%",
+                    "avg_net_return_multiple_r": "+0.45R",
+                }
+            },
+        },
+    )
+
+    data = report.build_report(tmp_path, "2026-11-04")
+    assert data is not None
+    assert data["breadth_v2"]["regime_v2"] == "RECOVERY_THRUST"  # type: ignore[index]
+    text = report.render(data)
+    assert "Breadth v2: `RECOVERY_THRUST`" in text
+    assert "### Research tier v2 (calibrated causal context)" in text
+    assert "## Provisional leadership watchlist (20D high BO)" in text
+    assert "LEAD1" in text
+    assert "## Paper tracking summary" in text
+    assert "avg net R +0.45R" in text
