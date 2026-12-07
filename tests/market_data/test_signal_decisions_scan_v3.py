@@ -1066,16 +1066,12 @@ def test_scan_retains_capacity_overflow_and_every_universe_symbol(
     assert result["total_stocks_scanned"] == 12
     assert result["priority_validated_candidate_count"] == 12
     assert result["tier2_fallback_triggered"] is False
-    assert result["candidate_count"] == 10
+    assert result["candidate_count"] == 12
     candidates = cast(list[dict[str, object]], result["candidates"])
     retained = cast(list[dict[str, object]], result["other_stocks"])
-    observed = [str(row["symbol"]) for row in [*candidates, *retained]]
+    observed = [str(row["symbol"]) for row in candidates]
     assert sorted(observed) == list(symbols)
-    assert len(retained) == 2
-    assert all(
-        row["failed_rule"] == "BASKET_CAPACITY_OR_NIFTY100_PRIORITY" for row in retained
-    )
-    assert all(row["decision"] == "RESEARCH_CANDIDATE" for row in retained)
+    assert retained == []
 
 
 def _candidate_display_summary_fixture() -> dict[str, object]:
@@ -1760,6 +1756,76 @@ def test_breadth_v2_regimes_and_leadership_watchlist(tmp_path: Path) -> None:
     assert [w["symbol"] for w in watchlist] == ["LEAD1"]
     assert watchlist[0]["mode"] == "PROVISIONAL_RESEARCH"
     assert watchlist[0]["universe_tier"] == "NIFTY_100"
+    assert watchlist[0]["rank"] == 1
+
+
+def test_leadership_watchlist_is_unbounded_and_ranked_by_performance_first(
+    tmp_path: Path,
+) -> None:
+    def _series(final_close: float) -> dict[date, dict[str, object]]:
+        out: dict[date, dict[str, object]] = {}
+        start = date(2026, 1, 1)
+        for i in range(124):
+            c = 100.0 + i * 0.2
+            out[start + timedelta(days=i)] = {
+                "open": Decimal(str(round(c - 1.0, 2))),
+                "high": Decimal(str(round(c + 2.0, 2))),
+                "low": Decimal(str(round(c - 2.0, 2))),
+                "close": Decimal(str(round(c, 2))),
+                "volume": 3_000_000,
+            }
+        d_last = start + timedelta(days=124)
+        out[d_last] = {
+            "open": Decimal("125"),
+            "high": Decimal(str(round(final_close + 0.5, 2))),
+            "low": Decimal(str(round(final_close - 9.5, 2))),
+            "close": Decimal(str(round(final_close, 2))),
+            "volume": 3_000_000,
+        }
+        return out
+
+    # 12 qualifying leaders (exceeding the old 10-slot limit) + 13 flat laggards
+    bars_by_symbol: dict[str, dict[date, dict[str, object]]] = {}
+    targets: list[str] = []
+    priority: set[str] = set()
+    # Best performer is T2_BEST in NIFTY_200_EX_NIFTY_100
+    for idx in range(12):
+        sym = f"TOP_{idx:02d}"
+        targets.append(sym)
+        if idx >= 1:
+            priority.add(sym)
+        bars_by_symbol[sym] = _series(160.0 - idx * 1.2)
+    for idx in range(13):
+        lag = f"FLAT_{idx:02d}"
+        targets.append(lag)
+        bars_by_symbol[lag] = {
+            date(2026, 1, 1) + timedelta(days=i): {
+                "open": Decimal("100"),
+                "high": Decimal("102"),
+                "low": Decimal("98"),
+                "close": Decimal("100"),
+                "volume": 3_000_000,
+            }
+            for i in range(125)
+        }
+
+    _, breadth = scan_module._compute_breadth_and_benchmarks_v2(
+        tmp_path,
+        bars_by_symbol,
+        tuple(targets),
+        tuple(targets),
+        frozenset(priority),
+        "NIFTY_200",
+        dict.fromkeys(targets, "Industrials"),
+    )
+    watchlist = cast(list[dict[str, object]], breadth["leadership_watchlist"])
+    assert len(watchlist) == 12
+    assert breadth["leadership_watchlist_count"] == 12
+    assert [w["rank"] for w in watchlist] == list(range(1, 13))
+    # TOP_00 is NIFTY_200_EX_NIFTY_100 yet ranked #1 due to highest performance
+    assert watchlist[0]["symbol"] == "TOP_00"
+    assert watchlist[0]["universe_tier"] == "NIFTY_200_EX_NIFTY_100"
+    assert watchlist[-1]["symbol"] == "TOP_11"
 
 
 def test_scan_signal_decisions_v3_attaches_breadth_v2_preserving_closed_schema(

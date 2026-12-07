@@ -250,9 +250,21 @@ def _research_rows_v2(analysis: Json | None) -> list[Json]:
                 "rs": _soft_strength(tier2, "LEADERSHIP_RS"),
                 "headroom": _soft_strength(tier2, "RESISTANCE_HEADROOM"),
                 "effective_risk_atr": eff_risk_atr,
+                "weak_count": len(_sequence(tier2.get("weak_soft_gates"))),
                 "flags": ", ".join(str(flag) for flag in _sequence(tier2.get("flags"))),
             }
         )
+    strength_rank = {"STRONG": 0, "MODERATE": 1, "WEAK": 2}
+    rows.sort(
+        key=lambda row: (
+            0 if row.get("tier") == "RESEARCH_QUALIFIED" else 1,
+            int(cast(int, row.get("weak_count") or 0)),
+            strength_rank.get(str(row.get("rs") or ""), 3),
+            strength_rank.get(str(row.get("headroom") or ""), 3),
+            strength_rank.get(str(row.get("volume") or ""), 3),
+            str(row.get("symbol") or ""),
+        )
+    )
     return rows
 
 
@@ -561,18 +573,19 @@ def _render_leadership_lines(rows: list[Json]) -> list[str]:
         "",
         "## Provisional leadership watchlist (20D high BO)",
         "",
-        "Provisional 20D leadership breakout research list (`PROVISIONAL_RESEARCH`) only; "
-        "not a frozen `swing-trade-brief` decision or trading advice.",
+        f"Showing all {len(rows)} qualifying 20D leadership breakout(s) (`PROVISIONAL_RESEARCH`), "
+        "ranked top-performing first; not a frozen `swing-trade-brief` decision or trading advice.",
         "",
-        "| Symbol | Tier | Price | Prior 20D High | ATR Stop (2.5x) | CLV | RS20 | RS60 |",
-        "|---|---|---:|---:|---:|---:|---:|---:|",
+        "| Rank | Symbol | Tier | Perf Score | Price | Prior 20D High | ATR Stop (2.5x) | CLV | RS20 | RS60 |",
+        "|---:|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     lines.extend(
-        f"| {row.get('symbol') or '—'} | `{row.get('universe_tier') or '—'}` | "
-        f"{row.get('current_price_inr') or '—'} | {row.get('prior_20d_high_inr') or '—'} | "
-        f"{row.get('atr_bounded_stop_inr') or '—'} | {row.get('close_location_value') or '—'} | "
-        f"{row.get('excess_return_20d') or '—'} | {row.get('excess_return_60d') or '—'} |"
-        for row in rows
+        f"| {row.get('rank') or idx} | {row.get('symbol') or '—'} | `{row.get('universe_tier') or '—'}` | "
+        f"{row.get('performance_score') or '—'} | {row.get('current_price_inr') or '—'} | "
+        f"{row.get('prior_20d_high_inr') or '—'} | {row.get('atr_bounded_stop_inr') or '—'} | "
+        f"{row.get('close_location_value') or '—'} | {row.get('excess_return_20d') or '—'} | "
+        f"{row.get('excess_return_60d') or '—'} |"
+        for idx, row in enumerate(rows, 1)
     )
     return lines
 

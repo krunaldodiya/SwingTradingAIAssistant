@@ -1316,7 +1316,7 @@ def _evaluate_leadership_candidate(
     is_priority: bool,
     universe_type: str,
     industry: str,
-) -> tuple[tuple[int, Decimal, str], dict[str, object]] | None:
+) -> tuple[tuple[Decimal, Decimal, int, str], dict[str, object]] | None:
     if len(seq) < 120 or _has_implausible_jump(seq[-22:]):
         return None
     cur = seq[-1]
@@ -1357,6 +1357,7 @@ def _evaluate_leadership_candidate(
             "NIFTY_200_EX_NIFTY_100" if universe_type == "NIFTY_200" else universe_type
         )
     )
+    score = (ex20 + ex60).quantize(Decimal("0.01"))
     entry: dict[str, object] = {
         "symbol": symbol,
         "industry": industry,
@@ -1369,8 +1370,9 @@ def _evaluate_leadership_candidate(
         "close_location_value": str(clv),
         "excess_return_20d": f"{ex20:+.2f}%",
         "excess_return_60d": f"{ex60:+.2f}%",
+        "performance_score": f"{score:+.2f}%",
     }
-    return (0 if is_priority else 1, -(ex20 + ex60), symbol), entry
+    return (-score, -clv, 0 if is_priority else 1, symbol), entry
 
 
 def _format_optional_pct(value: Decimal | None, *, signed: bool = False) -> str | None:
@@ -1420,7 +1422,7 @@ def _compute_breadth_and_benchmarks_v2(
     )
     regime_v2 = _classify_breadth_regime_v2(pct50, pct20, d20, d50)
 
-    ranked: list[tuple[tuple[int, Decimal, str], dict[str, object]]] = []
+    ranked: list[tuple[tuple[Decimal, Decimal, int, str], dict[str, object]]] = []
     for symbol in target_symbols:
         candidate = _evaluate_leadership_candidate(
             symbol,
@@ -1434,6 +1436,7 @@ def _compute_breadth_and_benchmarks_v2(
         if candidate is not None:
             ranked.append(candidate)
     ranked.sort(key=lambda item: item[0])
+    watchlist = [{**item[1], "rank": idx} for idx, item in enumerate(ranked, 1)]
 
     breadth_v2: dict[str, object] = {
         "decision_session": decision_session.isoformat() if decision_session else None,
@@ -1446,9 +1449,26 @@ def _compute_breadth_and_benchmarks_v2(
         "pct_above_sma100": _format_optional_pct(pct100),
         "delta_5d_above_sma20": _format_optional_pct(d20, signed=True),
         "delta_5d_above_sma50": _format_optional_pct(d50, signed=True),
-        "leadership_watchlist": [item[1] for item in ranked[:10]],
+        "leadership_watchlist_count": len(watchlist),
+        "leadership_watchlist": watchlist,
     }
     return bm20, breadth_v2
+
+
+def _candidate_excess_return(candidate: dict[str, object]) -> Decimal:
+    summary = candidate.get("candidate_summary")
+    if type(summary) is not dict:
+        return Decimal("-999999")
+    rs = cast(dict[str, object], summary).get("relative_strength")
+    if type(rs) is not dict:
+        return Decimal("-999999")
+    raw = str(cast(dict[str, object], rs).get("excess_return", "")).rstrip("%").strip()
+    if not raw:
+        return Decimal("-999999")
+    try:
+        return Decimal(raw)
+    except Exception:  # noqa: BLE001 - malformed display text falls to bottom
+        return Decimal("-999999")
 
 
 def _calculate_market_regime(trends: list[str]) -> dict[str, object]:
@@ -1656,24 +1676,27 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         priority_candidate_count = len(priority_candidates)
         if universe_type == "NIFTY_200":
             tier2_fallback_triggered = priority_candidate_count < 5
-            if tier2_fallback_triggered:
-                candidates = (
-                    priority_candidates
-                    + [
-                        candidate
-                        for candidate in all_candidates
-                        if str(candidate["symbol"]) not in priority_symbols
-                    ]
-                )[:10]
-            else:
-                candidates = priority_candidates[:10]
             reason = "BASKET_CAPACITY_OR_NIFTY100_PRIORITY"
         else:
-            candidates = priority_candidates[:10]
             reason = "BASKET_CAPACITY"
+        candidates = [
+            item[1]
+            for item in sorted(
+                enumerate(all_candidates),
+                key=lambda item: (-_candidate_excess_return(item[1]), item[0]),
+            )
+        ]
         other_stocks.extend(
             _retained_unselected_stocks(all_candidates, candidates, reason=reason)
         )
+    else:
+        candidates = [
+            item[1]
+            for item in sorted(
+                enumerate(candidates),
+                key=lambda item: (-_candidate_excess_return(item[1]), item[0]),
+            )
+        ]
     # Attach sector peer participation to each candidate
     for c in candidates:
         summary_value = c.get("candidate_summary")

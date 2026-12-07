@@ -135,7 +135,7 @@ def test_nifty200_pass_falls_back_to_tier2_only_below_five_nifty100(
     assert "nifty200_source_sha256" in evidence
 
 
-def test_nifty100_can_fill_all_ten_basket_slots(
+def test_nifty200_retains_all_candidates_dynamically_beyond_ten_slots(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     members = _universe(tmp_path)
@@ -151,7 +151,7 @@ def test_nifty100_can_fill_all_ten_basket_slots(
     assert result["tier2_fallback_triggered"] is False
     assert [
         item["symbol"] for item in cast(list[dict[str, object]], result["candidates"])
-    ] == list(nifty100[:10])
+    ] == [*nifty100[:10], members["nifty200"][150]]
 
 
 def test_nifty100_scan_is_exact_without_tier2_fill(
