@@ -457,7 +457,7 @@ if [ -z "$SYMBOLS" ]; then
   rm -f "$ANALYSIS" "$RESEARCH" "$LIFECYCLE"
 else
   run_with_secrets "$REPO/.venv/bin/swing-analysis" \
-    --scan-json "$PAGE" --output json \
+    --scan-json "$PAGE" --tier-version v2 --output json \
     > "$ANALYSIS" 2> "$LOG/analysis-$STAMP.err"
   echo "$(date -Is) swing_analysis_exit=$?" >> "$LOG/analysis-$STAMP.err"
 
@@ -500,7 +500,7 @@ if [ -n "${SWING_LEDGER_ROOT:-}" ]; then
   [ -f "$LIFECYCLE" ] && ledger_args+=(--lifecycle-json "$LIFECYCLE")
   [ -s "$FRESHNESS" ] && ledger_args+=(--freshness-json "$FRESHNESS")
   ledger_args+=(--command "signal-decisions scan --nifty200 --refresh --retain-decision-evidence")
-  [ -f "$ANALYSIS" ] && ledger_args+=(--command "swing-analysis --scan-json scan-$STAMP.json")
+  [ -f "$ANALYSIS" ] && ledger_args+=(--command "swing-analysis --scan-json scan-$STAMP.json --tier-version v2")
   [ -f "$RESEARCH" ] && ledger_args+=(--command "market-data research-run-current --contract-version v2")
   "$REPO/.venv/bin/python" "$REPO/scripts/write_scan_ledger_entry.py" \
     "${ledger_args[@]}" > "$LOG/ledger-$STAMP.log" 2>&1

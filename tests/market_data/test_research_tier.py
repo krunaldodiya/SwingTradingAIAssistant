@@ -5,6 +5,7 @@ import pytest
 
 from swing_trading_ai_assistant.market_data.research_tier import (
     POLICY_GATE_IDS,
+    SCHEMA_V2,
     TIER_INSUFFICIENT,
     TIER_NOT_QUALIFIED,
     TIER_RESEARCH_QUALIFIED,
@@ -12,6 +13,7 @@ from swing_trading_ai_assistant.market_data.research_tier import (
     analysis_identity_sha256,
     build_research_tier_report,
     evaluate_research_tier,
+    evaluate_research_tier_v2,
     render_research_tier_table,
     summarize_research_tiers,
 )
@@ -453,3 +455,84 @@ def test_missing_policy_gate_is_unavailable_not_passed() -> None:
     statuses = {gate["id"]: gate["status"] for gate in gates}
     assert statuses["VOLUME_EXPANSION"] == "UNAVAILABLE"
     assert statuses["WEEKLY_TREND_UP"] == "UNAVAILABLE"
+
+
+def test_research_tier_v2_qualifies_leader_with_headroom_and_favorable_breadth() -> (
+    None
+):
+    member = _member(
+        "FORTIS",
+        event_volume=3000000,
+        prior_median="1500000",
+        weekly_trend="RANGE_OR_TRANSITION",
+        above_twenty_week_average=True,
+        candle_direction="BULLISH",
+        candle_body="85.00",
+        risk_atr="4.20",
+        retest_status="PENDING",
+    )
+    member["weekly"]["alignment"] = "ALIGNED_UP"  # type: ignore[index]
+    member["event_candle"] = {
+        "direction": "BULLISH",
+        "body_percent": "85.00",
+        "close_location_value": "0.90",
+    }
+    member["levels"]["effective_risk_atr"] = "2.50"  # type: ignore[index]
+    member["levels"]["reward_to_resistance"] = "1.80"  # type: ignore[index]
+    member["levels"]["nearest_resistance"] = {"price": "900.00"}  # type: ignore[index]
+    member["relative_strength"] = {
+        "excess_return_20d": "4.50",
+        "excess_return_60d": "8.20",
+    }
+    member["breadth_context"] = {"regime_v2": "RECOVERY_THRUST"}
+
+    v2 = evaluate_research_tier_v2(member)
+    assert v2["schema"] == SCHEMA_V2
+    assert v2["tier"] == TIER_RESEARCH_QUALIFIED
+    assert "BREADTH_RECOVERY_THRUST" in v2["flags"]  # type: ignore[operator]
+
+    # Frothy breadth demotes RESEARCH_QUALIFIED -> RESEARCH_WATCH
+    member["breadth_context"] = {"regime_v2": "EXTENDED_FROTHY"}
+    v2_frothy = evaluate_research_tier_v2(member)
+    assert v2_frothy["tier"] == TIER_RESEARCH_WATCH
+    assert "BREADTH_EXTENDED_FROTHY" in v2_frothy["flags"]  # type: ignore[operator]
+
+    # Overhead wall < 1.0x effective risk flags OVERHEAD_WALL_NEAR
+    member["breadth_context"] = {"regime_v2": "RECOVERY_THRUST"}
+    member["levels"]["reward_to_resistance"] = "0.40"  # type: ignore[index]
+    v2_wall = evaluate_research_tier_v2(member)
+    assert v2_wall["tier"] == TIER_RESEARCH_WATCH
+    assert "OVERHEAD_WALL_NEAR" in v2_wall["flags"]  # type: ignore[operator]
+
+
+def test_research_tier_v2_cli_and_table(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    member = _unionbank()
+    member["weekly"]["alignment"] = "ALIGNED_UP"  # type: ignore[index]
+    member["levels"]["effective_risk_atr"] = "2.22"  # type: ignore[index]
+    member["levels"]["nearest_resistance"] = None  # type: ignore[index]
+    member["relative_strength"] = {
+        "excess_return_20d": "2.00",
+        "excess_return_60d": "3.00",
+    }
+    doc: dict[str, object] = {"schema": "swing-analysis@v2", "members": [member]}
+    doc["report_identity_sha256"] = analysis_identity_sha256(doc)
+    path = tmp_path / "analysis.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+    code = main(
+        [
+            "--research-tier",
+            "--analysis-json",
+            str(path),
+            "--tier-version",
+            "v2",
+            "--output",
+            "table",
+        ]
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "UNIONBANK" in out
+    assert TIER_RESEARCH_QUALIFIED in out

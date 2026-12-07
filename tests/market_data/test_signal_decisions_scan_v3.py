@@ -1602,3 +1602,193 @@ def test_scan_probe_reuses_the_captured_terminal_session(
     assert probe["sessions_back"] == 0
     assert probe["reuse_captured_terminal"] is True
     assert all(call["reuse_captured_terminal"] is True for call in calls)
+
+
+def test_compute_breakout_analytics_unavailable_and_clv() -> None:
+    vol_missing, pa_missing = scan_module._compute_breakout_analytics({}, None)
+    assert vol_missing["rvol"] is None
+    assert vol_missing["prior_median_rvol"] is None
+    assert vol_missing["volume_expansion"] is None
+    assert pa_missing["candle_direction"] == "UNAVAILABLE"
+    assert pa_missing["body_percent"] is None
+    assert pa_missing["close_location_value"] is None
+    assert pa_missing["quality"] == "UNAVAILABLE"
+
+    summary = _candidate_display_summary_fixture()
+    summary["volume_analysis"] = vol_missing
+    summary["price_action_quality"] = pa_missing
+    brief = build_trade_brief(
+        symbol="LTM",
+        isin="INE214T01019",
+        decision="RESEARCH_CANDIDATE",
+        candidate_summary=summary,
+        eligibility_result={"status": "ELIGIBLE"},
+    )
+    claims = cast(
+        list[str], cast(dict[str, object], brief["ai_guidance"])["allowed_claims"]
+    )
+    assert any("volume analytics are UNAVAILABLE" in c for c in claims)
+    assert any("candle quality is UNAVAILABLE" in c for c in claims)
+
+    bars: dict[date, dict[str, object]] = {}
+    start = date(2026, 1, 1)
+    for i in range(20):
+        d = start + timedelta(days=i)
+        bars[d] = {
+            "open": Decimal("100"),
+            "high": Decimal("102"),
+            "low": Decimal("98"),
+            "close": Decimal("101"),
+            "volume": 100_000,
+        }
+    ev_day = start + timedelta(days=20)
+    bars[ev_day] = {
+        "open": Decimal("100"),
+        "high": Decimal("110"),
+        "low": Decimal("100"),
+        "close": Decimal("109"),
+        "volume": 200_000,
+    }
+    vol_ok, pa_ok = scan_module._compute_breakout_analytics(bars, ev_day)
+    assert vol_ok["rvol"] == "2.00x"
+    assert vol_ok["prior_median_rvol"] == "2.00x"
+    assert vol_ok["volume_expansion"] is True
+    assert pa_ok["close_location_value"] == "0.90"
+    assert pa_ok["quality"] == "DECISIVE_BODY"
+
+
+def test_load_historical_bars_by_symbol_single_pass_parity(tmp_path: Path) -> None:
+    d1, d2 = date(2026, 2, 2), date(2026, 2, 3)
+    pq_path = (
+        tmp_path
+        / "adjusted_daily"
+        / "provider=bharatstock"
+        / "year=2026"
+        / "part.parquet"
+    )
+    pq_path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(
+        pa.table(
+            {
+                "symbol": ["ALPHA", "ALPHA", "BETA", "GAMMA"],
+                "session": [d1, d2, d1, d2],
+                "open": [100.0, 102.0, 200.0, 300.0],
+                "high": [105.0, 106.0, 205.0, 305.0],
+                "low": [99.0, 101.0, 198.0, 295.0],
+                "close": [102.0, 104.0, 202.0, 301.0],
+                "volume": [10_000, 12_000, 20_000, 30_000],
+            }
+        ),
+        pq_path,
+    )
+    loaded = scan_module._load_historical_bars_by_symbol(tmp_path, ("ALPHA", "BETA"))
+    assert set(loaded.keys()) == {"ALPHA", "BETA"}
+    assert loaded["ALPHA"] == _load_historical_bars_for_symbol(tmp_path, "ALPHA")
+    assert loaded["BETA"] == _load_historical_bars_for_symbol(tmp_path, "BETA")
+
+
+def test_breadth_v2_regimes_and_leadership_watchlist(tmp_path: Path) -> None:
+    assert (
+        scan_module._classify_breadth_regime_v2(
+            Decimal("48.0"), Decimal("60.0"), Decimal("8.0"), Decimal("2.0")
+        )
+        == "RECOVERY_THRUST"
+    )
+    assert (
+        scan_module._classify_breadth_regime_v2(
+            Decimal("70.0"), Decimal("75.0"), Decimal("1.0"), Decimal("2.0")
+        )
+        == "EXTENDED_FROTHY"
+    )
+    assert (
+        scan_module._classify_breadth_regime_v2(
+            Decimal("45.0"), Decimal("30.0"), Decimal("-8.0"), Decimal("-4.0")
+        )
+        == "DETERIORATING"
+    )
+    assert (
+        scan_module._classify_breadth_regime_v2(
+            Decimal("20.0"), Decimal("15.0"), Decimal("-2.0"), Decimal("-3.0")
+        )
+        == "BEAR_WASHOUT"
+    )
+
+    def _make_series(
+        closes: list[float], *, last_clv: float = 0.9
+    ) -> dict[date, dict[str, object]]:
+        out: dict[date, dict[str, object]] = {}
+        start = date(2026, 1, 1)
+        for i, close in enumerate(closes):
+            d = start + timedelta(days=i)
+            low = close - 5.0
+            high = low + 10.0
+            if i == len(closes) - 1:
+                low = close - 10.0 * last_clv
+                high = low + 10.0
+            out[d] = {
+                "open": Decimal(str(round(close - 1.0, 2))),
+                "high": Decimal(str(round(high, 2))),
+                "low": Decimal(str(round(low, 2))),
+                "close": Decimal(str(round(close, 2))),
+                "volume": 3_000_000,
+            }
+        return out
+
+    # LEAD1 breaks out of 20D high on strong RS20/RS60 and CLV=0.9
+    lead1_closes = [100.0 + i * 0.2 for i in range(124)] + [150.0]
+    # LAGGARD1 breaks out slightly but negative excess 60d return
+    flat_closes = [200.0] * 124 + [206.0]
+    # LOWCLV breaks out with weak close location value (0.2)
+    lowclv_closes = [100.0 + i * 0.25 for i in range(124)] + [145.0]
+    bars_by_symbol = {
+        "LEAD1": _make_series(lead1_closes, last_clv=0.9),
+        "LAGGARD1": _make_series(flat_closes, last_clv=0.9),
+        "LOWCLV": _make_series(lowclv_closes, last_clv=0.2),
+    }
+    bm20, breadth = scan_module._compute_breadth_and_benchmarks_v2(
+        tmp_path,
+        bars_by_symbol,
+        ("LEAD1", "LAGGARD1", "LOWCLV"),
+        ("LEAD1", "LAGGARD1", "LOWCLV"),
+        frozenset({"LEAD1"}),
+        "NIFTY_200",
+        {"LEAD1": "Industrials", "LAGGARD1": "Utilities", "LOWCLV": "Metals"},
+    )
+    assert isinstance(bm20, Decimal)
+    assert breadth["cohort_size"] == 3
+    watchlist = cast(list[dict[str, object]], breadth["leadership_watchlist"])
+    assert [w["symbol"] for w in watchlist] == ["LEAD1"]
+    assert watchlist[0]["mode"] == "PROVISIONAL_RESEARCH"
+    assert watchlist[0]["universe_tier"] == "NIFTY_100"
+
+
+def test_scan_signal_decisions_v3_attaches_breadth_v2_preserving_closed_schema(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        scan_module,
+        "_scan_stock",
+        lambda sym, *_args, **_kwargs: (
+            build_trade_brief(
+                sym, "INE002A01018", "NO_TRADE", None, {"status": "ELIGIBLE"}
+            ),
+            False,
+            "ELIGIBLE",
+            "100.0",
+            None,
+            "UPTREND",
+            None,
+        ),
+    )
+    scan = scan_signal_decisions_v3(
+        tmp_path,
+        symbols=(_SYMBOL,),
+        refresh=False,
+        clock=lambda: _NOW,
+    )
+    assert set(scan.keys()) == set(_SCAN_KEYS_V2)
+    regime = cast(dict[str, object], scan["market_regime"])
+    assert "breadth_v2" in regime
+    breadth_v2 = cast(dict[str, object], regime["breadth_v2"])
+    assert breadth_v2["regime_v2"] == "UNKNOWN"
+    assert breadth_v2["leadership_watchlist"] == []

@@ -257,3 +257,32 @@ def test_since_filters_the_window(
     )
     assert report["sessions_observed"] == 2
     assert report["window"]["first"] == "2026-10-22"  # type: ignore[index]
+
+
+def test_breadth_v2_snapshot_is_surfaced_when_present(
+    tmp_path: Path,
+    retained_pages: dict[str, dict[str, object]],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    page = _page(
+        timestamp="2026-10-29T14:30:00Z",
+        up="22.0%",
+        down="18.0%",
+        session="2026-10-29",
+    )
+    scan = page["scan"]
+    assert isinstance(scan, dict)
+    regime = scan["market_regime"]
+    assert isinstance(regime, dict)
+    regime["breadth_v2"] = {
+        "regime_v2": "RECOVERY_THRUST",
+        "pct_above_sma20": "54.0%",
+        "pct_above_sma50": "42.0%",
+        "pct_above_sma100": "38.0%",
+        "delta_5d_above_sma20": "+7.5%",
+        "delta_5d_above_sma50": "+3.0%",
+    }
+    retained_pages["2026-10-29"] = page
+    assert breadth.main(["--storage-root", str(tmp_path), "--output", "table"]) == 0
+    out = capsys.readouterr().out
+    assert "breadth_v2 (2026-10-29): RECOVERY_THRUST" in out

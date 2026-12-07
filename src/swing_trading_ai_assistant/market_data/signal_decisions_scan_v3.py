@@ -8,7 +8,8 @@ import json
 import os
 import re
 import stat
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -255,48 +256,65 @@ def _load_industry_mapping(storage_root: Path) -> dict[str, str]:
     return _parse_industry_csv(raw, 100) or {}
 
 
+def _read_parquet_bars_into(
+    pq_file: Path,
+    wanted: set[str],
+    out: dict[str, dict[date, dict[str, Any]]],
+) -> None:
+    try:
+        table: Any = _PARQUET.read_table(pq_file)
+        symbols_col = table["symbol"].to_pylist()
+        if not any(sym in wanted for sym in symbols_col):
+            return
+        sessions = table["session"].to_pylist()
+        opens = table["open"].to_pylist()
+        highs = table["high"].to_pylist()
+        lows = table["low"].to_pylist()
+        closes = table["close"].to_pylist()
+        volumes = table["volume"].to_pylist()
+        for s, row_symbol, bar_open, bar_high, bar_low, bar_close, bar_vol in zip(
+            sessions,
+            symbols_col,
+            opens,
+            highs,
+            lows,
+            closes,
+            volumes,
+            strict=False,
+        ):
+            if row_symbol not in wanted or not isinstance(s, date):
+                continue
+            out[row_symbol][s] = {
+                "open": Decimal(str(bar_open)),
+                "high": Decimal(str(bar_high)),
+                "low": Decimal(str(bar_low)),
+                "close": Decimal(str(bar_close)),
+                "volume": int(bar_vol),
+            }
+    except (OSError, ValueError):
+        return
+
+
+def _load_historical_bars_by_symbol(
+    storage_root: Path, symbols: Iterable[str]
+) -> dict[str, dict[date, dict[str, Any]]]:
+    wanted = {symbol for symbol in symbols if symbol}
+    bars_by_symbol: dict[str, dict[date, dict[str, Any]]] = {
+        symbol: {} for symbol in wanted
+    }
+    adjusted_dir = storage_root / "adjusted_daily" / "provider=bharatstock"
+    if not wanted or not adjusted_dir.exists():
+        return bars_by_symbol
+
+    for pq_file in sorted(adjusted_dir.rglob("*.parquet")):
+        _read_parquet_bars_into(pq_file, wanted, bars_by_symbol)
+    return bars_by_symbol
+
+
 def _load_historical_bars_for_symbol(
     storage_root: Path, symbol: str
 ) -> dict[date, dict[str, Any]]:
-    bars: dict[date, dict[str, Any]] = {}
-    adjusted_dir = storage_root / "adjusted_daily" / "provider=bharatstock"
-    if not adjusted_dir.exists():
-        return bars
-
-    for pq_file in adjusted_dir.rglob("*.parquet"):
-        try:
-            table: Any = _PARQUET.read_table(pq_file)
-            symbols_col = table["symbol"].to_pylist()
-            if symbol not in symbols_col:
-                continue
-            sessions = table["session"].to_pylist()
-            opens = table["open"].to_pylist()
-            highs = table["high"].to_pylist()
-            lows = table["low"].to_pylist()
-            closes = table["close"].to_pylist()
-            volumes = table["volume"].to_pylist()
-            for s, row_symbol, bar_open, bar_high, bar_low, bar_close, bar_vol in zip(
-                sessions,
-                symbols_col,
-                opens,
-                highs,
-                lows,
-                closes,
-                volumes,
-                strict=False,
-            ):
-                if row_symbol != symbol or not isinstance(s, date):
-                    continue
-                bars[s] = {
-                    "open": Decimal(str(bar_open)),
-                    "high": Decimal(str(bar_high)),
-                    "low": Decimal(str(bar_low)),
-                    "close": Decimal(str(bar_close)),
-                    "volume": int(bar_vol),
-                }
-        except (OSError, ValueError):
-            continue
-    return bars
+    return _load_historical_bars_by_symbol(storage_root, (symbol,)).get(symbol, {})
 
 
 def _extract_market_structure_calculation(
@@ -356,11 +374,18 @@ def _compute_breakout_analytics(
     """Calculate Relative Volume (RVOL) and Candle Body Quality on breakout day."""
     if event_session is None or event_session not in bars:
         return (
-            {"rvol": "1.00x", "volume_expansion": True, "breakout_volume": 0},
             {
-                "candle_direction": "BULLISH",
-                "body_percent": "75.0%",
-                "quality": "DECISIVE_BODY",
+                "rvol": None,
+                "prior_median_rvol": None,
+                "volume_expansion": None,
+                "breakout_volume": 0,
+                "twenty_day_avg_volume": 0,
+            },
+            {
+                "candle_direction": "UNAVAILABLE",
+                "body_percent": None,
+                "close_location_value": None,
+                "quality": "UNAVAILABLE",
             },
         )
 
@@ -368,15 +393,17 @@ def _compute_breakout_analytics(
     sorted_sessions = sorted([s for s in bars if s < event_session])
     prior_20 = sorted_sessions[-20:]
     prior_vols = [int(bars[s]["volume"]) for s in prior_20]
-    avg_vol = sum(prior_vols) / len(prior_vols) if prior_vols else 1
+    avg_vol = sum(prior_vols) / len(prior_vols) if prior_vols else 0
+    sorted_vols = sorted(prior_vols)
+    med_vol = sorted_vols[len(sorted_vols) // 2] if sorted_vols else 0
     ev_vol = int(ev_bar["volume"])
-    rvol = (
-        Decimal(str(ev_vol)) / Decimal(str(avg_vol)) if avg_vol > 0 else Decimal("1.0")
-    )
-    vol_expansion = rvol >= Decimal("1.0")
+    rvol = Decimal(str(ev_vol)) / Decimal(str(avg_vol)) if avg_vol > 0 else None
+    med_rvol = Decimal(str(ev_vol)) / Decimal(str(med_vol)) if med_vol > 0 else None
+    vol_expansion = (rvol >= Decimal("1.0")) if rvol is not None else None
 
     volume_info: dict[str, object] = {
-        "rvol": f"{rvol:.2f}x",
+        "rvol": f"{rvol:.2f}x" if rvol is not None else None,
+        "prior_median_rvol": f"{med_rvol:.2f}x" if med_rvol is not None else None,
         "volume_expansion": vol_expansion,
         "breakout_volume": ev_vol,
         "twenty_day_avg_volume": int(avg_vol),
@@ -385,12 +412,18 @@ def _compute_breakout_analytics(
     rng = ev_bar["high"] - ev_bar["low"]
     body = abs(ev_bar["close"] - ev_bar["open"])
     body_pct = (body / rng * Decimal("100")) if rng > 0 else Decimal("0")
+    clv = (
+        ((ev_bar["close"] - ev_bar["low"]) / rng).quantize(Decimal("0.01"))
+        if rng > 0
+        else None
+    )
     direction = "BULLISH" if ev_bar["close"] >= ev_bar["open"] else "BEARISH"
     quality = "DECISIVE_BODY" if body_pct >= Decimal("60") else "WEAK_BODY"
 
     pa_info: dict[str, object] = {
         "candle_direction": direction,
         "body_percent": f"{body_pct:.1f}%",
+        "close_location_value": str(clv) if clv is not None else None,
         "quality": quality,
     }
 
@@ -588,8 +621,16 @@ def build_trade_brief(
             f"State candidate belongs to {candidate_summary.get('industry', 'NSE Equity')} industry.",
             f"State the display projection's price is {dist} from the broken high ({breakout_state}); this is a price-distance fact, not a completed-bar retest.",
             f"State the display projection's stop reference is INR {candidate_summary['supporting_stop_reference_inr']}; the displayed span to the broken high is INR {breakout.get('stop_span_inr')} and is not an order block or SMC zone.",
-            f"State breakout volume expansion is {vol.get('volume_expansion')} with relative volume {vol.get('rvol')}.",
-            f"State breakout candle quality is {pa.get('quality')} with body forming {pa.get('body_percent')} of range.",
+            (
+                f"State breakout volume expansion is {vol.get('volume_expansion')} with relative volume {vol.get('rvol')}."
+                if vol.get("rvol") is not None
+                else "State breakout volume analytics are UNAVAILABLE for the event session."
+            ),
+            (
+                f"State breakout candle quality is {pa.get('quality')} with body forming {pa.get('body_percent')} of range."
+                if pa.get("body_percent") is not None
+                else "State breakout candle quality is UNAVAILABLE for the event session."
+            ),
             f"State 20-session relative strength vs Nifty benchmark is {rs.get('relative_strength')} ({rs.get('excess_return')}).",
             "State all 8 conservative safety eligibility gates passed (turnover, history, circuit distance, book liquidity, and 7-day corporate action blackout).",
         ]
@@ -831,6 +872,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     sessions_back: int = 0,
     bound_symbols: list[str] | None = None,
     reuse_captured_terminal: bool = False,
+    bars: dict[date, dict[str, Any]] | None = None,
 ) -> tuple[dict[str, object], bool, str, str | None, str | None, str, str | None]:
     """Execute the canonical pair policy, safety eligibility, and brief generation.
 
@@ -985,11 +1027,15 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
         else None
     )
 
-    bars = _load_historical_bars_for_symbol(storage_root, symbol)
+    symbol_bars = (
+        bars
+        if bars is not None
+        else _load_historical_bars_for_symbol(storage_root, symbol)
+    )
     candidate_summary: dict[str, object] | None = None
     if decision == "RESEARCH_CANDIDATE":
         candidate_summary = _build_candidate_display_summary(
-            obs_result, elig_result, bars, industry, benchmark_median_return
+            obs_result, elig_result, symbol_bars, industry, benchmark_median_return
         )
 
     isin = ""
@@ -1016,7 +1062,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
         safe_asset, safety_reason = _evaluate_anti_manipulation_safety(
             symbol=symbol,
             current_price=cur_price_dec,
-            bars=bars,
+            bars=symbol_bars,
             eligibility_result=elig_result,
         )
         if not safe_asset:
@@ -1124,21 +1170,285 @@ def _resolve_target_symbols(
     return tuple(symbols), "EXPLICIT", frozenset(), None
 
 
-def _compute_benchmark_median_return(
-    storage_root: Path, target_symbols: tuple[str, ...]
+def _aligned_decision_session(
+    bars_by_symbol: dict[str, dict[date, dict[str, Any]]],
+    benchmark_symbols: tuple[str, ...],
+) -> date | None:
+    populated = [bars_by_symbol[s] for s in benchmark_symbols if bars_by_symbol.get(s)]
+    if not populated:
+        populated = [bars for bars in bars_by_symbol.values() if bars]
+    if not populated:
+        return None
+    date_counts: Counter[date] = Counter()
+    latest_dates: list[date] = []
+    for bars in populated:
+        sorted_dates = sorted(bars.keys())
+        latest_dates.append(sorted_dates[-1])
+        for session_date in sorted_dates[-5:]:
+            date_counts[session_date] += 1
+    threshold = max(1, (len(populated) + 1) // 2)
+    majority_dates = [d for d, count in date_counts.items() if count >= threshold]
+    return max(majority_dates) if majority_dates else max(latest_dates)
+
+
+def _ordered_bars_up_to(
+    bars: dict[date, dict[str, Any]],
+    decision_session: date | None,
+) -> list[dict[str, Any]]:
+    return [
+        bars[s]
+        for s in sorted(bars.keys())
+        if decision_session is None or s <= decision_session
+    ]
+
+
+def _median_horizon_return_from_ordered(
+    ordered_by_symbol: dict[str, list[dict[str, Any]]],
+    symbols: tuple[str, ...],
+    lookback: int,
 ) -> Decimal:
     returns: list[Decimal] = []
-    for s in target_symbols:
-        bars = _load_historical_bars_for_symbol(storage_root, s)
-        sorted_s = sorted(bars.keys())
-        if len(sorted_s) >= 20:
-            c0: Decimal = bars[sorted_s[-20]]["close"]
-            c20: Decimal = bars[sorted_s[-1]]["close"]
+    for symbol in symbols:
+        seq = ordered_by_symbol.get(symbol, [])
+        if len(seq) > lookback:
+            c0: Decimal = seq[-(lookback + 1)]["close"]
+            c1: Decimal = seq[-1]["close"]
             if c0 > 0:
-                returns.append((c20 - c0) / c0 * Decimal("100"))
+                returns.append((c1 - c0) / c0 * Decimal("100"))
     if not returns:
         return Decimal("0.0")
-    return sorted(returns)[len(returns) // 2]
+    return sorted(returns)[len(returns) // 2].quantize(Decimal("0.01"))
+
+
+def _compute_benchmark_median_return(
+    storage_root: Path,
+    target_symbols: tuple[str, ...],
+    bars_by_symbol: dict[str, dict[date, dict[str, Any]]] | None = None,
+) -> Decimal:
+    loaded = (
+        bars_by_symbol
+        if bars_by_symbol is not None
+        else _load_historical_bars_by_symbol(storage_root, target_symbols)
+    )
+    decision_session = _aligned_decision_session(loaded, target_symbols)
+    ordered = {
+        symbol: _ordered_bars_up_to(loaded.get(symbol, {}), decision_session)
+        for symbol in target_symbols
+    }
+    return _median_horizon_return_from_ordered(ordered, target_symbols, 20)
+
+
+def _sma_above_flag(
+    closes: Sequence[Decimal], window: int, offset: int = 0
+) -> bool | None:
+    if len(closes) < window + offset:
+        return None
+    end = len(closes) - offset
+    win = closes[end - window : end]
+    avg = sum(win) / Decimal(window)
+    return closes[end - 1] > avg
+
+
+def _pct_true(flags: Sequence[bool | None]) -> tuple[Decimal | None, int]:
+    valid = [flag for flag in flags if flag is not None]
+    if not valid:
+        return None, 0
+    pct = (
+        Decimal(sum(1 for flag in valid if flag)) / Decimal(len(valid)) * Decimal("100")
+    ).quantize(Decimal("0.1"))
+    return pct, len(valid)
+
+
+def _classify_breadth_regime_v2(
+    pct50: Decimal | None,
+    pct20: Decimal | None,
+    d20: Decimal | None,
+    d50: Decimal | None,
+) -> str:
+    if pct50 is None or pct20 is None:
+        return "UNKNOWN"
+    if pct50 < Decimal("25.0") and d20 is not None and d20 <= Decimal("0"):
+        return "BEAR_WASHOUT"
+    if pct50 < Decimal("55.0") and d20 is not None and d20 >= Decimal("5.0"):
+        return "RECOVERY_THRUST"
+    if pct50 >= Decimal("65.0"):
+        return "EXTENDED_FROTHY"
+    if (
+        d20 is not None
+        and d50 is not None
+        and d20 <= Decimal("-5.0")
+        and d50 <= Decimal("-3.0")
+    ):
+        return "DETERIORATING"
+    return "NEUTRAL_ROTATION"
+
+
+def _has_implausible_jump(seq: Sequence[dict[str, Any]]) -> bool:
+    for idx in range(1, len(seq)):
+        prev_c: Decimal = seq[idx - 1]["close"]
+        cur_c: Decimal = seq[idx]["close"]
+        if prev_c <= 0:
+            return True
+        if abs(cur_c - prev_c) / prev_c > Decimal("0.35"):
+            return True
+    return False
+
+
+def _mean_atr20(seq: Sequence[dict[str, Any]]) -> Decimal | None:
+    if len(seq) < 21:
+        return None
+    trs: list[Decimal] = []
+    for idx in range(len(seq) - 20, len(seq)):
+        cur = seq[idx]
+        prev_close: Decimal = seq[idx - 1]["close"]
+        high: Decimal = cur["high"]
+        low: Decimal = cur["low"]
+        trs.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
+    return sum(trs) / Decimal(len(trs))
+
+
+def _evaluate_leadership_candidate(
+    symbol: str,
+    seq: Sequence[dict[str, Any]],
+    *,
+    bm20: Decimal,
+    bm60: Decimal,
+    is_priority: bool,
+    universe_type: str,
+    industry: str,
+) -> tuple[tuple[int, Decimal, str], dict[str, object]] | None:
+    if len(seq) < 120 or _has_implausible_jump(seq[-22:]):
+        return None
+    cur = seq[-1]
+    prev = seq[-2]
+    cur_close: Decimal = cur["close"]
+    if cur_close < Decimal("50"):
+        return None
+    turnovers = sorted(b["close"] * Decimal(int(b["volume"])) for b in seq[-20:])
+    if turnovers[len(turnovers) // 2] < Decimal("250000000"):
+        return None
+    prior_20_high = max(b["high"] for b in seq[-21:-1])
+    if not (cur_close > prior_20_high and prev["close"] <= prior_20_high):
+        return None
+    c20: Decimal = seq[-21]["close"]
+    c60: Decimal = seq[-61]["close"]
+    if c20 <= 0 or c60 <= 0:
+        return None
+    ret20 = (cur_close - c20) / c20 * Decimal("100")
+    ret60 = (cur_close - c60) / c60 * Decimal("100")
+    ex20 = (ret20 - bm20).quantize(Decimal("0.01"))
+    ex60 = (ret60 - bm60).quantize(Decimal("0.01"))
+    if ex20 <= 0 or ex60 <= 0:
+        return None
+    rng: Decimal = cur["high"] - cur["low"]
+    if rng <= 0:
+        return None
+    clv = ((cur_close - cur["low"]) / rng).quantize(Decimal("0.01"))
+    if clv < Decimal("0.60"):
+        return None
+    atr20 = _mean_atr20(seq)
+    if atr20 is None or atr20 <= 0:
+        return None
+    atr_stop = (cur_close - Decimal("2.5") * atr20).quantize(Decimal("0.05"))
+    tier = (
+        "NIFTY_100"
+        if is_priority and universe_type == "NIFTY_200"
+        else (
+            "NIFTY_200_EX_NIFTY_100" if universe_type == "NIFTY_200" else universe_type
+        )
+    )
+    entry: dict[str, object] = {
+        "symbol": symbol,
+        "industry": industry,
+        "universe_tier": tier,
+        "mode": "PROVISIONAL_RESEARCH",
+        "current_price_inr": _decimal_text(cur_close),
+        "prior_20d_high_inr": _decimal_text(prior_20_high),
+        "atr20_inr": str(atr20.quantize(Decimal("0.01"))),
+        "atr_bounded_stop_inr": _decimal_text(atr_stop),
+        "close_location_value": str(clv),
+        "excess_return_20d": f"{ex20:+.2f}%",
+        "excess_return_60d": f"{ex60:+.2f}%",
+    }
+    return (0 if is_priority else 1, -(ex20 + ex60), symbol), entry
+
+
+def _format_optional_pct(value: Decimal | None, *, signed: bool = False) -> str | None:
+    if value is None:
+        return None
+    return f"{value:+.1f}%" if signed else f"{value:.1f}%"
+
+
+def _compute_breadth_and_benchmarks_v2(
+    storage_root: Path,
+    bars_by_symbol: dict[str, dict[date, dict[str, Any]]],
+    benchmark_symbols: tuple[str, ...],
+    target_symbols: tuple[str, ...],
+    priority_symbols: frozenset[str],
+    universe_type: str,
+    industry_map: dict[str, str],
+) -> tuple[Decimal, dict[str, object]]:
+    decision_session = _aligned_decision_session(bars_by_symbol, benchmark_symbols)
+    all_symbols = tuple(dict.fromkeys([*benchmark_symbols, *target_symbols]))
+    ordered = {
+        symbol: _ordered_bars_up_to(bars_by_symbol.get(symbol, {}), decision_session)
+        for symbol in all_symbols
+    }
+    raw_bm20 = _compute_benchmark_median_return(
+        storage_root, benchmark_symbols, bars_by_symbol
+    )
+    bm20 = Decimal(str(raw_bm20))
+    bm60 = _median_horizon_return_from_ordered(ordered, benchmark_symbols, 60)
+
+    closes_by_sym = [
+        [bar["close"] for bar in ordered[sym]] for sym in target_symbols if ordered[sym]
+    ]
+    pct20, _ = _pct_true([_sma_above_flag(c, 20, 0) for c in closes_by_sym])
+    pct20_5d, _ = _pct_true([_sma_above_flag(c, 20, 5) for c in closes_by_sym])
+    pct50, n50 = _pct_true([_sma_above_flag(c, 50, 0) for c in closes_by_sym])
+    pct50_5d, _ = _pct_true([_sma_above_flag(c, 50, 5) for c in closes_by_sym])
+    pct100, _ = _pct_true([_sma_above_flag(c, 100, 0) for c in closes_by_sym])
+    d20 = (
+        (pct20 - pct20_5d).quantize(Decimal("0.1"))
+        if pct20 is not None and pct20_5d is not None
+        else None
+    )
+    d50 = (
+        (pct50 - pct50_5d).quantize(Decimal("0.1"))
+        if pct50 is not None and pct50_5d is not None
+        else None
+    )
+    regime_v2 = _classify_breadth_regime_v2(pct50, pct20, d20, d50)
+
+    ranked: list[tuple[tuple[int, Decimal, str], dict[str, object]]] = []
+    for symbol in target_symbols:
+        candidate = _evaluate_leadership_candidate(
+            symbol,
+            ordered.get(symbol, []),
+            bm20=bm20,
+            bm60=bm60,
+            is_priority=symbol in priority_symbols,
+            universe_type=universe_type,
+            industry=industry_map.get(symbol, "Unknown"),
+        )
+        if candidate is not None:
+            ranked.append(candidate)
+    ranked.sort(key=lambda item: item[0])
+
+    breadth_v2: dict[str, object] = {
+        "decision_session": decision_session.isoformat() if decision_session else None,
+        "cohort_size": n50,
+        "regime_v2": regime_v2,
+        "benchmark_median_return_20d": f"{bm20:+.2f}%",
+        "benchmark_median_return_60d": f"{bm60:+.2f}%",
+        "pct_above_sma20": _format_optional_pct(pct20),
+        "pct_above_sma50": _format_optional_pct(pct50),
+        "pct_above_sma100": _format_optional_pct(pct100),
+        "delta_5d_above_sma20": _format_optional_pct(d20, signed=True),
+        "delta_5d_above_sma50": _format_optional_pct(d50, signed=True),
+        "leadership_watchlist": [item[1] for item in ranked[:10]],
+    }
+    return bm20, breadth_v2
 
 
 def _calculate_market_regime(trends: list[str]) -> dict[str, object]:
@@ -1201,7 +1511,17 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         if priority_symbols
         else target_symbols
     )
-    benchmark_median = _compute_benchmark_median_return(storage_root, benchmark_symbols)
+    all_bar_symbols = tuple(dict.fromkeys([*benchmark_symbols, *target_symbols]))
+    bars_by_symbol = _load_historical_bars_by_symbol(storage_root, all_bar_symbols)
+    benchmark_median, breadth_v2 = _compute_breadth_and_benchmarks_v2(
+        storage_root,
+        bars_by_symbol,
+        benchmark_symbols,
+        target_symbols,
+        priority_symbols,
+        universe_type,
+        industry_map,
+    )
 
     candidates: list[dict[str, object]] = []
     other_stocks: list[dict[str, object]] = []
@@ -1257,6 +1577,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
                         seeded_symbols=seeded_prior,
                         sessions_back=selected_back + 1,
                         reuse_captured_terminal=reuse_captured_terminal,
+                        bars=bars_by_symbol.get(symbol, {}),
                     )
                 bootstrap_pair = bool(seeded_prior)
 
@@ -1281,6 +1602,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
             sessions_back=selected_back,
             bound_symbols=bound_symbols,
             reuse_captured_terminal=reuse_captured_terminal,
+            bars=bars_by_symbol.get(symbol, {}),
         )
         trends.append(trend)
         if evidence_rows is not None:
@@ -1379,6 +1701,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         }
 
     market_regime = _calculate_market_regime(trends)
+    market_regime["breadth_v2"] = breadth_v2
 
     if bootstrap_pair and warnings is not None:
         warnings.append(

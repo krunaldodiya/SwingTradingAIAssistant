@@ -6,7 +6,10 @@ import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any, cast
 
+import pyarrow as pa  # pyright: ignore[reportMissingImports]
+import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
 import pytest
 
 from swing_trading_ai_assistant.market_data.paper_tracking import (
@@ -355,3 +358,131 @@ def test_dropped_bar_does_not_become_the_next_anchor() -> None:
 
     assert dropped == 1
     assert date(2026, 10, 14) in kept
+
+
+def test_rescan_same_event_different_price_deduplicates_and_avoids_lookahead(
+    tmp_path: Path,
+) -> None:
+    scan_day1 = _sample_scan_result()
+    scan_day1["scan_timestamp"] = "2026-10-14T15:00:00.000000Z"
+    logged1 = log_candidates_from_scan(tmp_path, scan_day1)
+    assert len(logged1) == 1
+    assert logged1[0]["discovery_session"] == "2026-10-14"
+
+    # Same event_session 2026-10-12 re-scanned on 2026-10-15 at higher price
+    scan_day2 = _sample_scan_result()
+    scan_day2["scan_timestamp"] = "2026-10-15T15:00:00.000000Z"
+    cand = scan_day2["candidates"][0]  # type: ignore[index]
+    cand["candidate_summary"]["current_price_inr"] = "345.00"  # type: ignore[index]
+    logged2 = log_candidates_from_scan(tmp_path, scan_day2)
+    assert len(logged2) == 1
+    assert logged2[0]["trade_id"] == logged1[0]["trade_id"]
+    assert logged2[0]["entry_price_inr"] == "333.25"
+
+    # Bar on 2026-10-13 (between event_session and discovery_session) must not stop/fill trade
+    _write_session_cache(
+        tmp_path,
+        "INE134E01011",
+        [
+            {"session": "2026-10-13", "high": 334, "low": 300, "close": 305},
+            {"session": "2026-10-14", "high": 335, "low": 330, "close": 333.25},
+            {"session": "2026-10-15", "high": 375, "low": 332, "close": 374},
+        ],
+    )
+    report = generate_tracking_report(tmp_path, clock=lambda: _NOW)
+    assert report["unique_events_count"] == 1
+    trade = report["trades"][0]  # type: ignore[index]
+    assert trade["status"] == "TARGET_REACHED"
+    assert trade["exit_session"] == "2026-10-15"
+    assert trade["net_return_multiple_r"] is not None
+    assert Decimal(str(trade["net_return_multiple_r"]).rstrip("R")) < Decimal("2.00")
+    assert report["unique_win_rate_percent"] == "100.0%"
+    assert report["unique_profit_factor"] == "INF"
+
+
+def test_pre_discovery_historical_gap_does_not_drop_post_discovery_bars(
+    tmp_path: Path,
+) -> None:
+    """A large move months before discovery must not orphan forward tracking bars."""
+    scan = _sample_scan_result()
+    scan["scan_timestamp"] = "2026-11-25T15:00:00.000000Z"
+    cand = scan["candidates"][0]  # type: ignore[index]
+    cand["candidate_summary"]["event_session"] = "2026-11-25"  # type: ignore[index]
+    log_candidates_from_scan(tmp_path, scan)
+
+    _write_session_cache(
+        tmp_path,
+        "INE134E01011",
+        [
+            {"session": "2026-09-23", "high": 600, "low": 580, "close": 590},
+            {"session": "2026-09-24", "high": 550, "low": 330, "close": 330},
+            {"session": "2026-11-25", "high": 336, "low": 330, "close": 333.25},
+            {"session": "2026-11-26", "high": 340, "low": 331, "close": 338},
+        ],
+    )
+    report = generate_tracking_report(tmp_path, clock=lambda: _NOW)
+    trade = report["trades"][0]  # type: ignore[index]
+    assert trade["data_quality"]["implausible_bars"] == 0
+    assert trade["sessions_held"] == 1
+
+
+def test_leadership_watchlist_is_logged_and_separated_by_source(tmp_path: Path) -> None:
+    pq_path = (
+        tmp_path
+        / "adjusted_daily"
+        / "provider=bharatstock"
+        / "year=2026"
+        / "lead.parquet"
+    )
+    pq_path.parent.mkdir(parents=True, exist_ok=True)
+    cast(Any, pq).write_table(
+        cast(Any, pa).Table.from_pylist(
+            [
+                {
+                    "symbol": "LEAD1",
+                    "session": date(2026, 11, 25),
+                    "open": 148.0,
+                    "high": 151.0,
+                    "low": 147.0,
+                    "close": 150.0,
+                },
+                {
+                    "symbol": "LEAD1",
+                    "session": date(2026, 11, 26),
+                    "open": 150.0,
+                    "high": 176.0,
+                    "low": 149.0,
+                    "close": 174.0,
+                },
+            ]
+        ),
+        pq_path,
+    )
+
+    scan: dict[str, object] = {
+        "scan_timestamp": "2026-11-25T15:00:00.000000Z",
+        "candidates": [],
+        "market_regime": {
+            "breadth_v2": {
+                "decision_session": "2026-11-25",
+                "leadership_watchlist": [
+                    {
+                        "symbol": "LEAD1",
+                        "current_price_inr": "150",
+                        "atr_bounded_stop_inr": "138",
+                    }
+                ],
+            }
+        },
+    }
+    logged = log_candidates_from_scan(tmp_path, scan)
+    assert len(logged) == 1
+    assert logged[0]["setup_source"] == "LEADERSHIP_20D_BO"
+
+    report = generate_tracking_report(tmp_path, clock=lambda: _NOW)
+    assert report["unique_events_count"] == 1
+    trade = report["trades"][0]  # type: ignore[index]
+    assert trade["status"] == "TARGET_REACHED"
+    by_source = cast(dict[str, dict[str, object]], report["by_source"])
+    assert by_source["LEADERSHIP_20D_BO"]["unique_events_count"] == 1
+    assert by_source["LEADERSHIP_20D_BO"]["win_rate_percent"] == "100.0%"
