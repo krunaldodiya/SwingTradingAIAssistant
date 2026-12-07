@@ -352,8 +352,10 @@ def test_report_renders_breadth_v2_tier_v2_watchlist_and_paper_tracking(
         "benchmark_median_return_60d": "+4.40%",
         "leadership_watchlist": [
             {
+                "rank": 1,
                 "symbol": "LEAD1",
                 "universe_tier": "NIFTY_100",
+                "performance_score": "+23.70%",
                 "current_price_inr": "150",
                 "prior_20d_high_inr": "142",
                 "atr_bounded_stop_inr": "138",

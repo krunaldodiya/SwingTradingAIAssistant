@@ -348,11 +348,14 @@ autonomous trading bot.
   list may be partitioned only when the contract preserves exact whole-list
   semantics; never average or combine batch verdicts when the calculation
   depends on the complete cohort.
-- Keep stock selection separate from stock eligibility. The default research
-  focus and #1 priority is always Nifty 100.
-- Target Portfolio Basket: A swing trading research basket contains 5 to 10
-  validated candidates. Every validated Nifty 100 stock has absolute priority
-  and may fill all 10 basket slots.
+- Keep stock selection separate from stock eligibility. Tag the resolved
+  `NIFTY_100` vs `NIFTY_200_EX_NIFTY_100` universe tier on every candidate.
+- Dynamic Unbounded Research Selection & Performance Ranking: Do not cap scan
+  research candidates or provisional watchlists at a fixed slot count (such as
+  5 or 10 slots). Retain every validated qualifying stock dynamically so no
+  potential setup is dropped, and rank candidates by strongest performance and
+  setup quality first (`rank: 1, 2, ...`) so the owner can choose a limited set
+  to invest in starting from the top-ranked performer.
 - Exact Scan Universes: `signal-decisions scan` resolves exactly one current
   official universe per run: Nifty 50 (50 members), Nifty Next 50 (50 members),
   Nifty 100 (100 members; Nifty 50 plus Nifty Next 50), or Nifty 200 (200
@@ -365,10 +368,12 @@ autonomous trading bot.
   Nifty 100 subset. The current member need not have existed throughout the
   retained price window; an absent or insufficient historic record fails that
   stock only.
-- Conditional Tier-2 Basket Fill (Nifty 200 Ex-Nifty 100): Only when fewer than
-  5 Nifty 100 candidates validate may Nifty 200-only candidates fill remaining
-  basket slots. They never displace a validated Nifty 100 candidate, and no
-  Nifty 100 provider or data work is repeated.
+- Inclusive Tier-2 Participation (Nifty 200 Ex-Nifty 100): Validated Nifty
+  200-only candidates are retained alongside Nifty 100 candidates without being
+  dropped by a slot ceiling or >=5 Nifty 100 threshold, while still recording
+  `priority_validated_candidate_count` and `tier2_fallback_triggered` as
+  informational cohort telemetry. No Nifty 100 provider or data work is
+  repeated.
 - Strict Anti-Manipulation & Asset Quality Filter: Every candidate, whether from
   Nifty 100 or Nifty 200 expansion, MUST pass an explicit anti-manipulation and
   asset-quality gate before admission:
