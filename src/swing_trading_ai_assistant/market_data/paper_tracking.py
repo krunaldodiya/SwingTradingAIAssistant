@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -127,6 +127,9 @@ def _iter_scan_entries(
                     summary.get("supporting_stop_reference_inr", "0")
                 ),
                 "setup_source": "RESEARCH_CANDIDATE",
+                "setup_tier": "UNSPECIFIED",
+                "regime_actionability": "UNSPECIFIED",
+                "breakout_horizons": [],
             }
         )
     regime = scan_result.get("market_regime")
@@ -148,6 +151,7 @@ def _iter_scan_entries(
         if not isinstance(raw_item, dict):
             continue
         item = cast(dict[str, object], raw_item)
+        horizons = item.get("breakout_horizons")
         entries.append(
             {
                 "symbol": str(item.get("symbol", "")),
@@ -157,6 +161,15 @@ def _iter_scan_entries(
                 "entry_price_raw": str(item.get("current_price_inr", "0")),
                 "stop_price_raw": str(item.get("atr_bounded_stop_inr", "0")),
                 "setup_source": "LEADERSHIP_20D_BO",
+                "setup_tier": str(item.get("setup_tier") or "UNSPECIFIED"),
+                "regime_actionability": str(
+                    item.get("regime_actionability") or "UNSPECIFIED"
+                ),
+                "breakout_horizons": (
+                    [str(h) for h in cast(list[object], horizons)]
+                    if isinstance(horizons, list)
+                    else []
+                ),
             }
         )
     return entries
@@ -204,6 +217,11 @@ def _register_entry(
         "isin": isin,
         "exchange": exchange,
         "setup_source": str(entry["setup_source"]),
+        "setup_tier": str(entry.get("setup_tier") or "UNSPECIFIED"),
+        "regime_actionability": str(entry.get("regime_actionability") or "UNSPECIFIED"),
+        "breakout_horizons": list(
+            cast(list[object], entry.get("breakout_horizons") or [])
+        ),
         "entry_session": entry_session,
         "discovery_session": discovery_session,
         "entry_price_inr": _decimal_text(entry_price),
@@ -256,6 +274,7 @@ def log_candidates_from_scan(
 
 _MAX_SESSION_MOVE: Final = Decimal("0.25")
 _HORIZON_SESSIONS: Final = 10
+_HORIZON_40D_SESSIONS: Final = 40
 
 
 def _load_retained_bars(
@@ -290,6 +309,8 @@ def _load_retained_bars(
             high = Decimal(str(row["high"]))
             low = Decimal(str(row["low"]))
             close = Decimal(str(row["close"]))
+            open_raw = row.get("open")
+            open_price = Decimal(str(open_raw)) if open_raw is not None else None
         except (KeyError, ArithmeticError, ValueError):
             rejected += 1
             continue
@@ -299,7 +320,10 @@ def _load_retained_bars(
         if low <= 0 or close <= 0 or high < low or close > high or close < low:
             rejected += 1
             continue
-        bars[session] = {"high": high, "low": low, "close": close}
+        bar: dict[str, Any] = {"high": high, "low": low, "close": close}
+        if open_price is not None and open_price.is_finite() and open_price > 0:
+            bar["open"] = open_price
+        bars[session] = bar
     return bars, rejected
 
 
@@ -340,6 +364,29 @@ def _cutoff_session_for_record(record: dict[str, object]) -> date:
     return date.fromisoformat(str(record.get("entry_session", "")))
 
 
+def _horizon_return_r(
+    entry_price: Decimal,
+    stop_price: Decimal,
+    risk: Decimal,
+    target_price: Decimal,
+    bars: dict[date, dict[str, Any]],
+    sessions: Sequence[date],
+) -> Decimal | None:
+    """Return the path-aware R multiple realised within a forward horizon."""
+    if not sessions or risk <= 0:
+        return None
+    for session in sessions:
+        bar = bars[session]
+        close: Decimal = bar["close"]
+        high: Decimal = bar["high"]
+        if close < stop_price:
+            return (close - entry_price) / risk
+        if target_price > 0 and high >= target_price:
+            return (target_price - entry_price) / risk
+    last_close: Decimal = bars[sessions[-1]]["close"]
+    return (last_close - entry_price) / risk
+
+
 def _evaluate_forward_trade(
     record: dict[str, object],
     bars: dict[date, dict[str, Any]],
@@ -350,7 +397,9 @@ def _evaluate_forward_trade(
     risk = Decimal(str(record.get("risk_per_share_inr", "0")))
     target_2r = Decimal(str(record.get("target_2r_inr", "0")))
 
-    forward_sessions = sorted([s for s in bars if s > eval_after])[:_HORIZON_SESSIONS]
+    all_forward = sorted(s for s in bars if s > eval_after)
+    forward_sessions = all_forward[:_HORIZON_SESSIONS]
+    next_open = bars[all_forward[0]].get("open") if all_forward else None
     max_r = Decimal("0.0")
     sessions_held = 0
     status = "ACTIVE"
@@ -390,12 +439,28 @@ def _evaluate_forward_trade(
         exit_price = last_close
         return_r = (last_close - entry_price) / risk if risk > 0 else Decimal("0")
 
-    net_r: Decimal | None = None
-    if return_r is not None:
-        cost_r = (
-            (_ROUND_TRIP_COST_RATE * entry_price) / risk if risk > 0 else Decimal("0")
+    cost_r = (_ROUND_TRIP_COST_RATE * entry_price) / risk if risk > 0 else Decimal("0")
+    net_r: Decimal | None = return_r - cost_r if return_r is not None else None
+
+    open_next_session = (
+        next_open if isinstance(next_open, Decimal) and next_open.is_finite() else None
+    )
+    open_gap_r: Decimal | None = None
+    if open_next_session is not None and risk > 0:
+        open_gap_r = (open_next_session - entry_price) / risk
+    horizon_40d_r = (
+        _horizon_return_r(
+            entry_price,
+            stop_price,
+            risk,
+            target_2r,
+            bars,
+            all_forward[:_HORIZON_40D_SESSIONS],
         )
-        net_r = return_r - cost_r
+        if len(all_forward) >= _HORIZON_40D_SESSIONS
+        else None
+    )
+    horizon_40d = horizon_40d_r - cost_r if horizon_40d_r is not None else None
 
     updated = dict(record)
     updated.update(
@@ -409,6 +474,15 @@ def _evaluate_forward_trade(
             else None,
             "return_multiple_r": f"{return_r:+.2f}R" if return_r is not None else None,
             "net_return_multiple_r": f"{net_r:+.2f}R" if net_r is not None else None,
+            "open_next_session_entry": _decimal_text(open_next_session)
+            if open_next_session is not None
+            else None,
+            "open_next_session_gap_r": f"{open_gap_r:+.2f}R"
+            if open_gap_r is not None
+            else None,
+            "horizon_40d_r": f"{horizon_40d:+.2f}R"
+            if horizon_40d is not None
+            else None,
         }
     )
     updated["record_identity_sha256"] = _digest(updated)
@@ -574,6 +648,29 @@ def _dedupe_by_event(trades: list[dict[str, object]]) -> list[dict[str, object]]
     return list(by_event.values())
 
 
+def _group_stats(
+    trades: list[dict[str, object]], field: str
+) -> dict[str, dict[str, object]]:
+    groups: dict[str, list[dict[str, object]]] = {}
+    for trade in trades:
+        label = str(trade.get(field) or "UNSPECIFIED")
+        groups.setdefault(label, []).append(trade)
+    grouped: dict[str, dict[str, object]] = {}
+    for label, subset in sorted(groups.items()):
+        win, avg, net_avg, pf = _summarize_r(subset)
+        grouped[label] = {
+            "unique_events_count": len(subset),
+            "resolved_count": sum(
+                1 for item in subset if item.get("status") in _RESOLVED_STATUSES
+            ),
+            "win_rate_percent": win,
+            "average_r_return": avg,
+            "net_average_r_return": net_avg,
+            "profit_factor": pf,
+        }
+    return grouped
+
+
 def generate_tracking_report(
     storage_root: Path, clock: Callable[[], datetime] | None = None
 ) -> dict[str, object]:
@@ -634,6 +731,8 @@ def generate_tracking_report(
         "unique_net_average_r_return": u_net_avg_r,
         "unique_profit_factor": u_pf,
         "by_source": by_source,
+        "by_regime": _group_stats(unique_trades, "regime_actionability"),
+        "by_setup_tier": _group_stats(unique_trades, "setup_tier"),
         "trades": trades,
         "runtime_code_identity_sha256": _runtime_identity(),
     }

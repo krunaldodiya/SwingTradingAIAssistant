@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
@@ -424,6 +424,106 @@ def test_pre_discovery_historical_gap_does_not_drop_post_discovery_bars(
     trade = report["trades"][0]  # type: ignore[index]
     assert trade["data_quality"]["implausible_bars"] == 0
     assert trade["sessions_held"] == 1
+
+
+def test_leadership_watchlist_records_isin_and_quality_metadata(
+    tmp_path: Path,
+) -> None:
+    scan: dict[str, object] = {
+        "scan_timestamp": "2026-11-25T15:00:00.000000Z",
+        "candidates": [],
+        "market_regime": {
+            "breadth_v2": {
+                "decision_session": "2026-11-25",
+                "leadership_watchlist": [
+                    {
+                        "symbol": "LEAD1",
+                        "isin": "INE002A01018",
+                        "current_price_inr": "150",
+                        "atr_bounded_stop_inr": "138",
+                        "setup_tier": "TIGHT_BASE_LEADER",
+                        "regime_actionability": "ACTIONABLE_RECOVERY_THRUST",
+                        "breakout_horizons": ["20D", "60D"],
+                    }
+                ],
+            }
+        },
+    }
+    logged = log_candidates_from_scan(tmp_path, scan)
+    assert len(logged) == 1
+    record = logged[0]
+    assert record["isin"] == "INE002A01018"
+    assert record["setup_tier"] == "TIGHT_BASE_LEADER"
+    assert record["regime_actionability"] == "ACTIONABLE_RECOVERY_THRUST"
+    assert record["breakout_horizons"] == ["20D", "60D"]
+
+    _write_session_cache(
+        tmp_path,
+        "INE002A01018",
+        [
+            {"session": "2026-11-26", "high": 152, "low": 148, "close": 151},
+        ],
+    )
+    report = generate_tracking_report(tmp_path, clock=lambda: _NOW)
+    by_tier = cast(dict[str, dict[str, object]], report["by_setup_tier"])
+    assert by_tier["TIGHT_BASE_LEADER"]["unique_events_count"] == 1
+    by_regime = cast(dict[str, dict[str, object]], report["by_regime"])
+    assert by_regime["ACTIONABLE_RECOVERY_THRUST"]["unique_events_count"] == 1
+    assert "by_regime_actionability" not in report
+
+
+def test_forward_evaluation_records_next_open_and_40d_horizon() -> None:
+    trade_record: dict[str, object] = {
+        "schema": RECORD_SCHEMA,
+        "symbol": "PFC",
+        "entry_session": "2026-10-12",
+        "entry_price_inr": "333.25",
+        "stop_reference_inr": "313.35",
+        "risk_per_share_inr": "19.90",
+        "target_2r_inr": "373.05",
+        "status": "ACTIVE",
+    }
+    start = date(2026, 10, 13)
+    bars: dict[date, dict[str, object]] = {}
+    for i in range(40):
+        bars[start + timedelta(days=i)] = {
+            "open": Decimal("334.00") if i == 0 else Decimal("340.00"),
+            "high": Decimal("341.0"),
+            "low": Decimal("337.0"),
+            "close": Decimal("340.0"),
+        }
+    updated = _evaluate_forward_trade(trade_record, bars)
+    assert updated["open_next_session_entry"] == "334"
+    assert updated["open_next_session_gap_r"] is not None
+    assert updated["horizon_40d_r"] is not None
+    assert str(updated["horizon_40d_r"]).endswith("R")
+
+
+def test_horizon_40d_stops_at_an_early_invalidation() -> None:
+    trade_record: dict[str, object] = {
+        "schema": RECORD_SCHEMA,
+        "symbol": "PFC",
+        "entry_session": "2026-10-12",
+        "entry_price_inr": "333.25",
+        "stop_reference_inr": "313.35",
+        "risk_per_share_inr": "19.90",
+        "target_2r_inr": "373.05",
+        "status": "ACTIVE",
+    }
+    start = date(2026, 10, 13)
+    bars: dict[date, dict[str, object]] = {}
+    for i in range(40):
+        bars[start + timedelta(days=i)] = {
+            "open": Decimal("333.00"),
+            "high": Decimal("335.0"),
+            "low": Decimal("300.0") if i == 1 else Decimal("330.0"),
+            "close": Decimal("310.0") if i == 1 else Decimal("334.0"),
+        }
+    updated = _evaluate_forward_trade(trade_record, bars)
+    horizon = Decimal(str(updated["horizon_40d_r"]).rstrip("R"))
+    expected = (Decimal("310.0") - Decimal("333.25")) / Decimal("19.90")
+    expected -= (Decimal("0.0025") * Decimal("333.25")) / Decimal("19.90")
+    assert abs(horizon - expected) < Decimal("0.02")
 
 
 def test_leadership_watchlist_is_logged_and_separated_by_source(tmp_path: Path) -> None:

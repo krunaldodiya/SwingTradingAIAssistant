@@ -11,13 +11,16 @@ from typing import Any, cast
 
 import pyarrow as pa  # pyright: ignore[reportMissingImports]
 import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
+import pytest
 
 from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     DailyBar,
+    SimulatedTrade,
     format_walkforward_table,
     main,
     prepare_symbol_series,
     run_walkforward_evaluation,
+    simulate_portfolio,
     simulate_trade,
     summarize_trades,
 )
@@ -186,6 +189,9 @@ def test_run_walkforward_evaluation_end_to_end_and_cli(tmp_path: Path) -> None:
         "legacy_21d_bos",
         "leadership_20d_bo",
         "leadership_20d_bo_filtered",
+        "leadership_20d_ext15",
+        "vcp_tight_20d",
+        "leadership_60d_ext15",
     }
     overall_lead = cast(dict[str, object], strategies["leadership_20d_bo"]["overall"])
     assert cast(int, overall_lead["trades"]) >= 1
@@ -203,3 +209,206 @@ def test_summarize_trades_empty_returns_zeroed_metrics() -> None:
     assert empty["trades"] == 0
     assert empty["total_net_r"] == 0.0
     assert empty["win_rate_pct"] is None
+
+
+def _portfolio_trade(
+    symbol: str,
+    *,
+    entry: date,
+    exit_: date,
+    net_r: float,
+    rs_score: float = 0.0,
+) -> SimulatedTrade:
+    return SimulatedTrade(
+        symbol=symbol,
+        signal_session=entry - timedelta(days=1),
+        entry_session=entry,
+        exit_session=exit_,
+        entry_price=100.0,
+        stop_price=95.0,
+        target_price=110.0,
+        exit_price=105.0,
+        exit_reason="TARGET",
+        gross_r=net_r,
+        net_r=net_r,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        rs_score=rs_score,
+    )
+
+
+def test_portfolio_simulator_never_exceeds_slots_and_ranks_by_rs() -> None:
+    day = date(2026, 1, 5)
+    trades = [
+        _portfolio_trade("LOW", entry=day, exit_=date(2026, 1, 9), net_r=1.0),
+        _portfolio_trade(
+            "HIGH", entry=day, exit_=date(2026, 1, 9), net_r=2.0, rs_score=9.0
+        ),
+        _portfolio_trade("MID", entry=day, exit_=date(2026, 1, 9), net_r=1.5),
+    ]
+    portfolio = simulate_portfolio(
+        trades, max_slots=1, risk_per_trade_pct=1.0, ranking_key="rs_score"
+    )
+    assert portfolio["max_slots"] == 1
+    assert portfolio["trades_considered"] == 3
+    assert portfolio["trades_taken"] == 1
+    assert portfolio["trades_skipped_slot_cap"] == 2
+    assert portfolio["max_concurrent_observed"] == 1
+    assert portfolio["max_concurrent_positions"] == 1
+    # HIGH is admitted first and compounds +2% at 1% risk, +25 bps round-trip
+    # already reflected in net_r.
+    assert portfolio["compounded_return_pct"] == 2.0
+
+
+def test_portfolio_slot_vacated_today_is_not_reused_at_todays_open() -> None:
+    day1 = date(2026, 1, 5)
+    day2 = date(2026, 1, 6)
+    trades = [
+        _portfolio_trade("A", entry=day1, exit_=day2, net_r=1.0),
+        _portfolio_trade("B", entry=day2, exit_=date(2026, 1, 7), net_r=2.0),
+    ]
+    portfolio = simulate_portfolio(trades, max_slots=1, ranking_key="fifo")
+    assert portfolio["trades_taken"] == 1
+    assert portfolio["trades_skipped_slot_cap"] == 1
+    assert portfolio["max_concurrent_observed"] == 1
+
+
+def test_portfolio_simulator_fifo_and_rejects_invalid_inputs() -> None:
+    day = date(2026, 1, 5)
+    trades = [
+        _portfolio_trade("BBB", entry=day, exit_=date(2026, 1, 6), net_r=1.0),
+        _portfolio_trade("AAA", entry=day, exit_=date(2026, 1, 6), net_r=-1.0),
+    ]
+    fifo = simulate_portfolio(trades, max_slots=2, ranking_key="fifo")
+    assert fifo["trades_taken"] == 2
+    assert fifo["trades_skipped_slot_cap"] == 0
+    assert fifo["max_concurrent_observed"] == 2
+
+    for kwargs in (
+        {"max_slots": 0},
+        {"risk_per_trade_pct": 0.0},
+        {"risk_per_trade_pct": 101.0},
+        {"ranking_key": "unknown"},
+    ):
+        with pytest.raises(ValueError):
+            simulate_portfolio(trades, **cast(Any, kwargs))
+
+
+def test_trailing_ema_exit_arms_only_after_one_r() -> None:
+    start = date(2026, 1, 1)
+    bars = [
+        DailyBar(
+            session=start + timedelta(days=i),
+            open=100.0,
+            high=102.0,
+            low=98.0,
+            close=100.0,
+            volume=3_000_000,
+        )
+        for i in range(25)
+    ]
+    # Signal at idx=24. Entry at idx=25 open 100, stop 98, risk 2, +1R at 102.
+    bars.append(
+        DailyBar(
+            session=start + timedelta(days=25),
+            open=100.0,
+            high=106.0,
+            low=99.0,
+            close=105.0,
+            volume=4_000_000,
+        )
+    )
+    # Arms the trail, then closes below the 3-day EMA without hitting the stop.
+    bars.append(
+        DailyBar(
+            session=start + timedelta(days=26),
+            open=106.0,
+            high=112.0,
+            low=104.0,
+            close=100.0,
+            volume=4_000_000,
+        )
+    )
+    series = prepare_symbol_series(bars, ema_windows=(3,))
+    trade = simulate_trade(
+        "TRAIL",
+        series,
+        24,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        cost_bps=25.0,
+        target_r=0.0,
+        max_hold=10,
+        trail_ema=3,
+    )
+    assert trade is not None
+    assert trade.exit_reason == "TRAIL_EMA_STOP"
+    assert trade.exit_session == start + timedelta(days=26)
+
+
+def test_run_walkforward_evaluation_portfolio_and_exit_options(
+    tmp_path: Path,
+) -> None:
+    start = date(2026, 1, 1)
+    rows: list[dict[str, object]] = []
+    for i in range(165):
+        d = start + timedelta(days=i)
+        lead_close = 120.0 + i * 0.4
+        if i == 130:
+            lead_close = 185.0
+        elif 131 <= i <= 145:
+            lead_close = 190.0 + (i - 130) * 1.5
+        rows.append(
+            {
+                "symbol": "LEAD",
+                "session": d,
+                "open": lead_close - 1.5,
+                "high": lead_close + 0.5,
+                "low": lead_close - 4.5,
+                "close": lead_close,
+                "volume": 8_000_000 if i == 130 else 4_000_000,
+            }
+        )
+        rows.append(
+            {
+                "symbol": "FLAT",
+                "session": d,
+                "open": 200.0,
+                "high": 202.0,
+                "low": 198.0,
+                "close": 200.0,
+                "volume": 3_000_000,
+            }
+        )
+        mid_close = 100.0 + i * 0.1
+        rows.append(
+            {
+                "symbol": "MID",
+                "session": d,
+                "open": mid_close - 0.5,
+                "high": mid_close + 1.0,
+                "low": mid_close - 1.0,
+                "close": mid_close,
+                "volume": 3_000_000,
+            }
+        )
+    _write_parquet_bars(tmp_path, rows)
+
+    report = run_walkforward_evaluation(
+        tmp_path,
+        split_date=start + timedelta(days=125),
+        target_r=3.0,
+        max_hold=40,
+        trail_ema=20,
+        max_slots=10,
+        risk_per_trade_pct=1.0,
+        strategies=("leadership_20d_ext15", "vcp_tight_20d", "leadership_60d_ext15"),
+    )
+    assumptions = cast(dict[str, object], report["execution_assumptions"])
+    assert assumptions["target_r"] == 3.0
+    assert assumptions["max_hold_sessions"] == 40
+    assert assumptions["trail_ema_sessions"] == 20
+    assert assumptions["portfolio_max_slots"] == 10
+    strategies = cast(dict[str, dict[str, object]], report["strategies"])
+    portfolio = cast(dict[str, object], strategies["leadership_20d_ext15"]["portfolio"])
+    assert portfolio["max_slots"] == 10
+    assert cast(int, portfolio["max_concurrent_positions"]) <= 10
+    assert "PORTFOLIO" in format_walkforward_table(report)

@@ -574,17 +574,22 @@ def _render_leadership_lines(rows: list[Json]) -> list[str]:
         "## Provisional leadership watchlist (20D high BO)",
         "",
         f"Showing all {len(rows)} qualifying 20D leadership breakout(s) (`PROVISIONAL_RESEARCH`), "
-        "ranked top-performing first; not a frozen `swing-trade-brief` decision or trading advice.",
+        "tight/standard non-extended bases first, then by performance; not a frozen "
+        "`swing-trade-brief` decision or trading advice.",
         "",
-        "| Rank | Symbol | Tier | Perf Score | Price | Prior 20D High | ATR Stop (2.5x) | CLV | RS20 | RS60 |",
-        "|---:|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Rank | Symbol | Tier | Setup Tier | Perf Score | Price | Prior 20D High | ATR Stop (2.5x) | CLV | RS20 | RS60 | Ext (ATR) | 5D Range/ATR | Horizons | Regime Actionability |",
+        "|---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|",
     ]
     lines.extend(
         f"| {row.get('rank') or idx} | {row.get('symbol') or '—'} | `{row.get('universe_tier') or '—'}` | "
+        f"`{row.get('setup_tier') or '—'}` | "
         f"{row.get('performance_score') or '—'} | {row.get('current_price_inr') or '—'} | "
         f"{row.get('prior_20d_high_inr') or '—'} | {row.get('atr_bounded_stop_inr') or '—'} | "
         f"{row.get('close_location_value') or '—'} | {row.get('excess_return_20d') or '—'} | "
-        f"{row.get('excess_return_60d') or '—'} |"
+        f"{row.get('excess_return_60d') or '—'} | {row.get('extension_atr') or '—'} | "
+        f"{row.get('contraction_ratio_5d') or '—'} | "
+        f"{', '.join(str(h) for h in row.get('breakout_horizons') or []) or '—'} | "
+        f"`{row.get('regime_actionability') or '—'}` |"
         for idx, row in enumerate(rows, 1)
     )
     return lines

@@ -256,6 +256,76 @@ def _load_industry_mapping(storage_root: Path) -> dict[str, str]:
     return _parse_industry_csv(raw, 100) or {}
 
 
+_ISIN_TEXT: Final = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]\Z")
+
+
+def _universe_isin_map(storage_root: Path) -> dict[str, str]:
+    """Map every retained official member symbol to its canonical ISIN."""
+    try:
+        universe = read_historic_nifty_universe(storage_root)
+    except Exception:  # noqa: BLE001 - explicit lists may have no retained universe
+        return {}
+    mapping: dict[str, str] = {}
+    for raw_csv in (
+        universe.nifty200_source_csv,
+        universe.nifty100_source_csv,
+        universe.nifty50_source_csv,
+        universe.niftynext50_source_csv,
+    ):
+        try:
+            rows = csv.DictReader(raw_csv.decode("utf-8").splitlines())
+            for row in rows:
+                symbol = str(row.get("Symbol", "")).strip()
+                isin = str(row.get("ISIN Code", "")).strip()
+                if symbol and _ISIN_TEXT.fullmatch(isin) is not None:
+                    mapping.setdefault(symbol, isin)
+        except (UnicodeError, csv.Error):
+            continue
+    return mapping
+
+
+def _session_cache_isin_map(storage_root: Path, wanted: set[str]) -> dict[str, str]:
+    """Resolve missing ISINs from the retained per-session provider cache."""
+    base = storage_root / "bharatstock-session-cache-v1"
+    if not base.is_dir():
+        return {}
+    mapping: dict[str, str] = {}
+    for isin_dir in sorted(base.glob("isin=*")):
+        isin = isin_dir.name.removeprefix("isin=")
+        if _ISIN_TEXT.fullmatch(isin) is None:
+            continue
+        session_files = sorted(isin_dir.glob("exchange=*/session=*.json"))
+        if not session_files:
+            continue
+        try:
+            payload = json.loads(session_files[-1].read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        value = cast(dict[str, object], payload)
+        symbol = str(value.get("symbol", ""))
+        if symbol in wanted and value.get("isin") == isin:
+            mapping.setdefault(symbol, isin)
+    return mapping
+
+
+def _load_isin_by_symbol(storage_root: Path, symbols: Sequence[str]) -> dict[str, str]:
+    """Resolve canonical ISINs from retained official evidence only."""
+    wanted = set(symbols)
+    if not wanted:
+        return {}
+    mapping = {
+        symbol: isin
+        for symbol, isin in _universe_isin_map(storage_root).items()
+        if symbol in wanted
+    }
+    if len(mapping) < len(wanted):
+        missing = wanted - set(mapping)
+        mapping.update(_session_cache_isin_map(storage_root, missing))
+    return mapping
+
+
 def _read_parquet_bars_into(
     pq_file: Path,
     wanted: set[str],
@@ -1307,16 +1377,59 @@ def _mean_atr20(seq: Sequence[dict[str, Any]]) -> Decimal | None:
     return sum(trs) / Decimal(len(trs))
 
 
-def _evaluate_leadership_candidate(
-    symbol: str,
+_TIGHT_CONTRACTION_RATIO: Final = Decimal("0.90")
+_MAX_BREAKOUT_EXTENSION_ATR: Final = Decimal("1.50")
+
+
+def _regime_actionability(
+    regime_v2: str,
+    pct_above_sma50: Decimal | None,
+    delta_5d_above_sma20: Decimal | None,
+) -> str:
+    """Classify discovery actionability from the measured breadth regime.
+
+    Fail closed: only a measured recovery thrust is actionable; frothy breadth
+    is caution, and every other or unmeasured regime is blocked.
+    """
+    if (
+        regime_v2 == "RECOVERY_THRUST"
+        and pct_above_sma50 is not None
+        and pct_above_sma50 < Decimal("55.0")
+        and delta_5d_above_sma20 is not None
+        and delta_5d_above_sma20 >= Decimal("0")
+    ):
+        return "ACTIONABLE_RECOVERY_THRUST"
+    if regime_v2 == "EXTENDED_FROTHY":
+        return "FROTHY_CAUTION"
+    return "WEAK_REGIME_BLOCK"
+
+
+def _contraction_ratio_5d(
+    seq: Sequence[dict[str, Any]], atr20: Decimal
+) -> Decimal | None:
+    """Mean prior-five-session high-low range divided by ATR20."""
+    if len(seq) < 6 or atr20 <= 0:
+        return None
+    prior_five = seq[-6:-1]
+    if len(prior_five) != 5:
+        return None
+    mean_range = sum(
+        (bar["high"] - bar["low"] for bar in prior_five), Decimal("0")
+    ) / Decimal(len(prior_five))
+    return (mean_range / atr20).quantize(Decimal("0.01"))
+
+
+def _leadership_base_breakout(
     seq: Sequence[dict[str, Any]],
-    *,
-    bm20: Decimal,
-    bm60: Decimal,
-    is_priority: bool,
-    universe_type: str,
-    industry: str,
-) -> tuple[tuple[Decimal, Decimal, int, str], dict[str, object]] | None:
+) -> (
+    tuple[dict[str, Any], dict[str, Any], Decimal, Decimal, Decimal, bool, bool] | None
+):
+    """Apply the shared 120-bar, price, turnover, and fresh-breakout screen.
+
+    A candidate may be a fresh 20-session breakout, a fresh 60-session breakout
+    (a leader that cleared its 20-session high earlier but only now clears the
+    60-session high), or both.
+    """
     if len(seq) < 120 or _has_implausible_jump(seq[-22:]):
         return None
     cur = seq[-1]
@@ -1328,16 +1441,37 @@ def _evaluate_leadership_candidate(
     if turnovers[len(turnovers) // 2] < Decimal("250000000"):
         return None
     prior_20_high = max(b["high"] for b in seq[-21:-1])
-    if not (cur_close > prior_20_high and prev["close"] <= prior_20_high):
+    prior_60_high = max(b["high"] for b in seq[-61:-1])
+    fresh_20d = cur_close > prior_20_high and prev["close"] <= prior_20_high
+    fresh_60d = cur_close > prior_60_high and prev["close"] <= prior_60_high
+    if not (fresh_20d or fresh_60d):
         return None
+    return (
+        cur,
+        prev,
+        cur_close,
+        prior_20_high,
+        prior_60_high,
+        fresh_20d,
+        fresh_60d,
+    )
+
+
+def _leadership_relative_quality(
+    seq: Sequence[dict[str, Any]],
+    cur: dict[str, Any],
+    cur_close: Decimal,
+    *,
+    bm20: Decimal,
+    bm60: Decimal,
+) -> tuple[Decimal, Decimal, Decimal, Decimal] | None:
+    """Return excess 20D/60D returns, CLV, and ATR20 when all are admissible."""
     c20: Decimal = seq[-21]["close"]
     c60: Decimal = seq[-61]["close"]
     if c20 <= 0 or c60 <= 0:
         return None
-    ret20 = (cur_close - c20) / c20 * Decimal("100")
-    ret60 = (cur_close - c60) / c60 * Decimal("100")
-    ex20 = (ret20 - bm20).quantize(Decimal("0.01"))
-    ex60 = (ret60 - bm60).quantize(Decimal("0.01"))
+    ex20 = ((cur_close - c20) / c20 * Decimal("100") - bm20).quantize(Decimal("0.01"))
+    ex60 = ((cur_close - c60) / c60 * Decimal("100") - bm60).quantize(Decimal("0.01"))
     if ex20 <= 0 or ex60 <= 0:
         return None
     rng: Decimal = cur["high"] - cur["low"]
@@ -1349,6 +1483,54 @@ def _evaluate_leadership_candidate(
     atr20 = _mean_atr20(seq)
     if atr20 is None or atr20 <= 0:
         return None
+    return ex20, ex60, clv, atr20
+
+
+def _evaluate_leadership_candidate(
+    symbol: str,
+    seq: Sequence[dict[str, Any]],
+    *,
+    bm20: Decimal,
+    bm60: Decimal,
+    is_priority: bool,
+    universe_type: str,
+    industry: str,
+    regime_v2: str = "UNKNOWN",
+    pct_above_sma50: Decimal | None = None,
+    delta_5d_above_sma20: Decimal | None = None,
+    isin: str = "",
+) -> tuple[tuple[int, Decimal, Decimal, int, str], dict[str, object]] | None:
+    base = _leadership_base_breakout(seq)
+    if base is None:
+        return None
+    (
+        cur,
+        _prev,
+        cur_close,
+        prior_20_high,
+        prior_60_high,
+        fresh_20d,
+        fresh_60d,
+    ) = base
+    quality = _leadership_relative_quality(seq, cur, cur_close, bm20=bm20, bm60=bm60)
+    if quality is None:
+        return None
+    ex20, ex60, clv, atr20 = quality
+    extension_atr = ((cur_close - prior_20_high) / atr20).quantize(Decimal("0.01"))
+    contraction_ratio = _contraction_ratio_5d(seq, atr20)
+    horizons: list[str] = []
+    if fresh_20d:
+        horizons.append("20D")
+    if fresh_60d:
+        horizons.append("60D")
+    if extension_atr > _MAX_BREAKOUT_EXTENSION_ATR:
+        setup_tier = "EXTENDED_BREAKOUT"
+    elif (
+        contraction_ratio is not None and contraction_ratio <= _TIGHT_CONTRACTION_RATIO
+    ):
+        setup_tier = "TIGHT_BASE_LEADER"
+    else:
+        setup_tier = "STANDARD_LEADER"
     atr_stop = (cur_close - Decimal("2.5") * atr20).quantize(Decimal("0.05"))
     tier = (
         "NIFTY_100"
@@ -1360,19 +1542,33 @@ def _evaluate_leadership_candidate(
     score = (ex20 + ex60).quantize(Decimal("0.01"))
     entry: dict[str, object] = {
         "symbol": symbol,
+        "isin": isin,
         "industry": industry,
         "universe_tier": tier,
         "mode": "PROVISIONAL_RESEARCH",
         "current_price_inr": _decimal_text(cur_close),
         "prior_20d_high_inr": _decimal_text(prior_20_high),
+        "prior_60d_high_inr": _decimal_text(prior_60_high),
         "atr20_inr": str(atr20.quantize(Decimal("0.01"))),
         "atr_bounded_stop_inr": _decimal_text(atr_stop),
         "close_location_value": str(clv),
         "excess_return_20d": f"{ex20:+.2f}%",
         "excess_return_60d": f"{ex60:+.2f}%",
         "performance_score": f"{score:+.2f}%",
+        "extension_atr": f"{extension_atr:.2f}",
+        "contraction_ratio_5d": (
+            f"{contraction_ratio:.2f}"
+            if contraction_ratio is not None
+            else "UNAVAILABLE"
+        ),
+        "breakout_horizons": horizons,
+        "setup_tier": setup_tier,
+        "regime_actionability": _regime_actionability(
+            regime_v2, pct_above_sma50, delta_5d_above_sma20
+        ),
     }
-    return (-score, -clv, 0 if is_priority else 1, symbol), entry
+    excess_group = 0 if extension_atr <= _MAX_BREAKOUT_EXTENSION_ATR else 1
+    return (excess_group, -score, -clv, 0 if is_priority else 1, symbol), entry
 
 
 def _format_optional_pct(value: Decimal | None, *, signed: bool = False) -> str | None:
@@ -1389,6 +1585,7 @@ def _compute_breadth_and_benchmarks_v2(
     priority_symbols: frozenset[str],
     universe_type: str,
     industry_map: dict[str, str],
+    isin_by_symbol: dict[str, str] | None = None,
 ) -> tuple[Decimal, dict[str, object]]:
     decision_session = _aligned_decision_session(bars_by_symbol, benchmark_symbols)
     all_symbols = tuple(dict.fromkeys([*benchmark_symbols, *target_symbols]))
@@ -1422,7 +1619,8 @@ def _compute_breadth_and_benchmarks_v2(
     )
     regime_v2 = _classify_breadth_regime_v2(pct50, pct20, d20, d50)
 
-    ranked: list[tuple[tuple[Decimal, Decimal, int, str], dict[str, object]]] = []
+    resolved_isins = isin_by_symbol or {}
+    ranked: list[tuple[tuple[int, Decimal, Decimal, int, str], dict[str, object]]] = []
     for symbol in target_symbols:
         candidate = _evaluate_leadership_candidate(
             symbol,
@@ -1432,6 +1630,10 @@ def _compute_breadth_and_benchmarks_v2(
             is_priority=symbol in priority_symbols,
             universe_type=universe_type,
             industry=industry_map.get(symbol, "Unknown"),
+            regime_v2=regime_v2,
+            pct_above_sma50=pct50,
+            delta_5d_above_sma20=d20,
+            isin=resolved_isins.get(symbol, ""),
         )
         if candidate is not None:
             ranked.append(candidate)
@@ -1526,6 +1728,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
     )
     now = datetime.now(UTC) if clock is None else clock()
     industry_map = _load_industry_mapping(storage_root)
+    isin_by_symbol = _load_isin_by_symbol(storage_root, target_symbols)
     benchmark_symbols = (
         tuple(symbol for symbol in target_symbols if symbol in priority_symbols)
         if priority_symbols
@@ -1541,6 +1744,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         priority_symbols,
         universe_type,
         industry_map,
+        isin_by_symbol,
     )
 
     candidates: list[dict[str, object]] = []
