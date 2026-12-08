@@ -3,7 +3,7 @@
 from typing import Final
 
 CORPORATE_ACTION_SCREEN_RUNTIME_SOURCE_SHA256_V1: Final = {
-    "catalog.py": "ae17eac5475a39d5ff08173e9b2154c0cf33778f573e7d894656a2ba685294ac",
+    "catalog.py": "beeaef5bf4458710c43491cfb1187e77d000d625328891de4f990b388f0b4f03",
     "corporate_actions.py": "65507d4b4dc08f33a871716c77b5b04fbfdc01fbc08ef1d224a620991c4973fb",
     "current_cohort.py": "4408415c58284d10b14bfbe9e6bc4a2989209fc09ebe381c8558cab4f4457153",
     "current_corporate_action_screen.py": "0003170e207007bcc6fca6b2b2f5831d354b74344396ed98312676b41866ef69",
