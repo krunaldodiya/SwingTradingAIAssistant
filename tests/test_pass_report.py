@@ -362,6 +362,11 @@ def test_report_renders_breadth_v2_tier_v2_watchlist_and_paper_tracking(
                 "close_location_value": "0.90",
                 "excess_return_20d": "+9.20%",
                 "excess_return_60d": "+14.50%",
+                "setup_tier": "TIGHT_BASE_LEADER",
+                "extension_atr": "1.20",
+                "contraction_ratio_5d": "0.65",
+                "breakout_horizons": ["20D", "60D"],
+                "regime_actionability": "ACTIONABLE_RECOVERY_THRUST",
             }
         ],
     }
@@ -409,6 +414,13 @@ def test_report_renders_breadth_v2_tier_v2_watchlist_and_paper_tracking(
     assert "Breadth v2: `RECOVERY_THRUST`" in text
     assert "### Research tier v2 (calibrated causal context)" in text
     assert "## Provisional leadership watchlist (20D high BO)" in text
+    assert "| Rank | Symbol | Tier | Setup Tier | Perf Score |" in text
+    assert "Ext (ATR)" in text
+    assert "5D Range/ATR" in text
+    assert "Regime Actionability" in text
+    assert "`TIGHT_BASE_LEADER`" in text
+    assert "`ACTIONABLE_RECOVERY_THRUST`" in text
+    assert "20D, 60D" in text
     assert "LEAD1" in text
     assert "## Paper tracking summary" in text
     assert "avg net R +0.45R" in text

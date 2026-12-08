@@ -1828,6 +1828,225 @@ def test_leadership_watchlist_is_unbounded_and_ranked_by_performance_first(
     assert watchlist[-1]["symbol"] == "TOP_11"
 
 
+def test_leadership_ranking_prefers_non_extended_base_over_higher_score(
+    tmp_path: Path,
+) -> None:
+    tight = _leadership_sequence(Decimal("103.5"), Decimal("104"))
+    extended = _leadership_sequence(Decimal("125"), Decimal("126"))
+    flat = {
+        date(2026, 1, 1) + timedelta(days=i): {
+            "open": Decimal("100"),
+            "high": Decimal("101"),
+            "low": Decimal("99"),
+            "close": Decimal("100"),
+            "volume": 5_000_000,
+        }
+        for i in range(125)
+    }
+    bars_by_symbol: dict[str, dict[date, dict[str, object]]] = {
+        "TIGHT": {
+            cast(date, bar["session"]): {
+                key: value for key, value in bar.items() if key != "session"
+            }
+            for bar in tight
+        },
+        "EXTENDED": {
+            cast(date, bar["session"]): {
+                key: value for key, value in bar.items() if key != "session"
+            }
+            for bar in extended
+        },
+        "LAG1": flat,
+        "LAG2": flat,
+        "LAG3": flat,
+    }
+    targets = tuple(bars_by_symbol)
+    _, breadth = scan_module._compute_breadth_and_benchmarks_v2(
+        tmp_path,
+        bars_by_symbol,
+        targets,
+        targets,
+        frozenset({"TIGHT", "EXTENDED"}),
+        "NIFTY_200",
+        dict.fromkeys(targets, "Industrials"),
+    )
+    watchlist = cast(list[dict[str, object]], breadth["leadership_watchlist"])
+    assert [row["symbol"] for row in watchlist] == ["TIGHT", "EXTENDED"]
+    assert watchlist[0]["setup_tier"] != "EXTENDED_BREAKOUT"
+    assert watchlist[1]["setup_tier"] == "EXTENDED_BREAKOUT"
+
+
+def _leadership_sequence(
+    final_close: Decimal, final_high: Decimal
+) -> list[dict[str, object]]:
+    start = date(2026, 1, 1)
+    seq: list[dict[str, object]] = []
+    for i in range(124):
+        bar_low = Decimal("99.5") if i >= 119 else Decimal("99")
+        bar_high = Decimal("100.5") if i >= 119 else Decimal("101")
+        seq.append(
+            {
+                "open": Decimal("100"),
+                "high": bar_high,
+                "low": bar_low,
+                "close": Decimal("100"),
+                "volume": 5_000_000,
+                "session": start + timedelta(days=i),
+            }
+        )
+    seq.append(
+        {
+            "open": Decimal("101"),
+            "high": final_high,
+            "low": Decimal("102"),
+            "close": final_close,
+            "volume": 6_000_000,
+            "session": start + timedelta(days=124),
+        }
+    )
+    return seq
+
+
+def test_leadership_candidate_tags_extension_contraction_and_regime() -> None:
+    seq = _leadership_sequence(Decimal("103.5"), Decimal("104"))
+    candidate = scan_module._evaluate_leadership_candidate(
+        "LEAD",
+        seq,
+        bm20=Decimal("-10"),
+        bm60=Decimal("-10"),
+        is_priority=True,
+        universe_type="NIFTY_200",
+        industry="Industrials",
+        regime_v2="RECOVERY_THRUST",
+        pct_above_sma50=Decimal("44.0"),
+        delta_5d_above_sma20=Decimal("8.0"),
+        isin="INE002A01018",
+    )
+    assert candidate is not None
+    _, entry = candidate
+    assert entry["setup_tier"] == "TIGHT_BASE_LEADER"
+    assert entry["regime_actionability"] == "ACTIONABLE_RECOVERY_THRUST"
+    assert entry["isin"] == "INE002A01018"
+    assert entry["breakout_horizons"] == ["20D", "60D"]
+    assert Decimal(str(entry["extension_atr"])) <= Decimal("1.50")
+    assert Decimal(str(entry["contraction_ratio_5d"])) <= Decimal("0.90")
+
+    extended = scan_module._evaluate_leadership_candidate(
+        "SPIKE",
+        _leadership_sequence(Decimal("125"), Decimal("126")),
+        bm20=Decimal("-10"),
+        bm60=Decimal("-10"),
+        is_priority=False,
+        universe_type="NIFTY_200",
+        industry="Metals",
+        regime_v2="EXTENDED_FROTHY",
+        pct_above_sma50=Decimal("70.0"),
+        delta_5d_above_sma20=Decimal("1.0"),
+    )
+    assert extended is not None
+    extended_key, extended_entry = extended
+    assert extended_entry["setup_tier"] == "EXTENDED_BREAKOUT"
+    assert extended_entry["regime_actionability"] == "FROTHY_CAUTION"
+    assert extended_key[0] == 1
+
+
+def test_leadership_candidate_accepts_standalone_60d_breakout() -> None:
+    start = date(2026, 1, 1)
+    seq: list[dict[str, object]] = []
+    for i in range(124):
+        close = Decimal("100") if i < 64 else Decimal("107")
+        high = Decimal("103") if i < 64 else Decimal("108")
+        low = Decimal("99") if i < 64 else Decimal("106")
+        if i == 90:
+            high = Decimal("110")
+        if i >= 104:
+            close = Decimal("108")
+            high = Decimal("107.5")
+            low = Decimal("106")
+        seq.append(
+            {
+                "open": close,
+                "high": high,
+                "low": low,
+                "close": close,
+                "volume": 5_000_000,
+                "session": start + timedelta(days=i),
+            }
+        )
+    seq.append(
+        {
+            "open": Decimal("110.5"),
+            "high": Decimal("111.5"),
+            "low": Decimal("110"),
+            "close": Decimal("111"),
+            "volume": 6_000_000,
+            "session": start + timedelta(days=124),
+        }
+    )
+    candidate = scan_module._evaluate_leadership_candidate(
+        "LEAD60",
+        seq,
+        bm20=Decimal("-10"),
+        bm60=Decimal("-10"),
+        is_priority=False,
+        universe_type="NIFTY_200",
+        industry="Industrials",
+        regime_v2="RECOVERY_THRUST",
+        pct_above_sma50=Decimal("44.0"),
+        delta_5d_above_sma20=Decimal("8.0"),
+    )
+    assert candidate is not None
+    _, entry = candidate
+    assert entry["breakout_horizons"] == ["60D"]
+    # Extension must be measured from the 60D high, not the older 20D high.
+    assert Decimal(str(entry["extension_atr"])) <= Decimal("1.50")
+    assert entry["setup_tier"] != "EXTENDED_BREAKOUT"
+
+
+def test_regime_actionability_fails_closed_for_weak_and_unknown() -> None:
+    for regime in ("DETERIORATING", "BEAR_WASHOUT", "NEUTRAL_ROTATION", "UNKNOWN"):
+        assert (
+            scan_module._regime_actionability(regime, Decimal("40.0"), Decimal("1.0"))
+            == "WEAK_REGIME_BLOCK"
+        )
+    assert (
+        scan_module._regime_actionability(
+            "RECOVERY_THRUST", Decimal("56.0"), Decimal("8.0")
+        )
+        == "WEAK_REGIME_BLOCK"
+    )
+    assert (
+        scan_module._regime_actionability(
+            "RECOVERY_THRUST", Decimal("44.0"), Decimal("-1.0")
+        )
+        == "WEAK_REGIME_BLOCK"
+    )
+
+
+def test_contraction_ratio_is_unavailable_without_five_prior_sessions() -> None:
+    assert scan_module._contraction_ratio_5d([], Decimal("2.0")) is None
+    assert (
+        scan_module._contraction_ratio_5d(
+            [{"high": Decimal("101"), "low": Decimal("99")}] * 5,
+            Decimal("2.0"),
+        )
+        is None
+    )
+
+
+def test_isin_resolution_reads_the_retained_session_cache(tmp_path: Path) -> None:
+    directory = (
+        tmp_path / "bharatstock-session-cache-v1" / "isin=INE002A01018" / "exchange=NSE"
+    )
+    directory.mkdir(parents=True)
+    (directory / "session=2026-01-05.json").write_text(
+        json.dumps({"symbol": "RELIANCE", "isin": "INE002A01018"})
+    )
+    assert scan_module._load_isin_by_symbol(tmp_path, ("RELIANCE",)) == {
+        "RELIANCE": "INE002A01018"
+    }
+
+
 def test_scan_signal_decisions_v3_attaches_breadth_v2_preserving_closed_schema(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

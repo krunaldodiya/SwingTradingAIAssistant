@@ -39,7 +39,21 @@ STRATEGY_DESCRIPTIONS: Final[dict[str, str]] = {
         "Leadership 20D breakout gated by breadth regime (pct_above_sma50 < 55% "
         "and 5d delta pct_above_sma20 >= 0)."
     ),
+    "leadership_20d_ext15": (
+        "Leadership 20D breakout with dual RS20>0 & RS60>0, CLV >= 0.60, "
+        "extension <= 1.5 ATR, and a healthy recovery-thrust breadth regime."
+    ),
+    "vcp_tight_20d": (
+        "Leadership 20D extension <= 1.5 ATR breakout whose prior five-session "
+        "average range is <= 0.90 ATR20, gated to healthy recovery-thrust breadth."
+    ),
+    "leadership_60d_ext15": (
+        "Leadership 60D high breakout with dual RS20>0 & RS60>0, CLV >= 0.60, "
+        "extension <= 1.5 ATR, and a healthy recovery-thrust breadth regime."
+    ),
 }
+
+_RANKING_KEYS: Final = ("rs_score", "fifo")
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +84,7 @@ class SimulatedTrade:
     gross_r: float
     net_r: float
     regime_label: str
+    rs_score: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +98,7 @@ class SymbolSeries:
     ret60: tuple[float | None, ...]
     sma20: tuple[float | None, ...]
     sma50: tuple[float | None, ...]
+    emas: dict[int, tuple[float | None, ...]]
 
 
 def _load_adjusted_daily_bars(
@@ -147,6 +163,20 @@ def _rolling_return(values: Sequence[float], lookback: int) -> tuple[float | Non
     return tuple(out)
 
 
+def _rolling_ema(values: Sequence[float], window: int) -> tuple[float | None, ...]:
+    out: list[float | None] = [None] * len(values)
+    if window <= 0 or len(values) < window:
+        return tuple(out)
+    multiplier = 2.0 / (window + 1.0)
+    seed = sum(values[:window]) / window
+    out[window - 1] = seed
+    previous = seed
+    for idx in range(window, len(values)):
+        previous = (values[idx] - previous) * multiplier + previous
+        out[idx] = previous
+    return tuple(out)
+
+
 def _rolling_atr20(bars: Sequence[DailyBar]) -> tuple[float | None, ...]:
     n = len(bars)
     out: list[float | None] = [None] * n
@@ -169,7 +199,9 @@ def _rolling_atr20(bars: Sequence[DailyBar]) -> tuple[float | None, ...]:
     return tuple(out)
 
 
-def prepare_symbol_series(bars: Sequence[DailyBar]) -> SymbolSeries:
+def prepare_symbol_series(
+    bars: Sequence[DailyBar], *, ema_windows: Sequence[int] = ()
+) -> SymbolSeries:
     closes = [bar.close for bar in bars]
     return SymbolSeries(
         bars=tuple(bars),
@@ -179,6 +211,7 @@ def prepare_symbol_series(bars: Sequence[DailyBar]) -> SymbolSeries:
         ret60=_rolling_return(closes, 60),
         sma20=_rolling_sma(closes, 20),
         sma50=_rolling_sma(closes, 50),
+        emas={window: _rolling_ema(closes, window) for window in set(ema_windows)},
     )
 
 
@@ -306,6 +339,72 @@ def _leadership_20d_signal(
     return rng > 0 and ((cur.close - cur.low) / rng) >= 0.60
 
 
+def _breakout_extension_atr(
+    sym_series: SymbolSeries, idx: int, *, horizon: int
+) -> float | None:
+    """Distance of the signal close above the prior horizon high in ATR20."""
+    bars = sym_series.bars
+    if idx < horizon:
+        return None
+    atr = sym_series.atr20[idx]
+    if atr is None or atr <= 0:
+        return None
+    prior_high = max(b.high for b in bars[idx - horizon : idx])
+    return (bars[idx].close - prior_high) / atr
+
+
+def _contraction_ratio_5d(sym_series: SymbolSeries, idx: int) -> float | None:
+    """Mean prior-five-session range divided by ATR20."""
+    if idx < 6:
+        return None
+    atr = sym_series.atr20[idx]
+    if atr is None or atr <= 0:
+        return None
+    prior_five = sym_series.bars[idx - 5 : idx]
+    mean_range = sum(bar.high - bar.low for bar in prior_five) / 5.0
+    return mean_range / atr
+
+
+def _leadership_breakout_signal(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+    *,
+    horizon: int,
+) -> bool:
+    bars = sym_series.bars
+    if not _passes_common_safety(bars, idx) or bm20 is None or bm60 is None:
+        return False
+    if idx < horizon:
+        return False
+    cur = bars[idx]
+    prior_high = max(b.high for b in bars[idx - horizon : idx])
+    if not (cur.close > prior_high and bars[idx - 1].close <= prior_high):
+        return False
+    r20 = sym_series.ret20[idx]
+    r60 = sym_series.ret60[idx]
+    if r20 is None or r60 is None or r20 <= bm20 or r60 <= bm60:
+        return False
+    rng = cur.high - cur.low
+    if rng <= 0 or ((cur.close - cur.low) / rng) < 0.60:
+        return False
+    extension = _breakout_extension_atr(sym_series, idx, horizon=horizon)
+    return extension is not None and extension <= 1.5
+
+
+def _vcp_tight_20d_signal(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+) -> bool:
+    if not _leadership_breakout_signal(sym_series, idx, bm20, bm60, horizon=20):
+        return False
+    contraction = _contraction_ratio_5d(sym_series, idx)
+    return contraction is not None and contraction <= 0.90
+
+
 def _regime_label_for_date(
     date_idx: int,
     all_dates: Sequence[date],
@@ -329,11 +428,24 @@ def _regime_label_for_date(
 def _resolve_exit(
     bars: Sequence[DailyBar],
     entry_idx: int,
+    entry: float,
     stop: float,
-    target: float,
+    target: float | None,
     max_hold: int,
+    *,
+    risk: float,
+    trail_ema: Sequence[float | None] | None = None,
 ) -> tuple[int, float, str] | None:
+    """Resolve one trade's exit deterministically.
+
+    Stop wins over target on an ambiguous bar. The EMA trail arms only after
+    the bar has traded at the +1R profit level. When armed, a close below the
+    EMA on that same bar is a valid exit at the close: the trail is evaluated
+    after the intrabar high and stop/target checks for the session.
+    """
     end_idx = min(len(bars) - 1, entry_idx + max_hold - 1)
+    trail_armed = False
+    trail_arm_price = entry + risk
     for k in range(entry_idx, end_idx + 1):
         prev_c = bars[k - 1].close
         cur = bars[k]
@@ -343,8 +455,14 @@ def _resolve_exit(
             return k, cur.open, "GAP_STOP"
         if cur.low <= stop:
             return k, stop, "STOP"
-        if cur.high >= target:
+        if target is not None and cur.high >= target:
             return k, target, "TARGET"
+        if trail_ema is not None:
+            if not trail_armed and cur.high >= trail_arm_price:
+                trail_armed = True
+            ema_value = trail_ema[k] if k < len(trail_ema) else None
+            if trail_armed and ema_value is not None and cur.close < ema_value:
+                return k, cur.close, "TRAIL_EMA_STOP"
     return end_idx, bars[end_idx].close, "TIME_STOP"
 
 
@@ -357,6 +475,8 @@ def simulate_trade(
     cost_bps: float,
     target_r: float,
     max_hold: int,
+    trail_ema: int | None = None,
+    rs_score: float = 0.0,
 ) -> SimulatedTrade | None:
     bars = sym_series.bars
     atr = sym_series.atr20[signal_idx]
@@ -373,8 +493,18 @@ def simulate_trade(
     risk = entry_price - stop_price
     if risk <= 0 or (risk / entry_price) > 0.15:
         return None
-    target_price = entry_price + target_r * risk
-    resolved = _resolve_exit(bars, entry_idx, stop_price, target_price, max_hold)
+    target_price = entry_price + target_r * risk if target_r > 0 else None
+    ema_series = sym_series.emas.get(trail_ema) if trail_ema is not None else None
+    resolved = _resolve_exit(
+        bars,
+        entry_idx,
+        entry_price,
+        stop_price,
+        target_price,
+        max_hold,
+        risk=risk,
+        trail_ema=ema_series,
+    )
     if resolved is None:
         return None
     exit_idx, exit_price, exit_reason = resolved
@@ -388,12 +518,13 @@ def simulate_trade(
         exit_session=bars[exit_idx].session,
         entry_price=round(entry_price, 2),
         stop_price=round(stop_price, 2),
-        target_price=round(target_price, 2),
+        target_price=round(target_price, 2) if target_price is not None else 0.0,
         exit_price=round(exit_price, 2),
         exit_reason=exit_reason,
         gross_r=round(gross_r, 4),
         net_r=round(net_r, 4),
         regime_label=regime_label,
+        rs_score=round(rs_score, 6),
     )
 
 
@@ -444,6 +575,205 @@ def summarize_trades(trades: Sequence[SimulatedTrade]) -> dict[str, object]:
     }
 
 
+def _validate_portfolio_inputs(
+    max_slots: int, risk_per_trade_pct: float, ranking_key: str
+) -> None:
+    if max_slots < 1:
+        raise ValueError("max_slots must be positive")
+    if math.isnan(risk_per_trade_pct) or not 0 < risk_per_trade_pct <= 100:
+        raise ValueError("risk_per_trade_pct must be in (0, 100]")
+    if ranking_key not in _RANKING_KEYS:
+        raise ValueError(f"unsupported ranking key: {ranking_key}")
+
+
+def _order_portfolio_trades(
+    trades: Sequence[SimulatedTrade], ranking_key: str
+) -> list[SimulatedTrade]:
+    if ranking_key == "rs_score":
+        return sorted(trades, key=lambda t: (t.entry_session, -t.rs_score, t.symbol))
+    return sorted(trades, key=lambda t: (t.entry_session, t.symbol))
+
+
+def _run_portfolio_days(
+    entries_by_day: dict[date, list[SimulatedTrade]],
+    all_days: Sequence[date],
+    *,
+    max_slots: int,
+    risk_fraction: float,
+) -> tuple[float, float, list[SimulatedTrade], int, int]:
+    equity = 1.0
+    peak = 1.0
+    max_drawdown = 0.0
+    active: list[tuple[SimulatedTrade, float]] = []
+    taken: list[SimulatedTrade] = []
+    max_concurrent = 0
+    skipped = 0
+
+    def release(exited_before: date, *, inclusive: bool) -> None:
+        nonlocal equity, peak, max_drawdown, active
+        still_open: list[tuple[SimulatedTrade, float]] = []
+        for position, entry_equity in active:
+            exited = (
+                position.exit_session <= exited_before
+                if inclusive
+                else position.exit_session < exited_before
+            )
+            if exited:
+                equity += entry_equity * risk_fraction * position.net_r
+                peak = max(peak, equity)
+                max_drawdown = max(max_drawdown, (peak - equity) / peak)
+            else:
+                still_open.append((position, entry_equity))
+        active = still_open
+
+    for day in all_days:
+        # A slot vacated by a trade that exits today was still occupied at
+        # today's open, so it becomes available only on the next session.
+        release(day, inclusive=False)
+        for candidate in entries_by_day.get(day, []):
+            if len(active) >= max_slots:
+                skipped += 1
+                continue
+            active.append((candidate, equity))
+            taken.append(candidate)
+            max_concurrent = max(max_concurrent, len(active))
+        release(day, inclusive=True)
+    return equity, max_drawdown, taken, max_concurrent, skipped
+
+
+def simulate_portfolio(
+    trades: Sequence[SimulatedTrade],
+    *,
+    max_slots: int = 10,
+    risk_per_trade_pct: float = 1.0,
+    ranking_key: str = "rs_score",
+) -> dict[str, object]:
+    """Simulate a slot-capped portfolio with fixed fractional risk.
+
+    Positions are admitted on their signal's next-session entry date. A full
+    book skips the signal (never exceeds ``max_slots``), and exits are released
+    before same-day entries. Equity compounds per closed trade.
+    """
+    _validate_portfolio_inputs(max_slots, risk_per_trade_pct, ranking_key)
+    ordered = _order_portfolio_trades(trades, ranking_key)
+    entries_by_day: dict[date, list[SimulatedTrade]] = {}
+    for trade in ordered:
+        entries_by_day.setdefault(trade.entry_session, []).append(trade)
+    all_days = sorted(
+        {trade.entry_session for trade in trades}
+        | {trade.exit_session for trade in trades}
+    )
+    equity, max_drawdown, taken, max_concurrent, skipped = _run_portfolio_days(
+        entries_by_day,
+        all_days,
+        max_slots=max_slots,
+        risk_fraction=risk_per_trade_pct / 100.0,
+    )
+    net_r = sum(trade.net_r for trade in taken)
+    wins = sum(trade.net_r for trade in taken if trade.net_r > 0)
+    losses = abs(sum(trade.net_r for trade in taken if trade.net_r <= 0))
+    profit_factor = round(wins / losses, 2) if losses > 0 else None
+    return {
+        "max_slots": max_slots,
+        "risk_per_trade_pct": risk_per_trade_pct,
+        "ranking_key": ranking_key,
+        "trades_considered": len(trades),
+        "trades_taken": len(taken),
+        "trades_skipped_slot_cap": skipped,
+        "max_concurrent_observed": max_concurrent,
+        "max_concurrent_positions": max_concurrent,
+        "compounded_return_pct": round((equity - 1.0) * 100.0, 2),
+        "max_drawdown_pct": round(-max_drawdown * 100.0, 2),
+        "total_net_r": round(net_r, 2),
+        "profit_factor": profit_factor,
+    }
+
+
+def _strategy_triggered(
+    strategy_name: str,
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+    healthy_regime: bool,
+) -> bool:
+    if strategy_name == "legacy_21d_bos":
+        return _legacy_21d_bos_signal(sym_series, idx)
+    if strategy_name == "leadership_20d_bo":
+        return _leadership_20d_signal(sym_series, idx, bm20, bm60)
+    if strategy_name == "leadership_20d_bo_filtered":
+        return healthy_regime and _leadership_20d_signal(sym_series, idx, bm20, bm60)
+    if strategy_name == "leadership_20d_ext15":
+        return healthy_regime and _leadership_breakout_signal(
+            sym_series, idx, bm20, bm60, horizon=20
+        )
+    if strategy_name == "vcp_tight_20d":
+        return healthy_regime and _vcp_tight_20d_signal(sym_series, idx, bm20, bm60)
+    if strategy_name == "leadership_60d_ext15":
+        return healthy_regime and _leadership_breakout_signal(
+            sym_series, idx, bm20, bm60, horizon=60
+        )
+    return False
+
+
+def _collect_strategy_trades(
+    strategy_name: str,
+    series_map: dict[str, SymbolSeries],
+    cross_section: tuple[
+        tuple[date, ...],
+        dict[date, float],
+        dict[date, float],
+        dict[date, float],
+        dict[date, float],
+    ],
+    *,
+    cost_bps: float,
+    target_r: float,
+    max_hold: int,
+    trail_ema: int | None = None,
+) -> list[SimulatedTrade]:
+    all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
+    date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
+    trades: list[SimulatedTrade] = []
+
+    for sym, sym_series in series_map.items():
+        cooldown_until = -1
+        for idx, bar in enumerate(sym_series.bars):
+            if idx <= cooldown_until:
+                continue
+            g_idx = date_to_global_idx[bar.session]
+            regime_label, healthy_regime = _regime_label_for_date(
+                g_idx, all_dates, pct20_by_date, pct50_by_date
+            )
+            bm20 = bm20_by_date.get(bar.session)
+            bm60 = bm60_by_date.get(bar.session)
+            if not _strategy_triggered(
+                strategy_name, sym_series, idx, bm20, bm60, healthy_regime
+            ):
+                continue
+            r20 = sym_series.ret20[idx]
+            r60 = sym_series.ret60[idx]
+            if r20 is None or r60 is None or bm20 is None or bm60 is None:
+                rs_score = 0.0
+            else:
+                rs_score = (r20 - bm20) + (r60 - bm60)
+            sim = simulate_trade(
+                sym,
+                sym_series,
+                idx,
+                regime_label=regime_label,
+                cost_bps=cost_bps,
+                target_r=target_r,
+                max_hold=max_hold,
+                trail_ema=trail_ema,
+                rs_score=rs_score,
+            )
+            if sim is not None:
+                trades.append(sim)
+                cooldown_until = sym_series.date_to_idx.get(sim.exit_session, idx)
+    return trades
+
+
 def _evaluate_strategy(
     strategy_name: str,
     series_map: dict[str, SymbolSeries],
@@ -459,51 +789,17 @@ def _evaluate_strategy(
     cost_bps: float,
     target_r: float,
     max_hold: int,
+    trail_ema: int | None = None,
 ) -> dict[str, object]:
-    all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
-    date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
-    trades: list[SimulatedTrade] = []
-
-    for sym, sym_series in series_map.items():
-        cooldown_until = -1
-        for idx, bar in enumerate(sym_series.bars):
-            if idx <= cooldown_until:
-                continue
-            g_idx = date_to_global_idx[bar.session]
-            regime_label, healthy_regime = _regime_label_for_date(
-                g_idx, all_dates, pct20_by_date, pct50_by_date
-            )
-            if strategy_name == "legacy_21d_bos":
-                triggered = _legacy_21d_bos_signal(sym_series, idx)
-            elif strategy_name == "leadership_20d_bo":
-                triggered = _leadership_20d_signal(
-                    sym_series,
-                    idx,
-                    bm20_by_date.get(bar.session),
-                    bm60_by_date.get(bar.session),
-                )
-            else:
-                triggered = healthy_regime and _leadership_20d_signal(
-                    sym_series,
-                    idx,
-                    bm20_by_date.get(bar.session),
-                    bm60_by_date.get(bar.session),
-                )
-            if not triggered:
-                continue
-            sim = simulate_trade(
-                sym,
-                sym_series,
-                idx,
-                regime_label=regime_label,
-                cost_bps=cost_bps,
-                target_r=target_r,
-                max_hold=max_hold,
-            )
-            if sim is not None:
-                trades.append(sim)
-                cooldown_until = sym_series.date_to_idx.get(sim.exit_session, idx)
-
+    trades = _collect_strategy_trades(
+        strategy_name,
+        series_map,
+        cross_section,
+        cost_bps=cost_bps,
+        target_r=target_r,
+        max_hold=max_hold,
+        trail_ema=trail_ema,
+    )
     is_trades = [t for t in trades if t.signal_session < split_date]
     oos_trades = [t for t in trades if t.signal_session >= split_date]
     regime_groups: dict[str, list[SimulatedTrade]] = {}
@@ -534,6 +830,67 @@ def _resolve_eval_symbols(
     return set(universe.nifty200), "NIFTY_200"
 
 
+def _validate_walkforward_options(
+    storage_root: Path,
+    *,
+    cost_bps: float,
+    target_r: float,
+    max_hold: int,
+    trail_ema: int | None,
+    max_slots: int | None,
+    risk_per_trade_pct: float,
+    ranking_key: str,
+    strategies: Sequence[str],
+) -> None:
+    if not storage_root.is_absolute():
+        raise ValueError("storage_root must be absolute")
+    if math.isnan(cost_bps) or cost_bps < 0:
+        raise ValueError("cost_bps must be non-negative")
+    if math.isnan(target_r) or target_r < 0:
+        raise ValueError("target_r must be non-negative")
+    if type(max_hold) is not int or max_hold < 1:
+        raise ValueError("max_hold must be a positive integer")
+    if trail_ema is not None and (type(trail_ema) is not int or trail_ema < 2):
+        raise ValueError("trail_ema must be an integer >= 2")
+    if max_slots is not None:
+        _validate_portfolio_inputs(max_slots, risk_per_trade_pct, ranking_key)
+    elif ranking_key not in _RANKING_KEYS:
+        raise ValueError(f"unsupported ranking key: {ranking_key}")
+    unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
+    if unknown:
+        raise ValueError(f"unsupported strategies: {unknown}")
+
+
+def _execution_assumptions(
+    *,
+    cost_bps: float,
+    target_r: float,
+    max_hold: int,
+    trail_ema: int | None,
+    max_slots: int | None,
+    risk_per_trade_pct: float,
+    ranking_key: str,
+) -> dict[str, object]:
+    assumptions: dict[str, object] = {
+        "entry_fill": "next_session_open",
+        "intrabar_tie_break": "stop_before_target",
+        "stop_cap_atr20": DEFAULT_MAX_STOP_ATR,
+        "target_r": target_r,
+        "max_hold_sessions": max_hold,
+        "round_trip_cost_bps": cost_bps,
+        "splice_guard_max_daily_move": _MAX_SINGLE_DAY_MOVE,
+    }
+    if trail_ema is not None:
+        assumptions["trail_ema_sessions"] = trail_ema
+        assumptions["trail_activation_r"] = 1.0
+        assumptions["trail_same_bar_trigger"] = "CLOSE_BELOW_EMA_SAME_SESSION"
+    if max_slots is not None:
+        assumptions["portfolio_max_slots"] = max_slots
+        assumptions["portfolio_risk_per_trade_pct"] = risk_per_trade_pct
+        assumptions["portfolio_ranking_key"] = ranking_key
+    return assumptions
+
+
 def run_walkforward_evaluation(
     storage_root: Path,
     *,
@@ -542,29 +899,39 @@ def run_walkforward_evaluation(
     cost_bps: float = DEFAULT_COST_BPS,
     target_r: float = DEFAULT_TARGET_R,
     max_hold: int = DEFAULT_MAX_HOLD_SESSIONS,
+    trail_ema: int | None = None,
+    max_slots: int | None = None,
+    risk_per_trade_pct: float = 1.0,
+    ranking_key: str = "rs_score",
     strategies: Sequence[str] = tuple(STRATEGY_DESCRIPTIONS.keys()),
 ) -> dict[str, object]:
     """Run deterministic zero-look-ahead, cost-aware walk-forward evaluation."""
-    if not storage_root.is_absolute():
-        raise ValueError("storage_root must be absolute")
-    if math.isnan(cost_bps) or cost_bps < 0:
-        raise ValueError("cost_bps must be non-negative")
-    unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
-    if unknown:
-        raise ValueError(f"unsupported strategies: {unknown}")
+    _validate_walkforward_options(
+        storage_root,
+        cost_bps=cost_bps,
+        target_r=target_r,
+        max_hold=max_hold,
+        trail_ema=trail_ema,
+        max_slots=max_slots,
+        risk_per_trade_pct=risk_per_trade_pct,
+        ranking_key=ranking_key,
+        strategies=strategies,
+    )
 
     wanted_symbols, universe_scope = _resolve_eval_symbols(storage_root, symbols)
     bars_by_sym = _load_adjusted_daily_bars(storage_root, wanted_symbols)
+    ema_windows = (trail_ema,) if trail_ema is not None else ()
     series_map = {
-        sym: prepare_symbol_series(bars)
+        sym: prepare_symbol_series(bars, ema_windows=ema_windows)
         for sym, bars in bars_by_sym.items()
         if len(bars) >= 65
     }
     cross_section = _compute_daily_cross_section(series_map)
     all_dates = cross_section[0]
 
-    strategy_reports = {
-        name: _evaluate_strategy(
+    strategy_reports: dict[str, object] = {}
+    for name in strategies:
+        report = _evaluate_strategy(
             name,
             series_map,
             cross_section,
@@ -572,9 +939,35 @@ def run_walkforward_evaluation(
             cost_bps=cost_bps,
             target_r=target_r,
             max_hold=max_hold,
+            trail_ema=trail_ema,
         )
-        for name in strategies
-    }
+        if max_slots is not None:
+            trades = _collect_strategy_trades(
+                name,
+                series_map,
+                cross_section,
+                cost_bps=cost_bps,
+                target_r=target_r,
+                max_hold=max_hold,
+                trail_ema=trail_ema,
+            )
+            report["portfolio"] = simulate_portfolio(
+                trades,
+                max_slots=max_slots,
+                risk_per_trade_pct=risk_per_trade_pct,
+                ranking_key=ranking_key,
+            )
+        strategy_reports[name] = report
+
+    assumptions = _execution_assumptions(
+        cost_bps=cost_bps,
+        target_r=target_r,
+        max_hold=max_hold,
+        trail_ema=trail_ema,
+        max_slots=max_slots,
+        risk_per_trade_pct=risk_per_trade_pct,
+        ranking_key=ranking_key,
+    )
 
     return {
         "schema": WALKFORWARD_EVAL_SCHEMA,
@@ -584,15 +977,7 @@ def run_walkforward_evaluation(
         "window_start": all_dates[0].isoformat() if all_dates else None,
         "window_end": all_dates[-1].isoformat() if all_dates else None,
         "split_date": split_date.isoformat(),
-        "execution_assumptions": {
-            "entry_fill": "next_session_open",
-            "intrabar_tie_break": "stop_before_target",
-            "stop_cap_atr20": DEFAULT_MAX_STOP_ATR,
-            "target_r": target_r,
-            "max_hold_sessions": max_hold,
-            "round_trip_cost_bps": cost_bps,
-            "splice_guard_max_daily_move": _MAX_SINGLE_DAY_MOVE,
-        },
+        "execution_assumptions": assumptions,
         "strategies": strategy_reports,
     }
 
@@ -658,6 +1043,30 @@ def format_walkforward_table(report: dict[str, object]) -> str:
                 f"{name:<28} {label:<14} {trades_cnt!s:>5} "
                 f"{wr:>7} {ar:>8} {tr:>8} {pf:>6} {dd:>8}"
             )
+        raw_portfolio = data.get("portfolio")
+        if isinstance(raw_portfolio, dict):
+            portfolio = cast(dict[str, object], raw_portfolio)
+            ret_val = portfolio.get("compounded_return_pct")
+            ret = (
+                f"{float(cast(float, ret_val)):+.1f}%"
+                if isinstance(ret_val, (int, float))
+                else "-"
+            )
+            dd_val = portfolio.get("max_drawdown_pct")
+            dd = (
+                f"{float(cast(float, dd_val)):+.1f}%"
+                if isinstance(dd_val, (int, float))
+                else "-"
+            )
+            lines.append(
+                f"{name:<28} {'PORTFOLIO':<14} "
+                f"{portfolio.get('trades_taken', 0)!s:>5} "
+                f"{ret:>7} {'':>8} {portfolio.get('total_net_r', 0)!s:>8} "
+                f"{portfolio.get('profit_factor') or '-':>6} {dd:>8} "
+                f"(slots {portfolio.get('max_slots')}, skipped "
+                f"{portfolio.get('trades_skipped_slot_cap', 0)}, risk "
+                f"{portfolio.get('risk_per_trade_pct')}%)"
+            )
     return "\n".join(lines)
 
 
@@ -667,12 +1076,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--storage-root", required=True)
     parser.add_argument("--split-date", default=DEFAULT_SPLIT_DATE.isoformat())
     parser.add_argument("--cost-bps", type=float, default=DEFAULT_COST_BPS)
+    parser.add_argument("--target-r", type=float, default=DEFAULT_TARGET_R)
+    parser.add_argument("--max-hold", type=int, default=DEFAULT_MAX_HOLD_SESSIONS)
+    parser.add_argument(
+        "--trail-ema",
+        "--trailing-ema",
+        dest="trail_ema",
+        type=int,
+        default=None,
+    )
+    parser.add_argument("--max-slots", type=int, default=None)
+    parser.add_argument("--risk-per-trade", type=float, default=1.0)
+    parser.add_argument("--ranking", choices=_RANKING_KEYS, default="rs_score")
     parser.add_argument("--output", choices=("table", "json"), default="table")
     args = parser.parse_args(list(argv) if argv is not None else None)
     report = run_walkforward_evaluation(
         Path(args.storage_root).resolve(),
         split_date=date.fromisoformat(args.split_date),
         cost_bps=args.cost_bps,
+        target_r=args.target_r,
+        max_hold=args.max_hold,
+        trail_ema=args.trail_ema,
+        max_slots=args.max_slots,
+        risk_per_trade_pct=args.risk_per_trade,
+        ranking_key=args.ranking,
     )
     if args.output == "json":
         print(json.dumps(report, indent=2))
