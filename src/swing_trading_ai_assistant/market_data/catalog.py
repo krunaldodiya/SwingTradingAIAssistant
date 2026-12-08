@@ -18,6 +18,12 @@ from uuid import uuid4
 import duckdb
 
 from .corporate_actions import CorporateActionSnapshotMetadataV1
+from .daily_candle_store import (
+    DailyIngestionLedgerEntry,
+)
+from .daily_candle_store import (
+    read_daily_ingestion_ledger as _read_daily_ingestion_ledger,
+)
 from .instrument_snapshot import InstrumentSnapshotMetadataV1
 from .manifest_lifecycle import (
     FailureCategory,
@@ -362,6 +368,13 @@ class CatalogConflictError(CatalogError):
 
 class CatalogPersistenceError(CatalogError):
     """A catalog transaction failed and was rolled back."""
+
+
+def read_daily_ingestion_ledger(
+    storage_root: Path,
+) -> tuple[DailyIngestionLedgerEntry, ...]:
+    """Return the read-only daily-provider ingestion ledger for a storage root."""
+    return _read_daily_ingestion_ledger(storage_root)
 
 
 class DuckDBCatalog:
@@ -1204,6 +1217,10 @@ class DuckDBCatalog:
             )
         except (*_OPERATIONAL_DUCKDB_ERRORS, CatalogStorageError):
             raise CatalogPersistenceError("catalog read failed") from None
+
+    def read_daily_ingestion_ledger(self) -> tuple[DailyIngestionLedgerEntry, ...]:
+        """Read retained daily-provider datasets without a schema migration."""
+        return read_daily_ingestion_ledger(cast(Path, self._storage_root))
 
     def save_provisional_partition(
         self, metadata: ProvisionalPartitionMetadataV1
