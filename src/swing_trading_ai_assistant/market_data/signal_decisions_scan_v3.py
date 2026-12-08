@@ -1516,7 +1516,11 @@ def _evaluate_leadership_candidate(
     if quality is None:
         return None
     ex20, ex60, clv, atr20 = quality
-    extension_atr = ((cur_close - prior_20_high) / atr20).quantize(Decimal("0.01"))
+    # A standalone 60D breakout is measured from the 60D high it actually
+    # clears; measuring it against the older 20D high would mislabel a valid
+    # tight 60D base as an extended breakout.
+    extension_baseline = prior_20_high if fresh_20d else prior_60_high
+    extension_atr = ((cur_close - extension_baseline) / atr20).quantize(Decimal("0.01"))
     contraction_ratio = _contraction_ratio_5d(seq, atr20)
     horizons: list[str] = []
     if fresh_20d:

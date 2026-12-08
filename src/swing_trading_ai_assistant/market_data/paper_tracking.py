@@ -372,7 +372,12 @@ def _horizon_return_r(
     bars: dict[date, dict[str, Any]],
     sessions: Sequence[date],
 ) -> Decimal | None:
-    """Return the path-aware R multiple realised within a forward horizon."""
+    """Return the path-aware R multiple realised within a forward horizon.
+
+    Paper records carry a 2R target, so the result caps upside at 2R. It is
+    explicitly 2R/40-session telemetry, not the 3.0R walk-forward variant;
+    compare those runs separately instead of treating this field as 3R.
+    """
     if not sessions or risk <= 0:
         return None
     for session in sessions:

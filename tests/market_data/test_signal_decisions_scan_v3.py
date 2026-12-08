@@ -1954,18 +1954,20 @@ def test_leadership_candidate_accepts_standalone_60d_breakout() -> None:
     start = date(2026, 1, 1)
     seq: list[dict[str, object]] = []
     for i in range(124):
-        close = Decimal("100") if i < 64 else Decimal("108")
-        high = Decimal("105") if i < 60 else Decimal("108")
+        close = Decimal("100") if i < 64 else Decimal("107")
+        high = Decimal("103") if i < 64 else Decimal("108")
+        low = Decimal("99") if i < 64 else Decimal("106")
         if i == 90:
             high = Decimal("110")
         if i >= 104:
-            high = Decimal("107")
             close = Decimal("108")
+            high = Decimal("107.5")
+            low = Decimal("106")
         seq.append(
             {
                 "open": close,
                 "high": high,
-                "low": close - Decimal("1"),
+                "low": low,
                 "close": close,
                 "volume": 5_000_000,
                 "session": start + timedelta(days=i),
@@ -1973,10 +1975,10 @@ def test_leadership_candidate_accepts_standalone_60d_breakout() -> None:
         )
     seq.append(
         {
-            "open": Decimal("111"),
-            "high": Decimal("112.5"),
-            "low": Decimal("110.5"),
-            "close": Decimal("112"),
+            "open": Decimal("110.5"),
+            "high": Decimal("111.5"),
+            "low": Decimal("110"),
+            "close": Decimal("111"),
             "volume": 6_000_000,
             "session": start + timedelta(days=124),
         }
@@ -1996,6 +1998,9 @@ def test_leadership_candidate_accepts_standalone_60d_breakout() -> None:
     assert candidate is not None
     _, entry = candidate
     assert entry["breakout_horizons"] == ["60D"]
+    # Extension must be measured from the 60D high, not the older 20D high.
+    assert Decimal(str(entry["extension_atr"])) <= Decimal("1.50")
+    assert entry["setup_tier"] != "EXTENDED_BREAKOUT"
 
 
 def test_regime_actionability_fails_closed_for_weak_and_unknown() -> None:
