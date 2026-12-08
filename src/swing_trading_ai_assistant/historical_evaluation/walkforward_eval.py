@@ -131,7 +131,9 @@ class SymbolSeries:
 
 def _retrieved_at(pq_file: Path) -> str:
     try:
-        metadata = cast(dict[bytes, bytes], _PARQUET.read_metadata(pq_file).metadata or {})
+        metadata = cast(
+            dict[bytes, bytes], _PARQUET.read_metadata(pq_file).metadata or {}
+        )
     except (OSError, ValueError):
         return ""
     raw = metadata.get(b"retrieved_at")
@@ -1170,9 +1172,7 @@ def run_walkforward_evaluation(
     cross_section = _compute_daily_cross_section(series_map)
     all_dates = cross_section[0]
     isin_by_symbol = (
-        _symbol_isin_map(storage_root, set(series_map))
-        if intraday_tiebreak_1m
-        else {}
+        _symbol_isin_map(storage_root, set(series_map)) if intraday_tiebreak_1m else {}
     )
     intraday_resolver: IntradayResolver | None = None
     if intraday_tiebreak_1m:
