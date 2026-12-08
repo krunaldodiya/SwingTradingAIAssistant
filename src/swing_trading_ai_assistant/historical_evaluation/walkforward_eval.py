@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -54,6 +55,11 @@ STRATEGY_DESCRIPTIONS: Final[dict[str, str]] = {
 }
 
 _RANKING_KEYS: Final = ("rs_score", "fifo")
+_PROVIDER_IDS: Final = ("bharatstock", "upstox")
+_ADJUSTMENT_BASIS: Final = {
+    "bharatstock": "PROVIDER_REPORTED",
+    "upstox": "SPLIT_AND_BONUS_ADJUSTED",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +72,26 @@ class DailyBar:
     low: float
     close: float
     volume: int
+
+
+@dataclass(frozen=True, slots=True)
+class IntradayBar:
+    """One retained 1-minute bar used only to break daily ambiguity."""
+
+    start: datetime
+    open: float
+    high: float
+    low: float
+    close: float
+
+
+@dataclass(slots=True)
+class IntrabarStats:
+    """Audit counters for optional 1-minute tie-breaking."""
+
+    ambiguous: int = 0
+    resolved: int = 0
+    conservative: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +111,8 @@ class SimulatedTrade:
     net_r: float
     regime_label: str
     rs_score: float = 0.0
+    resolution_source: str = "1D_CONSERVATIVE"
+    exit_timestamp_ist: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,15 +129,32 @@ class SymbolSeries:
     emas: dict[int, tuple[float | None, ...]]
 
 
+def _retrieved_at(pq_file: Path) -> str:
+    try:
+        metadata = cast(
+            dict[bytes, bytes], _PARQUET.read_metadata(pq_file).metadata or {}
+        )
+    except (OSError, ValueError):
+        return ""
+    raw = metadata.get(b"retrieved_at")
+    return "" if raw is None else raw.decode("ascii", errors="ignore")
+
+
 def _load_adjusted_daily_bars(
     storage_root: Path,
     symbols: set[str] | None = None,
+    *,
+    provider: str = "bharatstock",
 ) -> dict[str, list[DailyBar]]:
-    adjusted_dir = storage_root / "adjusted_daily" / "provider=bharatstock"
+    adjusted_dir = storage_root / "adjusted_daily" / f"provider={provider}"
     by_symbol: dict[str, dict[date, DailyBar]] = {}
     if not adjusted_dir.exists():
         return {}
-    for pq_file in sorted(adjusted_dir.rglob("*.parquet")):
+    files = sorted(
+        adjusted_dir.rglob("*.parquet"),
+        key=lambda path: (_retrieved_at(path), str(path)),
+    )
+    for pq_file in files:
         try:
             table: Any = _PARQUET.read_table(pq_file)
             syms = table["symbol"].to_pylist()
@@ -128,6 +173,7 @@ def _load_adjusted_daily_bars(
                 continue
             if symbols is not None and sym not in symbols:
                 continue
+            # Newest-retrieved exact provider data wins for duplicate keys.
             by_symbol.setdefault(sym, {})[sess] = DailyBar(
                 session=sess,
                 open=float(op),
@@ -140,6 +186,96 @@ def _load_adjusted_daily_bars(
         sym: [bars_map[d] for d in sorted(bars_map)]
         for sym, bars_map in sorted(by_symbol.items())
     }
+
+
+_IST: Final = timezone(timedelta(hours=5, minutes=30))
+
+
+def _symbol_isin_map(storage_root: Path, symbols: set[str]) -> dict[str, str]:
+    try:
+        universe = read_historic_nifty_universe(storage_root)
+    except Exception:  # noqa: BLE001 - optional 1m coverage may be absent
+        return {}
+    mapping: dict[str, str] = {}
+    for raw_csv in (
+        universe.nifty50_source_csv,
+        universe.nifty100_source_csv,
+        universe.nifty200_source_csv,
+    ):
+        try:
+            rows = csv.DictReader(raw_csv.decode("utf-8").splitlines())
+            for row in rows:
+                symbol = str(row.get("Symbol", "")).strip()
+                isin = str(row.get("ISIN Code", "")).strip()
+                if symbol in symbols and isin:
+                    mapping.setdefault(symbol, isin)
+        except (UnicodeError, csv.Error):
+            continue
+    return mapping
+
+
+def load_retained_one_minute_bars(
+    storage_root: Path,
+    symbol: str,
+    session: date,
+    *,
+    isin_by_symbol: dict[str, str],
+) -> tuple[IntradayBar, ...] | None:
+    """Read retained 1m bars for one symbol/session; None means unavailable."""
+    isin = isin_by_symbol.get(symbol)
+    if isin is None:
+        return None
+    path = (
+        storage_root
+        / "candles"
+        / "provider=upstox"
+        / "exchange=NSE"
+        / "segment=NSE_EQ"
+        / "instrument_type=EQ"
+        / f"security_id={isin}"
+        / "interval=1m"
+        / f"year={session.year:04d}"
+        / f"month={session.month:02d}"
+        / "bars.parquet"
+    )
+    if not path.is_file():
+        return None
+    try:
+        table: Any = _PARQUET.read_table(
+            path, columns=["symbol", "ts", "open", "high", "low", "close"]
+        )
+        syms = table["symbol"].to_pylist()
+        stamps = table["ts"].to_pylist()
+        opens = table["open"].to_pylist()
+        highs = table["high"].to_pylist()
+        lows = table["low"].to_pylist()
+        closes = table["close"].to_pylist()
+    except (OSError, ValueError):
+        return None
+    bars: list[IntradayBar] = []
+    for row_symbol, stamp, open_, high, low, close in zip(
+        syms, stamps, opens, highs, lows, closes, strict=False
+    ):
+        if row_symbol != symbol or not isinstance(stamp, datetime):
+            continue
+        aware = stamp.astimezone(_IST) if stamp.tzinfo is not None else None
+        if aware is None or aware.date() != session:
+            continue
+        bars.append(
+            IntradayBar(
+                start=aware,
+                open=float(open_),
+                high=float(high),
+                low=float(low),
+                close=float(close),
+            )
+        )
+    if not bars:
+        return None
+    return tuple(sorted(bars, key=lambda bar: bar.start))
+
+
+IntradayResolver = Callable[[str, date], Sequence[IntradayBar] | None]
 
 
 def _rolling_sma(values: Sequence[float], window: int) -> tuple[float | None, ...]:
@@ -425,7 +561,19 @@ def _regime_label_for_date(
     return "WEAK_OR_DETERIORATING", False
 
 
-def _resolve_exit(
+def _resolve_intrabar(
+    bars: Sequence[IntradayBar], stop: float, target: float
+) -> tuple[float, str, datetime] | None:
+    for bar in bars:
+        if bar.low <= stop:
+            return stop, "STOP", bar.start
+        if bar.high >= target:
+            return target, "TARGET", bar.start
+    return None
+
+
+def _resolve_exit(  # noqa: C901 - explicit exit precedence
+    symbol: str,
     bars: Sequence[DailyBar],
     entry_idx: int,
     entry: float,
@@ -435,13 +583,14 @@ def _resolve_exit(
     *,
     risk: float,
     trail_ema: Sequence[float | None] | None = None,
-) -> tuple[int, float, str] | None:
+    intraday_resolver: IntradayResolver | None = None,
+    intrabar_stats: IntrabarStats | None = None,
+) -> tuple[int, float, str, str, datetime | None] | None:
     """Resolve one trade's exit deterministically.
 
-    Stop wins over target on an ambiguous bar. The EMA trail arms only after
-    the bar has traded at the +1R profit level. When armed, a close below the
-    EMA on that same bar is a valid exit at the close: the trail is evaluated
-    after the intrabar high and stop/target checks for the session.
+    Gap opens fill at the open on every holding session. Stop wins over target
+    on an ambiguous daily bar unless retained 1m bars resolve the ordering.
+    The EMA trail arms only after the bar has traded at +1R.
     """
     end_idx = min(len(bars) - 1, entry_idx + max_hold - 1)
     trail_armed = False
@@ -451,19 +600,41 @@ def _resolve_exit(
         cur = bars[k]
         if prev_c <= 0 or abs(cur.close - prev_c) / prev_c > _MAX_SINGLE_DAY_MOVE:
             return None
-        if k == entry_idx and cur.open <= stop:
-            return k, cur.open, "GAP_STOP"
+        if cur.open <= stop:
+            return k, cur.open, "GAP_STOP", "1D_CONSERVATIVE", None
+        if target is not None and cur.open >= target:
+            return k, cur.open, "GAP_TARGET", "1D_CONSERVATIVE", None
+        ambiguous = (
+            target is not None
+            and cur.low <= stop
+            and cur.high >= target
+            and cur.open > stop
+            and cur.open < target
+        )
+        if ambiguous and intrabar_stats is not None:
+            intrabar_stats.ambiguous += 1
+        if ambiguous and intraday_resolver is not None and target is not None:
+            minute_bars = intraday_resolver(symbol, cur.session)
+            if minute_bars:
+                resolved = _resolve_intrabar(minute_bars, stop, target)
+                if resolved is not None:
+                    price, reason, stamp = resolved
+                    if intrabar_stats is not None:
+                        intrabar_stats.resolved += 1
+                    return k, price, reason, "1M_INTRADAY", stamp
+            if intrabar_stats is not None:
+                intrabar_stats.conservative += 1
         if cur.low <= stop:
-            return k, stop, "STOP"
+            return k, stop, "STOP", "1D_CONSERVATIVE", None
         if target is not None and cur.high >= target:
-            return k, target, "TARGET"
+            return k, target, "TARGET", "1D_CONSERVATIVE", None
         if trail_ema is not None:
             if not trail_armed and cur.high >= trail_arm_price:
                 trail_armed = True
             ema_value = trail_ema[k] if k < len(trail_ema) else None
             if trail_armed and ema_value is not None and cur.close < ema_value:
-                return k, cur.close, "TRAIL_EMA_STOP"
-    return end_idx, bars[end_idx].close, "TIME_STOP"
+                return k, cur.close, "TRAIL_EMA_STOP", "1D_CONSERVATIVE", None
+    return end_idx, bars[end_idx].close, "TIME_STOP", "1D_CONSERVATIVE", None
 
 
 def simulate_trade(
@@ -477,6 +648,8 @@ def simulate_trade(
     max_hold: int,
     trail_ema: int | None = None,
     rs_score: float = 0.0,
+    intraday_resolver: IntradayResolver | None = None,
+    intrabar_stats: IntrabarStats | None = None,
 ) -> SimulatedTrade | None:
     bars = sym_series.bars
     atr = sym_series.atr20[signal_idx]
@@ -496,6 +669,7 @@ def simulate_trade(
     target_price = entry_price + target_r * risk if target_r > 0 else None
     ema_series = sym_series.emas.get(trail_ema) if trail_ema is not None else None
     resolved = _resolve_exit(
+        symbol,
         bars,
         entry_idx,
         entry_price,
@@ -504,10 +678,12 @@ def simulate_trade(
         max_hold,
         risk=risk,
         trail_ema=ema_series,
+        intraday_resolver=intraday_resolver,
+        intrabar_stats=intrabar_stats,
     )
     if resolved is None:
         return None
-    exit_idx, exit_price, exit_reason = resolved
+    exit_idx, exit_price, exit_reason, resolution_source, exit_timestamp = resolved
     gross_r = (exit_price - entry_price) / risk
     round_trip_cost = (cost_bps / 10_000.0) * ((entry_price + exit_price) / 2.0)
     net_r = gross_r - (round_trip_cost / risk)
@@ -525,6 +701,8 @@ def simulate_trade(
         net_r=round(net_r, 4),
         regime_label=regime_label,
         rs_score=round(rs_score, 6),
+        resolution_source=resolution_source,
+        exit_timestamp_ist=exit_timestamp,
     )
 
 
@@ -647,6 +825,7 @@ def simulate_portfolio(
     max_slots: int = 10,
     risk_per_trade_pct: float = 1.0,
     ranking_key: str = "rs_score",
+    capital_inr: float = 1_000_000.0,
 ) -> dict[str, object]:
     """Simulate a slot-capped portfolio with fixed fractional risk.
 
@@ -655,6 +834,8 @@ def simulate_portfolio(
     before same-day entries. Equity compounds per closed trade.
     """
     _validate_portfolio_inputs(max_slots, risk_per_trade_pct, ranking_key)
+    if math.isnan(capital_inr) or capital_inr <= 0:
+        raise ValueError("capital_inr must be positive")
     ordered = _order_portfolio_trades(trades, ranking_key)
     entries_by_day: dict[date, list[SimulatedTrade]] = {}
     for trade in ordered:
@@ -683,7 +864,11 @@ def simulate_portfolio(
         "max_concurrent_observed": max_concurrent,
         "max_concurrent_positions": max_concurrent,
         "compounded_return_pct": round((equity - 1.0) * 100.0, 2),
+        "capital_inr": round(capital_inr, 2),
+        "final_equity_inr": round(capital_inr * equity, 2),
+        "net_pnl_inr": round(capital_inr * (equity - 1.0), 2),
         "max_drawdown_pct": round(-max_drawdown * 100.0, 2),
+        "max_drawdown_inr": round(-capital_inr * max_drawdown, 2),
         "total_net_r": round(net_r, 2),
         "profit_factor": profit_factor,
     }
@@ -731,6 +916,10 @@ def _collect_strategy_trades(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    intraday_resolver: IntradayResolver | None = None,
+    intrabar_stats: IntrabarStats | None = None,
 ) -> list[SimulatedTrade]:
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
     date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
@@ -740,6 +929,10 @@ def _collect_strategy_trades(
         cooldown_until = -1
         for idx, bar in enumerate(sym_series.bars):
             if idx <= cooldown_until:
+                continue
+            if (start_date is not None and bar.session < start_date) or (
+                end_date is not None and bar.session > end_date
+            ):
                 continue
             g_idx = date_to_global_idx[bar.session]
             regime_label, healthy_regime = _regime_label_for_date(
@@ -767,6 +960,8 @@ def _collect_strategy_trades(
                 max_hold=max_hold,
                 trail_ema=trail_ema,
                 rs_score=rs_score,
+                intraday_resolver=intraday_resolver,
+                intrabar_stats=intrabar_stats,
             )
             if sim is not None:
                 trades.append(sim)
@@ -790,7 +985,11 @@ def _evaluate_strategy(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    intraday_resolver: IntradayResolver | None = None,
 ) -> dict[str, object]:
+    intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
         strategy_name,
         series_map,
@@ -799,6 +998,10 @@ def _evaluate_strategy(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        start_date=start_date,
+        end_date=end_date,
+        intraday_resolver=intraday_resolver,
+        intrabar_stats=intrabar_stats,
     )
     is_trades = [t for t in trades if t.signal_session < split_date]
     oos_trades = [t for t in trades if t.signal_session >= split_date]
@@ -815,6 +1018,9 @@ def _evaluate_strategy(
             label: summarize_trades(group)
             for label, group in sorted(regime_groups.items())
         },
+        "intrabar_ambiguous_bars": intrabar_stats.ambiguous,
+        "intrabar_resolved_by_1m": intrabar_stats.resolved,
+        "intrabar_conservative_fallback": intrabar_stats.conservative,
     }
 
 
@@ -830,9 +1036,10 @@ def _resolve_eval_symbols(
     return set(universe.nifty200), "NIFTY_200"
 
 
-def _validate_walkforward_options(
+def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     storage_root: Path,
     *,
+    provider: str,
     cost_bps: float,
     target_r: float,
     max_hold: int,
@@ -840,10 +1047,19 @@ def _validate_walkforward_options(
     max_slots: int | None,
     risk_per_trade_pct: float,
     ranking_key: str,
+    capital_inr: float,
+    start_date: date | None,
+    end_date: date | None,
     strategies: Sequence[str],
 ) -> None:
     if not storage_root.is_absolute():
         raise ValueError("storage_root must be absolute")
+    if provider not in _PROVIDER_IDS:
+        raise ValueError(f"unsupported provider: {provider}")
+    if start_date is not None and end_date is not None and start_date > end_date:
+        raise ValueError("start_date must be on or before end_date")
+    if math.isnan(capital_inr) or capital_inr <= 0:
+        raise ValueError("capital_inr must be positive")
     if math.isnan(cost_bps) or cost_bps < 0:
         raise ValueError("cost_bps must be non-negative")
     if math.isnan(target_r) or target_r < 0:
@@ -861,6 +1077,20 @@ def _validate_walkforward_options(
         raise ValueError(f"unsupported strategies: {unknown}")
 
 
+def _membership_basis(
+    storage_root: Path, symbols: Sequence[str] | None, start_date: date | None
+) -> str:
+    if symbols is not None:
+        return "EXPLICIT_SELECTION"
+    try:
+        universe = read_historic_nifty_universe(storage_root)
+    except Exception:  # noqa: BLE001 - current-snapshot fallback is explicit
+        return "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED"
+    if start_date is not None and start_date < universe.window_start:
+        return "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED"
+    return "POINT_IN_TIME_SNAPSHOTS"
+
+
 def _execution_assumptions(
     *,
     cost_bps: float,
@@ -870,6 +1100,7 @@ def _execution_assumptions(
     max_slots: int | None,
     risk_per_trade_pct: float,
     ranking_key: str,
+    intraday_tiebreak_1m: bool,
 ) -> dict[str, object]:
     assumptions: dict[str, object] = {
         "entry_fill": "next_session_open",
@@ -879,6 +1110,7 @@ def _execution_assumptions(
         "max_hold_sessions": max_hold,
         "round_trip_cost_bps": cost_bps,
         "splice_guard_max_daily_move": _MAX_SINGLE_DAY_MOVE,
+        "intraday_tiebreak_1m": intraday_tiebreak_1m,
     }
     if trail_ema is not None:
         assumptions["trail_ema_sessions"] = trail_ema
@@ -896,6 +1128,7 @@ def run_walkforward_evaluation(
     *,
     symbols: Sequence[str] | None = None,
     split_date: date = DEFAULT_SPLIT_DATE,
+    provider: str = "bharatstock",
     cost_bps: float = DEFAULT_COST_BPS,
     target_r: float = DEFAULT_TARGET_R,
     max_hold: int = DEFAULT_MAX_HOLD_SESSIONS,
@@ -903,11 +1136,16 @@ def run_walkforward_evaluation(
     max_slots: int | None = None,
     risk_per_trade_pct: float = 1.0,
     ranking_key: str = "rs_score",
+    capital_inr: float = 1_000_000.0,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    intraday_tiebreak_1m: bool = False,
     strategies: Sequence[str] = tuple(STRATEGY_DESCRIPTIONS.keys()),
 ) -> dict[str, object]:
     """Run deterministic zero-look-ahead, cost-aware walk-forward evaluation."""
     _validate_walkforward_options(
         storage_root,
+        provider=provider,
         cost_bps=cost_bps,
         target_r=target_r,
         max_hold=max_hold,
@@ -915,11 +1153,16 @@ def run_walkforward_evaluation(
         max_slots=max_slots,
         risk_per_trade_pct=risk_per_trade_pct,
         ranking_key=ranking_key,
+        capital_inr=capital_inr,
+        start_date=start_date,
+        end_date=end_date,
         strategies=strategies,
     )
 
     wanted_symbols, universe_scope = _resolve_eval_symbols(storage_root, symbols)
-    bars_by_sym = _load_adjusted_daily_bars(storage_root, wanted_symbols)
+    bars_by_sym = _load_adjusted_daily_bars(
+        storage_root, wanted_symbols, provider=provider
+    )
     ema_windows = (trail_ema,) if trail_ema is not None else ()
     series_map = {
         sym: prepare_symbol_series(bars, ema_windows=ema_windows)
@@ -928,6 +1171,23 @@ def run_walkforward_evaluation(
     }
     cross_section = _compute_daily_cross_section(series_map)
     all_dates = cross_section[0]
+    isin_by_symbol = (
+        _symbol_isin_map(storage_root, set(series_map)) if intraday_tiebreak_1m else {}
+    )
+    intraday_resolver: IntradayResolver | None = None
+    if intraday_tiebreak_1m:
+
+        def _resolve_retained_1m(
+            symbol: str, session: date
+        ) -> Sequence[IntradayBar] | None:
+            return load_retained_one_minute_bars(
+                storage_root,
+                symbol,
+                session,
+                isin_by_symbol=isin_by_symbol,
+            )
+
+        intraday_resolver = _resolve_retained_1m
 
     strategy_reports: dict[str, object] = {}
     for name in strategies:
@@ -940,6 +1200,9 @@ def run_walkforward_evaluation(
             target_r=target_r,
             max_hold=max_hold,
             trail_ema=trail_ema,
+            start_date=start_date,
+            end_date=end_date,
+            intraday_resolver=intraday_resolver,
         )
         if max_slots is not None:
             trades = _collect_strategy_trades(
@@ -950,12 +1213,16 @@ def run_walkforward_evaluation(
                 target_r=target_r,
                 max_hold=max_hold,
                 trail_ema=trail_ema,
+                start_date=start_date,
+                end_date=end_date,
+                intraday_resolver=intraday_resolver,
             )
             report["portfolio"] = simulate_portfolio(
                 trades,
                 max_slots=max_slots,
                 risk_per_trade_pct=risk_per_trade_pct,
                 ranking_key=ranking_key,
+                capital_inr=capital_inr,
             )
         strategy_reports[name] = report
 
@@ -967,7 +1234,24 @@ def run_walkforward_evaluation(
         max_slots=max_slots,
         risk_per_trade_pct=risk_per_trade_pct,
         ranking_key=ranking_key,
+        intraday_tiebreak_1m=intraday_tiebreak_1m,
     )
+    membership_basis = _membership_basis(storage_root, symbols, start_date)
+    provenance: dict[str, object] = {
+        "provider": provider,
+        "adjustment_basis": _ADJUSTMENT_BASIS[provider],
+        "raw_bar_range": (
+            f"{all_dates[0].isoformat()}..{all_dates[-1].isoformat()}"
+            if all_dates
+            else None
+        ),
+        "evaluation_window": (
+            f"{start_date.isoformat() if start_date else (all_dates[0].isoformat() if all_dates else '-')}"
+            f"..{end_date.isoformat() if end_date else (all_dates[-1].isoformat() if all_dates else '-')}"
+        ),
+        "symbol_count": len(series_map),
+        "membership_basis": membership_basis,
+    }
 
     return {
         "schema": WALKFORWARD_EVAL_SCHEMA,
@@ -977,6 +1261,7 @@ def run_walkforward_evaluation(
         "window_start": all_dates[0].isoformat() if all_dates else None,
         "window_end": all_dates[-1].isoformat() if all_dates else None,
         "split_date": split_date.isoformat(),
+        "data_provenance": provenance,
         "execution_assumptions": assumptions,
         "strategies": strategy_reports,
     }
@@ -984,13 +1269,24 @@ def run_walkforward_evaluation(
 
 def format_walkforward_table(report: dict[str, object]) -> str:
     """Render compact ASCII comparison table of walk-forward evaluation results."""
+    provenance = cast(dict[str, object], report.get("data_provenance") or {})
     lines = [
         f"WALK-FORWARD EVALUATION ({report['schema']}) — {report['universe_scope']} | "
         f"{report['window_start']}..{report['window_end']} (split {report['split_date']})",
-        "-" * 96,
-        f"{'STRATEGY':<28} {'SPLIT':<14} {'N':>5} {'WIN%':>7} {'AVG_R':>8} {'TOT_R':>8} {'PF':>6} {'MAX_DD':>8}",
-        "-" * 96,
     ]
+    if provenance.get("membership_basis") == "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED":
+        lines.append(
+            "WARNING: CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED — this window predates "
+            "the retained universe snapshot and is not point-in-time membership."
+        )
+    lines.extend(
+        [
+            "-" * 96,
+            f"{'STRATEGY':<28} {'SPLIT':<14} {'N':>5} {'WIN%':>7} "
+            f"{'AVG_R':>8} {'TOT_R':>8} {'PF':>6} {'MAX_DD':>8}",
+            "-" * 96,
+        ]
+    )
     raw_strategies = report.get("strategies")
     if not isinstance(raw_strategies, dict):
         return "\n".join(lines)
@@ -1058,12 +1354,18 @@ def format_walkforward_table(report: dict[str, object]) -> str:
                 if isinstance(dd_val, (int, float))
                 else "-"
             )
+            pnl_val = portfolio.get("net_pnl_inr")
+            pnl = (
+                f"₹{float(cast(float, pnl_val)):+,.0f}"
+                if isinstance(pnl_val, (int, float))
+                else "-"
+            )
             lines.append(
                 f"{name:<28} {'PORTFOLIO':<14} "
                 f"{portfolio.get('trades_taken', 0)!s:>5} "
                 f"{ret:>7} {'':>8} {portfolio.get('total_net_r', 0)!s:>8} "
                 f"{portfolio.get('profit_factor') or '-':>6} {dd:>8} "
-                f"(slots {portfolio.get('max_slots')}, skipped "
+                f"{pnl:>14} (slots {portfolio.get('max_slots')}, skipped "
                 f"{portfolio.get('trades_skipped_slot_cap', 0)}, risk "
                 f"{portfolio.get('risk_per_trade_pct')}%)"
             )
@@ -1074,6 +1376,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint for zero-look-ahead walk-forward evaluation."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--storage-root", required=True)
+    parser.add_argument("--provider", choices=_PROVIDER_IDS, default="bharatstock")
+    parser.add_argument("--start-date")
+    parser.add_argument("--end-date")
+    parser.add_argument("--capital-inr", type=float, default=1_000_000.0)
+    parser.add_argument("--intraday-tiebreak-1m", action="store_true")
     parser.add_argument("--split-date", default=DEFAULT_SPLIT_DATE.isoformat())
     parser.add_argument("--cost-bps", type=float, default=DEFAULT_COST_BPS)
     parser.add_argument("--target-r", type=float, default=DEFAULT_TARGET_R)
@@ -1092,6 +1399,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
     report = run_walkforward_evaluation(
         Path(args.storage_root).resolve(),
+        provider=args.provider,
         split_date=date.fromisoformat(args.split_date),
         cost_bps=args.cost_bps,
         target_r=args.target_r,
@@ -1100,6 +1408,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         max_slots=args.max_slots,
         risk_per_trade_pct=args.risk_per_trade,
         ranking_key=args.ranking,
+        capital_inr=args.capital_inr,
+        start_date=(
+            None if args.start_date is None else date.fromisoformat(args.start_date)
+        ),
+        end_date=None if args.end_date is None else date.fromisoformat(args.end_date),
+        intraday_tiebreak_1m=args.intraday_tiebreak_1m,
     )
     if args.output == "json":
         print(json.dumps(report, indent=2))

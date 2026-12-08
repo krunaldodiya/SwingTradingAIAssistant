@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from contextlib import redirect_stdout
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from typing import Any, cast
@@ -15,8 +15,13 @@ import pytest
 
 from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     DailyBar,
+    IntrabarStats,
+    IntradayBar,
     SimulatedTrade,
+    _load_adjusted_daily_bars,
+    _membership_basis,
     format_walkforward_table,
+    load_retained_one_minute_bars,
     main,
     prepare_symbol_series,
     run_walkforward_evaluation,
@@ -342,6 +347,312 @@ def test_trailing_ema_exit_arms_only_after_one_r() -> None:
     assert trade is not None
     assert trade.exit_reason == "TRAIL_EMA_STOP"
     assert trade.exit_session == start + timedelta(days=26)
+
+
+def _holding_bars() -> list[DailyBar]:
+    start = date(2026, 1, 1)
+    bars = [
+        DailyBar(
+            session=start + timedelta(days=i),
+            open=100.0,
+            high=102.0,
+            low=98.0,
+            close=100.0,
+            volume=3_000_000,
+        )
+        for i in range(25)
+    ]
+    # Signal at idx=24, entry at idx=25: entry 100, stop 98, risk 2, 2R target 104.
+    bars.append(
+        DailyBar(
+            session=start + timedelta(days=25),
+            open=100.0,
+            high=103.0,
+            low=99.0,
+            close=102.0,
+            volume=4_000_000,
+        )
+    )
+    return bars
+
+
+def test_overnight_gap_stop_and_target_fill_at_the_open() -> None:
+    bars = _holding_bars()
+    start = date(2026, 1, 1)
+    bars.append(
+        DailyBar(
+            session=start + timedelta(days=26),
+            open=90.0,
+            high=95.0,
+            low=89.0,
+            close=94.0,
+            volume=4_000_000,
+        )
+    )
+    series = prepare_symbol_series(bars)
+    gap_stop = simulate_trade(
+        "GAP",
+        series,
+        24,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        cost_bps=0.0,
+        target_r=2.0,
+        max_hold=10,
+    )
+    assert gap_stop is not None
+    assert gap_stop.exit_reason == "GAP_STOP"
+    assert gap_stop.exit_price == 90.0
+    assert gap_stop.entry_session + timedelta(days=1) == gap_stop.exit_session
+
+    bars[-1] = DailyBar(
+        session=start + timedelta(days=26),
+        open=110.0,
+        high=112.0,
+        low=109.0,
+        close=111.0,
+        volume=4_000_000,
+    )
+    gap_target = simulate_trade(
+        "GAP",
+        prepare_symbol_series(bars),
+        24,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        cost_bps=0.0,
+        target_r=2.0,
+        max_hold=10,
+    )
+    assert gap_target is not None
+    assert gap_target.exit_reason == "GAP_TARGET"
+    assert gap_target.exit_price == 110.0
+
+
+def test_intraday_tiebreak_and_missing_1m_fallback() -> None:
+    bars = _holding_bars()
+    start = date(2026, 1, 1)
+    bars.append(
+        DailyBar(
+            session=start + timedelta(days=26),
+            open=101.0,
+            high=106.0,
+            low=97.0,
+            close=103.0,
+            volume=4_000_000,
+        )
+    )
+    series = prepare_symbol_series(bars)
+    stop_first = (
+        IntradayBar(
+            start=datetime(2026, 1, 27, 10, 5, tzinfo=UTC),
+            open=100.0,
+            high=102.0,
+            low=97.0,
+            close=98.0,
+        ),
+        IntradayBar(
+            start=datetime(2026, 1, 27, 10, 15, tzinfo=UTC),
+            open=103.0,
+            high=106.0,
+            low=102.0,
+            close=105.0,
+        ),
+    )
+    stats = IntrabarStats()
+    trade = simulate_trade(
+        "TIE",
+        series,
+        24,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        cost_bps=0.0,
+        target_r=2.0,
+        max_hold=10,
+        intraday_resolver=lambda symbol, session: stop_first,
+        intrabar_stats=stats,
+    )
+    assert trade is not None
+    assert trade.exit_reason == "STOP"
+    assert trade.resolution_source == "1M_INTRADAY"
+    assert trade.exit_timestamp_ist is not None
+    assert stats.ambiguous == 1
+    assert stats.resolved == 1
+
+    fallback = IntrabarStats()
+    conservative = simulate_trade(
+        "TIE",
+        series,
+        24,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        cost_bps=0.0,
+        target_r=2.0,
+        max_hold=10,
+        intraday_resolver=lambda symbol, session: None,
+        intrabar_stats=fallback,
+    )
+    assert conservative is not None
+    assert conservative.exit_reason == "STOP"
+    assert conservative.resolution_source == "1D_CONSERVATIVE"
+    assert fallback.conservative == 1
+
+
+def test_one_minute_retained_reader_and_daily_dedup(tmp_path: Path) -> None:
+    session = date(2026, 1, 27)
+    path = (
+        tmp_path
+        / "candles"
+        / "provider=upstox"
+        / "exchange=NSE"
+        / "segment=NSE_EQ"
+        / "instrument_type=EQ"
+        / "security_id=INE002A01018"
+        / "interval=1m"
+        / "year=2026"
+        / "month=01"
+        / "bars.parquet"
+    )
+    path.parent.mkdir(parents=True)
+    _PQ.write_table(
+        _PA.table(
+            {
+                "symbol": ["RELIANCE", "OTHER"],
+                "ts": [
+                    datetime(2026, 1, 27, 4, 0, tzinfo=UTC),
+                    datetime(2026, 1, 27, 4, 1, tzinfo=UTC),
+                ],
+                "open": [100.0, 1.0],
+                "high": [101.0, 1.0],
+                "low": [99.0, 1.0],
+                "close": [100.5, 1.0],
+            }
+        ),
+        path,
+    )
+    loaded = load_retained_one_minute_bars(
+        tmp_path,
+        "RELIANCE",
+        session,
+        isin_by_symbol={"RELIANCE": "INE002A01018"},
+    )
+    assert loaded is not None
+    assert len(loaded) == 1
+    assert loaded[0].start.date() == session
+    assert (
+        load_retained_one_minute_bars(tmp_path, "MISSING", session, isin_by_symbol={})
+        is None
+    )
+
+    daily_dir = tmp_path / "adjusted_daily" / "provider=upstox"
+    for name, close, retrieved in (
+        ("old.parquet", 100.0, "2026-01-01T00:00:00+00:00"),
+        ("new.parquet", 200.0, "2026-01-02T00:00:00+00:00"),
+    ):
+        directory = daily_dir / name
+        directory.mkdir(parents=True, exist_ok=True)
+        table = _PA.table(
+            {
+                "symbol": ["RELIANCE"],
+                "session": [session],
+                "open": [close],
+                "high": [close + 1],
+                "low": [close - 1],
+                "close": [close],
+                "volume": [1_000],
+            }
+        ).replace_schema_metadata({b"retrieved_at": retrieved.encode()})
+        _PQ.write_table(table, directory / "data.parquet")
+    loaded_daily = _load_adjusted_daily_bars(tmp_path, {"RELIANCE"}, provider="upstox")
+    assert loaded_daily["RELIANCE"][0].close == 200.0
+
+
+def test_window_filter_provenance_and_capital_output(tmp_path: Path) -> None:
+    start = date(2026, 1, 1)
+    rows: list[dict[str, object]] = []
+    for i in range(165):
+        d = start + timedelta(days=i)
+        close = 120.0 + i * 0.4
+        if i == 130:
+            close = 185.0
+        elif 131 <= i <= 145:
+            close = 190.0 + (i - 130) * 1.5
+        rows.append(
+            {
+                "symbol": "LEAD",
+                "session": d,
+                "open": close - 1.5,
+                "high": close + 0.5,
+                "low": close - 4.5,
+                "close": close,
+                "volume": 8_000_000 if i == 130 else 4_000_000,
+            }
+        )
+        rows.append(
+            {
+                "symbol": "FLAT",
+                "session": d,
+                "open": 200.0,
+                "high": 202.0,
+                "low": 198.0,
+                "close": 200.0,
+                "volume": 3_000_000,
+            }
+        )
+        mid = 100.0 + i * 0.1
+        rows.append(
+            {
+                "symbol": "MID",
+                "session": d,
+                "open": mid - 0.5,
+                "high": mid + 1.0,
+                "low": mid - 1.0,
+                "close": mid,
+                "volume": 3_000_000,
+            }
+        )
+    _write_parquet_bars(tmp_path, rows)
+
+    report = run_walkforward_evaluation(
+        tmp_path,
+        symbols=("LEAD", "FLAT", "MID"),
+        split_date=start + timedelta(days=125),
+        start_date=start,
+        end_date=start + timedelta(days=164),
+        max_slots=10,
+        capital_inr=500_000.0,
+        strategies=("leadership_20d_bo",),
+    )
+    provenance = cast(dict[str, object], report["data_provenance"])
+    assert provenance["membership_basis"] == "EXPLICIT_SELECTION"
+    assert provenance["provider"] == "bharatstock"
+    strategies = cast(dict[str, dict[str, object]], report["strategies"])
+    portfolio = cast(dict[str, object], strategies["leadership_20d_bo"]["portfolio"])
+    assert portfolio["capital_inr"] == 500_000.0
+    assert isinstance(portfolio["net_pnl_inr"], float)
+    assert isinstance(portfolio["final_equity_inr"], float)
+    assert "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED" in format_walkforward_table(
+        {
+            **report,
+            "data_provenance": {
+                **provenance,
+                "membership_basis": "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED",
+            },
+        }
+    )
+    assert _membership_basis(tmp_path, None, date(2020, 1, 1)) == (
+        "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED"
+    )
+
+    outside = run_walkforward_evaluation(
+        tmp_path,
+        symbols=("LEAD", "FLAT", "MID"),
+        start_date=date(2026, 7, 1),
+        end_date=date(2026, 7, 2),
+        strategies=("leadership_20d_bo",),
+    )
+    outside_strategies = cast(dict[str, dict[str, object]], outside["strategies"])
+    assert (
+        cast(dict[str, object], outside_strategies["leadership_20d_bo"]["overall"])[
+            "trades"
+        ]
+        == 0
+    )
 
 
 def test_run_walkforward_evaluation_portfolio_and_exit_options(
