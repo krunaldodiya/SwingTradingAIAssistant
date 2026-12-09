@@ -22,6 +22,7 @@ from typing import Final
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 from . import walkforward_eval as wf
+from .membership import load_membership_evidence
 from .portfolio_risk import (
     EventBlackoutEvidence,
     RiskPolicy,
@@ -583,6 +584,11 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         else None
     )
     identity = _universe_identity(storage_root)
+    membership = load_membership_evidence(
+        storage_root,
+        start=date(start_year, 1, 1),
+        end=end_date or date(end_year, 12, 31),
+    )
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     for child in output_dir.iterdir():
         if child.is_dir():
@@ -596,6 +602,10 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         "# Swing Walk-Forward Report Library — Month Folders",
         "",
         "Every folder uses actual 10-slot portfolio equity (marked to market at month end).",
+        "",
+        f"- Membership basis: `{membership.basis}`",
+        f"- Membership quality: `{membership.quality or 'UNSPECIFIED'}`",
+        f"- Membership snapshots: {len(membership.snapshots)}",
         "",
     ]
     for year in range(start_year, end_year + 1):
@@ -615,6 +625,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 max_hold=max_hold,
                 start_date=year_start,
                 end_date=year_end,
+                membership=membership,
             )
             strategy_trades[name] = trades
             selected[name] = taken_trades(trades)
