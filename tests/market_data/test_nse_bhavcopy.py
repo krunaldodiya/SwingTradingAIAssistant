@@ -319,3 +319,29 @@ def test_raw_cache_is_reused(tmp_path: Path) -> None:
     bars = second.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
     assert len(bars) == 1
     assert bars[0].source_isin == _OLD_KOTAK_ISIN
+
+
+def test_request_gate_runs_before_every_request() -> None:
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "EQ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            )
+        ]
+    )
+    calls: list[int] = []
+    provider = NseBhavcopyProvider(
+        transport=_Transport(_responses_for_legacy_session(body)),
+        sessions=(date(2023, 1, 2),),
+        as_of=_AS_OF,
+        request_gate=lambda: calls.append(1),
+    )
+    provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert len(calls) == provider.requests_used

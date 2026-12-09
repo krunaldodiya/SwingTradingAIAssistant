@@ -59,6 +59,7 @@ from swing_trading_ai_assistant.market_data.upstox_daily import (
 
 CHECKPOINT_SCHEMA: Final = "daily-ohlcv-backfill-checkpoint@v1"
 DEFAULT_CHUNK_DAYS: Final = 366
+_NSE_REQUEST_DELAY_SECONDS: Final = 0.1
 _PROVIDER_BASES: Final = {
     "bharatstock": "PROVIDER_REPORTED",
     "nse-bhavcopy": NSE_ADJUSTMENT_BASIS,
@@ -269,7 +270,12 @@ def _pending_items(
 def _retained_sessions(  # noqa: C901 - explicit retained-calendar boundary
     storage_root: Path, start: date, end: date
 ) -> tuple[date, ...] | None:
-    """Read retained NSE session dates when the calendar covers the range."""
+    """Read retained NSE session dates only when one calendar covers the range.
+
+    A partial calendar must not hide the uncovered dates. When no single record
+    spans the full request, return ``None`` so the provider uses the weekday
+    fallback and treats a 404 as a non-trading session.
+    """
     base = storage_root / "calendar-schedules" / "sha256"
     if not base.is_dir():
         return None
@@ -288,8 +294,8 @@ def _retained_sessions(  # noqa: C901 - explicit retained-calendar boundary
             continue
         try:
             if (
-                date.fromisoformat(covered_to) < start
-                or date.fromisoformat(covered_from) > end
+                date.fromisoformat(covered_from) > start
+                or date.fromisoformat(covered_to) < end
             ):
                 continue
         except ValueError:
@@ -327,6 +333,7 @@ def _build_provider(
             "nse-bhavcopy",
             storage_root=storage_root,
             sessions=_retained_sessions(storage_root, start, end),
+            request_gate=lambda: time.sleep(_NSE_REQUEST_DELAY_SECONDS),
         )
     if provider_id != "upstox":
         raise ValueError("unsupported provider")

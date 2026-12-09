@@ -382,3 +382,18 @@ def test_retained_sessions_reads_retained_calendar(tmp_path: Path) -> None:
         date(2023, 1, 2),
         date(2023, 1, 3),
     )
+
+
+def test_retained_sessions_ignores_a_partial_calendar(tmp_path: Path) -> None:
+    path = tmp_path / "calendar-schedules" / "sha256" / "partial.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        json.dumps(
+            {
+                "covered_from": "2023-01-01",
+                "covered_to": "2023-12-31",
+                "sessions": [{"trade_date": "2023-01-02"}],
+            }
+        )
+    )
+    assert _module()._retained_sessions(tmp_path, date(2023, 1, 1), _END) is None

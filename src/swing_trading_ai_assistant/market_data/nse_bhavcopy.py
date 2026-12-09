@@ -280,6 +280,7 @@ class NseBhavcopyProvider:
         cache_raw: bool = True,
         max_requests: int = _MAX_REQUESTS,
         max_body_bytes: int = _MAX_BODY_BYTES,
+        request_gate: Callable[[], None] | None = None,
     ) -> None:
         if storage_root is not None and (
             not storage_root.is_absolute() or not storage_root.is_dir()
@@ -311,6 +312,7 @@ class NseBhavcopyProvider:
         self._as_of = effective_as_of
         self._cache_raw = cache_raw and storage_root is not None
         self._max_requests = max_requests
+        self._request_gate = request_gate
         self._requests_used = 0
         self._sessions_cache: dict[date, _SourceSession | None] = {}
         self._events_cache: dict[int, tuple[_CorporateAction, ...]] = {}
@@ -408,6 +410,8 @@ class NseBhavcopyProvider:
     def _get(self, url: str, accept: str) -> HttpResponse:
         if self._requests_used >= self._max_requests:
             raise DailyProviderError("REQUEST_BUDGET_EXHAUSTED")
+        if self._request_gate is not None:
+            self._request_gate()
         self._requests_used += 1
         headers = {"User-Agent": DEFAULT_USER_AGENT, "Accept": accept}
         try:
