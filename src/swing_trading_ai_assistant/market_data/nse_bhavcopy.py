@@ -345,6 +345,12 @@ class NseBhavcopyProvider:
         self._ensure_identity()
         roots = self._canonical_roots(instrument)
         events, events_sha = self._events(start, self._as_of)
+        instrument_events = tuple(
+            event
+            for event in events
+            if event.symbol == instrument.symbol
+            or (event.isin is not None and event.isin == instrument.isin)
+        )
         bars: list[DailyProviderBar] = []
         for session in sessions:
             source = self._sessions_cache.get(session)
@@ -362,7 +368,7 @@ class NseBhavcopyProvider:
             row = next(iter(unique.values()))
             if row.isin in source.invalid_keys or row.symbol in source.invalid_keys:
                 raise DailyProviderError("ROW_INVALID")
-            factor = self._factor_for(row, events)
+            factor = self._factor_for(row, instrument_events)
             bars.append(self._bar(instrument, row, factor, events_sha))
         if not bars:
             raise DailyProviderError("PROVIDER_EMPTY_HISTORY")
