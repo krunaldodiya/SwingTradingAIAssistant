@@ -603,6 +603,10 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         "",
         "Every folder uses actual 10-slot portfolio equity (marked to market at month end).",
         "",
+        f"- Membership basis: `{membership.basis}`",
+        f"- Membership quality: `{membership.quality or 'UNSPECIFIED'}`",
+        f"- Membership snapshots: {len(membership.snapshots)}",
+        "",
     ]
     for year in range(start_year, end_year + 1):
         year_start = date(year, 1, 1)

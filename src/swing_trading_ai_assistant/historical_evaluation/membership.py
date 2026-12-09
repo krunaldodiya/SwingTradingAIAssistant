@@ -12,6 +12,7 @@ from typing import Final, cast
 SCHEMA: Final = "nifty-point-in-time-universe@v1"
 SNAPSHOT_DIRECTORY: Final = Path("universe_snapshots") / "point-in-time"
 POINT_IN_TIME: Final = "POINT_IN_TIME_SNAPSHOTS"
+POINT_IN_TIME_THIRD_PARTY: Final = "POINT_IN_TIME_THIRD_PARTY_DERIVED"
 CURRENT_BIASED: Final = "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED"
 
 
@@ -23,6 +24,7 @@ class MembershipSnapshot:
     source: str
     retrieved_at: datetime
     identity_sha256: str
+    evidence_quality: str
 
     def covers(self, session: date) -> bool:
         return self.effective_from <= session <= self.effective_to
@@ -34,6 +36,7 @@ class MembershipEvidence:
     snapshots: tuple[MembershipSnapshot, ...]
     reason: str | None = None
     identity_sha256: str | None = None
+    quality: str | None = None
 
     def snapshot_for(self, session: date) -> MembershipSnapshot | None:
         for snapshot in self.snapshots:
@@ -77,6 +80,7 @@ def _parse_snapshot(path: Path) -> MembershipSnapshot:
         source=source,
         retrieved_at=retrieved_at,
         identity_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        evidence_quality=str(value.get("evidence_quality") or "UNSPECIFIED"),
     )
 
 
@@ -135,8 +139,16 @@ def load_membership_evidence(  # noqa: C901 - explicit coverage validation
     identity = hashlib.sha256(
         "\n".join(snapshot.identity_sha256 for snapshot in ordered).encode("ascii")
     ).hexdigest()
+    quality = (
+        "THIRD_PARTY_DERIVED"
+        if any(
+            snapshot.evidence_quality == "THIRD_PARTY_DERIVED" for snapshot in ordered
+        )
+        else None
+    )
     return MembershipEvidence(
-        basis=POINT_IN_TIME,
+        basis=POINT_IN_TIME_THIRD_PARTY if quality else POINT_IN_TIME,
         snapshots=tuple(ordered),
         identity_sha256=identity,
+        quality=quality,
     )
