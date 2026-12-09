@@ -304,13 +304,13 @@ The adapter must treat URLs, formats, and availability as versioned source profi
 
 Legacy format:
 
-- require `SERIES == "EQ"`;
+- require `SERIES` in `{"EQ", "BE"}`;
 - require non-empty `ISIN`, `SYMBOL`, `OPEN`, `HIGH`, `LOW`, `CLOSE`, `TOTTRDQTY`;
 - `TIMESTAMP` must match the requested session.
 
 UDiFF format:
 
-- require `SctySrs == "EQ"` and `FinInstrmTp == "STK"`;
+- require `SctySrs` in `{"EQ", "BE"}` and `FinInstrmTp == "STK"`;
 - require non-empty `ISIN`, `TckrSymb`, `OpnPric`, `HghPric`, `LwPric`, `ClsPric`, `TtlTradgVol`;
 - `TradDt` must match the requested session.
 
@@ -334,6 +334,10 @@ NSE publishes bhavcopy after the market close. The adapter must:
 
 The 16:45 IST capture preflight and the 17:30 IST research runner must treat a
 missing file as a readiness failure, not as a reason to use stale data.
+
+The session fallback iterates every calendar date, not only weekdays, because
+NSE occasionally holds special weekend sessions. A 404 identifies a non-trading
+day; it is not a reason to skip an entire weekday range.
 
 ### 4.4 Access discipline
 
@@ -412,10 +416,12 @@ No fuzzy matching. No guessing. No silent omission.
 
 ### 5.3 Series handling
 
-A security may temporarily trade in a non-`EQ` series. The adapter must:
+An NSE equity security may temporarily trade in the `BE` trade-to-trade
+series. `BE` is valid equity price evidence and is admitted, with the source
+series recorded separately. The adapter must:
 
-- not treat `BE`, `BZ`, or other series as `EQ`;
-- record `SERIES_UNAVAILABLE` for that session;
+- admit `EQ` and `BE`;
+- reject `BZ` and other series with `SERIES_UNAVAILABLE`;
 - fail only the dependent member/session, not the whole cohort;
 - never substitute another series silently.
 

@@ -219,7 +219,28 @@ def test_udiff_parse() -> None:
     assert bars[0].volume == 100000
 
 
-def test_non_eq_rows_are_not_substituted() -> None:
+def test_non_equity_series_rows_are_not_substituted() -> None:
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "BZ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            )
+        ]
+    )
+    provider = _provider(_Transport(_responses_for_legacy_session(body)))
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert error.value.code == "PROVIDER_EMPTY_HISTORY"
+
+
+def test_be_series_is_admitted() -> None:
     body = _legacy_csv(
         [
             (
@@ -235,9 +256,9 @@ def test_non_eq_rows_are_not_substituted() -> None:
         ]
     )
     provider = _provider(_Transport(_responses_for_legacy_session(body)))
-    with pytest.raises(DailyProviderError) as error:
-        provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
-    assert error.value.code == "PROVIDER_EMPTY_HISTORY"
+    bars = provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert len(bars) == 1
+    assert bars[0].source_series == "BE"
 
 
 def test_unpublished_expected_session_fails_closed() -> None:

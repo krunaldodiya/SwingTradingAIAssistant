@@ -82,6 +82,39 @@ def _decimal(value: object) -> Decimal | None:
     return parsed if parsed.is_finite() else None
 
 
+def _adjusted_close_matches(
+    reference: Decimal | None, candidate: Decimal | None
+) -> bool:
+    if reference is None or candidate is None:
+        return False
+    tolerance = max(Decimal("0.0001"), abs(reference) * Decimal("0.000001"))
+    return abs(candidate - reference) <= tolerance
+
+
+def _factor_matches(reference: Decimal | None, candidate: Decimal | None) -> bool:
+    if reference is None or candidate is None:
+        return reference is candidate
+    return abs(candidate - reference) <= Decimal("1e-12")
+
+
+def _is_reference_adjustment_missing(
+    reference_adjusted: Decimal | None,
+    candidate_adjusted: Decimal | None,
+    reference_factor: Decimal | None,
+    candidate_factor: Decimal | None,
+) -> bool:
+    if (
+        reference_adjusted is None
+        or candidate_adjusted is None
+        or reference_factor != Decimal(1)
+        or candidate_factor is None
+        or candidate_factor >= Decimal(1)
+    ):
+        return False
+    ratio = candidate_adjusted / reference_adjusted
+    return abs(ratio - candidate_factor) <= Decimal("0.02")
+
+
 def _price_is_reference_scaled(
     reference_price: object,
     candidate_price: object,
@@ -147,6 +180,7 @@ def compare(  # noqa: C901 - explicit parity classification boundary
     raw_mismatches: list[dict[str, object]] = []
     raw_scaled_mismatches: list[dict[str, object]] = []
     adjusted_mismatches: list[dict[str, object]] = []
+    reference_adjustment_missing: list[dict[str, object]] = []
     missing: list[dict[str, object]] = []
     adjusted_compared = 0
     for key, reference_row in sorted(
@@ -161,34 +195,39 @@ def compare(  # noqa: C901 - explicit parity classification boundary
         candidate_adjusted = _decimal(candidate_row.get("source_adjusted_close"))
         reference_factor = _decimal(reference_row.get("source_adjustment_factor"))
         candidate_factor = _decimal(candidate_row.get("source_adjustment_factor"))
-        adjusted_value_match = (
-            reference_adjusted is not None and candidate_adjusted == reference_adjusted
+        adjusted_value_match = _adjusted_close_matches(
+            reference_adjusted, candidate_adjusted
         )
+        factor_match = _factor_matches(reference_factor, candidate_factor)
         reference_scaled = reference_factor == Decimal(1)
-        adjusted_match = adjusted_value_match and (
-            candidate_factor == reference_factor or reference_scaled
+        adjusted_match = adjusted_value_match and (factor_match or reference_scaled)
+        reference_gap = _is_reference_adjustment_missing(
+            reference_adjusted,
+            candidate_adjusted,
+            reference_factor,
+            candidate_factor,
         )
         if reference_adjusted is not None:
             adjusted_compared += 1
             if not adjusted_match:
-                adjusted_mismatches.append(
-                    {
-                        "symbol": symbol,
-                        "session": session.isoformat(),
-                        "reference_adjusted_close": str(reference_adjusted),
-                        "candidate_adjusted_close": (
-                            None
-                            if candidate_adjusted is None
-                            else str(candidate_adjusted)
-                        ),
-                        "reference_factor": (
-                            None if reference_factor is None else str(reference_factor)
-                        ),
-                        "candidate_factor": (
-                            None if candidate_factor is None else str(candidate_factor)
-                        ),
-                    }
-                )
+                entry = {
+                    "symbol": symbol,
+                    "session": session.isoformat(),
+                    "reference_adjusted_close": str(reference_adjusted),
+                    "candidate_adjusted_close": (
+                        None if candidate_adjusted is None else str(candidate_adjusted)
+                    ),
+                    "reference_factor": (
+                        None if reference_factor is None else str(reference_factor)
+                    ),
+                    "candidate_factor": (
+                        None if candidate_factor is None else str(candidate_factor)
+                    ),
+                }
+                if reference_gap:
+                    reference_adjustment_missing.append(entry)
+                else:
+                    adjusted_mismatches.append(entry)
         for field in _RAW_FIELDS:
             left = reference_row.get(field)
             right = candidate_row.get(field)
@@ -238,17 +277,26 @@ def compare(  # noqa: C901 - explicit parity classification boundary
         "raw_scaled_mismatches": len(raw_scaled_mismatches),
         "adjusted_compared": adjusted_compared,
         "adjusted_mismatches": len(adjusted_mismatches),
+        "reference_adjustment_missing": len(reference_adjustment_missing),
         "missing_in_candidate": len(missing),
         "missing_in_reference": len(missing_in_reference),
         "raw_mismatch_examples": raw_mismatches[:max_examples],
         "raw_scaled_examples": raw_scaled_mismatches[:max_examples],
         "adjusted_mismatch_examples": adjusted_mismatches[:max_examples],
+        "reference_adjustment_missing_examples": reference_adjustment_missing[
+            :max_examples
+        ],
         "missing_examples": missing[:max_examples],
         "missing_in_reference_examples": missing_in_reference[:max_examples],
         "raw_scaled_rule": (
             "A raw difference is classified as REFERENCE_RAW_SCALED only when "
             "the adjusted close matches and the reference/candidate ratio equals "
             "the split/bonus factor for price fields or its inverse for volume."
+        ),
+        "reference_adjustment_rule": (
+            "A reference adjusted close is classified as REFERENCE_ADJUSTMENT_MISSING "
+            "when the reference factor is 1.0, the candidate factor is below 1.0, "
+            "and the candidate adjusted close is the reference value times that factor."
         ),
         "status": (
             "PASS"

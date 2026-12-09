@@ -382,8 +382,9 @@ class NseBhavcopyProvider:
         sessions: list[date] = []
         cursor = start
         while cursor <= end:
-            if cursor.weekday() < 5:
-                sessions.append(cursor)
+            # Special weekend sessions exist. Fetch every calendar date and let
+            # a 404 identify a non-trading day rather than assuming Mon-Fri.
+            sessions.append(cursor)
             cursor += timedelta(days=1)
         return tuple(sessions)
 
@@ -500,14 +501,11 @@ class NseBhavcopyProvider:
         use_udiff: bool,
     ) -> _SourceRow | None:
         if use_udiff:
-            if (
-                _text(record.get("SctySrs")) != "EQ"
-                or _text(record.get("FinInstrmTp")) != "STK"
-            ):
+            series = _text(record.get("SctySrs"))
+            if series not in {"EQ", "BE"} or _text(record.get("FinInstrmTp")) != "STK":
                 return None
             isin = _text(record.get("ISIN"))
             symbol = _text(record.get("TckrSymb"))
-            series = "EQ"
             open_ = _parse_decimal(record.get("OpnPric"), "open")
             high = _parse_decimal(record.get("HghPric"), "high")
             low = _parse_decimal(record.get("LwPric"), "low")
@@ -515,11 +513,11 @@ class NseBhavcopyProvider:
             volume = _parse_volume(record.get("TtlTradgVol"))
             row_session = _parse_session_date(record.get("TradDt"), ("%Y-%m-%d",))
         else:
-            if _text(record.get("SERIES")) != "EQ":
+            series = _text(record.get("SERIES"))
+            if series not in {"EQ", "BE"}:
                 return None
             isin = _text(record.get("ISIN"))
             symbol = _text(record.get("SYMBOL"))
-            series = "EQ"
             open_ = _parse_decimal(record.get("OPEN"), "open")
             high = _parse_decimal(record.get("HIGH"), "high")
             low = _parse_decimal(record.get("LOW"), "low")
