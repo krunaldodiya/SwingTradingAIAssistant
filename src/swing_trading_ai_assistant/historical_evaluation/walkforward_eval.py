@@ -15,6 +15,7 @@ from typing import Any, Final, cast
 import pyarrow.parquet as _pyarrow_parquet  # pyright: ignore[reportMissingImports]
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
+from .membership import MembershipEvidence, load_membership_evidence
 from .portfolio_risk import (
     EventBlackoutEvidence,
     RiskPolicy,
@@ -1034,6 +1035,7 @@ def _collect_strategy_trades(
     end_date: date | None = None,
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
+    membership: MembershipEvidence | None = None,
 ) -> list[SimulatedTrade]:
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
     date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
@@ -1046,6 +1048,11 @@ def _collect_strategy_trades(
                 continue
             if (start_date is not None and bar.session < start_date) or (
                 end_date is not None and bar.session > end_date
+            ):
+                continue
+            if (
+                membership is not None
+                and membership.is_member(sym, bar.session) is False
             ):
                 continue
             g_idx = date_to_global_idx[bar.session]
@@ -1104,6 +1111,7 @@ def _evaluate_strategy(
     start_date: date | None = None,
     end_date: date | None = None,
     intraday_resolver: IntradayResolver | None = None,
+    membership: MembershipEvidence | None = None,
 ) -> dict[str, object]:
     intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
@@ -1119,6 +1127,7 @@ def _evaluate_strategy(
         end_date=end_date,
         intraday_resolver=intraday_resolver,
         intrabar_stats=intrabar_stats,
+        membership=membership,
     )
     trades = _window_exit_trades(
         trades,
@@ -1210,6 +1219,7 @@ def collect_strategy_trades(
     end_date: date | None = None,
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
+    membership: MembershipEvidence | None = None,
 ) -> list[SimulatedTrade]:
     """Public alias for strategy trade collection."""
     return _collect_strategy_trades(
@@ -1224,6 +1234,7 @@ def collect_strategy_trades(
         end_date=end_date,
         intraday_resolver=intraday_resolver,
         intrabar_stats=intrabar_stats,
+        membership=membership,
     )
 
 
@@ -1271,7 +1282,7 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         raise ValueError(f"unsupported strategies: {unknown}")
 
 
-def _membership_basis(
+def _membership_basis(  # pyright: ignore[reportUnusedFunction]
     storage_root: Path, symbols: Sequence[str] | None, start_date: date | None
 ) -> str:
     if symbols is not None:
@@ -1372,6 +1383,11 @@ def run_walkforward_evaluation(
     }
     cross_section = _compute_daily_cross_section(series_map)
     all_dates = cross_section[0]
+    membership = load_membership_evidence(
+        storage_root,
+        start=start_date or all_dates[0],
+        end=end_date or all_dates[-1],
+    )
     sector_map = load_sector_map(storage_root) if risk_policy is not None else None
     event_evidence = (
         load_event_blackout_evidence(storage_root, symbols=set(series_map))
@@ -1422,6 +1438,7 @@ def run_walkforward_evaluation(
             start_date=start_date,
             end_date=end_date,
             intraday_resolver=intraday_resolver,
+            membership=membership,
         )
         if max_slots is not None:
             trades = _collect_strategy_trades(
@@ -1436,6 +1453,7 @@ def run_walkforward_evaluation(
                 start_date=start_date,
                 end_date=end_date,
                 intraday_resolver=intraday_resolver,
+                membership=membership,
             )
             trades = _window_exit_trades(
                 trades,
@@ -1485,7 +1503,7 @@ def run_walkforward_evaluation(
                 None if event_evidence is None else event_evidence.available
             ),
         }
-    membership_basis = _membership_basis(storage_root, symbols, start_date)
+    membership_basis = "EXPLICIT_SELECTION" if symbols is not None else membership.basis
     provenance: dict[str, object] = {
         "provider": provider,
         "adjustment_basis": _ADJUSTMENT_BASIS[provider],
@@ -1500,6 +1518,9 @@ def run_walkforward_evaluation(
         ),
         "symbol_count": len(series_map),
         "membership_basis": membership_basis,
+        "membership_identity_sha256": membership.identity_sha256,
+        "membership_reason": membership.reason,
+        "membership_snapshot_count": len(membership.snapshots),
     }
 
     return {
