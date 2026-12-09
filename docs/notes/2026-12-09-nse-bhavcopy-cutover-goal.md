@@ -92,6 +92,12 @@ or value type.
 - The walk-forward evaluator uses raw close. The G09 decision-opportunity grader
   uses `adjusted_close`. Both behaviours must be preserved.
 - Existing `provider=bharatstock` and `provider=upstox` stores are immutable.
+- Live Phase 1 sample: 20 names × 12 sessions = 240 bars. Adjusted closes match
+  240/240; raw bars match 238/240 with 2 explained reference scalings; zero
+  unexplained mismatches; 16 provider requests.
+- The reference BharatStock raw/volume is provider-scaled on some rows. NSE raw
+  is consistent. Adjusted close is the economic parity gate. The evaluator's
+  raw-basis decision remains separate.
 
 ## Step 0 — complete
 

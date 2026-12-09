@@ -1,0 +1,321 @@
+"""Official NSE bhavcopy adapter tests."""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from swing_trading_ai_assistant.market_data.daily_candle_provider import (
+    CanonicalEquityInstrument,
+    DailyProviderError,
+    available_daily_candle_providers,
+    create_daily_candle_provider,
+)
+from swing_trading_ai_assistant.market_data.http import HttpResponse
+from swing_trading_ai_assistant.market_data.nse_bhavcopy import (
+    NseBhavcopyProvider,
+    _event_factor,
+    _session_url,
+)
+
+_OLD_KOTAK_ISIN = "INE237A01028"
+_NEW_KOTAK_ISIN = "INE237A01036"
+_AS_OF = date(2026, 12, 9)
+
+
+def _zip_csv(name: str, text: str) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(name, text)
+    return buffer.getvalue()
+
+
+def _legacy_csv(rows: list[tuple[str, str, str, str, str, str, str, str]]) -> bytes:
+    lines = [
+        "SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,LAST,PREVCLOSE,TOTTRDQTY,"
+        "TOTTRDVAL,TIMESTAMP,TOTALTRADES,ISIN,"
+    ]
+    for symbol, series, open_, high, low, close, volume, isin in rows:
+        lines.append(
+            f"{symbol},{series},{open_},{high},{low},{close},{close},{open_},"
+            f"{volume},1000000,02-JAN-2023,10,{isin},"
+        )
+    return _zip_csv("cm02JAN2023bhav.csv", "\n".join(lines) + "\n")
+
+
+def _udiff_csv(rows: list[tuple[str, str, str, str, str, str, str, str]]) -> bytes:
+    lines = [
+        "TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,"
+        "OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,TtlTradgVol,"
+        "TtlTrfVal,TtlNbOfTxsExctd"
+    ]
+    for symbol, series, open_, high, low, close, volume, isin in rows:
+        lines.append(
+            f"2024-07-08,2024-07-08,CM,NSE,STK,1,{isin},{symbol},{series},"
+            f"{open_},{high},{low},{close},{close},{open_},{volume},1000000,10"
+        )
+    return _zip_csv(
+        "BhavCopy_NSE_CM_0_0_0_20240708_F_0000.csv", "\n".join(lines) + "\n"
+    )
+
+
+def _corporate_actions(year: int) -> bytes:
+    if year == 2026:
+        return json.dumps(
+            [
+                {
+                    "symbol": "KOTAKBANK",
+                    "isin": _NEW_KOTAK_ISIN,
+                    "exDate": "14-Jan-2026",
+                    "subject": (
+                        "Face Value Split (Sub-Division) - From Rs 5/- Per Share "
+                        "To Re 1/- Per Share"
+                    ),
+                    "series": "EQ",
+                }
+            ]
+        ).encode()
+    return b"[]"
+
+
+class _Transport:
+    def __init__(self, responses: dict[str, bytes | int]) -> None:
+        self.responses = responses
+        self.requests: list[str] = []
+
+    def get(self, url: str, headers: dict[str, str]) -> HttpResponse:
+        del headers
+        self.requests.append(url)
+        value = self.responses.get(url)
+        if value is None:
+            return HttpResponse(404, b"")
+        if type(value) is int:
+            return HttpResponse(value, b"")
+        return HttpResponse(200, value)
+
+
+def _instrument() -> CanonicalEquityInstrument:
+    return CanonicalEquityInstrument(_NEW_KOTAK_ISIN, "NSE", "KOTAKBANK")
+
+
+def _responses_for_legacy_session(body: bytes) -> dict[str, bytes | int]:
+    responses: dict[str, bytes | int] = {_session_url(date(2023, 1, 2)): body}
+    for year in (2023, 2024, 2025, 2026):
+        responses[
+            "https://www.nseindia.in/api/corporates-corporateActions"
+            f"?index=equities&from_date=01-01-{year}&to_date=31-12-{year}"
+        ] = _corporate_actions(year)
+    return responses
+
+
+def _provider(transport: _Transport, **kwargs: object) -> NseBhavcopyProvider:
+    return NseBhavcopyProvider(  # type: ignore[arg-type]
+        transport=transport,
+        sessions=(date(2023, 1, 2),),
+        as_of=_AS_OF,
+        **kwargs,
+    )
+
+
+def test_registry_includes_nse_bhavcopy() -> None:
+    assert available_daily_candle_providers() == (
+        "bharatstock",
+        "nse-bhavcopy",
+        "upstox",
+    )
+    provider = create_daily_candle_provider(
+        "nse-bhavcopy",
+        transport=_Transport({}),
+        sessions=(date(2023, 1, 2),),
+        as_of=_AS_OF,
+    )
+    assert isinstance(provider, NseBhavcopyProvider)
+
+
+def test_legacy_identity_change_and_split_adjustment() -> None:
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "EQ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            ),
+            (
+                "RELIANCE",
+                "EQ",
+                "2550.00",
+                "2580.00",
+                "2545.00",
+                "2575.90",
+                "2453414",
+                "INE002A01018",
+            ),
+        ]
+    )
+    provider = _provider(_Transport(_responses_for_legacy_session(body)))
+    bars = provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert len(bars) == 1
+    bar = bars[0]
+    assert bar.isin == _NEW_KOTAK_ISIN
+    assert bar.symbol == "KOTAKBANK"
+    assert bar.source_isin == _OLD_KOTAK_ISIN
+    assert bar.source_symbol == "KOTAKBANK"
+    assert bar.source_series == "EQ"
+    assert bar.close == Decimal("1825.05")
+    assert bar.adjustment_factor == Decimal("0.2")
+    assert bar.adjusted_close == Decimal("365.01")
+    assert bar.as_of == _AS_OF
+    assert bar.adjustment_basis == "SPLIT_AND_BONUS_ADJUSTED"
+
+
+def test_udiff_parse() -> None:
+    body = _udiff_csv(
+        [
+            (
+                "RELIANCE",
+                "EQ",
+                "3100.00",
+                "3120.00",
+                "3090.00",
+                "3110.00",
+                "100000",
+                "INE002A01018",
+            )
+        ]
+    )
+    responses = {_session_url(date(2024, 7, 8)): body}
+    for year in (2024, 2025, 2026):
+        responses[
+            "https://www.nseindia.in/api/corporates-corporateActions"
+            f"?index=equities&from_date=01-01-{year}&to_date=31-12-{year}"
+        ] = b"[]"
+    provider = NseBhavcopyProvider(
+        transport=_Transport(responses),
+        sessions=(date(2024, 7, 8),),
+        as_of=_AS_OF,
+    )
+    bars = provider.fetch_daily_bars(
+        CanonicalEquityInstrument("INE002A01018", "NSE", "RELIANCE"),
+        date(2024, 7, 8),
+        date(2024, 7, 8),
+    )
+    assert len(bars) == 1
+    assert bars[0].close == Decimal("3110.00")
+    assert bars[0].volume == 100000
+
+
+def test_non_eq_rows_are_not_substituted() -> None:
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "BE",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            )
+        ]
+    )
+    provider = _provider(_Transport(_responses_for_legacy_session(body)))
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert error.value.code == "PROVIDER_EMPTY_HISTORY"
+
+
+def test_unpublished_expected_session_fails_closed() -> None:
+    provider = NseBhavcopyProvider(
+        transport=_Transport({}),
+        sessions=(date(2023, 1, 2),),
+        as_of=_AS_OF,
+    )
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert error.value.code == "SOURCE_NOT_PUBLISHED"
+
+
+def test_event_factor_classification() -> None:
+    assert _event_factor("Bonus 4:1") == Decimal("0.2")
+    assert _event_factor(
+        "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share"
+    ) == Decimal("0.2")
+    assert _event_factor("Dividend - Rs 30 Per Share") is None
+    with pytest.raises(DailyProviderError) as error:
+        _event_factor("Unexplained reorganisation")
+    assert error.value.code == "CORPORATE_ACTION_EVENT_INVALID"
+
+
+def test_identity_ambiguity_fails_closed() -> None:
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "EQ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            ),
+            (
+                "KOTAKBANK",
+                "EQ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                "INE999A01099",
+            ),
+        ]
+    )
+    provider = _provider(_Transport(_responses_for_legacy_session(body)))
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert error.value.code == "IDENTITY_AMBIGUOUS"
+
+
+def test_raw_cache_is_reused(tmp_path: Path) -> None:
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "EQ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            )
+        ]
+    )
+    first = _provider(
+        _Transport(_responses_for_legacy_session(body)),
+        storage_root=tmp_path,
+    )
+    first.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert list((tmp_path / "bhavcopy-raw").rglob("*.zip"))
+    second_responses = {
+        url: value
+        for url, value in _responses_for_legacy_session(body).items()
+        if "corporateActions" in url
+    }
+    second = _provider(_Transport(second_responses), storage_root=tmp_path)
+    bars = second.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert len(bars) == 1
+    assert bars[0].source_isin == _OLD_KOTAK_ISIN

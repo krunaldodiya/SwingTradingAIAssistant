@@ -17,7 +17,7 @@ from typing import Any, Final, Protocol, runtime_checkable
 
 _ISIN: Final = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]\Z")
 _SYMBOL: Final = re.compile(r"[A-Z0-9][A-Z0-9.&_-]{0,63}\Z")
-_PROVIDER_IDS: Final = frozenset({"bharatstock", "upstox"})
+_PROVIDER_IDS: Final = frozenset({"bharatstock", "nse-bhavcopy", "upstox"})
 _MAX_VOLUME: Final = 9_007_199_254_740_991
 
 
@@ -77,6 +77,10 @@ class DailyProviderBar:
     adjustment_factor: Decimal | None = None
     adjustment_basis: str = "RAW"
     corporate_action_sha256: str | None = None
+    source_isin: str | None = None
+    source_symbol: str | None = None
+    source_series: str | None = None
+    as_of: date | None = None
 
     def __post_init__(self) -> None:
         values = (
@@ -123,6 +127,23 @@ class DailyProviderBar:
             )
         ):
             raise ValueError("invalid daily provider bar")
+        if (
+            self.source_isin is not None
+            and (
+                type(self.source_isin) is not str
+                or _ISIN.fullmatch(self.source_isin) is None
+            )
+            or self.source_symbol is not None
+            and (
+                type(self.source_symbol) is not str
+                or _SYMBOL.fullmatch(self.source_symbol) is None
+            )
+            or self.source_series is not None
+            and (type(self.source_series) is not str or not self.source_series)
+            or self.as_of is not None
+            and type(self.as_of) is not date
+        ):
+            raise ValueError("invalid daily provider bar source identity")
 
     @property
     def identity(self) -> CanonicalEquityInstrument:
@@ -175,6 +196,10 @@ def create_daily_candle_provider(
         from .bharatstock_daily import BharatStockDailyProvider  # noqa: PLC0415
 
         return BharatStockDailyProvider(**options)
+    if provider_id == "nse-bhavcopy":
+        from .nse_bhavcopy import NseBhavcopyProvider  # noqa: PLC0415
+
+        return NseBhavcopyProvider(**options)
     from .upstox_daily import UpstoxDailyProvider  # noqa: PLC0415
 
     return UpstoxDailyProvider(**options)

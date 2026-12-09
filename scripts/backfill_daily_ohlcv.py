@@ -49,6 +49,9 @@ from swing_trading_ai_assistant.market_data.http import (
     DEFAULT_MAX_HISTORICAL_RESPONSE_BYTES,
     UrllibHttpTransport,
 )
+from swing_trading_ai_assistant.market_data.nse_bhavcopy import (
+    ADJUSTMENT_BASIS as NSE_ADJUSTMENT_BASIS,
+)
 from swing_trading_ai_assistant.market_data.upstox_daily import (
     ADJUSTMENT_BASIS,
     UpstoxDailyProvider,
@@ -58,6 +61,7 @@ CHECKPOINT_SCHEMA: Final = "daily-ohlcv-backfill-checkpoint@v1"
 DEFAULT_CHUNK_DAYS: Final = 366
 _PROVIDER_BASES: Final = {
     "bharatstock": "PROVIDER_REPORTED",
+    "nse-bhavcopy": NSE_ADJUSTMENT_BASIS,
     "upstox": ADJUSTMENT_BASIS,
 }
 
@@ -262,9 +266,68 @@ def _pending_items(
     return tuple(pending)
 
 
-def _build_provider(provider_id: str, storage_root: Path) -> DailyCandleProvider:
+def _retained_sessions(  # noqa: C901 - explicit retained-calendar boundary
+    storage_root: Path, start: date, end: date
+) -> tuple[date, ...] | None:
+    """Read retained NSE session dates when the calendar covers the range."""
+    base = storage_root / "calendar-schedules" / "sha256"
+    if not base.is_dir():
+        return None
+    found: set[date] = set()
+    for path in base.glob("*.json"):
+        try:
+            raw_value: object = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(raw_value, dict):
+            continue
+        value = cast(dict[str, object], raw_value)
+        covered_from = value.get("covered_from")
+        covered_to = value.get("covered_to")
+        if not isinstance(covered_from, str) or not isinstance(covered_to, str):
+            continue
+        try:
+            if (
+                date.fromisoformat(covered_to) < start
+                or date.fromisoformat(covered_from) > end
+            ):
+                continue
+        except ValueError:
+            continue
+        raw_sessions = value.get("sessions")
+        if not isinstance(raw_sessions, list):
+            continue
+        for item in cast(list[object], raw_sessions):
+            if not isinstance(item, dict):
+                continue
+            record = cast(dict[str, object], item)
+            raw = record.get("trade_date")
+            if not isinstance(raw, str):
+                continue
+            try:
+                session = date.fromisoformat(raw)
+            except ValueError:
+                continue
+            if start <= session <= end:
+                found.add(session)
+    return tuple(sorted(found)) if found else None
+
+
+def _build_provider(
+    provider_id: str,
+    storage_root: Path,
+    *,
+    start: date,
+    end: date,
+) -> DailyCandleProvider:
     if provider_id == "bharatstock":
         return create_daily_candle_provider("bharatstock")
+    if provider_id == "nse-bhavcopy":
+        return create_daily_candle_provider(
+            "nse-bhavcopy",
+            storage_root=storage_root,
+            sessions=_retained_sessions(storage_root, start, end),
+        )
     if provider_id != "upstox":
         raise ValueError("unsupported provider")
     transport = UrllibHttpTransport(
@@ -326,7 +389,9 @@ def run_backfill(  # noqa: C901 - bounded checkpointed orchestration
     if dry_run:
         summary["status"] = "DRY_RUN"
         return summary
-    active_provider = provider or _build_provider(provider_id, storage_root)
+    active_provider = provider or _build_provider(
+        provider_id, storage_root, start=start, end=end
+    )
     sleep = sleeper or time.sleep
     inserted = 0
     for item in selected:
@@ -426,7 +491,9 @@ def probe(
     provider: DailyCandleProvider | None = None,
 ) -> dict[str, object]:
     """Fetch one symbol's exact earliest/latest available session without writing."""
-    active_provider = provider or _build_provider(provider_id, storage_root)
+    active_provider = provider or _build_provider(
+        provider_id, storage_root, start=start, end=end
+    )
     bars = active_provider.fetch_daily_bars(instrument, start, end)
     if not bars:
         raise DailyProviderError("PROVIDER_EMPTY_HISTORY")

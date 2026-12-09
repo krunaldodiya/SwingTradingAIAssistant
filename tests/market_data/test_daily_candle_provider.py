@@ -147,7 +147,11 @@ def _candle(day: date, close: float) -> list[object]:
 
 
 def test_contract_registry_and_identity_validation() -> None:
-    assert available_daily_candle_providers() == ("bharatstock", "upstox")
+    assert available_daily_candle_providers() == (
+        "bharatstock",
+        "nse-bhavcopy",
+        "upstox",
+    )
     with pytest.raises(ValueError):
         CanonicalEquityInstrument("bad", "NSE", "RELIANCE")
     with pytest.raises(ValueError):

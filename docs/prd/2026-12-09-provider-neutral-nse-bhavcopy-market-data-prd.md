@@ -106,6 +106,36 @@ A raw-only NSE adapter would therefore degrade G09 from `ADJUSTED` to
 `SOURCE_REPORTED`. The NSE adapter must include the corporate-action adjustment
 layer to be a true replacement.
 
+### 1.7 The reference raw series is not consistently raw
+
+A live sample of 20 Nifty 200 names across 12 sessions (240 bars) compared the
+new NSE adapter with the retained BharatStock store:
+
+| Check | Result |
+|---|---|
+| Adjusted close matches | **240 / 240** |
+| Exact raw OHLCV matches | 238 / 240 |
+| Explained reference scaling | 2 / 240 |
+| Unexplained raw mismatches | **0** |
+| Errors / missing reference rows | 0 |
+
+The two exceptions are both KOTAKBANK around its 5:1 face-value split. On one
+row the reference volume is inverse-scaled while its factor is `0.2`; on
+another row the reference OHLC and volume are already split-scaled while its
+reported factor is `1.0`. The NSE adapter reports raw exchange OHLCV and a
+consistent computed `adjusted_close`.
+
+Implication: BharatStock's `close` and volume are not a single raw basis across
+all rows, and its factor is not reliable on every recent row. The adjusted close
+is the stable economic comparison. The parity gate must classify these
+reference-side scalings explicitly; they are not NSE defects.
+
+The walk-forward evaluator currently uses raw `close`. Because the reference raw
+series is inconsistent, a cutover may change the evaluator's raw inputs for
+split-affected names. A baseline-vs-new comparison is mandatory. Moving the
+evaluator to a consistent adjusted basis is a separate, versioned decision and
+is not silently included in this phase.
+
 ---
 
 ## 2. Goals and Non-Goals
@@ -536,8 +566,17 @@ No failure may be converted into a synthetic bar or a different provider's value
 5. Re-run the evaluator and monthly report generation on the new store.
 6. Compare baseline vs new results before changing the default.
 
+Raw parity passes when every differing row is classified as
+`REFERENCE_RAW_SCALED`: the adjusted close matches and the reference/candidate
+ratio equals the split/bonus factor for price fields or its inverse for volume.
+An unexplained raw mismatch is a blocker. Adjusted-close parity is the economic
+authority and must be exact.
+
 No cutover is allowed on a raw-only parity pass. Both raw and adjusted parity
-must pass, and the G09 basis must be preserved.
+must pass, and the G09 basis must be preserved. Because the reference raw series
+is inconsistent, the evaluator baseline must be rerun before cutover and any
+result change must be explained. Moving the evaluator to an adjusted basis is a
+separate versioned decision.
 
 ### 9.2 Cutover
 
@@ -575,6 +614,8 @@ Rollback is a configuration change back to `provider=bharatstock`. Existing Bhar
 | Adjustment `as_of` drift | Version by `as_of`; new revision on later events; never overwrite |
 | Raw evaluator limitation | Keep the raw basis explicit; plan a separate versioned adjusted comparison |
 | G09 basis regression | Test `ADJUSTED` vs `SOURCE_REPORTED` and mixed-evidence failure |
+| Reference raw/volume scaling | Classify `REFERENCE_RAW_SCALED`; adjusted close is the economic gate; rerun the baseline |
+| Evaluator raw-basis drift | Compare baseline vs new; keep an adjusted-basis move as a separate versioned decision |
 
 ---
 
@@ -632,8 +673,11 @@ Rollback is a configuration change back to `provider=bharatstock`. Existing Bhar
 
 ### 11.7 Parity and end-to-end
 
-- 2023–2026 parity report with zero unexplained raw OHLCV mismatches.
+- 2023–2026 parity report with zero unexplained raw OHLCV mismatches after
+  `REFERENCE_RAW_SCALED` classification.
 - 2023–2026 parity report with zero unexplained `adjusted_close`/factor mismatches.
+- The 20-name × 12-session Phase 1 sample reproduces **240/240 adjusted closes**,
+  238 exact raw bars, 2 explained reference scalings, and 0 errors.
 - Full-cohort coverage report with no silent omissions.
 - Backfill → Parquet → evaluator → monthly reports.
 - Report folder format unchanged.
