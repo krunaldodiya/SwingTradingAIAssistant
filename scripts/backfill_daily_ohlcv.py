@@ -233,10 +233,11 @@ def save_checkpoint(
 
 
 def _covered_keys(storage_root: Path, provider: str) -> set[tuple[str, date, date]]:
+    prefix = f"adjusted_daily/provider={provider}/"
     return {
         (entry.isin, entry.from_session, entry.to_session)
         for entry in read_daily_ingestion_ledger(storage_root)
-        if entry.provider == provider
+        if entry.provider == provider and entry.parquet_relative_path.startswith(prefix)
     }
 
 
