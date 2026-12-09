@@ -91,6 +91,10 @@ def _table(bars: tuple[DailyProviderBar, ...]) -> Any:
                 None if bar.adjustment_factor is None else str(bar.adjustment_factor)
                 for bar in bars
             ],
+            "source_isin": [bar.source_isin for bar in bars],
+            "source_symbol": [bar.source_symbol for bar in bars],
+            "source_series": [bar.source_series for bar in bars],
+            "as_of": [bar.as_of for bar in bars],
         },
         schema=_schema(),
     )
@@ -114,6 +118,10 @@ def _schema() -> Any:
             _PA.field("source_close", _PA.string(), nullable=False),
             _PA.field("source_adjusted_close", _PA.string(), nullable=True),
             _PA.field("source_adjustment_factor", _PA.string(), nullable=True),
+            _PA.field("source_isin", _PA.string(), nullable=True),
+            _PA.field("source_symbol", _PA.string(), nullable=True),
+            _PA.field("source_series", _PA.string(), nullable=True),
+            _PA.field("as_of", _PA.date32(), nullable=True),
         )
     )
 
@@ -140,18 +148,22 @@ def write_daily_candle_dataset(
         raise ValueError("duplicate daily session")
     ordered = tuple(sorted(bars, key=lambda bar: bar.session))
     start, end = ordered[0].session, ordered[-1].session
-    request_identity = _digest(
-        {
-            "provider": provider_id,
-            "isin": identity.isin,
-            "exchange": identity.exchange,
-            "symbol": identity.symbol,
-            "from": start.isoformat(),
-            "to": end.isoformat(),
-            "adjustment_basis": adjustment_basis,
-            "corporate_action_sha256": corporate_action_sha256,
-        }
-    )
+    as_of = ordered[0].as_of
+    if any(bar.as_of != as_of for bar in ordered):
+        raise ValueError("one dataset must bind one as_of date")
+    identity_payload: dict[str, object] = {
+        "provider": provider_id,
+        "isin": identity.isin,
+        "exchange": identity.exchange,
+        "symbol": identity.symbol,
+        "from": start.isoformat(),
+        "to": end.isoformat(),
+        "adjustment_basis": adjustment_basis,
+        "corporate_action_sha256": corporate_action_sha256,
+    }
+    if as_of is not None:
+        identity_payload["as_of"] = as_of.isoformat()
+    request_identity = _digest(identity_payload)
     relative = (
         f"adjusted_daily/provider={provider_id}/req={request_identity}/data.parquet"
     )

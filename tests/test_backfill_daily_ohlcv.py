@@ -20,6 +20,9 @@ from swing_trading_ai_assistant.market_data.daily_candle_provider import (
     DailyProviderError,
     DailyProviderRateLimited,
 )
+from swing_trading_ai_assistant.market_data.nse_bhavcopy import (
+    NseBhavcopyProvider,
+)
 
 
 def _module() -> ModuleType:
@@ -351,3 +354,31 @@ def test_run_backfill_rejects_invalid_options(tmp_path: Path) -> None:
         module.run_backfill(**cast(dict, {**base, "limit": 0}))
     with pytest.raises(ValueError, match="delay"):
         module.run_backfill(**cast(dict, {**base, "delay": -1.0}))
+
+
+def test_build_provider_supports_nse_bhavcopy(tmp_path: Path) -> None:
+    provider = _module()._build_provider(
+        "nse-bhavcopy", tmp_path, start=_START, end=_END
+    )
+    assert isinstance(provider, NseBhavcopyProvider)
+
+
+def test_retained_sessions_reads_retained_calendar(tmp_path: Path) -> None:
+    path = tmp_path / "calendar-schedules" / "sha256" / "calendar.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        json.dumps(
+            {
+                "covered_from": "2023-01-01",
+                "covered_to": "2024-12-31",
+                "sessions": [
+                    {"trade_date": "2023-01-02"},
+                    {"trade_date": "2023-01-03"},
+                ],
+            }
+        )
+    )
+    assert _module()._retained_sessions(tmp_path, _START, _END) == (
+        date(2023, 1, 2),
+        date(2023, 1, 3),
+    )

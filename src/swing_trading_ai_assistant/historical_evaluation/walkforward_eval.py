@@ -66,9 +66,10 @@ STRATEGY_DESCRIPTIONS: Final[dict[str, str]] = {
 }
 
 _RANKING_KEYS: Final = ("rs_score", "fifo")
-_PROVIDER_IDS: Final = ("bharatstock", "upstox")
+_PROVIDER_IDS: Final = ("bharatstock", "nse-bhavcopy", "upstox")
 _ADJUSTMENT_BASIS: Final = {
     "bharatstock": "PROVIDER_REPORTED",
+    "nse-bhavcopy": "SPLIT_AND_BONUS_ADJUSTED",
     "upstox": "SPLIT_AND_BONUS_ADJUSTED",
 }
 
