@@ -87,7 +87,7 @@ def test_calendar_portfolio_marks_open_positions_to_market() -> None:
         "OPEN": {date(2026, 1, 30): 105.0},
         "CLOSED": {date(2026, 1, 30): 100.0},
     }
-    rows, ending, taken = report.simulate_calendar_portfolio(
+    rows, ending, taken, _rejections = report.simulate_calendar_portfolio(
         trades,
         closes,
         year=2026,
@@ -161,6 +161,7 @@ def test_write_month_folder_produces_required_markdown_and_signals(
         monthly_by_risk=monthly,
         sizing_by_risk=sizing,
         identity=identity,
+        rejections_by_risk={"1": {}, "2": {}},
     )
     summary = (folder / "monthly-summary.md").read_text()
     assert (
