@@ -1,0 +1,238 @@
+"""Tests for month-folder portfolio reporting and signal evidence."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa  # pyright: ignore[reportMissingImports]
+import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
+
+from swing_trading_ai_assistant.historical_evaluation import portfolio_report as report
+from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
+    SimulatedTrade,
+)
+
+_PA: Any = pa
+_PQ: Any = pq
+
+
+def _trade(
+    symbol: str,
+    *,
+    signal: date,
+    entry: date,
+    exit_: date,
+    entry_price: float = 100.0,
+    stop: float = 90.0,
+    net_r: float = 1.0,
+    rs: float = 1.0,
+) -> SimulatedTrade:
+    return SimulatedTrade(
+        symbol=symbol,
+        signal_session=signal,
+        entry_session=entry,
+        exit_session=exit_,
+        entry_price=entry_price,
+        stop_price=stop,
+        target_price=entry_price + 3 * (entry_price - stop),
+        exit_price=entry_price + net_r * (entry_price - stop),
+        exit_reason="TARGET" if net_r > 0 else "STOP",
+        gross_r=net_r,
+        net_r=net_r,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        rs_score=rs,
+    )
+
+
+def test_taken_trades_respects_slot_cap_and_same_day_exit_rule() -> None:
+    day = date(2026, 1, 5)
+    trades = [
+        _trade(
+            f"S{index:02d}",
+            signal=day - timedelta(days=1),
+            entry=day,
+            exit_=day + timedelta(days=5),
+            rs=float(index),
+        )
+        for index in range(12)
+    ]
+    taken = report.taken_trades(trades)
+    assert len(taken) == 10
+    # Highest RS symbols win the tie-break.
+    assert {trade.symbol for trade in taken} == {
+        f"S{index:02d}" for index in range(2, 12)
+    }
+
+
+def test_calendar_portfolio_marks_open_positions_to_market() -> None:
+    trades = [
+        _trade(
+            "OPEN",
+            signal=date(2026, 1, 1),
+            entry=date(2026, 1, 2),
+            exit_=date(2026, 2, 10),
+            net_r=2.0,
+        ),
+        _trade(
+            "CLOSED",
+            signal=date(2026, 1, 2),
+            entry=date(2026, 1, 3),
+            exit_=date(2026, 1, 20),
+            net_r=-1.0,
+        ),
+    ]
+    closes = {
+        "OPEN": {date(2026, 1, 30): 105.0},
+        "CLOSED": {date(2026, 1, 30): 100.0},
+    }
+    rows, ending, taken = report.simulate_calendar_portfolio(
+        trades,
+        closes,
+        year=2026,
+        end_date=date(2026, 1, 31),
+        risk_pct=1.0,
+    )
+    assert taken == 2
+    assert rows[0].start_equity == 1_000_000.0
+    # CLOSED loses 1R; OPEN is +0.5R marked at 105 minus round-trip cost.
+    assert 990_000 < rows[0].end_equity < 1_005_000
+    assert ending == rows[0].end_equity
+
+
+def test_write_month_folder_produces_required_markdown_and_signals(
+    tmp_path: Path,
+) -> None:
+    trades = [
+        _trade(
+            "WIN",
+            signal=date(2026, 1, 2),
+            entry=date(2026, 1, 3),
+            exit_=date(2026, 1, 10),
+            net_r=2.0,
+            rs=5.0,
+        ),
+        _trade(
+            "LOSS",
+            signal=date(2026, 1, 5),
+            entry=date(2026, 1, 6),
+            exit_=date(2026, 1, 12),
+            net_r=-1.0,
+            rs=4.0,
+        ),
+    ]
+    selected = report.taken_trades(trades)
+    monthly = {
+        "1": {
+            "leadership_20d_bo": [
+                report.MonthEquity("2026-01", 1_000_000.0, 1_010_000.0, 1.0)
+            ]
+        },
+        "2": {
+            "leadership_20d_bo": [
+                report.MonthEquity("2026-01", 1_000_000.0, 1_020_000.0, 2.0)
+            ]
+        },
+    }
+    folder = tmp_path / "2026-01"
+    report._write_month_folder(
+        folder,
+        "2026-01",
+        year=2026,
+        strategy_trades={"leadership_20d_bo": trades},
+        selected_by_strategy={"leadership_20d_bo": selected},
+        monthly_by_risk=monthly,
+    )
+    summary = (folder / "monthly-summary.md").read_text()
+    assert (
+        "| Strategy | Month | Starting equity | Ending equity | Portfolio return |"
+        in summary
+    )
+    assert (
+        "| `leadership_20d_bo` | 2026-01 | ₹1,000,000.00 | ₹1,010,000.00 | +1.00% |"
+        in summary
+    )
+    details = (folder / "signals" / "leadership_20d_bo.md").read_text()
+    assert "WIN" in details and "TAKEN" in details
+    assert "LOSS" in details
+    loss = (folder / "loss-analysis.md").read_text()
+    assert "10 worst taken trades" in loss
+    assert (folder / "data" / "signals.json").is_file()
+    assert (folder / "data" / "portfolio.json").is_file()
+    assert (folder / "README.md").is_file()
+
+
+def _write_bars(storage_root: Path, rows: list[dict[str, object]]) -> None:
+    path = (
+        storage_root
+        / "adjusted_daily"
+        / "provider=bharatstock"
+        / "year=2026"
+        / "data.parquet"
+    )
+    path.parent.mkdir(parents=True)
+    _PQ.write_table(_PA.Table.from_pylist(rows), path)
+
+
+def test_generate_report_library_end_to_end(tmp_path: Path) -> None:
+    start = date(2026, 1, 1)
+    rows: list[dict[str, object]] = []
+    for i in range(170):
+        d = start + timedelta(days=i)
+        close = 100.0 + i * 0.3
+        if i == 130:
+            close = 180.0
+        elif 131 <= i <= 145:
+            close = 185.0 + (i - 130) * 1.2
+        rows.append(
+            {
+                "symbol": "LEAD",
+                "session": d,
+                "open": close - 1.0,
+                "high": close + 0.5,
+                "low": close - 4.0,
+                "close": close,
+                "volume": 8_000_000 if i == 130 else 4_000_000,
+            }
+        )
+        rows.append(
+            {
+                "symbol": "FLAT",
+                "session": d,
+                "open": 200.0,
+                "high": 202.0,
+                "low": 198.0,
+                "close": 200.0,
+                "volume": 3_000_000,
+            }
+        )
+        mid = 100.0 + i * 0.1
+        rows.append(
+            {
+                "symbol": "MID",
+                "session": d,
+                "open": mid - 0.5,
+                "high": mid + 1.0,
+                "low": mid - 1.0,
+                "close": mid,
+                "volume": 3_000_000,
+            }
+        )
+    _write_bars(tmp_path, rows)
+    output = report.generate_report_library(
+        tmp_path,
+        start_year=2026,
+        end_year=2026,
+        output_dir=tmp_path / "reports",
+        end_date=date(2026, 6, 30),
+    )
+    assert (output / "README.md").is_file()
+    assert (output / "2026-01" / "monthly-summary.md").is_file()
+    assert (output / "2026-06" / "signals" / "leadership_20d_bo.md").is_file()
+    assert not (output / "2026-07").exists()
+    summary = (output / "2026-01" / "monthly-summary.md").read_text()
+    assert "Portfolio return" in summary
+    assert (output / "2026-01" / "data" / "portfolio.json").read_text().find(
+        "start_equity"
+    ) >= 0

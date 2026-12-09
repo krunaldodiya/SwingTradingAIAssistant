@@ -1036,6 +1036,72 @@ def _resolve_eval_symbols(
     return set(universe.nifty200), "NIFTY_200"
 
 
+def resolve_evaluation_symbols(
+    storage_root: Path, symbols: Sequence[str] | None
+) -> tuple[set[str] | None, str]:
+    """Public alias for resolving the evaluation universe."""
+    return _resolve_eval_symbols(storage_root, symbols)
+
+
+def load_provider_daily_bars(
+    storage_root: Path,
+    symbols: set[str] | None,
+    *,
+    provider: str,
+) -> dict[str, list[DailyBar]]:
+    """Public alias for provider-scoped daily bar loading."""
+    return _load_adjusted_daily_bars(storage_root, symbols, provider=provider)
+
+
+def compute_daily_cross_section(
+    series_map: dict[str, SymbolSeries],
+) -> tuple[
+    tuple[date, ...],
+    dict[date, float],
+    dict[date, float],
+    dict[date, float],
+    dict[date, float],
+]:
+    """Public alias for the daily cohort cross-section."""
+    return _compute_daily_cross_section(series_map)
+
+
+def collect_strategy_trades(
+    strategy_name: str,
+    series_map: dict[str, SymbolSeries],
+    cross_section: tuple[
+        tuple[date, ...],
+        dict[date, float],
+        dict[date, float],
+        dict[date, float],
+        dict[date, float],
+    ],
+    *,
+    cost_bps: float,
+    target_r: float,
+    max_hold: int,
+    trail_ema: int | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    intraday_resolver: IntradayResolver | None = None,
+    intrabar_stats: IntrabarStats | None = None,
+) -> list[SimulatedTrade]:
+    """Public alias for strategy trade collection."""
+    return _collect_strategy_trades(
+        strategy_name,
+        series_map,
+        cross_section,
+        cost_bps=cost_bps,
+        target_r=target_r,
+        max_hold=max_hold,
+        trail_ema=trail_ema,
+        start_date=start_date,
+        end_date=end_date,
+        intraday_resolver=intraday_resolver,
+        intrabar_stats=intrabar_stats,
+    )
+
+
 def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     storage_root: Path,
     *,
