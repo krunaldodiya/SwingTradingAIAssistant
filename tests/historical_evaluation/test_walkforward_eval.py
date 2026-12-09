@@ -20,6 +20,7 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     SimulatedTrade,
     _load_adjusted_daily_bars,
     _membership_basis,
+    _window_exit_trades,
     format_walkforward_table,
     load_retained_one_minute_bars,
     main,
@@ -374,6 +375,81 @@ def _holding_bars() -> list[DailyBar]:
         )
     )
     return bars
+
+
+def test_window_exit_marks_still_open_trade_at_final_session() -> None:
+    start = date(2026, 1, 1)
+    bars = [
+        DailyBar(
+            session=start + timedelta(days=i),
+            open=100.0 + i,
+            high=101.5 + i,
+            low=99.0 + i,
+            close=100.5 + i,
+            volume=3_000_000,
+        )
+        for i in range(30)
+    ]
+    series = prepare_symbol_series(bars)
+    trade = SimulatedTrade(
+        symbol="OPEN",
+        signal_session=start,
+        entry_session=start + timedelta(days=1),
+        exit_session=start + timedelta(days=25),
+        entry_price=100.0,
+        stop_price=90.0,
+        target_price=130.0,
+        exit_price=130.0,
+        exit_reason="TARGET",
+        gross_r=3.0,
+        net_r=2.9,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+    )
+    resolved = _window_exit_trades(
+        [trade],
+        {"OPEN": series},
+        end_date=start + timedelta(days=10),
+        cost_bps=25.0,
+        slippage_bps=0.0,
+    )
+    assert resolved[0].exit_session == start + timedelta(days=10)
+    assert resolved[0].exit_reason == "WINDOW_END"
+    assert resolved[0].exit_price == round(bars[10].close, 2)
+    assert resolved[0].resolution_source == "WINDOW_MARK_TO_MARKET"
+    assert resolved[0].net_r < resolved[0].gross_r
+
+
+def test_slippage_reduces_net_r_deterministically() -> None:
+    bars = _holding_bars()
+    bars[-1] = DailyBar(
+        session=date(2026, 1, 26),
+        open=100.0,
+        high=105.0,
+        low=99.0,
+        close=104.0,
+        volume=4_000_000,
+    )
+    clean = simulate_trade(
+        "SLIP",
+        prepare_symbol_series(bars),
+        24,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        cost_bps=25.0,
+        target_r=2.0,
+        max_hold=10,
+    )
+    slipped = simulate_trade(
+        "SLIP",
+        prepare_symbol_series(bars),
+        24,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        cost_bps=25.0,
+        slippage_bps=100.0,
+        target_r=2.0,
+        max_hold=10,
+    )
+    assert clean is not None and slipped is not None
+    assert slipped.net_r < clean.net_r
 
 
 def test_overnight_gap_stop_and_target_fill_at_the_open() -> None:
