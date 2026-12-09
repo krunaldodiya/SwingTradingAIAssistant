@@ -95,9 +95,14 @@ or value type.
 - Live Phase 1 sample: 20 names × 12 sessions = 240 bars. Adjusted closes match
   240/240; raw bars match 238/240 with 2 explained reference scalings; zero
   unexplained mismatches; 16 provider requests.
+- Full Phase 1 Nifty 200 parity: **PASS**. 184,902 / 184,902 reference rows
+  matched; 0 missing; 0 unexplained raw; 0 unexplained adjusted; 50
+  reference-scaled fields; 559 reference missing adjustments; 1,142
+  candidate-only BE/special-session rows.
 - The reference BharatStock raw/volume is provider-scaled on some rows. NSE raw
   is consistent. Adjusted close is the economic parity gate. The evaluator's
   raw-basis decision remains separate.
+- Phase 2 is in progress: live path migration and the single research timer.
 
 ## Step 0 — complete
 

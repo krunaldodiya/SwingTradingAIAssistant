@@ -216,3 +216,28 @@ def test_parity_classifies_reference_missing_adjustment(tmp_path: Path) -> None:
     assert report["status"] == "PASS"
     assert report["reference_adjustment_missing"] == 1
     assert report["adjusted_mismatches"] == 0
+
+
+def test_parity_filters_to_the_requested_universe(tmp_path: Path) -> None:
+    _write(tmp_path, "bharatstock")
+    _write(tmp_path, "nse-bhavcopy")
+    included = _module().compare(
+        tmp_path,
+        reference="bharatstock",
+        candidate="nse-bhavcopy",
+        start=_START,
+        end=_END,
+        symbols={"RELIANCE"},
+    )
+    assert included["reference_rows"] == 1
+    assert included["universe_symbol_count"] == 1
+    excluded = _module().compare(
+        tmp_path,
+        reference="bharatstock",
+        candidate="nse-bhavcopy",
+        start=_START,
+        end=_END,
+        symbols={"OTHER"},
+    )
+    assert excluded["reference_rows"] == 0
+    assert excluded["status"] == "PASS"

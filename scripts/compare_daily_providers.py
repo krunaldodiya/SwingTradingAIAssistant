@@ -9,6 +9,9 @@ equal split/bonus adjusted close and factor. The script is read-only.
 from __future__ import annotations
 
 import argparse
+import base64
+import csv
+import io
 import json
 import sys
 from datetime import date
@@ -167,6 +170,7 @@ def compare(  # noqa: C901 - explicit parity classification boundary
     candidate: str,
     start: date,
     end: date,
+    symbols: set[str] | None = None,
     max_examples: int = 20,
 ) -> dict[str, object]:
     if not storage_root.is_absolute():
@@ -175,8 +179,19 @@ def compare(  # noqa: C901 - explicit parity classification boundary
         raise ValueError("reference and candidate must differ")
     if start > end or max_examples < 0:
         raise ValueError("invalid comparison bounds")
+    if symbols is not None and (
+        not symbols or any(type(symbol) is not str or not symbol for symbol in symbols)
+    ):
+        raise ValueError("invalid symbol filter")
     reference_rows = _load(storage_root, reference, start, end)
     candidate_rows = _load(storage_root, candidate, start, end)
+    if symbols is not None:
+        reference_rows = {
+            key: value for key, value in reference_rows.items() if key[0] in symbols
+        }
+        candidate_rows = {
+            key: value for key, value in candidate_rows.items() if key[0] in symbols
+        }
     raw_mismatches: list[dict[str, object]] = []
     raw_scaled_mismatches: list[dict[str, object]] = []
     adjusted_mismatches: list[dict[str, object]] = []
@@ -272,6 +287,7 @@ def compare(  # noqa: C901 - explicit parity classification boundary
         "end": end.isoformat(),
         "reference_rows": len(reference_rows),
         "candidate_rows": len(candidate_rows),
+        "universe_symbol_count": None if symbols is None else len(symbols),
         "matched": len(reference_rows) - len(missing),
         "raw_mismatches": len(raw_mismatches),
         "raw_scaled_mismatches": len(raw_scaled_mismatches),
@@ -306,6 +322,31 @@ def compare(  # noqa: C901 - explicit parity classification boundary
     }
 
 
+def _universe_symbols(path: Path) -> set[str]:
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        raise ValueError("universe snapshot is unreadable") from None
+    if not isinstance(raw, dict):
+        raise ValueError("universe snapshot is invalid")
+    encoded = cast(dict[str, object], raw).get("nifty200_source_csv_base64")
+    if not isinstance(encoded, str):
+        raise ValueError("universe snapshot has no Nifty 200 CSV")
+    try:
+        text = base64.b64decode(encoded).decode("utf-8")
+        rows = list(csv.DictReader(io.StringIO(text)))
+    except (ValueError, UnicodeError, csv.Error):
+        raise ValueError("universe snapshot CSV is invalid") from None
+    symbols = {
+        str(row.get("Symbol") or "").strip()
+        for row in rows
+        if str(row.get("Symbol") or "").strip()
+    }
+    if not symbols:
+        raise ValueError("universe snapshot has no symbols")
+    return symbols
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="compare-daily-providers")
     parser.add_argument("--storage-root", type=Path, required=True)
@@ -313,6 +354,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--candidate", default="nse-bhavcopy")
     parser.add_argument("--start", type=date.fromisoformat, required=True)
     parser.add_argument("--end", type=date.fromisoformat, required=True)
+    parser.add_argument("--universe-snapshot", type=Path)
     parser.add_argument("--max-examples", type=int, default=20)
     return parser
 
@@ -320,12 +362,18 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        symbols = (
+            None
+            if args.universe_snapshot is None
+            else _universe_symbols(args.universe_snapshot)
+        )
         report = compare(
             args.storage_root,
             reference=args.reference,
             candidate=args.candidate,
             start=args.start,
             end=args.end,
+            symbols=symbols,
             max_examples=args.max_examples,
         )
     except ValueError as error:
