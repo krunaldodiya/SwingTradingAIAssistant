@@ -8,7 +8,10 @@ monthly start/end/return, loss attribution, and every signal detail.
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
+import math
 from calendar import monthrange
 from collections import defaultdict
 from collections.abc import Sequence
@@ -17,6 +20,7 @@ from datetime import date
 from pathlib import Path
 from typing import Final
 
+from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 from . import walkforward_eval as wf
 
 REPORT_SCHEMA: Final = "swing-walkforward-month-report@v1"
@@ -50,6 +54,104 @@ class MonthEquity:
             "end_equity": round(self.end_equity, 2),
             "return_pct": round(self.return_pct, 2),
         }
+
+
+@dataclass(frozen=True, slots=True)
+class TradeSizing:
+    entry_equity: float
+    quantity: int
+    capital_deployed: float
+    risk_amount: float
+
+
+def _universe_identity(storage_root: Path) -> dict[str, tuple[str, str]]:
+    try:
+        universe = read_historic_nifty_universe(storage_root)
+    except Exception:  # noqa: BLE001 - synthetic stores may omit the snapshot
+        return {}
+    identity: dict[str, tuple[str, str]] = {}
+    for raw_csv in (universe.nifty200_source_csv, universe.nifty100_source_csv):
+        try:
+            rows = csv.DictReader(io.StringIO(raw_csv.decode("utf-8")))
+            for row in rows:
+                symbol = str(row.get("Symbol", "")).strip()
+                isin = str(row.get("ISIN Code", "")).strip()
+                company = str(row.get("Company Name", "")).strip()
+                if symbol and isin:
+                    identity.setdefault(symbol, (isin, company))
+        except (UnicodeError, csv.Error):
+            continue
+    return identity
+
+
+def _exit_time_label(trade: wf.SimulatedTrade) -> str:
+    if (
+        trade.resolution_source == "1M_INTRADAY"
+        and trade.exit_timestamp_ist is not None
+    ):
+        return trade.exit_timestamp_ist.strftime("%Y-%m-%d %H:%M IST")
+    if trade.exit_reason in {"GAP_STOP", "GAP_TARGET"}:
+        return f"{trade.exit_session} 09:15 IST"
+    if trade.exit_reason in {"TIME_STOP", "WINDOW_END", "TRAIL_EMA_STOP"}:
+        return f"{trade.exit_session} 15:30 IST"
+    return f"{trade.exit_session} INTRADAY_UNKNOWN"
+
+
+def portfolio_sizing(
+    trades: Sequence[wf.SimulatedTrade],
+    *,
+    risk_pct: float,
+    max_slots: int,
+    starting_capital: float,
+) -> dict[wf.SimulatedTrade, TradeSizing]:
+    """Reconstruct entry equity and position size for every selected trade."""
+    risk = risk_pct / 100.0
+    ordered = sorted(
+        trades, key=lambda trade: (trade.entry_session, -trade.rs_score, trade.symbol)
+    )
+    by_day: dict[date, list[wf.SimulatedTrade]] = defaultdict(list)
+    for trade in ordered:
+        by_day[trade.entry_session].append(trade)
+    days = sorted(
+        {trade.entry_session for trade in trades}
+        | {trade.exit_session for trade in trades}
+    )
+    active: list[tuple[wf.SimulatedTrade, float]] = []
+    equity = 1.0
+    sizing: dict[wf.SimulatedTrade, TradeSizing] = {}
+    for day in days:
+        still: list[tuple[wf.SimulatedTrade, float]] = []
+        for trade, entry_equity in active:
+            if trade.exit_session < day:
+                equity += entry_equity * risk * trade.net_r
+            else:
+                still.append((trade, entry_equity))
+        active = still
+        for trade in by_day.get(day, []):
+            if len(active) >= max_slots:
+                continue
+            risk_per_share = trade.entry_price - trade.stop_price
+            risk_amount = equity * starting_capital * risk
+            quantity = (
+                max(0, math.floor(risk_amount / risk_per_share))
+                if risk_per_share > 0
+                else 0
+            )
+            sizing[trade] = TradeSizing(
+                entry_equity=equity * starting_capital,
+                quantity=quantity,
+                capital_deployed=quantity * trade.entry_price,
+                risk_amount=risk_amount,
+            )
+            active.append((trade, equity))
+        still = []
+        for trade, entry_equity in active:
+            if trade.exit_session <= day:
+                equity += entry_equity * risk * trade.net_r
+            else:
+                still.append((trade, entry_equity))
+        active = still
+    return sizing
 
 
 def _mark_net_r(trade: wf.SimulatedTrade, close: float) -> float:
@@ -180,13 +282,28 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     return rows, last_snapshot * starting_capital, taken
 
 
-def _signal_row(trade: wf.SimulatedTrade, selected: bool) -> str:
+def _signal_row(
+    trade: wf.SimulatedTrade,
+    selected: bool,
+    *,
+    identity: tuple[str, str],
+    sizing_one: TradeSizing | None,
+    sizing_two: TradeSizing | None,
+) -> str:
+    isin, company = identity
+    qty_one = "—" if sizing_one is None else str(sizing_one.quantity)
+    cap_one = "—" if sizing_one is None else _money(sizing_one.capital_deployed)
+    qty_two = "—" if sizing_two is None else str(sizing_two.quantity)
+    cap_two = "—" if sizing_two is None else _money(sizing_two.capital_deployed)
+    risk_per_share = trade.entry_price - trade.stop_price
     return (
-        f"| {trade.signal_session} | {trade.symbol} | {trade.entry_session} | "
-        f"{trade.entry_price:.2f} | {trade.stop_price:.2f} | "
-        f"{trade.target_price:.2f} | {trade.exit_session} | {trade.exit_price:.2f} | "
-        f"{trade.exit_reason} | {trade.gross_r:+.3f} | {trade.net_r:+.3f} | "
-        f"{trade.regime_label} | {trade.rs_score:+.2f} | "
+        f"| {trade.signal_session} | {trade.symbol} | {isin} | {company} | "
+        f"{trade.entry_session} 09:15 IST | {trade.entry_price:.2f} | "
+        f"{trade.stop_price:.2f} | {trade.target_price:.2f} | "
+        f"{risk_per_share:.2f} | {_exit_time_label(trade)} | "
+        f"{trade.exit_price:.2f} | {trade.exit_reason} | {trade.gross_r:+.3f} | "
+        f"{trade.net_r:+.3f} | {trade.regime_label} | {trade.rs_score:+.2f} | "
+        f"{qty_one} | {cap_one} | {qty_two} | {cap_two} | "
         f"{'TAKEN' if selected else 'SKIPPED'} | {trade.resolution_source} |"
     )
 
@@ -199,6 +316,8 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
     strategy_trades: dict[str, list[wf.SimulatedTrade]],
     selected_by_strategy: dict[str, set[wf.SimulatedTrade]],
     monthly_by_risk: dict[str, dict[str, list[MonthEquity]]],
+    sizing_by_risk: dict[str, dict[str, dict[wf.SimulatedTrade, TradeSizing]]],
+    identity: dict[str, tuple[str, str]],
 ) -> None:
     (folder / "signals").mkdir(mode=0o700, parents=True, exist_ok=True)
     (folder / "data").mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -215,8 +334,8 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
             "| Strategy | Month | Starting equity | Ending equity | Portfolio return |",
             "|---|---|---:|---:|---:|",
         ]
-        for name, rows in strategies.items():
-            row = next((item for item in rows if item.month == month), None)
+        for name, month_rows in strategies.items():
+            row = next((item for item in month_rows if item.month == month), None)
             if row is None:
                 continue
             summary.append(
@@ -256,11 +375,17 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
             f"- Signals: {len(month_trades)}; taken: {len(taken)}; skipped: {len(skipped)}",
             f"- Taken net R: {taken_r:+.2f}; skipped net R: {skipped_r:+.2f}",
             "",
-            "| Signal | Symbol | Entry | Entry ₹ | Stop ₹ | Target ₹ | Exit | Exit ₹ | Reason | Gross R | Net R | Regime | RS | Slot | Source |",
-            "|---|---|---|---:|---:|---:|---|---:|---|---:|---:|---|---:|---|---|",
+            "| Signal | Symbol | ISIN | Company | Entry time | Entry ₹ | Stop ₹ | Target ₹ | Risk/share ₹ | Exit time | Exit ₹ | Reason | Gross R | Net R | Regime | RS | Qty @1% | Capital @1% | Qty @2% | Capital @2% | Slot | Source |",
+            "|---|---|---|---|---|---:|---:|---:|---:|---|---:|---|---:|---:|---|---:|---:|---:|---:|---:|---|---|",
         ]
         details += [
-            _signal_row(trade, trade in selected)
+            _signal_row(
+                trade,
+                trade in selected,
+                identity=identity.get(trade.symbol, ("", "")),
+                sizing_one=sizing_by_risk.get("1", {}).get(name, {}).get(trade),
+                sizing_two=sizing_by_risk.get("2", {}).get(name, {}).get(trade),
+            )
             for trade in sorted(
                 month_trades, key=lambda trade: (trade.signal_session, trade.symbol)
             )
@@ -318,16 +443,23 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
         )
         + "\n"
     )
-    payload = {
-        "schema": REPORT_SCHEMA,
-        "month": month,
-        "signals": {
-            name: [
+    signals_payload: dict[str, list[dict[str, object]]] = {}
+    for name, trades in strategy_trades.items():
+        signal_rows: list[dict[str, object]] = []
+        for trade in trades:
+            if f"{trade.signal_session.year}-{trade.signal_session.month:02d}" != month:
+                continue
+            one = sizing_by_risk.get("1", {}).get(name, {}).get(trade)
+            two = sizing_by_risk.get("2", {}).get(name, {}).get(trade)
+            isin, company = identity.get(trade.symbol, ("", ""))
+            signal_rows.append(
                 {
                     "signal_session": trade.signal_session.isoformat(),
                     "entry_session": trade.entry_session.isoformat(),
                     "exit_session": trade.exit_session.isoformat(),
                     "symbol": trade.symbol,
+                    "isin": isin,
+                    "company_name": company,
                     "entry_price": trade.entry_price,
                     "stop_price": trade.stop_price,
                     "target_price": trade.target_price,
@@ -339,13 +471,19 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
                     "rs_score": trade.rs_score,
                     "taken_by_10_slot": trade in selected_by_strategy[name],
                     "resolution_source": trade.resolution_source,
+                    "entry_time_ist": "09:15",
+                    "exit_time_ist": _exit_time_label(trade),
+                    "quantity_at_1pct": None if one is None else one.quantity,
+                    "capital_at_1pct": None if one is None else one.capital_deployed,
+                    "quantity_at_2pct": None if two is None else two.quantity,
+                    "capital_at_2pct": None if two is None else two.capital_deployed,
                 }
-                for trade in trades
-                if f"{trade.signal_session.year}-{trade.signal_session.month:02d}"
-                == month
-            ]
-            for name, trades in strategy_trades.items()
-        },
+            )
+        signals_payload[name] = signal_rows
+    payload = {
+        "schema": REPORT_SCHEMA,
+        "month": month,
+        "signals": signals_payload,
     }
     (folder / "data" / "signals.json").write_text(
         json.dumps(payload, indent=2, sort_keys=True) + "\n"
@@ -392,6 +530,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         symbol: {bar.session: bar.close for bar in data.bars}
         for symbol, data in series.items()
     }
+    identity = _universe_identity(storage_root)
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     for child in output_dir.iterdir():
         if child.is_dir():
@@ -431,6 +570,10 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
             "1": {},
             "2": {},
         }
+        sizing_by_risk: dict[str, dict[str, dict[wf.SimulatedTrade, TradeSizing]]] = {
+            "1": {},
+            "2": {},
+        }
         for risk_label, risk_pct in (("1", 1.0), ("2", 2.0)):
             for name, trades in strategy_trades.items():
                 rows, _, _ = simulate_calendar_portfolio(
@@ -443,6 +586,12 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     starting_capital=capital_inr,
                 )
                 monthly_by_risk[risk_label][name] = rows
+                sizing_by_risk[risk_label][name] = portfolio_sizing(
+                    trades,
+                    risk_pct=risk_pct,
+                    max_slots=max_slots,
+                    starting_capital=capital_inr,
+                )
         months = (
             [f"{year}-{month}" for month in _MONTHS[: year_end.month]]
             if year_end.year == year and year_end.month != 12
@@ -456,6 +605,8 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 strategy_trades=strategy_trades,
                 selected_by_strategy=selected,
                 monthly_by_risk=monthly_by_risk,
+                sizing_by_risk=sizing_by_risk,
+                identity=identity,
             )
             index.append(f"- [{month}]({month}/README.md)")
     (output_dir / "README.md").write_text("\n".join(index) + "\n")
