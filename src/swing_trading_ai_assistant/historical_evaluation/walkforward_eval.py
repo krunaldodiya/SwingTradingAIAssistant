@@ -16,10 +16,12 @@ import pyarrow.parquet as _pyarrow_parquet  # pyright: ignore[reportMissingImpor
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 from .portfolio_risk import (
+    EventBlackoutEvidence,
     RiskPolicy,
     RiskRejection,
     build_return_series,
     check_entry,
+    load_event_blackout_evidence,
     load_sector_map,
     rejection_counts,
 )
@@ -843,6 +845,7 @@ def _run_portfolio_days(
     policy: RiskPolicy | None,
     sectors: dict[str, str] | None,
     returns: dict[str, dict[date, float]] | None,
+    event_evidence: EventBlackoutEvidence | None,
 ) -> tuple[float, float, list[SimulatedTrade], int, int, list[RiskRejection]]:
     equity = 1.0
     peak = 1.0
@@ -885,6 +888,7 @@ def _run_portfolio_days(
                     returns=returns or {},
                     risk_pct=risk_pct,
                     policy=policy,
+                    event_evidence=event_evidence,
                 )
                 if rejection is not None:
                     rejections.append(rejection)
@@ -909,6 +913,7 @@ def simulate_portfolio(
     risk_policy: RiskPolicy | None = None,
     sectors: dict[str, str] | None = None,
     returns: dict[str, dict[date, float]] | None = None,
+    event_evidence: EventBlackoutEvidence | None = None,
 ) -> dict[str, object]:
     """Simulate a slot-capped portfolio with fixed fractional risk.
 
@@ -943,6 +948,7 @@ def simulate_portfolio(
         policy=risk_policy,
         sectors=sectors,
         returns=returns,
+        event_evidence=event_evidence,
     )
     net_r = sum(trade.net_r for trade in taken)
     wins = sum(trade.net_r for trade in taken if trade.net_r > 0)
@@ -1367,6 +1373,11 @@ def run_walkforward_evaluation(
     cross_section = _compute_daily_cross_section(series_map)
     all_dates = cross_section[0]
     sector_map = load_sector_map(storage_root) if risk_policy is not None else None
+    event_evidence = (
+        load_event_blackout_evidence(storage_root, symbols=set(series_map))
+        if risk_policy is not None and risk_policy.earnings_blackout_enabled
+        else None
+    )
     return_series = (
         build_return_series(
             {
@@ -1442,6 +1453,7 @@ def run_walkforward_evaluation(
                 risk_policy=risk_policy,
                 sectors=sector_map,
                 returns=return_series,
+                event_evidence=event_evidence,
             )
         strategy_reports[name] = report
 
@@ -1467,6 +1479,11 @@ def run_walkforward_evaluation(
             "max_correlation": risk_policy.max_correlation,
             "correlation_lookback": risk_policy.correlation_lookback,
             "max_heat_pct": risk_policy.max_heat_pct,
+            "earnings_blackout_enabled": risk_policy.earnings_blackout_enabled,
+            "earnings_blackout_sessions": risk_policy.earnings_blackout_sessions,
+            "event_evidence_available": (
+                None if event_evidence is None else event_evidence.available
+            ),
         }
     membership_basis = _membership_basis(storage_root, symbols, start_date)
     provenance: dict[str, object] = {
@@ -1632,6 +1649,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--max-correlation", type=float, default=0.85)
     parser.add_argument("--correlation-lookback", type=int, default=60)
     parser.add_argument("--max-heat-pct", type=float, default=20.0)
+    parser.add_argument("--earnings-blackout", action="store_true")
     parser.add_argument("--allow-unfiltered", action="store_true")
     parser.add_argument("--disable-risk-controls", action="store_true")
     parser.add_argument("--output", choices=("table", "json"), default="table")
@@ -1646,6 +1664,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_correlation=args.max_correlation,
             correlation_lookback=args.correlation_lookback,
             max_heat_pct=args.max_heat_pct,
+            earnings_blackout_enabled=args.earnings_blackout,
         )
     )
     report = run_walkforward_evaluation(

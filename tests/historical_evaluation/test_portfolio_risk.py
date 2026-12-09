@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
 from swing_trading_ai_assistant.historical_evaluation.portfolio_risk import (
     DEFAULT_MAX_HEAT_PCT,
+    EventBlackoutEvidence,
     RiskPolicy,
     build_return_series,
     check_entry,
+    load_event_blackout_evidence,
 )
 from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     SimulatedTrade,
@@ -172,12 +176,82 @@ def test_build_return_series_and_portfolio_rejections() -> None:
     assert result["risk_policy"] is not None
 
 
+def test_event_blackout_blocks_inside_window_and_fails_closed() -> None:
+    policy = RiskPolicy(
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=None,
+        earnings_blackout_enabled=True,
+        earnings_blackout_sessions=3,
+    )
+    evidence = EventBlackoutEvidence(
+        available=True,
+        identity="events-sha",
+        events={"A": (date(2026, 1, 10),)},
+    )
+    common = {
+        "symbol": "A",
+        "regime_label": "HEALTHY_RECOVERY_THRUST",
+        "active_symbols": [],
+        "sectors": {},
+        "returns": {},
+        "risk_pct": 1.0,
+        "policy": policy,
+        "event_evidence": evidence,
+    }
+    inside = check_entry(entry_session=date(2026, 1, 8), **common)
+    assert inside is not None and inside.reason == "EVENT_BLACKOUT"
+    outside = check_entry(entry_session=date(2026, 1, 6), **common)
+    assert outside is None
+    unavailable = check_entry(
+        entry_session=date(2026, 1, 8),
+        **{**common, "event_evidence": None},
+    )
+    assert unavailable is not None
+    assert unavailable.reason == "EVENT_EVIDENCE_UNAVAILABLE"
+    disabled = RiskPolicy(
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=None,
+        earnings_blackout_enabled=False,
+    )
+    assert (
+        check_entry(
+            entry_session=date(2026, 1, 8),
+            **{**common, "policy": disabled, "event_evidence": None},
+        )
+        is None
+    )
+
+
+def test_event_evidence_loader_requires_complete_coverage(tmp_path: Path) -> None:
+    directory = tmp_path / "event-blackout"
+    directory.mkdir()
+    assert not load_event_blackout_evidence(tmp_path, symbols={"A"}).available
+    (directory / "events.json").write_text(
+        json.dumps(
+            {
+                "schema": "event-blackout@v1",
+                "source": "retained-results-calendar",
+                "events": {"A": ["2026-01-10"]},
+            }
+        )
+    )
+    loaded = load_event_blackout_evidence(tmp_path, symbols={"A", "B"})
+    assert not loaded.available
+    assert loaded.reason == "EVENT_EVIDENCE_INCOMPLETE"
+    complete = load_event_blackout_evidence(tmp_path, symbols={"A"})
+    assert complete.available
+    assert complete.events["A"] == (date(2026, 1, 10),)
+
+
 def test_risk_policy_validation() -> None:
     for kwargs in (
         {"max_sector_positions": 0},
         {"max_correlation": 1.5},
         {"correlation_lookback": 10},
         {"max_heat_pct": 0},
+        {"earnings_blackout_sessions": 0},
     ):
         with pytest.raises(ValueError):
             RiskPolicy(**kwargs)
