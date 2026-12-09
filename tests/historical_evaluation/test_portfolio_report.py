@@ -135,6 +135,22 @@ def test_write_month_folder_produces_required_markdown_and_signals(
             ]
         },
     }
+    sizing = {
+        "1": {
+            "leadership_20d_bo": report.portfolio_sizing(
+                trades, risk_pct=1.0, max_slots=10, starting_capital=1_000_000.0
+            )
+        },
+        "2": {
+            "leadership_20d_bo": report.portfolio_sizing(
+                trades, risk_pct=2.0, max_slots=10, starting_capital=1_000_000.0
+            )
+        },
+    }
+    identity = {
+        "WIN": ("INE000A01001", "Winner Ltd"),
+        "LOSS": ("INE000A01002", "Loser Ltd"),
+    }
     folder = tmp_path / "2026-01"
     report._write_month_folder(
         folder,
@@ -143,6 +159,8 @@ def test_write_month_folder_produces_required_markdown_and_signals(
         strategy_trades={"leadership_20d_bo": trades},
         selected_by_strategy={"leadership_20d_bo": selected},
         monthly_by_risk=monthly,
+        sizing_by_risk=sizing,
+        identity=identity,
     )
     summary = (folder / "monthly-summary.md").read_text()
     assert (
@@ -156,6 +174,9 @@ def test_write_month_folder_produces_required_markdown_and_signals(
     details = (folder / "signals" / "leadership_20d_bo.md").read_text()
     assert "WIN" in details and "TAKEN" in details
     assert "LOSS" in details
+    assert "Company" in details and "Winner Ltd" in details
+    assert "Qty @1%" in details and "Qty @2%" in details
+    assert "09:15 IST" in details
     loss = (folder / "loss-analysis.md").read_text()
     assert "10 worst taken trades" in loss
     assert (folder / "data" / "signals.json").is_file()
