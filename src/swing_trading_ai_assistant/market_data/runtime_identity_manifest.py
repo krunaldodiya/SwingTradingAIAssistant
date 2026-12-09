@@ -27,7 +27,7 @@ MARKET_DATA_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "bounded_nifty50_workflow.py": "a19c2a4c1ddcd1dbf281e8c92f7db0f21f51eadf5aa394310118c5595270dde5",
     "daily_candle_provider.py": "a3ad0a7dddf55e34d2a37337183d5c9f1b0c925be1ab087d34bf9b332db71925",
     "daily_candle_store.py": "545d54cb6a4b1a95ee31251e37130ea3120149e74452b770484b0025d22ea12e",
-    "nse_bhavcopy.py": "594c8e4d031302929f7756c2df7a8ccfd1a94268bc109fb367981d294b4ec1b4",
+    "nse_bhavcopy.py": "f092617c7dfa6a8f47863b897e6d14973e0212a2ae5531da0ae9f84e2726a5a0",
     "capture_forward_adjusted_ohlcv.py": "392431179a4ec08d18f117fc584c6c8b413e5646102f20618b8745bfa292b8b7",
     "capture_forward_adjusted_ohlcv_cli.py": "015c8a1fd168bdc749ce8e23605d50717c386af96aeedb8ee9a0fb6f07a497d0",
     "capture_forward_adjusted_ohlcv_runtime_identity_manifest.py": "8af6b5210c0b0ecad52510a88fbe2e43d0b2aafbc200b59e7de9f0f9993da94d",

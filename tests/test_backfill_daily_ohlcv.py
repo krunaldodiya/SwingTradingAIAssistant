@@ -6,7 +6,7 @@ import base64
 import importlib.util
 import json
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
@@ -19,6 +19,9 @@ from swing_trading_ai_assistant.market_data.daily_candle_provider import (
     DailyProviderBar,
     DailyProviderError,
     DailyProviderRateLimited,
+)
+from swing_trading_ai_assistant.market_data.daily_candle_store import (
+    write_daily_candle_dataset,
 )
 from swing_trading_ai_assistant.market_data.nse_bhavcopy import (
     NseBhavcopyProvider,
@@ -382,3 +385,33 @@ def test_retained_sessions_reads_retained_calendar(tmp_path: Path) -> None:
         date(2023, 1, 2),
         date(2023, 1, 3),
     )
+
+
+def test_retained_sessions_ignores_a_partial_calendar(tmp_path: Path) -> None:
+    path = tmp_path / "calendar-schedules" / "sha256" / "partial.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        json.dumps(
+            {
+                "covered_from": "2023-01-01",
+                "covered_to": "2023-12-31",
+                "sessions": [{"trade_date": "2023-01-02"}],
+            }
+        )
+    )
+    assert _module()._retained_sessions(tmp_path, date(2023, 1, 1), _END) is None
+
+
+def test_covered_keys_ignores_backup_provider_directory(tmp_path: Path) -> None:
+    instrument = _instruments(_ROWS)[0]
+    write_daily_candle_dataset(
+        tmp_path,
+        "nse-bhavcopy",
+        (_bar(instrument, _START),),
+        retrieved_at=datetime(2024, 1, 1, tzinfo=UTC),
+        adjustment_basis="SPLIT_AND_BONUS_ADJUSTED",
+    )
+    source = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy"
+    target = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy-partial"
+    source.rename(target)
+    assert _module()._covered_keys(tmp_path, "nse-bhavcopy") == set()

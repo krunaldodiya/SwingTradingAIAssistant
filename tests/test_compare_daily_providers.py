@@ -161,3 +161,83 @@ def test_parity_classifies_reference_raw_scaled_rows(tmp_path: Path) -> None:
     assert report["raw_scaled_mismatches"] >= 1
     assert report["raw_mismatches"] == 0
     assert report["adjusted_mismatches"] == 0
+
+
+def test_parity_accepts_adjusted_rounding(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "bharatstock",
+        close="556.1",
+        adjusted="185.3667",
+        factor="0.3333333333333333",
+    )
+    _write(
+        tmp_path,
+        "nse-bhavcopy",
+        close="556.1",
+        adjusted="185.3666666666666666666666667",
+        factor="0.3333333333333333333333333333",
+        retrieved_at=datetime(2024, 2, 2, tzinfo=UTC),
+    )
+    report = _module().compare(
+        tmp_path,
+        reference="bharatstock",
+        candidate="nse-bhavcopy",
+        start=_START,
+        end=_END,
+    )
+    assert report["status"] == "PASS"
+    assert report["adjusted_mismatches"] == 0
+
+
+def test_parity_classifies_reference_missing_adjustment(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "bharatstock",
+        close="100",
+        adjusted="100",
+        factor="1",
+    )
+    _write(
+        tmp_path,
+        "nse-bhavcopy",
+        close="100",
+        adjusted="50",
+        factor="0.5",
+        retrieved_at=datetime(2024, 2, 2, tzinfo=UTC),
+    )
+    report = _module().compare(
+        tmp_path,
+        reference="bharatstock",
+        candidate="nse-bhavcopy",
+        start=_START,
+        end=_END,
+    )
+    assert report["status"] == "PASS"
+    assert report["reference_adjustment_missing"] == 1
+    assert report["adjusted_mismatches"] == 0
+
+
+def test_parity_filters_to_the_requested_universe(tmp_path: Path) -> None:
+    _write(tmp_path, "bharatstock")
+    _write(tmp_path, "nse-bhavcopy")
+    included = _module().compare(
+        tmp_path,
+        reference="bharatstock",
+        candidate="nse-bhavcopy",
+        start=_START,
+        end=_END,
+        symbols={"RELIANCE"},
+    )
+    assert included["reference_rows"] == 1
+    assert included["universe_symbol_count"] == 1
+    excluded = _module().compare(
+        tmp_path,
+        reference="bharatstock",
+        candidate="nse-bhavcopy",
+        start=_START,
+        end=_END,
+        symbols={"OTHER"},
+    )
+    assert excluded["reference_rows"] == 0
+    assert excluded["status"] == "PASS"

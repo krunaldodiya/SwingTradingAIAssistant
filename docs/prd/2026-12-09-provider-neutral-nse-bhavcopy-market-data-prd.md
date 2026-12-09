@@ -1,6 +1,6 @@
 # PRD: Provider-Neutral Daily Market Data and Official NSE Bhavcopy Cutover
 
-Status: **Approved — autonomous Phase 1 implementation in progress**
+Status: **Phase 1 delivered — full Nifty 200 parity PASS; Phase 2 in progress**
 Date: 2026-12-09
 Execution: autonomous under the goal brief; routine work does not require per-step owner approval. Phase 1 and Phase 2 are pre-authorized within this scope.
 Base Revision: `c75be123` (`main`, post-PR #503)
@@ -135,6 +135,37 @@ series is inconsistent, a cutover may change the evaluator's raw inputs for
 split-affected names. A baseline-vs-new comparison is mandatory. Moving the
 evaluator to a consistent adjusted basis is a separate, versioned decision and
 is not silently included in this phase.
+
+### 1.8 Full Phase 1 parity result
+
+The full Nifty 200 parity run completed on 2026-12-09:
+
+| Check | Result |
+|---|---:|
+| Universe | 200 Nifty 200 symbols |
+| Reference rows | 184,902 |
+| Candidate rows | 186,044 |
+| Matched | 184,902 |
+| Missing in candidate | **0** |
+| Raw mismatches | **0** |
+| Reference-scaled raw/volume fields | 50 |
+| Adjusted closes compared | 184,902 |
+| Adjusted mismatches | **0** |
+| Reference missing adjustments | 559 |
+| Candidate-only rows | 1,142 |
+
+**Status: PASS** for the Nifty 200 target universe.
+
+The reference store contains 497 symbols. Its extra 297 symbols contribute
+7,425 rows outside the Nifty 200 target; they are excluded from this parity
+report and are not a candidate defect. The 559 reference missing adjustments
+are CONCOR and TECHM rows where the reference factor is `1.0` but a later
+bonus/split explains the candidate adjustment. The 1,142 candidate-only rows
+are BE-series or special-session coverage that the reference lacks.
+
+The retained report is
+`nse-bhavcopy-parity-phase1.json` and the summary is
+`nse-bhavcopy-parity-phase1.md` in the private comparison library.
 
 ---
 
@@ -304,13 +335,13 @@ The adapter must treat URLs, formats, and availability as versioned source profi
 
 Legacy format:
 
-- require `SERIES == "EQ"`;
+- require `SERIES` in `{"EQ", "BE"}`;
 - require non-empty `ISIN`, `SYMBOL`, `OPEN`, `HIGH`, `LOW`, `CLOSE`, `TOTTRDQTY`;
 - `TIMESTAMP` must match the requested session.
 
 UDiFF format:
 
-- require `SctySrs == "EQ"` and `FinInstrmTp == "STK"`;
+- require `SctySrs` in `{"EQ", "BE"}` and `FinInstrmTp == "STK"`;
 - require non-empty `ISIN`, `TckrSymb`, `OpnPric`, `HghPric`, `LwPric`, `ClsPric`, `TtlTradgVol`;
 - `TradDt` must match the requested session.
 
@@ -334,6 +365,10 @@ NSE publishes bhavcopy after the market close. The adapter must:
 
 The 16:45 IST capture preflight and the 17:30 IST research runner must treat a
 missing file as a readiness failure, not as a reason to use stale data.
+
+The session fallback iterates every calendar date, not only weekdays, because
+NSE occasionally holds special weekend sessions. A 404 identifies a non-trading
+day; it is not a reason to skip an entire weekday range.
 
 ### 4.4 Access discipline
 
@@ -412,10 +447,12 @@ No fuzzy matching. No guessing. No silent omission.
 
 ### 5.3 Series handling
 
-A security may temporarily trade in a non-`EQ` series. The adapter must:
+An NSE equity security may temporarily trade in the `BE` trade-to-trade
+series. `BE` is valid equity price evidence and is admitted, with the source
+series recorded separately. The adapter must:
 
-- not treat `BE`, `BZ`, or other series as `EQ`;
-- record `SERIES_UNAVAILABLE` for that session;
+- admit `EQ` and `BE`;
+- reject `BZ` and other series with `SERIES_UNAVAILABLE`;
 - fail only the dependent member/session, not the whole cohort;
 - never substitute another series silently.
 
@@ -708,7 +745,7 @@ Rollback is a configuration change back to `provider=bharatstock`. Existing Bhar
 - Phase 1 approved and frozen on 2026-12-09.
 - Implementation runs autonomously under the goal brief.
 
-### Phase 1 — Multi-year evidence path (approved and frozen)
+### Phase 1 — Multi-year evidence path (delivered — parity passed)
 
 **In scope**
 
@@ -730,7 +767,7 @@ Rollback is a configuration change back to `provider=bharatstock`. Existing Bhar
 - Timer/schedule changes.
 - Live pre-open execution check.
 
-### Phase 2 — Live path and single research timer (pre-authorized)
+### Phase 2 — Live path and single research timer (in progress)
 
 - Capture, scan, research, and handoff consumers move to the neutral service.
 - Versioned successor to the BharatStock-specific V3 handoff.

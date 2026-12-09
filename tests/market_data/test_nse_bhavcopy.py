@@ -36,7 +36,11 @@ def _zip_csv(name: str, text: str) -> bytes:
     return buffer.getvalue()
 
 
-def _legacy_csv(rows: list[tuple[str, str, str, str, str, str, str, str]]) -> bytes:
+def _legacy_csv(
+    rows: list[tuple[str, str, str, str, str, str, str, str]],
+    *,
+    stamp: str = "02-JAN-2023",
+) -> bytes:
     lines = [
         "SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,LAST,PREVCLOSE,TOTTRDQTY,"
         "TOTTRDVAL,TIMESTAMP,TOTALTRADES,ISIN,"
@@ -44,7 +48,7 @@ def _legacy_csv(rows: list[tuple[str, str, str, str, str, str, str, str]]) -> by
     for symbol, series, open_, high, low, close, volume, isin in rows:
         lines.append(
             f"{symbol},{series},{open_},{high},{low},{close},{close},{open_},"
-            f"{volume},1000000,02-JAN-2023,10,{isin},"
+            f"{volume},1000000,{stamp},10,{isin},"
         )
     return _zip_csv("cm02JAN2023bhav.csv", "\n".join(lines) + "\n")
 
@@ -215,7 +219,28 @@ def test_udiff_parse() -> None:
     assert bars[0].volume == 100000
 
 
-def test_non_eq_rows_are_not_substituted() -> None:
+def test_non_equity_series_rows_are_not_substituted() -> None:
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "BZ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            )
+        ]
+    )
+    provider = _provider(_Transport(_responses_for_legacy_session(body)))
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert error.value.code == "PROVIDER_EMPTY_HISTORY"
+
+
+def test_be_series_is_admitted() -> None:
     body = _legacy_csv(
         [
             (
@@ -231,9 +256,9 @@ def test_non_eq_rows_are_not_substituted() -> None:
         ]
     )
     provider = _provider(_Transport(_responses_for_legacy_session(body)))
-    with pytest.raises(DailyProviderError) as error:
-        provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
-    assert error.value.code == "PROVIDER_EMPTY_HISTORY"
+    bars = provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert len(bars) == 1
+    assert bars[0].source_series == "BE"
 
 
 def test_unpublished_expected_session_fails_closed() -> None:
@@ -319,3 +344,80 @@ def test_raw_cache_is_reused(tmp_path: Path) -> None:
     bars = second.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
     assert len(bars) == 1
     assert bars[0].source_isin == _OLD_KOTAK_ISIN
+
+
+def test_request_gate_runs_before_every_request() -> None:
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "EQ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            )
+        ]
+    )
+    calls: list[int] = []
+    provider = NseBhavcopyProvider(
+        transport=_Transport(_responses_for_legacy_session(body)),
+        sessions=(date(2023, 1, 2),),
+        as_of=_AS_OF,
+        request_gate=lambda: calls.append(1),
+    )
+    provider.fetch_daily_bars(_instrument(), date(2023, 1, 2), date(2023, 1, 2))
+    assert len(calls) == provider.requests_used
+
+
+def test_identity_graph_refreshes_when_new_sessions_load() -> None:
+    first = date(2023, 1, 2)
+    second = date(2023, 1, 3)
+    responses: dict[str, bytes | int] = {
+        _session_url(first): _legacy_csv(
+            [
+                (
+                    "KOTAKBANK",
+                    "EQ",
+                    "1827.80",
+                    "1830.00",
+                    "1820.00",
+                    "1825.05",
+                    "1125001",
+                    _OLD_KOTAK_ISIN,
+                )
+            ]
+        ),
+        _session_url(second): _legacy_csv(
+            [
+                (
+                    "KOTAKBANK",
+                    "EQ",
+                    "1825.05",
+                    "1840.00",
+                    "1815.00",
+                    "1830.00",
+                    "1000000",
+                    _OLD_KOTAK_ISIN,
+                )
+            ],
+            stamp="03-JAN-2023",
+        ),
+    }
+    for year in (2023, 2024, 2025, 2026):
+        responses[
+            "https://www.nseindia.in/api/corporates-corporateActions"
+            f"?index=equities&from_date=01-01-{year}&to_date=31-12-{year}"
+        ] = _corporate_actions(year)
+    provider = NseBhavcopyProvider(
+        transport=_Transport(responses),
+        sessions=(first, second),
+        as_of=_AS_OF,
+    )
+    first_bars = provider.fetch_daily_bars(_instrument(), first, first)
+    second_bars = provider.fetch_daily_bars(_instrument(), second, second)
+    assert len(first_bars) == 1
+    assert len(second_bars) == 1
+    assert second_bars[0].session == second

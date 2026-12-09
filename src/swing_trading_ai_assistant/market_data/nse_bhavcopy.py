@@ -280,6 +280,7 @@ class NseBhavcopyProvider:
         cache_raw: bool = True,
         max_requests: int = _MAX_REQUESTS,
         max_body_bytes: int = _MAX_BODY_BYTES,
+        request_gate: Callable[[], None] | None = None,
     ) -> None:
         if storage_root is not None and (
             not storage_root.is_absolute() or not storage_root.is_dir()
@@ -311,11 +312,13 @@ class NseBhavcopyProvider:
         self._as_of = effective_as_of
         self._cache_raw = cache_raw and storage_root is not None
         self._max_requests = max_requests
+        self._request_gate = request_gate
         self._requests_used = 0
         self._sessions_cache: dict[date, _SourceSession | None] = {}
         self._events_cache: dict[int, tuple[_CorporateAction, ...]] = {}
         self._parent: dict[str, str] | None = None
         self._rows_by_root: dict[date, dict[str, list[_SourceRow]]] | None = None
+        self._identity_dirty = True
 
     @property
     def requests_used(self) -> int:
@@ -342,6 +345,12 @@ class NseBhavcopyProvider:
         self._ensure_identity()
         roots = self._canonical_roots(instrument)
         events, events_sha = self._events(start, self._as_of)
+        instrument_events = tuple(
+            event
+            for event in events
+            if event.symbol == instrument.symbol
+            or (event.isin is not None and event.isin == instrument.isin)
+        )
         bars: list[DailyProviderBar] = []
         for session in sessions:
             source = self._sessions_cache.get(session)
@@ -359,7 +368,7 @@ class NseBhavcopyProvider:
             row = next(iter(unique.values()))
             if row.isin in source.invalid_keys or row.symbol in source.invalid_keys:
                 raise DailyProviderError("ROW_INVALID")
-            factor = self._factor_for(row, events)
+            factor = self._factor_for(row, instrument_events)
             bars.append(self._bar(instrument, row, factor, events_sha))
         if not bars:
             raise DailyProviderError("PROVIDER_EMPTY_HISTORY")
@@ -373,8 +382,9 @@ class NseBhavcopyProvider:
         sessions: list[date] = []
         cursor = start
         while cursor <= end:
-            if cursor.weekday() < 5:
-                sessions.append(cursor)
+            # Special weekend sessions exist. Fetch every calendar date and let
+            # a 404 identify a non-trading day rather than assuming Mon-Fri.
+            sessions.append(cursor)
             cursor += timedelta(days=1)
         return tuple(sessions)
 
@@ -384,6 +394,7 @@ class NseBhavcopyProvider:
         cached = self._read_cached_session(session)
         if cached is not None:
             self._sessions_cache[session] = cached
+            self._identity_dirty = True
             return cached
         url = _session_url(session)
         response = self._get(url, "application/zip")
@@ -391,6 +402,7 @@ class NseBhavcopyProvider:
             if self._sessions is not None:
                 raise DailyProviderError("SOURCE_NOT_PUBLISHED")
             self._sessions_cache[session] = None
+            self._identity_dirty = True
             return None
         if response.status_code in {401, 403}:
             raise DailyProviderError("SOURCE_AUTHORIZATION")
@@ -403,11 +415,14 @@ class NseBhavcopyProvider:
         source = self._parse_session(session, response.body)
         self._write_cached_session(source, response.body)
         self._sessions_cache[session] = source
+        self._identity_dirty = True
         return source
 
     def _get(self, url: str, accept: str) -> HttpResponse:
         if self._requests_used >= self._max_requests:
             raise DailyProviderError("REQUEST_BUDGET_EXHAUSTED")
+        if self._request_gate is not None:
+            self._request_gate()
         self._requests_used += 1
         headers = {"User-Agent": DEFAULT_USER_AGENT, "Accept": accept}
         try:
@@ -486,14 +501,11 @@ class NseBhavcopyProvider:
         use_udiff: bool,
     ) -> _SourceRow | None:
         if use_udiff:
-            if (
-                _text(record.get("SctySrs")) != "EQ"
-                or _text(record.get("FinInstrmTp")) != "STK"
-            ):
+            series = _text(record.get("SctySrs"))
+            if series not in {"EQ", "BE"} or _text(record.get("FinInstrmTp")) != "STK":
                 return None
             isin = _text(record.get("ISIN"))
             symbol = _text(record.get("TckrSymb"))
-            series = "EQ"
             open_ = _parse_decimal(record.get("OpnPric"), "open")
             high = _parse_decimal(record.get("HghPric"), "high")
             low = _parse_decimal(record.get("LwPric"), "low")
@@ -501,11 +513,11 @@ class NseBhavcopyProvider:
             volume = _parse_volume(record.get("TtlTradgVol"))
             row_session = _parse_session_date(record.get("TradDt"), ("%Y-%m-%d",))
         else:
-            if _text(record.get("SERIES")) != "EQ":
+            series = _text(record.get("SERIES"))
+            if series not in {"EQ", "BE"}:
                 return None
             isin = _text(record.get("ISIN"))
             symbol = _text(record.get("SYMBOL"))
-            series = "EQ"
             open_ = _parse_decimal(record.get("OPEN"), "open")
             high = _parse_decimal(record.get("HIGH"), "high")
             low = _parse_decimal(record.get("LOW"), "low")
@@ -525,7 +537,7 @@ class NseBhavcopyProvider:
         )
 
     def _ensure_identity(self) -> None:
-        if self._parent is not None:
+        if self._parent is not None and not self._identity_dirty:
             return
         graph = _UnionFind()
         for session in self._sessions_for_all():
@@ -544,6 +556,7 @@ class NseBhavcopyProvider:
                 rows_by_root.setdefault(session, {}).setdefault(root, []).append(row)
         self._parent = graph.parent
         self._rows_by_root = rows_by_root
+        self._identity_dirty = False
 
     def _sessions_for_all(self) -> tuple[date, ...]:
         if self._sessions is not None:
