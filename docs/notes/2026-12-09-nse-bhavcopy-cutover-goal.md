@@ -1,6 +1,6 @@
 # Goal brief: provider-neutral NSE bhavcopy cutover
 
-Status: **Step 0 complete 2026-12-09 — Phase 1 frozen; owner approval required before implementation**
+Status: **Autonomous execution approved 2026-12-09 — Phase 1 and Phase 2 pre-authorized**
 Date: 2026-12-09
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Governing PRD (draft): [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
@@ -18,9 +18,53 @@ Use this when the goal field is character-limited:
 
 ```text
 Read and execute docs/notes/2026-12-09-nse-bhavcopy-cutover-goal.md.
-Start with Step 0: update the PRD and freeze Phase 1.
-Pause for owner approval before writing implementation code.
+Work continuously through Phase 1 and Phase 2.
+Do not stop for routine approvals, edits, tests, bounded downloads, commits,
+pushes, or PR updates. Pause only for a hard blocker named in the autonomy
+contract.
 ```
+
+## Approval and current progress
+
+- Owner approved Phase 1 and the autonomous workflow on 2026-12-09.
+- Phase 1 and Phase 2 are pre-authorized within the PRD scope.
+- Step 0 is complete: the PRD is updated and Phase 1 is frozen.
+- PR #505 is the docs/code PR on `feat/nse-bhavcopy-provider`.
+- Implementation is continuing on the same branch.
+- Do not repeat Step 0 when resuming the goal.
+
+## Autonomy contract (owner direction 2026-12-09)
+
+The goal must run continuously and must not stop for routine approval or
+permission prompts.
+
+**Pre-authorized work**
+
+- Read, edit, test, lint, type-check, commit, push to the feature branch, and
+  update the PR.
+- Bounded public NSE bhavcopy and corporate-action downloads, local caching, and
+  parity runs.
+- Add or update tests, docs, scripts, adapters, and registry wiring inside the
+  frozen scope.
+- Diagnose failures, repair them, and rerun checks.
+- Merge the feature PR after all required gates pass, when the host permits it.
+- Proceed to Phase 2 after Phase 1 parity passes.
+
+**Do not ask for approval for the above.**
+
+**Hard blockers that still pause**
+
+- Missing credentials, tokens, or host permissions the agent cannot grant
+  itself.
+- Destructive or irreversible actions outside the additive scope.
+- NSE/provider policy refusal, an authentication wall, or a persistent rate
+  limit.
+- Required evidence unavailable. Never fabricate it.
+- A genuine product ambiguity that current evidence cannot resolve.
+- A host-enforced merge or release approval the agent cannot perform.
+
+A failed check is not a blocker: diagnose, fix, rerun. A missing independent
+review blocks only the merge claim; continue other authorized work.
 
 ## Objective
 
@@ -49,22 +93,14 @@ or value type.
   uses `adjusted_close`. Both behaviours must be preserved.
 - Existing `provider=bharatstock` and `provider=upstox` stores are immutable.
 
-## Step 0 — update and freeze before coding
+## Step 0 — complete
 
-1. Update the PRD with:
-   - official NSE bhavcopy raw OHLCV;
-   - NSE corporate actions for split/bonus `adjusted_close` and
-     `adjustment_factor`;
-   - identity continuity across ISIN changes and symbol renames;
-   - raw and adjusted parity requirements;
-   - provider-neutral service and registry;
-   - single research timer: capture at 16:45, research target 17:30,
-     readiness check;
-   - explicit non-goal: live pre-open execution check;
-   - fail-closed failure semantics and provenance retention.
-2. Freeze the first working slice: **Phase 1, the multi-year evidence path**.
-3. Pause for owner approval of the PRD and frozen slice. Do not implement before
-   approval.
+The PRD was updated with official NSE raw OHLCV, corporate-action adjusted
+close, identity continuity, raw/adjusted parity, the provider-neutral service,
+the 16:45/17:30 research target, and the live pre-open non-goal. Phase 1 is
+frozen and owner-approved.
+
+Do not repeat Step 0. Proceed autonomously with the Phase 1 checklist.
 
 ## Phase 1 scope — multi-year evidence path
 
@@ -192,13 +228,8 @@ parity gate passes and the owner approves.
 
 ## Pause conditions
 
-- PRD or slice approval.
-- Parity gate result and cutover authorization.
-- Ambiguous corporate-action semantics.
-- NSE blocking, authentication, or rate-limit failure.
-- Credentials or protected external effects.
-- Merge, release, exact-byte review, or residual-risk acceptance.
-- Any scope expansion such as a new provider, new adjustment basis, or live data.
+Only the hard blockers in the autonomy contract pause the goal. Routine work,
+parity failures, cutover inside the approved scope, and PR updates do not.
 
 ## Verification
 

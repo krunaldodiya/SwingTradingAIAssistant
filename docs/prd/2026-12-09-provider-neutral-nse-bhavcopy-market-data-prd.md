@@ -1,7 +1,8 @@
 # PRD: Provider-Neutral Daily Market Data and Official NSE Bhavcopy Cutover
 
-Status: **Proposed — Step 0 complete 2026-12-09; Phase 1 frozen pending owner approval**
+Status: **Approved — autonomous Phase 1 implementation in progress**
 Date: 2026-12-09
+Execution: autonomous under the goal brief; routine work does not require per-step owner approval. Phase 1 and Phase 2 are pre-authorized within this scope.
 Base Revision: `c75be123` (`main`, post-PR #503)
 Owner: Repository Owner (`krunaldodiya`)
 Tracking Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
@@ -540,6 +541,10 @@ must pass, and the G09 basis must be preserved.
 
 ### 9.2 Cutover
 
+Cutover proceeds automatically after both raw and adjusted parity pass and the
+required repository, review, and hosted gates pass. No separate owner approval
+is required for the in-scope cutover.
+
 - Flip the default provider to `nse-bhavcopy`.
 - Keep BharatStock selectable for one release as a rollback path.
 - Remove `BHARATSTOCK_API_KEY` from the required runtime configuration.
@@ -655,10 +660,10 @@ Rollback is a configuration change back to `provider=bharatstock`. Existing Bhar
 - This PRD.
 - Issue #504.
 - Step 0: PRD updated with adjusted-close, corporate-action, identity, schedule, and non-goal boundaries.
-- Phase 1 frozen pending owner approval.
-- No implementation code.
+- Phase 1 approved and frozen on 2026-12-09.
+- Implementation runs autonomously under the goal brief.
 
-### Phase 1 — Multi-year evidence path (frozen for approval)
+### Phase 1 — Multi-year evidence path (approved and frozen)
 
 **In scope**
 
@@ -680,7 +685,7 @@ Rollback is a configuration change back to `provider=bharatstock`. Existing Bhar
 - Timer/schedule changes.
 - Live pre-open execution check.
 
-### Phase 2 — Live path and single research timer
+### Phase 2 — Live path and single research timer (pre-authorized)
 
 - Capture, scan, research, and handoff consumers move to the neutral service.
 - Versioned successor to the BharatStock-specific V3 handoff.
