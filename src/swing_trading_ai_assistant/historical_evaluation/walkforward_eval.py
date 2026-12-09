@@ -15,6 +15,14 @@ from typing import Any, Final, cast
 import pyarrow.parquet as _pyarrow_parquet  # pyright: ignore[reportMissingImports]
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
+from .portfolio_risk import (
+    RiskPolicy,
+    RiskRejection,
+    build_return_series,
+    check_entry,
+    load_sector_map,
+    rejection_counts,
+)
 
 WALKFORWARD_EVAL_SCHEMA: Final = "swing-walkforward-evaluation@v1"
 DEFAULT_SPLIT_DATE: Final = date(2026, 7, 1)
@@ -831,7 +839,11 @@ def _run_portfolio_days(
     *,
     max_slots: int,
     risk_fraction: float,
-) -> tuple[float, float, list[SimulatedTrade], int, int]:
+    risk_pct: float,
+    policy: RiskPolicy | None,
+    sectors: dict[str, str] | None,
+    returns: dict[str, dict[date, float]] | None,
+) -> tuple[float, float, list[SimulatedTrade], int, int, list[RiskRejection]]:
     equity = 1.0
     peak = 1.0
     max_drawdown = 0.0
@@ -839,6 +851,7 @@ def _run_portfolio_days(
     taken: list[SimulatedTrade] = []
     max_concurrent = 0
     skipped = 0
+    rejections: list[RiskRejection] = []
 
     def release(exited_before: date, *, inclusive: bool) -> None:
         nonlocal equity, peak, max_drawdown, active
@@ -862,6 +875,20 @@ def _run_portfolio_days(
         # today's open, so it becomes available only on the next session.
         release(day, inclusive=False)
         for candidate in entries_by_day.get(day, []):
+            if policy is not None:
+                rejection = check_entry(
+                    symbol=candidate.symbol,
+                    regime_label=candidate.regime_label,
+                    entry_session=day,
+                    active_symbols=[position.symbol for position, _ in active],
+                    sectors=sectors or {},
+                    returns=returns or {},
+                    risk_pct=risk_pct,
+                    policy=policy,
+                )
+                if rejection is not None:
+                    rejections.append(rejection)
+                    continue
             if len(active) >= max_slots:
                 skipped += 1
                 continue
@@ -869,7 +896,7 @@ def _run_portfolio_days(
             taken.append(candidate)
             max_concurrent = max(max_concurrent, len(active))
         release(day, inclusive=True)
-    return equity, max_drawdown, taken, max_concurrent, skipped
+    return equity, max_drawdown, taken, max_concurrent, skipped, rejections
 
 
 def simulate_portfolio(
@@ -879,6 +906,9 @@ def simulate_portfolio(
     risk_per_trade_pct: float = 1.0,
     ranking_key: str = "rs_score",
     capital_inr: float = 1_000_000.0,
+    risk_policy: RiskPolicy | None = None,
+    sectors: dict[str, str] | None = None,
+    returns: dict[str, dict[date, float]] | None = None,
 ) -> dict[str, object]:
     """Simulate a slot-capped portfolio with fixed fractional risk.
 
@@ -897,11 +927,22 @@ def simulate_portfolio(
         {trade.entry_session for trade in trades}
         | {trade.exit_session for trade in trades}
     )
-    equity, max_drawdown, taken, max_concurrent, skipped = _run_portfolio_days(
+    (
+        equity,
+        max_drawdown,
+        taken,
+        max_concurrent,
+        skipped,
+        rejections,
+    ) = _run_portfolio_days(
         entries_by_day,
         all_days,
         max_slots=max_slots,
         risk_fraction=risk_per_trade_pct / 100.0,
+        risk_pct=risk_per_trade_pct,
+        policy=risk_policy,
+        sectors=sectors,
+        returns=returns,
     )
     net_r = sum(trade.net_r for trade in taken)
     wins = sum(trade.net_r for trade in taken if trade.net_r > 0)
@@ -924,6 +965,19 @@ def simulate_portfolio(
         "max_drawdown_inr": round(-capital_inr * max_drawdown, 2),
         "total_net_r": round(net_r, 2),
         "profit_factor": profit_factor,
+        "risk_rejections": rejection_counts(rejections),
+        "risk_policy": (
+            None
+            if risk_policy is None
+            else {
+                "require_healthy_regime": risk_policy.require_healthy_regime,
+                "allow_unfiltered": risk_policy.allow_unfiltered,
+                "max_sector_positions": risk_policy.max_sector_positions,
+                "max_correlation": risk_policy.max_correlation,
+                "correlation_lookback": risk_policy.correlation_lookback,
+                "max_heat_pct": risk_policy.max_heat_pct,
+            }
+        ),
     }
 
 
@@ -1279,6 +1333,7 @@ def run_walkforward_evaluation(
     start_date: date | None = None,
     end_date: date | None = None,
     intraday_tiebreak_1m: bool = False,
+    risk_policy: RiskPolicy | None = None,
     strategies: Sequence[str] = tuple(STRATEGY_DESCRIPTIONS.keys()),
 ) -> dict[str, object]:
     """Run deterministic zero-look-ahead, cost-aware walk-forward evaluation."""
@@ -1311,6 +1366,18 @@ def run_walkforward_evaluation(
     }
     cross_section = _compute_daily_cross_section(series_map)
     all_dates = cross_section[0]
+    sector_map = load_sector_map(storage_root) if risk_policy is not None else None
+    return_series = (
+        build_return_series(
+            {
+                symbol: {bar.session: bar.close for bar in data.bars}
+                for symbol, data in series_map.items()
+            },
+            lookback=risk_policy.correlation_lookback,
+        )
+        if risk_policy is not None
+        else None
+    )
     isin_by_symbol = (
         _symbol_isin_map(storage_root, set(series_map)) if intraday_tiebreak_1m else {}
     )
@@ -1372,6 +1439,9 @@ def run_walkforward_evaluation(
                 risk_per_trade_pct=risk_per_trade_pct,
                 ranking_key=ranking_key,
                 capital_inr=capital_inr,
+                risk_policy=risk_policy,
+                sectors=sector_map,
+                returns=return_series,
             )
         strategy_reports[name] = report
 
@@ -1389,6 +1459,15 @@ def run_walkforward_evaluation(
             "MARK_TO_MARKET_AT_END_DATE" if end_date is not None else "FULL_TRADE"
         ),
     )
+    if risk_policy is not None:
+        assumptions["risk_policy"] = {
+            "require_healthy_regime": risk_policy.require_healthy_regime,
+            "allow_unfiltered": risk_policy.allow_unfiltered,
+            "max_sector_positions": risk_policy.max_sector_positions,
+            "max_correlation": risk_policy.max_correlation,
+            "correlation_lookback": risk_policy.correlation_lookback,
+            "max_heat_pct": risk_policy.max_heat_pct,
+        }
     membership_basis = _membership_basis(storage_root, symbols, start_date)
     provenance: dict[str, object] = {
         "provider": provider,
@@ -1549,8 +1628,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--max-slots", type=int, default=None)
     parser.add_argument("--risk-per-trade", type=float, default=1.0)
     parser.add_argument("--ranking", choices=_RANKING_KEYS, default="rs_score")
+    parser.add_argument("--max-sector-positions", type=int, default=2)
+    parser.add_argument("--max-correlation", type=float, default=0.85)
+    parser.add_argument("--correlation-lookback", type=int, default=60)
+    parser.add_argument("--max-heat-pct", type=float, default=20.0)
+    parser.add_argument("--allow-unfiltered", action="store_true")
+    parser.add_argument("--disable-risk-controls", action="store_true")
     parser.add_argument("--output", choices=("table", "json"), default="table")
     args = parser.parse_args(list(argv) if argv is not None else None)
+    risk_policy = (
+        None
+        if args.disable_risk_controls
+        else RiskPolicy(
+            require_healthy_regime=True,
+            allow_unfiltered=args.allow_unfiltered,
+            max_sector_positions=args.max_sector_positions,
+            max_correlation=args.max_correlation,
+            correlation_lookback=args.correlation_lookback,
+            max_heat_pct=args.max_heat_pct,
+        )
+    )
     report = run_walkforward_evaluation(
         Path(args.storage_root).resolve(),
         provider=args.provider,
@@ -1569,6 +1666,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ),
         end_date=None if args.end_date is None else date.fromisoformat(args.end_date),
         intraday_tiebreak_1m=args.intraday_tiebreak_1m,
+        risk_policy=risk_policy,
     )
     if args.output == "json":
         print(json.dumps(report, indent=2))

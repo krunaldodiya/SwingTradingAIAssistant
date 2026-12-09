@@ -22,6 +22,14 @@ from typing import Final
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 from . import walkforward_eval as wf
+from .portfolio_risk import (
+    RiskPolicy,
+    RiskRejection,
+    build_return_series,
+    check_entry,
+    load_sector_map,
+    rejection_counts,
+)
 
 REPORT_SCHEMA: Final = "swing-walkforward-month-report@v1"
 DEFAULT_CAPITAL_INR: Final = 1_000_000.0
@@ -197,7 +205,10 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     risk_pct: float,
     max_slots: int = DEFAULT_MAX_SLOTS,
     starting_capital: float = DEFAULT_CAPITAL_INR,
-) -> tuple[list[MonthEquity], float, int]:
+    risk_policy: RiskPolicy | None = None,
+    sectors: dict[str, str] | None = None,
+    returns: dict[str, dict[date, float]] | None = None,
+) -> tuple[list[MonthEquity], float, int, list[RiskRejection]]:
     """Simulate one year and return month-end marked-to-market equity."""
     risk = risk_pct / 100.0
     ordered = sorted(
@@ -219,6 +230,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     equity = 1.0
     last_snapshot = 1.0
     taken = 0
+    rejections: list[RiskRejection] = []
     rows: list[MonthEquity] = []
     month_names = (
         tuple(f"{year}-{month}" for month in _MONTHS[: end_date.month])
@@ -237,6 +249,20 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
                     still.append((trade, entry_equity))
             active = still
             for trade in by_day.get(day, []):
+                if risk_policy is not None:
+                    rejection = check_entry(
+                        symbol=trade.symbol,
+                        regime_label=trade.regime_label,
+                        entry_session=day,
+                        active_symbols=[position.symbol for position, _ in active],
+                        sectors=sectors or {},
+                        returns=returns or {},
+                        risk_pct=risk_pct,
+                        policy=risk_policy,
+                    )
+                    if rejection is not None:
+                        rejections.append(rejection)
+                        continue
                 if len(active) >= max_slots:
                     continue
                 active.append((trade, equity))
@@ -279,7 +305,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
                 return_pct=(last_snapshot / month_start - 1.0) * 100.0,
             )
         )
-    return rows, last_snapshot * starting_capital, taken
+    return rows, last_snapshot * starting_capital, taken, rejections
 
 
 def _signal_row(
@@ -318,6 +344,7 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
     monthly_by_risk: dict[str, dict[str, list[MonthEquity]]],
     sizing_by_risk: dict[str, dict[str, dict[wf.SimulatedTrade, TradeSizing]]],
     identity: dict[str, tuple[str, str]],
+    rejections_by_risk: dict[str, dict[str, list[RiskRejection]]],
 ) -> None:
     (folder / "signals").mkdir(mode=0o700, parents=True, exist_ok=True)
     (folder / "data").mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -343,6 +370,15 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
                 f"{_money(row.end_equity)} | {_pct(row.return_pct)} |"
             )
         summary.append("")
+        rejection_lines = [
+            f"- `{name}`: {rejection_counts(rejections)}"
+            for name, rejections in rejections_by_risk.get(risk_label, {}).items()
+            if rejections
+        ]
+        if rejection_lines:
+            summary += (
+                ["Risk-control rejections (full year):", ""] + rejection_lines + [""]
+            )
     (folder / "monthly-summary.md").write_text("\n".join(summary) + "\n")
 
     signal_index = [
@@ -514,6 +550,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     max_slots: int = DEFAULT_MAX_SLOTS,
     target_r: float = DEFAULT_TARGET_R,
     max_hold: int = DEFAULT_MAX_HOLD,
+    risk_policy: RiskPolicy | None = None,
 ) -> Path:
     """Generate one folder per month for the requested year range."""
     if start_year > end_year:
@@ -530,6 +567,12 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         symbol: {bar.session: bar.close for bar in data.bars}
         for symbol, data in series.items()
     }
+    sectors = load_sector_map(storage_root) if risk_policy is not None else None
+    returns = (
+        build_return_series(closes, lookback=risk_policy.correlation_lookback)
+        if risk_policy is not None
+        else None
+    )
     identity = _universe_identity(storage_root)
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     for child in output_dir.iterdir():
@@ -574,9 +617,13 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
             "1": {},
             "2": {},
         }
+        rejections_by_risk: dict[str, dict[str, list[RiskRejection]]] = {
+            "1": {},
+            "2": {},
+        }
         for risk_label, risk_pct in (("1", 1.0), ("2", 2.0)):
             for name, trades in strategy_trades.items():
-                rows, _, _ = simulate_calendar_portfolio(
+                rows, _, _, rejections = simulate_calendar_portfolio(
                     trades,
                     closes,
                     year=year,
@@ -584,8 +631,12 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     risk_pct=risk_pct,
                     max_slots=max_slots,
                     starting_capital=capital_inr,
+                    risk_policy=risk_policy,
+                    sectors=sectors,
+                    returns=returns,
                 )
                 monthly_by_risk[risk_label][name] = rows
+                rejections_by_risk[risk_label][name] = rejections
                 sizing_by_risk[risk_label][name] = portfolio_sizing(
                     trades,
                     risk_pct=risk_pct,
@@ -607,6 +658,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 monthly_by_risk=monthly_by_risk,
                 sizing_by_risk=sizing_by_risk,
                 identity=identity,
+                rejections_by_risk=rejections_by_risk,
             )
             index.append(f"- [{month}]({month}/README.md)")
     (output_dir / "README.md").write_text("\n".join(index) + "\n")
@@ -626,9 +678,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--max-slots", type=int, default=DEFAULT_MAX_SLOTS)
     parser.add_argument("--target-r", type=float, default=DEFAULT_TARGET_R)
     parser.add_argument("--max-hold", type=int, default=DEFAULT_MAX_HOLD)
+    parser.add_argument("--max-sector-positions", type=int, default=2)
+    parser.add_argument("--max-correlation", type=float, default=0.85)
+    parser.add_argument("--correlation-lookback", type=int, default=60)
+    parser.add_argument("--max-heat-pct", type=float, default=20.0)
+    parser.add_argument("--allow-unfiltered", action="store_true")
+    parser.add_argument("--disable-risk-controls", action="store_true")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if not args.storage_root.is_absolute() or not args.output_dir.is_absolute():
         parser.error("storage root and output directory must be absolute")
+    risk_policy = (
+        None
+        if args.disable_risk_controls
+        else RiskPolicy(
+            require_healthy_regime=True,
+            allow_unfiltered=args.allow_unfiltered,
+            max_sector_positions=args.max_sector_positions,
+            max_correlation=args.max_correlation,
+            correlation_lookback=args.correlation_lookback,
+            max_heat_pct=args.max_heat_pct,
+        )
+    )
     print(
         generate_report_library(
             args.storage_root,
@@ -641,6 +711,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_slots=args.max_slots,
             target_r=args.target_r,
             max_hold=args.max_hold,
+            risk_policy=risk_policy,
         )
     )
     return 0
