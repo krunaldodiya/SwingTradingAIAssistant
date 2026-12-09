@@ -318,6 +318,7 @@ class NseBhavcopyProvider:
         self._events_cache: dict[int, tuple[_CorporateAction, ...]] = {}
         self._parent: dict[str, str] | None = None
         self._rows_by_root: dict[date, dict[str, list[_SourceRow]]] | None = None
+        self._identity_dirty = True
 
     @property
     def requests_used(self) -> int:
@@ -386,6 +387,7 @@ class NseBhavcopyProvider:
         cached = self._read_cached_session(session)
         if cached is not None:
             self._sessions_cache[session] = cached
+            self._identity_dirty = True
             return cached
         url = _session_url(session)
         response = self._get(url, "application/zip")
@@ -393,6 +395,7 @@ class NseBhavcopyProvider:
             if self._sessions is not None:
                 raise DailyProviderError("SOURCE_NOT_PUBLISHED")
             self._sessions_cache[session] = None
+            self._identity_dirty = True
             return None
         if response.status_code in {401, 403}:
             raise DailyProviderError("SOURCE_AUTHORIZATION")
@@ -405,6 +408,7 @@ class NseBhavcopyProvider:
         source = self._parse_session(session, response.body)
         self._write_cached_session(source, response.body)
         self._sessions_cache[session] = source
+        self._identity_dirty = True
         return source
 
     def _get(self, url: str, accept: str) -> HttpResponse:
@@ -529,7 +533,7 @@ class NseBhavcopyProvider:
         )
 
     def _ensure_identity(self) -> None:
-        if self._parent is not None:
+        if self._parent is not None and not self._identity_dirty:
             return
         graph = _UnionFind()
         for session in self._sessions_for_all():
@@ -548,6 +552,7 @@ class NseBhavcopyProvider:
                 rows_by_root.setdefault(session, {}).setdefault(root, []).append(row)
         self._parent = graph.parent
         self._rows_by_root = rows_by_root
+        self._identity_dirty = False
 
     def _sessions_for_all(self) -> tuple[date, ...]:
         if self._sessions is not None:
