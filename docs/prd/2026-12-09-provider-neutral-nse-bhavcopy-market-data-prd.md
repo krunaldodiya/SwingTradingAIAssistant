@@ -225,6 +225,7 @@ class DailyHistory:
 
 class DailyMarketDataService(Protocol):
     service_id: str
+
     def history(
         self,
         instrument: CanonicalEquityInstrument,
