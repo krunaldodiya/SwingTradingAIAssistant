@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import math
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 
@@ -17,6 +18,7 @@ DEFAULT_MAX_SECTOR_POSITIONS: Final = 2
 DEFAULT_MAX_CORRELATION: Final = 0.85
 DEFAULT_CORRELATION_LOOKBACK: Final = 60
 DEFAULT_MAX_HEAT_PCT: Final = 20.0
+DEFAULT_EARNINGS_BLACKOUT_SESSIONS: Final = 3
 MIN_CORRELATION_SESSIONS: Final = 20
 
 
@@ -30,6 +32,8 @@ class RiskPolicy:
     max_correlation: float | None = DEFAULT_MAX_CORRELATION
     correlation_lookback: int = DEFAULT_CORRELATION_LOOKBACK
     max_heat_pct: float | None = DEFAULT_MAX_HEAT_PCT
+    earnings_blackout_enabled: bool = False
+    earnings_blackout_sessions: int = DEFAULT_EARNINGS_BLACKOUT_SESSIONS
 
     def __post_init__(self) -> None:
         if type(self.require_healthy_regime) is not bool:
@@ -53,6 +57,23 @@ class RiskPolicy:
             math.isnan(self.max_heat_pct) or not 0 < self.max_heat_pct <= 100
         ):
             raise ValueError("max_heat_pct must be in (0, 100] or None")
+        if type(self.earnings_blackout_enabled) is not bool:
+            raise ValueError("earnings_blackout_enabled must be boolean")
+        if (
+            type(self.earnings_blackout_sessions) is not int
+            or not 1 <= self.earnings_blackout_sessions <= 30
+        ):
+            raise ValueError("earnings_blackout_sessions is outside 1..30")
+
+
+@dataclass(frozen=True, slots=True)
+class EventBlackoutEvidence:
+    """Retained event evidence required when the blackout is enabled."""
+
+    available: bool
+    identity: str | None
+    events: dict[str, tuple[date, ...]]
+    reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +154,73 @@ def _correlation(
     return covariance / math.sqrt(left_var * right_var)
 
 
+def load_event_blackout_evidence(
+    storage_root: Path, *, symbols: set[str]
+) -> EventBlackoutEvidence:
+    """Read retained event dates; missing or partial evidence fails closed."""
+    path = storage_root / "event-blackout" / "events.json"
+    if not path.is_file():
+        return EventBlackoutEvidence(
+            available=False,
+            identity=None,
+            events={},
+            reason="NO_EVENT_EVIDENCE_FILE",
+        )
+    try:
+        payload = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return EventBlackoutEvidence(
+            available=False,
+            identity=None,
+            events={},
+            reason="EVENT_EVIDENCE_UNREADABLE",
+        )
+    if not isinstance(payload, dict):
+        return EventBlackoutEvidence(
+            available=False,
+            identity=None,
+            events={},
+            reason="EVENT_EVIDENCE_INVALID",
+        )
+    value = cast(dict[str, object], payload)
+    raw_events = value.get("events")
+    if value.get("schema") != "event-blackout@v1" or not isinstance(raw_events, dict):
+        return EventBlackoutEvidence(
+            available=False,
+            identity=None,
+            events={},
+            reason="EVENT_EVIDENCE_INVALID",
+        )
+    events: dict[str, tuple[date, ...]] = {}
+    try:
+        for symbol, raw_dates in cast(dict[object, object], raw_events).items():
+            if not isinstance(symbol, str) or not isinstance(raw_dates, list):
+                raise ValueError
+            parsed = tuple(
+                date.fromisoformat(str(item)) for item in cast(list[object], raw_dates)
+            )
+            events[symbol] = parsed
+    except (ValueError, TypeError):
+        return EventBlackoutEvidence(
+            available=False,
+            identity=None,
+            events={},
+            reason="EVENT_EVIDENCE_INVALID",
+        )
+    if not symbols.issubset(events):
+        return EventBlackoutEvidence(
+            available=False,
+            identity=None,
+            events=events,
+            reason="EVENT_EVIDENCE_INCOMPLETE",
+        )
+    return EventBlackoutEvidence(
+        available=True,
+        identity=str(value.get("source") or ""),
+        events=events,
+    )
+
+
 def check_entry(  # noqa: C901 - explicit risk precedence
     *,
     symbol: str,
@@ -143,6 +231,7 @@ def check_entry(  # noqa: C901 - explicit risk precedence
     returns: dict[str, dict[date, float]],
     risk_pct: float,
     policy: RiskPolicy,
+    event_evidence: EventBlackoutEvidence | None = None,
 ) -> RiskRejection | None:
     """Evaluate one candidate against the portfolio risk policy."""
     if (
@@ -153,6 +242,28 @@ def check_entry(  # noqa: C901 - explicit risk precedence
         if regime_label == "EXTENDED_HIGH_BREADTH":
             return RiskRejection("REGIME_CAUTION", regime_label)
         return RiskRejection("REGIME_BLOCKED", regime_label)
+    if policy.earnings_blackout_enabled:
+        if event_evidence is None or not event_evidence.available:
+            return RiskRejection(
+                "EVENT_EVIDENCE_UNAVAILABLE",
+                (
+                    event_evidence.reason or "UNKNOWN"
+                    if event_evidence
+                    else "NO_EVENT_EVIDENCE"
+                ),
+            )
+        event_dates = event_evidence.events.get(symbol, ())
+        for event_date in event_dates:
+            if (
+                event_date - timedelta(days=policy.earnings_blackout_sessions)
+                <= entry_session
+                <= event_date
+            ):
+                return RiskRejection(
+                    "EVENT_BLACKOUT",
+                    f"{event_date.isoformat()} event within "
+                    f"{policy.earnings_blackout_sessions} session(s)",
+                )
     if policy.max_sector_positions is not None:
         sector = sectors.get(symbol)
         if not sector:

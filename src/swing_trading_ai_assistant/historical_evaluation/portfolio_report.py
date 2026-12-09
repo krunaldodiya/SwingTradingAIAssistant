@@ -23,10 +23,12 @@ from typing import Final
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 from . import walkforward_eval as wf
 from .portfolio_risk import (
+    EventBlackoutEvidence,
     RiskPolicy,
     RiskRejection,
     build_return_series,
     check_entry,
+    load_event_blackout_evidence,
     load_sector_map,
     rejection_counts,
 )
@@ -208,6 +210,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     risk_policy: RiskPolicy | None = None,
     sectors: dict[str, str] | None = None,
     returns: dict[str, dict[date, float]] | None = None,
+    event_evidence: EventBlackoutEvidence | None = None,
 ) -> tuple[list[MonthEquity], float, int, list[RiskRejection]]:
     """Simulate one year and return month-end marked-to-market equity."""
     risk = risk_pct / 100.0
@@ -259,6 +262,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
                         returns=returns or {},
                         risk_pct=risk_pct,
                         policy=risk_policy,
+                        event_evidence=event_evidence,
                     )
                     if rejection is not None:
                         rejections.append(rejection)
@@ -573,6 +577,11 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         if risk_policy is not None
         else None
     )
+    event_evidence = (
+        load_event_blackout_evidence(storage_root, symbols=set(series))
+        if risk_policy is not None and risk_policy.earnings_blackout_enabled
+        else None
+    )
     identity = _universe_identity(storage_root)
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     for child in output_dir.iterdir():
@@ -634,6 +643,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     risk_policy=risk_policy,
                     sectors=sectors,
                     returns=returns,
+                    event_evidence=event_evidence,
                 )
                 monthly_by_risk[risk_label][name] = rows
                 rejections_by_risk[risk_label][name] = rejections
@@ -682,6 +692,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--max-correlation", type=float, default=0.85)
     parser.add_argument("--correlation-lookback", type=int, default=60)
     parser.add_argument("--max-heat-pct", type=float, default=20.0)
+    parser.add_argument("--earnings-blackout", action="store_true")
     parser.add_argument("--allow-unfiltered", action="store_true")
     parser.add_argument("--disable-risk-controls", action="store_true")
     args = parser.parse_args(list(argv) if argv is not None else None)
@@ -697,6 +708,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_correlation=args.max_correlation,
             correlation_lookback=args.correlation_lookback,
             max_heat_pct=args.max_heat_pct,
+            earnings_blackout_enabled=args.earnings_blackout,
         )
     )
     print(
