@@ -7,7 +7,7 @@ import csv
 import json
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Final, cast
@@ -647,6 +647,7 @@ def simulate_trade(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    slippage_bps: float = 0.0,
     rs_score: float = 0.0,
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
@@ -685,7 +686,9 @@ def simulate_trade(
         return None
     exit_idx, exit_price, exit_reason, resolution_source, exit_timestamp = resolved
     gross_r = (exit_price - entry_price) / risk
-    round_trip_cost = (cost_bps / 10_000.0) * ((entry_price + exit_price) / 2.0)
+    round_trip_cost = ((cost_bps + slippage_bps) / 10_000.0) * (
+        (entry_price + exit_price) / 2.0
+    )
     net_r = gross_r - (round_trip_cost / risk)
     return SimulatedTrade(
         symbol=symbol,
@@ -704,6 +707,56 @@ def simulate_trade(
         resolution_source=resolution_source,
         exit_timestamp_ist=exit_timestamp,
     )
+
+
+def _window_exit_trades(
+    trades: Sequence[SimulatedTrade],
+    series_map: dict[str, SymbolSeries],
+    *,
+    end_date: date | None,
+    cost_bps: float,
+    slippage_bps: float,
+) -> list[SimulatedTrade]:
+    """Mark trades still open at the window end to the final available close."""
+    if end_date is None:
+        return list(trades)
+    resolved: list[SimulatedTrade] = []
+    total_cost_bps = cost_bps + slippage_bps
+    for trade in trades:
+        if trade.exit_session <= end_date:
+            resolved.append(trade)
+            continue
+        series = series_map.get(trade.symbol)
+        if series is None:
+            resolved.append(trade)
+            continue
+        eligible = [bar for bar in series.bars if bar.session <= end_date]
+        if not eligible:
+            resolved.append(trade)
+            continue
+        last = eligible[-1]
+        risk = trade.entry_price - trade.stop_price
+        if risk <= 0 or last.close <= 0:
+            resolved.append(trade)
+            continue
+        gross_r = (last.close - trade.entry_price) / risk
+        round_trip_cost = (total_cost_bps / 10_000.0) * (
+            (trade.entry_price + last.close) / 2.0
+        )
+        net_r = gross_r - (round_trip_cost / risk)
+        resolved.append(
+            replace(
+                trade,
+                exit_session=last.session,
+                exit_price=round(last.close, 2),
+                exit_reason="WINDOW_END",
+                gross_r=round(gross_r, 4),
+                net_r=round(net_r, 4),
+                resolution_source="WINDOW_MARK_TO_MARKET",
+                exit_timestamp_ist=None,
+            )
+        )
+    return resolved
 
 
 def summarize_trades(trades: Sequence[SimulatedTrade]) -> dict[str, object]:
@@ -916,6 +969,7 @@ def _collect_strategy_trades(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    slippage_bps: float = 0.0,
     start_date: date | None = None,
     end_date: date | None = None,
     intraday_resolver: IntradayResolver | None = None,
@@ -959,6 +1013,7 @@ def _collect_strategy_trades(
                 target_r=target_r,
                 max_hold=max_hold,
                 trail_ema=trail_ema,
+                slippage_bps=slippage_bps,
                 rs_score=rs_score,
                 intraday_resolver=intraday_resolver,
                 intrabar_stats=intrabar_stats,
@@ -985,6 +1040,7 @@ def _evaluate_strategy(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    slippage_bps: float = 0.0,
     start_date: date | None = None,
     end_date: date | None = None,
     intraday_resolver: IntradayResolver | None = None,
@@ -998,10 +1054,18 @@ def _evaluate_strategy(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        slippage_bps=slippage_bps,
         start_date=start_date,
         end_date=end_date,
         intraday_resolver=intraday_resolver,
         intrabar_stats=intrabar_stats,
+    )
+    trades = _window_exit_trades(
+        trades,
+        series_map,
+        end_date=end_date,
+        cost_bps=cost_bps,
+        slippage_bps=slippage_bps,
     )
     is_trades = [t for t in trades if t.signal_session < split_date]
     oos_trades = [t for t in trades if t.signal_session >= split_date]
@@ -1081,6 +1145,7 @@ def collect_strategy_trades(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    slippage_bps: float = 0.0,
     start_date: date | None = None,
     end_date: date | None = None,
     intraday_resolver: IntradayResolver | None = None,
@@ -1110,6 +1175,7 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     target_r: float,
     max_hold: int,
     trail_ema: int | None,
+    slippage_bps: float,
     max_slots: int | None,
     risk_per_trade_pct: float,
     ranking_key: str,
@@ -1128,6 +1194,8 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         raise ValueError("capital_inr must be positive")
     if math.isnan(cost_bps) or cost_bps < 0:
         raise ValueError("cost_bps must be non-negative")
+    if math.isnan(slippage_bps) or slippage_bps < 0:
+        raise ValueError("slippage_bps must be non-negative")
     if math.isnan(target_r) or target_r < 0:
         raise ValueError("target_r must be non-negative")
     if type(max_hold) is not int or max_hold < 1:
@@ -1160,6 +1228,7 @@ def _membership_basis(
 def _execution_assumptions(
     *,
     cost_bps: float,
+    slippage_bps: float,
     target_r: float,
     max_hold: int,
     trail_ema: int | None,
@@ -1167,6 +1236,7 @@ def _execution_assumptions(
     risk_per_trade_pct: float,
     ranking_key: str,
     intraday_tiebreak_1m: bool,
+    window_semantics: str,
 ) -> dict[str, object]:
     assumptions: dict[str, object] = {
         "entry_fill": "next_session_open",
@@ -1175,6 +1245,8 @@ def _execution_assumptions(
         "target_r": target_r,
         "max_hold_sessions": max_hold,
         "round_trip_cost_bps": cost_bps,
+        "slippage_bps": slippage_bps,
+        "window_semantics": window_semantics,
         "splice_guard_max_daily_move": _MAX_SINGLE_DAY_MOVE,
         "intraday_tiebreak_1m": intraday_tiebreak_1m,
     }
@@ -1196,6 +1268,7 @@ def run_walkforward_evaluation(
     split_date: date = DEFAULT_SPLIT_DATE,
     provider: str = "bharatstock",
     cost_bps: float = DEFAULT_COST_BPS,
+    slippage_bps: float = 0.0,
     target_r: float = DEFAULT_TARGET_R,
     max_hold: int = DEFAULT_MAX_HOLD_SESSIONS,
     trail_ema: int | None = None,
@@ -1216,6 +1289,7 @@ def run_walkforward_evaluation(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        slippage_bps=slippage_bps,
         max_slots=max_slots,
         risk_per_trade_pct=risk_per_trade_pct,
         ranking_key=ranking_key,
@@ -1266,6 +1340,7 @@ def run_walkforward_evaluation(
             target_r=target_r,
             max_hold=max_hold,
             trail_ema=trail_ema,
+            slippage_bps=slippage_bps,
             start_date=start_date,
             end_date=end_date,
             intraday_resolver=intraday_resolver,
@@ -1279,9 +1354,17 @@ def run_walkforward_evaluation(
                 target_r=target_r,
                 max_hold=max_hold,
                 trail_ema=trail_ema,
+                slippage_bps=slippage_bps,
                 start_date=start_date,
                 end_date=end_date,
                 intraday_resolver=intraday_resolver,
+            )
+            trades = _window_exit_trades(
+                trades,
+                series_map,
+                end_date=end_date,
+                cost_bps=cost_bps,
+                slippage_bps=slippage_bps,
             )
             report["portfolio"] = simulate_portfolio(
                 trades,
@@ -1294,6 +1377,7 @@ def run_walkforward_evaluation(
 
     assumptions = _execution_assumptions(
         cost_bps=cost_bps,
+        slippage_bps=slippage_bps,
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
@@ -1301,6 +1385,9 @@ def run_walkforward_evaluation(
         risk_per_trade_pct=risk_per_trade_pct,
         ranking_key=ranking_key,
         intraday_tiebreak_1m=intraday_tiebreak_1m,
+        window_semantics=(
+            "MARK_TO_MARKET_AT_END_DATE" if end_date is not None else "FULL_TRADE"
+        ),
     )
     membership_basis = _membership_basis(storage_root, symbols, start_date)
     provenance: dict[str, object] = {
@@ -1449,6 +1536,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--intraday-tiebreak-1m", action="store_true")
     parser.add_argument("--split-date", default=DEFAULT_SPLIT_DATE.isoformat())
     parser.add_argument("--cost-bps", type=float, default=DEFAULT_COST_BPS)
+    parser.add_argument("--slippage-bps", type=float, default=0.0)
     parser.add_argument("--target-r", type=float, default=DEFAULT_TARGET_R)
     parser.add_argument("--max-hold", type=int, default=DEFAULT_MAX_HOLD_SESSIONS)
     parser.add_argument(
@@ -1468,6 +1556,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         provider=args.provider,
         split_date=date.fromisoformat(args.split_date),
         cost_bps=args.cost_bps,
+        slippage_bps=args.slippage_bps,
         target_r=args.target_r,
         max_hold=args.max_hold,
         trail_ema=args.trail_ema,
