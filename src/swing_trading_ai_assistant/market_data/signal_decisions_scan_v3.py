@@ -1793,8 +1793,9 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         _resolve_target_symbols(storage_root, symbols, universe)
     )
     now = datetime.now(UTC) if clock is None else clock()
+    provider_clock = clock if clock is not None else (lambda: datetime.now(UTC))
     shared_providers = _live_providers(
-        clock=lambda: now,
+        clock=provider_clock,
         storage_root=storage_root,
         provider=provider,
     )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import stat
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -112,6 +113,7 @@ _POLICY: Final = {
     "corporate_action_blackout_days": _ACTION_BLACKOUT_DAYS,
     "quote_maximum_age_seconds": int(_QUOTE_MAX_AGE.total_seconds()),
     "quote_maximum_future_skew_seconds": int(_QUOTE_MAX_FUTURE_SKEW.total_seconds()),
+    "after_close_quote_close_alignment_seconds": int(_QUOTE_MAX_AGE.total_seconds()),
 }
 
 
@@ -281,6 +283,20 @@ def nse_expected_sessions(
     return _compose_expected_sessions(str(storage_root), start, end, require_end)
 
 
+def nse_raw_session_published(storage_root: Path, session: date) -> bool:
+    """True only when the retained NSE raw cache has an official session file."""
+    base = storage_root / "bhavcopy-raw" / "source=nse-cm"
+    for format_name in ("format=udiff", "format=legacy"):
+        path = base / format_name / f"session={session.isoformat()}"
+        try:
+            metadata = path.lstat()
+        except OSError:
+            continue
+        if stat.S_ISDIR(metadata.st_mode) and not stat.S_ISLNK(metadata.st_mode):
+            return True
+    return False
+
+
 def _validate_recent_nse_history(
     storage_root: Path,
     history: BharatStockHistory,
@@ -299,10 +315,16 @@ def _validate_recent_nse_history(
         )
     except ValueError:
         raise BharatStockError("HISTORY_INCOMPLETE", member_local=False) from None
+    expected_set = set(expected)
     observed = {
         row.session for row in history.rows if recent_start <= row.session <= end
     }
-    if observed != set(expected):
+    if expected_set - observed:
+        raise BharatStockError("HISTORY_INCOMPLETE", member_local=False)
+    if any(
+        not nse_raw_session_published(storage_root, session)
+        for session in observed - expected_set
+    ):
         raise BharatStockError("HISTORY_INCOMPLETE", member_local=False)
 
 
@@ -785,6 +807,18 @@ def _quote_integrity(
     age = quote.retrieved_at - quote.quote_timestamp
     quote_session = quote.quote_timestamp.astimezone(_IST).date()
     is_open, open_session = _is_market_session_open(schedule, quote.retrieved_at)
+    retained_session = _scheduled_session(schedule, latest_session)
+    retrieval_fresh = -_QUOTE_MAX_FUTURE_SKEW <= age <= _QUOTE_MAX_AGE
+    close_aligned = False
+    close_age: timedelta | None = None
+    if (
+        retained_session is not None
+        and not is_open
+        and quote_session == latest_session
+        and quote.retrieved_at >= retained_session.close_at
+    ):
+        close_age = quote.quote_timestamp - retained_session.close_at
+        close_aligned = -_QUOTE_MAX_AGE <= close_age <= _QUOTE_MAX_AGE
     details: dict[str, object] = {
         "quote_timestamp": _instant(quote.quote_timestamp),
         "quote_retrieved_at": _instant(quote.retrieved_at),
@@ -792,10 +826,14 @@ def _quote_integrity(
         "required_completed_session": latest_session.isoformat(),
         "quote_age_seconds": int(age.total_seconds()),
         "market_state": "OPEN" if is_open else "CLOSED",
+        "quote_freshness_policy": (
+            "RETRIEVAL_FRESH" if retrieval_fresh else "OFFICIAL_CLOSE_ALIGNED"
+        ),
     }
-    if age < -_QUOTE_MAX_FUTURE_SKEW or age > _QUOTE_MAX_AGE:
+    if close_age is not None:
+        details["quote_close_age_seconds"] = int(close_age.total_seconds())
+    if not retrieval_fresh and not close_aligned:
         return False, "QUOTE_TIMESTAMP_OUTSIDE_FRESHNESS_WINDOW", details
-    retained_session = _scheduled_session(schedule, latest_session)
     if retained_session is None:
         return False, "RETAINED_SCHEDULE_MISSING_COMPLETED_SESSION", details
     if quote_session < latest_session:

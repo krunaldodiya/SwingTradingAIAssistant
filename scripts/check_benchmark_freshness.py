@@ -31,6 +31,7 @@ from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
 )
 from swing_trading_ai_assistant.market_data.stock_eligibility_v3 import (
     nse_expected_sessions,
+    nse_raw_session_published,
 )
 
 SCHEMA = "benchmark-freshness@v1"
@@ -166,7 +167,10 @@ def check(
             for session in _store_sessions(storage_root, provider)
             if recent_start <= session <= store_last
         }
-        if observed_recent != expected_recent:
+        if expected_recent - observed_recent or any(
+            not nse_raw_session_published(storage_root, session)
+            for session in observed_recent - expected_recent
+        ):
             report["state"] = "STALE"
             report["reason"] = "recent store sessions do not match the NSE calendar"
     return report

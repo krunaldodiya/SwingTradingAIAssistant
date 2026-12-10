@@ -28,6 +28,7 @@ from swing_trading_ai_assistant.market_data.historical_nifty_universe import (
 )
 from swing_trading_ai_assistant.market_data.stock_eligibility_v3 import (
     nse_expected_sessions,
+    nse_raw_session_published,
 )
 
 COHORT_SIZE: Final = 100
@@ -305,16 +306,18 @@ def verify(
             raise ValueError("start is required for nse-bhavcopy verification")
         expected = nse_expected_sessions(storage_root, start, stamp, require_end=False)
         expected_set = set(expected)
-        missing = [
-            key
-            for key in cohorts[cohort_index]
-            if {
+        missing = []
+        for key in cohorts[cohort_index]:
+            observed = {
                 session
                 for session in retained_sets.get(key, set())
                 if start <= session <= stamp
             }
-            != expected_set
-        ]
+            if expected_set - observed or any(
+                not nse_raw_session_published(storage_root, session)
+                for session in observed - expected_set
+            ):
+                missing.append(key)
     else:
         retained = {key: max(sessions) for key, sessions in retained_sets.items()}
         missing = _missing(cohorts[cohort_index], retained, stamp)

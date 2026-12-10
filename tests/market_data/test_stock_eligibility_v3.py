@@ -1122,7 +1122,14 @@ def test_v3_eligibility_enforces_exact_quote_freshness_boundary(
     source = observation.packet.source("MARKET_STRUCTURE")
     assert source is not None
     providers = _Providers(
-        _quote(source.admitted_sessions[-1], quote_age=quote_age),
+        _quote(
+            source.admitted_sessions[-1],
+            timestamp=datetime.combine(
+                source.admitted_sessions[-1], datetime.min.time(), UTC
+            )
+            + timedelta(hours=9),
+            quote_age=quote_age,
+        ),
         _history(observation),
         _actions(observation),
     )
@@ -1676,3 +1683,68 @@ def test_live_providers_require_an_owner_private_nse_root(tmp_path: Path) -> Non
             storage_root=untrusted,
             provider="nse-bhavcopy",
         )
+
+
+def test_v3_eligibility_accepts_an_official_close_aligned_after_close_quote(
+    tmp_path: Path,
+) -> None:
+    observation = _structure_observation(tmp_path)
+    handle = record_stock_observation_v1(tmp_path, observation)
+    source = observation.packet.source("MARKET_STRUCTURE")
+    assert source is not None
+    providers = _Providers(
+        _quote(source.admitted_sessions[-1], quote_age=timedelta(hours=2)),
+        _history(observation),
+        _actions(observation),
+    )
+
+    result = _evaluate_stock_eligibility_from_admitted_record_v3(
+        observation,
+        handle,
+        storage_root=tmp_path,
+        providers=providers,
+        clock=lambda: _NOW,
+    )
+
+    assert result["status"] == "ELIGIBLE"
+    ledger = {entry["rule_id"]: entry for entry in result["explanation_ledger"]}
+    entry = ledger["CURRENT_QUOTE_FRESHNESS_AND_INTEGRITY"]
+    assert entry["outcome"] == "PASS"
+    assert entry["derived_measurements"]["quote_freshness_policy"] == (
+        "OFFICIAL_CLOSE_ALIGNED"
+    )
+
+
+def test_v3_eligibility_rejects_a_quote_far_from_the_official_close(
+    tmp_path: Path,
+) -> None:
+    observation = _structure_observation(tmp_path)
+    handle = record_stock_observation_v1(tmp_path, observation)
+    source = observation.packet.source("MARKET_STRUCTURE")
+    assert source is not None
+    session = source.admitted_sessions[-1]
+    close = datetime.combine(session, datetime.min.time(), UTC) + timedelta(hours=10)
+    providers = _Providers(
+        _quote(
+            session,
+            timestamp=close + timedelta(minutes=20),
+            quote_age=timedelta(hours=2),
+        ),
+        _history(observation),
+        _actions(observation),
+    )
+
+    result = _evaluate_stock_eligibility_from_admitted_record_v3(
+        observation,
+        handle,
+        storage_root=tmp_path,
+        providers=providers,
+        clock=lambda: _NOW,
+    )
+
+    assert result["status"] == "UNKNOWN"
+    ledger = {entry["rule_id"]: entry for entry in result["explanation_ledger"]}
+    entry = ledger["CURRENT_QUOTE_FRESHNESS_AND_INTEGRITY"]
+    assert entry["outcome"] == "UNKNOWN"
+    assert entry["reason_code"] == "QUOTE_TIMESTAMP_OUTSIDE_FRESHNESS_WINDOW"
+    assert entry["derived_measurements"]["quote_close_age_seconds"] == 1200
