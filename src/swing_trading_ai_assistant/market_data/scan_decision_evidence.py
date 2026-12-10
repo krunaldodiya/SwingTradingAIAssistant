@@ -648,12 +648,10 @@ def read_scan_decision_evidence_metadata_v1(
             "scan_timestamp": timestamp,
         }
         runtime_identity = scan.get("runtime_code_identity_sha256")
-        if runtime_identity is not None:
-            if (
-                type(runtime_identity) is not str
-                or _DIGEST.fullmatch(runtime_identity) is None
-            ):
-                raise ValueError("invalid scan runtime identity")
+        if (
+            type(runtime_identity) is str
+            and _DIGEST.fullmatch(runtime_identity) is not None
+        ):
             result["scanner_runtime_code_identity_sha256"] = runtime_identity
         return result
     except Exception:  # noqa: BLE001 - redacted public read boundary

@@ -41,28 +41,41 @@ def _digest(value: object) -> str:
 
 def _select(root: Path, since: str | None, dedupe: bool) -> list[str]:
     handles = list(list_scan_decision_evidence_handles_v1(root))
-    metadata = {
-        handle: read_scan_decision_evidence_metadata_v1(root, handle)
-        for handle in handles
-    }
+    metadata: dict[str, dict[str, object]] = {}
+    for handle in handles:
+        try:
+            metadata[handle] = read_scan_decision_evidence_metadata_v1(root, handle)
+        except ScanDecisionEvidenceUnavailable:
+            metadata[handle] = {}
     if since is not None:
         handles = [
             handle
             for handle in handles
-            if str(metadata[handle]["scan_timestamp"]) >= since
+            if isinstance(metadata[handle].get("scan_timestamp"), str)
+            and str(metadata[handle]["scan_timestamp"]) >= since
         ]
+    undated = [
+        handle
+        for handle in handles
+        if not isinstance(metadata[handle].get("scan_timestamp"), str)
+    ]
+    dated = [
+        handle
+        for handle in handles
+        if isinstance(metadata[handle].get("scan_timestamp"), str)
+    ]
     if dedupe:
         latest: dict[str, tuple[str, str]] = {}
-        for handle in handles:
+        for handle in dated:
             timestamp = str(metadata[handle]["scan_timestamp"])
             day = timestamp[:10]
             if day not in latest or (timestamp, handle) > latest[day]:
                 latest[day] = (timestamp, handle)
-        handles = sorted(
+        dated = sorted(
             (value[1] for value in latest.values()),
             key=lambda h: (str(metadata[h]["scan_timestamp"]), h),
         )
-    return handles
+    return dated + sorted(undated)
 
 
 def _mapping(value: object) -> dict[str, object]:

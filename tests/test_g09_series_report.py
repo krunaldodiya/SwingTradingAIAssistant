@@ -222,3 +222,25 @@ def test_series_segment_does_not_hide_an_unavailable_page_with_the_same_identity
     assert segment["complete"] == 1
     assert segment["unavailable"] == 1
     assert segment["series_state"] == "PENDING"
+
+
+def test_series_selection_keeps_a_handle_with_unreadable_metadata(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    module = _module()
+    monkeypatch.setattr(
+        module,
+        "list_scan_decision_evidence_handles_v1",
+        lambda root: ["good", "bad"],
+    )
+
+    def metadata(root: Path, handle: str) -> dict[str, object]:
+        if handle == "bad":
+            raise module.ScanDecisionEvidenceUnavailable(
+                "DECISION_EVIDENCE_UNAVAILABLE"
+            )
+        return {"scan_timestamp": "2026-10-26T15:00:00.000000Z"}
+
+    monkeypatch.setattr(module, "read_scan_decision_evidence_metadata_v1", metadata)
+    assert module._select(tmp_path, None, True) == ["good", "bad"]
+    assert module._select(tmp_path, "2026-10-01T00:00:00.000000Z", False) == ["good"]

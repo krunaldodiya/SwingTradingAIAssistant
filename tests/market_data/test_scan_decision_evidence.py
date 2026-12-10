@@ -215,8 +215,9 @@ def test_completed_session_projects_non_candidate_observation(
 def test_tampered_evidence_fails_closed(tmp_path: Path) -> None:
     handle = _record_scan_decision_evidence_v1(tmp_path, _scan(), _rows())
     path = tmp_path / "scan-decision-evidence-v1" / f"{handle}.json"
-    path.chmod(0o600)
+    path.unlink()
     path.write_text("{}\n")
+    path.chmod(0o400)
 
     with pytest.raises(ScanDecisionEvidenceUnavailable):
         read_scan_decision_evidence_v1(tmp_path, handle)
@@ -429,7 +430,7 @@ def _write_tampered_page(root: Path, raw: bytes) -> str:
     handle = hashlib.sha256(raw).hexdigest()
     path = root / "scan-decision-evidence-v1" / f"{handle}.json"
     path.write_bytes(raw)
-    path.chmod(0o600)
+    path.chmod(0o400)
     return handle
 
 
@@ -455,3 +456,25 @@ def test_grading_reader_rejects_non_canonical_bytes(tmp_path: Path) -> None:
 
     with pytest.raises(ScanDecisionEvidenceUnavailable):
         read_scan_decision_evidence_for_grading_v1(tmp_path, tampered)
+
+
+def test_metadata_reader_exposes_a_valid_scanner_identity(tmp_path: Path) -> None:
+    handle = _record_scan_decision_evidence_v1(tmp_path, _scan(), _rows())
+
+    metadata = evidence_module.read_scan_decision_evidence_metadata_v1(tmp_path, handle)
+
+    assert metadata["scanner_runtime_code_identity_sha256"] == _runtime_identity()
+
+
+def test_metadata_reader_omits_a_malformed_scanner_identity(tmp_path: Path) -> None:
+    handle = _record_scan_decision_evidence_v1(tmp_path, _scan(), _rows())
+    raw = (tmp_path / "scan-decision-evidence-v1" / f"{handle}.json").read_bytes()
+    value = json.loads(raw)
+    value["scan"]["runtime_code_identity_sha256"] = "not-a-digest"
+    tampered = _write_tampered_page(tmp_path, _canonical(value))
+
+    metadata = evidence_module.read_scan_decision_evidence_metadata_v1(
+        tmp_path, tampered
+    )
+
+    assert "scanner_runtime_code_identity_sha256" not in metadata
