@@ -6,7 +6,7 @@ Date: 2026-12-10
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Governing PRD: [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
 Branch: `feat/nse-bhavcopy-live-cutover`
-Current candidate: `29921e4`
+Current candidate: `05bc113`
 
 > Historical BharatStock and Yahoo evidence keeps its original labels and
 > identities. NSE data is never relabelled as BharatStock.
