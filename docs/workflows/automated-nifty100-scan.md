@@ -200,7 +200,10 @@ signal-decisions grade-decision-evidence \
 
 `--provider` binds the capture revisions used for the ten forward sessions.
 Pass `nse-bhavcopy` for live NSE pages; the default `bharatstock` remains only
-for historical BharatStock pages. A page and its revision provider must match.
+for historical BharatStock pages. The closed scan-page schema does not carry a
+provider field, so pass the same provider that produced the page; the grader
+filters the revisions to that provider and records each row's actual
+`bar_source.provider_source`.
 
 Without `--decision-evidence`, the command grades the latest retained page by
 `scan_timestamp` then handle; a second handle in one invocation is refused. It
@@ -509,7 +512,7 @@ The strict `swing-analysis-policy@v1` outcome is unchanged. An additive
 ```bash
 swing-analysis --research-tier \
   --analysis-json "$HOME/SwingTradingAIAssistantData/daily-scan/analysis-YYYY-MM-DD.json" \
-  --output json
+  --provider nse-bhavcopy --output json
 ```
 
 - `RESEARCH_QUALIFIED` — critical and structural gates pass, all three soft gates strong.
@@ -541,7 +544,7 @@ already calculated by `swing-analysis@v2` into a standalone
 swing-analysis --levels \
   --scan-json ~/SwingTradingAIAssistantData/daily-scan/scan-YYYY-MM-DD.json \
   --analysis-json ~/SwingTradingAIAssistantData/daily-scan/analysis-YYYY-MM-DD.json \
-  --output table
+  --provider nse-bhavcopy --output table
 ```
 
 The report exposes the nearest admitted resistance/support, distances in INR
@@ -563,6 +566,7 @@ To project every scan member through the actual lifecycle, run:
 swing-analysis --lifecycle \
   --scan-json /absolute/scan.json \
   --storage-root /absolute/storage-root \
+  --provider nse-bhavcopy \
   --analysis-json /absolute/swing-analysis.json \
   --output json
 ```

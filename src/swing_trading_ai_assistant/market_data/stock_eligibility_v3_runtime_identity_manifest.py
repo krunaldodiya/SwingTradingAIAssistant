@@ -15,6 +15,6 @@ STOCK_ELIGIBILITY_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/storage_root_lease.py": "f93eac4f668dbdb0e236a3a54452a8d022c5700e91452536acafb1300b22f6ff",
     "src/swing_trading_ai_assistant/market_data/upstox_full_quote_v3.py": "bb0c4311777d2d23ab184f33f6cebf187b1dbb50f309b8ea1b501c3d12656578",
     "src/swing_trading_ai_assistant/market_data/nse_capture.py": "3f0081b931a1822e1ec26b8a090f2e0ae052c9670a05ec2628b511aa4c3a7a14",
-    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "38219ad83fe27ef457310099acb244d25071e747804b89e1c834ec53478fbf81",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "de87b6cb5028f3939350a963360c39f946bcda6df323b2a42419c93829563ff1",
     "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py": "a3ad0a7dddf55e34d2a37337183d5c9f1b0c925be1ab087d34bf9b332db71925",
 }

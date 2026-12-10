@@ -140,11 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--provider",
         choices=("bharatstock", "nse-bhavcopy"),
-        default="bharatstock",
-        help=(
-            "provider history profile; pass nse-bhavcopy for live NSE pages "
-            "(default: bharatstock)"
-        ),
+        required=True,
+        help="provider history profile; nse-bhavcopy requires --storage-root",
     )
     parser.add_argument(
         "--tier-version",

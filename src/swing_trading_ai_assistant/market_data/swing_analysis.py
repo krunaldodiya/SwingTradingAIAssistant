@@ -1308,7 +1308,7 @@ def _read_scan_bytes(path: Path) -> bytes:
 def analyze_scan(
     scan_path: Path,
     *,
-    provider: str = "bharatstock",
+    provider: str,
     storage_root: Path | None = None,
 ) -> dict[str, object]:
     """Read one retained scan page and analyze every candidate."""

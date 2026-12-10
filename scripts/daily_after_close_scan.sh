@@ -508,7 +508,7 @@ else
 
   # Read-only per-stock lifecycle projection over the retained artifacts.
   "$REPO/.venv/bin/swing-analysis" --lifecycle \
-    --scan-json "$PAGE" --storage-root "$STORE" \
+    --scan-json "$PAGE" --storage-root "$STORE" --provider "$SCAN_PROVIDER" \
     --analysis-json "$ANALYSIS" --output json \
     > "$LIFECYCLE" 2> "$LOG/lifecycle-$STAMP.err"
   echo "$(date -Is) lifecycle_exit=$?" >> "$LOG/lifecycle-$STAMP.err"

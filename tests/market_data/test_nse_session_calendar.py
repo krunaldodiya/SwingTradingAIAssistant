@@ -363,3 +363,13 @@ def test_raw_session_rejects_a_fabricated_zip(tmp_path: Path) -> None:
     _raw_session(tmp_path, session, body=b"not an official bhavcopy")
 
     assert eligibility.nse_raw_session_published(tmp_path, session) is False
+
+
+def test_raw_session_rejects_a_zip_with_a_non_bhavcopy_csv(tmp_path: Path) -> None:
+    session = date(2026, 12, 10)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("foo.csv", "foo,bar\n")
+    _raw_session(tmp_path, session, body=buffer.getvalue())
+
+    assert eligibility.nse_raw_session_published(tmp_path, session) is False

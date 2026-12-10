@@ -9,6 +9,7 @@ from typing import cast
 import pytest
 
 from swing_trading_ai_assistant.market_data import swing_analysis as module
+from swing_trading_ai_assistant.market_data import swing_analysis_cli
 from swing_trading_ai_assistant.market_data.bharatstock import BharatStockDailyPrice
 
 
@@ -399,7 +400,7 @@ def test_analyze_scan_preserves_provider_and_identity_failures(
     )
     monkeypatch.setattr(module, "BharatStockClient", FailingClient)
 
-    report = module.analyze_scan(Path("scan.json"))
+    report = module.analyze_scan(Path("scan.json"), provider="bharatstock")
     members = report["members"]
     assert len(members) == 2
     assert members[0]["flags"] == ["PROVIDER_HISTORY_UNAVAILABLE"]
@@ -699,3 +700,10 @@ def test_analyze_scan_nse_provider_requires_a_private_root(
             provider="nse-bhavcopy",
             storage_root=untrusted,
         )
+
+
+def test_cli_swing_analysis_requires_an_explicit_provider() -> None:
+    with pytest.raises(SystemExit) as raised:
+        swing_analysis_cli.main(["--scan-json", "scan.json", "--output", "json"])
+
+    assert raised.value.code == 2

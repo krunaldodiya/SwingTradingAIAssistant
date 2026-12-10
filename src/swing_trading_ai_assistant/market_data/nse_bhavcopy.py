@@ -98,6 +98,33 @@ _HEADERS: Final = {
     "User-Agent": DEFAULT_USER_AGENT,
     "Accept": "application/zip,text/csv,application/json",
 }
+_UDIFF_REQUIRED_COLUMNS: Final = frozenset(
+    {
+        "TradDt",
+        "FinInstrmTp",
+        "ISIN",
+        "TckrSymb",
+        "SctySrs",
+        "OpnPric",
+        "HghPric",
+        "LwPric",
+        "ClsPric",
+        "TtlTradgVol",
+    }
+)
+_LEGACY_REQUIRED_COLUMNS: Final = frozenset(
+    {
+        "SYMBOL",
+        "SERIES",
+        "OPEN",
+        "HIGH",
+        "LOW",
+        "CLOSE",
+        "TOTTRDQTY",
+        "TIMESTAMP",
+        "ISIN",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -513,6 +540,14 @@ class NseBhavcopyProvider:
         except UnicodeDecodeError:
             raise DailyProviderError("SOURCE_INVALID") from None
         reader = csv.DictReader(io.StringIO(text))
+        header = (
+            frozenset(str(name) for name in reader.fieldnames)
+            if reader.fieldnames is not None
+            else frozenset()
+        )
+        required = _UDIFF_REQUIRED_COLUMNS if use_udiff else _LEGACY_REQUIRED_COLUMNS
+        if not required.issubset(header):
+            raise DailyProviderError("SOURCE_INVALID")
         rows: dict[str, _SourceRow] = {}
         invalid: set[str] = set()
         for record in reader:
@@ -852,9 +887,10 @@ class NseBhavcopyProvider:
         if type(session) is not date:
             return False
         try:
-            return self._read_cached_session(session) is not None
+            source = self._read_cached_session(session)
         except (OSError, ValueError):
             return False
+        return source is not None and bool(source.rows)
 
     def _write_cached_session(self, source: _SourceSession, body: bytes) -> None:
         directory = self._cache_directory(source.session)
