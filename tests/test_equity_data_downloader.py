@@ -864,3 +864,35 @@ def test_cli_selects_nse_provider(
     )
     assert code == 0
     assert list((tmp_path / "adjusted_daily" / "provider=nse-bhavcopy").iterdir())
+
+
+def test_nse_provider_constructs_the_neutral_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    class FakeNseClient:
+        requests_used = 2
+
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            gate = seen["request_gate"]
+            assert callable(gate)
+            gate()
+            return _history(instrument)
+
+    monkeypatch.setattr("equity_data_downloader.core.NseCaptureClient", FakeNseClient)
+    receipt = download_daily_ohlcv(
+        (_MEMBER,), _START, _END, tmp_path, provider="nse-bhavcopy"
+    )
+
+    assert seen["storage_root"] == tmp_path
+    assert receipt.provider == "NSE_BHAVCOPY"
+    assert receipt.provider_requests_used == 2
+
+
+def test_unsupported_provider_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unsupported provider"):
+        download_daily_ohlcv((_MEMBER,), _START, _END, tmp_path, provider="upstox")

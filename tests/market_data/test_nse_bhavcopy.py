@@ -14,6 +14,7 @@ import pytest
 from swing_trading_ai_assistant.market_data.daily_candle_provider import (
     CanonicalEquityInstrument,
     DailyProviderError,
+    DailyProviderRateLimited,
     available_daily_candle_providers,
     create_daily_candle_provider,
 )
@@ -461,3 +462,95 @@ def test_warm_sessions_retains_published_raw_sources_only(
     assert len(list((tmp_path / "bhavcopy-raw").rglob("*.zip"))) == 1
     assert len(provider.last_source_digests) == 2
     assert provider.requests_used == 6
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (401, "SOURCE_AUTHORIZATION"),
+        (403, "SOURCE_AUTHORIZATION"),
+        (408, "SOURCE_UNAVAILABLE"),
+        (500, "SOURCE_UNAVAILABLE"),
+        (400, "SOURCE_HTTP_ERROR"),
+        (404, "SOURCE_NOT_PUBLISHED"),
+    ],
+)
+def test_session_http_errors_are_typed(status: int, code: str) -> None:
+    session = date(2023, 1, 2)
+    provider = _provider(_Transport({_session_url(session): status}))
+
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), session, session)
+
+    assert error.value.code == code
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"",
+        b"not-a-zip",
+    ],
+)
+def test_invalid_session_bodies_are_typed(body: bytes) -> None:
+    session = date(2023, 1, 2)
+    provider = _provider(_Transport({_session_url(session): body}))
+
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), session, session)
+
+    assert error.value.code == "SOURCE_INVALID"
+
+
+def test_multiple_csv_members_are_rejected() -> None:
+    session = date(2023, 1, 2)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("one.csv", "a\n")
+        archive.writestr("two.csv", "b\n")
+    provider = _provider(_Transport({_session_url(session): buffer.getvalue()}))
+
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), session, session)
+
+    assert error.value.code == "SOURCE_INVALID"
+
+
+def test_request_budget_exhaustion_is_typed() -> None:
+    first = date(2023, 1, 2)
+    second = date(2023, 1, 3)
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "EQ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            )
+        ]
+    )
+    provider = NseBhavcopyProvider(
+        transport=_Transport({_session_url(first): body}),
+        sessions=(first, second),
+        as_of=_AS_OF,
+        max_requests=1,
+    )
+
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), first, second)
+
+    assert error.value.code == "REQUEST_BUDGET_EXHAUSTED"
+
+
+def test_rate_limit_is_typed() -> None:
+    session = date(2023, 1, 2)
+    provider = _provider(_Transport({_session_url(session): 429}))
+
+    with pytest.raises(DailyProviderRateLimited) as error:
+        provider.fetch_daily_bars(_instrument(), session, session)
+
+    assert error.value.code == "RATE_LIMITED"

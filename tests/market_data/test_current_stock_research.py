@@ -15,7 +15,7 @@ from http.client import HTTPResponse
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Literal, cast
+from typing import Any, Literal, cast
 from urllib.request import HTTPSHandler
 from urllib.response import addinfourl
 from zoneinfo import ZoneInfo
@@ -4214,3 +4214,93 @@ def test_producer_identity_excludes_decision_projection(monkeypatch):
 
     assert seen
     assert not any("setup_screen" in path for path in seen)
+
+
+def test_capture_window_builds_the_nse_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+    monkeypatch.setattr(workflow_v2, "NseCaptureClient", FakeNseClient)
+
+    def fake_prepare(request, root, lease, window, client, **kwargs):  # noqa: ANN001
+        kwargs["request_attempt_observer"](request)
+        return capture_api.CaptureResultV2("INSUFFICIENT_EVIDENCE", None, "TEST_STOP")
+
+    monkeypatch.setattr(workflow_v2.legacy, "_prepare_capture", fake_prepare)
+    request = SimpleNamespace(sessions=(date(2026, 10, 12),))
+
+    result, submitted = workflow_v2._capture_window(  # pyright: ignore[reportPrivateUsage]
+        cast(Any, request),
+        tmp_path,
+        cast(Any, None),
+        cast(Any, None),
+        None,
+        provider="nse-bhavcopy",
+        refresh=True,
+    )
+
+    assert seen["storage_root"] == tmp_path
+    assert seen["sessions"] == request.sessions
+    assert result.code == "INSUFFICIENT_EVIDENCE"
+    assert submitted is request
+
+
+def test_capture_window_builds_the_bharatstock_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    class FakeBharatStockClient:
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+    monkeypatch.setattr(workflow_v2, "BharatStockClient", FakeBharatStockClient)
+
+    def fake_prepare(request, root, lease, window, client, **kwargs):  # noqa: ANN001
+        kwargs["request_attempt_observer"](request)
+        return capture_api.CaptureResultV2("INSUFFICIENT_EVIDENCE", None, "TEST_STOP")
+
+    monkeypatch.setattr(workflow_v2.legacy, "_prepare_capture", fake_prepare)
+    request = SimpleNamespace(sessions=(date(2026, 10, 12),))
+
+    workflow_v2._capture_window(  # pyright: ignore[reportPrivateUsage]
+        cast(Any, request),
+        tmp_path,
+        cast(Any, None),
+        cast(Any, None),
+        None,
+        provider="bharatstock",
+        refresh=True,
+    )
+
+    assert seen["session_cache_root"] == tmp_path
+    assert seen["refresh_terminal"] is True
+
+
+def test_capture_window_rejects_an_unknown_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        workflow_v2.legacy,
+        "_prepare_capture",
+        lambda *args, **kwargs: capture_api.CaptureResultV2(
+            "INSUFFICIENT_EVIDENCE", None, "TEST_STOP"
+        ),
+    )
+    request = SimpleNamespace(sessions=(date(2026, 10, 12),))
+
+    with pytest.raises(ValueError, match="unsupported price provider"):
+        workflow_v2._capture_window(  # pyright: ignore[reportPrivateUsage]
+            cast(Any, request),
+            tmp_path,
+            cast(Any, None),
+            cast(Any, None),
+            None,
+            provider="upstox",
+            refresh=True,
+        )

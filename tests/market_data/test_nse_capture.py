@@ -122,3 +122,73 @@ def test_nse_client_requires_bounded_evidence_digests(tmp_path: Path) -> None:
         client.history(_INSTRUMENT, _SESSION, _SESSION)
     assert error.value.category == "EVIDENCE_LIMIT"
     assert error.value.member_local is True
+
+
+def test_nse_client_reports_requests_and_gates_effects(tmp_path: Path) -> None:
+    class _GuardedProvider(_Provider):
+        def __init__(self) -> None:
+            super().__init__()
+            self.gates = 0
+            self.effect_guards = 0
+
+        def fetch_daily_bars(self, instrument, start, end):  # noqa: ANN001
+            self.gates += 1
+            return super().fetch_daily_bars(instrument, start, end)
+
+    provider = _GuardedProvider()
+    guard_calls: list[int] = []
+
+    def guard() -> None:
+        guard_calls.append(1)
+
+    client = NseCaptureClient(
+        storage_root=tmp_path,
+        provider=provider,  # type: ignore[arg-type]
+        clock=lambda: datetime(2026, 12, 9, 12, 0, tzinfo=UTC),
+        request_gate=lambda: None,
+    )
+    client.history(_INSTRUMENT, _SESSION, _SESSION, effect_guard=guard)
+    assert client.requests_used == provider.requests_used == 7
+    assert len(guard_calls) == 2
+    assert provider.gates == 1
+
+
+def test_nse_client_rejects_empty_provider_bars(tmp_path: Path) -> None:
+    client = _client(tmp_path, _Provider(bars=()))
+    with pytest.raises(BharatStockError) as error:
+        client.history(_INSTRUMENT, _SESSION, _SESSION)
+    assert error.value.category == "EMPTY_HISTORY"
+    assert error.value.member_local is True
+
+
+def test_nse_client_constructs_provider_with_request_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    class _ConstructedProvider(_Provider):
+        def __init__(self, **kwargs: object) -> None:
+            super().__init__()
+            seen.update(kwargs)
+            self._request_gate = kwargs["request_gate"]
+
+        def fetch_daily_bars(self, instrument, start, end):  # noqa: ANN001
+            self._request_gate()
+            return super().fetch_daily_bars(instrument, start, end)
+
+    monkeypatch.setattr(
+        "swing_trading_ai_assistant.market_data.nse_capture.NseBhavcopyProvider",
+        _ConstructedProvider,
+    )
+    client = NseCaptureClient(
+        storage_root=tmp_path,
+        sessions=(_SESSION,),
+        clock=lambda: datetime(2026, 12, 9, 12, 0, tzinfo=UTC),
+        request_gate=lambda: None,
+    )
+    client._gate()
+    client.history(_INSTRUMENT, _SESSION, _SESSION, effect_guard=lambda: None)
+    _client(tmp_path, _Provider())._gate()
+    assert seen["storage_root"] == tmp_path
+    assert seen["sessions"] == (_SESSION,)
+    assert callable(seen["request_gate"])

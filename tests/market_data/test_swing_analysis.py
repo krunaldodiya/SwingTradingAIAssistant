@@ -624,3 +624,57 @@ def test_weekly_alignment_recognizes_active_breakout_above_rising_20w_average() 
     assert weekly["above_twenty_week_average"] is True
     assert weekly["twenty_week_slope_up"] is True
     assert weekly["alignment"] == "ALIGNED_UP"
+
+
+def test_analyze_scan_nse_provider_constructs_the_neutral_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+    monkeypatch.setattr(module, "NseCaptureClient", FakeNseClient)
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {"candidates": []},
+    )
+
+    report = module.analyze_scan(
+        Path("scan.json"), provider="nse-bhavcopy", storage_root=tmp_path
+    )
+
+    assert report["members"] == []
+    assert seen["storage_root"] == tmp_path
+    assert callable(seen["request_gate"])
+
+
+def test_analyze_scan_nse_provider_requires_an_absolute_storage_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {"candidates": []},
+    )
+
+    with pytest.raises(ValueError, match="absolute storage root"):
+        module.analyze_scan(Path("scan.json"), provider="nse-bhavcopy")
+
+
+def test_analyze_scan_rejects_an_unknown_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {"candidates": []},
+    )
+
+    with pytest.raises(ValueError, match="unsupported provider"):
+        module.analyze_scan(Path("scan.json"), provider="upstox")

@@ -22,6 +22,7 @@ from swing_trading_ai_assistant.market_data.paper_tracking import (
     format_tracking_table,
     generate_tracking_report,
     log_candidates_from_scan,
+    update_paper_trades,
 )
 from swing_trading_ai_assistant.market_data.signal_decisions_v3_cli import (
     main as cli_main,
@@ -630,3 +631,46 @@ def test_nse_session_cache_reader_does_not_borrow_bharatstock_rows(
 
     assert bars == {}
     assert rejected == 0
+
+
+def test_update_paper_trades_nse_provider_reads_the_matching_store(
+    tmp_path: Path,
+) -> None:
+    log_candidates_from_scan(tmp_path, _sample_scan_result())
+    directory = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy"
+    directory.mkdir(parents=True)
+    cast(Any, pq).write_table(
+        cast(Any, pa).Table.from_pylist(
+            [
+                {
+                    "symbol": "PFC",
+                    "session": date(2026, 10, 19),
+                    "high": 340.0,
+                    "low": 330.0,
+                    "close": 335.0,
+                },
+                {
+                    "symbol": "PFC",
+                    "session": date(2026, 10, 20),
+                    "high": 342.0,
+                    "low": 331.0,
+                    "close": 336.0,
+                },
+            ]
+        ),
+        directory / "part.parquet",
+    )
+
+    updated = update_paper_trades(tmp_path, provider="nse-bhavcopy")
+
+    assert len(updated) == 1
+    assert updated[0]["sessions_held"] == 2
+    assert updated[0]["data_quality"] == {
+        "unreadable_records": 0,
+        "implausible_bars": 0,
+    }
+
+
+def test_update_paper_trades_rejects_an_unknown_provider(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unsupported provider"):
+        update_paper_trades(tmp_path, provider="upstox")
