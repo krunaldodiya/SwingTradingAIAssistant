@@ -1,11 +1,12 @@
 # Phase 2 live cutover: NSE bhavcopy capture, readers and timer
 
-Status: **BLOCKED by independent review — see
+Status: **CORRECTIONS IMPLEMENTED — fresh exact-commit review pending; see
 [`2026-12-10-nse-bhavcopy-phase-2-review-blockers.md`](2026-12-10-nse-bhavcopy-phase-2-review-blockers.md)**
 Date: 2026-12-10
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Governing PRD: [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
 Branch: `feat/nse-bhavcopy-live-cutover`
+Current candidate: `29921e4`
 
 > Historical BharatStock and Yahoo evidence keeps its original labels and
 > identities. NSE data is never relabelled as BharatStock.
@@ -70,6 +71,28 @@ Branch: `feat/nse-bhavcopy-live-cutover`
   disabled.
 - `swing-daily-scan.service` sets `SWING_CAPTURE_PROVIDER=nse-bhavcopy` and
   `SWING_SCAN_PROVIDER=nse-bhavcopy`. Set both to `bharatstock` to roll back.
+
+## Final correction set
+
+The first exact-commit review returned two `BLOCKED` verdicts. The current
+candidate closes the provenance-affecting findings:
+
+- Eligibility history reason codes and explanations now name the active provider;
+  NSE evidence is never described as BharatStock in a new ledger.
+- New research results use the neutral
+  `source_reported_daily_provider_ohlc` limitation.
+- `nse_raw_session_published` parses the retained zip as an official NSE
+  bhavcopy; a hand-written sidecar/zip pair is rejected.
+- Paper-tracking records are keyed by provider, reports are provider-scoped, and
+  `signal-decisions track` requires an explicit `--provider`.
+- The ledger writer requires `--provider` or a single provider named in a
+  recorded `--command`; it never silently defaults to BharatStock.
+- G09 grading, the series report and the CLI bind `--provider` and reject a
+  mixed BharatStock/NSE revision.
+- The G09 calendar reader budget is 128 MiB, above the retained live store's
+  current 67.5 MiB total.
+- The pre-schema-revert pages are archival only and are not admitted decision
+  evidence; a corrected ledger note records their provider truthfully.
 
 ## Verification
 

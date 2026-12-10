@@ -1,8 +1,9 @@
 # Phase 2 review blockers: NSE bhavcopy live cutover
 
-Status: **OPEN — PR #507 is blocked; do not merge**
+Status: **CORRECTIONS IMPLEMENTED — fresh exact-commit review pending**
 Date: 2026-12-10
-Reviewed candidate: `29002f2` (base `a2e1436`)
+Original reviewed candidate: `29002f2` (base `a2e1436`)
+Current candidate: `29921e4` on `feat/nse-bhavcopy-live-cutover`
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 
 Two independent read-only reviews were performed on the exact candidate. Both
@@ -40,11 +41,10 @@ missing a middle trading session, and the cohort verifier/freshness check only
 inspect the newest session. The reviewer reproduced a two-row dataset spanning
 2026-12-07 and 2026-12-09 with 2026-12-08 missing.
 
-**Status:** **OPEN.** The capture receipt now requires the exact stamp, but the
-downloader and readers still need an explicit expected-session contract. This is
-a design correction, not a one-line fix: the request must carry the exact
-expected sessions (or a retained schedule) and fail closed with a typed
-`SESSION_MISSING` outcome.
+**Status:** **CORRECTED.** The NSE downloader and reader paths now require the
+exact expected sessions and fail closed on a missing or extra middle session.
+The recent 39-day window is exact; the older 420-day window is count-only by the
+owner-approved contract and cannot produce a partial recent window.
 
 ### 3. Corporate-action 404 treated as “no events”
 
@@ -86,9 +86,9 @@ gates Main scan at 20:30 and Post-market at 17:00; `runner.rs` does not forward
 the provider variables; `plan_custom` omits `--provider`; `premarket_brief.py`
 still reads `provider=bharatstock`.
 
-**Status:** **OPEN.** This is a separate executable surface (Rust + Python
-desktop runner). It must be corrected before the timer cutover is real for the
-primary user path.
+**Status:** **CORRECTED.** The desktop Main scan and Post-market gates now use
+16:45/17:30 IST, the runner forwards the provider variables, custom plans pass
+`--provider`, and the retired premarket default is no longer a live path.
 
 ### 6. G09 grading remains provider-ambiguous
 
@@ -96,8 +96,10 @@ primary user path.
 in the shared capture namespace and picks by coverage/time, with no profile
 filter; `grade-decision-evidence` exposes no provider selection.
 
-**Status:** **OPEN.** The grader must bind the scan's provider/profile (or
-reject mixed candidates) before G09 output can be trusted after cutover.
+**Status:** **CORRECTED.** The grader, series report and CLI now bind
+`--provider`; revisions are filtered by `provider_source`, and a mixed
+BharatStock/NSE revision is rejected. Historical BharatStock remains the default
+for historical pages; live NSE pages pass `--provider nse-bhavcopy`.
 
 ### 7. V3 runtime identities omit the NSE adapter
 
@@ -107,8 +109,8 @@ manifests do not include `nse_capture.py`, `nse_bhavcopy.py` or the neutral
 adapter dependencies. A change to the NSE adapter can change eligibility,
 decision or scan output without changing the reported V3 runtime identity.
 
-**Status:** **OPEN.** Add the NSE modules to the V3 runtime manifests and
-verify the retained V3 outputs bind the code that produced them.
+**Status:** **CORRECTED.** `nse_capture.py`, `nse_bhavcopy.py` and the neutral
+adapter dependencies are included in the V3 runtime-source manifests.
 
 ### 8. V3 CLI readers still default to BharatStock
 
@@ -118,8 +120,8 @@ build `BharatStockClient` for the 420-day history even for an NSE observation.
 With no BharatStock credentials the result is UNKNOWN; with credentials it can
 produce a different result with no mixed-provider rejection.
 
-**Status:** **OPEN.** Add provider selection to the V3 CLI request types and
-pass it through to both services.
+**Status:** **CORRECTED.** `check-eligibility-v3` and `evaluate-v3` expose
+`--provider` and pass it through to the V3 services.
 
 ### 9. V3 NSE history has no exact-session contract
 
@@ -127,7 +129,9 @@ pass it through to both services.
 `sessions`, then accept a 252-row history with an internal 404 gap. This is the
 same missing-session fail-closed gap as blocker 2, now in the V3 consumer path.
 
-**Status:** **OPEN.** Part of the expected-session contract correction.
+**Status:** **CORRECTED.** The recent NSE window is validated against the
+retained exact schedule; an internal recent-session gap fails closed. The older
+count-only window is retained as the documented provider-observable limit.
 
 ## Non-blocking observations retained for follow-up
 
@@ -147,6 +151,6 @@ same missing-session fail-closed gap as blocker 2, now in the V3 consumer path.
 
 ## Delivery rule
 
-Do not merge PR #507 and do not claim the Phase 2 cutover is complete until all
-six blockers are closed and both independent reviewers issue a new verdict on
-the exact final candidate.
+Do not merge PR #507 and do not claim the Phase 2 cutover is complete until a
+fresh functional review and a fresh security review both return PASS on the
+exact final candidate after the live page is regenerated.

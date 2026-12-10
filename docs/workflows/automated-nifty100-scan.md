@@ -193,9 +193,14 @@ recipe (owner-accepted 2026-10-19):
 ```bash
 signal-decisions grade-decision-evidence \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy \
   [--decision-evidence HANDLE] \
   [--output json|table]
 ```
+
+`--provider` binds the capture revisions used for the ten forward sessions.
+Pass `nse-bhavcopy` for live NSE pages; the default `bharatstock` remains only
+for historical BharatStock pages. A page and its revision provider must match.
 
 Without `--decision-evidence`, the command grades the latest retained page by
 `scan_timestamp` then handle; a second handle in one invocation is refused. It
@@ -215,6 +220,7 @@ recipe or inventing a completed window:
 ```bash
 .venv/bin/python scripts/g09_series_report.py \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy \
   --since 2026-10-24T00:00:00.000000Z \
   --dedupe-by-day \
   --output json
