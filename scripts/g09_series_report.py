@@ -72,9 +72,13 @@ def _integer(value: object) -> int:
     return value if isinstance(value, int) else 0
 
 
-def _page(root: Path, handle: str) -> dict[str, object]:
+def _page(
+    root: Path, handle: str, *, provider: str = "bharatstock"
+) -> dict[str, object]:
     try:
-        report = grade_scan_decision_evidence_v1(root, decision_evidence=handle)
+        report = grade_scan_decision_evidence_v1(
+            root, decision_evidence=handle, provider=provider
+        )
     except (DecisionOpportunityUnavailable, ScanDecisionEvidenceUnavailable) as error:
         return {
             "handle": handle,
@@ -104,6 +108,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--storage-root", type=Path, required=True)
     parser.add_argument("--since")
     parser.add_argument("--dedupe-by-day", action="store_true")
+    parser.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     parser.add_argument("--output", choices=("json",), required=True)
     args = parser.parse_args(argv)
     if not args.storage_root.is_absolute():
@@ -111,7 +120,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         handles = _select(args.storage_root, args.since, args.dedupe_by_day)
-        pages = [_page(args.storage_root, handle) for handle in handles]
+        pages = [
+            _page(args.storage_root, handle, provider=args.provider)
+            for handle in handles
+        ]
     except Exception as error:  # noqa: BLE001 - redacted public boundary
         sys.stderr.write(f"unavailable: {type(error).__name__}\n")
         return 1
@@ -133,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         "selection": {
             "since": args.since,
             "dedupe_by_day": args.dedupe_by_day,
+            "provider": args.provider,
             "handles": handles,
         },
         "summary": summary,
