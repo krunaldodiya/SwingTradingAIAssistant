@@ -37,7 +37,7 @@ DOPPLER_PROJECT_NAME=${SWING_DOPPLER_PROJECT:-swing-trading}
 DOPPLER_CONFIG_NAME=${SWING_DOPPLER_CONFIG:-dev}
 STAMP=${SWING_DATE_OVERRIDE:-$(date +%F)}
 DRY_RUN=${SWING_DRY_RUN:-0}
-SCAN_PROVIDER=${SWING_SCAN_PROVIDER:-bharatstock}
+SCAN_PROVIDER=${SWING_SCAN_PROVIDER:-nse-bhavcopy}
 RESEARCH_TARGET_IST=${SWING_RESEARCH_TARGET_IST:-17:30}
 # Repair a checkout-local environment that was copied or moved. Set to 0 only
 # for tests that must not touch the invoking environment.
@@ -152,7 +152,7 @@ fi
 # Suppose the provider stops answering mid-scan. Without a deadline one stalled
 # request consumes the whole pass and systemd eventually kills the unit, leaving
 # an empty page and no record. Fail fast, name the stage, and leave no artifact.
-SCAN_TIMEOUT=${SWING_SCAN_TIMEOUT:-2400}
+SCAN_TIMEOUT=${SWING_SCAN_TIMEOUT:-3600}
 SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-evidence --output json --provider "$SCAN_PROVIDER")
 
 # Provider capture preflight, before any scan, research, or analysis. The capture
@@ -163,13 +163,14 @@ SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-eviden
 CAPTURE_RECEIPT="$LOG/capture-$STAMP.json"
 CAPTURE_COMMAND=${SWING_CAPTURE_COMMAND:-$REPO/scripts/capture_provider_data.sh}
 CAPTURE_SERVICE=${SWING_CAPTURE_SERVICE:-swing-data-capture.service}
-# The whole pass must fit swing-daily-scan.service TimeoutStartSec=6300:
+# The whole pass must fit swing-daily-scan.service TimeoutStartSec=7500:
 #   preflight (unit/lease wait + capture retry) 2700 (16:45 -> 17:30)
 #   + capture kill-after grace 30
-#   + scan 2400
+#   + scan 3600
 #   + post-scan analysis/research/ledger reserve 600
-#   = 5730, leaving 570 seconds of margin.
-# The 2026-12-01 200-member scan took about 1609 seconds; 1200 was too short.
+#   = 6930, leaving 570 seconds of margin.
+# The 2026-12-10 200-member NSE scan took about 1920 seconds on a warm cache
+# and exceeded 2400 seconds on the first cold run; 3600 covers the cold path.
 # The preflight budget is one deadline shared by the unit wait, the storage
 # lease wait, and the capture retry loop, so no path can exceed it.
 CAPTURE_PREFLIGHT_BUDGET=${SWING_CAPTURE_PREFLIGHT_BUDGET:-2700}

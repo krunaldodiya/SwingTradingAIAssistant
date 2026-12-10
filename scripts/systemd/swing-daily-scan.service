@@ -19,4 +19,4 @@ Environment=SWING_SCAN_PROVIDER=nse-bhavcopy
 Environment=SWING_LEDGER_ROOT=@LEDGER@
 # One run at a time. Capture starts at 16:45 and research targets 17:30; the
 # service covers the bounded preflight + scan + post-scan pass.
-TimeoutStartSec=6300
+TimeoutStartSec=7500

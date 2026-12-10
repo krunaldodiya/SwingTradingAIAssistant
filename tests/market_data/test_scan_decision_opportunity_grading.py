@@ -1888,3 +1888,32 @@ def test_cli_grade_passes_the_selected_provider(
     assert result == 0
     assert seen == ["nse-bhavcopy"]
     assert json.loads(capsys.readouterr().out)["report_state"] == "COMPLETE"
+
+
+def test_row_record_exposes_the_revision_provider_source() -> None:
+    bars = grading._SymbolBars(
+        identity="c" * 64,
+        observed_at="2026-10-19T15:00:00.000000Z",
+        price_basis="NSE_BHAVCOPY_SOURCE_REPORTED_OHLC",
+        basis="SOURCE_REPORTED",
+        provider_source="nse-bhavcopy-cm@v1",
+        decision=grading._Bar(
+            high=Decimal("110"),
+            close=Decimal("105"),
+            raw_close=Decimal("105"),
+        ),
+        window={},
+    )
+    row = grading._row_record(
+        {
+            "symbol": "INDHOTEL",
+            "decision": "RESEARCH_CANDIDATE",
+            "safety_status": "ELIGIBLE",
+            "observation_handle": "a" * 64,
+        },
+        DECISION,
+        WINDOW,
+        bars,
+        None,
+    )
+    assert row["bar_source"]["provider_source"] == "nse-bhavcopy-cm@v1"

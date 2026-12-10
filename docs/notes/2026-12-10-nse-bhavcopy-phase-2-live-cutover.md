@@ -71,6 +71,11 @@ Current candidate: `29921e4`
   disabled.
 - `swing-daily-scan.service` sets `SWING_CAPTURE_PROVIDER=nse-bhavcopy` and
   `SWING_SCAN_PROVIDER=nse-bhavcopy`. Set both to `bharatstock` to roll back.
+- The service deadline is 7500 s and `SWING_SCAN_TIMEOUT` is 3600 s. The
+  2026-12-10 16:45 scheduled pass hit the old 2400 s scan timeout during the
+  first cold NSE history build; the final 22:17 manual pass completed in
+  about 32 minutes. The larger budget keeps the cold path inside the unit
+  deadline while the warm path still targets 17:30.
 
 ## Final correction set
 

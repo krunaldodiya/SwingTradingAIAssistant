@@ -689,8 +689,8 @@ closed (exit 75) and does not start the scan, because capture and research must
 not run concurrently. When the preflight instead finishes capture, the scan runs
 and reuses the receipt. The preflight capture is bounded with `timeout
 --kill-after` so a terminated capture leaves no provider child behind. The full
-pass fits `swing-daily-scan.service` (`TimeoutStartSec=6300`): preflight 2700 s
-+ capture kill-after grace 30 s + scan 2400 s + post-scan
+pass fits `swing-daily-scan.service` (`TimeoutStartSec=7500`): preflight 2700 s
++ capture kill-after grace 30 s + scan 3600 s + post-scan
 analysis/research/ledger reserve 600 s = 5730 s, leaving 570 s of margin. The
 2026-12-01 200-member scan took about 1609 s; the earlier 1200 s budget killed
 the scheduled pass after capture had completed.
@@ -839,10 +839,10 @@ reported the loss.
 
 Three behaviours now make that loud instead of silent:
 
-- **The scan is bounded.** `SWING_SCAN_TIMEOUT` (default `2400` seconds) wraps the
+- **The scan is bounded.** `SWING_SCAN_TIMEOUT` (default `3600` seconds) wraps the
   scan. A timeout exits `124`, logs `scan exceeded Ns; page discarded`, and fails
   the unit. The default covers the observed 1609 s 200-member pass; the service
-  deadline is 6300 s so the full preflight, scan, and post-scan stages fit.
+  deadline is 7500 s so the full preflight, scan, and post-scan stages fit.
 - **A failed scan leaves no page.** Any non-zero scan exit removes
   `scan-YYYY-MM-DD.json`, because a partial or empty page is not evidence and a
   later reader could mistake it for a no-candidate market.

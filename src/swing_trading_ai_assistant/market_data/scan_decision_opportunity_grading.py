@@ -171,6 +171,7 @@ class _SymbolBars:
     basis: str
     decision: _Bar
     window: dict[date, _Bar]
+    provider_source: str = PROVIDER_SOURCE
 
 
 @dataclass(frozen=True, slots=True)
@@ -818,6 +819,7 @@ def _admit_symbol_bars(
         observed_at=revision.observed_at.isoformat().replace("+00:00", "Z"),
         price_basis=revision.price_basis,
         basis=basis,
+        provider_source=candidate.provider_source,
         decision=decision_bar,
         window=window_bars,
     )
@@ -970,6 +972,7 @@ def _row_record(
         bar_source = {
             "revision_identity_sha256": bars.identity,
             "observed_at": bars.observed_at,
+            "provider_source": bars.provider_source,
             "price_basis": bars.price_basis,
             "basis": bars.basis,
         }
