@@ -16,9 +16,6 @@ from .paper_tracking_runtime_identity_manifest import (
     PAPER_TRACKING_RUNTIME_SOURCE_SHA256_V1,
 )
 from .runtime_source_verifier import runtime_source_sha256
-from .scan_decision_evidence import (
-    _validate_scan,  # pyright: ignore[reportPrivateUsage]
-)
 
 RECORD_SCHEMA: Final = "paper-trade-record@v1"
 REPORT_SCHEMA: Final = "paper-tracking-report@v1"
@@ -248,21 +245,11 @@ def _register_entry(
     return record
 
 
-def _admitted_page_provider(scan_result: dict[str, object]) -> str:
-    provider = scan_result.get("price_provider", "bharatstock")
-    if provider not in {"bharatstock", "nse-bhavcopy"}:
-        raise ValueError("unsupported price provider")
-    if "price_provider" in scan_result:
-        try:
-            _validate_scan(scan_result, require_current_runtime=False)
-        except (TypeError, ValueError):
-            raise ValueError("scan page is not admissible retained evidence") from None
-    return cast(str, provider)
-
-
 def log_candidates_from_scan(
     storage_root: Path,
     scan_result: dict[str, object],
+    *,
+    provider: str = "bharatstock",
 ) -> list[dict[str, object]]:
     """Register newly identified candidates into the paper-observations-v1 registry."""
     if not storage_root.is_absolute():
@@ -276,7 +263,9 @@ def log_candidates_from_scan(
     inner = scan_result.get("scan")
     if isinstance(inner, dict):
         scan_result = cast(dict[str, object], inner)
-    price_provider = _admitted_page_provider(scan_result)
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported price provider")
+    price_provider = provider
     discovery_session = _discovery_session_from_scan(scan_result)
     existing_by_event = _load_existing_events(registry_dir)
     logged: list[dict[str, object]] = []

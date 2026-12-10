@@ -288,3 +288,51 @@ def test_a_fully_classified_schedule_can_close_the_other_dates(
     assert eligibility.nse_expected_sessions(
         tmp_path, date(2026, 12, 1), date(2026, 12, 10)
     ) == (date(2026, 12, 10),)
+
+
+def _raw_session(root: Path, session: date, *, body: bytes = b"zip-body") -> Path:
+    directory = (
+        root
+        / "bhavcopy-raw"
+        / "source=nse-cm"
+        / "format=udiff"
+        / f"session={session.isoformat()}"
+    )
+    directory.mkdir(parents=True)
+    sha = hashlib.sha256(body).hexdigest()
+    (directory / f"{sha}.zip").write_bytes(body)
+    (directory / f"{sha}.json").write_text(
+        json.dumps(
+            {
+                "schema": "nse-bhavcopy-raw@v1",
+                "session": session.isoformat(),
+                "format": "udiff",
+                "sha256": sha,
+            }
+        )
+    )
+    return directory
+
+
+def test_raw_session_requires_a_complete_sidecar_and_zip(tmp_path: Path) -> None:
+    session = date(2026, 12, 10)
+    assert eligibility.nse_raw_session_published(tmp_path, session) is False
+    directory = _raw_session(tmp_path, session)
+    assert eligibility.nse_raw_session_published(tmp_path, session) is True
+
+    next(path for path in directory.glob("*.zip")).unlink()
+    assert eligibility.nse_raw_session_published(tmp_path, session) is False
+
+
+def test_raw_session_rejects_an_empty_directory(tmp_path: Path) -> None:
+    session = date(2026, 12, 10)
+    directory = (
+        tmp_path
+        / "bhavcopy-raw"
+        / "source=nse-cm"
+        / "format=udiff"
+        / f"session={session.isoformat()}"
+    )
+    directory.mkdir(parents=True)
+
+    assert eligibility.nse_raw_session_published(tmp_path, session) is False

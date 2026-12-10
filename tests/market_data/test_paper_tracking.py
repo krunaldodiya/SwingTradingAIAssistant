@@ -112,7 +112,7 @@ def test_impossible_session_range_is_dropped() -> None:
     assert date(2026, 10, 13) not in kept
 
 
-def _sample_scan_result(provider: str = "bharatstock") -> dict[str, object]:
+def _sample_scan_result() -> dict[str, object]:
     value: dict[str, object] = {
         "schema": "swing-trade-scan@v3",
         "scan_timestamp": "2026-10-16T09:30:00.000000Z",
@@ -123,7 +123,6 @@ def _sample_scan_result(provider: str = "bharatstock") -> dict[str, object]:
         "tier2_fallback_triggered": False,
         "market_regime": {},
         "benchmark_median_return_20d": "+0.00%",
-        "price_provider": provider,
         "total_stocks_scanned": 1,
         "evaluated_symbols": ["PFC"],
         "candidate_count": 1,
@@ -678,7 +677,9 @@ def test_nse_session_cache_reader_does_not_borrow_bharatstock_rows(
 def test_update_paper_trades_nse_provider_reads_the_matching_store(
     tmp_path: Path,
 ) -> None:
-    logged = log_candidates_from_scan(tmp_path, _sample_scan_result("nse-bhavcopy"))
+    logged = log_candidates_from_scan(
+        tmp_path, _sample_scan_result(), provider="nse-bhavcopy"
+    )
     assert logged[0]["price_provider"] == "nse-bhavcopy"
     directory = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy"
     directory.mkdir(parents=True)
@@ -750,7 +751,7 @@ def test_update_paper_trades_keeps_each_records_own_provider(tmp_path: Path) -> 
 
 def test_log_candidates_rejects_an_unknown_price_provider(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="unsupported price provider"):
-        log_candidates_from_scan(tmp_path, _sample_scan_result("upstox"))
+        log_candidates_from_scan(tmp_path, _sample_scan_result(), provider="upstox")
 
 
 def test_update_paper_trades_skips_an_unknown_record_provider(tmp_path: Path) -> None:

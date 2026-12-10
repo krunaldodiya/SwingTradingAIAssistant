@@ -700,3 +700,19 @@ def test_handle_scoped_check_ignores_other_days(tmp_path: Path) -> None:
         storage_root=storage, ledger_root=ledger, since=None, handle="d" * 64
     )
     assert [row["state"] for row in by_handle] == ["OK"]
+
+
+def test_entry_labels_the_nse_daily_provider() -> None:
+    text = writer.build_entry(
+        scan_envelope=_scan_payload(),
+        analysis=None,
+        research=None,
+        lifecycle=None,
+        now=datetime(2026, 12, 10, 20, 45, tzinfo=IST),
+        status="recorded",
+        commands=["signal-decisions scan --provider nse-bhavcopy"],
+        provider="nse-bhavcopy",
+    )
+
+    assert "official NSE bhavcopy daily history" in text
+    assert "BharatStock daily history" not in text

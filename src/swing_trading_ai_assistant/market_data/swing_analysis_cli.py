@@ -140,10 +140,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--provider",
         choices=("bharatstock", "nse-bhavcopy"),
-        default=None,
+        default="bharatstock",
         help=(
-            "provider history profile; defaults to the retained scan page's "
-            "price_provider and must match it when supplied"
+            "provider history profile; pass nse-bhavcopy for live NSE pages "
+            "(default: bharatstock)"
         ),
     )
     parser.add_argument(

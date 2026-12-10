@@ -185,13 +185,22 @@ def _scan(arguments: Mapping[str, Any]) -> list[str]:
 
 
 def _swing_analysis(arguments: Mapping[str, Any]) -> list[str]:
-    return [
+    provider = _optional_text(arguments, "provider") or "bharatstock"
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ToolError("unsupported provider")
+    command = [
         "swing-analysis",
         "--scan-json",
         _absolute_file(arguments, "scan_json"),
-        "--output",
-        _output_format(arguments, allow_table=False),
+        "--provider",
+        provider,
     ]
+    if provider == "nse-bhavcopy" or arguments.get("storage_root") is not None:
+        if provider == "nse-bhavcopy" and arguments.get("storage_root") is None:
+            raise ToolError("storage_root is required for nse-bhavcopy swing analysis")
+        command.extend(["--storage-root", _storage_root(arguments)])
+    command.extend(["--output", _output_format(arguments, allow_table=False)])
+    return command
 
 
 def _research_tier(arguments: Mapping[str, Any]) -> list[str]:
@@ -268,6 +277,15 @@ _ANALYSIS_JSON: Final = {
 }
 _OUTPUT: Final = {"type": "string", "enum": ["json", "table"], "default": "json"}
 _REFRESH: Final = {"type": "boolean", "default": False}
+_SWING_PROVIDER: Final = {
+    "type": "string",
+    "enum": ["bharatstock", "nse-bhavcopy"],
+    "default": "bharatstock",
+    "description": (
+        "History provider for the retained scan page. Pass nse-bhavcopy with "
+        "storage_root for live NSE pages; bharatstock is the historical default."
+    ),
+}
 _PROVIDER: Final = {
     "type": "string",
     "enum": ["bharatstock", "nse-bhavcopy"],
@@ -281,7 +299,11 @@ _PROVIDER: Final = {
 _TOOLS: Final = (
     ToolSpec(
         name="research_current",
-        description="Current completed-session research for one NSE stock.",
+        description=(
+            "BharatStock current completed-session research for one NSE stock; "
+            "use research_run_current with provider nse-bhavcopy for the live "
+            "NSE dossier."
+        ),
         input_schema=_schema(
             ["symbol", "storage_root"],
             {
@@ -351,7 +373,12 @@ _TOOLS: Final = (
         description="Candidate-level swing analysis over a retained scan page.",
         input_schema=_schema(
             ["scan_json"],
-            {"scan_json": _SCAN_JSON, "output": {"type": "string", "enum": ["json"]}},
+            {
+                "scan_json": _SCAN_JSON,
+                "storage_root": _STORAGE_ROOT,
+                "provider": _SWING_PROVIDER,
+                "output": {"type": "string", "enum": ["json"]},
+            },
         ),
         builder=_swing_analysis,
     ),

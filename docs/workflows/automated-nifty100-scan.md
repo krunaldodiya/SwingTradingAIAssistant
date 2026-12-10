@@ -55,7 +55,7 @@ diary pages to
 `~/SwingTradingAIAssistantData/daily-scan/`), never to an ad-hoc home folder,
 and injects credentials through an explicit Doppler project/config scope
 (`SWING_DOPPLER_PROJECT`, `SWING_DOPPLER_CONFIG`) without mutating global
-Doppler configuration. It carries an 08:00–19:59 IST skip, a weekend skip, a
+Doppler configuration. It carries a before-16:45-IST skip, a weekend skip, a
 retained-calendar NSE closure skip, and a duplicate same-day page skip so the
 diary does not capture intraday, not-yet-published, or duplicate data. After a
 successful scan with at least one candidate it also runs the deterministic
@@ -455,6 +455,8 @@ scan schema:
 ```bash
 doppler run -- swing-analysis \
   --scan-json ~/SwingTradingAIAssistantData/daily-scan/scan-YYYY-MM-DD.json \
+  --storage-root ~/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy \
   --output json
 ```
 
@@ -675,15 +677,15 @@ the same lease for its run, so a raw-only manual capture is visible to the
 probe; the separate `scripts/backfill_bharatstock_gap.py` operator tool does not
 participate in that lease.
 
-One 1740 s preflight deadline covers the unit wait, the lease wait, and the
+One 2700 s preflight deadline covers the unit wait, the lease wait, and the
 capture resume. If the holder is still busy at the deadline, the pass fails
 closed (exit 75) and does not start the scan, because capture and research must
 not run concurrently. When the preflight instead finishes capture, the scan runs
 and reuses the receipt. The preflight capture is bounded with `timeout
 --kill-after` so a terminated capture leaves no provider child behind. The full
-pass fits `swing-daily-scan.service` (`TimeoutStartSec=5400`): preflight 1740 s
+pass fits `swing-daily-scan.service` (`TimeoutStartSec=6300`): preflight 2700 s
 + capture kill-after grace 30 s + scan 2400 s + post-scan
-analysis/research/ledger reserve 600 s = 4770 s, leaving 630 s of margin. The
+analysis/research/ledger reserve 600 s = 5730 s, leaving 570 s of margin. The
 2026-12-01 200-member scan took about 1609 s; the earlier 1200 s budget killed
 the scheduled pass after capture had completed.
 
@@ -830,7 +832,7 @@ Three behaviours now make that loud instead of silent:
 - **The scan is bounded.** `SWING_SCAN_TIMEOUT` (default `2400` seconds) wraps the
   scan. A timeout exits `124`, logs `scan exceeded Ns; page discarded`, and fails
   the unit. The default covers the observed 1609 s 200-member pass; the service
-  deadline is 5400 s so the full preflight, scan, and post-scan stages fit.
+  deadline is 6300 s so the full preflight, scan, and post-scan stages fit.
 - **A failed scan leaves no page.** Any non-zero scan exit removes
   `scan-YYYY-MM-DD.json`, because a partial or empty page is not evidence and a
   later reader could mistake it for a no-candidate market.

@@ -1305,24 +1305,17 @@ def _read_scan_bytes(path: Path) -> bytes:
         os.close(descriptor)
 
 
-def analyze_scan(  # noqa: C901 - explicit provider binding
+def analyze_scan(
     scan_path: Path,
     *,
-    provider: str | None = None,
+    provider: str = "bharatstock",
     storage_root: Path | None = None,
 ) -> dict[str, object]:
     """Read one retained scan page and analyze every candidate."""
     raw = _read_scan_bytes(scan_path)
     scan = admit_retained_scan_document_v1(raw)
-    if provider is not None and provider not in {"bharatstock", "nse-bhavcopy"}:
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
         raise ValueError("unsupported provider")
-    page_provider = scan.get("price_provider", "bharatstock")
-    if page_provider not in {"bharatstock", "nse-bhavcopy"}:
-        raise ValueError("unsupported scan provider")
-    if provider is None:
-        provider = cast(str, page_provider)
-    elif provider != page_provider:
-        raise ValueError("provider does not match the retained scan page")
     candidates = cast(list[dict[str, object]], scan.get("candidates") or [])
     if provider == "bharatstock":
         client: BharatStockClient | NseCaptureClient = BharatStockClient()

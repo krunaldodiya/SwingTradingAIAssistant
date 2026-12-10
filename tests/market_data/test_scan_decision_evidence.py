@@ -379,29 +379,6 @@ def test_lister_redacts_unexpected_lease_failures(
         list_scan_decision_evidence_handles_v1(root)
 
 
-def test_v3_scan_accepts_the_optional_price_provider() -> None:
-    scan = _scan("swing-trade-scan@v3")
-    scan["price_provider"] = "nse-bhavcopy"
-    _reseal(scan)
-
-    admitted = evidence_module.admit_retained_scan_document_v1(
-        evidence_module._canonical(scan)
-    )
-
-    assert admitted["price_provider"] == "nse-bhavcopy"
-
-
-def test_v3_scan_rejects_an_unknown_price_provider() -> None:
-    scan = _scan("swing-trade-scan@v3")
-    scan["price_provider"] = "upstox"
-    _reseal(scan)
-
-    with pytest.raises(ValueError, match="invalid scan provider"):
-        evidence_module.admit_retained_scan_document_v1(
-            evidence_module._canonical(scan)
-        )
-
-
 def test_validate_scan_rejects_a_non_mapping() -> None:
     with pytest.raises(ValueError, match="invalid scan"):
         evidence_module._validate_scan(None, require_current_runtime=False)

@@ -527,7 +527,7 @@ echo "$(date -Is) pass_report_exit=$?" >> "$LOG/scan-$STAMP.err"
 # an entry that already cites this page's handle.
 if [ -n "${SWING_LEDGER_ROOT:-}" ]; then
   ledger_args=(--scan-json "$PAGE" --ledger-root "$SWING_LEDGER_ROOT" \
-    --storage-root "$STORE" --status unconfirmed)
+    --storage-root "$STORE" --provider "$SCAN_PROVIDER" --status unconfirmed)
   [ -f "$ANALYSIS" ] && ledger_args+=(--analysis-json "$ANALYSIS")
   [ -f "$RESEARCH" ] && ledger_args+=(--research-json "$RESEARCH")
   [ -f "$LIFECYCLE" ] && ledger_args+=(--lifecycle-json "$LIFECYCLE")

@@ -69,6 +69,7 @@ _QUOTE_MAX_AGE: Final = timedelta(minutes=15)
 # A provider timestamp a fraction of a second ahead of the local retrieval clock
 # is ordinary skew, not staleness; only a materially future stamp is rejected.
 _QUOTE_MAX_FUTURE_SKEW: Final = timedelta(minutes=2)
+_AFTER_CLOSE_MAX_RETRIEVAL: Final = timedelta(hours=6)
 _HISTORY_CALENDAR_DAYS: Final = 420
 _MIN_HISTORY_SESSIONS: Final = 252
 _TURNOVER_WINDOW: Final = 20
@@ -283,16 +284,55 @@ def nse_expected_sessions(
     return _compose_expected_sessions(str(storage_root), start, end, require_end)
 
 
-def nse_raw_session_published(storage_root: Path, session: date) -> bool:
-    """True only when the retained NSE raw cache has an official session file."""
+def nse_raw_session_published(  # noqa: C901 - explicit raw evidence boundary
+    storage_root: Path, session: date
+) -> bool:
+    """True only for a complete retained sidecar/zip pair for this session."""
     base = storage_root / "bhavcopy-raw" / "source=nse-cm"
-    for format_name in ("format=udiff", "format=legacy"):
-        path = base / format_name / f"session={session.isoformat()}"
+    for format_name, format_id in (
+        ("format=udiff", "udiff"),
+        ("format=legacy", "legacy"),
+    ):
+        directory = base / format_name / f"session={session.isoformat()}"
         try:
-            metadata = path.lstat()
+            metadata = directory.lstat()
         except OSError:
             continue
-        if stat.S_ISDIR(metadata.st_mode) and not stat.S_ISLNK(metadata.st_mode):
+        if not stat.S_ISDIR(metadata.st_mode) or stat.S_ISLNK(metadata.st_mode):
+            continue
+        for sidecar_path in directory.glob("*.json"):
+            try:
+                sidecar = json.loads(sidecar_path.read_text())
+            except (OSError, ValueError):
+                continue
+            if type(sidecar) is not dict:
+                continue
+            value = cast(dict[str, object], sidecar)
+            sha = value.get("sha256")
+            if (
+                value.get("schema") != "nse-bhavcopy-raw@v1"
+                or value.get("session") != session.isoformat()
+                or value.get("format") != format_id
+                or type(sha) is not str
+                or re.fullmatch(r"[0-9a-f]{64}", sha) is None
+            ):
+                continue
+            zip_path = directory / f"{sha}.zip"
+            try:
+                zip_metadata = zip_path.stat()
+            except OSError:
+                continue
+            if (
+                not stat.S_ISREG(zip_metadata.st_mode)
+                or zip_metadata.st_size <= 0
+                or zip_metadata.st_size > 16 * 1024 * 1024
+            ):
+                continue
+            try:
+                if hashlib.sha256(zip_path.read_bytes()).hexdigest() != sha:
+                    continue
+            except OSError:
+                continue
             return True
     return False
 
@@ -818,7 +858,12 @@ def _quote_integrity(
         and quote.retrieved_at >= retained_session.close_at
     ):
         close_age = quote.quote_timestamp - retained_session.close_at
-        close_aligned = -_QUOTE_MAX_AGE <= close_age <= _QUOTE_MAX_AGE
+        close_aligned = (
+            -_QUOTE_MAX_AGE <= close_age <= _QUOTE_MAX_AGE
+            and quote.quote_timestamp <= quote.retrieved_at + _QUOTE_MAX_FUTURE_SKEW
+            and quote.retrieved_at - retained_session.close_at
+            <= _AFTER_CLOSE_MAX_RETRIEVAL
+        )
     details: dict[str, object] = {
         "quote_timestamp": _instant(quote.quote_timestamp),
         "quote_retrieved_at": _instant(quote.retrieved_at),

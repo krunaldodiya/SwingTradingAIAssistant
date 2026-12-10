@@ -34,6 +34,7 @@ from .stock_eligibility_v3 import (
     _V3Providers,  # pyright: ignore[reportPrivateUsage]
     evaluate_stock_eligibility_from_record_v3,
     nse_expected_sessions,
+    nse_raw_session_published,
 )
 from .stock_observations import (
     read_stock_observation_v1,
@@ -400,7 +401,12 @@ def _drop_inexact_nse_series(
     required = set(expected)
     for series in bars_by_symbol.values():
         observed = {session for session in series if recent_start <= session <= end}
-        if series and observed != required:
+        if not series:
+            continue
+        if required - observed or any(
+            not nse_raw_session_published(storage_root, session)
+            for session in observed - required
+        ):
             series.clear()
 
 
@@ -2040,7 +2046,6 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         "universe_evidence": universe_evidence,
         "priority_validated_candidate_count": priority_candidate_count,
         "tier2_fallback_triggered": tier2_fallback_triggered,
-        "price_provider": provider,
         "market_regime": market_regime,
         "benchmark_median_return_20d": f"{benchmark_median:+.2f}%",
         "total_stocks_scanned": len(target_symbols),

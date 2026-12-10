@@ -474,7 +474,9 @@ def _run_track(request: _TrackRequest) -> int:
             scan_data = cast(
                 dict[str, object], json.loads(request.log_scan.read_text())
             )
-            log_candidates_from_scan(request.storage_root, scan_data)
+            log_candidates_from_scan(
+                request.storage_root, scan_data, provider=request.provider
+            )
         report = generate_tracking_report(
             request.storage_root, provider=request.provider
         )

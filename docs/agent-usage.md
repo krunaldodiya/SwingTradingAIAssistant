@@ -252,9 +252,11 @@ research packet.
 - Use for explicit question types (v2 `--question`): latest completed candle,
   price behavior, current structure, or the integrated research report.
 - Needs: an existing owner-private root. Cold or `--refresh` runs contact the
-  approved official calendar, Upstox BOD mapping and the official NSE bhavcopy
-  daily provider; warm reuse revalidates retained identities. BharatStock is
-  retained only for rollback/historical evidence and is never mixed with NSE.
+  approved official calendar, Upstox BOD mapping and the configured current
+  research provider. `research-current` remains the BharatStock path and has
+  no `--provider` switch; use `research-run-current --provider nse-bhavcopy`
+  for the live NSE dossier. Warm reuse revalidates retained identities, and
+  BharatStock/NSE evidence is never mixed.
 - Exits: `0` observed Price Action for the requested question; `1` structured
   unavailable/insufficient result; `2` invalid/internal.
 - Boundaries: output carries feature-local facts, source/basis labels, actual

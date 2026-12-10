@@ -30,7 +30,8 @@ and historical evidence. The adjusted store is
 |---|---|
 | Nifty 200 scan (Nifty 100 priority + tier-2 fill) | `signal-decisions scan --storage-root ROOT --nifty200 --refresh --retain-decision-evidence --provider nse-bhavcopy --output json` |
 | Explicit-symbol scan (1–100 symbols) | `signal-decisions scan --storage-root ROOT --symbol A --symbol B --provider nse-bhavcopy --output json` |
-| Candidate-level swing analysis | `swing-analysis --scan-json FILE --output json` |
+| Candidate-level swing analysis (live NSE page) | `swing-analysis --scan-json FILE --storage-root ROOT --provider nse-bhavcopy --output json` |
+| Candidate-level swing analysis (historical BharatStock page) | `swing-analysis --scan-json FILE --provider bharatstock --output json` |
 | Additive research watchlist | `swing-analysis --research-tier --analysis-json FILE --output json\|table` |
 | Descriptive structural levels | `swing-analysis --levels --scan-json FILE --analysis-json FILE [--symbol SYM] --output json\|table` |
 | Render one pass as a Markdown report | `python scripts/pass_report.py --storage-root ROOT --date YYYY-MM-DD` |

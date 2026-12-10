@@ -4,7 +4,7 @@ from typing import Final
 
 SIGNAL_DECISIONS_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/signal_decisions_v3.py": "7633109181c30fddbba64996c898274a855d0218798ec2f909fffabe30d99fcb",
-    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "b1944ee33614cbc1302457857998b3340c57f013ea31f9dd1e69920b66486e91",
+    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "c55d3e19af45c71cece174f90aa19f8f85d0fc26d04f62a126fcc254249c8560",
     "src/swing_trading_ai_assistant/market_data/stock_observations.py": "dde64fa0447083acbdbffac15965ee4067879b96e377c5d6f98a706e2f15525d",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
     "src/swing_trading_ai_assistant/research_comparison/setup_evidence_v4.py": "8061763e5695c9ba60c6b374f3679d39552b1af8a201e7543e142645df9fc389",

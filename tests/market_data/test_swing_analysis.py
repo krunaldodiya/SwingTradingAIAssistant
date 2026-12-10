@@ -680,27 +680,6 @@ def test_analyze_scan_rejects_an_unknown_provider(
         module.analyze_scan(Path("scan.json"), provider="upstox")
 
 
-def test_analyze_scan_uses_the_page_provider_and_rejects_a_mismatch(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
-    monkeypatch.setattr(
-        module,
-        "admit_retained_scan_document_v1",
-        lambda raw: {"candidates": [], "price_provider": "nse-bhavcopy"},
-    )
-
-    report = module.analyze_scan(Path("scan.json"), storage_root=tmp_path)
-    assert report["members"] == []
-
-    with pytest.raises(ValueError, match="provider does not match"):
-        module.analyze_scan(
-            Path("scan.json"),
-            provider="bharatstock",
-            storage_root=tmp_path,
-        )
-
-
 def test_analyze_scan_nse_provider_requires_a_private_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -715,4 +694,8 @@ def test_analyze_scan_nse_provider_requires_a_private_root(
     )
 
     with pytest.raises(ValueError, match="owner-private"):
-        module.analyze_scan(Path("scan.json"), storage_root=untrusted)
+        module.analyze_scan(
+            Path("scan.json"),
+            provider="nse-bhavcopy",
+            storage_root=untrusted,
+        )
