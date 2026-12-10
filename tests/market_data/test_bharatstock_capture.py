@@ -1851,3 +1851,119 @@ def test_released_v3_capture_is_readable_without_authorizing_new_writes(
         core.validate_capture_revision_v2(forged)
     assert client.calls == []
     assert {path: path.read_bytes() for path in root.rglob("*.json")} == original_files
+
+
+class _NseProfileClient(_Client):
+    capture_profile = core.NSE_CAPTURE_PROFILE
+
+
+class _MixedProfileClient(_Client):
+    capture_profile = core.CaptureProfile(
+        core.PROVIDER_SOURCE,
+        core.SOURCE_PROFILE_V3,
+        core.NSE_PRICE_BASIS,
+        core.VOLUME_BASIS,
+    )
+
+
+def test_nse_capture_profile_is_preserved_and_readable(tmp_path: Path) -> None:
+    schedule_root = tmp_path / "schedule"
+    _retain_schedule(schedule_root)
+    root = tmp_path / "capture"
+    root.mkdir(mode=0o700)
+    result = core.capture_bharatstock_v2(
+        _request(), root, schedule_root, client=_NseProfileClient()
+    )
+    assert result.code == "CAPTURED"
+    assert result.revision is not None
+    revision = result.revision
+    assert revision.provider_source == core.NSE_PROVIDER_SOURCE
+    assert revision.source_profile == core.NSE_SOURCE_PROFILE_V3
+    assert revision.price_basis == core.NSE_PRICE_BASIS
+    assert revision.volume_basis == core.NSE_VOLUME_BASIS
+    assert (
+        core.read_bharatstock_capture_revision_v2(
+            root, revision.revision_identity_sha256
+        )
+        == revision
+    )
+
+
+def test_mixed_capture_profile_is_rejected(tmp_path: Path) -> None:
+    schedule_root = tmp_path / "schedule"
+    _retain_schedule(schedule_root)
+    root = tmp_path / "capture"
+    root.mkdir(mode=0o700)
+    with pytest.raises(ValueError):
+        core.capture_bharatstock_v2(
+            _request(), root, schedule_root, client=_MixedProfileClient()
+        )
+
+
+def test_profiles_do_not_share_a_capture_request_identity(tmp_path: Path) -> None:
+    schedule_root = tmp_path / "schedule"
+    _retain_schedule(schedule_root)
+    root = tmp_path / "capture"
+    root.mkdir(mode=0o700)
+    request = _request()
+
+    bharatstock = core.capture_bharatstock_v2(
+        request, root, schedule_root, client=_Client()
+    )
+    nse = core.capture_bharatstock_v2(
+        request, root, schedule_root, client=_NseProfileClient()
+    )
+
+    assert bharatstock.code == "CAPTURED"
+    assert bharatstock.revision is not None
+    assert nse.code == "CAPTURED"
+    assert nse.revision is not None
+    assert nse.revision.provider_source == core.NSE_PROVIDER_SOURCE
+    assert nse.revision.request.capture_profile == core.NSE_CAPTURE_PROFILE
+    assert (
+        nse.revision.request.request_identity_sha256
+        != bharatstock.revision.request.request_identity_sha256
+    )
+    assert (
+        nse.revision.request.configuration_identity_sha256
+        == core._configuration_identity(core.NSE_CAPTURE_PROFILE)
+    )
+    assert (
+        bharatstock.revision.request.configuration_identity_sha256
+        == core._configuration_identity(core.BHARATSTOCK_CAPTURE_PROFILE)
+    )
+
+
+def test_binding_a_profile_preserves_the_bharatstock_identity() -> None:
+    request = _request()
+
+    assert (
+        core.bind_capture_request_profile(request, core.BHARATSTOCK_CAPTURE_PROFILE)
+        is request
+    )
+    bound = core.bind_capture_request_profile(request, core.NSE_CAPTURE_PROFILE)
+    assert bound.capture_profile == core.NSE_CAPTURE_PROFILE
+    assert bound.configuration_identity_sha256 == core._configuration_identity(
+        core.NSE_CAPTURE_PROFILE
+    )
+    assert bound.request_identity_sha256 != request.request_identity_sha256
+
+
+def test_revision_profile_must_match_the_request_profile(tmp_path: Path) -> None:
+    schedule_root = tmp_path / "schedule"
+    _retain_schedule(schedule_root)
+    root = tmp_path / "capture"
+    root.mkdir(mode=0o700)
+    nse = core.capture_bharatstock_v2(
+        _request(), root, schedule_root, client=_NseProfileClient()
+    )
+    assert nse.revision is not None
+
+    with pytest.raises(ValueError):
+        replace(
+            nse.revision,
+            provider_source=core.PROVIDER_SOURCE,
+            source_profile=core.SOURCE_PROFILE_V3,
+            price_basis=core.PRICE_BASIS,
+            volume_basis=core.VOLUME_BASIS,
+        )

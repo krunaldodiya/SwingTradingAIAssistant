@@ -16,6 +16,7 @@ from swing_trading_ai_assistant.market_data.bharatstock import (
     BharatStockPriceBasis,
 )
 from swing_trading_ai_assistant.market_data.bharatstock_capture import (
+    NSE_PRICE_BASIS,
     RetainedCaptureRevisionV2,
     retained_capture_ohlc_v2,
     validate_capture_revision_v2,
@@ -25,7 +26,11 @@ from swing_trading_ai_assistant.market_structure import current_live as structur
 _CONTRACT = "bharatstock-retained-research-packet@v1"
 # The factor-applied literal belongs only to immutable predecessor V2 evidence.
 _RetainedPriceBasis: TypeAlias = (
-    BharatStockPriceBasis | Literal["BHARATSTOCK_SPLIT_BONUS_FACTOR_ADJUSTED_OHLC"]
+    BharatStockPriceBasis
+    | Literal[
+        "BHARATSTOCK_SPLIT_BONUS_FACTOR_ADJUSTED_OHLC",
+        "NSE_BHAVCOPY_SOURCE_REPORTED_OHLC",
+    ]
 )
 
 
@@ -100,6 +105,7 @@ class BharatStockAdjustedMarketStructureFactV1:
             not in {
                 PRICE_BASIS,
                 "BHARATSTOCK_SPLIT_BONUS_FACTOR_ADJUSTED_OHLC",
+                NSE_PRICE_BASIS,
             }
             or len(self.adjusted_bar_identities_sha256) != 21
             or any(

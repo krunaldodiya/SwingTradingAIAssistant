@@ -37,7 +37,7 @@ def _engine() -> str:
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = "swing_trading_ai_assistant._examples.single_stock_research_demo"
 EXPECTED_SYNTHETIC_IDENTITY = (
-    "a0aae48e30368884d8b275996e9819dee48aa99aaf8519c7b0dfb315aa1bc348"
+    "679ce87f8181c460b60f7eec12938cd04287a4a683cf7036f8ab3473883851a6"
 )
 MUTABLE_SOURCE = (
     ROOT / "src/swing_trading_ai_assistant/market_structure/current_live.py"

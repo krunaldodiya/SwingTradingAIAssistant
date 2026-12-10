@@ -38,6 +38,7 @@ from swing_trading_ai_assistant.market_data.bharatstock import (
 from swing_trading_ai_assistant.market_data.historical_nifty_universe import (
     read_historic_nifty_universe,
 )
+from swing_trading_ai_assistant.market_data.nse_bhavcopy import NseBhavcopyProvider
 from swing_trading_ai_assistant.market_data.storage_root_lease import (
     LeaseOutcome,
     StorageRootLease,
@@ -379,6 +380,58 @@ def _capture_member(
         return record
 
 
+def _capture_nse_raw(
+    storage_root: Path,
+    universe_identity: dict[str, object],
+    start: date,
+    end: date,
+) -> dict[str, object]:
+    """Warm the immutable NSE raw source cache for the requested range."""
+    summary: dict[str, object] = {
+        "schema": "raw-session-capture@v1",
+        "provider": "nse-bhavcopy",
+        "status": "IN_PROGRESS",
+        "stamp": end.isoformat(),
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "latest_session": None,
+        "sessions_written": 0,
+        "requests_used": 0,
+        "failed": 0,
+        "remaining_pending": 0,
+        "members": universe_identity.get("members"),
+        "universe": universe_identity,
+        "universe_snapshot_sha256": universe_identity["sha256"],
+        "runtime": _script_identity(),
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    provider = NseBhavcopyProvider(storage_root=storage_root, as_of=end)
+    try:
+        sessions = provider.warm_sessions(start, end)
+    except Exception as error:  # noqa: BLE001 - bounded operator script
+        summary.update(
+            {
+                "status": "FAILED",
+                "error": type(error).__name__,
+                "requests_used": provider.requests_used,
+                "completed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }
+        )
+        return summary
+    summary.update(
+        {
+            "status": "COMPLETE",
+            "latest_session": sessions[-1].isoformat() if sessions else None,
+            "sessions_written": len(sessions),
+            "sessions": [session.isoformat() for session in sessions],
+            "requests_used": provider.requests_used,
+            "source_digests": list(provider.last_source_digests),
+            "completed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+    )
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:  # noqa: C901 - stage boundaries
     parser = argparse.ArgumentParser(prog="capture-bharatstock-current")
     parser.add_argument("--storage-root", type=Path, required=True)
@@ -389,6 +442,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - stage boundaries
     parser.add_argument("--delay", type=float, default=1.0)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     args = parser.parse_args(argv)
 
     started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -407,6 +465,46 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - stage boundaries
     except ValueError as error:
         sys.stderr.write(f"capture_invalid: {error}\n")
         return 2
+    if args.provider == "nse-bhavcopy":
+        if args.dry_run:
+            print(
+                json.dumps(
+                    {
+                        "schema": "raw-session-capture@v1",
+                        "provider": "nse-bhavcopy",
+                        "status": "DRY_RUN",
+                        "start": args.start.isoformat(),
+                        "end": args.end.isoformat(),
+                        "universe": universe_identity,
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 0
+        lease = _acquire_lease(args.storage_root)
+        if lease is None:
+            print(
+                json.dumps(
+                    {
+                        "schema": "raw-session-capture@v1",
+                        "provider": "nse-bhavcopy",
+                        "status": "STORAGE_ROOT_BUSY",
+                        "error": "STORAGE_ROOT_BUSY",
+                        "start": args.start.isoformat(),
+                        "end": args.end.isoformat(),
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 4
+        try:
+            summary = _capture_nse_raw(
+                args.storage_root, universe_identity, args.start, args.end
+            )
+        finally:
+            lease.close()
+        print(json.dumps(summary, sort_keys=True))
+        return 0 if summary["status"] == "COMPLETE" else 1
     end_stamp = args.end.isoformat()
     checkpoint = _load_checkpoint(args.checkpoint)
     # A checkpoint for a different requested end cannot vouch for this run: the

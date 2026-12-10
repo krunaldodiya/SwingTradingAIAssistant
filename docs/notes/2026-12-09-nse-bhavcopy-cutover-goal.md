@@ -1,6 +1,6 @@
 # Goal brief: provider-neutral NSE bhavcopy cutover
 
-Status: **Autonomous execution approved 2026-12-09 — Phase 1 and Phase 2 pre-authorized**
+Status: **Paused by owner 2026-12-10 — Phase 1 complete; resume Phase 2 Slice 2A**
 Date: 2026-12-09
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Governing PRD (draft): [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
@@ -32,6 +32,14 @@ contract.
 - PR #505 is the docs/code PR on `feat/nse-bhavcopy-provider`.
 - Implementation is continuing on the same branch.
 - Do not repeat Step 0 when resuming the goal.
+
+## Resume checkpoint 2026-12-10
+
+Paused by owner. Phase 1 is complete and parity-passed. Phase 2 has a plan in draft PR #507 but no runtime code yet.
+
+Resume at **Phase 2 Slice 2A: NSE capture profile and bounded capture client**. See [`2026-12-10-nse-bhavcopy-resume-handoff.md`](2026-12-10-nse-bhavcopy-resume-handoff.md).
+
+Do not compare BharatStock with NSE bhavcopy inside the refactor comparison; the provider migration has its own parity report. Do not start the unrelated institutional-risk PRD.
 
 ## Autonomy contract (owner direction 2026-12-09)
 

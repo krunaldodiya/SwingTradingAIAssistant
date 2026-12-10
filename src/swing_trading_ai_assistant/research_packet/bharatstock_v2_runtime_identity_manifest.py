@@ -3,13 +3,13 @@
 from typing import Final
 
 BHARATSTOCK_RESEARCH_RUNTIME_SOURCE_SHA256_V2: Final[dict[str, str]] = {
-    "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "973275d0f00c79efe16b292a9d4c2b147ce452e572b59d88af3580dfa0d7bbd3",
-    "src/swing_trading_ai_assistant/research_packet/bharatstock.py": "3c069177245684811588e3a8cb8a77b3835d8823073ede6b0de5f97a93a59abc",
+    "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "e279d7ec9fea52b30b758ed234c2584ce27510a98d9f881a9ede1104acdc4598",
+    "src/swing_trading_ai_assistant/research_packet/bharatstock.py": "52ca60d15ed3f5d7fcff5205f2b995d19db96749efe658699b53f6496d3d5236",
     "src/swing_trading_ai_assistant/market_structure/current_live.py": "592cecf888eee4347cf9ff6c45f03705df27c557a3d6d21df51b8ea7fdf73c31",
     "src/swing_trading_ai_assistant/market_structure/current_live_runtime_identity_manifest.py": "92f355cb5ae8d627de2c34df836802790a9883cad8ef5beed79c811bb749c503",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "9b529bb2f413ac58d5e14e545380409a18c10b797dd913cb24536a90f3f92d2a",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture_runtime_identity_manifest.py": "52b6ea23caf00260b9e4ffd473df9e1eec31b4934c70493862b5b096b077c4d5",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "717fde4a4a480913b6c0820246c2e5ffcda8de3e72d78bb178d1c976187066d4",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture_runtime_identity_manifest.py": "5a29b706eaab358129bd722d4c167250daf4fcc85633a9bce3d497bcadee30d7",
     "src/swing_trading_ai_assistant/market_data/current_research_binding_v2.py": "977e48cc06e5cfccb27fc6576d4f27a93fac7e6e6f815aceb9d07e028625a442",
-    "src/swing_trading_ai_assistant/market_data/current_research_binding_v2_runtime_identity_manifest.py": "3d7dddb4e73fd018a5966405181021aba9fcc57b3598c47007f69c80c3cebe3d",
+    "src/swing_trading_ai_assistant/market_data/current_research_binding_v2_runtime_identity_manifest.py": "d04d30ad72e902a020f3266a1fb2055e15fccd089adede7cfcc5aa7390ed08a3",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
 }
