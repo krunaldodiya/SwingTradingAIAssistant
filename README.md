@@ -101,8 +101,9 @@ rollback/historical provider; its retained evidence is never relabelled as NSE.
 - **Stores:** adjusted bars are under
   `adjusted_daily/provider=nse-bhavcopy`; raw bhavcopy evidence is under
   `bhavcopy-raw/source=nse-cm`.
-- **MCP:** the `scan` and `research_run_current` tools default to
-  `nse-bhavcopy`; an explicit `provider` argument is available for rollback.
+- **MCP:** the `scan`, `swing_analysis` and `research_run_current` tools default
+  to `nse-bhavcopy`; an explicit `provider` argument is available for rollback.
+  `swing_analysis` requires the matching `storage_root` for a live NSE page.
 
 Exact expected-session enforcement applies to the live capture and the recent
 calendar-backed history window. Older provider-published sessions feed only the
