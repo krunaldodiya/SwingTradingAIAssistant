@@ -10,6 +10,6 @@ SIGNAL_DECISIONS_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/research_comparison/setup_evidence_v4.py": "8061763e5695c9ba60c6b374f3679d39552b1af8a201e7543e142645df9fc389",
     "src/swing_trading_ai_assistant/research_comparison/setup_first_inclusion_close.py": "290c982bbccd9a6f084d118cce66d30afad50ff2fb8fa0baca3fca0353f8be72",
     "src/swing_trading_ai_assistant/research_comparison/setup_observation_comparison.py": "69f95c6479e4cfabdee66e788292f07c3ad33ebfa015727ceafe99de009b7070",
-    "src/swing_trading_ai_assistant/research_packet/bharatstock.py": "3c069177245684811588e3a8cb8a77b3835d8823073ede6b0de5f97a93a59abc",
-    "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "973275d0f00c79efe16b292a9d4c2b147ce452e572b59d88af3580dfa0d7bbd3",
+    "src/swing_trading_ai_assistant/research_packet/bharatstock.py": "52ca60d15ed3f5d7fcff5205f2b995d19db96749efe658699b53f6496d3d5236",
+    "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "6b13f4818fdaf09ba822320e73767e407b3e22ff10f27144e0985a064c1936b7",
 }

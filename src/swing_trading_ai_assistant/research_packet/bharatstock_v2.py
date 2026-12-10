@@ -26,6 +26,7 @@ from swing_trading_ai_assistant.market_data.bharatstock_capture import (
     _PREDECESSOR_RUNTIME_IDENTITY_V2,  # pyright: ignore[reportPrivateUsage]
     _PREDECESSOR_SCHEMA_IDENTITY_V2,  # pyright: ignore[reportPrivateUsage]
     _READ_ONLY_RUNTIME_IDENTITIES_V3,  # pyright: ignore[reportPrivateUsage]
+    NSE_CAPTURE_PROFILE,
     RetainedCaptureBindingV2,
     RetainedCaptureRevisionV2,
     selection_identity_v2,
@@ -102,7 +103,11 @@ _Support: TypeAlias = Literal[
 ]
 _Comparability: TypeAlias = Literal["SUPPORTED", "CONFLICTED", "NOT_ESTABLISHED"]
 _RetainedPriceBasis: TypeAlias = (
-    BharatStockPriceBasis | Literal["BHARATSTOCK_SPLIT_BONUS_FACTOR_ADJUSTED_OHLC"]
+    BharatStockPriceBasis
+    | Literal[
+        "BHARATSTOCK_SPLIT_BONUS_FACTOR_ADJUSTED_OHLC",
+        "NSE_BHAVCOPY_SOURCE_REPORTED_OHLC",
+    ]
 )
 
 
@@ -503,6 +508,16 @@ class BharatStockFeatureSourceV2:
                     "BHARATSTOCK_SOURCE_REPORTED_OHLC",
                     "SOURCE_REPORTED",
                 ),
+                (
+                    "bharatstock-capture@v3",
+                    _capture_schema_identity(),
+                    _capture_configuration_identity(NSE_CAPTURE_PROFILE),
+                    _capture_runtime_identity(),
+                    "nse-bhavcopy-cm@v1",
+                    "NSE_BHAVCOPY_CAPTURE_FORWARD_DAILY_V1",
+                    "NSE_BHAVCOPY_SOURCE_REPORTED_OHLC",
+                    "NSE_BHAVCOPY_SOURCE_REPORTED_VOLUME",
+                ),
                 *(
                     (
                         "bharatstock-capture@v3",
@@ -808,6 +823,7 @@ class BharatStockResearchMemberV2:
                 None,
                 "BHARATSTOCK_SOURCE_REPORTED_OHLC",
                 "BHARATSTOCK_SPLIT_BONUS_FACTOR_ADJUSTED_OHLC",
+                "NSE_BHAVCOPY_SOURCE_REPORTED_OHLC",
             }
             or type(self.features) is not tuple
             or any(

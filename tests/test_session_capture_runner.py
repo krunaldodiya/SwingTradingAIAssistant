@@ -536,3 +536,35 @@ def test_a_second_capture_is_typed_busy_when_the_lease_is_held(
     assert summary["error"] == "STORAGE_ROOT_BUSY"
     assert _FakeClient.constructions == []
     assert _FakeClient.calls == []
+
+
+def test_nse_provider_warms_raw_sessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class _FakeProvider:
+        requests_used = 4
+        last_source_digests = ("a" * 64, "b" * 64)
+
+        def __init__(self, *, storage_root: Path, as_of: date) -> None:
+            assert storage_root == tmp_path
+            assert as_of == date(2026, 11, 13)
+
+        def warm_sessions(self, start: date, end: date) -> tuple[date, ...]:
+            assert start == date(2026, 10, 1)
+            assert end == date(2026, 11, 13)
+            return (date(2026, 11, 12), date(2026, 11, 13))
+
+    monkeypatch.setattr(capture, "NseBhavcopyProvider", _FakeProvider)
+    summary = capture._capture_nse_raw(
+        tmp_path,
+        {"sha256": "c" * 64, "members": 200},
+        date(2026, 10, 1),
+        date(2026, 11, 13),
+    )
+
+    assert summary["status"] == "COMPLETE"
+    assert summary["provider"] == "nse-bhavcopy"
+    assert summary["latest_session"] == "2026-11-13"
+    assert summary["sessions_written"] == 2
+    assert summary["requests_used"] == 4
+    assert summary["source_digests"] == ["a" * 64, "b" * 64]

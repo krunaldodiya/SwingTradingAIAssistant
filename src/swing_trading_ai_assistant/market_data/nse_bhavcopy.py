@@ -314,6 +314,7 @@ class NseBhavcopyProvider:
         self._max_requests = max_requests
         self._request_gate = request_gate
         self._requests_used = 0
+        self._last_source_digests: tuple[str, ...] = ()
         self._sessions_cache: dict[date, _SourceSession | None] = {}
         self._events_cache: dict[int, tuple[_CorporateAction, ...]] = {}
         self._parent: dict[str, str] | None = None
@@ -323,6 +324,40 @@ class NseBhavcopyProvider:
     @property
     def requests_used(self) -> int:
         return self._requests_used
+
+    @property
+    def last_source_digests(self) -> tuple[str, ...]:
+        return self._last_source_digests
+
+    def warm_sessions(self, start: date, end: date) -> tuple[date, ...]:
+        """Fetch and retain raw source bytes for every published session.
+
+        This is a bounded operator pre-warm: it writes only the immutable raw
+        source cache and corporate-action evidence, never adjusted bars.
+        """
+        if type(start) is not date or type(end) is not date or start > end:
+            raise ValueError("invalid daily range")
+        if end > self._as_of:
+            raise ValueError("daily range ends after the as_of date")
+        sessions = self._sessions_for(start, end)
+        published: list[date] = []
+        for session in sessions:
+            try:
+                source = self._session(session)
+            except DailyProviderError as error:
+                if error.code != "SOURCE_NOT_PUBLISHED":
+                    raise
+                source = None
+            if source is not None:
+                published.append(session)
+        self._ensure_identity()
+        _events, events_sha = self._events(start, self._as_of)
+        self._last_source_digests = tuple(
+            source.sha256
+            for session in published
+            if (source := self._sessions_cache.get(session)) is not None
+        ) + (events_sha,)
+        return tuple(published)
 
     def fetch_daily_bars(  # noqa: C901 - explicit provider boundary
         self,
@@ -351,6 +386,11 @@ class NseBhavcopyProvider:
             if event.symbol == instrument.symbol
             or (event.isin is not None and event.isin == instrument.isin)
         )
+        self._last_source_digests = tuple(
+            source.sha256
+            for session in sessions
+            if (source := self._sessions_cache.get(session)) is not None
+        ) + (events_sha,)
         bars: list[DailyProviderBar] = []
         for session in sessions:
             source = self._sessions_cache.get(session)
@@ -617,7 +657,9 @@ class NseBhavcopyProvider:
         if cached is not None:
             return cached
         response = self._get(_corporate_action_url(year), "application/json")
-        if response.status_code == 404 or response.status_code == 204:
+        if response.status_code == 404:
+            raise DailyProviderError("CORPORATE_ACTION_UNAVAILABLE")
+        if response.status_code == 204:
             self._events_cache[year] = ()
             return ()
         if response.status_code in {401, 403}:
