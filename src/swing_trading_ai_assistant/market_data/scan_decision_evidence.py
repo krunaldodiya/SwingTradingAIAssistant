@@ -498,7 +498,12 @@ def list_scan_decision_evidence_handles_v1(root: Path) -> tuple[str, ...]:
 
 
 def _read_scan_decision_evidence(
-    root: Path, handle: str, *, include_completed_session: bool
+    root: Path,
+    handle: str,
+    *,
+    include_completed_session: bool,
+    read_completed_session_observation: bool = True,
+    include_rows: bool = False,
 ) -> dict[str, object]:
     try:
         if type(handle) is not str or _DIGEST.fullmatch(handle) is None:
@@ -535,7 +540,7 @@ def _read_scan_decision_evidence(
         bindings: list[tuple[str, str]] | None = (
             [] if include_completed_session else None
         )
-        _rows(
+        admitted_rows = _rows(
             root,
             scan,
             saved["symbol_evidence"],
@@ -547,7 +552,9 @@ def _read_scan_decision_evidence(
             "decision_evidence_handle": handle,
             "scan": scan,
         }
-        if bindings is not None:
+        if include_rows:
+            result["symbol_evidence"] = admitted_rows
+        if bindings is not None and read_completed_session_observation:
             if not bindings:
                 result["completed_session"] = None
             else:
@@ -578,6 +585,19 @@ def read_scan_decision_evidence_completed_session_v1(
 ) -> dict[str, object]:
     """Read one immutable scan and project its admitted completed session."""
     return _read_scan_decision_evidence(root, handle, include_completed_session=True)
+
+
+def read_scan_decision_evidence_for_grading_v1(
+    root: Path, handle: str
+) -> dict[str, object]:
+    """Read one immutable page with closed rows but no current observation re-admission."""
+    return _read_scan_decision_evidence(
+        root,
+        handle,
+        include_completed_session=True,
+        read_completed_session_observation=False,
+        include_rows=True,
+    )
 
 
 def read_scan_decision_evidence_metadata_v1(
@@ -622,10 +642,19 @@ def read_scan_decision_evidence_metadata_v1(
             raise ValueError("invalid scan schema")
         if type(timestamp) is not str or _INSTANT.fullmatch(timestamp) is None:
             raise ValueError("invalid scan timestamp")
-        return {
+        result: dict[str, object] = {
             "decision_evidence_handle": handle,
             "scan_schema": schema,
             "scan_timestamp": timestamp,
         }
+        runtime_identity = scan.get("runtime_code_identity_sha256")
+        if runtime_identity is not None:
+            if (
+                type(runtime_identity) is not str
+                or _DIGEST.fullmatch(runtime_identity) is None
+            ):
+                raise ValueError("invalid scan runtime identity")
+            result["scanner_runtime_code_identity_sha256"] = runtime_identity
+        return result
     except Exception:  # noqa: BLE001 - redacted public read boundary
         raise ScanDecisionEvidenceUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from None

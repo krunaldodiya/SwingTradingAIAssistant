@@ -16,6 +16,7 @@ from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
     _record_scan_decision_evidence_v1,
     list_scan_decision_evidence_handles_v1,
     read_scan_decision_evidence_completed_session_v1,
+    read_scan_decision_evidence_for_grading_v1,
     read_scan_decision_evidence_v1,
 )
 from swing_trading_ai_assistant.market_data.signal_decisions_scan_v3 import (
@@ -409,3 +410,48 @@ def test_validate_scan_rejects_malformed_shapes(mutate, message: str) -> None:
 
     with pytest.raises(ValueError, match=message):
         evidence_module._validate_scan(scan, require_current_runtime=False)
+
+
+def _canonical(value: object) -> bytes:
+    return (
+        json.dumps(
+            value,
+            ensure_ascii=True,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode()
+        + b"\n"
+    )
+
+
+def _write_tampered_page(root: Path, raw: bytes) -> str:
+    handle = hashlib.sha256(raw).hexdigest()
+    path = root / "scan-decision-evidence-v1" / f"{handle}.json"
+    path.write_bytes(raw)
+    path.chmod(0o600)
+    return handle
+
+
+def test_grading_reader_rejects_a_row_that_contradicts_the_scan(
+    tmp_path: Path,
+) -> None:
+    handle = _record_scan_decision_evidence_v1(tmp_path, _scan(), _rows())
+    raw = (tmp_path / "scan-decision-evidence-v1" / f"{handle}.json").read_bytes()
+    value = json.loads(raw)
+    value["symbol_evidence"][0]["decision"] = "RESEARCH_CANDIDATE"
+    value["symbol_evidence"][0]["safety_status"] = "ELIGIBLE"
+    tampered = _write_tampered_page(tmp_path, _canonical(value))
+
+    with pytest.raises(ScanDecisionEvidenceUnavailable):
+        read_scan_decision_evidence_for_grading_v1(tmp_path, tampered)
+
+
+def test_grading_reader_rejects_non_canonical_bytes(tmp_path: Path) -> None:
+    handle = _record_scan_decision_evidence_v1(tmp_path, _scan(), _rows())
+    raw = (tmp_path / "scan-decision-evidence-v1" / f"{handle}.json").read_bytes()
+    pretty = json.dumps(json.loads(raw), indent=2, sort_keys=True).encode() + b"\n"
+    tampered = _write_tampered_page(tmp_path, pretty)
+
+    with pytest.raises(ScanDecisionEvidenceUnavailable):
+        read_scan_decision_evidence_for_grading_v1(tmp_path, tampered)

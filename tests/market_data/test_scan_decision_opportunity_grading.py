@@ -945,19 +945,11 @@ def test_page_admits_public_scan_and_raw_rows(
     rows = (_row(),)
     scan["evaluated_symbols"] = ["INDHOTEL"]
     scan["total_stocks_scanned"] = 1
-    envelope = {
-        "contract_version": "scan-decision-evidence@v1",
-        "scan": scan,
-        "scan_result_identity_sha256": scan["result_identity_sha256"],
-        "symbol_evidence": rows,
-    }
     monkeypatch.setattr(
         grading,
-        "_read_page_bytes",
-        lambda root, handle: grading._canonical_bytes(envelope),
+        "read_scan_decision_evidence_for_grading_v1",
+        lambda root, handle: {"scan": scan, "symbol_evidence": list(rows)},
     )
-    monkeypatch.setattr(grading, "admit_retained_scan_document_v1", lambda raw: scan)
-    monkeypatch.setattr(grading, "_read_page_rows", lambda root, handle: rows)
     page = grading._read_page(STORE, HANDLE)
     assert page.handle == HANDLE
     assert page.rows == rows
@@ -1115,43 +1107,21 @@ def test_lease_and_directory_refusals_are_typed(
     assert raised.value.code == "OPPORTUNITY_STORAGE_UNAVAILABLE"
 
 
-def test_page_rows_admit_and_reject_shapes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    good = json.dumps({"symbol_evidence": [_row()]}).encode()
-    monkeypatch.setattr(grading, "_read_page_bytes", lambda root, handle: good)
-    assert grading._read_page_rows(STORE, HANDLE) == (_row(),)
-
-    for bad in (b"[]", b'{"symbol_evidence":[]}', b'{"symbol_evidence":[1]}', b"{"):
-        monkeypatch.setattr(
-            grading, "_read_page_bytes", lambda root, handle, payload=bad: payload
-        )
-        with pytest.raises(grading.DecisionOpportunityUnavailable) as raised:
-            grading._read_page_rows(STORE, HANDLE)
-        assert raised.value.code == "DECISION_EVIDENCE_UNAVAILABLE"
-
-
 def test_page_rejects_public_reader_failures(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def refuse(*args: object, **kwargs: object) -> object:
         raise RuntimeError("refused")
 
-    monkeypatch.setattr(grading, "_read_page_bytes", refuse)
+    monkeypatch.setattr(grading, "read_scan_decision_evidence_for_grading_v1", refuse)
     with pytest.raises(grading.DecisionOpportunityUnavailable) as raised:
         grading._read_page(STORE, HANDLE)
     assert raised.value.code == "DECISION_EVIDENCE_UNAVAILABLE"
 
-    envelope = {
-        "contract_version": "scan-decision-evidence@v1",
-        "scan": [],
-        "scan_result_identity_sha256": "d" * 64,
-        "symbol_evidence": [],
-    }
     monkeypatch.setattr(
         grading,
-        "_read_page_bytes",
-        lambda root, handle: grading._canonical_bytes(envelope),
+        "read_scan_decision_evidence_for_grading_v1",
+        lambda root, handle: {"scan": [], "symbol_evidence": []},
     )
     with pytest.raises(grading.DecisionOpportunityUnavailable) as raised:
         grading._read_page(STORE, HANDLE)

@@ -23,21 +23,25 @@ grading. That is why a month of pages produced only two usable days.
 
 Historical G09 grading is now read-only and version-aware:
 
-1. **Page read:** the grader uses the existing completed-session reader, which
-   validates the immutable page schema, page identity and scan identity, but
-   does not require the current scanner runtime and does not re-admit the
-   observation packets. G09 needs the page rows, not current research.
-2. **Revision read:** the grader parses the retained revision JSON directly. It
-   validates the file-name identity, canonical bytes, request sessions, member
-   identity, history rows and OHLCV constraints. It accepts the revision's own
-   recorded runtime identity; it does not require the current scanner build.
+1. **Page read:** the grader uses the completed-session row reader. It validates
+   the immutable envelope shape, canonical bytes, page handle, page schema,
+   page identity, scan identity and the row-to-scan binding, but does not
+   re-admit the observation packets and does not require the current scanner
+   runtime. G09 needs the page rows, not current research.
+2. **Revision read:** the grader uses the strict capture reader with an explicit
+   `historical=True` read-only admission. It still validates the file-name
+   identity, canonical revision bytes, request/member/history shape, provider
+   profile, OHLCV constraints and the admitted pointer/correction chain; it
+   accepts the revision's own recorded runtime identity. The `historical` flag
+   is rejected on every write path.
 3. **Provider filter:** the existing provider filter still selects only the
    requested BharatStock or NSE revisions, so historical grading cannot mix
    providers.
-4. **Segment report:** `g09_series_report.py` groups pages by the scanner
-   runtime identity recorded in each page and reports each segment separately.
-   A completed old segment remains reportable after newer scanner versions
-   exist.
+4. **Segment report:** `g09_series_report.py` groups pages by the requested
+   provider and the scanner runtime identity recorded in each page. A completed
+   old segment remains reportable after newer scanner versions exist; a
+   provider switch is scoped by the series `--provider` because the closed page
+   schema does not carry provider.
 
 ## Boundary
 
@@ -48,8 +52,9 @@ Historical G09 grading is now read-only and version-aware:
   closed.
 - No historical page or revision is relabelled, rewritten or fabricated.
 - Future bars must come from the same provider as the decision page. Scanner
-  code changes no longer invalidate old decision pages, but a provider cutover
-  changes the future-bar evidence and starts a new provider segment.
+  code changes no longer invalidate old decision pages. A provider cutover
+  changes the future-bar evidence, so the series report scopes segments by the
+  requested provider; the page schema itself does not carry provider.
 
 ## Evidence on 2026-12-10
 

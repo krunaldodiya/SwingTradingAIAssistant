@@ -9,7 +9,7 @@ CURRENT_RAW_ACQUISITION_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/adjusted_daily/service.py": "e2b2b892581274ec93e79faca17cb426ce2db35845510271080a005b9ec6b49b",
     "src/swing_trading_ai_assistant/market_data/adjusted_daily/service_v3.py": "c66ade0093744edd0cc600d8e8cb518f9276b76f9feba9644d79ef06a5b3d45f",
     "src/swing_trading_ai_assistant/market_data/bharatstock.py": "65c55ba3de3d492c9663742e2f7021f9e87d19156413f851aef69722c80abba3",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "e0385e3175206997df2eaceeeb5d6a0de1fd2ef255a66645b291eb9f381d677f",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "9d4b6dcd8c6bfc44d8059ec9244b0d053fa18e491b4572f8d3e20a9b4a97bd7f",
     "src/swing_trading_ai_assistant/market_data/bounded_nifty50_workflow.py": "a19c2a4c1ddcd1dbf281e8c92f7db0f21f51eadf5aa394310118c5595270dde5",
     "src/swing_trading_ai_assistant/market_data/capture_forward_adjusted_ohlcv.py": "392431179a4ec08d18f117fc584c6c8b413e5646102f20618b8745bfa292b8b7",
     "src/swing_trading_ai_assistant/market_data/catalog.py": "beeaef5bf4458710c43491cfb1187e77d000d625328891de4f990b388f0b4f03",

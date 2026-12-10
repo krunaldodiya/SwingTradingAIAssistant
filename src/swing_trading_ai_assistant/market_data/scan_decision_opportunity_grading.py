@@ -22,11 +22,8 @@ from .bharatstock_capture import (
 )
 from .runtime_source_verifier import runtime_source_sha256
 from .scan_decision_evidence import (
-    CONTRACT_VERSION as DECISION_EVIDENCE_CONTRACT_VERSION,
-)
-from .scan_decision_evidence import (
-    admit_retained_scan_document_v1,
     list_scan_decision_evidence_handles_v1,
+    read_scan_decision_evidence_for_grading_v1,
 )
 from .scan_decision_opportunity_grading_runtime_identity_manifest import (
     SCAN_DECISION_OPPORTUNITY_GRADING_RUNTIME_SOURCE_SHA256_V1,
@@ -370,59 +367,17 @@ def _page_timestamp(raw: bytes) -> str:
     return timestamp
 
 
-def _read_page_rows(root: Path, handle: str) -> tuple[dict[str, object], ...]:
-    raw = _read_page_bytes(root, handle)
-    try:
-        saved = _load_json(raw)
-    except ValueError as error:
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from error
-    if type(saved) is not dict:
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
-    rows = cast(dict[str, object], saved).get("symbol_evidence")
-    if type(rows) is not list:
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
-    row_items = cast(list[object], rows)
-    if not 1 <= len(row_items) <= _MAX_ROWS:
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
-    return tuple(_admit_page_row(item) for item in row_items)
-
-
 def _read_page(root: Path, handle: str) -> _Page:
     try:
-        raw = _read_page_bytes(root, handle)
+        record = read_scan_decision_evidence_for_grading_v1(root, handle)
     except Exception as error:  # noqa: BLE001 - redacted evidence boundary
         raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from error
-    try:
-        saved = _load_json(raw)
-    except ValueError as error:
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from error
-    if type(saved) is not dict:
+    scan_value = record.get("scan")
+    rows_value = record.get("symbol_evidence")
+    if type(scan_value) is not dict or type(rows_value) is not list:
         raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
-    envelope = cast(dict[str, object], saved)
-    if (
-        set(envelope)
-        != {
-            "contract_version",
-            "scan",
-            "scan_result_identity_sha256",
-            "symbol_evidence",
-        }
-        or envelope.get("contract_version") != DECISION_EVIDENCE_CONTRACT_VERSION
-    ):
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
-    scan_value = envelope.get("scan")
-    if type(scan_value) is not dict:
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
-    scan_dict = cast(dict[str, object], scan_value)
-    try:
-        scan = admit_retained_scan_document_v1(_canonical_bytes(scan_dict))
-    except Exception as error:  # noqa: BLE001 - redacted evidence boundary
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from error
-    if envelope.get("scan_result_identity_sha256") != scan.get(
-        "result_identity_sha256"
-    ):
-        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
-    rows = _read_page_rows(root, handle)
+    scan = cast(dict[str, object], scan_value)
+    rows = tuple(_admit_page_row(item) for item in cast(list[object], rows_value))
     evaluated = scan.get("evaluated_symbols")
     total = scan.get("total_stocks_scanned")
     if (

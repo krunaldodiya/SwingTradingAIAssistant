@@ -1766,6 +1766,7 @@ def validate_current_capture_request_v2(request: object) -> None:
     """Admit current writer bytes, never the supported read-only V3 identity."""
     if (
         type(request) is not CaptureRequestV2
+        or request.historical
         or request.runtime_code_identity_sha256 != _runtime_identity()
         or replace(request) != request
     ):
@@ -1800,7 +1801,7 @@ def _capture_preflight(
     return active_lease, lease is None
 
 
-def capture_bharatstock_v2(
+def capture_bharatstock_v2(  # noqa: C901 - explicit capture boundary
     request: CaptureRequestV2,
     store_root: Path,
     schedule_root: Path,
@@ -1815,6 +1816,8 @@ def capture_bharatstock_v2(
     It is validated but never entered or closed here.
     """
 
+    if request.historical:
+        raise ValueError("historical capture requests are read-only")
     active_client = BharatStockClient() if client is None else client
     profile = getattr(active_client, "capture_profile", BHARATSTOCK_CAPTURE_PROFILE)
     request = bind_capture_request_profile(request, profile)

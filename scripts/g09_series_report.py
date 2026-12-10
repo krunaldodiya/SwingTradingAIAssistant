@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import sys
+from contextlib import suppress
 from pathlib import Path
 from typing import cast
 
@@ -75,6 +76,10 @@ def _integer(value: object) -> int:
 def _page(
     root: Path, handle: str, *, provider: str = "bharatstock"
 ) -> dict[str, object]:
+    metadata: dict[str, object] = {}
+    with suppress(ScanDecisionEvidenceUnavailable):
+        metadata = read_scan_decision_evidence_metadata_v1(root, handle)
+    identity = metadata.get("scanner_runtime_code_identity_sha256")
     try:
         report = grade_scan_decision_evidence_v1(
             root, decision_evidence=handle, provider=provider
@@ -84,6 +89,8 @@ def _page(
             "handle": handle,
             "state": "UNAVAILABLE",
             "reason": type(error).__name__,
+            "scan_timestamp": metadata.get("scan_timestamp"),
+            "scanner_runtime_code_identity_sha256": identity,
         }
     summary = _mapping(report.get("summary"))
     window = _mapping(report.get("window"))
@@ -92,9 +99,9 @@ def _page(
         "handle": handle,
         "state": str(report.get("report_state")),
         "scan_timestamp": page.get("scan_timestamp"),
-        "scanner_runtime_code_identity_sha256": page.get(
-            "scanner_runtime_code_identity_sha256"
-        ),
+        "scanner_runtime_code_identity_sha256": identity
+        if isinstance(identity, str)
+        else page.get("scanner_runtime_code_identity_sha256"),
         "decision_session": window.get("decision_session"),
         "window_state": window.get("state"),
         "candidate_rows": _integer(summary.get("candidate_rows")),
@@ -143,16 +150,20 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "opportunities": sum(_integer(page.get("opportunities")) for page in pages),
     }
-    segments: dict[str, list[dict[str, object]]] = {}
+    segments: dict[tuple[str, str], list[dict[str, object]]] = {}
     for page in pages:
         identity = page.get("scanner_runtime_code_identity_sha256")
-        key = identity if isinstance(identity, str) and identity else "UNAVAILABLE"
+        key = (
+            args.provider,
+            identity if isinstance(identity, str) and identity else "UNAVAILABLE",
+        )
         segments.setdefault(key, []).append(page)
-    segment_reports = []
-    for identity, segment_pages in sorted(segments.items()):
+    segment_reports: list[dict[str, object]] = []
+    for (segment_provider, identity), segment_pages in sorted(segments.items()):
         segment_states = [page["state"] for page in segment_pages]
         segment_reports.append(
             {
+                "provider": segment_provider,
                 "scanner_runtime_code_identity_sha256": identity,
                 "pages": len(segment_pages),
                 "complete": segment_states.count("COMPLETE"),
