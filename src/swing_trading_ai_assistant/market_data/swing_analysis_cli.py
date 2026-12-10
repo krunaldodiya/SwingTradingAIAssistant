@@ -140,8 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--provider",
         choices=("bharatstock", "nse-bhavcopy"),
-        required=True,
-        help="provider history profile; nse-bhavcopy requires --storage-root",
+        required=False,
+        help="provider history profile for candidate analysis",
     )
     parser.add_argument(
         "--tier-version",
@@ -151,6 +151,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--output", choices=("json", "table"), required=True)
     args = parser.parse_args(argv)
+    if (
+        not (args.levels or args.research_tier or args.lifecycle)
+        and args.provider is None
+    ):
+        parser.error("--provider is required for candidate analysis")
     try:
         if args.levels:
             return _run_levels(args)
