@@ -99,6 +99,36 @@ filter; `grade-decision-evidence` exposes no provider selection.
 **Status:** **OPEN.** The grader must bind the scan's provider/profile (or
 reject mixed candidates) before G09 output can be trusted after cutover.
 
+### 7. V3 runtime identities omit the NSE adapter
+
+**Review finding:** `stock_eligibility_v3`, `signal_decisions_v3` and
+`signal_decisions_scan_v3` import/use the NSE adapter but their runtime-source
+manifests do not include `nse_capture.py`, `nse_bhavcopy.py` or the neutral
+adapter dependencies. A change to the NSE adapter can change eligibility,
+decision or scan output without changing the reported V3 runtime identity.
+
+**Status:** **OPEN.** Add the NSE modules to the V3 runtime manifests and
+verify the retained V3 outputs bind the code that produced them.
+
+### 8. V3 CLI readers still default to BharatStock
+
+**Review finding:** `check-eligibility-v3` and `evaluate-v3` expose no
+`--provider`; they call the V3 services without provider selection, so they
+build `BharatStockClient` for the 420-day history even for an NSE observation.
+With no BharatStock credentials the result is UNKNOWN; with credentials it can
+produce a different result with no mixed-provider rejection.
+
+**Status:** **OPEN.** Add provider selection to the V3 CLI request types and
+pass it through to both services.
+
+### 9. V3 NSE history has no exact-session contract
+
+**Review finding:** the V3 live readers construct `NseCaptureClient` without
+`sessions`, then accept a 252-row history with an internal 404 gap. This is the
+same missing-session fail-closed gap as blocker 2, now in the V3 consumer path.
+
+**Status:** **OPEN.** Part of the expected-session contract correction.
+
 ## Non-blocking observations retained for follow-up
 
 - `NseCaptureClient.history` ignores `expected_sessions`; exact sessions depend
