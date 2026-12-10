@@ -540,11 +540,10 @@ class NseBhavcopyProvider:
         except UnicodeDecodeError:
             raise DailyProviderError("SOURCE_INVALID") from None
         reader = csv.DictReader(io.StringIO(text))
-        header = (
-            frozenset(str(name) for name in reader.fieldnames)
-            if reader.fieldnames is not None
-            else frozenset()
-        )
+        fieldnames = reader.fieldnames
+        header: frozenset[str] = frozenset()
+        if fieldnames is not None:
+            header = frozenset(str(name) for name in fieldnames)
         required = _UDIFF_REQUIRED_COLUMNS if use_udiff else _LEGACY_REQUIRED_COLUMNS
         if not required.issubset(header):
             raise DailyProviderError("SOURCE_INVALID")
