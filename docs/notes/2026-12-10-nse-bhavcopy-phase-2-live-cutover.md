@@ -86,8 +86,10 @@ candidate closes the provenance-affecting findings:
   NSE evidence is never described as BharatStock in a new ledger.
 - New research results use the neutral
   `source_reported_daily_provider_ohlc` limitation.
-- `nse_raw_session_published` parses the retained zip as an official NSE
-  bhavcopy; a hand-written sidecar/zip pair is rejected.
+- `nse_raw_session_published` requires a complete sidecar/zip whose CSV has the
+  official bhavcopy header and at least one valid row. This is structural
+  validation; the retained raw cache is owner-private, so a local writer with
+  owner access is outside the trust boundary.
 - Paper-tracking records are keyed by provider, reports are provider-scoped, and
   `signal-decisions track` requires an explicit `--provider`.
 - The ledger writer requires `--provider` or a single provider named in a
