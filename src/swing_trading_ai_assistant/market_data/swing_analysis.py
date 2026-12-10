@@ -22,7 +22,7 @@ import stat
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final, cast
@@ -1305,6 +1305,21 @@ def _read_scan_bytes(path: Path) -> bytes:
         os.close(descriptor)
 
 
+def _analysis_end(scan: dict[str, object]) -> date:
+    """Bind the analysis window to the retained page, never the host-local date."""
+    timestamp = scan.get("scan_timestamp")
+    if type(timestamp) is str:
+        try:
+            parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        except ValueError:
+            parsed = None
+        if parsed is not None:
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=UTC)
+            return parsed.astimezone(UTC).date()
+    return datetime.now(UTC).date()
+
+
 def analyze_scan(
     scan_path: Path,
     *,
@@ -1330,7 +1345,7 @@ def analyze_scan(
         )
     else:
         raise ValueError("unsupported provider")
-    end = datetime.now().date()
+    end = _analysis_end(scan)
     start = end - timedelta(days=_LOOKBACK_DAYS)
     members: list[dict[str, object]] = []
     for candidate in candidates:

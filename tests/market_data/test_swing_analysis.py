@@ -707,3 +707,39 @@ def test_cli_swing_analysis_requires_an_explicit_provider() -> None:
         swing_analysis_cli.main(["--scan-json", "scan.json", "--output", "json"])
 
     assert raised.value.code == 2
+
+
+def test_analyze_scan_binds_the_end_to_the_scan_utc_date(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    valid_candidate = {
+        "symbol": "TEST",
+        "isin": "INE000000001",
+        "exchange": "NSE",
+        "candidate_summary": {
+            "event_session": "2026-03-20",
+            "broken_high_level_inr": "175",
+        },
+        "policy_decision": {},
+    }
+    seen: list[date] = []
+
+    class FailingClient:
+        def history(self, instrument, start, end):  # noqa: ANN001
+            seen.append(end)
+            raise ValueError("provider unavailable")
+
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {
+            "candidates": [valid_candidate],
+            "scan_timestamp": "2026-08-20T18:00:00.000000Z",
+        },
+    )
+    monkeypatch.setattr(module, "BharatStockClient", FailingClient)
+
+    module.analyze_scan(Path("scan.json"), provider="bharatstock")
+
+    assert seen == [date(2026, 8, 20)]

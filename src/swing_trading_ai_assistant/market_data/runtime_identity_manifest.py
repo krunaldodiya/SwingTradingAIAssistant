@@ -146,7 +146,7 @@ MARKET_DATA_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "stock_observations_cli.py": "315313510d849238b105c29e3f3efad2dce1c4db984f3e6f80eed561f56c5644",
     "stock_observations_runtime_identity_manifest.py": "64d48029b73181c5a49293607ffc1817e37a57af57c6824ac2f37dd0d0f4c396",
     "storage_root_lease.py": "f93eac4f668dbdb0e236a3a54452a8d022c5700e91452536acafb1300b22f6ff",
-    "swing_analysis.py": "3cc5cfd75bc1fb00f0264199732b98deb9b75d6cfb3d8062217634a9e568d95c",
+    "swing_analysis.py": "85e10e084bfb2abbef7a3807e5326d0602444921b749612d0129521dd69c126e",
     "swing_analysis_cli.py": "715afeb65a1b9303ea54b10483b394ece3f09dd63c2d91efd6f04676fa27427e",
     "universe_snapshot.py": "d579f6dcd2a24f2e07448258d9d723b55a8cfa42e4a6d9852c1f8edea9ab9e53",
     "upstox_canonical.py": "a4bfb9105e8dfc0a30c0c6413f4434f78fc1912306ae3f1aa19ccdafd6c58805",
