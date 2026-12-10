@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import stat
 import tempfile
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
@@ -53,6 +54,8 @@ _PARSER_VERSION: Final = "nse-bhavcopy-parser@v1"
 _MAX_BODY_BYTES: Final = 8 * 1024 * 1024
 _MAX_CSV_BYTES: Final = 16 * 1024 * 1024
 _MAX_CORPORATE_ACTION_BYTES: Final = 16 * 1024 * 1024
+_MAX_RAW_ZIP_BYTES: Final = 16 * 1024 * 1024
+_MAX_SIDECAR_BYTES: Final = 1024 * 1024
 _MAX_EVENTS_PER_YEAR: Final = 20_000
 _MAX_REQUESTS: Final = 5_000
 _MAX_NUMBER: Final = Decimal("1e18")
@@ -776,16 +779,32 @@ class NseBhavcopyProvider:
             / f"session={session.isoformat()}"
         )
 
-    def _read_cached_session(self, session: date) -> _SourceSession | None:
+    def _read_cached_session(  # noqa: C901 - explicit raw cache boundary
+        self, session: date
+    ) -> _SourceSession | None:
         directory = self._cache_directory(session)
-        if directory is None or not directory.is_dir():
+        if directory is None:
             return None
-        candidates = sorted(
-            directory.glob("*.json"),
-            key=lambda path: path.stat().st_mtime,
-            reverse=True,
-        )
-        for sidecar_path in candidates:
+        try:
+            directory_metadata = directory.lstat()
+        except OSError:
+            return None
+        if not stat.S_ISDIR(directory_metadata.st_mode):
+            return None
+        candidates: list[tuple[float, Path]] = []
+        for sidecar_path in directory.glob("*.json"):
+            try:
+                metadata = sidecar_path.lstat()
+            except OSError:
+                continue
+            if (
+                not stat.S_ISREG(metadata.st_mode)
+                or metadata.st_size <= 0
+                or metadata.st_size > _MAX_SIDECAR_BYTES
+            ):
+                continue
+            candidates.append((metadata.st_mtime, sidecar_path))
+        for _mtime, sidecar_path in sorted(candidates, reverse=True):
             try:
                 raw = sidecar_path.read_bytes()
                 payload = json.loads(raw.decode("utf-8"))
@@ -806,6 +825,16 @@ class NseBhavcopyProvider:
                 continue
             zip_path = directory / f"{sha}.zip"
             try:
+                zip_metadata = zip_path.lstat()
+            except OSError:
+                continue
+            if (
+                not stat.S_ISREG(zip_metadata.st_mode)
+                or zip_metadata.st_size <= 0
+                or zip_metadata.st_size > _MAX_RAW_ZIP_BYTES
+            ):
+                continue
+            try:
                 body = zip_path.read_bytes()
             except OSError:
                 continue
@@ -817,6 +846,15 @@ class NseBhavcopyProvider:
                 continue
             return source
         return None
+
+    def cached_session_published(self, session: date) -> bool:
+        """True only when the retained raw cache parses as an official session."""
+        if type(session) is not date:
+            return False
+        try:
+            return self._read_cached_session(session) is not None
+        except (OSError, ValueError):
+            return False
 
     def _write_cached_session(self, source: _SourceSession, body: bytes) -> None:
         directory = self._cache_directory(source.session)

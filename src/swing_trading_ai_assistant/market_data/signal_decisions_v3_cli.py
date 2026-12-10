@@ -188,7 +188,8 @@ def _parser() -> argparse.ArgumentParser:
     track.add_argument(
         "--provider",
         choices=("bharatstock", "nse-bhavcopy"),
-        default="bharatstock",
+        required=True,
+        help="price provider for the records this pass registers",
     )
     for command in (eligibility_v2, eligibility_v3, evaluate_v2, evaluate_v3):
         command.add_argument("--storage-root", type=Path, required=True)

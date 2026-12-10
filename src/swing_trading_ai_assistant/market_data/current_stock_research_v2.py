@@ -89,7 +89,7 @@ _IST: Final = ZoneInfo("Asia/Kolkata")
 _LOOKBACK_DAYS: Final = 40
 _LIMITATIONS: Final = (
     "current_research_question_readiness_only",
-    "source_reported_bharatstock_ohlc",
+    "source_reported_daily_provider_ohlc",
     "context_evidence_not_acquired_by_this_command",
     "not_trade_eligibility",
     "not_recommendation_or_scoring",

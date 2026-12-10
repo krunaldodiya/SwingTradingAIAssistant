@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import stat
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -35,6 +34,7 @@ from .corporate_actions import (
 from .credentials import AccessToken, EnvironmentAccessTokenProvider
 from .current_stock_research_v2 import CurrentStockResearchResultV2
 from .http import UrllibHttpTransport
+from .nse_bhavcopy import NseBhavcopyProvider
 from .nse_capture import NseCaptureClient
 from .runtime_source_verifier import runtime_source_sha256
 from .schedule_evidence import (
@@ -115,6 +115,9 @@ _POLICY: Final = {
     "quote_maximum_age_seconds": int(_QUOTE_MAX_AGE.total_seconds()),
     "quote_maximum_future_skew_seconds": int(_QUOTE_MAX_FUTURE_SKEW.total_seconds()),
     "after_close_quote_close_alignment_seconds": int(_QUOTE_MAX_AGE.total_seconds()),
+    "after_close_quote_maximum_retrieval_seconds": int(
+        _AFTER_CLOSE_MAX_RETRIEVAL.total_seconds()
+    ),
 }
 
 
@@ -284,57 +287,13 @@ def nse_expected_sessions(
     return _compose_expected_sessions(str(storage_root), start, end, require_end)
 
 
-def nse_raw_session_published(  # noqa: C901 - explicit raw evidence boundary
-    storage_root: Path, session: date
-) -> bool:
-    """True only for a complete retained sidecar/zip pair for this session."""
-    base = storage_root / "bhavcopy-raw" / "source=nse-cm"
-    for format_name, format_id in (
-        ("format=udiff", "udiff"),
-        ("format=legacy", "legacy"),
-    ):
-        directory = base / format_name / f"session={session.isoformat()}"
-        try:
-            metadata = directory.lstat()
-        except OSError:
-            continue
-        if not stat.S_ISDIR(metadata.st_mode) or stat.S_ISLNK(metadata.st_mode):
-            continue
-        for sidecar_path in directory.glob("*.json"):
-            try:
-                sidecar = json.loads(sidecar_path.read_text())
-            except (OSError, ValueError):
-                continue
-            if type(sidecar) is not dict:
-                continue
-            value = cast(dict[str, object], sidecar)
-            sha = value.get("sha256")
-            if (
-                value.get("schema") != "nse-bhavcopy-raw@v1"
-                or value.get("session") != session.isoformat()
-                or value.get("format") != format_id
-                or type(sha) is not str
-                or re.fullmatch(r"[0-9a-f]{64}", sha) is None
-            ):
-                continue
-            zip_path = directory / f"{sha}.zip"
-            try:
-                zip_metadata = zip_path.stat()
-            except OSError:
-                continue
-            if (
-                not stat.S_ISREG(zip_metadata.st_mode)
-                or zip_metadata.st_size <= 0
-                or zip_metadata.st_size > 16 * 1024 * 1024
-            ):
-                continue
-            try:
-                if hashlib.sha256(zip_path.read_bytes()).hexdigest() != sha:
-                    continue
-            except OSError:
-                continue
-            return True
-    return False
+def nse_raw_session_published(storage_root: Path, session: date) -> bool:
+    """True only for a complete retained official NSE bhavcopy session."""
+    try:
+        provider = NseBhavcopyProvider(storage_root=storage_root, as_of=session)
+    except (OSError, ValueError):
+        return False
+    return provider.cached_session_published(session)
 
 
 def _validate_recent_nse_history(
@@ -1052,6 +1011,15 @@ def _book_failure(quote: UpstoxFullQuoteV3) -> tuple[str, str]:
     )
 
 
+def _history_label(provider: str) -> str:
+    return "official NSE bhavcopy" if provider == "nse-bhavcopy" else "BharatStock"
+
+
+def _history_code(provider: str, suffix: str) -> str:
+    prefix = "NSE_BHAVCOPY" if provider == "nse-bhavcopy" else "BHARATSTOCK"
+    return f"{prefix}_HISTORY_{suffix}"
+
+
 def _history_valid(
     value: object, context: _AdmittedObservation
 ) -> BharatStockHistory | None:
@@ -1433,8 +1401,8 @@ def _evaluate_stock_eligibility_from_admitted_record_v3(  # noqa: C901 - explici
             _entry(
                 "PROVIDER_OBSERVABLE_HISTORY",
                 "UNKNOWN",
-                "BHARATSTOCK_HISTORY_UNAVAILABLE",
-                "The bounded BharatStock completed-history request was unavailable, so no substitute history is used.",
+                _history_code(context.provider, "UNAVAILABLE"),
+                f"The bounded {_history_label(context.provider)} completed-history request was unavailable, so no substitute history is used.",
             )
         )
         return _unknown(
@@ -1452,8 +1420,8 @@ def _evaluate_stock_eligibility_from_admitted_record_v3(  # noqa: C901 - explici
             _entry(
                 "PROVIDER_OBSERVABLE_HISTORY",
                 "UNKNOWN",
-                "BHARATSTOCK_HISTORY_INSUFFICIENT_OR_MISALIGNED",
-                "The provider history did not supply at least 252 valid completed sessions ending at the retained decision session.",
+                _history_code(context.provider, "INSUFFICIENT_OR_MISALIGNED"),
+                f"The {_history_label(context.provider)} history did not supply at least 252 valid completed sessions ending at the retained decision session.",
                 None,
                 {
                     "minimum_history_sessions": _MIN_HISTORY_SESSIONS,
@@ -1482,8 +1450,8 @@ def _evaluate_stock_eligibility_from_admitted_record_v3(  # noqa: C901 - explici
         _entry(
             "PROVIDER_OBSERVABLE_HISTORY",
             "PASS",
-            "BHARATSTOCK_HISTORY_COVERS_RETAINED_SESSION",
-            "The bounded BharatStock history is identity-bound, ordered and ends at the retained completed decision session with the required number of rows.",
+            _history_code(context.provider, "COVERS_RETAINED_SESSION"),
+            f"The bounded {_history_label(context.provider)} history is identity-bound, ordered and ends at the retained completed decision session with the required number of rows.",
             history_references,
             {
                 "history_session_count": len(history.rows),

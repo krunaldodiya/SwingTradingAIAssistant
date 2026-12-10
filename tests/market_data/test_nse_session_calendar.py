@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
+import zipfile
 from datetime import date
 from pathlib import Path
 
@@ -290,7 +292,24 @@ def test_a_fully_classified_schedule_can_close_the_other_dates(
     ) == (date(2026, 12, 10),)
 
 
-def _raw_session(root: Path, session: date, *, body: bytes = b"zip-body") -> Path:
+def _official_zip(session: date) -> bytes:
+    lines = [
+        "TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,"
+        "OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,TtlTradgVol,"
+        "TtlTrfVal,TtlNbOfTxsExctd",
+        f"{session},{session},CM,NSE,STK,1,INE002A01018,RELIANCE,EQ,"
+        "100,101,99,100.5,100.5,100,1000,1000000,10",
+    ]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            f"BhavCopy_NSE_CM_0_0_0_{session:%Y%m%d}_F_0000.csv",
+            "\n".join(lines) + "\n",
+        )
+    return buffer.getvalue()
+
+
+def _raw_session(root: Path, session: date, *, body: bytes | None = None) -> Path:
     directory = (
         root
         / "bhavcopy-raw"
@@ -299,8 +318,9 @@ def _raw_session(root: Path, session: date, *, body: bytes = b"zip-body") -> Pat
         / f"session={session.isoformat()}"
     )
     directory.mkdir(parents=True)
-    sha = hashlib.sha256(body).hexdigest()
-    (directory / f"{sha}.zip").write_bytes(body)
+    payload = _official_zip(session) if body is None else body
+    sha = hashlib.sha256(payload).hexdigest()
+    (directory / f"{sha}.zip").write_bytes(payload)
     (directory / f"{sha}.json").write_text(
         json.dumps(
             {
@@ -334,5 +354,12 @@ def test_raw_session_rejects_an_empty_directory(tmp_path: Path) -> None:
         / f"session={session.isoformat()}"
     )
     directory.mkdir(parents=True)
+
+    assert eligibility.nse_raw_session_published(tmp_path, session) is False
+
+
+def test_raw_session_rejects_a_fabricated_zip(tmp_path: Path) -> None:
+    session = date(2026, 12, 10)
+    _raw_session(tmp_path, session, body=b"not an official bhavcopy")
 
     assert eligibility.nse_raw_session_published(tmp_path, session) is False

@@ -54,7 +54,7 @@ _DIGEST: Final = re.compile(r"[0-9a-f]{64}\Z")
 _INSTANT: Final = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\Z")
 _MAX_ROWS: Final = 500
 _MAX_SCHEDULE_BYTES: Final = 4 * 1024 * 1024
-_MAX_SCHEDULE_TOTAL_BYTES: Final = 64 * 1024 * 1024
+_MAX_SCHEDULE_TOTAL_BYTES: Final = 128 * 1024 * 1024
 # The calendar namespace is append-only: each scan or capture admits one
 # content-addressed full-calendar snapshot (about 4.6 KB), so a healthy store's
 # entry count rises monotonically and a low count limit is not a corruption

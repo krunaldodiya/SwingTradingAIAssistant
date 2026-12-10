@@ -8,5 +8,5 @@ LOSS_SCENARIO_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/loss_scenario.py": "0b4629570406b662b68df543264383b01dd75ff76a4d1bc1894f0161b16d46a1",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
     "src/swing_trading_ai_assistant/market_data/setup_screen.py": "23dad05aae687deff03e1bbd0670cef93332c1d19d5e1abd92968181df84fa60",
-    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "1d8424c710a7f8c770f39e67d8ce7f07c773d8d7b1158a60d6a5788af9f7de1a",
+    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "57d5b7f5d6bb76d2a149e8d75b19807a002b6a51d17e9e8d97a986fd69ba1ed9",
 }

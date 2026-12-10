@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
+import zipfile
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -2197,7 +2199,20 @@ def _write_nse_raw_session(root: Path, session: date) -> None:
         / f"session={session.isoformat()}"
     )
     directory.mkdir(parents=True)
-    body = b"zip-body"
+    lines = [
+        "TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,"
+        "OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,TtlTradgVol,"
+        "TtlTrfVal,TtlNbOfTxsExctd",
+        f"{session},{session},CM,NSE,STK,1,INE002A01018,RELIANCE,EQ,"
+        "100,101,99,100.5,100.5,100,1000,1000000,10",
+    ]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            f"BhavCopy_NSE_CM_0_0_0_{session:%Y%m%d}_F_0000.csv",
+            "\n".join(lines) + "\n",
+        )
+    body = buffer.getvalue()
     sha = hashlib.sha256(body).hexdigest()
     (directory / f"{sha}.zip").write_bytes(body)
     (directory / f"{sha}.json").write_text(

@@ -185,7 +185,7 @@ def _scan(arguments: Mapping[str, Any]) -> list[str]:
 
 
 def _swing_analysis(arguments: Mapping[str, Any]) -> list[str]:
-    provider = _optional_text(arguments, "provider") or "bharatstock"
+    provider = _optional_text(arguments, "provider") or "nse-bhavcopy"
     if provider not in {"bharatstock", "nse-bhavcopy"}:
         raise ToolError("unsupported provider")
     command = [
@@ -280,10 +280,11 @@ _REFRESH: Final = {"type": "boolean", "default": False}
 _SWING_PROVIDER: Final = {
     "type": "string",
     "enum": ["bharatstock", "nse-bhavcopy"],
-    "default": "bharatstock",
+    "default": "nse-bhavcopy",
     "description": (
-        "History provider for the retained scan page. Pass nse-bhavcopy with "
-        "storage_root for live NSE pages; bharatstock is the historical default."
+        "History provider for the retained scan page. The live default is "
+        "nse-bhavcopy and requires storage_root; pass bharatstock only for a "
+        "historical BharatStock page."
     ),
 }
 _PROVIDER: Final = {

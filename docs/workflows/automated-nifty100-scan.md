@@ -748,7 +748,8 @@ Backfill a missing day from its retained page without rerunning research:
 ```bash
 python scripts/write_scan_ledger_entry.py \
   --scan-json "$ROOT/scan-decision-evidence-v1/<handle>.json" \
-  --ledger-root "$LEDGER" --status recorded --backfill
+  --ledger-root "$LEDGER" --provider nse-bhavcopy \
+  --status recorded --backfill
 ```
 
 ## When every member is unavailable
@@ -797,6 +798,7 @@ screen can be measured instead of argued about:
 
 ```bash
 signal-decisions track --storage-root /absolute/path/to/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy \
   --log-scan /absolute/path/to/daily-scan/scan-YYYY-MM-DD.json --output table
 ```
 
@@ -810,13 +812,15 @@ performance claim: this is measurement only.
 | Stop | its display stop reference |
 | Target | 2R |
 | Horizon | 10 completed sessions, then `WINDOW_EXPIRED` |
-| Data source | the scan's own retained per-session bars, never `adjusted_daily` |
+| Data source | the record's explicit `price_provider`: BharatStock records use the scan's retained per-session bars; `nse-bhavcopy` records use `adjusted_daily/provider=nse-bhavcopy`. The two are never combined in one tracking report. |
 | Integrity guard | a bar whose session range leaves ±25% of the previous close is discarded as an adjusted/unadjusted splice |
 
 The data-source rule matters: entry price comes from a live quote, so evaluating
-it against an adjusted series mixes bases and produces impossible multiples. The
-guard exists because that failure was observed (a `+40R` result for a stock that
-never moved 40 risk units).
+it against an adjusted series mixes bases and produces impossible multiples. For
+NSE records the forward bars are explicitly read from the same
+`adjusted_daily/provider=nse-bhavcopy` store, and the ±25% splice guard still
+rejects an adjusted/unadjusted break. The guard exists because that failure was
+observed (a `+40R` result for a stock that never moved 40 risk units).
 
 A pass may be logged as an envelope (`{decision_evidence_handle, scan}`); the
 command accepts either that or a bare scan result.

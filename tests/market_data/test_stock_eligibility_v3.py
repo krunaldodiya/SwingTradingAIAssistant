@@ -1812,3 +1812,21 @@ def test_v3_eligibility_rejects_an_arbitrarily_stale_after_close_quote(
         ledger["CURRENT_QUOTE_FRESHNESS_AND_INTEGRITY"]["reason_code"]
         == "QUOTE_TIMESTAMP_OUTSIDE_FRESHNESS_WINDOW"
     )
+
+
+def test_history_reason_labels_follow_the_provider() -> None:
+    module = stock_eligibility_v3_module
+    assert (
+        module._history_code("nse-bhavcopy", "UNAVAILABLE")  # pyright: ignore[reportPrivateUsage]
+        == "NSE_BHAVCOPY_HISTORY_UNAVAILABLE"
+    )
+    assert (
+        module._history_code("bharatstock", "UNAVAILABLE")  # pyright: ignore[reportPrivateUsage]
+        == "BHARATSTOCK_HISTORY_UNAVAILABLE"
+    )
+    assert (
+        "official NSE bhavcopy" in module._history_label("nse-bhavcopy")  # pyright: ignore[reportPrivateUsage]
+    )
+    assert (
+        "BharatStock" in module._history_label("bharatstock")  # pyright: ignore[reportPrivateUsage]
+    )

@@ -11,5 +11,5 @@ WATCHLIST_SCREEN_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/volume_analysis/request.py": "241fa165aa3e684037499a187d18779f835997ce9c064a6a32a2c542dc6ecc97",
     "src/swing_trading_ai_assistant/volume_analysis/service.py": "3c23777c5825f2b4c46c6b5ff9de184826c25910688ef2ec432dfc86da096893",
     "src/swing_trading_ai_assistant/market_data/setup_screen.py": "23dad05aae687deff03e1bbd0670cef93332c1d19d5e1abd92968181df84fa60",
-    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "1d8424c710a7f8c770f39e67d8ce7f07c773d8d7b1158a60d6a5788af9f7de1a",
+    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "57d5b7f5d6bb76d2a149e8d75b19807a002b6a51d17e9e8d97a986fd69ba1ed9",
 }

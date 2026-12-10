@@ -329,6 +329,8 @@ def test_cli_track_subcommand(
             "track",
             "--storage-root",
             str(tmp_path),
+            "--provider",
+            "bharatstock",
             "--log-scan",
             str(scan_file),
             "--output",
@@ -341,7 +343,17 @@ def test_cli_track_subcommand(
     assert "PFC" in captured.out
 
     # Track status with --output json
-    code = cli_main(["track", "--storage-root", str(tmp_path), "--output", "json"])
+    code = cli_main(
+        [
+            "track",
+            "--storage-root",
+            str(tmp_path),
+            "--provider",
+            "bharatstock",
+            "--output",
+            "json",
+        ]
+    )
     captured = capsys.readouterr()
     assert code == 0
     assert "paper-tracking-report@v1" in captured.out
@@ -778,3 +790,41 @@ def test_log_candidates_accepts_the_envelope_shape(tmp_path: Path) -> None:
 
     assert len(logged) == 1
     assert logged[0]["symbol"] == "PFC"
+
+
+def test_same_event_can_have_provider_specific_records(tmp_path: Path) -> None:
+    scan = _sample_scan_result()
+    bharatstock = log_candidates_from_scan(tmp_path, scan)
+    nse = log_candidates_from_scan(tmp_path, scan, provider="nse-bhavcopy")
+
+    assert len(bharatstock) == 1
+    assert len(nse) == 1
+    assert bharatstock[0]["trade_id"] != nse[0]["trade_id"]
+    assert bharatstock[0]["price_provider"] == "bharatstock"
+    assert nse[0]["price_provider"] == "nse-bhavcopy"
+
+
+def test_tracking_report_is_provider_scoped(tmp_path: Path) -> None:
+    scan = _sample_scan_result()
+    log_candidates_from_scan(tmp_path, scan)
+    log_candidates_from_scan(tmp_path, scan, provider="nse-bhavcopy")
+
+    nse = generate_tracking_report(
+        tmp_path, clock=lambda: _NOW, provider="nse-bhavcopy"
+    )
+    bharatstock = generate_tracking_report(
+        tmp_path, clock=lambda: _NOW, provider="bharatstock"
+    )
+
+    assert nse["provider"] == "nse-bhavcopy"
+    assert nse["total_tracked_trades"] == 1
+    assert nse["trades"][0]["price_provider"] == "nse-bhavcopy"
+    assert bharatstock["provider"] == "bharatstock"
+    assert bharatstock["total_tracked_trades"] == 1
+    assert bharatstock["trades"][0]["price_provider"] == "bharatstock"
+
+
+def test_cli_track_requires_an_explicit_provider(tmp_path: Path) -> None:
+    code = cli_main(["track", "--storage-root", str(tmp_path), "--output", "json"])
+
+    assert code == 2

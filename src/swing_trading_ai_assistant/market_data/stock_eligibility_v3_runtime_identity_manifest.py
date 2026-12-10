@@ -3,7 +3,7 @@
 from typing import Final
 
 STOCK_ELIGIBILITY_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
-    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "c55d3e19af45c71cece174f90aa19f8f85d0fc26d04f62a126fcc254249c8560",
+    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "92c1f7b5e57e3d9cd4d52dbfdcc79ac7d57ff92078624d895bb8abe8928c481d",
     "src/swing_trading_ai_assistant/market_data/bharatstock.py": "65c55ba3de3d492c9663742e2f7021f9e87d19156413f851aef69722c80abba3",
     "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "3d7b1279b6b92fe94456e66727143d074a875c9acb53f92aa49e392c5faa738e",
     "src/swing_trading_ai_assistant/market_data/corporate_actions.py": "65507d4b4dc08f33a871716c77b5b04fbfdc01fbc08ef1d224a620991c4973fb",
@@ -15,6 +15,6 @@ STOCK_ELIGIBILITY_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/storage_root_lease.py": "f93eac4f668dbdb0e236a3a54452a8d022c5700e91452536acafb1300b22f6ff",
     "src/swing_trading_ai_assistant/market_data/upstox_full_quote_v3.py": "bb0c4311777d2d23ab184f33f6cebf187b1dbb50f309b8ea1b501c3d12656578",
     "src/swing_trading_ai_assistant/market_data/nse_capture.py": "3f0081b931a1822e1ec26b8a090f2e0ae052c9670a05ec2628b511aa4c3a7a14",
-    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "8f2971471c7c2853b118e588bdf700b1b1d2f57099828c51ac7c40576f92d587",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "38219ad83fe27ef457310099acb244d25071e747804b89e1c834ec53478fbf81",
     "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py": "a3ad0a7dddf55e34d2a37337183d5c9f1b0c925be1ab087d34bf9b332db71925",
 }

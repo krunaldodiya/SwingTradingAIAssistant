@@ -28,8 +28,8 @@ CURRENT_RAW_ACQUISITION_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/current_raw_price_context.py": "388a8e96353ec46295b3e328f120020b70409a47caf4910da9b4116bd97bf8ad",
     "src/swing_trading_ai_assistant/market_data/current_research_binding_v2.py": "977e48cc06e5cfccb27fc6576d4f27a93fac7e6e6f815aceb9d07e028625a442",
     "src/swing_trading_ai_assistant/market_data/current_same_pass_daily_v4.py": "646fa1bac64566a06f822ff7d126ad84d66a95666b25346899b94d6d0c796040",
-    "src/swing_trading_ai_assistant/market_data/current_stock_research.py": "7206a444ed9fae6859c02f46eb6203cfd07cd43f1836f3c35459449eb4c49b38",
-    "src/swing_trading_ai_assistant/market_data/current_stock_research_v2.py": "cd19f2279e460107f7e49d04430549a3cd4e06d502d8ad6f44f10160e71c8d17",
+    "src/swing_trading_ai_assistant/market_data/current_stock_research.py": "8ba2dd95ba465509b801f250d0ccde2a436c293b464711f76eb1580d425ba0e0",
+    "src/swing_trading_ai_assistant/market_data/current_stock_research_v2.py": "809421d12b54c90b025fb7208d16cfcdafa497f63dadd3ec0a3a9642acb77b19",
     "src/swing_trading_ai_assistant/market_data/daily_ohlcv.py": "dd0dab2e0b1cc0f1fa1365593475e492e1bd7fcfed58ed3e9aa02352fa52301c",
     "src/swing_trading_ai_assistant/market_data/download_preparation.py": "ddbd15438a7428997245b43d332f356f18a0c00c2e0a0f6b09a4572a67ec2bbf",
     "src/swing_trading_ai_assistant/market_data/equity_admission.py": "e644285c325613344e63bc76465b64311e2338729af228746b409f234c1af54e",
@@ -90,5 +90,5 @@ CURRENT_RAW_ACQUISITION_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/volume_analysis/request.py": "241fa165aa3e684037499a187d18779f835997ce9c064a6a32a2c542dc6ecc97",
     "src/swing_trading_ai_assistant/volume_analysis/service.py": "3c23777c5825f2b4c46c6b5ff9de184826c25910688ef2ec432dfc86da096893",
     "src/swing_trading_ai_assistant/market_data/setup_screen.py": "23dad05aae687deff03e1bbd0670cef93332c1d19d5e1abd92968181df84fa60",
-    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "1d8424c710a7f8c770f39e67d8ce7f07c773d8d7b1158a60d6a5788af9f7de1a",
+    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "57d5b7f5d6bb76d2a149e8d75b19807a002b6a51d17e9e8d97a986fd69ba1ed9",
 }

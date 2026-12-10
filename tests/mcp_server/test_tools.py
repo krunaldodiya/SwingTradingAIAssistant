@@ -302,7 +302,11 @@ def test_research_run_current_rejects_an_unknown_provider(tmp_path: Path) -> Non
 def test_swing_analysis_forwards_the_historical_provider(tmp_path: Path) -> None:
     scan = tmp_path / "scan.json"
     scan.write_text("{}")
-    result = call_tool("swing_analysis", {"scan_json": str(scan)}, runner=_ok_runner)
+    result = call_tool(
+        "swing_analysis",
+        {"scan_json": str(scan), "provider": "bharatstock"},
+        runner=_ok_runner,
+    )
 
     assert result["isError"] is False
     payload = json.loads(result["content"][0]["text"])

@@ -21,6 +21,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Generator
@@ -783,8 +784,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--provider",
         choices=("bharatstock", "nse-bhavcopy"),
-        default="bharatstock",
-        help="daily provider label for the sources line",
+        default=None,
+        help=(
+            "daily provider label for the sources line; defaults to the "
+            "provider named in a supplied --command"
+        ),
     )
     parser.add_argument(
         "--status",
@@ -800,6 +804,20 @@ def main(argv: list[str] | None = None) -> int:
         help="Mark the entry as reconstructed from an existing retained page.",
     )
     args = parser.parse_args(argv)
+    if args.provider is None:
+        named: set[str] = set()
+        for command in args.command:
+            match = re.search(r"--provider(?:=|\s+)([A-Za-z0-9-]+)", command)
+            if match is not None:
+                named.add(match.group(1))
+        if len(named) != 1:
+            parser.error(
+                "--provider is required when the commands do not name exactly "
+                "one daily provider"
+            )
+        args.provider = named.pop()
+        if args.provider not in {"bharatstock", "nse-bhavcopy"}:
+            parser.error(f"unsupported provider: {args.provider}")
 
     envelope = _load(str(args.scan_json))
     if envelope is None:

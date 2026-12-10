@@ -89,7 +89,7 @@ _MAX_RECEIPT_BYTES: Final = 8_192
 _MAX_OPERATION: Final = timedelta(minutes=30)
 _LIMITATIONS: Final = (
     "price_action_only",
-    "source_reported_bharatstock_ohlc",
+    "source_reported_daily_provider_ohlc",
     "not_trade_eligibility",
     "structure_not_claimed",
     "not_historical_point_in_time_qualification",
