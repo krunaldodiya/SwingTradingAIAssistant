@@ -1974,3 +1974,14 @@ def test_historical_revision_read_accepts_the_recorded_runtime(tmp_path: Path) -
 
     with pytest.raises(ValueError):
         core.validate_current_capture_request_v2(old_request)
+
+
+def test_capture_rejects_a_historical_request(tmp_path: Path) -> None:
+    schedule_root = tmp_path / "schedule"
+    _retain_schedule(schedule_root)
+    root = tmp_path / "capture"
+    root.mkdir(mode=0o700)
+    request = replace(_request(), historical=True)
+
+    with pytest.raises(ValueError, match="read-only"):
+        core.capture_bharatstock_v2(request, root, schedule_root, client=_Client())

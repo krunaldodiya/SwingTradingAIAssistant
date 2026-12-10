@@ -1618,6 +1618,8 @@ def _acquire_revision(  # noqa: C901 - explicit profile and evidence bounds
     current_time = _now if clock is None else clock
     if (failure := _publication_failure(request, clock)) is not None:
         return failure
+    if request.historical:
+        raise ValueError("historical capture requests are read-only")
     active_client = BharatStockClient() if client is None else client
     profile = getattr(active_client, "capture_profile", BHARATSTOCK_CAPTURE_PROFILE)
     if type(profile) is not CaptureProfile:
