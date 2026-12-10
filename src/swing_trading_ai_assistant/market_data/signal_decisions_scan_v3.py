@@ -30,6 +30,8 @@ from .signal_decisions_scan_v3_runtime_identity_manifest import (
 )
 from .signal_decisions_v3 import evaluate_signal_decision_from_records_v3
 from .stock_eligibility_v3 import (
+    _live_providers,  # pyright: ignore[reportPrivateUsage]
+    _V3Providers,  # pyright: ignore[reportPrivateUsage]
     evaluate_stock_eligibility_from_record_v3,
     nse_expected_sessions,
 )
@@ -371,7 +373,7 @@ def _read_parquet_bars_into(
         return
 
 
-_NSE_RECENT_DAYS: Final = 45
+_NSE_RECENT_DAYS: Final = 39
 
 
 def _drop_inexact_nse_series(
@@ -383,10 +385,11 @@ def _drop_inexact_nse_series(
     if not latest:
         return
     end = max(latest)
+    recent_start = end - timedelta(days=_NSE_RECENT_DAYS - 1)
     try:
         expected = nse_expected_sessions(
             storage_root,
-            end - timedelta(days=_NSE_RECENT_DAYS - 1),
+            recent_start,
             end,
             require_end=False,
         )
@@ -396,7 +399,8 @@ def _drop_inexact_nse_series(
         return
     required = set(expected)
     for series in bars_by_symbol.values():
-        if series and not required <= set(series):
+        observed = {session for session in series if recent_start <= session <= end}
+        if series and observed != required:
             series.clear()
 
 
@@ -983,6 +987,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     bound_symbols: list[str] | None = None,
     reuse_captured_terminal: bool = False,
     bars: dict[date, dict[str, Any]] | None = None,
+    providers: _V3Providers | None = None,
 ) -> tuple[dict[str, object], bool, str, str | None, str | None, str, str | None]:
     """Execute the canonical pair policy, safety eligibility, and brief generation.
 
@@ -1063,6 +1068,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                 state.previous_observation_identity_sha256,
                 handle,
                 provider=provider,
+                providers=providers,
             )
         else:
             current_session = _structure_session(obs_result.packet)
@@ -1089,6 +1095,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                     state.previous_observation_identity_sha256,
                     state.current_observation_identity_sha256,
                     provider=provider,
+                    providers=providers,
                 )
                 obs_result = stored
                 handle = state.current_observation_identity_sha256
@@ -1098,6 +1105,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                     state.current_observation_identity_sha256,
                     handle,
                     provider=provider,
+                    providers=providers,
                 )
                 advance_scanner_pair_state_v1(
                     storage_root,
@@ -1122,7 +1130,10 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     else:
         try:
             elig_result = evaluate_stock_eligibility_from_record_v3(
-                storage_root, handle, provider=provider
+                storage_root,
+                handle,
+                provider=provider,
+                providers=providers,
             )
         except Exception:
             return _unavailable_result(symbol, "OBSERVATION_OR_PROVIDER_UNAVAILABLE")
@@ -1782,6 +1793,11 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         _resolve_target_symbols(storage_root, symbols, universe)
     )
     now = datetime.now(UTC) if clock is None else clock()
+    shared_providers = _live_providers(
+        clock=lambda: now,
+        storage_root=storage_root,
+        provider=provider,
+    )
     industry_map = _load_industry_mapping(storage_root)
     isin_by_symbol = _load_isin_by_symbol(storage_root, target_symbols)
     benchmark_symbols = (
@@ -1861,6 +1877,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
                         sessions_back=selected_back + 1,
                         reuse_captured_terminal=reuse_captured_terminal,
                         bars=bars_by_symbol.get(symbol, {}),
+                        providers=shared_providers,
                     )
                 bootstrap_pair = bool(seeded_prior)
 
@@ -1887,6 +1904,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
             bound_symbols=bound_symbols,
             reuse_captured_terminal=reuse_captured_terminal,
             bars=bars_by_symbol.get(symbol, {}),
+            providers=shared_providers,
         )
         trends.append(trend)
         if evidence_rows is not None:

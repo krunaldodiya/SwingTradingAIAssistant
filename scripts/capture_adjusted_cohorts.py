@@ -304,10 +304,16 @@ def verify(
         if start is None or start > stamp:
             raise ValueError("start is required for nse-bhavcopy verification")
         expected = nse_expected_sessions(storage_root, start, stamp, require_end=False)
+        expected_set = set(expected)
         missing = [
             key
             for key in cohorts[cohort_index]
-            if not set(expected) <= retained_sets.get(key, set())
+            if {
+                session
+                for session in retained_sets.get(key, set())
+                if start <= session <= stamp
+            }
+            != expected_set
         ]
     else:
         retained = {key: max(sessions) for key, sessions in retained_sets.items()}

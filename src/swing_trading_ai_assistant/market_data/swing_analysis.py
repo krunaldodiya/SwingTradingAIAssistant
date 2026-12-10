@@ -43,6 +43,7 @@ from .research_tier import (
 from .scan_decision_evidence import admit_retained_scan_document_v1
 from .scanner_observation_pair_state_v1 import read_scanner_pair_state_v1
 from .stock_observations import read_stock_observation_v1
+from .storage_root_lease import StorageRootLease
 
 SCHEMA: Final = "swing-analysis@v2"
 POLICY_SCHEMA: Final = "swing-analysis-policy@v1"
@@ -1304,21 +1305,32 @@ def _read_scan_bytes(path: Path) -> bytes:
         os.close(descriptor)
 
 
-def analyze_scan(
+def analyze_scan(  # noqa: C901 - explicit provider binding
     scan_path: Path,
     *,
-    provider: str = "bharatstock",
+    provider: str | None = None,
     storage_root: Path | None = None,
 ) -> dict[str, object]:
     """Read one retained scan page and analyze every candidate."""
     raw = _read_scan_bytes(scan_path)
     scan = admit_retained_scan_document_v1(raw)
+    if provider is not None and provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported provider")
+    page_provider = scan.get("price_provider", "bharatstock")
+    if page_provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported scan provider")
+    if provider is None:
+        provider = cast(str, page_provider)
+    elif provider != page_provider:
+        raise ValueError("provider does not match the retained scan page")
     candidates = cast(list[dict[str, object]], scan.get("candidates") or [])
     if provider == "bharatstock":
         client: BharatStockClient | NseCaptureClient = BharatStockClient()
     elif provider == "nse-bhavcopy":
         if storage_root is None or not storage_root.is_absolute():
             raise ValueError("absolute storage root required for nse-bhavcopy")
+        if StorageRootLease.admit_existing_private_identity(storage_root) is None:
+            raise ValueError("owner-private storage root required for nse-bhavcopy")
         client = NseCaptureClient(
             storage_root=storage_root,
             request_gate=lambda: time.sleep(0.1),

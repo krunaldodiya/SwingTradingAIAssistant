@@ -184,9 +184,20 @@ def _retain_schedule(
     covered_from: str = "2026-10-01",
     covered_to: str = "2026-11-14",
 ) -> None:
+    session_dates = {date.fromisoformat(session) for session in sessions}
+    start = date.fromisoformat(covered_from)
+    end = date.fromisoformat(covered_to)
+    closures = [
+        {
+            "reason": "COMPOSED_WEEKEND_POLICY",
+            "trade_date": date.fromordinal(ordinal).isoformat(),
+        }
+        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        if date.fromordinal(ordinal) not in session_dates
+    ]
     payload = {
         "as_of": "2026-11-14T00:00:00Z",
-        "closures": [],
+        "closures": closures,
         "covered_from": covered_from,
         "covered_to": covered_to,
         "schema_version": 3,

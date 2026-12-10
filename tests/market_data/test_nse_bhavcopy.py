@@ -20,6 +20,7 @@ from swing_trading_ai_assistant.market_data.daily_candle_provider import (
 )
 from swing_trading_ai_assistant.market_data.http import HttpResponse
 from swing_trading_ai_assistant.market_data.nse_bhavcopy import (
+    _MAX_CSV_BYTES,
     NseBhavcopyProvider,
     _event_factor,
     _session_url,
@@ -578,3 +579,16 @@ def test_missing_corporate_action_source_fails_closed() -> None:
         provider.fetch_daily_bars(_instrument(), session, session)
 
     assert error.value.code == "CORPORATE_ACTION_UNAVAILABLE"
+
+
+def test_oversized_csv_member_is_rejected_before_reading_it() -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("oversized.csv", b"x" * (_MAX_CSV_BYTES + 1))
+
+    with pytest.raises(DailyProviderError) as error:
+        NseBhavcopyProvider()._parse_session(  # pyright: ignore[reportPrivateUsage]
+            _AS_OF, buffer.getvalue()
+        )
+
+    assert error.value.code == "SOURCE_RESPONSE_LIMIT"

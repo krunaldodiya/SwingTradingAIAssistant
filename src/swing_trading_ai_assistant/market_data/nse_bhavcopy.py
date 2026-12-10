@@ -493,7 +493,14 @@ class NseBhavcopyProvider:
             if len(names) != 1:
                 raise DailyProviderError("SOURCE_INVALID")
             try:
-                raw = archive.read(names[0])
+                info = archive.getinfo(names[0])
+                if info.file_size <= 0:
+                    raise DailyProviderError("SOURCE_INVALID")
+                if info.file_size > _MAX_CSV_BYTES:
+                    raise DailyProviderError("SOURCE_RESPONSE_LIMIT")
+                raw = archive.read(info)
+            except DailyProviderError:
+                raise
             except (KeyError, OSError, RuntimeError):
                 raise DailyProviderError("SOURCE_INVALID") from None
         if not raw or len(raw) > _MAX_CSV_BYTES:

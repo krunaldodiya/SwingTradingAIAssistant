@@ -454,6 +454,7 @@ def test_v3_decision_public_sdk_accepts_only_retained_record_handles() -> None:
         "previous",
         "current",
         "provider",
+        "providers",
     }
 
 
@@ -553,3 +554,15 @@ def test_v3_decision_accepts_extension_at_one_risk_unit_boundary(
         if entry["rule_id"] == "CAUSAL_EXTENSION"
     )
     assert extension["outcome"] == "PASS"
+
+
+def test_public_decision_rejects_a_provider_mismatch(tmp_path: Path) -> None:
+    _, previous_handle, _, current_handle = _retained_pair(tmp_path)
+
+    with pytest.raises(ValueError, match="provider does not match"):
+        decision_module.evaluate_signal_decision_from_records_v3(
+            tmp_path,
+            previous_handle,
+            current_handle,
+            provider="nse-bhavcopy",
+        )

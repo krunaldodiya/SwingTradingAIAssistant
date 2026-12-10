@@ -827,6 +827,7 @@ def test_nse_provider_writes_neutral_identity_and_reuses_without_client(
         tmp_path,
         client=_Client(),
         provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
     )
     assert receipt.provider == "NSE_BHAVCOPY"
     assert receipt.price_basis == "NSE_BHAVCOPY_SOURCE_REPORTED_OHLC"
@@ -840,6 +841,7 @@ def test_nse_provider_writes_neutral_identity_and_reuses_without_client(
         _END,
         tmp_path,
         provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
     )
     assert reused.outcome == "REUSED"
     assert reused.request_identity_sha256 == receipt.request_identity_sha256
@@ -869,6 +871,10 @@ def test_cli_selects_nse_provider(
             _END.isoformat(),
             "--storage-root",
             str(tmp_path),
+            "--expected-session",
+            _START.isoformat(),
+            "--expected-session",
+            _END.isoformat(),
         ]
     )
     assert code == 0
@@ -894,7 +900,12 @@ def test_nse_provider_constructs_the_neutral_client(
 
     monkeypatch.setattr("equity_data_downloader.core.NseCaptureClient", FakeNseClient)
     receipt = download_daily_ohlcv(
-        (_MEMBER,), _START, _END, tmp_path, provider="nse-bhavcopy"
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
     )
 
     assert seen["storage_root"] == tmp_path
@@ -1029,6 +1040,7 @@ def test_provider_history_identity_mismatch_fails(tmp_path: Path) -> None:
             tmp_path,
             client=_WrongInstrumentClient(),
             provider="nse-bhavcopy",
+            expected_sessions=(_START, _END),
         )
 
 
@@ -1074,5 +1086,30 @@ def test_provider_session_outside_the_requested_period_fails(
             _END,
             tmp_path,
             client=_OutsideSessionClient(),
-            provider="nse-bhavcopy",
+            provider="bharatstock",
         )
+
+
+def test_nse_provider_requires_exact_expected_sessions(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="expected sessions are required"):
+        download_daily_ohlcv(
+            (_MEMBER,), _START, _END, tmp_path, provider="nse-bhavcopy"
+        )
+
+
+def test_nse_exact_batch_does_not_persist_a_partial_member(tmp_path: Path) -> None:
+    client = _Client(
+        failures={_OTHER.isin: BharatStockError("EMPTY_HISTORY", member_local=True)}
+    )
+    with pytest.raises(DownloadError, match="EMPTY_HISTORY"):
+        download_daily_ohlcv(
+            (_MEMBER, _OTHER),
+            _START,
+            _END,
+            tmp_path,
+            client=client,
+            provider="nse-bhavcopy",
+            expected_sessions=(_START, _END),
+        )
+
+    assert not (tmp_path / "adjusted_daily" / "provider=nse-bhavcopy").exists()

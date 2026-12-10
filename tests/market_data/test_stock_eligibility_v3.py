@@ -1223,9 +1223,19 @@ def _retain_schedule(
 ) -> None:
     directory = root / "calendar-schedules" / "sha256"
     directory.mkdir(parents=True, exist_ok=True)
+    session_dates = set(sessions)
+    closures = [
+        {
+            "reason": "COMPOSED_WEEKEND_POLICY",
+            "trade_date": date.fromordinal(ordinal).isoformat(),
+        }
+        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        if date.fromordinal(ordinal) not in session_dates
+    ]
     raw = json.dumps(
         {
             "as_of": "2026-10-23T00:00:00Z",
+            "closures": closures,
             "covered_from": start.isoformat(),
             "covered_to": end.isoformat(),
             "schema_version": 3,
@@ -1243,21 +1253,7 @@ def test_live_providers_use_the_nse_history_client(
 ) -> None:
     end = date(2026, 10, 23)
     start = end - timedelta(days=419)
-    schedule_dir = tmp_path / "calendar-schedules" / "sha256"
-    schedule_dir.mkdir(parents=True)
-    raw = json.dumps(
-        {
-            "as_of": "2026-10-23T00:00:00Z",
-            "covered_from": start.isoformat(),
-            "covered_to": end.isoformat(),
-            "schema_version": 3,
-            "sessions": [{"trade_date": end.isoformat()}],
-            "source": "nse-upstox-composed-calendar",
-            "source_release": "composed-calendar@v1=" + "a" * 64,
-            "timezone": "Asia/Kolkata",
-        }
-    ).encode()
-    (schedule_dir / f"{hashlib.sha256(raw).hexdigest()}.json").write_bytes(raw)
+    _retain_schedule(tmp_path, start, end, (end,))
     seen: dict[str, object] = {}
     calls: list[tuple[object, date, date]] = []
 
@@ -1353,6 +1349,7 @@ def test_history_valid_accepts_multi_source_nse_history() -> None:
         schedule_source="nse-upstox-composed-calendar",
         schedule_source_release="composed-calendar@v1=" + "e" * 64,
         schedule_identity_sha256="f" * 64,
+        provider="nse-bhavcopy",
     )
 
     assert (
@@ -1607,3 +1604,75 @@ def test_live_providers_reuse_quote_and_action_clients(
     assert first_quote == second_quote == (quote, "INE002A01018", "RELIANCE")
     assert first_actions == second_actions == (actions, "INE002A01018")
     assert constructed == ["quote", "actions"]
+
+
+def test_live_providers_reject_an_extra_recent_nse_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    start = end - timedelta(days=419)
+    previous = end - timedelta(days=1)
+    extra = end - timedelta(days=2)
+    _retain_schedule(tmp_path, start, end, (previous, end))
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            del start
+            rows = tuple(
+                BharatStockDailyPrice(
+                    session,
+                    Decimal("100"),
+                    Decimal("102"),
+                    Decimal("99"),
+                    Decimal("101"),
+                    1000,
+                    Decimal("101"),
+                    Decimal("1"),
+                )
+                for session in (extra, previous, end)
+            )
+            return BharatStockHistory(
+                instrument,
+                rows,
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    with pytest.raises(BharatStockError) as error:
+        providers.get_history(
+            BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
+        )
+    assert error.value.category == "HISTORY_INCOMPLETE"
+
+
+def test_v3_eligibility_rejects_a_provider_mismatch(tmp_path: Path) -> None:
+    observation = _structure_observation(tmp_path)
+    handle = record_stock_observation_v1(tmp_path, observation)
+
+    with pytest.raises(ValueError, match="provider does not match"):
+        stock_eligibility_v3_module.evaluate_stock_eligibility_from_record_v3(
+            tmp_path, handle, provider="nse-bhavcopy"
+        )
+
+
+def test_live_providers_require_an_owner_private_nse_root(tmp_path: Path) -> None:
+    untrusted = tmp_path / "untrusted"
+    untrusted.mkdir()
+    untrusted.chmod(0o777)
+
+    with pytest.raises(ValueError, match="owner-private"):
+        stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+            clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+            storage_root=untrusted,
+            provider="nse-bhavcopy",
+        )

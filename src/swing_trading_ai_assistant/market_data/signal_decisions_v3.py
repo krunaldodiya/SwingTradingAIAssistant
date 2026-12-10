@@ -36,6 +36,7 @@ from .stock_eligibility_v3 import (
     SAFETY_POLICY_IDENTIFIER,
     _evaluate_stock_eligibility_from_admitted_record_v3,  # pyright: ignore[reportPrivateUsage]
     _LiveProviders,  # pyright: ignore[reportPrivateUsage]
+    _observation_provider,  # pyright: ignore[reportPrivateUsage]
     _V3Providers,  # pyright: ignore[reportPrivateUsage]
 )
 from .stock_observations import read_stock_observation_v1
@@ -1151,6 +1152,7 @@ def evaluate_signal_decision_from_records_v3(
     current: str,
     *,
     provider: str = "bharatstock",
+    providers: _V3Providers | None = None,
 ) -> dict[str, object]:
     """Read an exact retained pair and emit a bounded V3 decision explanation."""
     root, previous_handle, current_handle = _valid_request(
@@ -1160,11 +1162,18 @@ def evaluate_signal_decision_from_records_v3(
         raise ValueError("unsupported provider")
     previous_observation = read_stock_observation_v1(root, previous_handle)
     current_observation = read_stock_observation_v1(root, current_handle)
-    providers = (
-        _LiveProviders(clock=_utc_now)
-        if provider == "bharatstock"
-        else _LiveProviders(clock=_utc_now, storage_root=root, provider=provider)
-    )
+    for observation in (previous_observation, current_observation):
+        actual_provider = _observation_provider(observation)
+        if actual_provider is not None and actual_provider != provider:
+            raise ValueError(
+                "observation provider does not match the requested provider"
+            )
+    if providers is None:
+        providers = (
+            _LiveProviders(clock=_utc_now)
+            if provider == "bharatstock"
+            else _LiveProviders(clock=_utc_now, storage_root=root, provider=provider)
+        )
     return _evaluate_signal_decision_from_admitted_records_v3(
         previous_observation,
         previous_handle,

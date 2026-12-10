@@ -92,6 +92,12 @@ rollback/historical provider; its retained evidence is never relabelled as NSE.
   --storage-root ROOT --contract-version v6 --provider nse-bhavcopy --output json`.
 - **Capture:** `scripts/capture_provider_data.sh` with
   `SWING_CAPTURE_PROVIDER=nse-bhavcopy` (the systemd unit sets it explicitly).
+  The wrapper retains the current official schedule first and derives the exact
+  expected sessions for each adjusted download.
+- **Manual NSE downloads:** `equity-data-download` requires an
+  `--expected-session` for every requested session. List them with
+  `scripts/print_nse_sessions.py --storage-root ROOT --start YYYY-MM-DD --end YYYY-MM-DD`
+  and repeat `--expected-session` in order.
 - **Stores:** adjusted bars are under
   `adjusted_daily/provider=nse-bhavcopy`; raw bhavcopy evidence is under
   `bhavcopy-raw/source=nse-cm`.

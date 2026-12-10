@@ -2086,9 +2086,19 @@ def _write_nse_schedule(
     covered_to: date,
     sessions: tuple[date, ...],
 ) -> None:
+    session_dates = set(sessions)
+    closures = [
+        {
+            "reason": "COMPOSED_WEEKEND_POLICY",
+            "trade_date": date.fromordinal(ordinal).isoformat(),
+        }
+        for ordinal in range(covered_from.toordinal(), covered_to.toordinal() + 1)
+        if date.fromordinal(ordinal) not in session_dates
+    ]
     raw = json.dumps(
         {
             "as_of": "2026-10-15T00:00:00Z",
+            "closures": closures,
             "covered_from": covered_from.isoformat(),
             "covered_to": covered_to.isoformat(),
             "schema_version": 3,

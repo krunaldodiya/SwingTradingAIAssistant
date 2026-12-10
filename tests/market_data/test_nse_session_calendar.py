@@ -35,8 +35,20 @@ def _payload(
     source: str = _SOURCE,
     timezone: str = "Asia/Kolkata",
     schema_version: int = 3,
+    include_closures: bool = True,
 ) -> dict[str, object]:
-    return {
+    session_dates = {date.fromisoformat(session) for session in sessions}
+    start = date.fromisoformat(covered_from)
+    end = date.fromisoformat(covered_to)
+    closures = [
+        {
+            "reason": "COMPOSED_WEEKEND_POLICY",
+            "trade_date": date.fromordinal(ordinal).isoformat(),
+        }
+        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        if date.fromordinal(ordinal) not in session_dates
+    ]
+    payload: dict[str, object] = {
         "as_of": as_of,
         "covered_from": covered_from,
         "covered_to": covered_to,
@@ -46,6 +58,9 @@ def _payload(
         "source_release": _RELEASE,
         "timezone": timezone,
     }
+    if include_closures:
+        payload["closures"] = closures
+    return payload
 
 
 def _write(
@@ -243,3 +258,33 @@ def test_invalid_range_is_rejected(tmp_path: Path) -> None:
         eligibility.nse_expected_sessions(
             tmp_path, date(2026, 10, 2), date(2026, 10, 1)
         )
+
+
+def test_a_partial_schedule_without_closures_is_not_usable(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        covered_from="2026-12-01",
+        covered_to="2026-12-10",
+        sessions=("2026-12-10",),
+        include_closures=False,
+    )
+
+    with pytest.raises(ValueError, match="does not cover"):
+        eligibility.nse_expected_sessions(
+            tmp_path, date(2026, 12, 1), date(2026, 12, 10)
+        )
+
+
+def test_a_fully_classified_schedule_can_close_the_other_dates(
+    tmp_path: Path,
+) -> None:
+    _write(
+        tmp_path,
+        covered_from="2026-12-01",
+        covered_to="2026-12-10",
+        sessions=("2026-12-10",),
+    )
+
+    assert eligibility.nse_expected_sessions(
+        tmp_path, date(2026, 12, 1), date(2026, 12, 10)
+    ) == (date(2026, 12, 10),)

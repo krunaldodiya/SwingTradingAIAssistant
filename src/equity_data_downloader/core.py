@@ -275,6 +275,8 @@ def download_daily_ohlcv(
     ):
         raise ValueError("invalid expected sessions")
     profile = _PROVIDER_PROFILES[provider]
+    if profile is _NSE_PROFILE and expected_sessions is None:
+        raise ValueError("expected sessions are required for nse-bhavcopy")
     normalized = _validate_request(instruments, start, end, root)
     provider_version = (
         PROVIDER_SOURCE if profile is _BHARATSTOCK_PROFILE else NSE_PROVIDER_SOURCE
@@ -495,7 +497,10 @@ def _download_rows(
             else:
                 history = client.history(member, start, end)
         except BharatStockError as error:
-            if error.member_local:
+            # An exact-session batch is all-or-nothing. A member-local failure
+            # means one requested member has no complete session series, so the
+            # batch must not persist a partial dataset under the exact identity.
+            if error.member_local and expected_sessions is None:
                 continue
             raise DownloadError(error.category) from None
         if type(history) is not BharatStockHistory or history.instrument != member:

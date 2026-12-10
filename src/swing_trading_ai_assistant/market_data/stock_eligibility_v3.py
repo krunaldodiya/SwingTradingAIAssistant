@@ -37,6 +37,7 @@ from .http import UrllibHttpTransport
 from .nse_capture import NseCaptureClient
 from .runtime_source_verifier import runtime_source_sha256
 from .schedule_evidence import (
+    MAX_SCHEDULE_BYTES,
     ExpectedSessionSchedule,
     ScheduleEvidenceStore,
     ScheduleOutcome,
@@ -70,7 +71,7 @@ _QUOTE_MAX_FUTURE_SKEW: Final = timedelta(minutes=2)
 _HISTORY_CALENDAR_DAYS: Final = 420
 _MIN_HISTORY_SESSIONS: Final = 252
 _TURNOVER_WINDOW: Final = 20
-_NSE_RECENT_EXACT_CALENDAR_DAYS: Final = 45
+_NSE_RECENT_EXACT_CALENDAR_DAYS: Final = 39
 _MIN_MEDIAN_TURNOVER: Final = Decimal("10000000")
 _MIN_PRICE: Final = Decimal("20")
 _MIN_CIRCUIT_DISTANCE: Final = Decimal("0.02")
@@ -137,18 +138,21 @@ class _AdmittedObservation:
     schedule_source: str
     schedule_source_release: str
     schedule_identity_sha256: str
+    provider: str
 
 
 def _retained_schedules(  # noqa: C901 - explicit retained-schedule boundary
     storage_root: Path,
 ) -> tuple[tuple[datetime, str, date, date, frozenset[date]], ...]:
-    """Read digest-verified composed NSE schedules, oldest revision first."""
+    """Read fully classified, digest-verified NSE schedules, oldest first."""
     schedules: list[tuple[datetime, str, date, date, frozenset[date]]] = []
     for path in sorted((storage_root / "calendar-schedules" / "sha256").glob("*.json")):
         digest = path.stem
         if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
             continue
         try:
+            if path.stat().st_size > MAX_SCHEDULE_BYTES:
+                continue
             raw = path.read_bytes()
             if hashlib.sha256(raw).hexdigest() != digest:
                 continue
@@ -181,26 +185,49 @@ def _retained_schedules(  # noqa: C901 - explicit retained-schedule boundary
         ):
             continue
         sessions = value.get("sessions")
-        if type(sessions) is not list:
+        closures = value.get("closures")
+        if type(sessions) is not list or type(closures) is not list:
             continue
         trade_dates: set[date] = set()
+        closed_dates: set[date] = set()
         invalid = False
-        for item in cast(list[object], sessions):
-            if type(item) is not dict:
-                invalid = True
+        raw_sessions = cast(list[object], sessions)
+        raw_closures = cast(list[object], closures)
+        for raw_item, destination in (
+            (raw_sessions, trade_dates),
+            (raw_closures, closed_dates),
+        ):
+            for item in raw_item:
+                if type(item) is not dict:
+                    invalid = True
+                    break
+                try:
+                    classified = date.fromisoformat(
+                        str(cast(dict[str, object], item)["trade_date"])
+                    )
+                except (KeyError, TypeError, ValueError):
+                    invalid = True
+                    break
+                if not covered_from <= classified <= covered_to:
+                    invalid = True
+                    break
+                if destination is closed_dates:
+                    reason = cast(dict[str, object], item).get("reason")
+                    if (
+                        type(reason) is not str
+                        or not reason
+                        or reason.startswith("UNRESOLVED_")
+                    ):
+                        invalid = True
+                        break
+                destination.add(classified)
+            if invalid:
                 break
-            try:
-                session = date.fromisoformat(
-                    str(cast(dict[str, object], item)["trade_date"])
-                )
-            except (KeyError, TypeError, ValueError):
-                invalid = True
-                break
-            if not covered_from <= session <= covered_to or session in trade_dates:
-                invalid = True
-                break
-            trade_dates.add(session)
-        if invalid:
+        if invalid or trade_dates & closed_dates:
+            continue
+        # A usable schedule classifies every date in its coverage; an omitted
+        # date is not silently treated as a closure.
+        if len(trade_dates) + len(closed_dates) != (covered_to - covered_from).days + 1:
             continue
         schedules.append(
             (as_of, digest, covered_from, covered_to, frozenset(trade_dates))
@@ -275,7 +302,7 @@ def _validate_recent_nse_history(
     observed = {
         row.session for row in history.rows if recent_start <= row.session <= end
     }
-    if not set(expected) <= observed:
+    if observed != set(expected):
         raise BharatStockError("HISTORY_INCOMPLETE", member_local=False)
 
 
@@ -291,8 +318,13 @@ class _LiveProviders:
     ) -> None:
         if provider not in {"bharatstock", "nse-bhavcopy"}:
             raise ValueError("unsupported provider")
-        if provider == "nse-bhavcopy" and storage_root is None:
-            raise ValueError("storage root required for nse-bhavcopy history")
+        if provider == "nse-bhavcopy":
+            if storage_root is None:
+                raise ValueError("storage root required for nse-bhavcopy history")
+            if StorageRootLease.admit_existing_private_identity(storage_root) is None:
+                raise ValueError(
+                    "owner-private storage root required for nse-bhavcopy history"
+                )
         self._clock = clock
         self._storage_root = storage_root
         self._provider = provider
@@ -460,6 +492,9 @@ def _admit_observation(
         raise ValueError("current structure evidence invalid")
     if type(mapping.instrument) is not BharatStockInstrument:
         raise ValueError("invalid current structure instrument")
+    provider = (
+        "nse-bhavcopy" if source.volume_basis == NSE_VOLUME_BASIS else "bharatstock"
+    )
     return _AdmittedObservation(
         mapping.effective_symbol,
         mapping.isin,
@@ -472,7 +507,13 @@ def _admit_observation(
         source.schedule_source,
         source.schedule_source_release,
         source.schedule_identity_sha256,
+        provider,
     )
+
+
+def _observation_provider(observation: object) -> str | None:
+    context = _admit_observation(observation)
+    return None if context is None else context.provider
 
 
 def _entry(
@@ -1504,15 +1545,27 @@ def _live_providers(
 
 
 def evaluate_stock_eligibility_from_record_v3(
-    storage_root: Path, observation: str, *, provider: str = "bharatstock"
+    storage_root: Path,
+    observation: str,
+    *,
+    provider: str = "bharatstock",
+    providers: _V3Providers | None = None,
 ) -> dict[str, object]:
     """Read one retained record and run the bounded automatic V3 safety screen."""
     root, handle = _valid_request(storage_root, observation)
+    retained = read_stock_observation_v1(root, handle)
+    actual_provider = _observation_provider(retained)
+    if actual_provider is not None and actual_provider != provider:
+        raise ValueError("observation provider does not match the requested provider")
     return _evaluate_stock_eligibility_from_admitted_record_v3(
-        read_stock_observation_v1(root, handle),
+        retained,
         handle,
         storage_root=root,
-        providers=_live_providers(clock=_utc_now, storage_root=root, provider=provider),
+        providers=(
+            _live_providers(clock=_utc_now, storage_root=root, provider=provider)
+            if providers is None
+            else providers
+        ),
         clock=_utc_now,
     )
 

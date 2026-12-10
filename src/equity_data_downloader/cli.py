@@ -64,7 +64,10 @@ def _parser() -> argparse.ArgumentParser:
         action="append",
         type=_date,
         default=None,
-        help="exact expected session; repeat in order (NSE exactness)",
+        help=(
+            "exact expected session; repeat in order "
+            "(required for nse-bhavcopy exactness)"
+        ),
     )
     return parser
 

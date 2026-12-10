@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -112,13 +113,19 @@ def test_impossible_session_range_is_dropped() -> None:
 
 
 def _sample_scan_result(provider: str = "bharatstock") -> dict[str, object]:
-    return {
-        "schema": "swing-trade-scan@v1",
+    value: dict[str, object] = {
+        "schema": "swing-trade-scan@v3",
         "scan_timestamp": "2026-10-16T09:30:00.000000Z",
         "storage_root_sha256": "a" * 64,
         "universe_type": "EXPLICIT",
+        "universe_evidence": None,
+        "priority_validated_candidate_count": 0,
+        "tier2_fallback_triggered": False,
+        "market_regime": {},
+        "benchmark_median_return_20d": "+0.00%",
         "price_provider": provider,
         "total_stocks_scanned": 1,
+        "evaluated_symbols": ["PFC"],
         "candidate_count": 1,
         "eligible_count": 1,
         "ineligible_count": 0,
@@ -139,13 +146,44 @@ def _sample_scan_result(provider: str = "bharatstock") -> dict[str, object]:
                     "broken_high_level_inr": "332.25",
                     "supporting_stop_reference_inr": "313.35",
                     "risk_per_share_inr": "19.90",
-                    "invalidation_condition": "Daily close strictly below supporting stop reference",
+                    "invalidation_condition": (
+                        "Daily close strictly below supporting stop reference"
+                    ),
                 },
                 "safety_eligibility": {"status": "ELIGIBLE"},
             }
         ],
         "other_stocks": [],
+        "runtime_code_identity_sha256": "b" * 64,
     }
+    unsigned = (
+        json.dumps(
+            value,
+            ensure_ascii=True,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+        + b"\n"
+    )
+    value["result_identity_sha256"] = hashlib.sha256(unsigned).hexdigest()
+    return value
+
+
+def _reseal(scan: dict[str, object]) -> dict[str, object]:
+    scan.pop("result_identity_sha256", None)
+    unsigned = (
+        json.dumps(
+            scan,
+            ensure_ascii=True,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+        + b"\n"
+    )
+    scan["result_identity_sha256"] = hashlib.sha256(unsigned).hexdigest()
+    return scan
 
 
 def test_log_candidates_from_scan_creates_active_paper_trade(tmp_path: Path) -> None:
@@ -368,6 +406,7 @@ def test_rescan_same_event_different_price_deduplicates_and_avoids_lookahead(
 ) -> None:
     scan_day1 = _sample_scan_result()
     scan_day1["scan_timestamp"] = "2026-10-14T15:00:00.000000Z"
+    _reseal(scan_day1)
     logged1 = log_candidates_from_scan(tmp_path, scan_day1)
     assert len(logged1) == 1
     assert logged1[0]["discovery_session"] == "2026-10-14"
@@ -377,6 +416,7 @@ def test_rescan_same_event_different_price_deduplicates_and_avoids_lookahead(
     scan_day2["scan_timestamp"] = "2026-10-15T15:00:00.000000Z"
     cand = scan_day2["candidates"][0]  # type: ignore[index]
     cand["candidate_summary"]["current_price_inr"] = "345.00"  # type: ignore[index]
+    _reseal(scan_day2)
     logged2 = log_candidates_from_scan(tmp_path, scan_day2)
     assert len(logged2) == 1
     assert logged2[0]["trade_id"] == logged1[0]["trade_id"]
@@ -411,6 +451,7 @@ def test_pre_discovery_historical_gap_does_not_drop_post_discovery_bars(
     scan["scan_timestamp"] = "2026-11-25T15:00:00.000000Z"
     cand = scan["candidates"][0]  # type: ignore[index]
     cand["candidate_summary"]["event_session"] = "2026-11-25"  # type: ignore[index]
+    _reseal(scan)
     log_candidates_from_scan(tmp_path, scan)
 
     _write_session_cache(
