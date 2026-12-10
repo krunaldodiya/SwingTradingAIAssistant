@@ -12,5 +12,8 @@ Environment=SWING_REPO=@REPO@
 Environment=SWING_STORAGE_ROOT=@STORE@
 Environment=SWING_DESKTOP_CONFIG_DIR=@DESKTOP_CONFIG@
 # The projection is read-only over retained artifacts; it never calls a
-# provider. A retry cannot produce a different market fact.
-TimeoutStartSec=300
+# provider. A retry cannot produce a different market fact. The wrapper waits
+# up to 30 minutes for a busy storage-root lease before invoking the CLI once
+# for an explicit BLOCKED record, so the unit timeout covers the wait plus the
+# short projection run.
+TimeoutStartSec=2100

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "premarket_brief.sh"
@@ -41,6 +42,9 @@ def _run(
         "SWING_DESKTOP_CONFIG_DIR": str(tmp_path / "config"),
         "SWING_DATE_OVERRIDE": "2026-12-01",
         "SWING_ENSURE_ENVIRONMENT": "1",
+        # The synthetic repo has no src tree; existing tests use an explicit
+        # free-lease probe and the lease-wait tests override it.
+        "SWING_PREMARKET_LEASE_STATE_COMMAND": "echo FREE",
     }
     env.update(overrides)
     return subprocess.run(  # noqa: S603 - trusted repository test script
@@ -143,3 +147,81 @@ def test_missing_environment_preflight_fails_closed(tmp_path: Path) -> None:
     assert result.returncode == 78
     assert "local environment could not be prepared" in result.stderr
     assert not (tmp_path / "data" / "args.txt").exists()
+
+
+def test_lease_busy_waits_until_free(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+    state = tmp_path / "lease-state"
+    state.write_text("BUSY")
+    command = (
+        f'if [ "$(cat {state})" = BUSY ]; then echo BUSY; '
+        f"printf FREE > {state}; else echo FREE; fi"
+    )
+
+    result = _run(
+        repo,
+        tmp_path,
+        SWING_PREMARKET_LEASE_STATE_COMMAND=command,
+        SWING_PREMARKET_LEASE_POLL_SECONDS="0",
+        SWING_PREMARKET_LEASE_WAIT_SECONDS="5",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "data" / "args.txt").exists()
+    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    assert "storage-root lease busy; waiting up to 5s" in log
+    assert "storage-root lease free; invoking brief" in log
+
+
+def test_lease_busy_past_budget_still_invokes_the_cli(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 3)
+
+    result = _run(
+        repo,
+        tmp_path,
+        SWING_PREMARKET_LEASE_STATE_COMMAND="echo BUSY",
+        SWING_PREMARKET_LEASE_POLL_SECONDS="0",
+        SWING_PREMARKET_LEASE_WAIT_SECONDS="0",
+    )
+
+    assert result.returncode == 3
+    assert (tmp_path / "data" / "args.txt").exists()
+    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    assert "still busy after 0s; invoking brief for an explicit BLOCKED record" in log
+    assert "premarket-brief" in log
+
+
+def test_free_lease_skips_the_wait(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+
+    result = _run(
+        repo,
+        tmp_path,
+        SWING_PREMARKET_LEASE_STATE_COMMAND="echo FREE",
+    )
+
+    assert result.returncode == 0, result.stderr
+    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    assert "storage-root lease busy" not in log
+
+
+def test_default_lease_probe_accepts_an_unlocked_root(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    (repo / "src").symlink_to(
+        Path(__file__).parents[1] / "src", target_is_directory=True
+    )
+    _market_data(repo, 0)
+
+    result = _run(
+        repo,
+        tmp_path,
+        SWING_PREMARKET_LEASE_STATE_COMMAND="",
+        SWING_PREMARKET_LEASE_PYTHON=sys.executable,
+    )
+
+    assert result.returncode == 0, result.stderr
+    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    assert "storage-root lease busy" not in log
