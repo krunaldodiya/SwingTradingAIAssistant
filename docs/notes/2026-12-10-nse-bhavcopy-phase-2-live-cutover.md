@@ -91,8 +91,9 @@ candidate closes the provenance-affecting findings:
   mixed BharatStock/NSE revision.
 - The G09 calendar reader budget is 128 MiB, above the retained live store's
   current 67.5 MiB total.
-- The pre-schema-revert pages are archival only and are not admitted decision
-  evidence; a corrected ledger note records their provider truthfully.
+- The pre-schema-revert and pre-review-fixes pages are archival only and are not
+  admitted decision evidence; a corrected ledger note records their provider
+  truthfully. The final admitted page is the later pass from the same session.
 
 ## Verification
 
