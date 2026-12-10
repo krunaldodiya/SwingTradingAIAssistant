@@ -48,6 +48,9 @@ _SOURCES: Final = (
     "src/swing_trading_ai_assistant/market_data/stock_observations.py",
     "src/swing_trading_ai_assistant/market_data/current_stock_research_v2.py",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py",
+    "src/swing_trading_ai_assistant/market_data/nse_capture.py",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py",
+    "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py",
 )
 _PARQUET: Any = cast(Any, _pyarrow_parquet)
 

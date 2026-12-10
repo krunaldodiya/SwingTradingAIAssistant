@@ -160,8 +160,19 @@ if [ -z "$ADJ_ERROR" ]; then
     batch_err="$LOG/capture-adjusted-$STAMP-cohort-$c_index.err"
     : > "$batch_out"
     : > "$batch_err"
+    expected_args=()
+    if [ "$PROVIDER" = "nse-bhavcopy" ]; then
+      while IFS= read -r session_dir; do
+        session=${session_dir##*session=}
+        if [[ "$session" > "$c_start" || "$session" == "$c_start" ]] \
+            && [[ "$session" < "$STAMP" || "$session" == "$STAMP" ]]; then
+          expected_args+=(--expected-session "$session")
+        fi
+      done < <(find "$STORE/bhavcopy-raw/source=nse-cm" -type d -name 'session=*' \
+        2>/dev/null | sort)
+    fi
     run_child "$DOPPLER" run --project "$PROJECT" --config "$CONFIG" -- \
-      "$DOWNLOADER" "${args[@]}" --provider "$PROVIDER" \
+      "$DOWNLOADER" "${args[@]}" --provider "$PROVIDER" "${expected_args[@]}" \
       --start "$c_start" --end "$STAMP" --storage-root "$STORE" \
       > "$batch_out" 2> "$batch_err"
     code=$?

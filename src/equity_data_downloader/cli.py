@@ -59,6 +59,13 @@ def _parser() -> argparse.ArgumentParser:
         default=default_storage_root(),
         help="single structured-data root",
     )
+    parser.add_argument(
+        "--expected-session",
+        action="append",
+        type=_date,
+        default=None,
+        help="exact expected session; repeat in order (NSE exactness)",
+    )
     return parser
 
 
@@ -71,6 +78,11 @@ def main(argv: list[str] | None = None) -> int:
             arguments.end,
             arguments.storage_root,
             provider=arguments.provider,
+            expected_sessions=(
+                None
+                if arguments.expected_session is None
+                else tuple(arguments.expected_session)
+            ),
         )
     except ValueError as error:
         sys.stderr.write(f"invalid request: {error}\n")

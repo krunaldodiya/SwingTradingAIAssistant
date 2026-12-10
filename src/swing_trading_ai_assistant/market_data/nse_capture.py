@@ -46,6 +46,7 @@ class NseCaptureClient:
     """Adapt ``NseBhavcopyProvider`` to the capture evidence boundary."""
 
     capture_profile: CaptureProfile = NSE_CAPTURE_PROFILE
+    supports_expected_sessions = True
 
     def __init__(
         self,
@@ -89,7 +90,11 @@ class NseCaptureClient:
         effect_guard: Callable[[], None] | None = None,
         expected_sessions: tuple[date, ...] | None = None,
     ) -> BharatStockHistory:
-        del expected_sessions
+        if expected_sessions is not None and (
+            not expected_sessions
+            or tuple(sorted(set(expected_sessions))) != expected_sessions
+        ):
+            raise BharatStockError("HISTORY_INCOMPLETE", member_local=True)
         if effect_guard is not None:
             effect_guard()
         self._active_effect_guard = effect_guard
@@ -107,6 +112,11 @@ class NseCaptureClient:
             self._active_effect_guard = None
         if not bars:
             raise BharatStockError("EMPTY_HISTORY", member_local=True)
+        if (
+            expected_sessions is not None
+            and tuple(bar.session for bar in bars) != expected_sessions
+        ):
+            raise BharatStockError("HISTORY_INCOMPLETE", member_local=True)
         digests = self._provider.last_source_digests
         if not 2 <= len(digests) <= _MAX_DIGESTS:
             raise BharatStockError("EVIDENCE_LIMIT", member_local=True)

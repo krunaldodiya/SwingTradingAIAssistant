@@ -131,6 +131,8 @@ class _HistoryClient(Protocol):
         instrument: BharatStockInstrument,
         start: date,
         end: date,
+        *,
+        expected_sessions: tuple[date, ...] | None = None,
     ) -> BharatStockHistory: ...
 
 
@@ -228,6 +230,7 @@ def download_daily_ohlcv(
     *,
     client: _HistoryClient | None = None,
     provider: str = "bharatstock",
+    expected_sessions: tuple[date, ...] | None = None,
 ) -> DownloadReceipt:
     """Persist provider-reported OHLCV for an explicit period.
 
@@ -239,6 +242,12 @@ def download_daily_ohlcv(
     root = default_storage_root() if storage_root is None else storage_root
     if provider not in _PROVIDER_PROFILES:
         raise ValueError("unsupported provider")
+    if expected_sessions is not None and (
+        not expected_sessions
+        or tuple(sorted(set(expected_sessions))) != expected_sessions
+        or any(session < start or session > end for session in expected_sessions)
+    ):
+        raise ValueError("invalid expected sessions")
     profile = _PROVIDER_PROFILES[provider]
     normalized = _validate_request(instruments, start, end, root)
     provider_version = (
@@ -250,6 +259,7 @@ def download_daily_ohlcv(
         end,
         provider_version=provider_version,
         profile=profile,
+        expected_sessions=expected_sessions,
     )
     destination = _destination(root, request_identity, profile)
     lease = _acquire_storage_root(root)
@@ -275,9 +285,17 @@ def download_daily_ohlcv(
                 finally:
                     _close_directories(existing_chain)
             provider_client = (
-                _new_provider_client(root, profile) if client is None else client
+                _new_provider_client(root, profile, expected_sessions)
+                if client is None
+                else client
             )
-            rows = _download_rows(provider_client, instruments, start, end)
+            rows = _download_rows(
+                provider_client,
+                instruments,
+                start,
+                end,
+                expected_sessions=expected_sessions,
+            )
             observed_requests = getattr(provider_client, "requests_used", None)
             provider_requests_used = (
                 observed_requests
@@ -411,12 +429,15 @@ def _instrument_from_key(value: str) -> BharatStockInstrument:
 
 
 def _new_provider_client(
-    storage_root: Path, profile: _ProviderProfile
+    storage_root: Path,
+    profile: _ProviderProfile,
+    expected_sessions: tuple[date, ...] | None = None,
 ) -> _HistoryClient:
     if profile is _BHARATSTOCK_PROFILE:
         return BharatStockClient()
     return NseCaptureClient(
         storage_root=storage_root,
+        sessions=expected_sessions,
         request_gate=_pace_nse_requests,
     )
 
@@ -430,11 +451,21 @@ def _download_rows(
     instruments: tuple[BharatStockInstrument, ...],
     start: date,
     end: date,
+    *,
+    expected_sessions: tuple[date, ...] | None = None,
 ) -> list[tuple[object, ...]]:
     rows: list[tuple[object, ...]] = []
     for member in instruments:
+        history: BharatStockHistory
         try:
-            history = client.history(member, start, end)
+            if expected_sessions is not None and getattr(
+                client, "supports_expected_sessions", False
+            ):
+                history = client.history(
+                    member, start, end, expected_sessions=expected_sessions
+                )
+            else:
+                history = client.history(member, start, end)
         except BharatStockError as error:
             if error.member_local:
                 continue
@@ -442,6 +473,11 @@ def _download_rows(
         if type(history) is not BharatStockHistory or history.instrument != member:
             raise DownloadError("provider history identity is invalid")
         history.__post_init__()
+        if (
+            expected_sessions is not None
+            and tuple(bar.session for bar in history.rows) != expected_sessions
+        ):
+            raise DownloadError("provider history is incomplete")
         key = _instrument_key(member)
         for bar in history.rows:
             bar.__post_init__()
@@ -565,24 +601,26 @@ def _request_identity(
     *,
     provider_version: str,
     profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
+    expected_sessions: tuple[date, ...] | None = None,
 ) -> str:
-    return hashlib.sha256(
-        _canonical(
-            {
-                "configuration_identity_sha256": _configuration_identity(),
-                "contract_version": _CONTRACT_VERSION,
-                "end": end.isoformat(),
-                "interval": "1d",
-                "price_basis": profile.price_basis,
-                "provider": profile.provider,
-                "provider_version": provider_version,
-                "schema_identity_sha256": _schema_identity(profile),
-                "start": start.isoformat(),
-                "instruments": list(symbols),
-                "volume_basis": profile.volume_basis,
-            }
-        )
-    ).hexdigest()
+    payload: dict[str, object] = {
+        "configuration_identity_sha256": _configuration_identity(),
+        "contract_version": _CONTRACT_VERSION,
+        "end": end.isoformat(),
+        "interval": "1d",
+        "price_basis": profile.price_basis,
+        "provider": profile.provider,
+        "provider_version": provider_version,
+        "schema_identity_sha256": _schema_identity(profile),
+        "start": start.isoformat(),
+        "instruments": list(symbols),
+        "volume_basis": profile.volume_basis,
+    }
+    if expected_sessions is not None:
+        payload["expected_sessions"] = [
+            session.isoformat() for session in expected_sessions
+        ]
+    return hashlib.sha256(_canonical(payload)).hexdigest()
 
 
 def _validate_retained_yahoo_v2_request(

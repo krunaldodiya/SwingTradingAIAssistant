@@ -69,6 +69,7 @@ class _EligibilityRequest:
     version: Literal["v2", "v3"]
     storage_root: Path
     observation: str
+    provider: str = "bharatstock"
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,7 @@ class _EvaluationRequest:
     storage_root: Path
     previous_observation: str
     current_observation: str
+    provider: str = "bharatstock"
 
 
 @dataclass(frozen=True)
@@ -129,11 +131,21 @@ def _parser() -> argparse.ArgumentParser:
     eligibility_v3 = commands.add_parser("check-eligibility-v3")
     eligibility_v2.add_argument("--observation", required=True)
     eligibility_v3.add_argument("--observation", required=True)
+    eligibility_v3.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     evaluate_v2 = commands.add_parser("evaluate")
     evaluate_v3 = commands.add_parser("evaluate-v3")
     for command in (evaluate_v2, evaluate_v3):
         command.add_argument("--previous-observation", required=True)
         command.add_argument("--current-observation", required=True)
+    evaluate_v3.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     scan = commands.add_parser("scan")
     scan.add_argument("--storage-root", type=Path, required=True)
     scan_group = scan.add_mutually_exclusive_group(required=True)
@@ -203,10 +215,14 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
         observation: object = getattr(args, "observation", None)
         if type(observation) is not str or _DIGEST.fullmatch(observation) is None:
             raise ValueError("invalid handle")
+        provider = str(getattr(args, "provider", "bharatstock"))
+        if provider not in {"bharatstock", "nse-bhavcopy"}:
+            raise ValueError("unsupported provider")
         return _EligibilityRequest(
             "v3" if command == "check-eligibility-v3" else "v2",
             storage_root,
             observation,
+            provider,
         )
     if command == "scan":
         universe_flags = (
@@ -372,12 +388,13 @@ def _v2_result(request: _EligibilityRequest | _EvaluationRequest) -> dict[str, o
 def _v3_result(request: _EligibilityRequest | _EvaluationRequest) -> dict[str, object]:
     if isinstance(request, _EligibilityRequest):
         return evaluate_stock_eligibility_from_record_v3(
-            request.storage_root, request.observation
+            request.storage_root, request.observation, provider=request.provider
         )
     return evaluate_signal_decision_from_records_v3(
         request.storage_root,
         request.previous_observation,
         request.current_observation,
+        provider=request.provider,
     )
 
 

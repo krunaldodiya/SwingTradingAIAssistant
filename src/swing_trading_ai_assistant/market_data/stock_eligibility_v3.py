@@ -82,6 +82,9 @@ _SOURCES: Final = (
     "src/swing_trading_ai_assistant/market_data/stock_observations.py",
     "src/swing_trading_ai_assistant/market_data/storage_root_lease.py",
     "src/swing_trading_ai_assistant/market_data/upstox_full_quote_v3.py",
+    "src/swing_trading_ai_assistant/market_data/nse_capture.py",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py",
+    "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py",
 )
 _LIMITATIONS: Final = (
     "This is a bounded research-safety screen, not an order, target, position size, profitability claim or suitability assessment.",

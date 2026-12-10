@@ -207,7 +207,7 @@ impl DailyWorkspace {
         if reason.is_none() && view == DailyView::PostMarket && self.day == today && !valid_scan {
             return Some(
                 self.session_error.clone().unwrap_or_else(|| {
-                    "Today's completed scan is not available yet; the regular scan runs after 20:30 IST."
+                    "Today's completed scan is not available yet; the regular scan runs after 16:45 IST."
                         .to_string()
                 }),
             );
@@ -847,8 +847,8 @@ pub fn now_rfc3339() -> String {
 }
 
 const PREMARKET_OPEN_MINUTES: u32 = 6 * 60;
-const POST_MARKET_OPEN_MINUTES: u32 = 17 * 60;
-const MAIN_SCAN_OPEN_MINUTES: u32 = 20 * 60 + 30;
+const POST_MARKET_OPEN_MINUTES: u32 = 17 * 60 + 30;
+const MAIN_SCAN_OPEN_MINUTES: u32 = 16 * 60 + 45;
 
 pub fn now_ist_minutes() -> u32 {
     use time::{OffsetDateTime, UtcOffset};
@@ -889,11 +889,11 @@ pub fn generation_block_reason(
             Some("Pre-market generation is available after 06:00 IST.".to_string())
         }
         DailyView::PostMarket if now_minutes < POST_MARKET_OPEN_MINUTES => {
-            Some("Post-market is available after 17:00 IST.".to_string())
+            Some("Post-market is available after 17:30 IST.".to_string())
         }
         DailyView::MainScan if now_minutes < MAIN_SCAN_OPEN_MINUTES => {
             Some(
-                "The regular after-close scan is available after 20:30 IST, after the 20:00 data capture."
+                "The regular after-close scan is available after 16:45 IST, after the capture stage."
                     .to_string(),
             )
         }
@@ -2479,7 +2479,7 @@ fn timer_panel(state: &crate::app::AppState, cx: &mut Context<crate::app::AppSta
         }
     }
     body = body.child(crate::components::note(
-        "Pre-market 08:30 IST and after-close 20:30 IST are owned by the OS scheduler. Installing or changing units requires explicit confirmation.",
+        "Pre-market 08:30 IST and after-close 16:45 IST are owned by the OS scheduler. Installing or changing units requires explicit confirmation.",
     ));
     crate::components::section("Research timers", body).into_any_element()
 }
@@ -2635,25 +2635,25 @@ mod tests {
     }
 
     #[test]
-    fn same_day_post_market_opens_at_1700_ist() {
+    fn same_day_post_market_opens_at_1730_ist() {
         assert!(
-            generation_block_reason(DailyView::PostMarket, "2026-12-02", "2026-12-02", 1019)
+            generation_block_reason(DailyView::PostMarket, "2026-12-02", "2026-12-02", 1049)
                 .is_some()
         );
         assert!(
-            generation_block_reason(DailyView::PostMarket, "2026-12-02", "2026-12-02", 1020)
+            generation_block_reason(DailyView::PostMarket, "2026-12-02", "2026-12-02", 1050)
                 .is_none()
         );
     }
 
     #[test]
-    fn same_day_main_scan_opens_at_2030_ist() {
+    fn same_day_main_scan_opens_at_1645_ist() {
         assert!(
-            generation_block_reason(DailyView::MainScan, "2026-12-02", "2026-12-02", 1229)
+            generation_block_reason(DailyView::MainScan, "2026-12-02", "2026-12-02", 1004)
                 .is_some()
         );
         assert!(
-            generation_block_reason(DailyView::MainScan, "2026-12-02", "2026-12-02", 1230)
+            generation_block_reason(DailyView::MainScan, "2026-12-02", "2026-12-02", 1005)
                 .is_none()
         );
     }

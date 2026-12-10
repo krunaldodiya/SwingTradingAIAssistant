@@ -504,7 +504,7 @@ def test_weekend_without_calendar_coverage_is_skipped(tmp_path: Path) -> None:
 
 def test_watchlist_direction_uses_two_retained_sessions(tmp_path: Path) -> None:
     root = _root(tmp_path)
-    directory = root / "adjusted_daily" / "provider=bharatstock" / "request=x"
+    directory = root / "adjusted_daily" / "provider=nse-bhavcopy" / "request=x"
     directory.mkdir(parents=True)
     table = pa.table(
         {
@@ -749,7 +749,7 @@ def test_watchlist_reader_rejects_invalid_files(tmp_path: Path) -> None:
 
 def test_bar_direction_limits_and_conflicts(tmp_path: Path) -> None:
     root = _root(tmp_path)
-    directory = root / "adjusted_daily" / "provider=bharatstock"
+    directory = root / "adjusted_daily" / "provider=nse-bhavcopy"
     directory.mkdir(parents=True)
     for index in range(501):
         (directory / f"{index:04}.parquet").write_bytes(b"")
@@ -787,7 +787,7 @@ def test_bar_direction_limits_and_conflicts(tmp_path: Path) -> None:
 
 def test_symlinked_parquet_cannot_supply_a_direction(tmp_path: Path) -> None:
     root = _root(tmp_path)
-    directory = root / "adjusted_daily" / "provider=bharatstock"
+    directory = root / "adjusted_daily" / "provider=nse-bhavcopy"
     directory.mkdir(parents=True)
     outside = tmp_path / "outside.parquet"
     pq.write_table(
@@ -825,7 +825,7 @@ def test_symlinked_provider_directory_cannot_supply_a_direction(
     )
     adjusted = root / "adjusted_daily"
     adjusted.mkdir()
-    (adjusted / "provider=bharatstock").symlink_to(outside)
+    (adjusted / "provider=nse-bhavcopy").symlink_to(outside)
 
     rows = _bar_directions(root, ["TCS"], date(2026, 12, 1), date(2026, 11, 30))
     assert rows["TCS"]["direction"] == "UNAVAILABLE"

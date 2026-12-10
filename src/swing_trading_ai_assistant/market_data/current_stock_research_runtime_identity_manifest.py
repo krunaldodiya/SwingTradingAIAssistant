@@ -4,8 +4,8 @@ from typing import Final
 
 CURRENT_STOCK_RESEARCH_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/bharatstock.py": "65c55ba3de3d492c9663742e2f7021f9e87d19156413f851aef69722c80abba3",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "717fde4a4a480913b6c0820246c2e5ffcda8de3e72d78bb178d1c976187066d4",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture_runtime_identity_manifest.py": "7a2c40014b7e738a3a4a3043a2fa211dec4d42b5835767c60a4d736a1dedb600",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "3d7b1279b6b92fe94456e66727143d074a875c9acb53f92aa49e392c5faa738e",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture_runtime_identity_manifest.py": "505bf1160159e1c21877ef70d66e2cfff44f6f51981e83e105ab8a9a834d1c97",
     "src/swing_trading_ai_assistant/market_data/capture_forward_adjusted_ohlcv.py": "392431179a4ec08d18f117fc584c6c8b413e5646102f20618b8745bfa292b8b7",
     "src/swing_trading_ai_assistant/market_data/catalog.py": "beeaef5bf4458710c43491cfb1187e77d000d625328891de4f990b388f0b4f03",
     "src/swing_trading_ai_assistant/market_data/cli.py": "993303a1ebdab7990e391b63576e05fb25f35fc401c2e9a3a0bd5e1f7e6a3935",

@@ -58,6 +58,9 @@ _SOURCES: Final = (
     "src/swing_trading_ai_assistant/research_comparison/setup_observation_comparison.py",
     "src/swing_trading_ai_assistant/research_packet/bharatstock.py",
     "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py",
+    "src/swing_trading_ai_assistant/market_data/nse_capture.py",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py",
+    "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py",
 )
 _POLICY: Final = {
     "identifier": DECISION_POLICY_IDENTIFIER,

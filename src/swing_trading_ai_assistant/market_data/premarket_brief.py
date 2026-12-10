@@ -675,7 +675,7 @@ def _session_value(value: object) -> date | None:
 
 def _admitted_bar_directory(storage_root: Path) -> Path | None:
     adjusted = storage_root / "adjusted_daily"
-    base = adjusted / "provider=bharatstock"
+    base = adjusted / "provider=nse-bhavcopy"
     for path in (adjusted, base):
         try:
             metadata = os.lstat(path)

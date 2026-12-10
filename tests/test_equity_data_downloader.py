@@ -71,14 +71,22 @@ def _history(member: BharatStockInstrument) -> BharatStockHistory:
 
 
 class _Client:
+    supports_expected_sessions = True
+
     def __init__(self, failures: dict[str, BharatStockError] | None = None) -> None:
         self.calls: list[BharatStockInstrument] = []
         self.failures = {} if failures is None else failures
         self.requests_used = 0
 
     def history(
-        self, instrument: BharatStockInstrument, start: date, end: date
+        self,
+        instrument: BharatStockInstrument,
+        start: date,
+        end: date,
+        *,
+        expected_sessions: tuple[date, ...] | None = None,
     ) -> BharatStockHistory:
+        del expected_sessions
         self.calls.append(instrument)
         self.requests_used += 2
         if instrument.isin in self.failures:
@@ -896,3 +904,50 @@ def test_nse_provider_constructs_the_neutral_client(
 def test_unsupported_provider_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="unsupported provider"):
         download_daily_ohlcv((_MEMBER,), _START, _END, tmp_path, provider="upstox")
+
+
+def test_nse_expected_sessions_are_enforced(tmp_path: Path) -> None:
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        client=_Client(),
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+    assert receipt.outcome == "INSERTED"
+    assert receipt.row_count == 2
+
+    partial = tmp_path / "partial"
+    partial.mkdir(mode=0o700)
+    with pytest.raises(DownloadError, match="provider history is incomplete"):
+        download_daily_ohlcv(
+            (_MEMBER,),
+            _START,
+            _END,
+            partial,
+            client=_PartialClient(),
+            provider="nse-bhavcopy",
+            expected_sessions=(_START, _END),
+        )
+
+
+class _PartialClient(_Client):
+    def history(
+        self,
+        instrument: BharatStockInstrument,
+        start: date,
+        end: date,
+        *,
+        expected_sessions: tuple[date, ...] | None = None,
+    ) -> BharatStockHistory:
+        del expected_sessions
+        history = _history(instrument)
+        return BharatStockHistory(
+            history.instrument,
+            (history.rows[0],),
+            history.retrieved_at,
+            history.response_sha256s,
+            history.request_count,
+        )
