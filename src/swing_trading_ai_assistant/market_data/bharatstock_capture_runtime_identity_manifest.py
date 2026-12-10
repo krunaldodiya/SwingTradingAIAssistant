@@ -4,7 +4,7 @@ from typing import Final
 
 BHARATSTOCK_CAPTURE_RUNTIME_SOURCE_SHA256_V2: Final = {
     "src/swing_trading_ai_assistant/market_data/bharatstock.py": "65c55ba3de3d492c9663742e2f7021f9e87d19156413f851aef69722c80abba3",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "af051a21adf2a0b9459ad119234d2e9bfaa25027d90e4806f96859ceb030b405",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "717fde4a4a480913b6c0820246c2e5ffcda8de3e72d78bb178d1c976187066d4",
     "src/swing_trading_ai_assistant/market_data/capture_forward_adjusted_ohlcv.py": "392431179a4ec08d18f117fc584c6c8b413e5646102f20618b8745bfa292b8b7",
     "src/swing_trading_ai_assistant/market_data/http.py": "ef5becb9960502f2808c3353099fc285de4d908d2eae7da65816266e2d02cd6e",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",

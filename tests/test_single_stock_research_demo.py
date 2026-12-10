@@ -31,11 +31,11 @@ def run_demo(*args: str) -> subprocess.CompletedProcess[str]:
     [
         (
             "PRICE_BEHAVIOR",
-            "d67f808a0ad9050aa2d25c47796843dcf72bf3bc0c2c5403641c42f2ab8b2b22",
+            "31cee4699240cd5858c0bd06caba847a077088fd968d0860e5d4955e960c4f06",
         ),
         (
             "CURRENT_STRUCTURE",
-            "ac2e70b3f1743d6fdfb81caf35443d350c6492799c35ef2c17a11c9e79568ae0",
+            "7fc00e6797d5ab65efdfab82aa54fe5b48ed5be9b667a9811d1b538146558ac4",
         ),
     ],
 )

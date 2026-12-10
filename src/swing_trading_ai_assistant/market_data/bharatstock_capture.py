@@ -541,6 +541,7 @@ class CaptureRevisionV2:
                 and (type(self.shared_failure) is not str or not self.shared_failure)
             )
             or profile not in {BHARATSTOCK_CAPTURE_PROFILE, NSE_CAPTURE_PROFILE}
+            or self.request.capture_profile != profile
             or observed_at > self.request.decision_cutoff
         ):
             raise ValueError("BharatStock capture revision is invalid")
