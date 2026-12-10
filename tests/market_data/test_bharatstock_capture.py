@@ -1947,3 +1947,30 @@ def test_binding_a_profile_preserves_the_bharatstock_identity() -> None:
         core.NSE_CAPTURE_PROFILE
     )
     assert bound.request_identity_sha256 != request.request_identity_sha256
+
+
+def test_historical_revision_read_accepts_the_recorded_runtime(tmp_path: Path) -> None:
+    schedule_root = tmp_path / "schedule"
+    _retain_schedule(schedule_root)
+    root = tmp_path / "capture"
+    root.mkdir(mode=0o700)
+    captured = core.capture_bharatstock_v2(
+        _request(), root, schedule_root, client=_Client()
+    )
+    assert captured.revision is not None
+    old_request = replace(
+        captured.revision.request,
+        runtime_code_identity_sha256="f" * 64,
+        historical=True,
+    )
+    old_revision = replace(captured.revision, request=old_request)
+    raw = old_revision.canonical_json_bytes()
+
+    historical = core._revision_from_bytes(raw, historical=True)
+    assert historical.revision_identity_sha256 == old_revision.revision_identity_sha256
+
+    with pytest.raises(core.CaptureRevisionUnavailableV2):
+        core._revision_from_bytes(raw)
+
+    with pytest.raises(ValueError):
+        core.validate_current_capture_request_v2(old_request)

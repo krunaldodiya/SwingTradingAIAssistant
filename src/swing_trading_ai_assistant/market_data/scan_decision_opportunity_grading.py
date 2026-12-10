@@ -15,12 +15,18 @@ from pathlib import Path
 from typing import Final, cast
 
 from . import capture_forward_adjusted_ohlcv as private_store
-from .bharatstock import PRICE_BASIS, PROVIDER_SOURCE, BharatStockDailyPrice
-from .bharatstock_capture import SOURCE_PROFILE_V3
+from .bharatstock import PROVIDER_SOURCE, BharatStockDailyPrice
+from .bharatstock_capture import (
+    CaptureRevisionV2,
+    read_bharatstock_capture_revision_v2,
+)
 from .runtime_source_verifier import runtime_source_sha256
 from .scan_decision_evidence import (
+    CONTRACT_VERSION as DECISION_EVIDENCE_CONTRACT_VERSION,
+)
+from .scan_decision_evidence import (
+    admit_retained_scan_document_v1,
     list_scan_decision_evidence_handles_v1,
-    read_scan_decision_evidence_completed_session_v1,
 )
 from .scan_decision_opportunity_grading_runtime_identity_manifest import (
     SCAN_DECISION_OPPORTUNITY_GRADING_RUNTIME_SOURCE_SHA256_V1,
@@ -151,9 +157,6 @@ class _RevisionCandidate:
     request_sessions: frozenset[date]
     row_sessions: frozenset[date]
     provider_source: str = PROVIDER_SOURCE
-    source_profile: str = SOURCE_PROFILE_V3
-    price_basis: str = PRICE_BASIS
-    history_rows: tuple[dict[str, object], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -386,14 +389,40 @@ def _read_page_rows(root: Path, handle: str) -> tuple[dict[str, object], ...]:
 
 def _read_page(root: Path, handle: str) -> _Page:
     try:
-        envelope = read_scan_decision_evidence_completed_session_v1(root, handle)
+        raw = _read_page_bytes(root, handle)
     except Exception as error:  # noqa: BLE001 - redacted evidence boundary
         raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from error
-    scan = envelope.get("scan")
-    if type(scan) is not dict:
+    try:
+        saved = _load_json(raw)
+    except ValueError as error:
+        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from error
+    if type(saved) is not dict:
+        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
+    envelope = cast(dict[str, object], saved)
+    if (
+        set(envelope)
+        != {
+            "contract_version",
+            "scan",
+            "scan_result_identity_sha256",
+            "symbol_evidence",
+        }
+        or envelope.get("contract_version") != DECISION_EVIDENCE_CONTRACT_VERSION
+    ):
+        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
+    scan_value = envelope.get("scan")
+    if type(scan_value) is not dict:
+        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
+    scan_dict = cast(dict[str, object], scan_value)
+    try:
+        scan = admit_retained_scan_document_v1(_canonical_bytes(scan_dict))
+    except Exception as error:  # noqa: BLE001 - redacted evidence boundary
+        raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from error
+    if envelope.get("scan_result_identity_sha256") != scan.get(
+        "result_identity_sha256"
+    ):
         raise DecisionOpportunityUnavailable("DECISION_EVIDENCE_UNAVAILABLE")
     rows = _read_page_rows(root, handle)
-    scan = cast(dict[str, object], scan)
     evaluated = scan.get("evaluated_symbols")
     total = scan.get("total_stocks_scanned")
     if (
@@ -646,8 +675,6 @@ def _revision_member(
     item: object,
     *,
     provider_source: str = PROVIDER_SOURCE,
-    source_profile: str = SOURCE_PROFILE_V3,
-    price_basis: str = PRICE_BASIS,
 ) -> _RevisionCandidate:
     if type(item) is not dict:
         raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
@@ -661,7 +688,6 @@ def _revision_member(
     if type(symbol) is not str or not symbol:
         raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
     row_sessions: set[date] = set()
-    history_rows: list[dict[str, object]] = []
     if history is not None:
         if type(history) is not dict:
             raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
@@ -671,14 +697,12 @@ def _revision_member(
         for row in cast(list[object], rows):
             if type(row) is not dict:
                 raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
-            row_value = cast(dict[str, object], row)
             try:
-                row_sessions.add(_day(row_value["session"]))
+                row_sessions.add(_day(cast(dict[str, object], row)["session"]))
             except (KeyError, TypeError, ValueError) as error:
                 raise DecisionOpportunityUnavailable(
                     "OPPORTUNITY_STORAGE_UNAVAILABLE"
                 ) from error
-            history_rows.append(row_value)
     return _RevisionCandidate(
         identity=identity,
         symbol=symbol,
@@ -686,9 +710,6 @@ def _revision_member(
         request_sessions=request_sessions,
         row_sessions=frozenset(row_sessions),
         provider_source=provider_source,
-        source_profile=source_profile,
-        price_basis=price_basis,
-        history_rows=tuple(history_rows),
     )
 
 
@@ -699,8 +720,6 @@ def _revision_entry(
         request = value["request"]
         members = value["members"]
         provider_source = value.get("provider_source", PROVIDER_SOURCE)
-        source_profile = value.get("source_profile", SOURCE_PROFILE_V3)
-        price_basis = value.get("price_basis", PRICE_BASIS)
         observed_at = _instant(value["observed_at"])
         recorded_identity = value["revision_identity_sha256"]
     except (KeyError, ValueError) as error:
@@ -712,10 +731,6 @@ def _revision_entry(
         or type(members) is not list
         or type(provider_source) is not str
         or not provider_source
-        or type(source_profile) is not str
-        or not source_profile
-        or type(price_basis) is not str
-        or not price_basis
         or recorded_identity != identity
     ):
         raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
@@ -742,8 +757,6 @@ def _revision_entry(
             request_sessions,
             item,
             provider_source=provider_source,
-            source_profile=source_profile,
-            price_basis=price_basis,
         )
         for item in members
     )
@@ -797,31 +810,20 @@ def _admit_symbol_bars(
     *,
     symbol: str,
 ) -> _SymbolBars:
-    del root, lease
     try:
-        parsed_rows: list[BharatStockDailyPrice] = []
-        for row_value in candidate.history_rows:
-            adjusted_raw = row_value.get("adjusted_close")
-            factor_raw = row_value.get("adjustment_factor")
-            parsed_rows.append(
-                BharatStockDailyPrice(
-                    session=_day(row_value["session"]),
-                    open=Decimal(str(row_value["open"])),
-                    high=Decimal(str(row_value["high"])),
-                    low=Decimal(str(row_value["low"])),
-                    close=Decimal(str(row_value["close"])),
-                    volume=int(cast(int, row_value["volume"])),
-                    adjusted_close=(
-                        None if adjusted_raw is None else Decimal(str(adjusted_raw))
-                    ),
-                    adjustment_factor=(
-                        None if factor_raw is None else Decimal(str(factor_raw))
-                    ),
-                )
-            )
-    except (ArithmeticError, KeyError, TypeError, ValueError) as error:
-        raise _SymbolUnavailable("INVALID_RETAINED_BAR") from error
-    rows = {row.session: row for row in parsed_rows}
+        revision = read_bharatstock_capture_revision_v2(
+            root, candidate.identity, lease=lease, historical=True
+        )
+    except Exception as error:  # noqa: BLE001 - admission refusal is a store fault
+        raise DecisionOpportunityUnavailable(
+            "OPPORTUNITY_STORAGE_UNAVAILABLE"
+        ) from error
+    if type(revision) is not CaptureRevisionV2:
+        raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
+    matching = [member for member in revision.members if member.member.symbol == symbol]
+    if len(matching) != 1 or matching[0].history is None:
+        raise _SymbolUnavailable("DECISION_BAR_UNAVAILABLE")
+    rows = {row.session: row for row in matching[0].history.rows}
     if decision not in rows:
         raise _SymbolUnavailable("DECISION_BAR_UNAVAILABLE")
     used = (decision,) + tuple(session for session in window if session in rows)
@@ -842,9 +844,9 @@ def _admit_symbol_bars(
     except (ArithmeticError, ValueError) as error:
         raise _SymbolUnavailable("INVALID_RETAINED_BAR") from error
     return _SymbolBars(
-        identity=candidate.identity,
-        observed_at=candidate.observed_at.isoformat().replace("+00:00", "Z"),
-        price_basis=candidate.price_basis,
+        identity=revision.revision_identity_sha256,
+        observed_at=revision.observed_at.isoformat().replace("+00:00", "Z"),
+        price_basis=revision.price_basis,
         basis=basis,
         provider_source=candidate.provider_source,
         decision=decision_bar,
@@ -874,11 +876,10 @@ def _read_revision_index(
             ) from error
         if type(value) is not dict:
             raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
-        row = cast(dict[str, object], value)
-        if _canonical_bytes(row) != raw:
-            raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
         entries = tuple(
-            entry for entry in _revision_entry(identity, row) if entry.symbol in wanted
+            entry
+            for entry in _revision_entry(identity, cast(dict[str, object], value))
+            if entry.symbol in wanted
         )
         if len(index) + len(entries) > _MAX_INDEX_ROWS:
             raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
@@ -1284,9 +1285,6 @@ def grade_scan_decision_evidence_v1(
             "evidence_handle": handle,
             "scan_result_identity_sha256": scan["result_identity_sha256"],
             "scan_timestamp": scan_timestamp,
-            "scanner_runtime_code_identity_sha256": scan.get(
-                "runtime_code_identity_sha256"
-            ),
             "universe_type": scan["universe_type"],
             "row_count": len(rows),
             "evaluated_symbol_count": len(page.rows),
