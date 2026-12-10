@@ -1285,6 +1285,9 @@ def grade_scan_decision_evidence_v1(
             "evidence_handle": handle,
             "scan_result_identity_sha256": scan["result_identity_sha256"],
             "scan_timestamp": scan_timestamp,
+            "scanner_runtime_code_identity_sha256": scan.get(
+                "runtime_code_identity_sha256"
+            ),
             "universe_type": scan["universe_type"],
             "row_count": len(rows),
             "evaluated_symbol_count": len(page.rows),
