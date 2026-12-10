@@ -3,7 +3,7 @@
 from typing import Final
 
 STOCK_ELIGIBILITY_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
-    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "a085302b90c066eabc8d571265f99668369ffda0fc50c4d3e9997e41aea81f16",
+    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "287087473b5743ddf3f0865b180e74abf25b33e16bb73f0ba2b4cbe7cf09b020",
     "src/swing_trading_ai_assistant/market_data/bharatstock.py": "65c55ba3de3d492c9663742e2f7021f9e87d19156413f851aef69722c80abba3",
     "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "3d7b1279b6b92fe94456e66727143d074a875c9acb53f92aa49e392c5faa738e",
     "src/swing_trading_ai_assistant/market_data/corporate_actions.py": "65507d4b4dc08f33a871716c77b5b04fbfdc01fbc08ef1d224a620991c4973fb",
