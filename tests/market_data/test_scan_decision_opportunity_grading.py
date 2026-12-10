@@ -899,13 +899,39 @@ def _index_revision_value(identity: str, symbol: str = "INDHOTEL") -> dict[str, 
     }
 
 
-def _candidate() -> grading._RevisionCandidate:
+def _price_row(
+    session: date = DECISION,
+    *,
+    open_: str = "100",
+    high: str = "110",
+    low: str = "99",
+    close: str = "100",
+    volume: int = 1000,
+    adjusted_close: str | None = "100",
+    adjustment_factor: str | None = "1",
+) -> dict[str, object]:
+    return {
+        "session": session.isoformat(),
+        "open": open_,
+        "high": high,
+        "low": low,
+        "close": close,
+        "volume": volume,
+        "adjusted_close": adjusted_close,
+        "adjustment_factor": adjustment_factor,
+    }
+
+
+def _candidate(
+    history_rows: tuple[dict[str, object], ...] = (),
+) -> grading._RevisionCandidate:
     return grading._RevisionCandidate(
         identity="c" * 64,
         symbol="INDHOTEL",
         observed_at=datetime(2026, 10, 19, tzinfo=UTC),
         request_sessions=frozenset({DECISION}),
         row_sessions=frozenset({DECISION}),
+        history_rows=history_rows,
     )
 
 
@@ -947,7 +973,7 @@ def test_page_admits_public_scan_and_raw_rows(
     scan["total_stocks_scanned"] = 1
     monkeypatch.setattr(
         grading,
-        "read_scan_decision_evidence_v1",
+        "read_scan_decision_evidence_completed_session_v1",
         lambda root, handle: {"scan": scan},
     )
     monkeypatch.setattr(grading, "_read_page_rows", lambda root, handle: rows)
@@ -981,7 +1007,7 @@ def test_revision_index_filters_and_binds_identity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     identity = "c" * 64
-    raw = json.dumps(_index_revision_value(identity)).encode()
+    raw = grading._canonical_bytes(_index_revision_value(identity))
     name = f"{identity}.json"
     _store_context(monkeypatch, names=[name], files={name: raw})
     index = grading._read_revision_index(
@@ -1016,26 +1042,8 @@ class _FakeRevision:
         self.price_basis = "BHARATSTOCK_SOURCE_REPORTED_OHLC"
 
 
-def test_symbol_bars_adjust_and_refuse_mixed_basis(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(grading, "CaptureRevisionV2", _FakeRevision)
-    candidate = _candidate()
-    rows = [
-        SimpleNamespace(
-            session=DECISION,
-            high=Decimal("110"),
-            close=Decimal("100"),
-            adjusted_close=Decimal("100"),
-            adjustment_factor=Decimal("1"),
-        )
-    ]
-    revision = _FakeRevision(rows)
-    monkeypatch.setattr(
-        grading,
-        "read_bharatstock_capture_revision_v2",
-        lambda root, identity, *, lease: revision,
-    )
+def test_symbol_bars_adjust_and_refuse_mixed_basis() -> None:
+    candidate = _candidate(history_rows=(_price_row(),))
     bars = grading._admit_symbol_bars(
         STORE, object(), candidate, DECISION, (), symbol="INDHOTEL"
     )
@@ -1044,36 +1052,26 @@ def test_symbol_bars_adjust_and_refuse_mixed_basis(
     assert bars.decision.close == Decimal("100")
     assert bars.observed_at.endswith("Z")
 
-    mixed = [
-        *rows,
-        SimpleNamespace(
-            session=WINDOW[0],
-            high=Decimal("101"),
-            close=Decimal("100"),
-            adjusted_close=None,
-            adjustment_factor=None,
-        ),
-    ]
-    revision = _FakeRevision(mixed)
+    mixed = _candidate(
+        history_rows=(
+            _price_row(),
+            _price_row(WINDOW[0], adjusted_close=None, adjustment_factor=None),
+        )
+    )
     with pytest.raises(grading._SymbolUnavailable) as raised:
         grading._admit_symbol_bars(
-            STORE, object(), candidate, DECISION, (WINDOW[0],), symbol="INDHOTEL"
+            STORE, object(), mixed, DECISION, (WINDOW[0],), symbol="INDHOTEL"
         )
     assert raised.value.code == "MIXED_ADJUSTMENT_EVIDENCE"
 
 
-def test_symbol_bars_refuse_admission_failures(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def refuse(*args: object, **kwargs: object) -> object:
-        raise ValueError("refused")
-
-    monkeypatch.setattr(grading, "read_bharatstock_capture_revision_v2", refuse)
-    with pytest.raises(grading.DecisionOpportunityUnavailable) as raised:
+def test_symbol_bars_refuse_admission_failures() -> None:
+    candidate = _candidate(history_rows=({"session": DECISION.isoformat()},))
+    with pytest.raises(grading._SymbolUnavailable) as raised:
         grading._admit_symbol_bars(
-            STORE, object(), _candidate(), DECISION, (), symbol="INDHOTEL"
+            STORE, object(), candidate, DECISION, (), symbol="INDHOTEL"
         )
-    assert raised.value.code == "OPPORTUNITY_STORAGE_UNAVAILABLE"
+    assert raised.value.code == "INVALID_RETAINED_BAR"
 
 
 def test_revision_bars_read_index_once_and_mark_missing(
@@ -1130,13 +1128,17 @@ def test_page_rejects_public_reader_failures(
     def refuse(*args: object, **kwargs: object) -> object:
         raise RuntimeError("refused")
 
-    monkeypatch.setattr(grading, "read_scan_decision_evidence_v1", refuse)
+    monkeypatch.setattr(
+        grading, "read_scan_decision_evidence_completed_session_v1", refuse
+    )
     with pytest.raises(grading.DecisionOpportunityUnavailable) as raised:
         grading._read_page(STORE, HANDLE)
     assert raised.value.code == "DECISION_EVIDENCE_UNAVAILABLE"
 
     monkeypatch.setattr(
-        grading, "read_scan_decision_evidence_v1", lambda root, handle: {"scan": []}
+        grading,
+        "read_scan_decision_evidence_completed_session_v1",
+        lambda root, handle: {"scan": []},
     )
     with pytest.raises(grading.DecisionOpportunityUnavailable) as raised:
         grading._read_page(STORE, HANDLE)
@@ -1509,82 +1511,34 @@ def test_decision_session_rejects_tied_latest_close() -> None:
     assert raised.value.code == "CALENDAR_CONFLICT"
 
 
-def test_adjustment_identity_mismatch_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(grading, "CaptureRevisionV2", _FakeRevision)
-    rows = [
-        SimpleNamespace(
-            session=DECISION,
-            high=Decimal("110"),
-            close=Decimal("100"),
-            adjusted_close=Decimal("50"),
-            adjustment_factor=Decimal("0.6"),
-        )
-    ]
-    revision = _FakeRevision(rows)
-    monkeypatch.setattr(
-        grading,
-        "read_bharatstock_capture_revision_v2",
-        lambda root, identity, *, lease: revision,
+def test_adjustment_identity_mismatch_is_unavailable() -> None:
+    candidate = _candidate(
+        history_rows=(_price_row(adjusted_close="50", adjustment_factor="0.6"),)
     )
     with pytest.raises(grading._SymbolUnavailable) as raised:
         grading._admit_symbol_bars(
-            STORE, object(), _candidate(), DECISION, (), symbol="INDHOTEL"
+            STORE, object(), candidate, DECISION, (), symbol="INDHOTEL"
         )
     assert raised.value.code == "INVALID_RETAINED_BAR"
 
 
-def test_missing_adjustment_factor_uses_implied_factor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(grading, "CaptureRevisionV2", _FakeRevision)
-    rows = [
-        SimpleNamespace(
-            session=DECISION,
-            high=Decimal("110"),
-            close=Decimal("100"),
-            adjusted_close=Decimal("50"),
-            adjustment_factor=None,
-        )
-    ]
-    revision = _FakeRevision(rows)
-    monkeypatch.setattr(
-        grading,
-        "read_bharatstock_capture_revision_v2",
-        lambda root, identity, *, lease: revision,
+def test_missing_adjustment_factor_uses_implied_factor() -> None:
+    candidate = _candidate(
+        history_rows=(_price_row(adjusted_close="50", adjustment_factor=None),)
     )
     bars = grading._admit_symbol_bars(
-        STORE, object(), _candidate(), DECISION, (), symbol="INDHOTEL"
+        STORE, object(), candidate, DECISION, (), symbol="INDHOTEL"
     )
     assert bars.basis == "ADJUSTED"
     assert bars.decision.high == Decimal("55.0")
     assert bars.decision.close == Decimal("50")
 
 
-def test_revision_without_decision_row_is_symbol_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(grading, "CaptureRevisionV2", _FakeRevision)
-    revision = _FakeRevision(
-        [
-            SimpleNamespace(
-                session=WINDOW[0],
-                high=Decimal("101"),
-                close=Decimal("100"),
-                adjusted_close=Decimal("100"),
-                adjustment_factor=Decimal("1"),
-            )
-        ]
-    )
-    monkeypatch.setattr(
-        grading,
-        "read_bharatstock_capture_revision_v2",
-        lambda root, identity, *, lease: revision,
-    )
+def test_revision_without_decision_row_is_symbol_unavailable() -> None:
+    candidate = _candidate(history_rows=(_price_row(WINDOW[0]),))
     with pytest.raises(grading._SymbolUnavailable) as raised:
         grading._admit_symbol_bars(
-            STORE, object(), _candidate(), DECISION, (), symbol="INDHOTEL"
+            STORE, object(), candidate, DECISION, (), symbol="INDHOTEL"
         )
     assert raised.value.code == "DECISION_BAR_UNAVAILABLE"
 
@@ -1601,7 +1555,7 @@ def test_revision_member_and_index_bounds(
 
     monkeypatch.setattr(grading, "_MAX_MEMBERS", 100)
     monkeypatch.setattr(grading, "_MAX_INDEX_ROWS", 1)
-    raw = json.dumps(value).encode()
+    raw = grading._canonical_bytes(value)
     name = f"{hashlib.sha256(raw).hexdigest()}.json"
     _store_context(monkeypatch, names=[name], files={name: raw})
     with pytest.raises(grading.DecisionOpportunityUnavailable) as raised:
@@ -1917,3 +1871,38 @@ def test_row_record_exposes_the_revision_provider_source() -> None:
         None,
     )
     assert row["bar_source"]["provider_source"] == "nse-bhavcopy-cm@v1"
+
+
+def test_historical_revision_bar_read_does_not_require_the_current_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    identity = "c" * 64
+    revision = {
+        "revision_identity_sha256": identity,
+        "observed_at": "2026-10-19T15:29:22.508494Z",
+        "provider_source": PROVIDER_SOURCE,
+        "source_profile": "BHARATSTOCK_CAPTURE_FORWARD_DAILY_V3",
+        "price_basis": "BHARATSTOCK_SOURCE_REPORTED_OHLC",
+        "volume_basis": "SOURCE_REPORTED",
+        "request": {
+            "sessions": [DECISION.isoformat()],
+            "runtime_code_identity_sha256": "f" * 64,
+            "members": [{"symbol": "INDHOTEL"}],
+        },
+        "members": [
+            {
+                "member": {"symbol": "INDHOTEL", "exchange": "NSE", "isin": "INE"},
+                "history": {"rows": [_price_row()]},
+                "evidence_state": "OBSERVED",
+                "reason": None,
+            }
+        ],
+    }
+    raw = grading._canonical_bytes(revision)
+    name = f"{identity}.json"
+    _store_context(monkeypatch, names=[name], files={name: raw})
+
+    results = grading._read_revision_bars(STORE, ("INDHOTEL",), DECISION, ())
+
+    assert isinstance(results["INDHOTEL"], grading._SymbolBars)
+    assert results["INDHOTEL"].identity == identity

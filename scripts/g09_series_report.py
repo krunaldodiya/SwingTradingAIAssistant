@@ -92,6 +92,9 @@ def _page(
         "handle": handle,
         "state": str(report.get("report_state")),
         "scan_timestamp": page.get("scan_timestamp"),
+        "scanner_runtime_code_identity_sha256": page.get(
+            "scanner_runtime_code_identity_sha256"
+        ),
         "decision_session": window.get("decision_session"),
         "window_state": window.get("state"),
         "candidate_rows": _integer(summary.get("candidate_rows")),
@@ -140,6 +143,29 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "opportunities": sum(_integer(page.get("opportunities")) for page in pages),
     }
+    segments: dict[str, list[dict[str, object]]] = {}
+    for page in pages:
+        identity = page.get("scanner_runtime_code_identity_sha256")
+        key = identity if isinstance(identity, str) and identity else "UNAVAILABLE"
+        segments.setdefault(key, []).append(page)
+    segment_reports = []
+    for identity, segment_pages in sorted(segments.items()):
+        segment_states = [page["state"] for page in segment_pages]
+        segment_reports.append(
+            {
+                "scanner_runtime_code_identity_sha256": identity,
+                "pages": len(segment_pages),
+                "complete": segment_states.count("COMPLETE"),
+                "partial": segment_states.count("PARTIAL"),
+                "unavailable": segment_states.count("UNAVAILABLE"),
+                "series_state": (
+                    "COMPLETE"
+                    if segment_states
+                    and all(state == "COMPLETE" for state in segment_states)
+                    else "PENDING"
+                ),
+            }
+        )
     report = {
         "schema": SCHEMA,
         "selection": {
@@ -149,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
             "handles": handles,
         },
         "summary": summary,
+        "segments": segment_reports,
         "series_state": "COMPLETE"
         if states and all(s == "COMPLETE" for s in states)
         else "PENDING",
