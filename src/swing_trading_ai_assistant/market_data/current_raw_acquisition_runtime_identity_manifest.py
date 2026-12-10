@@ -80,7 +80,7 @@ CURRENT_RAW_ACQUISITION_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_structure/current_live.py": "592cecf888eee4347cf9ff6c45f03705df27c557a3d6d21df51b8ea7fdf73c31",
     "src/swing_trading_ai_assistant/market_structure/current_same_pass_v4.py": "d90ccbae4640c0ef542f68107278a77d11298fb6eb37fcf3f2d07f6ff45c7ce7",
     "src/swing_trading_ai_assistant/research_packet/bharatstock.py": "52ca60d15ed3f5d7fcff5205f2b995d19db96749efe658699b53f6496d3d5236",
-    "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "6b13f4818fdaf09ba822320e73767e407b3e22ff10f27144e0985a064c1936b7",
+    "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "e279d7ec9fea52b30b758ed234c2584ce27510a98d9f881a9ede1104acdc4598",
     "src/swing_trading_ai_assistant/research_packet/current_price_context.py": "d5e16db2378da4dfcfaa3a711d84967875926485104e4a2b7c66da46d82204c0",
     "src/swing_trading_ai_assistant/research_packet/current_supplied_cohort_v5.py": "4dc0acce7c6f75a25b09d206b7245000e3545c42ab1d0eef0bc4a96c4bedced2",
     "src/swing_trading_ai_assistant/sector_analysis/current_industry_participation_v4.py": "4e86510158c7d26c94c7a888af29a7b282cd6fa464a886fe4408d220f6fe53e5",

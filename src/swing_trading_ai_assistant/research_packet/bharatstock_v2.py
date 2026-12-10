@@ -1426,7 +1426,7 @@ def _source(
         feature,
         request.contract_version,
         request.schema_identity_sha256,
-        request.configuration_identity_sha256,
+        cast(str, request.configuration_identity_sha256),
         request.runtime_code_identity_sha256,
         request.request_identity_sha256,
         revision.revision_identity_sha256,

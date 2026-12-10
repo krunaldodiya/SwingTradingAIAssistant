@@ -11,5 +11,5 @@ SIGNAL_DECISIONS_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/research_comparison/setup_first_inclusion_close.py": "290c982bbccd9a6f084d118cce66d30afad50ff2fb8fa0baca3fca0353f8be72",
     "src/swing_trading_ai_assistant/research_comparison/setup_observation_comparison.py": "69f95c6479e4cfabdee66e788292f07c3ad33ebfa015727ceafe99de009b7070",
     "src/swing_trading_ai_assistant/research_packet/bharatstock.py": "52ca60d15ed3f5d7fcff5205f2b995d19db96749efe658699b53f6496d3d5236",
-    "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "6b13f4818fdaf09ba822320e73767e407b3e22ff10f27144e0985a064c1936b7",
+    "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "e279d7ec9fea52b30b758ed234c2584ce27510a98d9f881a9ede1104acdc4598",
 }
