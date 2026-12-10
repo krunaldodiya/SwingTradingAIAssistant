@@ -114,6 +114,7 @@ class _GradeDecisionEvidenceRequest:
     storage_root: Path
     decision_evidence: str | None
     output: Literal["json", "table"]
+    provider: str = "bharatstock"
 
 
 @dataclass(frozen=True)
@@ -181,6 +182,11 @@ def _parser() -> argparse.ArgumentParser:
         "--decision-evidence", action="append", dest="decision_evidence", default=None
     )
     grade_evidence.add_argument("--output", choices=("json", "table"), default="json")
+    grade_evidence.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     track = commands.add_parser("track")
     track.add_argument("--storage-root", type=Path, required=True)
     track.add_argument("--log-scan", type=Path, default=None)
@@ -333,10 +339,14 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
         output_format = str(getattr(args, "output", "json"))
         if output_format not in {"json", "table"}:
             raise ValueError("invalid output format")
+        provider = str(getattr(args, "provider", "bharatstock"))
+        if provider not in {"bharatstock", "nse-bhavcopy"}:
+            raise ValueError("unsupported provider")
         return _GradeDecisionEvidenceRequest(
             storage_root,
             handle,
             cast(Literal["json", "table"], output_format),
+            provider,
         )
     if command not in {"evaluate", "evaluate-v3"}:
         raise ValueError("invalid command")
@@ -605,9 +615,17 @@ def _run_measure_decision_evidence(
 
 def _run_grade_decision_evidence(request: _GradeDecisionEvidenceRequest) -> int:
     try:
-        report = grade_scan_decision_evidence_v1(
-            request.storage_root, decision_evidence=request.decision_evidence
-        )
+        if request.provider == "bharatstock":
+            report = grade_scan_decision_evidence_v1(
+                request.storage_root,
+                decision_evidence=request.decision_evidence,
+            )
+        else:
+            report = grade_scan_decision_evidence_v1(
+                request.storage_root,
+                decision_evidence=request.decision_evidence,
+                provider=request.provider,
+            )
     except DecisionOpportunityUnavailable as error:
         _write(opportunity_unavailable_report(error.code))
         return 1
