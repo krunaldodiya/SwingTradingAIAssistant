@@ -951,3 +951,31 @@ class _PartialClient(_Client):
             history.response_sha256s,
             history.request_count,
         )
+
+
+def test_nse_reuse_rejects_a_dataset_missing_an_expected_session(
+    tmp_path: Path,
+) -> None:
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        client=_Client(),
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+    assert receipt.outcome == "INSERTED"
+    path = Path(receipt.destination)
+    _rewrite(path, lambda table: table.slice(1))
+
+    with pytest.raises(PersistenceError, match="existing dataset is invalid"):
+        download_daily_ohlcv(
+            (_MEMBER,),
+            _START,
+            _END,
+            tmp_path,
+            client=_Client(),
+            provider="nse-bhavcopy",
+            expected_sessions=(_START, _END),
+        )

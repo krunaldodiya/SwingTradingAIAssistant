@@ -77,10 +77,16 @@ _SCAN_KEYS_V2: Final = frozenset(
         "result_identity_sha256",
     }
 )
+_SCAN_KEYS_V2_PROVIDER: Final = _SCAN_KEYS_V2 | {"price_provider"}
 _SCAN_KEYS: Final = {
     _SCAN_SCHEMA_V1: _SCAN_KEYS_V1,
     _SCAN_SCHEMA_V2: _SCAN_KEYS_V2,
     _SCAN_SCHEMA_V3: _SCAN_KEYS_V2,
+}
+_ACCEPTED_SCAN_KEYS: Final = {
+    _SCAN_SCHEMA_V1: frozenset({_SCAN_KEYS_V1}),
+    _SCAN_SCHEMA_V2: frozenset({_SCAN_KEYS_V2, _SCAN_KEYS_V2_PROVIDER}),
+    _SCAN_SCHEMA_V3: frozenset({_SCAN_KEYS_V2, _SCAN_KEYS_V2_PROVIDER}),
 }
 _UNIVERSE_TYPES: Final = {
     _SCAN_SCHEMA_V1: frozenset({"EXPLICIT", "NIFTY_100_PRIORITY_NIFTY_500"}),
@@ -199,8 +205,11 @@ def _validate_scan(
     schema = value.get("schema")
     if type(schema) is not str or schema not in _SCAN_KEYS:
         raise ValueError("invalid scan schema")
-    if set(value) != set(_SCAN_KEYS[schema]):
+    if frozenset(value) not in _ACCEPTED_SCAN_KEYS[schema]:
         raise ValueError("invalid scan schema")
+    provider = value.get("price_provider")
+    if provider is not None and provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("invalid scan provider")
     runtime_identity = value.get("runtime_code_identity_sha256")
     if type(runtime_identity) is not str or _DIGEST.fullmatch(runtime_identity) is None:
         raise ValueError("invalid scanner runtime identity")

@@ -108,6 +108,32 @@ _CALL_CONFIGURATION: Final[dict[str, object]] = {
 }
 
 
+_NSE_CALL_CONFIGURATION: Final[dict[str, object]] = {
+    "provider": "nse-bhavcopy",
+    "source_profile": "nse-cm-bhavcopy@v1",
+    "parser_version": "nse-bhavcopy-parser@v1",
+    "session_url_udiff": (
+        "https://nsearchives.nseindia.com/content/cm/"
+        "BhavCopy_NSE_CM_0_0_0_{yyyymmdd}_F_0000.csv.zip"
+    ),
+    "session_url_legacy": (
+        "https://nsearchives.nseindia.com/content/historical/EQUITIES/"
+        "{yyyy}/{month}/cm{dd}{month}{yyyy}bhav.csv.zip"
+    ),
+    "corporate_action_url": ("https://www.nseindia.in/api/corporates-corporateActions"),
+    "udiff_start": "2024-01-01",
+    "max_requests": 5000,
+    "max_body_bytes": 8 * 1024 * 1024,
+    "max_csv_bytes": 16 * 1024 * 1024,
+    "max_corporate_action_bytes": 16 * 1024 * 1024,
+    "timeout_seconds": 30,
+    "redirects": False,
+    "retries": 0,
+    "price_projection": "split-and-bonus-adjusted-source-ohlc",
+    "volume_projection": "source-reported-volume",
+}
+
+
 _YAHOO_V2_CALL_CONFIGURATION: Final[dict[str, object]] = {
     "actions": False,
     "threads": True,
@@ -279,6 +305,7 @@ def download_daily_ohlcv(
                         request_identity_sha256=request_identity,
                         provider_version=provider_version,
                         profile=profile,
+                        expected_sessions=expected_sessions,
                         outcome="REUSED",
                         provider_requests_used=0,
                     )
@@ -332,6 +359,7 @@ def download_daily_ohlcv(
                     request_identity_sha256=request_identity,
                     provider_version=provider_version,
                     profile=profile,
+                    expected_sessions=expected_sessions,
                     outcome="INSERTED",
                     held_descriptor=published_descriptor,
                     provider_requests_used=provider_requests_used,
@@ -562,8 +590,14 @@ def _canonical(value: object) -> bytes:
     ).encode("utf-8")
 
 
-def _configuration_identity() -> str:
-    return hashlib.sha256(_canonical(_CALL_CONFIGURATION)).hexdigest()
+def _call_configuration(profile: _ProviderProfile) -> dict[str, object]:
+    return _NSE_CALL_CONFIGURATION if profile is _NSE_PROFILE else _CALL_CONFIGURATION
+
+
+def _configuration_identity(
+    profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
+) -> str:
+    return hashlib.sha256(_canonical(_call_configuration(profile))).hexdigest()
 
 
 def _schema_identity(profile: _ProviderProfile = _BHARATSTOCK_PROFILE) -> str:
@@ -604,7 +638,7 @@ def _request_identity(
     expected_sessions: tuple[date, ...] | None = None,
 ) -> str:
     payload: dict[str, object] = {
-        "configuration_identity_sha256": _configuration_identity(),
+        "configuration_identity_sha256": _configuration_identity(profile),
         "contract_version": _CONTRACT_VERSION,
         "end": end.isoformat(),
         "interval": "1d",
@@ -886,6 +920,7 @@ def _receipt_from_existing(
     request_identity_sha256: str,
     provider_version: str,
     profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
+    expected_sessions: tuple[date, ...] | None = None,
     outcome: str,
     held_descriptor: int | None = None,
     provider_requests_used: int | None = None,
@@ -926,6 +961,7 @@ def _receipt_from_existing(
             request_identity_sha256=request_identity_sha256,
             provider_version=provider_version,
             profile=profile,
+            expected_sessions=expected_sessions,
         )
         precommit_digest = _held_file_sha256(descriptor)
         _require_exact_private_file(
@@ -980,6 +1016,7 @@ def _receipt_from_existing(
                 request_identity_sha256=request_identity_sha256,
                 provider_version=provider_version,
                 profile=profile,
+                expected_sessions=expected_sessions,
             )
             _require_exact_private_file(
                 directory,
@@ -1161,7 +1198,9 @@ def _parquet_metadata(
     profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
 ) -> dict[bytes, bytes]:
     return {
-        b"configuration_identity_sha256": _configuration_identity().encode("ascii"),
+        b"configuration_identity_sha256": _configuration_identity(profile).encode(
+            "ascii"
+        ),
         b"contract_version": _CONTRACT_VERSION.encode("ascii"),
         b"end": end.isoformat().encode("ascii"),
         b"price_basis": profile.price_basis.encode("ascii"),
@@ -1181,7 +1220,7 @@ def _parquet_metadata(
     }
 
 
-def _validate_existing_table(
+def _validate_existing_table(  # noqa: C901 - explicit retained-table bounds
     table: Any,
     *,
     symbols: tuple[str, ...],
@@ -1190,6 +1229,7 @@ def _validate_existing_table(
     request_identity_sha256: str,
     provider_version: str,
     profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
+    expected_sessions: tuple[date, ...] | None = None,
 ) -> tuple[datetime, dict[str, int]]:
     raw_metadata: object = table.schema.metadata
     if type(raw_metadata) is not dict:
@@ -1263,6 +1303,13 @@ def _validate_existing_table(
         sorted(set(keys), key=lambda key: (positions[key[0]], key[1]))
     ):
         raise ValueError
+    if expected_sessions is not None:
+        expected = set(expected_sessions)
+        observed: dict[str, set[date]] = {}
+        for symbol, session in keys:
+            observed.setdefault(symbol, set()).add(session)
+        if any(observed.get(symbol, set()) != expected for symbol in symbols):
+            raise ValueError
     return retrieved_at, counts
 
 

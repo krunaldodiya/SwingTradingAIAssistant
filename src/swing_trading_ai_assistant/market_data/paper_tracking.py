@@ -216,6 +216,7 @@ def _register_entry(
         "symbol": symbol,
         "isin": isin,
         "exchange": exchange,
+        "price_provider": str(entry.get("price_provider") or "bharatstock"),
         "setup_source": str(entry["setup_source"]),
         "setup_tier": str(entry.get("setup_tier") or "UNSPECIFIED"),
         "regime_actionability": str(entry.get("regime_actionability") or "UNSPECIFIED"),
@@ -260,10 +261,14 @@ def log_candidates_from_scan(
     inner = scan_result.get("scan")
     if isinstance(inner, dict):
         scan_result = cast(dict[str, object], inner)
+    price_provider = scan_result.get("price_provider", "bharatstock")
+    if price_provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported price provider")
     discovery_session = _discovery_session_from_scan(scan_result)
     existing_by_event = _load_existing_events(registry_dir)
     logged: list[dict[str, object]] = []
     for entry in _iter_scan_entries(scan_result, discovery_session):
+        entry["price_provider"] = price_provider
         record = _register_entry(
             entry, discovery_session, registry_dir, existing_by_event
         )
@@ -556,12 +561,18 @@ def update_paper_trades(
 
         isin = str(record.get("isin") or "")
         exchange = str(record.get("exchange") or "NSE")
+        record_provider = str(record.get("price_provider") or "bharatstock")
+        if record_provider not in {"bharatstock", "nse-bhavcopy"}:
+            updated_records.append(record)
+            continue
         bars, unreadable = _load_retained_bars(
-            storage_root, isin, exchange, provider=provider
+            storage_root, isin, exchange, provider=record_provider
         )
-        if (not bars and not isin) or provider != "bharatstock":
+        if (not bars and not isin) or record_provider != "bharatstock":
             bars = _load_adjusted_bars_for_symbol(
-                storage_root, str(record.get("symbol") or ""), provider=provider
+                storage_root,
+                str(record.get("symbol") or ""),
+                provider=record_provider,
             )
         cutoff = _cutoff_session_for_record(record)
         scoped_bars = {s: b for s, b in bars.items() if s >= cutoff}

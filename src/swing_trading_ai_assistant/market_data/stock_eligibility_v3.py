@@ -10,8 +10,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
+from functools import lru_cache
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Final, Protocol, cast
 from zoneinfo import ZoneInfo
 
 from swing_trading_ai_assistant.research_packet.bharatstock_v2 import (
@@ -19,7 +20,12 @@ from swing_trading_ai_assistant.research_packet.bharatstock_v2 import (
     validate_bharatstock_research_packet_v2,
 )
 
-from .bharatstock import BharatStockClient, BharatStockHistory, BharatStockInstrument
+from .bharatstock import (
+    BharatStockClient,
+    BharatStockError,
+    BharatStockHistory,
+    BharatStockInstrument,
+)
 from .bharatstock_capture import NSE_VOLUME_BASIS, schedule_identity_v2
 from .corporate_actions import (
     CorporateActionSnapshotV1,
@@ -64,6 +70,7 @@ _QUOTE_MAX_FUTURE_SKEW: Final = timedelta(minutes=2)
 _HISTORY_CALENDAR_DAYS: Final = 420
 _MIN_HISTORY_SESSIONS: Final = 252
 _TURNOVER_WINDOW: Final = 20
+_NSE_RECENT_EXACT_CALENDAR_DAYS: Final = 45
 _MIN_MEDIAN_TURNOVER: Final = Decimal("10000000")
 _MIN_PRICE: Final = Decimal("20")
 _MIN_CIRCUIT_DISTANCE: Final = Decimal("0.02")
@@ -132,6 +139,146 @@ class _AdmittedObservation:
     schedule_identity_sha256: str
 
 
+def _retained_schedules(  # noqa: C901 - explicit retained-schedule boundary
+    storage_root: Path,
+) -> tuple[tuple[datetime, str, date, date, frozenset[date]], ...]:
+    """Read digest-verified composed NSE schedules, oldest revision first."""
+    schedules: list[tuple[datetime, str, date, date, frozenset[date]]] = []
+    for path in sorted((storage_root / "calendar-schedules" / "sha256").glob("*.json")):
+        digest = path.stem
+        if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            continue
+        try:
+            raw = path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != digest:
+                continue
+            payload = json.loads(raw)
+        except (OSError, ValueError):
+            continue
+        if type(payload) is not dict:
+            continue
+        value = cast(dict[str, object], payload)
+        release = value.get("source_release")
+        if (
+            type(value.get("schema_version")) is not int
+            or value["schema_version"] not in {1, 2, 3}
+            or value.get("source") != "nse-upstox-composed-calendar"
+            or type(release) is not str
+            or re.fullmatch(r"composed-calendar@v1=[0-9a-f]{64}", release) is None
+            or value.get("timezone") != "Asia/Kolkata"
+        ):
+            continue
+        try:
+            covered_from = date.fromisoformat(str(value["covered_from"]))
+            covered_to = date.fromisoformat(str(value["covered_to"]))
+            as_of = datetime.fromisoformat(str(value["as_of"]).replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (
+            as_of.tzinfo is None
+            or as_of.utcoffset() != timedelta(0)
+            or covered_from > covered_to
+        ):
+            continue
+        sessions = value.get("sessions")
+        if type(sessions) is not list:
+            continue
+        trade_dates: set[date] = set()
+        invalid = False
+        for item in cast(list[object], sessions):
+            if type(item) is not dict:
+                invalid = True
+                break
+            try:
+                session = date.fromisoformat(
+                    str(cast(dict[str, object], item)["trade_date"])
+                )
+            except (KeyError, TypeError, ValueError):
+                invalid = True
+                break
+            if not covered_from <= session <= covered_to or session in trade_dates:
+                invalid = True
+                break
+            trade_dates.add(session)
+        if invalid:
+            continue
+        schedules.append(
+            (as_of, digest, covered_from, covered_to, frozenset(trade_dates))
+        )
+    schedules.sort(key=lambda item: (item[0], item[1]))
+    return tuple(schedules)
+
+
+@lru_cache(maxsize=32)
+def _compose_expected_sessions(
+    storage_root_text: str,
+    start: date,
+    end: date,
+    require_end: bool,
+) -> tuple[date, ...]:
+    schedules = _retained_schedules(Path(storage_root_text))
+    if not schedules:
+        raise ValueError("retained NSE schedule does not cover the requested range")
+    covered: dict[date, bool] = {}
+    for _as_of, _digest, covered_from, covered_to, sessions in schedules:
+        lower = max(start, covered_from)
+        upper = min(end, covered_to)
+        if lower > upper:
+            continue
+        for ordinal in range(lower.toordinal(), upper.toordinal() + 1):
+            current = date.fromordinal(ordinal)
+            covered[current] = current in sessions
+    absent = [
+        date.fromordinal(ordinal)
+        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        if date.fromordinal(ordinal) not in covered
+    ]
+    if absent:
+        raise ValueError("retained NSE schedule does not cover the requested range")
+    ordered = tuple(sorted(session for session, open_ in covered.items() if open_))
+    if require_end and (not ordered or ordered[-1] != end):
+        raise ValueError("retained NSE schedule does not include the end session")
+    return ordered
+
+
+def nse_expected_sessions(
+    storage_root: Path,
+    start: date,
+    end: date,
+    *,
+    require_end: bool = True,
+) -> tuple[date, ...]:
+    """Compose the newest digest-verified NSE schedule revision per date."""
+    if start > end:
+        raise ValueError("invalid NSE session range")
+    return _compose_expected_sessions(str(storage_root), start, end, require_end)
+
+
+def _validate_recent_nse_history(
+    storage_root: Path,
+    history: BharatStockHistory,
+    end: date,
+) -> None:
+    """Require every calendar-backed recent session in the NSE history.
+
+    The retained composed calendar is deliberately bounded to a short rolling
+    window. Older sessions are provider-published and only feed the 252-session
+    listing-age count; a missing older session can only fail that count closed.
+    """
+    recent_start = end - timedelta(days=_NSE_RECENT_EXACT_CALENDAR_DAYS - 1)
+    try:
+        expected = nse_expected_sessions(
+            storage_root, recent_start, end, require_end=False
+        )
+    except ValueError:
+        raise BharatStockError("HISTORY_INCOMPLETE", member_local=False) from None
+    observed = {
+        row.session for row in history.rows if recent_start <= row.session <= end
+    }
+    if not set(expected) <= observed:
+        raise BharatStockError("HISTORY_INCOMPLETE", member_local=False)
+
+
 class _LiveProviders:
     """Lazily construct the existing configured provider clients for one run."""
 
@@ -169,6 +316,7 @@ class _LiveProviders:
     def get_history(
         self, instrument: BharatStockInstrument, end: date
     ) -> BharatStockHistory:
+        start = end - timedelta(days=_HISTORY_CALENDAR_DAYS - 1)
         if self._history_client is None:
             if self._provider == "nse-bhavcopy":
                 if self._storage_root is None:
@@ -179,9 +327,10 @@ class _LiveProviders:
                 )
             else:
                 self._history_client = BharatStockClient()
-        return self._history_client.history(
-            instrument, end - timedelta(days=_HISTORY_CALENDAR_DAYS - 1), end
-        )
+        history = self._history_client.history(instrument, start, end)
+        if self._provider == "nse-bhavcopy" and self._storage_root is not None:
+            _validate_recent_nse_history(self._storage_root, history, end)
+        return history
 
     def get_corporate_actions(self, isin: str) -> CorporateActionSnapshotV1:
         if self._actions_client is None:
@@ -792,8 +941,8 @@ def _history_valid(
         return None
     if (
         value.instrument != context.instrument
-        or value.request_count != 2
-        or len(value.response_sha256s) != 2
+        or not 2 <= value.request_count <= 512
+        or len(value.response_sha256s) != value.request_count
         or value.rows[-1].session != context.latest_completed_session
         or any(row.session > context.latest_completed_session for row in value.rows)
     ):

@@ -94,7 +94,7 @@ class NseCaptureClient:
             not expected_sessions
             or tuple(sorted(set(expected_sessions))) != expected_sessions
         ):
-            raise BharatStockError("HISTORY_INCOMPLETE", member_local=True)
+            raise BharatStockError("HISTORY_INCOMPLETE", member_local=False)
         if effect_guard is not None:
             effect_guard()
         self._active_effect_guard = effect_guard
@@ -116,7 +116,7 @@ class NseCaptureClient:
             expected_sessions is not None
             and tuple(bar.session for bar in bars) != expected_sessions
         ):
-            raise BharatStockError("HISTORY_INCOMPLETE", member_local=True)
+            raise BharatStockError("HISTORY_INCOMPLETE", member_local=False)
         digests = self._provider.last_source_digests
         if not 2 <= len(digests) <= _MAX_DIGESTS:
             raise BharatStockError("EVIDENCE_LIMIT", member_local=True)

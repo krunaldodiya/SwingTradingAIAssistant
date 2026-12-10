@@ -208,7 +208,7 @@ def test_produced_scan_keys_equal_retained_evidence_schema(
         clock=lambda: _NOW,
     )
 
-    assert set(result) == _SCAN_KEYS_V2
+    assert set(result) == _SCAN_KEYS_V2 | {"price_provider"}
 
 
 def test_scan_signal_decisions_v3_invalid_inputs(tmp_path: Path) -> None:
@@ -2071,7 +2071,7 @@ def test_scan_signal_decisions_v3_attaches_breadth_v2_preserving_closed_schema(
         refresh=False,
         clock=lambda: _NOW,
     )
-    assert set(scan.keys()) == set(_SCAN_KEYS_V2)
+    assert set(scan.keys()) == set(_SCAN_KEYS_V2) | {"price_provider"}
     regime = cast(dict[str, object], scan["market_regime"])
     assert "breadth_v2" in regime
     breadth_v2 = cast(dict[str, object], regime["breadth_v2"])

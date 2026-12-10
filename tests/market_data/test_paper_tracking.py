@@ -111,12 +111,13 @@ def test_impossible_session_range_is_dropped() -> None:
     assert date(2026, 10, 13) not in kept
 
 
-def _sample_scan_result() -> dict[str, object]:
+def _sample_scan_result(provider: str = "bharatstock") -> dict[str, object]:
     return {
         "schema": "swing-trade-scan@v1",
         "scan_timestamp": "2026-10-16T09:30:00.000000Z",
         "storage_root_sha256": "a" * 64,
         "universe_type": "EXPLICIT",
+        "price_provider": provider,
         "total_stocks_scanned": 1,
         "candidate_count": 1,
         "eligible_count": 1,
@@ -636,7 +637,8 @@ def test_nse_session_cache_reader_does_not_borrow_bharatstock_rows(
 def test_update_paper_trades_nse_provider_reads_the_matching_store(
     tmp_path: Path,
 ) -> None:
-    log_candidates_from_scan(tmp_path, _sample_scan_result())
+    logged = log_candidates_from_scan(tmp_path, _sample_scan_result("nse-bhavcopy"))
+    assert logged[0]["price_provider"] == "nse-bhavcopy"
     directory = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy"
     directory.mkdir(parents=True)
     cast(Any, pq).write_table(
@@ -674,3 +676,32 @@ def test_update_paper_trades_nse_provider_reads_the_matching_store(
 def test_update_paper_trades_rejects_an_unknown_provider(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="unsupported provider"):
         update_paper_trades(tmp_path, provider="upstox")
+
+
+def test_update_paper_trades_keeps_each_records_own_provider(tmp_path: Path) -> None:
+    logged = log_candidates_from_scan(tmp_path, _sample_scan_result())
+    assert logged[0]["price_provider"] == "bharatstock"
+    directory = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy"
+    directory.mkdir(parents=True)
+    cast(Any, pq).write_table(
+        cast(Any, pa).Table.from_pylist(
+            [
+                {
+                    "symbol": "PFC",
+                    "session": date(2026, 10, 19),
+                    "high": 340.0,
+                    "low": 330.0,
+                    "close": 335.0,
+                }
+            ]
+        ),
+        directory / "part.parquet",
+    )
+
+    updated = update_paper_trades(tmp_path, provider="nse-bhavcopy")
+
+    assert updated[0]["sessions_held"] == 0
+    assert updated[0]["data_quality"] == {
+        "unreadable_records": 0,
+        "implausible_bars": 0,
+    }

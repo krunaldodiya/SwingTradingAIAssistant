@@ -162,14 +162,18 @@ if [ -z "$ADJ_ERROR" ]; then
     : > "$batch_err"
     expected_args=()
     if [ "$PROVIDER" = "nse-bhavcopy" ]; then
-      while IFS= read -r session_dir; do
-        session=${session_dir##*session=}
-        if [[ "$session" > "$c_start" || "$session" == "$c_start" ]] \
-            && [[ "$session" < "$STAMP" || "$session" == "$STAMP" ]]; then
-          expected_args+=(--expected-session "$session")
-        fi
-      done < <(find "$STORE/bhavcopy-raw/source=nse-cm" -type d -name 'session=*' \
-        2>/dev/null | sort)
+      if ! expected_output=$("$PYTHON" "$REPO/scripts/print_nse_sessions.py" \
+          --storage-root "$STORE" --start "$c_start" --end "$STAMP" \
+          2>> "$ADJ_ERR"); then
+        ADJ_ERROR="EXPECTED_SESSIONS_UNAVAILABLE"
+        printf '%s|INCOMPLETE|%s|0|%s|%s|%s|||%s|0|EXPECTED_SESSIONS_UNAVAILABLE\n' \
+          "$c_index" "$c_members" "$c_missing_count" "$c_start" "$c_oldest" \
+          "${#missing_keys[@]}" >> "$ADJ_RESULTS"
+        continue
+      fi
+      while IFS= read -r session; do
+        [ -n "$session" ] && expected_args+=(--expected-session "$session")
+      done <<< "$expected_output"
     fi
     run_child "$DOPPLER" run --project "$PROJECT" --config "$CONFIG" -- \
       "$DOWNLOADER" "${args[@]}" --provider "$PROVIDER" "${expected_args[@]}" \
@@ -195,7 +199,8 @@ print(count if type(count) is int and count >= 0 else "")
 PY
 )
     verify=$("$PYTHON" "$ADJUSTED_COHORTS" verify --storage-root "$STORE" \
-      --stamp "$STAMP" --cohort-index "$c_index" --provider "$PROVIDER" --format tsv \
+      --stamp "$STAMP" --cohort-index "$c_index" --provider "$PROVIDER" \
+      --start "$c_start" --format tsv \
       2>> "$ADJ_ERR") || verify="|INCOMPLETE|0|"
     IFS='|' read -r _v_index v_status v_missing_count _v_missing <<< "$verify"
     cohort_status=COMPLETE

@@ -13,7 +13,7 @@ CURRENT_STOCK_RESEARCH_RUNTIME_SOURCE_SHA256_V2: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/current_stock_research_runtime_identity_manifest.py": "780444efa4ac2c88bbc1c4f16707d1bd6fd51a9c48009e858255ed1325c1d29b",
     "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py": "a3ad0a7dddf55e34d2a37337183d5c9f1b0c925be1ab087d34bf9b332db71925",
     "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "49b279a859cb7f15ee6124b3516cd01904ccacc8fbcc4797daa31c744c44d5a4",
-    "src/swing_trading_ai_assistant/market_data/nse_capture.py": "21c57e5033f3b3dc4a21f767d7b5bebe5105979801ca97d25139af3772d36e9f",
+    "src/swing_trading_ai_assistant/market_data/nse_capture.py": "3f0081b931a1822e1ec26b8a090f2e0ae052c9670a05ec2628b511aa4c3a7a14",
     "src/swing_trading_ai_assistant/market_data/current_stock_research_v2.py": "cd19f2279e460107f7e49d04430549a3cd4e06d502d8ad6f44f10160e71c8d17",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
     "src/swing_trading_ai_assistant/market_regime/current_supplied_cohort_v4.py": "db75d70ff740540c915231231146794b03e44e1901d9cd95a4734ab8637af1bf",

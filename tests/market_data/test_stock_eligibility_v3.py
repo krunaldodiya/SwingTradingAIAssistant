@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections.abc import Callable
@@ -19,6 +20,7 @@ import swing_trading_ai_assistant.market_data.stock_eligibility_v3 as stock_elig
 from swing_trading_ai_assistant.market_data.bharatstock import (
     BharatStockClient,
     BharatStockDailyPrice,
+    BharatStockError,
     BharatStockHistory,
     BharatStockInstrument,
 )
@@ -1213,19 +1215,83 @@ def test_v3_eligibility_output_limit_accepts_exact_bound_and_rejects_one_more() 
         finalize("x" * (remaining + 1))
 
 
+def _retain_schedule(
+    root: Path,
+    start: date,
+    end: date,
+    sessions: tuple[date, ...],
+) -> None:
+    directory = root / "calendar-schedules" / "sha256"
+    directory.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(
+        {
+            "as_of": "2026-10-23T00:00:00Z",
+            "covered_from": start.isoformat(),
+            "covered_to": end.isoformat(),
+            "schema_version": 3,
+            "sessions": [{"trade_date": session.isoformat()} for session in sessions],
+            "source": "nse-upstox-composed-calendar",
+            "source_release": "composed-calendar@v1=" + "a" * 64,
+            "timezone": "Asia/Kolkata",
+        }
+    ).encode()
+    (directory / f"{hashlib.sha256(raw).hexdigest()}.json").write_bytes(raw)
+
+
 def test_live_providers_use_the_nse_history_client(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    end = date(2026, 10, 23)
+    start = end - timedelta(days=419)
+    schedule_dir = tmp_path / "calendar-schedules" / "sha256"
+    schedule_dir.mkdir(parents=True)
+    raw = json.dumps(
+        {
+            "as_of": "2026-10-23T00:00:00Z",
+            "covered_from": start.isoformat(),
+            "covered_to": end.isoformat(),
+            "schema_version": 3,
+            "sessions": [{"trade_date": end.isoformat()}],
+            "source": "nse-upstox-composed-calendar",
+            "source_release": "composed-calendar@v1=" + "a" * 64,
+            "timezone": "Asia/Kolkata",
+        }
+    ).encode()
+    (schedule_dir / f"{hashlib.sha256(raw).hexdigest()}.json").write_bytes(raw)
     seen: dict[str, object] = {}
     calls: list[tuple[object, date, date]] = []
+
+    def history(instrument: BharatStockInstrument) -> BharatStockHistory:
+        row = BharatStockDailyPrice(
+            end,
+            Decimal("100"),
+            Decimal("102"),
+            Decimal("99"),
+            Decimal("101"),
+            1000,
+            Decimal("101"),
+            Decimal("1"),
+        )
+        return BharatStockHistory(
+            instrument,
+            (row,),
+            datetime(2026, 10, 23, tzinfo=UTC),
+            ("a" * 64, "b" * 64),
+            2,
+        )
 
     class FakeNseClient:
         def __init__(self, **kwargs: object) -> None:
             seen.update(kwargs)
 
-        def history(self, instrument, start, end):  # noqa: ANN001
+        def history(
+            self,
+            instrument,  # noqa: ANN001
+            start,  # noqa: ANN001
+            end,  # noqa: ANN001
+        ):
             calls.append((instrument, start, end))
-            return "history"
+            return history(instrument)
 
     monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
     providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
@@ -1234,13 +1300,14 @@ def test_live_providers_use_the_nse_history_client(
         provider="nse-bhavcopy",
     )
     instrument = BharatStockInstrument("INE002A01018", "NSE", "RELIANCE")
-    result = providers.get_history(instrument, date(2026, 10, 23))
+    result = providers.get_history(instrument, end)
 
-    assert result == "history"
+    assert result.instrument == instrument
     assert seen["storage_root"] == tmp_path
+    assert "sessions" not in seen
     assert callable(seen["request_gate"])
     assert calls[0][0] == instrument
-    assert calls[0][2] == date(2026, 10, 23)
+    assert calls[0][2] == end
 
 
 def test_live_providers_reject_nse_without_a_storage_root() -> None:
@@ -1249,3 +1316,140 @@ def test_live_providers_reject_nse_without_a_storage_root() -> None:
             clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
             provider="nse-bhavcopy",
         )
+
+
+def test_history_valid_accepts_multi_source_nse_history() -> None:
+    instrument = BharatStockInstrument("INE002A01018", "NSE", "RELIANCE")
+    end = date(2026, 12, 9)
+    rows = tuple(
+        BharatStockDailyPrice(
+            date(2026, 11, 9) + timedelta(days=index),
+            Decimal("100"),
+            Decimal("101"),
+            Decimal("99"),
+            Decimal("100.5"),
+            1000,
+            None,
+            None,
+        )
+        for index in range(31)
+    )
+    history = BharatStockHistory(
+        instrument,
+        rows,
+        datetime(2026, 12, 10, tzinfo=UTC),
+        tuple(f"{index:064x}" for index in range(1, 32)),
+        31,
+    )
+    context = stock_eligibility_v3_module._AdmittedObservation(  # pyright: ignore[reportPrivateUsage]
+        symbol="RELIANCE",
+        isin="INE002A01018",
+        instrument=instrument,
+        latest_completed_session=end,
+        mapping_identity_sha256="a" * 64,
+        structure_source_identity_sha256="b" * 64,
+        capture_revision_identity_sha256="c" * 64,
+        schedule_evidence_sha256="d" * 64,
+        schedule_source="nse-upstox-composed-calendar",
+        schedule_source_release="composed-calendar@v1=" + "e" * 64,
+        schedule_identity_sha256="f" * 64,
+    )
+
+    assert (
+        stock_eligibility_v3_module._history_valid(history, context)  # pyright: ignore[reportPrivateUsage]
+        is history
+    )
+
+
+def test_live_providers_reject_a_missing_recent_nse_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    start = end - timedelta(days=419)
+    previous = end - timedelta(days=1)
+    _retain_schedule(tmp_path, start, end, (previous, end))
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            del start, end
+            row = BharatStockDailyPrice(
+                previous,
+                Decimal("100"),
+                Decimal("102"),
+                Decimal("99"),
+                Decimal("101"),
+                1000,
+                Decimal("101"),
+                Decimal("1"),
+            )
+            return BharatStockHistory(
+                instrument,
+                (row,),
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    with pytest.raises(BharatStockError) as error:
+        providers.get_history(
+            BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
+        )
+    assert error.value.category == "HISTORY_INCOMPLETE"
+    assert error.value.member_local is False
+
+
+def test_live_providers_allow_an_older_gap_outside_the_recent_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    start = end - timedelta(days=419)
+    previous = end - timedelta(days=1)
+    older = end - timedelta(days=60)
+    _retain_schedule(tmp_path, start, end, (older, previous, end))
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            del start
+            rows = tuple(
+                BharatStockDailyPrice(
+                    session,
+                    Decimal("100"),
+                    Decimal("102"),
+                    Decimal("99"),
+                    Decimal("101"),
+                    1000,
+                    Decimal("101"),
+                    Decimal("1"),
+                )
+                for session in (previous, end)
+            )
+            return BharatStockHistory(
+                instrument,
+                rows,
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    result = providers.get_history(
+        BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
+    )
+    assert result.rows[-1].session == end

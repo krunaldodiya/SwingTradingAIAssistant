@@ -891,12 +891,10 @@ pub fn generation_block_reason(
         DailyView::PostMarket if now_minutes < POST_MARKET_OPEN_MINUTES => {
             Some("Post-market is available after 17:30 IST.".to_string())
         }
-        DailyView::MainScan if now_minutes < MAIN_SCAN_OPEN_MINUTES => {
-            Some(
-                "The regular after-close scan is available after 16:45 IST, after the capture stage."
-                    .to_string(),
-            )
-        }
+        DailyView::MainScan if now_minutes < MAIN_SCAN_OPEN_MINUTES => Some(
+            "The regular after-close scan is available after 16:45 IST, after the capture stage."
+                .to_string(),
+        ),
         _ => None,
     }
 }

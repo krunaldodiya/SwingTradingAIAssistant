@@ -10,7 +10,7 @@ import re
 import stat
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final, cast
@@ -29,7 +29,10 @@ from .signal_decisions_scan_v3_runtime_identity_manifest import (
     SIGNAL_DECISIONS_SCAN_RUNTIME_SOURCE_SHA256_V3,
 )
 from .signal_decisions_v3 import evaluate_signal_decision_from_records_v3
-from .stock_eligibility_v3 import evaluate_stock_eligibility_from_record_v3
+from .stock_eligibility_v3 import (
+    evaluate_stock_eligibility_from_record_v3,
+    nse_expected_sessions,
+)
 from .stock_observations import (
     read_stock_observation_v1,
     record_stock_observation_v1,
@@ -368,6 +371,35 @@ def _read_parquet_bars_into(
         return
 
 
+_NSE_RECENT_DAYS: Final = 45
+
+
+def _drop_inexact_nse_series(
+    storage_root: Path,
+    bars_by_symbol: dict[str, dict[date, dict[str, Any]]],
+) -> None:
+    """Fail closed on an NSE adjusted series with a recent session gap."""
+    latest = [max(series) for series in bars_by_symbol.values() if series]
+    if not latest:
+        return
+    end = max(latest)
+    try:
+        expected = nse_expected_sessions(
+            storage_root,
+            end - timedelta(days=_NSE_RECENT_DAYS - 1),
+            end,
+            require_end=False,
+        )
+    except ValueError:
+        for series in bars_by_symbol.values():
+            series.clear()
+        return
+    required = set(expected)
+    for series in bars_by_symbol.values():
+        if series and not required <= set(series):
+            series.clear()
+
+
 def _load_historical_bars_by_symbol(
     storage_root: Path, symbols: Iterable[str], *, provider: str = "bharatstock"
 ) -> dict[str, dict[date, dict[str, Any]]]:
@@ -381,6 +413,8 @@ def _load_historical_bars_by_symbol(
 
     for pq_file in sorted(adjusted_dir.rglob("*.parquet")):
         _read_parquet_bars_into(pq_file, wanted, bars_by_symbol)
+    if provider == "nse-bhavcopy":
+        _drop_inexact_nse_series(storage_root, bars_by_symbol)
     return bars_by_symbol
 
 
@@ -1987,6 +2021,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         "universe_evidence": universe_evidence,
         "priority_validated_candidate_count": priority_candidate_count,
         "tier2_fallback_triggered": tier2_fallback_triggered,
+        "price_provider": provider,
         "market_regime": market_regime,
         "benchmark_median_return_20d": f"{benchmark_median:+.2f}%",
         "total_stocks_scanned": len(target_symbols),
