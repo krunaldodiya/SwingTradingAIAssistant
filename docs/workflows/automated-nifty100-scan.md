@@ -9,9 +9,13 @@ The `signal-decisions scan` command provides a unified, 1-click scanning and res
 
 ## 1. Prerequisites and Credential Injection
 
-The tool reads required provider credentials lazily from the execution environment:
-* `BHARATSTOCK_API_KEY`: For 21-day market structure bars and 252-day history.
-* `UPSTOX_ACCESS_TOKEN`: For live quotes, circuit limits, and corporate action dates.
+The live path reads provider inputs lazily from the execution environment:
+* **NSE bhavcopy**: official public archive for daily bars; no BharatStock
+  subscription key is required for the live path.
+* `UPSTOX_ACCESS_TOKEN`: live quotes, circuit limits, corporate actions, and
+  the calendar/mapping evidence.
+* `BHARATSTOCK_API_KEY`: only for an explicit BharatStock rollback or historical
+  replay. Do not mix it with NSE evidence.
 
 We use **Doppler** to inject credentials securely without exposing secrets on the command line or saving them to disk:
 
@@ -96,6 +100,7 @@ receives private storage through a bind mount.
 doppler run -- signal-decisions scan \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
   --nifty200 \
+  --provider nse-bhavcopy \
   --output table
 ```
 
@@ -109,6 +114,7 @@ doppler run -- signal-decisions scan \
   --symbol PFC \
   --symbol INFY \
   --symbol TCS \
+  --provider nse-bhavcopy \
   --output table
 ```
 
@@ -140,6 +146,7 @@ doppler run -- signal-decisions scan \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
   --symbol INFY \
   --retain-decision-evidence \
+  --provider nse-bhavcopy \
   --output json
 ```
 
@@ -254,10 +261,12 @@ requested symbol still appears exactly once in `candidates` or `other_stocks`.
 A missed scheduled run is recoverable. Never say a completed session cannot be
 researched, and never present the reconstruction as an as-published record.
 
-1. **Download first.** Run `scripts/capture_provider_data.sh` for tail gaps, or
-   `scripts/backfill_bharatstock_gap.py --start/--end` for an older range. Verify
-   the target session exists for every member under
-   `bharatstock-session-cache-v1/isin=<ISIN>/exchange=NSE/session=<date>.json`.
+1. **Download first.** Run `scripts/capture_provider_data.sh` with
+   `SWING_CAPTURE_PROVIDER=nse-bhavcopy` for tail gaps, or
+   `equity-data-download --provider nse-bhavcopy --start/--end` for an older
+   range. Verify the target session exists in the NSE raw cache
+   (`bhavcopy-raw/source=nse-cm/format=udiff/session=<date>`) and the adjusted
+   store (`adjusted_daily/provider=nse-bhavcopy`).
 2. **Fill oldest → newest.** Compute `N` as the number of completed official
    sessions between the target and the newest official close at run time, then:
 
@@ -265,7 +274,7 @@ researched, and never present the reconstruction as an as-published record.
    doppler run -- signal-decisions scan \
      --storage-root /absolute/path/to/SwingTradingAIAssistantData \
      --nifty200 --refresh --sessions-back "$N" \
-     --retain-decision-evidence --output json \
+     --retain-decision-evidence --provider nse-bhavcopy --output json \
      > daily-scan/scan-<target-session>.json \
      2> daily-scan/scan-<target-session>.err
    ```
@@ -905,8 +914,9 @@ The old full GPG archive procedure is retired.
 ## Benchmark freshness
 
 The scan's `benchmark_median_return_20d` and every candidate's 20-session relative
-strength are computed from `adjusted_daily/provider=bharatstock`, which a separate
-dataset refresh maintains. When that store lags the scanned session, those numbers
+strength are computed from `adjusted_daily/provider=nse-bhavcopy`, which the
+16:45 capture maintains. Use `--provider bharatstock` only for historical
+rollback comparisons. When that store lags the scanned session, those numbers
 describe an earlier market.
 
 After every scan the runner records the comparison as
@@ -914,7 +924,8 @@ After every scan the runner records the comparison as
 
 ```bash
 python scripts/check_benchmark_freshness.py \
-  --storage-root /absolute/path/to/SwingTradingAIAssistantData --output json
+  --storage-root /absolute/path/to/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy --output json
 ```
 
 States are `FRESH`, `STALE`, and `UNKNOWN` (exit `0`, `3`, `4`). The runner
@@ -935,30 +946,20 @@ content hash. The first lookup parses and validates the snapshot; later lookups
 removes the repeated multi-second parse that previously dominated a 200-symbol
 run.
 
-BharatStock history is also assembled from a persisted per-session cache under
-`bharatstock-session-cache-v1`. Each record carries the session row, provider,
-price/volume basis, response digests, retrieval time, and a SHA-256 of the
-record itself. A window uses cached sessions when valid and fetches only
-genuinely missing sessions; a corrupt or mismatched record falls back to the
-provider instead of entering a decision. `--refresh` always re-fetches the
-terminal session, so corrections are still observed. Composed windows keep at
-most 64 distinct source responses; beyond that the full window is re-fetched
-and the cache is rewritten.
+NSE bhavcopy evidence is retained as raw session files under
+`bhavcopy-raw/source=nse-cm` and as adjusted datasets under
+`adjusted_daily/provider=nse-bhavcopy`. The capture pass warms the raw cache
+first; the adjusted downloader reuses those sessions when exact, and a corrupt
+or missing member fails the batch instead of silently shrinking a series.
+Recent calendar-backed sessions are exact; older provider-published sessions
+feed only the 252-session listing-age count, so an older gap can only fail that
+count closed.
 
-For a deliberate historical gap, `scripts/backfill_bharatstock_gap.py` fills only
-the requested range through the same cache path. It is sequential, sleeps
-between symbols, writes a checkpoint after each symbol, and stops immediately on
-`RATE_LIMITED` so it can be resumed. It refuses to overwrite existing records,
-skips fully covered symbols, and reports remaining gaps. Example:
-
-```bash
-doppler run -- .venv/bin/python scripts/backfill_bharatstock_gap.py \
-  --storage-root /absolute/path/to/SwingTradingAIAssistantData \
-  --universe-snapshot /absolute/path/to/universe_snapshots/nifty-universe-v3.json \
-  --start 2026-08-01 --end 2026-09-21 \
-  --checkpoint /absolute/path/to/backfill-checkpoint.json \
-  --delay 2.0
-```
+For a deliberate historical gap, use the NSE capture/download path for the
+target range and verify the target session is present. The installed
+`efficient-current-nifty100-adjusted-capture` and
+`scripts/backfill_bharatstock_gap.py` are historical BharatStock rollback tools,
+not the live path.
 
 This is a data-acquisition tool, not a scan or research decision. It does not
 reconstruct as-published point-in-time history across corporate actions.

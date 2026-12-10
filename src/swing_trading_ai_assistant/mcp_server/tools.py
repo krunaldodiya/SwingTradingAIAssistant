@@ -16,7 +16,8 @@ from typing import Any, Final, cast
 
 MAX_OUTPUT_BYTES: Final = 1_048_576
 DEFAULT_TIMEOUT_SECONDS: Final = 120
-SCAN_TIMEOUT_SECONDS: Final = 300
+# A live Nifty 200 NSE scan took about 1,465 seconds; 300 seconds cut it off.
+SCAN_TIMEOUT_SECONDS: Final = 2400
 
 Json = dict[str, Any]
 
@@ -39,6 +40,13 @@ def _optional_text(arguments: Mapping[str, Any], key: str) -> str | None:
     if not isinstance(value, str) or not value.strip():
         raise ToolError(f"invalid argument: {key}")
     return value.strip()
+
+
+def _provider(arguments: Mapping[str, Any]) -> str:
+    value = _optional_text(arguments, "provider") or "nse-bhavcopy"
+    if value not in {"bharatstock", "nse-bhavcopy"}:
+        raise ToolError("unsupported provider")
+    return value
 
 
 def _optional_bool(arguments: Mapping[str, Any], key: str) -> bool:
@@ -145,6 +153,8 @@ def _research_run_current(arguments: Mapping[str, Any]) -> list[str]:
         _storage_root(arguments),
         "--contract-version",
         contract,
+        "--provider",
+        _provider(arguments),
         "--output",
         "json",
     ]
@@ -170,7 +180,7 @@ def _scan(arguments: Mapping[str, Any]) -> list[str]:
         command.append("--refresh")
     if _optional_bool(arguments, "retain_decision_evidence"):
         command.append("--retain-decision-evidence")
-    command.extend(["--output", "json"])
+    command.extend(["--provider", _provider(arguments), "--output", "json"])
     return command
 
 
@@ -258,6 +268,15 @@ _ANALYSIS_JSON: Final = {
 }
 _OUTPUT: Final = {"type": "string", "enum": ["json", "table"], "default": "json"}
 _REFRESH: Final = {"type": "boolean", "default": False}
+_PROVIDER: Final = {
+    "type": "string",
+    "enum": ["bharatstock", "nse-bhavcopy"],
+    "default": "nse-bhavcopy",
+    "description": (
+        "Daily price provider. NSE bhavcopy is the live default; BharatStock "
+        "is retained for historical rollback only."
+    ),
+}
 
 _TOOLS: Final = (
     ToolSpec(
@@ -296,9 +315,11 @@ _TOOLS: Final = (
                     "enum": ["v1", "v2", "v3", "v4", "v5", "v6"],
                     "default": "v6",
                 },
+                "provider": _PROVIDER,
             },
         ),
         builder=_research_run_current,
+        timeout_seconds=600,
     ),
     ToolSpec(
         name="scan",
@@ -319,6 +340,7 @@ _TOOLS: Final = (
                 },
                 "refresh": _REFRESH,
                 "retain_decision_evidence": {"type": "boolean", "default": False},
+                "provider": _PROVIDER,
             },
         ),
         builder=_scan,

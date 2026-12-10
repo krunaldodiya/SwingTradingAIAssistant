@@ -16,6 +16,10 @@ The complete command map and contract links are in
 before, and whenever the output shape is unclear. Do not guess flags or derive
 facts from raw bars.
 
+Live daily capture and the compact dossier use the official **NSE bhavcopy**
+provider. Pass `--provider nse-bhavcopy` on `research-run-current` for live
+research; BharatStock is retained only for rollback and historical evidence.
+
 ## Common research commands
 
 All commands require an absolute, owner-private storage root (`ROOT`, mode
@@ -25,7 +29,7 @@ structured non-result, exit `2` is a rejected request.
 | Question | Command |
 |---|---|
 | Current completed-session research for one stock | `market-data research-current --symbol SYM --storage-root ROOT [--question LATEST_COMPLETED_CANDLE\|PRICE_BEHAVIOR\|CURRENT_STRUCTURE\|INTEGRATED_CURRENT_RESEARCH] --output json` |
-| Compact agent dossier for one stock (V1–V6) | `market-data research-run-current --symbol SYM --storage-root ROOT --contract-version v6 --output json` |
+| Compact agent dossier for one stock (V1–V6) | `market-data research-run-current --symbol SYM --storage-root ROOT --contract-version v6 --provider nse-bhavcopy --output json` |
 | Current research + causal candidate facts | `market-data setup-research-current --symbol SYM --storage-root ROOT --output json` |
 | Whole-list research for an exact selection | `market-data setup-research-selection --selection-request-file FILE --selection-root DIR --storage-root ROOT --output json` |
 | Factual close-direction screen (2–10 stocks) | `market-data watchlist-screen-current --symbol A --symbol B --close-direction UP\|DOWN\|UNCHANGED --storage-root ROOT --output json` |

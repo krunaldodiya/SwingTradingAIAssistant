@@ -70,8 +70,12 @@ an optional OpenCode convenience, not a requirement for using the MCP server.
 Every tool builds a fixed argument list from a template. The server never uses
 `shell=True`. Storage roots must be absolute, existing, non-symlink directories;
 file arguments must be absolute, existing, non-symlink regular files. The
-subprocess timeout defaults to 120 seconds (300 for scans). Output larger than
-1 MiB is rejected rather than truncated.
+subprocess timeout defaults to 120 seconds (600 for the compact live research
+dossier and 2400 for scans, matching the observed live NSE pass). Output larger
+than 1 MiB is rejected rather than truncated. The `scan` and
+`research_run_current` tools default to `provider: nse-bhavcopy` and include the
+explicit `--provider` argument in the built command; `bharatstock` remains an
+explicit rollback choice.
 
 ### Security and privacy
 

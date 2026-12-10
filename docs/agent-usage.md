@@ -252,8 +252,9 @@ research packet.
 - Use for explicit question types (v2 `--question`): latest completed candle,
   price behavior, current structure, or the integrated research report.
 - Needs: an existing owner-private root. Cold or `--refresh` runs contact the
-  approved official calendar, Upstox BOD mapping and BharatStock under the
-  owner's source authorization; warm reuse revalidates retained identities.
+  approved official calendar, Upstox BOD mapping and the official NSE bhavcopy
+  daily provider; warm reuse revalidates retained identities. BharatStock is
+  retained only for rollback/historical evidence and is never mixed with NSE.
 - Exits: `0` observed Price Action for the requested question; `1` structured
   unavailable/insufficient result; `2` invalid/internal.
 - Boundaries: output carries feature-local facts, source/basis labels, actual
@@ -264,7 +265,9 @@ research packet.
   adds the documented completed-session fallback; V3 event notice and V4 cohort
   comparison are owner-private; V5 adds relative-strength/volume context
   (`--analysis-input-file`); V6 adds a caller-supplied hypothetical loss
-  scenario (`--loss-scenario-input-file`).
+  scenario (`--loss-scenario-input-file`). Live capture defaults to the official
+  NSE bhavcopy path; pass `--provider nse-bhavcopy` explicitly in scripts and
+  use `--provider bharatstock` only for rollback/historical reuse.
 - Exits: `0` the dossier's required price facts are present; `1` at least one
   is missing (the JSON names it). V3–V6 context layers report their own
   readiness; for V5/V6, exit `0`/`1` still describes price availability only.
@@ -450,8 +453,9 @@ several are credential-bound and mutate retained evidence.
 |---|---|---|---|
 | `market-data download` / `coverage` / `query` | operator | persist / prove / query retained Nifty 50 scheduled-minute evidence; exits `0/2/3/4/5/130`; `download` contacts the provider, `coverage` and `query` are provider-free | [README](../README.md#downloader-v1-quickstart) |
 | `market-data probe-upstox` | operator diagnostic | validate a master-catalog instrument without writing candle data | [README](../README.md#run-the-upstox-diagnostic) |
-| `equity-data-download` | operator | configured-root structured daily OHLCV persistence | [README](../README.md#structured-daily-ohlcv-downloader) |
-| `capture-forward-adjusted-ohlcv` | operator | immutable BharatStock V2 capture evidence | [Plan 30](plans/30-capture-forward-adjusted-ohlcv-evidence-contract.md) |
+| `equity-data-download` | operator | configured-root structured daily OHLCV persistence; live NSE bhavcopy via `--provider nse-bhavcopy`, BharatStock rollback only | [README](../README.md#structured-daily-ohlcv-downloader) |
+| `scripts/capture_provider_data.sh` / `scripts/daily_after_close_scan.sh` | operator | live NSE bhavcopy raw + adjusted capture and the single 16:45 IST daily pass | [NSE PRD](prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md) |
+| `capture-forward-adjusted-ohlcv` | operator | historical immutable BharatStock V2 capture evidence (rollback/replay only) | [Plan 30](plans/30-capture-forward-adjusted-ohlcv-evidence-contract.md) |
 | `efficient-current-nifty100-adjusted-capture` | operator | official Nifty 100 BharatStock V2 capture (installed script name; internal program name `current-nifty100-bharatstock-capture`) | [Plan 33](plans/33-efficient-continuous-nifty100-capture-contract.md) |
 | `market-data historical-ohlcv-upstox-raw` / `historical-ohlcv-upstox-raw-read` | operator | complete / read one retained Upstox raw daily OHLCV revision | [Plan 28](plans/28-fixed-cohort-historical-ohlcv-revision-store-contract.md) |
 | `market-data cohort-current` / `regime-current` | agent (retained) | see §4.3 — usable by the agent, plan-level contracts | Plans 19/20 |
@@ -542,10 +546,13 @@ code disagree, the command output wins.
    `--niftynext50`, `--nifty100`, `--nifty200`); `--nifty100` scans exactly the
    Nifty 100. The nightly diary uses `--nifty200`. Historical Nifty 500 evidence
    remains preserved, but no scan path resolves Nifty 500.
-7. **Capture naming.** The installed script is
-   `efficient-current-nifty100-adjusted-capture`; its internal program name is
-   `current-nifty100-bharatstock-capture`; Plan 33 also records the retired
-   yfinance-era flow. Use the installed script and current BharatStock contract.
+7. **Capture naming.** The live daily path is
+   `scripts/daily_after_close_scan.sh`, which calls
+   `scripts/capture_provider_data.sh` with `SWING_CAPTURE_PROVIDER=nse-bhavcopy`
+   at 16:45 IST. The installed
+   `efficient-current-nifty100-adjusted-capture` / internal
+   `current-nifty100-bharatstock-capture` and Plan 33 are historical
+   BharatStock rollback paths, not the live provider.
 8. **Exit codes for the scan, tracking, capture and download families were not
    consolidated in prose before this guide**; §2.3 records them as implemented
    at this revision.

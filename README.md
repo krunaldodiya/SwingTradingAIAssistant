@@ -50,6 +50,7 @@ Use the 1-click [automated universe scan workflow](docs/workflows/automated-nift
 doppler run -- signal-decisions scan \
   --storage-root ~/SwingTradingAIAssistantData \
   --nifty200 \
+  --provider nse-bhavcopy \
   --output table
 ```
 
@@ -76,6 +77,33 @@ FILTERED BY SAFETY POLICY (2 stocks):
 ```
 
 Use `--output json` to emit prompt-ready `swing-trade-brief@v1` cards for external AI assistants (ChatGPT, Claude, local agents) to generate plain-English trade briefs with strict guardrails against hallucinated target prices or unverified financial advice.
+
+## Live daily data: official NSE bhavcopy
+
+The live daily-price path uses the official **NSE bhavcopy** provider. It does
+not require a BharatStock subscription. BharatStock remains available only as a
+rollback/historical provider; its retained evidence is never relabelled as NSE.
+
+- **Scheduled pass:** `swing-daily-scan.timer` fires at **16:45 IST**, captures
+  the NSE raw/adjusted data first, then runs the scan and post-scan research
+  targeting **17:30 IST**.
+- **Manual scan:** pass `--provider nse-bhavcopy` (as in the scan example above).
+- **Manual research:** `market-data research-run-current --symbol SYM
+  --storage-root ROOT --contract-version v6 --provider nse-bhavcopy --output json`.
+- **Capture:** `scripts/capture_provider_data.sh` with
+  `SWING_CAPTURE_PROVIDER=nse-bhavcopy` (the systemd unit sets it explicitly).
+- **Stores:** adjusted bars are under
+  `adjusted_daily/provider=nse-bhavcopy`; raw bhavcopy evidence is under
+  `bhavcopy-raw/source=nse-cm`.
+- **MCP:** the `scan` and `research_run_current` tools default to
+  `nse-bhavcopy`; an explicit `provider` argument is available for rollback.
+
+Exact expected-session enforcement applies to the live capture and the recent
+calendar-backed history window. Older provider-published sessions feed only the
+252-session listing-age count; a missing older session can only fail that count
+closed. See the
+[provider-neutral NSE bhavcopy PRD](docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
+and the [automated scan workflow](docs/workflows/automated-nifty100-scan.md).
 
 ### Portfolio Basket & Anti-Manipulation Protection
 * **5 to 10 Stock Basket:** The portfolio targets 5 to 10 validated swing setups.
@@ -204,6 +232,12 @@ research qualification, and validation concentrate on the point-in-time Nifty
 actual evidence dependencies govern execution rather than a universal chain.
 
 ## Current implementation status
+
+**Live-provider note (2026-12-10):** the live daily path is the official
+**NSE bhavcopy** provider described under
+[Live daily data](#live-daily-data-official-nse-bhavcopy). The BharatStock
+status and downloader text below is retained as historical/rollback evidence;
+BharatStock is not the live provider and should not be renewed.
 
 **Current delivery baseline:** [PR #185](https://github.com/krunaldodiya/SwingTradingAIAssistant/pull/185)
 merged on September 11, 2026; #183 and #184 are closed/completed. It delivered
@@ -638,6 +672,11 @@ their exact authority; deterministic synthetic checks do not establish them.
 
 ## Structured daily OHLCV downloader
 
+**Rollback/historical profile.** The live daily path is the official NSE
+bhavcopy provider described above. This section documents the BharatStock
+profile retained for rollback and historical replay; do not renew the
+subscription. Pass `--provider nse-bhavcopy` for live downloads.
+
 **Accepted operating assumption — 2026-09-10.** Use supplied BharatStock OHLCV
 unchanged by default, assuming for now that the provider has adjusted it
 correctly. The [owner decision](docs/roadmap.md#accepted-as-provided-ohlcv-decision-and-member-isolation)
@@ -660,6 +699,9 @@ structured-data root, whose default is:
 The derived layout is:
 
 ```text
+# Live path
+adjusted_daily/provider=nse-bhavcopy/request=<request-sha256>/data.parquet
+# BharatStock rollback/historical replay
 adjusted_daily/provider=bharatstock/request=<request-sha256>/data.parquet
 ```
 

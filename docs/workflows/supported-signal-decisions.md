@@ -14,22 +14,25 @@ an absolute observation root. `evaluate-v3` needs an earlier and a later
 observation for the same possible setup.
 
 If `CURRENT_STRUCTURE` is `NOT_READY` and its `MARKET_STRUCTURE` reason is
-`LATEST_SESSION_MISSING`, the market-day list is valid but BharatStock did not
-return the latest completed day's price row. The tool does not guess that row
-or silently substitute older data: run it again after BharatStock publishes the
-missing daily record. Other missing or mismatched rows remain
+`LATEST_SESSION_MISSING`, the market-day list is valid but the configured daily
+provider (official NSE bhavcopy on the live path) did not return the latest
+completed day's price row. The tool does not guess that row or silently
+substitute older data: run it again after the provider publishes the missing
+daily record. Other missing or mismatched rows remain
 `HISTORY_INCOMPLETE` and still need investigation; a specific latest-day gap is
 not treated as proof that the whole source or the stock is unusable.
 
 The command obtains its bounded current evidence automatically. It uses the
 configured provider credentials only at the existing provider boundaries; no
 token, API key, raw provider payload, or source file is accepted on the command
-line. For each V3 evaluation it makes at most four serial provider reads:
+line. Pass `--provider nse-bhavcopy` to `check-eligibility-v3` / `evaluate-v3`
+for the live path; `bharatstock` is the explicit rollback/historical choice. For each V3 evaluation it makes at most four serial provider reads:
 
 1. one exact NSE-equity Upstox Full Market Quotes V3 read for quote, circuit and
    top-of-book facts. The documented response may contain one through five ordered levels per side; the gate evaluates the best valid bid/ask pair;
-2. the bounded BharatStock identity and completed-history reads needed for the
-   retained ISIN and latest completed session; and
+2. the bounded provider identity and completed-history reads needed for the
+   retained ISIN and latest completed session (NSE bhavcopy live; BharatStock
+   only for explicit rollback/historical replay); and
 3. one strict Upstox corporate-actions read for that ISIN.
 
 There is no retry, provider fallback, record write, background monitoring, or
