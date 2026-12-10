@@ -595,18 +595,25 @@ rclone from `SWING_RCLONE_BIN`, then `PATH`; it does not assume
 absolute rclone path into the tracked ledger-sync unit, so a fresh install does
 not need a machine-local drop-in.
 
-The same installer also installs and enables `swing-data-capture.timer` at
-20:00 IST. The PRD treats this head start as optional. `--check` requires all
-six unit files (including both capture units) to be installed and the scan/sync
-timers to be enabled; a capture timer that is installed but disabled is reported
-as `optional:` rather than a failure, and a missing capture unit file is still a
-failure. It runs `scripts/capture_provider_data.sh`, which writes the raw session cache
-research reads and updates the adjusted benchmark store, using only the governed
-retained Nifty 200 snapshot and the date. It reads no exchange calendar, pair
-state, safety policy, or research result. The snapshot is admitted by
-`historical_nifty_universe` (schema, official source URLs, digests, counts, and
-membership consistency) before any provider effect, and its identity is recorded
-in the receipt.
+The same installer installs `swing-premarket.timer` and
+`swing-data-capture.timer` only as rollback units and keeps them disabled. The
+single research timer is `swing-daily-scan.timer` at **16:45 IST**; capture is
+the first stage of that pass and the scan/research target is **17:30 IST**.
+`--check` requires the scan, ledger-sync, and backup timers to be enabled and
+the retired pre-market and capture timers to be disabled. The capture stage runs
+`scripts/capture_provider_data.sh`, which warms the provider raw evidence and
+updates the adjusted benchmark store, using only the governed retained Nifty 200
+snapshot and the date. It reads no exchange calendar, pair state, safety policy,
+or research result. The snapshot is admitted by `historical_nifty_universe`
+(schema, official source URLs, digests, counts, and membership consistency)
+before any provider effect, and its identity is recorded in the receipt.
+
+The default provider profile is `nse-bhavcopy`: the raw stage warms the
+immutable NSE bhavcopy source cache, the adjusted stage writes
+`adjusted_daily/provider=nse-bhavcopy`, and the scan reads the same provider
+directory. Set `SWING_CAPTURE_PROVIDER=bharatstock` and
+`SWING_SCAN_PROVIDER=bharatstock` together to roll back to the legacy profile;
+the two profiles never share a request identity or a dataset directory.
 
 Capture is incremental and additive. The raw stage reads each member's newest
 retained `bharatstock-session-cache-v1` session and requests only the newer
@@ -642,7 +649,7 @@ adjusted stage is `COMPLETE` only when every cohort is `COMPLETE`, `SKIPPED`, or
 `NO_NEWER_SESSION`. Existing sessions and request stores are reused; no retained data is
 deleted, and a fully current cohort makes no provider request.
 
-The 20:30 research runner performs the same capture as its first step, before
+The 16:45 research runner performs the same capture as its first step, before
 any scan, research, or analysis, so a later calendar or research failure cannot
 discard the day's provider data. It reads the capture unit state with
 `systemctl --user show -p ActiveState --value` and treats `activating`,

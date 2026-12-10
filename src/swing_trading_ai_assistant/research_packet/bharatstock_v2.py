@@ -26,7 +26,6 @@ from swing_trading_ai_assistant.market_data.bharatstock_capture import (
     _PREDECESSOR_RUNTIME_IDENTITY_V2,  # pyright: ignore[reportPrivateUsage]
     _PREDECESSOR_SCHEMA_IDENTITY_V2,  # pyright: ignore[reportPrivateUsage]
     _READ_ONLY_RUNTIME_IDENTITIES_V3,  # pyright: ignore[reportPrivateUsage]
-    NSE_CAPTURE_PROFILE,
     RetainedCaptureBindingV2,
     RetainedCaptureRevisionV2,
     selection_identity_v2,
@@ -511,7 +510,7 @@ class BharatStockFeatureSourceV2:
                 (
                     "bharatstock-capture@v3",
                     _capture_schema_identity(),
-                    _capture_configuration_identity(NSE_CAPTURE_PROFILE),
+                    _capture_configuration_identity(),
                     _capture_runtime_identity(),
                     "nse-bhavcopy-cm@v1",
                     "NSE_BHAVCOPY_CAPTURE_FORWARD_DAILY_V1",
@@ -1426,7 +1425,7 @@ def _source(
         feature,
         request.contract_version,
         request.schema_identity_sha256,
-        cast(str, request.configuration_identity_sha256),
+        request.configuration_identity_sha256,
         request.runtime_code_identity_sha256,
         request.request_identity_sha256,
         revision.revision_identity_sha256,

@@ -32,12 +32,20 @@ from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
 
 SCHEMA = "benchmark-freshness@v1"
 STORE_NAMESPACE = "adjusted_daily"
-STORE_PROVIDER = "provider=bharatstock"
+_ADMITTED_PROVIDERS = frozenset({"bharatstock", "nse-bhavcopy"})
 
 
-def _store_last_session(storage_root: Path) -> date | None:
+def _store_provider(provider: str) -> str:
+    if provider not in _ADMITTED_PROVIDERS:
+        raise ValueError("unsupported provider")
+    return f"provider={provider}"
+
+
+def _store_last_session(
+    storage_root: Path, provider: str = "bharatstock"
+) -> date | None:
     """Return the newest session present in the benchmark store."""
-    directory = storage_root / STORE_NAMESPACE / STORE_PROVIDER
+    directory = storage_root / STORE_NAMESPACE / _store_provider(provider)
     if not directory.is_dir():
         return None
     import pyarrow.parquet as _pyarrow_parquet  # noqa: PLC0415 - optional heavy import
@@ -101,13 +109,17 @@ def _bound_session(storage_root: Path, handle: str | None = None) -> str | None:
 
 
 def check(
-    *, storage_root: Path, expected: str | None, evidence_handle: str | None = None
+    *,
+    storage_root: Path,
+    expected: str | None,
+    evidence_handle: str | None = None,
+    provider: str = "bharatstock",
 ) -> dict[str, object]:
-    store_last = _store_last_session(storage_root)
+    store_last = _store_last_session(storage_root, provider)
     bound = expected or _bound_session(storage_root, evidence_handle)
     report: dict[str, object] = {
         "schema": SCHEMA,
-        "store_namespace": f"{STORE_NAMESPACE}/{STORE_PROVIDER}",
+        "store_namespace": f"{STORE_NAMESPACE}/{_store_provider(provider)}",
         "store_last_session": store_last.isoformat() if store_last else None,
         "expected_session": bound,
         "state": "UNKNOWN",
@@ -136,6 +148,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--storage-root", required=True)
     parser.add_argument("--expected-session")
     parser.add_argument("--evidence-handle")
+    parser.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     parser.add_argument("--output", choices=("table", "json"), default="table")
     args = parser.parse_args(argv)
 
@@ -157,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         storage_root=root,
         expected=args.expected_session,
         evidence_handle=args.evidence_handle,
+        provider=args.provider,
     )
     state = report["state"]
     if args.output == "json":

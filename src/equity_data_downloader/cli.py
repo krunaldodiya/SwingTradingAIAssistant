@@ -36,7 +36,13 @@ def _instrument(value: str) -> BharatStockInstrument:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="equity-data-download",
-        epilog="New acquisition uses BHARATSTOCK_API_KEY; exact retained reads need no key.",
+        epilog="New acquisition uses NSE bhavcopy or BHARATSTOCK_API_KEY; exact retained reads need no key.",
+    )
+    parser.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+        help="daily OHLCV provider profile (default: bharatstock)",
     )
     parser.add_argument(
         "--instrument",
@@ -64,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
             arguments.start,
             arguments.end,
             arguments.storage_root,
+            provider=arguments.provider,
         )
     except ValueError as error:
         sys.stderr.write(f"invalid request: {error}\n")

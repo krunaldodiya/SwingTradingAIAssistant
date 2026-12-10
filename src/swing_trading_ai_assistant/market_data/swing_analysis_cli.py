@@ -115,9 +115,13 @@ def _run_analysis(args: argparse.Namespace) -> int:
             args.scan_json, args.storage_root, args.analysis_json
         )
     else:
-        if args.storage_root is not None or args.analysis_json is not None:
+        if args.analysis_json is not None:
             raise ValueError("lifecycle options require --lifecycle")
-        report = analyze_scan(args.scan_json)
+        report = analyze_scan(
+            args.scan_json,
+            provider=args.provider,
+            storage_root=args.storage_root,
+        )
     sys.stdout.write(
         json.dumps(report, ensure_ascii=True, sort_keys=True, allow_nan=False) + "\n"
     )
@@ -133,6 +137,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--research-tier", action="store_true")
     parser.add_argument("--levels", action="store_true")
     parser.add_argument("--symbol")
+    parser.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+        help="provider history profile for candidate analysis (default: bharatstock)",
+    )
     parser.add_argument(
         "--tier-version",
         choices=("v1", "v2"),

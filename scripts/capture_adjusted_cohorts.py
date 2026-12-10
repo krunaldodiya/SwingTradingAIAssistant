@@ -29,7 +29,15 @@ from swing_trading_ai_assistant.market_data.historical_nifty_universe import (
 
 COHORT_SIZE: Final = 100
 UNIVERSE_MEMBERS: Final = 200
-ADJUSTED_RELATIVE: Final = Path("adjusted_daily") / "provider=bharatstock"
+_ADMITTED_PROVIDERS: Final = frozenset({"bharatstock", "nse-bhavcopy"})
+
+
+def _adjusted_relative(provider: str) -> Path:
+    if provider not in _ADMITTED_PROVIDERS:
+        raise ValueError("unsupported provider")
+    return Path("adjusted_daily") / f"provider={provider}"
+
+
 SNAPSHOT_RELATIVE: Final = Path("universe_snapshots") / "nifty-universe-v3.json"
 
 
@@ -110,7 +118,9 @@ def _session_date(value: object) -> date | None:
     return None
 
 
-def retained_sessions(storage_root: Path) -> dict[str, date]:
+def retained_sessions(
+    storage_root: Path, provider: str = "bharatstock"
+) -> dict[str, date]:
     """Newest retained adjusted session per composite instrument key.
 
     The production dataset stores ``isin``, ``exchange``, and ``symbol`` as
@@ -119,7 +129,7 @@ def retained_sessions(storage_root: Path) -> dict[str, date]:
     """
     newest: dict[str, date] = {}
     for path in sorted(
-        (storage_root / ADJUSTED_RELATIVE).rglob("*.parquet"),
+        (storage_root / _adjusted_relative(provider)).rglob("*.parquet"),
     ):
         try:
             table = pq.read_table(
@@ -165,11 +175,16 @@ def _missing(
     return [key for key in cohort if key not in retained or retained[key] < stamp]
 
 
-def plan(storage_root: Path, stamp: date, stage_start: date) -> dict[str, object]:
+def plan(
+    storage_root: Path,
+    stamp: date,
+    stage_start: date,
+    provider: str = "bharatstock",
+) -> dict[str, object]:
     if stage_start > stamp:
         raise ValueError("stage start is after the requested end")
     members = _universe_members(storage_root)
-    retained = retained_sessions(storage_root)
+    retained = retained_sessions(storage_root, provider)
     cohorts: list[dict[str, object]] = []
     for index, cohort in enumerate(_cohorts(members)):
         missing = _missing(cohort, retained, stamp)
@@ -232,12 +247,17 @@ def plan(storage_root: Path, stamp: date, stage_start: date) -> dict[str, object
     }
 
 
-def verify(storage_root: Path, stamp: date, cohort_index: int) -> dict[str, object]:
+def verify(
+    storage_root: Path,
+    stamp: date,
+    cohort_index: int,
+    provider: str = "bharatstock",
+) -> dict[str, object]:
     members = _universe_members(storage_root)
     cohorts = _cohorts(members)
     if not 0 <= cohort_index < len(cohorts):
         raise ValueError("cohort index is out of range")
-    retained = retained_sessions(storage_root)
+    retained = retained_sessions(storage_root, provider)
     missing = _missing(cohorts[cohort_index], retained, stamp)
     return {
         "index": cohort_index,
@@ -280,10 +300,20 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
             )
             command.add_argument("--json-out", type=Path)
             command.add_argument("--format", choices=("json", "tsv"), default="json")
+            command.add_argument(
+                "--provider",
+                choices=("bharatstock", "nse-bhavcopy"),
+                default="bharatstock",
+            )
         if name == "verify":
             command.add_argument("--stamp", type=date.fromisoformat, required=True)
             command.add_argument("--cohort-index", type=int, required=True)
             command.add_argument("--format", choices=("json", "tsv"), default="json")
+            command.add_argument(
+                "--provider",
+                choices=("bharatstock", "nse-bhavcopy"),
+                default="bharatstock",
+            )
     args = parser.parse_args(argv)
     root = args.storage_root
     try:
@@ -297,7 +327,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
             print(json.dumps(_snapshot_identity(root), sort_keys=True))
             return 0
         if args.command == "plan":
-            value = plan(root, args.stamp, args.stage_start)
+            value = plan(
+                root,
+                args.stamp,
+                args.stage_start,
+                getattr(args, "provider", "bharatstock"),
+            )
             if args.json_out is not None:
                 args.json_out.write_text(
                     json.dumps(value, indent=2, sort_keys=True) + "\n"
@@ -308,7 +343,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
                 else _tsv(value)
             )
             return 0
-        value = verify(root, args.stamp, args.cohort_index)
+        value = verify(
+            root,
+            args.stamp,
+            args.cohort_index,
+            getattr(args, "provider", "bharatstock"),
+        )
         if args.format == "json":
             print(json.dumps(value, sort_keys=True))
         else:

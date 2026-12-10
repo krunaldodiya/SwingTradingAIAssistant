@@ -89,6 +89,7 @@ class _ScanRequest:
     retain_decision_evidence: bool
     sessions_back: int | None = None
     reuse_captured_terminal: bool = False
+    provider: str = "bharatstock"
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,7 @@ class _TrackRequest:
     storage_root: Path
     log_scan: Path | None
     output: Literal["json", "table"]
+    provider: str = "bharatstock"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -145,6 +147,11 @@ def _parser() -> argparse.ArgumentParser:
     scan.add_argument("--reuse-captured-terminal", action="store_true")
     scan.add_argument("--retain-decision-evidence", action="store_true")
     scan.add_argument("--sessions-back", type=int, default=None)
+    scan.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     read_evidence = commands.add_parser("read-decision-evidence")
     read_evidence.add_argument("--storage-root", type=Path, required=True)
     read_evidence.add_argument("--decision-evidence", required=True)
@@ -166,6 +173,11 @@ def _parser() -> argparse.ArgumentParser:
     track.add_argument("--storage-root", type=Path, required=True)
     track.add_argument("--log-scan", type=Path, default=None)
     track.add_argument("--output", choices=("json", "table"), default="table")
+    track.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     for command in (eligibility_v2, eligibility_v3, evaluate_v2, evaluate_v3):
         command.add_argument("--storage-root", type=Path, required=True)
         command.add_argument("--output", choices=("json",), required=True)
@@ -241,6 +253,7 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
             retain_decision_evidence,
             sessions_back,
             bool(getattr(args, "reuse_captured_terminal", False)),
+            str(getattr(args, "provider", "bharatstock")),
         )
     if command == "track":
         log_scan_raw: object = getattr(args, "log_scan", None)
@@ -248,10 +261,14 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
         output_format = str(getattr(args, "output", "table"))
         if output_format not in {"json", "table"}:
             raise ValueError("invalid output format")
+        provider = str(getattr(args, "provider", "bharatstock"))
+        if provider not in {"bharatstock", "nse-bhavcopy"}:
+            raise ValueError("unsupported provider")
         return _TrackRequest(
             storage_root,
             log_scan,
             cast(Literal["json", "table"], output_format),
+            provider,
         )
     if command == "read-decision-evidence":
         handle: object = getattr(args, "decision_evidence", None)
@@ -441,7 +458,9 @@ def _run_track(request: _TrackRequest) -> int:
                 dict[str, object], json.loads(request.log_scan.read_text())
             )
             log_candidates_from_scan(request.storage_root, scan_data)
-        report = generate_tracking_report(request.storage_root)
+        report = generate_tracking_report(
+            request.storage_root, provider=request.provider
+        )
         if request.output == "table":
             sys.stdout.write(format_tracking_table(report) + "\n")
         else:
@@ -492,6 +511,7 @@ def _run_scan(request: _ScanRequest) -> int:
             evidence_rows=rows,
             warnings=warnings,
             sessions_back=request.sessions_back,
+            provider=request.provider,
         )
         if observation_layer_stopped(scan_result):
             warnings.append(

@@ -1,10 +1,11 @@
 [Unit]
-Description=Run the pre-market projection at 08:30 IST
+Description=Retired pre-market projection (rollback only; disabled)
 Documentation=file://@REPO@/docs/workflows/desktop-app.md
 
 [Timer]
-# Weekdays only. The CLI reads the retained NSE calendar and records an
-# explicit SKIPPED_NON_TRADING_DAY artifact for a holiday.
+# Retained for rollback. The single 16:45 after-close pass is primary; the
+# installer keeps this timer disabled. The CLI reads the retained NSE calendar
+# and records an explicit SKIPPED_NON_TRADING_DAY artifact for a holiday.
 OnCalendar=Mon..Fri *-*-* 08:30:00 Asia/Kolkata
 Persistent=true
 AccuracySec=1min

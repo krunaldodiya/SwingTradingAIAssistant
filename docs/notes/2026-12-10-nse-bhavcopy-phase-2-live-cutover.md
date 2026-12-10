@@ -1,0 +1,119 @@
+# Phase 2 live cutover: NSE bhavcopy capture, readers and timer
+
+Status: **Implementation complete — live single-symbol path verified**
+Date: 2026-12-10
+Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
+Governing PRD: [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
+Branch: `feat/nse-bhavcopy-live-cutover`
+
+> Historical BharatStock and Yahoo evidence keeps its original labels and
+> identities. NSE data is never relabelled as BharatStock.
+
+## What changed
+
+### 2A — NSE capture evidence profile
+
+- `CaptureProfile` names the provider evidence tuple explicitly.
+- Admitted profiles:
+  - `BHARATSTOCK_CAPTURE_PROFILE`
+    (`bharatstock-api@v1` / `BHARATSTOCK_CAPTURE_FORWARD_DAILY_V3` /
+    `BHARATSTOCK_SOURCE_REPORTED_OHLC` / `SOURCE_REPORTED`);
+  - `NSE_CAPTURE_PROFILE`
+    (`nse-bhavcopy-cm@v1` / `NSE_BHAVCOPY_CAPTURE_FORWARD_DAILY_V1` /
+    `NSE_BHAVCOPY_SOURCE_REPORTED_OHLC` /
+    `NSE_BHAVCOPY_SOURCE_REPORTED_VOLUME`).
+- A revision with a mixed profile is rejected.
+- Historical V2/V3 BharatStock revisions remain readable with their original
+  labels.
+- `NseCaptureClient` adapts `NseBhavcopyProvider` to the capture boundary:
+  exact expected sessions, raw NSE OHLCV, computed adjusted close/factor,
+  retained source digests, bounded error mapping, no BharatStock fallback.
+- `NseBhavcopyProvider.warm_sessions()` writes only the immutable raw source
+  cache and corporate-action evidence; it never writes adjusted bars.
+- `NseBhavcopyProvider.last_source_digests` exposes the retained byte digests.
+
+### 2B — live readers
+
+- `research_current_stock_v2`, `research_previous_completed_stock_v2` and
+  `confirm_latest_completed_stock_v2` accept `provider="nse-bhavcopy"`.
+- `signal-decisions scan` accepts `--provider {bharatstock,nse-bhavcopy}` and
+  passes it to research and to the adjusted-store reader.
+- The scan reads `adjusted_daily/provider=<provider>` instead of a hardcoded
+  BharatStock directory.
+- `stock_eligibility` and `stock_eligibility_v3` admit the NSE volume basis;
+  the price basis is taken from the revision, not inferred from a path.
+- Retained research packet and observation-comparison boundaries admit
+  `NSE_BHAVCOPY_SOURCE_REPORTED_OHLC`. Mixing bases stays non-comparable.
+- `equity_data_download` accepts `--provider {bharatstock,nse-bhavcopy}` and
+  writes `adjusted_daily/provider=nse-bhavcopy` with the NSE provider identity,
+  price basis, volume basis and request identity.
+- Post-scan analysis: `swing-analysis` accepts `--provider` and
+  `--storage-root` for candidate history, `market-data research-run-current`
+  accepts `--provider` and threads it through research, confirmation and
+  prior-session fallback, `signal-decisions track` accepts `--provider`, and
+  benchmark freshness reads `adjusted_daily/provider=<provider>`.
+- `capture_adjusted_cohorts.py` accepts `--provider` and reads the matching
+  `adjusted_daily` directory.
+- `capture_bharatstock_current.py` accepts `--provider nse-bhavcopy`; the NSE
+  branch warms the raw bhavcopy cache and emits the same receipt fields
+  (`status`, `latest_session`, `sessions_written`, `requests_used`).
+
+### 2C — single research timer
+
+- `swing-daily-scan.timer` fires at **16:45 IST**.
+- The same pass runs capture first, then the scan and post-scan research, with
+  a **17:30 IST** research target.
+- `swing-premarket.timer` and `swing-data-capture.timer` remain installed for
+  rollback but are disabled by the installer.
+- `--check` requires scan/sync/backup timers enabled and the retired timers
+  disabled.
+- `swing-daily-scan.service` sets `SWING_CAPTURE_PROVIDER=nse-bhavcopy` and
+  `SWING_SCAN_PROVIDER=nse-bhavcopy`. Set both to `bharatstock` to roll back.
+
+## Verification
+
+- `tests/market_data/test_nse_capture.py`
+- `tests/market_data/test_nse_bhavcopy.py` (including raw warm)
+- `tests/market_data/test_bharatstock_capture.py` (NSE profile round-trip and
+  mixed-profile rejection)
+- `tests/test_equity_data_downloader.py` (NSE identity, reuse, CLI selection)
+- `tests/test_research_schedule_installer.py`
+- Live single-symbol pass:
+  `signal-decisions scan --symbol RELIANCE --refresh --provider nse-bhavcopy`
+  returned exit 0 with an honest `CURRENT_UPSTOX_QUOTE_BINDING` safety result,
+  and the NSE adjusted store produced a different 60-day benchmark than the
+  BharatStock store, proving the provider-aware reader path.
+- Live full-universe pass:
+  `signal-decisions scan --nifty200 --refresh --provider nse-bhavcopy`
+  evaluated 200/200 symbols in **1,465 s** and exited 0. All 200 results were
+  honestly `UNKNOWN` with `CURRENT_UPSTOX_QUOTE_BINDING` because the live quote
+  binding is not configured here; this measures the NSE data/capture path, not
+  tradeability. Runtime is recorded in the provider-migration appendix of
+  `tool-performance-comparison.md`, never in the refactor comparison.
+
+## Deliberate deviations from the Phase 2 plan
+
+- **Contract version stays `bharatstock-capture@v3`.** The profile tuple is the
+  discriminator and is part of the revision identity; historical v3 BharatStock
+  revisions stay readable. A new v4 contract would duplicate the same schema
+  without adding provenance.
+- **`NseCaptureClient` reuses `BharatStockHistory` / `BharatStockDailyPrice`
+  value types.** They are the historical capture-boundary value types, not a
+  provenance claim; the revision profile carries the NSE labels. This is an
+  interim compatibility boundary and can be renamed after all readers move to a
+  neutral type.
+- **The 16:45 pass captures through the scan path.** NSE provider instances
+  reuse the raw session cache, so the first symbol fetches the sessions and the
+  remaining symbols read them. The standalone raw stage remains useful for a
+  bounded pre-warm and rollback.
+
+## Residual limitations
+
+- Third-party point-in-time membership still lacks official NSE byte-level
+  validation.
+- Earnings blackout remains disabled without retained event history.
+- The older agent-cohort V4 market-regime context still uses its explicitly
+  BharatStock-labelled V4 contract. It is not relabelled and is not part of the
+  daily V2 research pass; cutting it over needs a separate V4 contract change.
+- The full 200-member NSE scan runtime is measured separately; do not mix it
+  into the baseline-vs-hardened refactor comparison.

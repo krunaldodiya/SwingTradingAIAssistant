@@ -17,6 +17,7 @@ from swing_trading_ai_assistant.market_data.paper_tracking import (
     REPORT_SCHEMA,
     _drop_implausible_moves,
     _evaluate_forward_trade,
+    _load_adjusted_bars_for_symbol,
     _load_retained_bars,
     format_tracking_table,
     generate_tracking_report,
@@ -586,3 +587,46 @@ def test_leadership_watchlist_is_logged_and_separated_by_source(tmp_path: Path) 
     by_source = cast(dict[str, dict[str, object]], report["by_source"])
     assert by_source["LEADERSHIP_20D_BO"]["unique_events_count"] == 1
     assert by_source["LEADERSHIP_20D_BO"]["win_rate_percent"] == "100.0%"
+
+
+def test_adjusted_bars_are_provider_scoped(tmp_path: Path) -> None:
+    for provider, close in (("bharatstock", 100.0), ("nse-bhavcopy", 200.0)):
+        directory = tmp_path / "adjusted_daily" / f"provider={provider}"
+        directory.mkdir(parents=True)
+        cast(Any, pq).write_table(
+            cast(Any, pa).Table.from_pylist(
+                [
+                    {
+                        "symbol": "AAA",
+                        "session": date(2026, 10, 12),
+                        "high": close + 1,
+                        "low": close - 1,
+                        "close": close,
+                    }
+                ]
+            ),
+            directory / "part.parquet",
+        )
+
+    bharatstock = _load_adjusted_bars_for_symbol(tmp_path, "AAA")
+    nse = _load_adjusted_bars_for_symbol(tmp_path, "AAA", provider="nse-bhavcopy")
+
+    assert bharatstock[date(2026, 10, 12)]["close"] == Decimal("100.0")
+    assert nse[date(2026, 10, 12)]["close"] == Decimal("200.0")
+
+
+def test_nse_session_cache_reader_does_not_borrow_bharatstock_rows(
+    tmp_path: Path,
+) -> None:
+    _write_session_cache(
+        tmp_path,
+        "INE000A01001",
+        [{"session": "2026-10-12", "high": 110, "low": 90, "close": 105}],
+    )
+
+    bars, rejected = _load_retained_bars(
+        tmp_path, "INE000A01001", "NSE", provider="nse-bhavcopy"
+    )
+
+    assert bars == {}
+    assert rejected == 0

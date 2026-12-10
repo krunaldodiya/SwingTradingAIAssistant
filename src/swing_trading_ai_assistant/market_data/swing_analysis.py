@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import stat
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -32,6 +33,7 @@ from .bharatstock import (
     BharatStockError,
     BharatStockInstrument,
 )
+from .nse_capture import NseCaptureClient
 from .research_tier import (
     evaluate_research_tier,
     evaluate_research_tier_v2,
@@ -1302,12 +1304,27 @@ def _read_scan_bytes(path: Path) -> bytes:
         os.close(descriptor)
 
 
-def analyze_scan(scan_path: Path) -> dict[str, object]:
+def analyze_scan(
+    scan_path: Path,
+    *,
+    provider: str = "bharatstock",
+    storage_root: Path | None = None,
+) -> dict[str, object]:
     """Read one retained scan page and analyze every candidate."""
     raw = _read_scan_bytes(scan_path)
     scan = admit_retained_scan_document_v1(raw)
     candidates = cast(list[dict[str, object]], scan.get("candidates") or [])
-    client = BharatStockClient()
+    if provider == "bharatstock":
+        client: BharatStockClient | NseCaptureClient = BharatStockClient()
+    elif provider == "nse-bhavcopy":
+        if storage_root is None or not storage_root.is_absolute():
+            raise ValueError("absolute storage root required for nse-bhavcopy")
+        client = NseCaptureClient(
+            storage_root=storage_root,
+            request_gate=lambda: time.sleep(0.1),
+        )
+    else:
+        raise ValueError("unsupported provider")
     end = datetime.now().date()
     start = end - timedelta(days=_LOOKBACK_DAYS)
     members: list[dict[str, object]] = []
@@ -1377,6 +1394,7 @@ def analyze_scan(scan_path: Path) -> dict[str, object]:
             continue
         member.pop("analysis_identity_sha256", None)
         member["provider_history"] = {
+            "provider": provider,
             "retrieved_at": history.retrieved_at.isoformat(),
             "response_sha256s": list(history.response_sha256s),
             "request_count": history.request_count,

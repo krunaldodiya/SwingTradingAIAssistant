@@ -1,5 +1,5 @@
 [Unit]
-Description=Independent BharatStock capture before research
+Description=Retired independent capture head start (rollback only)
 Documentation=file://@REPO@/docs/workflows/automated-nifty100-scan.md
 After=network-online.target
 Wants=network-online.target
@@ -11,7 +11,6 @@ ExecStart=@REPO@/scripts/capture_provider_data.sh
 Environment=SWING_STORAGE_ROOT=@STORE@
 Environment=SWING_DOPPLER_PROJECT=@PROJECT@
 Environment=SWING_DOPPLER_CONFIG=@CONFIG@
-# Raw session capture plus two bounded adjusted batches. A 25-minute head-start
-# budget leaves the 20:30 preflight to wait for an active capture or resume its
-# checkpoint.
+# Retained rollback unit. Raw session capture plus two bounded adjusted batches.
+# The 16:45 research pass runs the same capture as its first stage.
 TimeoutStartSec=1500

@@ -3,9 +3,9 @@
 from typing import Final
 
 STOCK_ELIGIBILITY_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
-    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "2df675f6829cae8109e8419e0d7a441ed2aa4b3aa1cce6d142c647cc4deeaf25",
-    "src/swing_trading_ai_assistant/market_data/bharatstock.py": "3549dc75ae84f1ef41245c50d840541712ef562fd5a2bc955fbe8dcf471aadb5",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "717fde4a4a480913b6c0820246c2e5ffcda8de3e72d78bb178d1c976187066d4",
+    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "ce5186ff3564de2cfeae938faa9beded6845f48bb051af9793c27fc3c9a1f143",
+    "src/swing_trading_ai_assistant/market_data/bharatstock.py": "65c55ba3de3d492c9663742e2f7021f9e87d19156413f851aef69722c80abba3",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "7b14ace434012d19bd2de5b3bc5ce89d87bf03c23f3bc618f7a84e1a41440e43",
     "src/swing_trading_ai_assistant/market_data/corporate_actions.py": "65507d4b4dc08f33a871716c77b5b04fbfdc01fbc08ef1d224a620991c4973fb",
     "src/swing_trading_ai_assistant/market_data/credentials.py": "bc6b8847a2c57647071d636a43bcb82b3521bfe435944ce289822fbf583b675b",
     "src/swing_trading_ai_assistant/market_data/http.py": "ef5becb9960502f2808c3353099fc285de4d908d2eae7da65816266e2d02cd6e",

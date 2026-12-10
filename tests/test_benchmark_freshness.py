@@ -164,3 +164,26 @@ def test_unreadable_handle_is_unknown(
 
     assert report["state"] == "UNKNOWN"
     assert report["reason"] == "bound session is unavailable"
+
+
+def test_nse_provider_reads_its_own_store(tmp_path: Path) -> None:
+    directory = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy"
+    directory.mkdir(parents=True)
+    parquet.write_table(
+        pa.table(
+            {
+                "session": [date(2026, 10, 23), date(2026, 10, 29)],
+                "symbol": ["AAA", "AAA"],
+            }
+        ),
+        directory / "part.parquet",
+    )
+
+    report = freshness.check(
+        storage_root=tmp_path,
+        expected="2026-10-29",
+        provider="nse-bhavcopy",
+    )
+
+    assert report["state"] == "FRESH"
+    assert report["store_namespace"] == "adjusted_daily/provider=nse-bhavcopy"

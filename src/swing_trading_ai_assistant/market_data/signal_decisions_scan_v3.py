@@ -366,13 +366,13 @@ def _read_parquet_bars_into(
 
 
 def _load_historical_bars_by_symbol(
-    storage_root: Path, symbols: Iterable[str]
+    storage_root: Path, symbols: Iterable[str], *, provider: str = "bharatstock"
 ) -> dict[str, dict[date, dict[str, Any]]]:
     wanted = {symbol for symbol in symbols if symbol}
     bars_by_symbol: dict[str, dict[date, dict[str, Any]]] = {
         symbol: {} for symbol in wanted
     }
-    adjusted_dir = storage_root / "adjusted_daily" / "provider=bharatstock"
+    adjusted_dir = storage_root / "adjusted_daily" / f"provider={provider}"
     if not wanted or not adjusted_dir.exists():
         return bars_by_symbol
 
@@ -382,9 +382,11 @@ def _load_historical_bars_by_symbol(
 
 
 def _load_historical_bars_for_symbol(
-    storage_root: Path, symbol: str
+    storage_root: Path, symbol: str, *, provider: str = "bharatstock"
 ) -> dict[date, dict[str, Any]]:
-    return _load_historical_bars_by_symbol(storage_root, (symbol,)).get(symbol, {})
+    return _load_historical_bars_by_symbol(
+        storage_root, (symbol,), provider=provider
+    ).get(symbol, {})
 
 
 def _extract_market_structure_calculation(
@@ -937,6 +939,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     refresh: bool,
     industry: str,
     benchmark_median_return: Decimal,
+    provider: str = "bharatstock",
     retained_handle: str | None = None,
     seeded_symbols: list[str] | None = None,
     sessions_back: int = 0,
@@ -978,6 +981,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                 refresh=refresh,
                 sessions_back=sessions_back,
                 reuse_captured_terminal=reuse_captured_terminal,
+                provider=provider,
             )
             handle = record_stock_observation_v1(storage_root, obs_result)
     except Exception:
@@ -1100,7 +1104,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     symbol_bars = (
         bars
         if bars is not None
-        else _load_historical_bars_for_symbol(storage_root, symbol)
+        else _load_historical_bars_for_symbol(storage_root, symbol, provider=provider)
     )
     candidate_summary: dict[str, object] | None = None
     if decision == "RESEARCH_CANDIDATE":
@@ -1294,11 +1298,15 @@ def _compute_benchmark_median_return(
     storage_root: Path,
     target_symbols: tuple[str, ...],
     bars_by_symbol: dict[str, dict[date, dict[str, Any]]] | None = None,
+    *,
+    provider: str = "bharatstock",
 ) -> Decimal:
     loaded = (
         bars_by_symbol
         if bars_by_symbol is not None
-        else _load_historical_bars_by_symbol(storage_root, target_symbols)
+        else _load_historical_bars_by_symbol(
+            storage_root, target_symbols, provider=provider
+        )
     )
     decision_session = _aligned_decision_session(loaded, target_symbols)
     ordered = {
@@ -1716,8 +1724,11 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
     evidence_rows: list[dict[str, object]] | None = None,
     warnings: list[str] | None = None,
     sessions_back: int | None = None,
+    provider: str = "bharatstock",
 ) -> dict[str, object]:
     """Scan one exact retained universe or an explicit equity list."""
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported price provider")
     if sessions_back is not None and (
         type(sessions_back) is not int or not 0 <= sessions_back <= 10
     ):
@@ -1739,7 +1750,9 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         else target_symbols
     )
     all_bar_symbols = tuple(dict.fromkeys([*benchmark_symbols, *target_symbols]))
-    bars_by_symbol = _load_historical_bars_by_symbol(storage_root, all_bar_symbols)
+    bars_by_symbol = _load_historical_bars_by_symbol(
+        storage_root, all_bar_symbols, provider=provider
+    )
     benchmark_median, breadth_v2 = _compute_breadth_and_benchmarks_v2(
         storage_root,
         bars_by_symbol,
@@ -1774,6 +1787,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
                     refresh=True,
                     sessions_back=candidate_back,
                     reuse_captured_terminal=reuse_captured_terminal,
+                    provider=provider,
                 )
             except Exception:  # noqa: BLE001 - the per-symbol boundary reports this
                 break
@@ -1801,7 +1815,8 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
                         refresh,
                         industry_map.get(symbol, "Unknown"),
                         benchmark_median,
-                        None,
+                        provider=provider,
+                        retained_handle=None,
                         seeded_symbols=seeded_prior,
                         sessions_back=selected_back + 1,
                         reuse_captured_terminal=reuse_captured_terminal,
@@ -1825,8 +1840,9 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
             refresh,
             ind,
             benchmark_median,
-            retained_handles.get(symbol),
-            seeded_symbols,
+            retained_handle=retained_handles.get(symbol),
+            seeded_symbols=seeded_symbols,
+            provider=provider,
             sessions_back=selected_back,
             bound_symbols=bound_symbols,
             reuse_captured_terminal=reuse_captured_terminal,

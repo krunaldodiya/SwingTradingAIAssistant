@@ -1,7 +1,7 @@
 [Unit]
-Description=Daily after-close Nifty 200 scan and G09 diary page
+Description=Daily after-close Nifty 200 capture, research pass and G09 diary page
 Documentation=file://@REPO@/docs/workflows/automated-nifty100-scan.md
-After=network-online.target swing-data-capture.service
+After=network-online.target
 Wants=network-online.target
 
 [Service]
@@ -12,8 +12,11 @@ ExecStart=@REPO@/scripts/daily_after_close_scan.sh
 Environment=SWING_STORAGE_ROOT=@STORE@
 Environment=SWING_DOPPLER_PROJECT=@PROJECT@
 Environment=SWING_DOPPLER_CONFIG=@CONFIG@
+# One provider profile drives capture, the adjusted store and the scan.
+Environment=SWING_CAPTURE_PROVIDER=nse-bhavcopy
+Environment=SWING_SCAN_PROVIDER=nse-bhavcopy
 # Every real pass must reach the private ledger; the runner writes the entry.
 Environment=SWING_LEDGER_ROOT=@LEDGER@
-# One run at a time. The 2026-12-01 200-member scan took about 1609 s; the
-# service covers the full bounded preflight + scan + post-scan pass.
+# One run at a time. Capture starts at 16:45 and research targets 17:30; the
+# service covers the bounded preflight + scan + post-scan pass.
 TimeoutStartSec=5400

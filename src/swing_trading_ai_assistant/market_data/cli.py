@@ -708,6 +708,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     agent_run.add_argument("--output", choices=("json",), required=True)
     agent_run.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+        help="price provider profile for live capture (default: bharatstock)",
+    )
+    agent_run.add_argument(
         "--contract-version", choices=("v1", "v2", "v3", "v4", "v5", "v6"), default="v1"
     )
     agent_run.add_argument(
@@ -1034,6 +1040,26 @@ def _run_agent_research_command(  # noqa: C901 - explicit version and effect bou
     clock: _ClockV1,
 ) -> int:
     finish = None
+    provider = getattr(args, "provider", "bharatstock")
+    research_service = (
+        partial(
+            research_current_stock_v2,
+            terminal_missing_diagnostic=True,
+            provider=provider,
+        )
+        if service is None
+        else service
+    )
+    confirm_service_v2 = (
+        partial(confirm_latest_completed_stock_v2, provider=provider)
+        if confirm_service is None
+        else confirm_service
+    )
+    previous_service_v2 = (
+        partial(research_previous_completed_stock_v2, provider=provider)
+        if previous_service is None
+        else previous_service
+    )
     try:
         if (
             args.contract_version not in {"v5", "v6"}
@@ -1102,17 +1128,9 @@ def _run_agent_research_command(  # noqa: C901 - explicit version and effect bou
                 context_symbols=context_symbols,
                 context_purpose=args.context_purpose,
                 mappings=mappings,
-                research=(
-                    partial(research_current_stock_v2, terminal_missing_diagnostic=True)
-                    if service is None
-                    else service
-                ),
-                confirm_research=confirm_latest_completed_stock_v2
-                if confirm_service is None
-                else confirm_service,
-                previous_research=research_previous_completed_stock_v2
-                if previous_service is None
-                else previous_service,
+                research=research_service,
+                confirm_research=confirm_service_v2,
+                previous_research=previous_service_v2,
                 clock=clock.now,
             )
         elif args.contract_version in {"v2", "v3", "v4"}:
@@ -1129,27 +1147,15 @@ def _run_agent_research_command(  # noqa: C901 - explicit version and effect bou
             report = runner(
                 tuple(args.symbol),
                 args.storage_root,
-                research=(
-                    partial(research_current_stock_v2, terminal_missing_diagnostic=True)
-                    if service is None
-                    else service
-                ),
-                confirm_research=(
-                    confirm_latest_completed_stock_v2
-                    if confirm_service is None
-                    else confirm_service
-                ),
-                previous_research=(
-                    research_previous_completed_stock_v2
-                    if previous_service is None
-                    else previous_service
-                ),
+                research=research_service,
+                confirm_research=confirm_service_v2,
+                previous_research=previous_service_v2,
             )
         else:
             report = run_agent_research_current(
                 tuple(args.symbol),
                 args.storage_root,
-                research=research_current_stock_v2 if service is None else service,
+                research=research_service,
             )
     except CurrentStockResearchInputError:
         sys.stderr.write("request_invalid\n")

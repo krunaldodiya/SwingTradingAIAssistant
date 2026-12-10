@@ -806,3 +806,61 @@ def test_legacy_yahoo_parquet_stays_readable_without_relabelling(
     _download(tmp_path)
     assert old.read_bytes() == original
     assert pq.ParquetFile(old).read().equals(table, check_metadata=True)
+
+
+def test_nse_provider_writes_neutral_identity_and_reuses_without_client(
+    tmp_path: Path,
+) -> None:
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        client=_Client(),
+        provider="nse-bhavcopy",
+    )
+    assert receipt.provider == "NSE_BHAVCOPY"
+    assert receipt.price_basis == "NSE_BHAVCOPY_SOURCE_REPORTED_OHLC"
+    assert receipt.volume_basis == "NSE_BHAVCOPY_SOURCE_REPORTED_VOLUME"
+    assert "provider=nse-bhavcopy" in receipt.destination.as_posix()
+    assert receipt.outcome == "INSERTED"
+
+    reused = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        provider="nse-bhavcopy",
+    )
+    assert reused.outcome == "REUSED"
+    assert reused.request_identity_sha256 == receipt.request_identity_sha256
+    assert reused.row_count == receipt.row_count
+
+    bharatstock = _download(tmp_path)
+    assert bharatstock.request_identity_sha256 != receipt.request_identity_sha256
+    assert "provider=bharatstock" in bharatstock.destination.as_posix()
+
+
+def test_cli_selects_nse_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "equity_data_downloader.cli.download_daily_ohlcv",
+        lambda *args, **kwargs: download_daily_ohlcv(*args, **kwargs, client=_Client()),
+    )
+    code = cli.main(
+        [
+            "--provider",
+            "nse-bhavcopy",
+            "--instrument",
+            "INE002A01018:NSE:RELIANCE",
+            "--start",
+            _START.isoformat(),
+            "--end",
+            _END.isoformat(),
+            "--storage-root",
+            str(tmp_path),
+        ]
+    )
+    assert code == 0
+    assert list((tmp_path / "adjusted_daily" / "provider=nse-bhavcopy").iterdir())

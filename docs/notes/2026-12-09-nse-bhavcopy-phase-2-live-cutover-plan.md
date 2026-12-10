@@ -1,6 +1,6 @@
 # Phase 2 plan: NSE bhavcopy live cutover
 
-Status: **Implementation plan — Phase 1 parity passed**
+Status: **Implemented — see [`2026-12-10-nse-bhavcopy-phase-2-live-cutover.md`](2026-12-10-nse-bhavcopy-phase-2-live-cutover.md)**
 Date: 2026-12-09
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Governing PRD: [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)

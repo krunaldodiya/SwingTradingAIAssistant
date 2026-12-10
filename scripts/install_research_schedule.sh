@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Install (or reinstall) the repository-owned research scheduling units.
 #
-# Five independent schedules live here, all owned by this repository:
-#   swing-premarket.timer      projects prior-session facts at 08:30 IST
-#   swing-data-capture.timer   optional 20:00 head start (PRD: not required)
-#   swing-daily-scan.timer     runs the after-close Nifty 200 research pass
+# The single research schedule lives here, owned by this repository:
+#   swing-daily-scan.timer     runs capture + the after-close Nifty 200 research
+#                              pass at 16:45 IST (research target 17:30 IST)
 #   research-ledger-sync.timer mirrors the private ledger to Google Drive hourly
 #   swing-data-backup.timer    daily incremental restic backup of the data root
+#
+# swing-premarket.timer and swing-data-capture.timer are retained as rollback
+# units but are disabled; capture is the first stage of the 16:45 pass.
 #
 # Usage:
 #   scripts/install_research_schedule.sh            # install and enable all
@@ -44,7 +46,7 @@ BACKUP_SERVICE=swing-data-backup.service
 BACKUP_TIMER=swing-data-backup.timer
 
 status() {
-  systemctl --user list-timers "$PREMARKET_TIMER" "$CAPTURE_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER" --no-pager 2>/dev/null || true
+  systemctl --user list-timers "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER" --no-pager 2>/dev/null || true
 }
 
 require_rclone() {
@@ -85,7 +87,7 @@ render() {
 
 verify() {
   local failed=0
-  for unit in "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
+  for unit in "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
     if systemctl --user is-enabled "$unit" >/dev/null 2>&1; then
       echo "enabled: $unit"
     else
@@ -93,14 +95,16 @@ verify() {
       failed=1
     fi
   done
-  # The 20:00 head start is optional under the PRD; an installed unit is enough
-  # and a disabled timer must not fail the check. The 20:30 preflight is the
-  # correctness mechanism.
-  if systemctl --user is-enabled "$CAPTURE_TIMER" >/dev/null 2>&1; then
-    echo "enabled: $CAPTURE_TIMER"
-  else
-    echo "optional: $CAPTURE_TIMER (installed, not enabled)"
-  fi
+  # The single research timer owns capture. The retired pre-market and capture
+  # head-start timers stay installed for rollback but must not be enabled.
+  for unit in "$PREMARKET_TIMER" "$CAPTURE_TIMER"; do
+    if systemctl --user is-enabled "$unit" >/dev/null 2>&1; then
+      echo "UNEXPECTED: $unit is enabled; the single research timer owns this stage" >&2
+      failed=1
+    else
+      echo "disabled: $unit"
+    fi
+  done
   for unit in "$PREMARKET_SERVICE" "$PREMARKET_TIMER" "$CAPTURE_SERVICE" \
       "$CAPTURE_TIMER" "$SCAN_SERVICE" "$SCAN_TIMER" "$SYNC_SERVICE" \
       "$SYNC_TIMER" "$BACKUP_SERVICE" "$BACKUP_TIMER"; do
@@ -173,8 +177,8 @@ chmod 644 "$UNIT_DST/$SCAN_SERVICE" "$UNIT_DST/$SCAN_TIMER"
 chmod 644 "$UNIT_DST/$SYNC_SERVICE" "$UNIT_DST/$SYNC_TIMER"
 chmod 644 "$UNIT_DST/$BACKUP_SERVICE" "$UNIT_DST/$BACKUP_TIMER"
 systemctl --user daemon-reload
-systemctl --user enable --now "$PREMARKET_TIMER"
-systemctl --user enable --now "$CAPTURE_TIMER"
+systemctl --user disable --now "$PREMARKET_TIMER" 2>/dev/null || true
+systemctl --user disable --now "$CAPTURE_TIMER" 2>/dev/null || true
 systemctl --user enable --now "$SCAN_TIMER"
 systemctl --user enable --now "$SYNC_TIMER"
 systemctl --user enable --now "$BACKUP_TIMER"

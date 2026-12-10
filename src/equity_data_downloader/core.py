@@ -8,6 +8,7 @@ import json
 import os
 import re
 import stat
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -29,6 +30,12 @@ from swing_trading_ai_assistant.market_data.bharatstock import (
     BharatStockHistory,
     BharatStockInstrument,
 )
+from swing_trading_ai_assistant.market_data.bharatstock_capture import (
+    NSE_PRICE_BASIS,
+    NSE_PROVIDER_SOURCE,
+    NSE_VOLUME_BASIS,
+)
+from swing_trading_ai_assistant.market_data.nse_capture import NseCaptureClient
 from swing_trading_ai_assistant.market_data.storage_root_lease import (
     LeaseOutcome,
     StorageRootLease,
@@ -50,6 +57,33 @@ pa: Any = cast(Any, _pyarrow)
 pq: Any = cast(Any, _pyarrow_parquet)
 _DATASET_DIRECTORY: Final = "adjusted_daily"
 _PROVIDER_DIRECTORY: Final = "provider=bharatstock"
+
+
+@dataclass(frozen=True, slots=True)
+class _ProviderProfile:
+    """One admitted provider identity for persisted daily OHLCV."""
+
+    provider_id: str
+    provider: str
+    price_basis: str
+    volume_basis: str
+    directory: str
+
+
+_BHARATSTOCK_PROFILE: Final = _ProviderProfile(
+    "bharatstock", _PROVIDER, PRICE_BASIS, _VOLUME_BASIS, _PROVIDER_DIRECTORY
+)
+_NSE_PROFILE: Final = _ProviderProfile(
+    "nse-bhavcopy",
+    "NSE_BHAVCOPY",
+    NSE_PRICE_BASIS,
+    NSE_VOLUME_BASIS,
+    "provider=nse-bhavcopy",
+)
+_PROVIDER_PROFILES: Final = {
+    "bharatstock": _BHARATSTOCK_PROFILE,
+    "nse-bhavcopy": _NSE_PROFILE,
+}
 _PARQUET_NAME: Final = "data.parquet"
 _SCHEMA_VERSION: Final = "5"
 _CONTRACT_VERSION: Final = "equity-data-downloader@v5"
@@ -193,8 +227,9 @@ def download_daily_ohlcv(
     storage_root: Path | None = None,
     *,
     client: _HistoryClient | None = None,
+    provider: str = "bharatstock",
 ) -> DownloadReceipt:
-    """Persist BharatStock source-reported OHLCV for an explicit period.
+    """Persist provider-reported OHLCV for an explicit period.
 
     Canonical ISIN/exchange/symbol identities and supplied order bind the
     request. Exact retained requests are read without credentials or acquisition.
@@ -202,17 +237,26 @@ def download_daily_ohlcv(
     This transport utility does not itself admit governed capture evidence.
     """
     root = default_storage_root() if storage_root is None else storage_root
+    if provider not in _PROVIDER_PROFILES:
+        raise ValueError("unsupported provider")
+    profile = _PROVIDER_PROFILES[provider]
     normalized = _validate_request(instruments, start, end, root)
-    provider_version = PROVIDER_SOURCE
-    request_identity = _request_identity(
-        normalized, start, end, provider_version=provider_version
+    provider_version = (
+        PROVIDER_SOURCE if profile is _BHARATSTOCK_PROFILE else NSE_PROVIDER_SOURCE
     )
-    destination = _destination(root, request_identity)
+    request_identity = _request_identity(
+        normalized,
+        start,
+        end,
+        provider_version=provider_version,
+        profile=profile,
+    )
+    destination = _destination(root, request_identity, profile)
     lease = _acquire_storage_root(root)
     try:
         with lease.root_operation(root) as operation:
             existing_chain = _open_dataset_chain(
-                operation, request_identity, create=False
+                operation, request_identity, profile=profile, create=False
             )
             if existing_chain is not None:
                 try:
@@ -224,14 +268,17 @@ def download_daily_ohlcv(
                         end=end,
                         request_identity_sha256=request_identity,
                         provider_version=provider_version,
+                        profile=profile,
                         outcome="REUSED",
                         provider_requests_used=0,
                     )
                 finally:
                     _close_directories(existing_chain)
-            provider = BharatStockClient() if client is None else client
-            rows = _download_rows(provider, instruments, start, end)
-            observed_requests = getattr(provider, "requests_used", None)
+            provider_client = (
+                _new_provider_client(root, profile) if client is None else client
+            )
+            rows = _download_rows(provider_client, instruments, start, end)
+            observed_requests = getattr(provider_client, "requests_used", None)
             provider_requests_used = (
                 observed_requests
                 if type(observed_requests) is int and observed_requests >= 0
@@ -247,9 +294,10 @@ def download_daily_ohlcv(
                 request_identity_sha256=request_identity,
                 retrieved_at=retrieved_at,
                 provider_version=provider_version,
+                profile=profile,
             )
             dataset_chain = _open_dataset_chain(
-                operation, request_identity, create=True
+                operation, request_identity, profile=profile, create=True
             )
             if dataset_chain is None:
                 raise PersistenceError("destination write failed")
@@ -265,6 +313,7 @@ def download_daily_ohlcv(
                     end=end,
                     request_identity_sha256=request_identity,
                     provider_version=provider_version,
+                    profile=profile,
                     outcome="INSERTED",
                     held_descriptor=published_descriptor,
                     provider_requests_used=provider_requests_used,
@@ -359,6 +408,21 @@ def _instrument_key(member: BharatStockInstrument) -> str:
 def _instrument_from_key(value: str) -> BharatStockInstrument:
     isin, exchange, symbol = value.split(":")
     return BharatStockInstrument(isin, exchange, symbol)
+
+
+def _new_provider_client(
+    storage_root: Path, profile: _ProviderProfile
+) -> _HistoryClient:
+    if profile is _BHARATSTOCK_PROFILE:
+        return BharatStockClient()
+    return NseCaptureClient(
+        storage_root=storage_root,
+        request_gate=_pace_nse_requests,
+    )
+
+
+def _pace_nse_requests() -> None:
+    time.sleep(0.1)
 
 
 def _download_rows(
@@ -466,7 +530,7 @@ def _configuration_identity() -> str:
     return hashlib.sha256(_canonical(_CALL_CONFIGURATION)).hexdigest()
 
 
-def _schema_identity() -> str:
+def _schema_identity(profile: _ProviderProfile = _BHARATSTOCK_PROFILE) -> str:
     return hashlib.sha256(
         _canonical(
             {
@@ -487,8 +551,8 @@ def _schema_identity() -> str:
                     ("source_adjusted_close", "string", True),
                     ("source_adjustment_factor", "string", True),
                 ),
-                "price_basis": PRICE_BASIS,
-                "volume_basis": _VOLUME_BASIS,
+                "price_basis": profile.price_basis,
+                "volume_basis": profile.volume_basis,
             }
         )
     ).hexdigest()
@@ -500,6 +564,7 @@ def _request_identity(
     end: date,
     *,
     provider_version: str,
+    profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
 ) -> str:
     return hashlib.sha256(
         _canonical(
@@ -508,13 +573,13 @@ def _request_identity(
                 "contract_version": _CONTRACT_VERSION,
                 "end": end.isoformat(),
                 "interval": "1d",
-                "price_basis": PRICE_BASIS,
-                "provider": _PROVIDER,
+                "price_basis": profile.price_basis,
+                "provider": profile.provider,
                 "provider_version": provider_version,
-                "schema_identity_sha256": _schema_identity(),
+                "schema_identity_sha256": _schema_identity(profile),
                 "start": start.isoformat(),
                 "instruments": list(symbols),
-                "volume_basis": _VOLUME_BASIS,
+                "volume_basis": profile.volume_basis,
             }
         )
     ).hexdigest()
@@ -611,11 +676,15 @@ def _yahoo_v2_destination(storage_root: Path, request_identity_sha256: str) -> P
     )
 
 
-def _destination(storage_root: Path, request_identity_sha256: str) -> Path:
+def _destination(
+    storage_root: Path,
+    request_identity_sha256: str,
+    profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
+) -> Path:
     return (
         storage_root
         / _DATASET_DIRECTORY
-        / _PROVIDER_DIRECTORY
+        / profile.directory
         / f"request={request_identity_sha256}"
         / _PARQUET_NAME
     )
@@ -725,13 +794,14 @@ def _open_dataset_chain(
     operation: StorageRootLeaseOperation,
     request_identity_sha256: str,
     *,
+    profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
     create: bool,
 ) -> list[_PrivateDirectory] | None:
     return _open_chain(
         operation,
         (
             _DATASET_DIRECTORY,
-            _PROVIDER_DIRECTORY,
+            profile.directory,
             f"request={request_identity_sha256}",
         ),
         create=create,
@@ -777,6 +847,7 @@ def _receipt_from_existing(
     end: date,
     request_identity_sha256: str,
     provider_version: str,
+    profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
     outcome: str,
     held_descriptor: int | None = None,
     provider_requests_used: int | None = None,
@@ -816,6 +887,7 @@ def _receipt_from_existing(
             end=end,
             request_identity_sha256=request_identity_sha256,
             provider_version=provider_version,
+            profile=profile,
         )
         precommit_digest = _held_file_sha256(descriptor)
         _require_exact_private_file(
@@ -869,6 +941,7 @@ def _receipt_from_existing(
                 end=end,
                 request_identity_sha256=request_identity_sha256,
                 provider_version=provider_version,
+                profile=profile,
             )
             _require_exact_private_file(
                 directory,
@@ -904,10 +977,10 @@ def _receipt_from_existing(
         destination=destination,
         request_identity_sha256=request_identity_sha256,
         retrieved_at=retrieved_at,
-        provider=_PROVIDER,
+        provider=profile.provider,
         provider_version=provider_version,
-        price_basis=PRICE_BASIS,
-        volume_basis=_VOLUME_BASIS,
+        price_basis=profile.price_basis,
+        volume_basis=profile.volume_basis,
         row_count=table.num_rows,
         rows_by_instrument=tuple((symbol, counts[symbol]) for symbol in symbols),
         outcome=outcome,
@@ -1047,17 +1120,18 @@ def _parquet_metadata(
     request_identity_sha256: str,
     retrieved_at: datetime,
     provider_version: str,
+    profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
 ) -> dict[bytes, bytes]:
     return {
         b"configuration_identity_sha256": _configuration_identity().encode("ascii"),
         b"contract_version": _CONTRACT_VERSION.encode("ascii"),
         b"end": end.isoformat().encode("ascii"),
-        b"price_basis": PRICE_BASIS.encode("ascii"),
-        b"provider": _PROVIDER.encode("ascii"),
+        b"price_basis": profile.price_basis.encode("ascii"),
+        b"provider": profile.provider.encode("ascii"),
         b"provider_version": provider_version.encode("ascii"),
         b"request_identity_sha256": request_identity_sha256.encode("ascii"),
         b"retrieved_at": retrieved_at.isoformat().encode("ascii"),
-        b"schema_identity_sha256": _schema_identity().encode("ascii"),
+        b"schema_identity_sha256": _schema_identity(profile).encode("ascii"),
         b"schema_version": _SCHEMA_VERSION.encode("ascii"),
         b"start": start.isoformat().encode("ascii"),
         b"instrument_keys": json.dumps(
@@ -1065,7 +1139,7 @@ def _parquet_metadata(
             ensure_ascii=True,
             separators=(",", ":"),
         ).encode("ascii"),
-        b"volume_basis": _VOLUME_BASIS.encode("ascii"),
+        b"volume_basis": profile.volume_basis.encode("ascii"),
     }
 
 
@@ -1077,6 +1151,7 @@ def _validate_existing_table(
     end: date,
     request_identity_sha256: str,
     provider_version: str,
+    profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
 ) -> tuple[datetime, dict[str, int]]:
     raw_metadata: object = table.schema.metadata
     if type(raw_metadata) is not dict:
@@ -1096,6 +1171,7 @@ def _validate_existing_table(
         request_identity_sha256=request_identity_sha256,
         retrieved_at=retrieved_at,
         provider_version=provider_version,
+        profile=profile,
     ):
         raise ValueError
     records = cast(list[Mapping[str, object]], table.to_pylist())
@@ -1352,6 +1428,7 @@ def _parquet_table(
     request_identity_sha256: str,
     retrieved_at: datetime,
     provider_version: str,
+    profile: _ProviderProfile = _BHARATSTOCK_PROFILE,
 ) -> Any:
     schema = _data_schema().with_metadata(
         _parquet_metadata(
@@ -1361,6 +1438,7 @@ def _parquet_table(
             request_identity_sha256=request_identity_sha256,
             retrieved_at=retrieved_at,
             provider_version=provider_version,
+            profile=profile,
         )
     )
     identities = {key: _instrument_from_key(key) for key in symbols}

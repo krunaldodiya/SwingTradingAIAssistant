@@ -19,7 +19,7 @@ from swing_trading_ai_assistant.research_packet.bharatstock_v2 import (
 )
 
 from .bharatstock import BharatStockClient, BharatStockHistory, BharatStockInstrument
-from .bharatstock_capture import schedule_identity_v2
+from .bharatstock_capture import NSE_VOLUME_BASIS, schedule_identity_v2
 from .corporate_actions import (
     CorporateActionSnapshotV1,
     UpstoxCorporateActionsClientV1,
@@ -262,7 +262,7 @@ def _admit_observation(
         or observation.evidence_known_at != source.known_at
         or source.decision_cutoff != observation.acquisition_deadline
         or source.price_basis != packet.price_basis
-        or source.volume_basis != "SOURCE_REPORTED"
+        or source.volume_basis not in {"SOURCE_REPORTED", NSE_VOLUME_BASIS}
         or (mapping.isin, mapping.exchange, mapping.effective_symbol)
         != (member.member.isin, member.member.exchange, member.member.symbol)
         or mapping.exchange != "NSE"

@@ -27,10 +27,10 @@ from .bharatstock import (
     PRICE_BASIS,
     PROVIDER_SOURCE,
     VOLUME_BASIS,
-    BharatStockClient,
     BharatStockInstrument,
 )
 from .bharatstock_capture import (
+    CapturePriceClient,
     CaptureRequestV2,
     CaptureResultV2,
     CaptureRevisionUnavailableV2,
@@ -358,7 +358,7 @@ def research_current_stock_v1(
     clock: CurrentStockResearchClockV1 | None = None,
     calendar_transport: HttpTransport | None = None,
     snapshot_transport: HttpTransport | None = None,
-    price_client: BharatStockClient | None = None,
+    price_client: CapturePriceClient | None = None,
 ) -> CurrentStockResearchResultV1:
     """Prepare and project one stock; injected ports never select alternate providers."""
     try:
@@ -383,7 +383,7 @@ def _research_current_stock(
     clock: CurrentStockResearchClockV1 | None,
     calendar_transport: HttpTransport | None,
     snapshot_transport: HttpTransport | None,
-    price_client: BharatStockClient | None,
+    price_client: CapturePriceClient | None,
 ) -> CurrentStockResearchResultV1:
     symbol, root = _admit_input(symbol, storage_root, refresh)
     active_clock = _SystemClock() if clock is None else clock
@@ -651,7 +651,7 @@ def _prepare_capture(
     root: Path,
     lease: StorageRootLease,
     window: _Window,
-    client: BharatStockClient | None,
+    client: CapturePriceClient | None,
     *,
     refresh: bool,
     prior: CaptureRevisionV2 | None,

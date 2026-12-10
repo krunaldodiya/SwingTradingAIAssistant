@@ -278,7 +278,7 @@ _HORIZON_40D_SESSIONS: Final = 40
 
 
 def _load_retained_bars(
-    storage_root: Path, isin: str, exchange: str
+    storage_root: Path, isin: str, exchange: str, *, provider: str = "bharatstock"
 ) -> tuple[dict[date, dict[str, Any]], int]:
     """Read the bars the scan itself retained for this instrument.
 
@@ -287,6 +287,8 @@ def _load_retained_bars(
     retained per-session cache always ends at a session the scan observed.
     Returns the bars and the number of unreadable records rejected.
     """
+    if provider != "bharatstock":
+        return {}, 0
     base = (
         storage_root
         / "bharatstock-session-cache-v1"
@@ -495,9 +497,9 @@ def _evaluate_forward_trade(
 
 
 def _load_adjusted_bars_for_symbol(
-    storage_root: Path, symbol: str
+    storage_root: Path, symbol: str, *, provider: str = "bharatstock"
 ) -> dict[date, dict[str, Any]]:
-    adjusted_dir = storage_root / "adjusted_daily" / "provider=bharatstock"
+    adjusted_dir = storage_root / "adjusted_daily" / f"provider={provider}"
     bars: dict[date, dict[str, Any]] = {}
     if not symbol or not adjusted_dir.is_dir():
         return bars
@@ -526,8 +528,12 @@ def _load_adjusted_bars_for_symbol(
     return bars
 
 
-def update_paper_trades(storage_root: Path) -> list[dict[str, object]]:
+def update_paper_trades(
+    storage_root: Path, *, provider: str = "bharatstock"
+) -> list[dict[str, object]]:
     """Evaluate and update forward lifecycle status for all tracked paper trades."""
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported provider")
     registry_dir = storage_root / "paper-observations-v1"
     if not registry_dir.exists():
         return []
@@ -550,10 +556,12 @@ def update_paper_trades(storage_root: Path) -> list[dict[str, object]]:
 
         isin = str(record.get("isin") or "")
         exchange = str(record.get("exchange") or "NSE")
-        bars, unreadable = _load_retained_bars(storage_root, isin, exchange)
-        if not bars and not isin:
+        bars, unreadable = _load_retained_bars(
+            storage_root, isin, exchange, provider=provider
+        )
+        if (not bars and not isin) or provider != "bharatstock":
             bars = _load_adjusted_bars_for_symbol(
-                storage_root, str(record.get("symbol") or "")
+                storage_root, str(record.get("symbol") or ""), provider=provider
             )
         cutoff = _cutoff_session_for_record(record)
         scoped_bars = {s: b for s, b in bars.items() if s >= cutoff}
@@ -677,11 +685,14 @@ def _group_stats(
 
 
 def generate_tracking_report(
-    storage_root: Path, clock: Callable[[], datetime] | None = None
+    storage_root: Path,
+    clock: Callable[[], datetime] | None = None,
+    *,
+    provider: str = "bharatstock",
 ) -> dict[str, object]:
     """Generate aggregate performance report across all paper-tracked trades."""
     now = datetime.now(UTC) if clock is None else clock()
-    trades = update_paper_trades(storage_root)
+    trades = update_paper_trades(storage_root, provider=provider)
 
     total = len(trades)
     active = sum(1 for t in trades if t.get("status") == "ACTIVE")
