@@ -3,7 +3,7 @@
 Status: **CORRECTIONS IMPLEMENTED — fresh exact-commit review pending**
 Date: 2026-12-10
 Original reviewed candidate: `29002f2` (base `a2e1436`)
-Current candidate: `05bc113` on `feat/nse-bhavcopy-live-cutover`
+Current candidate: `cbe887b` on `feat/nse-bhavcopy-live-cutover`
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 
 Two independent read-only reviews were performed on the exact candidate. Both
