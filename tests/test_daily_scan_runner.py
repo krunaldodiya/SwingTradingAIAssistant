@@ -130,12 +130,21 @@ def _stub_doppler(path: Path, log: Path, page: Path) -> None:
 
 def _capture_receipt(**overrides: object) -> dict[str, object]:
     receipt: dict[str, object] = {
-        "schema": "provider-capture@v2",
+        "schema": "provider-capture@v3",
+        "provider": "bharatstock",
         "status": "COMPLETE",
         "failed": 0,
         "remaining_pending": 0,
-        "sessions": {"status": "COMPLETE", "remaining_pending": 0},
-        "adjusted": {"status": "COMPLETE"},
+        "sessions": {
+            "status": "COMPLETE",
+            "remaining_pending": 0,
+            "latest_session": "2026-10-23",
+        },
+        "adjusted": {
+            "status": "COMPLETE",
+            "range": {"start": "2026-10-01", "end": "2026-10-23"},
+            "cohorts_incomplete": 0,
+        },
     }
     receipt.update(overrides)
     return receipt
@@ -965,12 +974,10 @@ def test_runner_records_capture_incomplete_and_does_not_reuse(tmp_path: Path) ->
         [str(script)], env=env, capture_output=True, text=True, check=False
     )
 
-    assert result.returncode == 0
+    assert result.returncode == 75
     assert len(_capture_calls(root)) == 1
-    scan_call = next(
-        call for call in stub_log.read_text().splitlines() if " scan " in call
-    )
-    assert "--reuse-captured-terminal" not in scan_call
+    assert "scan " not in stub_log.read_text()
+    assert not (log / "scan-2026-10-23.json").exists()
     assert "CAPTURE_INCOMPLETE" in (log / "scan-2026-10-23.err").read_text()
 
 
@@ -1094,13 +1101,13 @@ def test_preflight_budget_fits_the_scan_service_timeout() -> None:
     assert service is not None
     # The 2026-12-01 pass took about 1609 s; 2400 s leaves 13 minutes of
     # headroom while keeping the full worst-case pass inside the service limit.
-    assert (preflight, capture, scan, kill_after) == (1740, 1200, 2400, 30)
+    assert (preflight, capture, scan, kill_after) == (2700, 1200, 2400, 30)
     assert capture <= preflight
     # Worst case: the full preflight deadline, the timeout kill-after grace,
     # the scan, and the post-scan analysis/research/ledger stages.
     post_scan_reserve = 600
     assert preflight + kill_after + scan + post_scan_reserve <= int(service.group(1))
-    assert int(service.group(1)) == 5400
+    assert int(service.group(1)) == 6300
 
 
 def test_timed_out_preflight_does_not_leave_a_child_process(
@@ -1140,7 +1147,7 @@ def test_timed_out_preflight_does_not_leave_a_child_process(
         [str(script)], env=env, capture_output=True, text=True, check=False
     )
 
-    assert result.returncode == 0
+    assert result.returncode == 75
     pid = int(orphan.read_text().strip())
     for _ in range(50):
         try:
@@ -1150,10 +1157,8 @@ def test_timed_out_preflight_does_not_leave_a_child_process(
         time.sleep(0.1)
     else:
         pytest.fail("a timed-out preflight left its child process running")
-    scan_call = next(
-        call for call in stub_log.read_text().splitlines() if " scan " in call
-    )
-    assert "--reuse-captured-terminal" not in scan_call
+    assert "scan " not in stub_log.read_text()
+    assert "CAPTURE_INCOMPLETE" in (log / "scan-2026-10-23.err").read_text()
 
 
 def test_preflight_waits_for_a_manual_storage_lease(tmp_path: Path) -> None:

@@ -1,6 +1,7 @@
 # Phase 2 live cutover: NSE bhavcopy capture, readers and timer
 
-Status: **Implementation complete — live single-symbol path verified**
+Status: **BLOCKED by independent review — see
+[`2026-12-10-nse-bhavcopy-phase-2-review-blockers.md`](2026-12-10-nse-bhavcopy-phase-2-review-blockers.md)**
 Date: 2026-12-10
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Governing PRD: [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)

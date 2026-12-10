@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -27,6 +28,7 @@ from .corporate_actions import (
 from .credentials import AccessToken, EnvironmentAccessTokenProvider
 from .current_stock_research_v2 import CurrentStockResearchResultV2
 from .http import UrllibHttpTransport
+from .nse_capture import NseCaptureClient
 from .runtime_source_verifier import runtime_source_sha256
 from .schedule_evidence import (
     ExpectedSessionSchedule,
@@ -130,12 +132,24 @@ class _AdmittedObservation:
 class _LiveProviders:
     """Lazily construct the existing configured provider clients for one run."""
 
-    def __init__(self, *, clock: Callable[[], datetime]) -> None:
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], datetime],
+        storage_root: Path | None = None,
+        provider: str = "bharatstock",
+    ) -> None:
+        if provider not in {"bharatstock", "nse-bhavcopy"}:
+            raise ValueError("unsupported provider")
+        if provider == "nse-bhavcopy" and storage_root is None:
+            raise ValueError("storage root required for nse-bhavcopy history")
         self._clock = clock
+        self._storage_root = storage_root
+        self._provider = provider
         self._token_provider: EnvironmentAccessTokenProvider | None = None
         self._quote_client: UpstoxFullQuoteV3Client | None = None
         self._actions_client: UpstoxCorporateActionsClientV1 | None = None
-        self._history_client: BharatStockClient | None = None
+        self._history_client: BharatStockClient | NseCaptureClient | None = None
 
     def _access_token(self) -> AccessToken:
         if self._token_provider is None:
@@ -153,7 +167,15 @@ class _LiveProviders:
         self, instrument: BharatStockInstrument, end: date
     ) -> BharatStockHistory:
         if self._history_client is None:
-            self._history_client = BharatStockClient()
+            if self._provider == "nse-bhavcopy":
+                if self._storage_root is None:
+                    raise ValueError("storage root required for nse-bhavcopy history")
+                self._history_client = NseCaptureClient(
+                    storage_root=self._storage_root,
+                    request_gate=lambda: time.sleep(0.1),
+                )
+            else:
+                self._history_client = BharatStockClient()
         return self._history_client.history(
             instrument, end - timedelta(days=_HISTORY_CALENDAR_DAYS - 1), end
         )
@@ -1318,8 +1340,19 @@ def _evaluate_stock_eligibility_from_admitted_record_v3(  # noqa: C901 - explici
     )
 
 
+def _live_providers(
+    *, clock: Callable[[], datetime], storage_root: Path, provider: str
+) -> _V3Providers:
+    """Build the live provider stack without changing the BharatStock test seam."""
+    if provider == "bharatstock":
+        return _LiveProviders(clock=clock)
+    if provider == "nse-bhavcopy":
+        return _LiveProviders(clock=clock, storage_root=storage_root, provider=provider)
+    raise ValueError("unsupported provider")
+
+
 def evaluate_stock_eligibility_from_record_v3(
-    storage_root: Path, observation: str
+    storage_root: Path, observation: str, *, provider: str = "bharatstock"
 ) -> dict[str, object]:
     """Read one retained record and run the bounded automatic V3 safety screen."""
     root, handle = _valid_request(storage_root, observation)
@@ -1327,7 +1360,7 @@ def evaluate_stock_eligibility_from_record_v3(
         read_stock_observation_v1(root, handle),
         handle,
         storage_root=root,
-        providers=_LiveProviders(clock=_utc_now),
+        providers=_live_providers(clock=_utc_now, storage_root=root, provider=provider),
         clock=_utc_now,
     )
 

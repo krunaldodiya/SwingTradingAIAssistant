@@ -4,8 +4,8 @@ from typing import Final
 
 CURRENT_STOCK_RESEARCH_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/bharatstock.py": "65c55ba3de3d492c9663742e2f7021f9e87d19156413f851aef69722c80abba3",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "7b14ace434012d19bd2de5b3bc5ce89d87bf03c23f3bc618f7a84e1a41440e43",
-    "src/swing_trading_ai_assistant/market_data/bharatstock_capture_runtime_identity_manifest.py": "fb18280322f956c4449c774442bf83dfd23f66203183c3fd4ff18335d94a43a6",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "af051a21adf2a0b9459ad119234d2e9bfaa25027d90e4806f96859ceb030b405",
+    "src/swing_trading_ai_assistant/market_data/bharatstock_capture_runtime_identity_manifest.py": "d1e46781f2a60bc4f8a4ca130bb4fdb954f3eb6a70e0fe611e4d3d5e6ede7d92",
     "src/swing_trading_ai_assistant/market_data/capture_forward_adjusted_ohlcv.py": "392431179a4ec08d18f117fc584c6c8b413e5646102f20618b8745bfa292b8b7",
     "src/swing_trading_ai_assistant/market_data/catalog.py": "beeaef5bf4458710c43491cfb1187e77d000d625328891de4f990b388f0b4f03",
     "src/swing_trading_ai_assistant/market_data/cli.py": "993303a1ebdab7990e391b63576e05fb25f35fc401c2e9a3a0bd5e1f7e6a3935",
@@ -14,7 +14,7 @@ CURRENT_STOCK_RESEARCH_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/current_evidence_acquisition.py": "86f4ef5420d756ae0fd3b458616125dfdbf3851c7c5f3dcbacbc2b8c608af9b5",
     "src/swing_trading_ai_assistant/market_data/current_evidence_acquisition_runtime_identity_manifest.py": "3f3b456dd8947a8c04209a32a82da75a33b6d7dca671fbdc61580e99c1ca4135",
     "src/swing_trading_ai_assistant/market_data/current_industry_classification.py": "04df27c6fe19c43dd448c42e6e7ea9a38a0ccda67c6a7ad2fd6e8209de02381c",
-    "src/swing_trading_ai_assistant/market_data/current_stock_research.py": "b4704f8c29c1a1707d99347335b7da255ec527513acfc0b5bce9c7fae66236c9",
+    "src/swing_trading_ai_assistant/market_data/current_stock_research.py": "7206a444ed9fae6859c02f46eb6203cfd07cd43f1836f3c35459449eb4c49b38",
     "src/swing_trading_ai_assistant/market_data/http.py": "ef5becb9960502f2808c3353099fc285de4d908d2eae7da65816266e2d02cd6e",
     "src/swing_trading_ai_assistant/market_data/instrument_snapshot.py": "f1c6da70dfce71bc19e4500198a88244d91163b0838795839c2651057e18132d",
     "src/swing_trading_ai_assistant/market_data/instruments.py": "88da37f7a12c1e7e8a3dfa44c2755e12581f986886728b6addce91e851123029",

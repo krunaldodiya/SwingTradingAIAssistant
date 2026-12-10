@@ -51,8 +51,8 @@ run_with_secrets() {
 }
 
 dow=$(date -d "$STAMP" +%u)
-hour=$(date +%-H)
-minute=$(date +%-M)
+hour=$(TZ=Asia/Kolkata date +%-H)
+minute=$(TZ=Asia/Kolkata date +%-M)
 if [ "$dow" -ge 6 ]; then
   echo "$(date -Is) skipped: weekend (NSE closed)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP weekend"
@@ -163,16 +163,16 @@ SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-eviden
 CAPTURE_RECEIPT="$LOG/capture-$STAMP.json"
 CAPTURE_COMMAND=${SWING_CAPTURE_COMMAND:-$REPO/scripts/capture_provider_data.sh}
 CAPTURE_SERVICE=${SWING_CAPTURE_SERVICE:-swing-data-capture.service}
-# The whole pass must fit swing-daily-scan.service TimeoutStartSec=5400:
-#   preflight (unit/lease wait + capture resume) 1740
+# The whole pass must fit swing-daily-scan.service TimeoutStartSec=6300:
+#   preflight (unit/lease wait + capture retry) 2700 (16:45 -> 17:30)
 #   + capture kill-after grace 30
 #   + scan 2400
 #   + post-scan analysis/research/ledger reserve 600
-#   = 4770, leaving 630 seconds of margin.
+#   = 5730, leaving 570 seconds of margin.
 # The 2026-12-01 200-member scan took about 1609 seconds; 1200 was too short.
 # The preflight budget is one deadline shared by the unit wait, the storage
-# lease wait, and the capture resume, so no path can exceed it.
-CAPTURE_PREFLIGHT_BUDGET=${SWING_CAPTURE_PREFLIGHT_BUDGET:-1740}
+# lease wait, and the capture retry loop, so no path can exceed it.
+CAPTURE_PREFLIGHT_BUDGET=${SWING_CAPTURE_PREFLIGHT_BUDGET:-2700}
 CAPTURE_POLL_SECONDS=${SWING_CAPTURE_POLL_SECONDS:-10}
 CAPTURE_TIMEOUT=${SWING_CAPTURE_TIMEOUT:-1200}
 CAPTURE_KILL_AFTER=${SWING_CAPTURE_KILL_AFTER:-30}
@@ -181,7 +181,7 @@ CAPTURE_LOG="$LOG/capture-preflight-$STAMP.log"
 capture_receipt_complete() {
   [ -f "$CAPTURE_RECEIPT" ] || return 1
   [ "$(
-    python3 - "$CAPTURE_RECEIPT" <<'PY'
+    python3 - "$CAPTURE_RECEIPT" "$SCAN_PROVIDER" "$STAMP" <<'PY'
 import json
 import sys
 
@@ -192,10 +192,13 @@ except (OSError, ValueError):
     value = {}
 if not isinstance(value, dict):
     value = {}
+provider, stamp = sys.argv[2], sys.argv[3]
 sessions = value.get("sessions")
 sessions = sessions if isinstance(sessions, dict) else {}
 adjusted = value.get("adjusted")
 adjusted = adjusted if isinstance(adjusted, dict) else {}
+adjusted_range = adjusted.get("range")
+adjusted_range = adjusted_range if isinstance(adjusted_range, dict) else {}
 remaining = value.get("remaining_pending")
 if not isinstance(remaining, int):
     remaining = sessions.get("remaining_pending")
@@ -205,8 +208,11 @@ except (TypeError, ValueError):
     failed = 1
 complete = (
     value.get("status") == "COMPLETE"
+    and value.get("provider") == provider
     and sessions.get("status") in {"COMPLETE", "SKIPPED"}
+    and sessions.get("latest_session") == stamp
     and adjusted.get("status") in {"COMPLETE", "SKIPPED"}
+    and adjusted_range.get("end") == stamp
     and failed == 0
     and remaining == 0
 )
@@ -330,12 +336,20 @@ if [ -z "$CAPTURE_BUSY" ]; then
 fi
 
 if [ -z "$CAPTURE_BUSY" ]; then
-  if capture_receipt_complete; then
-    CAPTURE_STATE=COMPLETE
-    echo "$(date -Is) capture preflight: receipt complete; scan reuses it" \
-      >> "$CAPTURE_LOG"
-  else
-    remaining=$(( preflight_deadline - $(date +%s) ))
+  first_attempt=1
+  while :; do
+    if capture_receipt_complete; then
+      CAPTURE_STATE=COMPLETE
+      echo "$(date -Is) capture preflight: receipt complete; scan reuses it" \
+        >> "$CAPTURE_LOG"
+      break
+    fi
+    now=$(date +%s)
+    if [ "$first_attempt" -eq 0 ] && [ "$now" -ge "$preflight_deadline" ]; then
+      break
+    fi
+    first_attempt=0
+    remaining=$(( preflight_deadline - now ))
     [ "$remaining" -gt 0 ] || remaining=1
     [ "$remaining" -le "$CAPTURE_TIMEOUT" ] || remaining=$CAPTURE_TIMEOUT
     echo "$(date -Is) capture preflight: running $CAPTURE_COMMAND (bounded ${remaining}s)" \
@@ -347,25 +361,34 @@ if [ -z "$CAPTURE_BUSY" ]; then
       >> "$CAPTURE_LOG"
     if capture_receipt_complete; then
       CAPTURE_STATE=COMPLETE
+      echo "$(date -Is) capture preflight: receipt complete after capture" \
+        >> "$CAPTURE_LOG"
+      break
     fi
-  fi
+    now=$(date +%s)
+    if [ "$now" -ge "$preflight_deadline" ]; then
+      break
+    fi
+    remaining=$(( preflight_deadline - now ))
+    sleep_for=$CAPTURE_POLL_SECONDS
+    [ "$sleep_for" -le "$remaining" ] || sleep_for=$remaining
+    [ "$sleep_for" -gt 0 ] || sleep_for=1
+    sleep "$sleep_for"
+  done
 fi
 
-if [ -n "$CAPTURE_BUSY" ]; then
-  # Capture and research must not run concurrently. A unit or a manual holder
-  # that outlasts the preflight budget means this pass cannot both finish the
-  # capture and scan inside the service deadline, so fail closed instead of
-  # scanning beside it.
-  echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$CAPTURE_BUSY" \
+if [ -n "$CAPTURE_BUSY" ] || [ "$CAPTURE_STATE" != "COMPLETE" ]; then
+  # Capture and research must not run concurrently, and research must not start
+  # from an unpublished or stale stamp. Fail closed rather than scanning with a
+  # missing terminal session or a receipt from another provider.
+  reason=${CAPTURE_BUSY:-receipt}
+  echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$reason" \
     >> "$CAPTURE_LOG"
-  echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$CAPTURE_BUSY" \
+  echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$reason" \
     >> "$LOG/scan-$STAMP.err"
   exit 75
 fi
-
-if [ "$CAPTURE_STATE" = "COMPLETE" ]; then
-  SCAN_ARGS+=(--reuse-captured-terminal)
-fi
+SCAN_ARGS+=(--reuse-captured-terminal)
 echo "$(date -Is) research_target_ist=$RESEARCH_TARGET_IST provider=$SCAN_PROVIDER" \
   >> "$LOG/scan-$STAMP.err"
 timeout "$SCAN_TIMEOUT" "$DOPPLER" run \

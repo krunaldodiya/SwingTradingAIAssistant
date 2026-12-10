@@ -196,19 +196,24 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _configuration_identity() -> str:
-    return _digest(
-        _canonical(
-            {
-                "max_members": _MAX_MEMBERS,
-                "max_sessions": _MAX_SESSIONS,
-                "persistence": "held-descriptor-immutable-v3",
-                "processing_revision": _PROCESSING_REVISION_V3,
-                "provider_source": PROVIDER_SOURCE,
-                "source_profile": SOURCE_PROFILE_V3,
-            }
-        )
-    )
+def _configuration_identity(
+    profile: CaptureProfile = BHARATSTOCK_CAPTURE_PROFILE,
+) -> str:
+    value: dict[str, object] = {
+        "max_members": _MAX_MEMBERS,
+        "max_sessions": _MAX_SESSIONS,
+        "persistence": "held-descriptor-immutable-v3",
+        "processing_revision": _PROCESSING_REVISION_V3,
+        "provider_source": profile.provider_source,
+        "source_profile": profile.source_profile,
+    }
+    # The BharatStock payload is the historical V3 payload. Adding fields only
+    # for a non-BharatStock profile keeps every retained V3 request identity
+    # readable while making the NSE configuration identity distinct.
+    if profile != BHARATSTOCK_CAPTURE_PROFILE:
+        value["price_basis"] = profile.price_basis
+        value["volume_basis"] = profile.volume_basis
+    return _digest(_canonical(value))
 
 
 def _schema_identity() -> str:
@@ -350,15 +355,28 @@ class CaptureRequestV2:
     schedule_identity_sha256: str
     selection_identity_sha256: str
     parent_revision_sha256: str | None = None
+    capture_profile: CaptureProfile = BHARATSTOCK_CAPTURE_PROFILE
     schema_identity_sha256: str = field(default_factory=_schema_identity)
     runtime_code_identity_sha256: str = field(default_factory=_runtime_identity)
-    configuration_identity_sha256: str = field(default_factory=_configuration_identity)
+    configuration_identity_sha256: str | None = None
     contract_version: str = CONTRACT_VERSION_V3
     terminal_missing_policy: Literal["LEGACY", "EXACT_LAST_SESSION"] = "LEGACY"
     request_identity_sha256: str = field(init=False)
 
     def __post_init__(self) -> None:
         cutoff = _instant(self.decision_cutoff)
+        if type(
+            self.capture_profile
+        ) is not CaptureProfile or self.capture_profile not in {
+            BHARATSTOCK_CAPTURE_PROFILE,
+            NSE_CAPTURE_PROFILE,
+        }:
+            raise ValueError("BharatStock capture request is invalid")
+        configuration_identity = _configuration_identity(self.capture_profile)
+        if self.configuration_identity_sha256 is None:
+            object.__setattr__(
+                self, "configuration_identity_sha256", configuration_identity
+            )
         if (
             self.contract_version != CONTRACT_VERSION_V3
             or self.terminal_missing_policy not in {"LEGACY", "EXACT_LAST_SESSION"}
@@ -396,7 +414,7 @@ class CaptureRequestV2:
             or self.schema_identity_sha256 != _schema_identity()
             or self.runtime_code_identity_sha256
             not in (_runtime_identity(), *_READ_ONLY_RUNTIME_IDENTITIES_V3)
-            or self.configuration_identity_sha256 != _configuration_identity()
+            or self.configuration_identity_sha256 != configuration_identity
         ):
             raise ValueError("BharatStock capture request is invalid")
         object.__setattr__(self, "decision_cutoff", cutoff)
@@ -426,9 +444,41 @@ class CaptureRequestV2:
         }
         if include_request_identity:
             value["request_identity_sha256"] = self.request_identity_sha256
+        if self.capture_profile != BHARATSTOCK_CAPTURE_PROFILE:
+            value["capture_profile"] = {
+                "provider_source": self.capture_profile.provider_source,
+                "source_profile": self.capture_profile.source_profile,
+                "price_basis": self.capture_profile.price_basis,
+                "volume_basis": self.capture_profile.volume_basis,
+            }
         if self.terminal_missing_policy != "LEGACY":
             value["terminal_missing_policy"] = self.terminal_missing_policy
         return value
+
+
+def bind_capture_request_profile(
+    request: CaptureRequestV2, profile: CaptureProfile
+) -> CaptureRequestV2:
+    """Bind one request to the active client evidence profile.
+
+    BharatStock requests keep their historical identity because the profile is
+    the default and is not serialized. NSE requests gain a distinct profile key
+    and configuration identity, so they can never reuse a BharatStock pointer.
+    """
+    if type(request) is not CaptureRequestV2:
+        raise ValueError("BharatStock capture request is invalid")
+    if type(profile) is not CaptureProfile or profile not in {
+        BHARATSTOCK_CAPTURE_PROFILE,
+        NSE_CAPTURE_PROFILE,
+    }:
+        raise ValueError("capture profile is invalid")
+    if request.capture_profile == profile:
+        return request
+    return replace(
+        request,
+        capture_profile=profile,
+        configuration_identity_sha256=None,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -916,6 +966,23 @@ def _validate_predecessor_revision(revision: _PredecessorCaptureRevisionV2) -> N
     _validate_shared_failure(revision)
 
 
+def _capture_profile_from_value(value: object) -> CaptureProfile:
+    if value is None:
+        return BHARATSTOCK_CAPTURE_PROFILE
+    if type(value) is not dict:
+        raise ValueError
+    row = cast(dict[str, object], value)
+    profile = CaptureProfile(
+        provider_source=cast(str, row["provider_source"]),
+        source_profile=cast(str, row["source_profile"]),
+        price_basis=cast(str, row["price_basis"]),
+        volume_basis=cast(str, row["volume_basis"]),
+    )
+    if profile not in {BHARATSTOCK_CAPTURE_PROFILE, NSE_CAPTURE_PROFILE}:
+        raise ValueError
+    return profile
+
+
 def _request_from_value(value: object) -> CaptureRequestV2:
     if type(value) is not dict:
         raise ValueError
@@ -940,6 +1007,7 @@ def _request_from_value(value: object) -> CaptureRequestV2:
         schedule_identity_sha256=cast(str, row["schedule_identity_sha256"]),
         selection_identity_sha256=cast(str, row["selection_identity_sha256"]),
         parent_revision_sha256=cast(str | None, row["parent_revision_sha256"]),
+        capture_profile=_capture_profile_from_value(row.get("capture_profile")),
         schema_identity_sha256=cast(str, row["schema_identity_sha256"]),
         runtime_code_identity_sha256=cast(str, row["runtime_code_identity_sha256"]),
         configuration_identity_sha256=cast(str, row["configuration_identity_sha256"]),
@@ -1520,7 +1588,7 @@ def _member_result(  # noqa: C901 - explicit provider and evidence boundaries
     return CaptureMemberResultV2(member, "OBSERVED", None, history)
 
 
-def _acquire_revision(
+def _acquire_revision(  # noqa: C901 - explicit profile and evidence bounds
     request: CaptureRequestV2,
     client: CapturePriceClient | None,
     clock: Callable[[], datetime] | None,
@@ -1534,6 +1602,8 @@ def _acquire_revision(
     profile = getattr(active_client, "capture_profile", BHARATSTOCK_CAPTURE_PROFILE)
     if type(profile) is not CaptureProfile:
         raise ValueError("capture profile is invalid")
+    if request.capture_profile != profile:
+        raise ValueError("capture request profile does not match the client")
     results: list[CaptureMemberResultV2] = []
     shared_failure: str | None = None
     for member in request.members:
@@ -1723,6 +1793,9 @@ def capture_bharatstock_v2(
     It is validated but never entered or closed here.
     """
 
+    active_client = BharatStockClient() if client is None else client
+    profile = getattr(active_client, "capture_profile", BHARATSTOCK_CAPTURE_PROFILE)
+    request = bind_capture_request_profile(request, profile)
     preflight = _capture_preflight(request, store_root, schedule_root, lease=lease)
     if isinstance(preflight, CaptureResultV2):
         return preflight
@@ -1765,7 +1838,7 @@ def capture_bharatstock_v2(
             acquiring_evidence = True
             effect_guard = _capture_effect_guard(request, operation, clock)
             revision = _acquire_revision(
-                request, client, clock, effect_guard=effect_guard
+                request, active_client, clock, effect_guard=effect_guard
             )
             acquiring_evidence = False
             if isinstance(revision, CaptureResultV2):

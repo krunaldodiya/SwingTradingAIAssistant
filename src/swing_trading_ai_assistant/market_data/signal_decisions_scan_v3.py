@@ -1025,6 +1025,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                 storage_root,
                 state.previous_observation_identity_sha256,
                 handle,
+                provider=provider,
             )
         else:
             current_session = _structure_session(obs_result.packet)
@@ -1050,6 +1051,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                     storage_root,
                     state.previous_observation_identity_sha256,
                     state.current_observation_identity_sha256,
+                    provider=provider,
                 )
                 obs_result = stored
                 handle = state.current_observation_identity_sha256
@@ -1058,6 +1060,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                     storage_root,
                     state.current_observation_identity_sha256,
                     handle,
+                    provider=provider,
                 )
                 advance_scanner_pair_state_v1(
                     storage_root,
@@ -1082,7 +1085,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     else:
         try:
             elig_result = evaluate_stock_eligibility_from_record_v3(
-                storage_root, handle
+                storage_root, handle, provider=provider
             )
         except Exception:
             return _unavailable_result(symbol, "OBSERVATION_OR_PROVIDER_UNAVAILABLE")

@@ -1143,21 +1143,32 @@ def _utc_now() -> datetime:
 
 
 def evaluate_signal_decision_from_records_v3(
-    storage_root: Path, previous: str, current: str
+    storage_root: Path,
+    previous: str,
+    current: str,
+    *,
+    provider: str = "bharatstock",
 ) -> dict[str, object]:
     """Read an exact retained pair and emit a bounded V3 decision explanation."""
     root, previous_handle, current_handle = _valid_request(
         storage_root, previous, current
     )
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported provider")
     previous_observation = read_stock_observation_v1(root, previous_handle)
     current_observation = read_stock_observation_v1(root, current_handle)
+    providers = (
+        _LiveProviders(clock=_utc_now)
+        if provider == "bharatstock"
+        else _LiveProviders(clock=_utc_now, storage_root=root, provider=provider)
+    )
     return _evaluate_signal_decision_from_admitted_records_v3(
         previous_observation,
         previous_handle,
         current_observation,
         current_handle,
         storage_root=root,
-        providers=_LiveProviders(clock=_utc_now),
+        providers=providers,
         clock=_utc_now,
     )
 

@@ -20,6 +20,7 @@ from swing_trading_ai_assistant.market_data.bharatstock import (
     BharatStockClient,
     BharatStockDailyPrice,
     BharatStockHistory,
+    BharatStockInstrument,
 )
 from swing_trading_ai_assistant.market_data.corporate_actions import (
     UPSTOX_CORPORATE_ACTIONS_ADAPTER_RELEASE_V1,
@@ -1210,3 +1211,41 @@ def test_v3_eligibility_output_limit_accepts_exact_bound_and_rejects_one_more() 
     assert len(_canonical_bytes(at_limit)) == _MAX_RESULT_BYTES
     with pytest.raises(ValueError, match="result exceeds output limit"):
         finalize("x" * (remaining + 1))
+
+
+def test_live_providers_use_the_nse_history_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+    calls: list[tuple[object, date, date]] = []
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            calls.append((instrument, start, end))
+            return "history"
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    instrument = BharatStockInstrument("INE002A01018", "NSE", "RELIANCE")
+    result = providers.get_history(instrument, date(2026, 10, 23))
+
+    assert result == "history"
+    assert seen["storage_root"] == tmp_path
+    assert callable(seen["request_gate"])
+    assert calls[0][0] == instrument
+    assert calls[0][2] == date(2026, 10, 23)
+
+
+def test_live_providers_reject_nse_without_a_storage_root() -> None:
+    with pytest.raises(ValueError, match="storage root required"):
+        stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+            clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+            provider="nse-bhavcopy",
+        )

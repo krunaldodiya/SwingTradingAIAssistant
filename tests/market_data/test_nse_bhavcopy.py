@@ -554,3 +554,27 @@ def test_rate_limit_is_typed() -> None:
         provider.fetch_daily_bars(_instrument(), session, session)
 
     assert error.value.code == "RATE_LIMITED"
+
+
+def test_missing_corporate_action_source_fails_closed() -> None:
+    session = date(2023, 1, 2)
+    body = _legacy_csv(
+        [
+            (
+                "KOTAKBANK",
+                "EQ",
+                "1827.80",
+                "1830.00",
+                "1820.00",
+                "1825.05",
+                "1125001",
+                _OLD_KOTAK_ISIN,
+            )
+        ]
+    )
+    provider = _provider(_Transport({_session_url(session): body}))
+
+    with pytest.raises(DailyProviderError) as error:
+        provider.fetch_daily_bars(_instrument(), session, session)
+
+    assert error.value.code == "CORPORATE_ACTION_UNAVAILABLE"

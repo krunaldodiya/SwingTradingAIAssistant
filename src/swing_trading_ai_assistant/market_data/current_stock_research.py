@@ -30,11 +30,14 @@ from .bharatstock import (
     BharatStockInstrument,
 )
 from .bharatstock_capture import (
+    BHARATSTOCK_CAPTURE_PROFILE,
     CapturePriceClient,
+    CaptureProfile,
     CaptureRequestV2,
     CaptureResultV2,
     CaptureRevisionUnavailableV2,
     CaptureRevisionV2,
+    bind_capture_request_profile,
     capture_bharatstock_v2,
     read_bharatstock_capture_revision_v2,
     schedule_identity_v2,
@@ -657,6 +660,10 @@ def _prepare_capture(
     prior: CaptureRevisionV2 | None,
     request_attempt_observer: Callable[[CaptureRequestV2], None] | None = None,
 ) -> CaptureResultV2:
+    profile = getattr(client, "capture_profile", BHARATSTOCK_CAPTURE_PROFILE)
+    if type(profile) is not CaptureProfile:
+        raise ValueError("capture profile is invalid")
+    request = bind_capture_request_profile(request, profile)
     if (
         refresh
         and prior is not None
