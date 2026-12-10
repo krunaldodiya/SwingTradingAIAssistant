@@ -5,7 +5,7 @@ import json
 import os
 import stat
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
@@ -25,6 +25,7 @@ from equity_data_downloader import (
     read_retained_yahoo_daily_ohlcv_v2,
 )
 from swing_trading_ai_assistant.market_data.bharatstock import (
+    BharatStockClient,
     BharatStockDailyPrice,
     BharatStockError,
     BharatStockHistory,
@@ -978,4 +979,100 @@ def test_nse_reuse_rejects_a_dataset_missing_an_expected_session(
             client=_Client(),
             provider="nse-bhavcopy",
             expected_sessions=(_START, _END),
+        )
+
+
+def test_nse_configuration_identity_is_provider_specific(tmp_path: Path) -> None:
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        client=_Client(),
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+
+    metadata = pq.read_metadata(Path(receipt.destination)).metadata
+    assert metadata[b"configuration_identity_sha256"].decode("ascii") == (
+        core._configuration_identity(core._NSE_PROFILE)
+    )
+    assert core._configuration_identity(core._NSE_PROFILE) != (
+        core._configuration_identity(core._BHARATSTOCK_PROFILE)
+    )
+
+
+def test_new_provider_client_uses_the_bharatstock_profile(tmp_path: Path) -> None:
+    client = core._new_provider_client(tmp_path, core._BHARATSTOCK_PROFILE)
+
+    assert isinstance(client, BharatStockClient)
+
+
+def test_provider_history_identity_mismatch_fails(tmp_path: Path) -> None:
+    class _WrongInstrumentClient(_Client):
+        def history(
+            self,
+            instrument: BharatStockInstrument,
+            start: date,
+            end: date,
+            *,
+            expected_sessions: tuple[date, ...] | None = None,
+        ) -> BharatStockHistory:
+            del expected_sessions
+            return _history(_OTHER)
+
+    with pytest.raises(DownloadError, match="provider history identity is invalid"):
+        download_daily_ohlcv(
+            (_MEMBER,),
+            _START,
+            _END,
+            tmp_path,
+            client=_WrongInstrumentClient(),
+            provider="nse-bhavcopy",
+        )
+
+
+def test_provider_session_outside_the_requested_period_fails(
+    tmp_path: Path,
+) -> None:
+    class _OutsideSessionClient(_Client):
+        def history(
+            self,
+            instrument: BharatStockInstrument,
+            start: date,
+            end: date,
+            *,
+            expected_sessions: tuple[date, ...] | None = None,
+        ) -> BharatStockHistory:
+            del expected_sessions
+            history = _history(instrument)
+            return BharatStockHistory(
+                history.instrument,
+                (
+                    BharatStockDailyPrice(
+                        _END + timedelta(days=1),
+                        Decimal(100),
+                        Decimal(104),
+                        Decimal(98),
+                        Decimal(102),
+                        1000,
+                        Decimal(51),
+                        Decimal("0.5"),
+                    ),
+                ),
+                history.retrieved_at,
+                history.response_sha256s,
+                history.request_count,
+            )
+
+    with pytest.raises(
+        DownloadError, match="provider session outside requested period"
+    ):
+        download_daily_ohlcv(
+            (_MEMBER,),
+            _START,
+            _END,
+            tmp_path,
+            client=_OutsideSessionClient(),
+            provider="nse-bhavcopy",
         )

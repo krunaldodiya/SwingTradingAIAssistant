@@ -705,3 +705,34 @@ def test_update_paper_trades_keeps_each_records_own_provider(tmp_path: Path) -> 
         "unreadable_records": 0,
         "implausible_bars": 0,
     }
+
+
+def test_log_candidates_rejects_an_unknown_price_provider(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unsupported price provider"):
+        log_candidates_from_scan(tmp_path, _sample_scan_result("upstox"))
+
+
+def test_update_paper_trades_skips_an_unknown_record_provider(tmp_path: Path) -> None:
+    logged = log_candidates_from_scan(tmp_path, _sample_scan_result())
+    trade_id = str(logged[0]["trade_id"])
+    path = tmp_path / "paper-observations-v1" / f"{trade_id}.json"
+    record = json.loads(path.read_text())
+    record["price_provider"] = "upstox"
+    path.write_text(json.dumps(record))
+
+    updated = update_paper_trades(tmp_path, provider="nse-bhavcopy")
+
+    assert updated[0]["price_provider"] == "upstox"
+    assert "data_quality" not in updated[0]
+
+
+def test_log_candidates_rejects_a_relative_storage_root() -> None:
+    with pytest.raises(ValueError, match="invalid storage root"):
+        log_candidates_from_scan(Path("relative"), _sample_scan_result())
+
+
+def test_log_candidates_accepts_the_envelope_shape(tmp_path: Path) -> None:
+    logged = log_candidates_from_scan(tmp_path, {"scan": _sample_scan_result()})
+
+    assert len(logged) == 1
+    assert logged[0]["symbol"] == "PFC"

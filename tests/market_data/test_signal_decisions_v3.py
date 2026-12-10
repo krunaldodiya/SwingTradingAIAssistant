@@ -453,6 +453,7 @@ def test_v3_decision_public_sdk_accepts_only_retained_record_handles() -> None:
         "storage_root",
         "previous",
         "current",
+        "provider",
     }
 
 

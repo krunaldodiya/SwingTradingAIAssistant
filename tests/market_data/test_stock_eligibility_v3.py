@@ -1453,3 +1453,157 @@ def test_live_providers_allow_an_older_gap_outside_the_recent_window(
         BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
     )
     assert result.rows[-1].session == end
+
+
+def test_live_providers_reject_an_unknown_provider() -> None:
+    with pytest.raises(ValueError, match="unsupported provider"):
+        stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+            clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+            provider="upstox",
+        )
+
+
+def test_live_providers_require_a_recent_schedule_for_nse_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            del start
+            row = BharatStockDailyPrice(
+                end,
+                Decimal("100"),
+                Decimal("102"),
+                Decimal("99"),
+                Decimal("101"),
+                1000,
+                Decimal("101"),
+                Decimal("1"),
+            )
+            return BharatStockHistory(
+                instrument,
+                (row,),
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    with pytest.raises(BharatStockError) as error:
+        providers.get_history(
+            BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
+        )
+    assert error.value.category == "HISTORY_INCOMPLETE"
+
+
+def test_live_providers_reuse_the_bharatstock_history_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    instrument = BharatStockInstrument("INE002A01018", "NSE", "RELIANCE")
+    calls: list[object] = []
+
+    class FakeBharatClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, member, start, end):  # noqa: ANN001
+            calls.append(member)
+            row = BharatStockDailyPrice(
+                end,
+                Decimal("100"),
+                Decimal("102"),
+                Decimal("99"),
+                Decimal("101"),
+                1000,
+                Decimal("101"),
+                Decimal("1"),
+            )
+            return BharatStockHistory(
+                member,
+                (row,),
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(
+        stock_eligibility_v3_module, "BharatStockClient", FakeBharatClient
+    )
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        provider="bharatstock",
+    )
+
+    first = providers.get_history(instrument, end)
+    second = providers.get_history(instrument, end)
+
+    assert first.rows[-1].session == end
+    assert second.rows[-1].session == end
+    assert calls == [instrument, instrument]
+
+
+def test_live_providers_reuse_quote_and_action_clients(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    quote = object()
+    actions = object()
+    constructed: list[str] = []
+
+    class FakeTokenProvider:
+        def get_access_token(self) -> str:
+            return "token"
+
+    class FakeQuoteClient:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            del args, kwargs
+            constructed.append("quote")
+
+        def fetch(self, isin: str, symbol: str, token: str) -> object:
+            assert token
+            return (quote, isin, symbol)
+
+    class FakeActionsClient:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            del args, kwargs
+            constructed.append("actions")
+
+        def fetch_strict_with_access_token(self, isin: str, token: str) -> object:
+            assert token
+            return (actions, isin)
+
+    monkeypatch.setattr(
+        stock_eligibility_v3_module,
+        "EnvironmentAccessTokenProvider",
+        FakeTokenProvider,
+    )
+    monkeypatch.setattr(
+        stock_eligibility_v3_module, "UpstoxFullQuoteV3Client", FakeQuoteClient
+    )
+    monkeypatch.setattr(
+        stock_eligibility_v3_module,
+        "UpstoxCorporateActionsClientV1",
+        FakeActionsClient,
+    )
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        provider="bharatstock",
+    )
+
+    first_quote = providers.get_quote("INE002A01018", "RELIANCE")
+    second_quote = providers.get_quote("INE002A01018", "RELIANCE")
+    first_actions = providers.get_corporate_actions("INE002A01018")
+    second_actions = providers.get_corporate_actions("INE002A01018")
+
+    assert first_quote == second_quote == (quote, "INE002A01018", "RELIANCE")
+    assert first_actions == second_actions == (actions, "INE002A01018")
+    assert constructed == ["quote", "actions"]
