@@ -34,6 +34,7 @@ MARKET_DATA_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "capture_forward_adjusted_ohlcv_runtime_identity_manifest.py": "8af6b5210c0b0ecad52510a88fbe2e43d0b2aafbc200b59e7de9f0f9993da94d",
     "catalog.py": "beeaef5bf4458710c43491cfb1187e77d000d625328891de4f990b388f0b4f03",
     "cli.py": "3affcedd5a64d2c5515d5497e4301c68e194a4506d00e240a606c5e2fd35fed7",
+    "staged_paper.py": "6bd8bfe08e7c278abb1beb5ae6ed5b1facdefb551dd1fbd340d44892e0814bda",
     "corporate_actions.py": "65507d4b4dc08f33a871716c77b5b04fbfdc01fbc08ef1d224a620991c4973fb",
     "credentials.py": "bc6b8847a2c57647071d636a43bcb82b3521bfe435944ce289822fbf583b675b",
     "current_cohort.py": "4408415c58284d10b14bfbe9e6bc4a2989209fc09ebe381c8558cab4f4457153",
