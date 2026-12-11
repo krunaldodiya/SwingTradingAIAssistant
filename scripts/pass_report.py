@@ -795,6 +795,17 @@ def _live_funnel(
     }
 
 
+def _load_staged_paper_scoreboard(storage_root: Path, session: str) -> Json | None:
+    raw = _load(storage_root / "staged-paper-v1" / "scoreboard.json")
+    if not isinstance(raw, dict):
+        return None
+    if str(raw.get("session") or "") != session:
+        stale = dict(raw)
+        stale["_stale_session"] = str(raw.get("session") or "unknown")
+        return stale
+    return raw
+
+
 def build_report(
     storage_root: Path,
     day: str | None,
@@ -896,6 +907,9 @@ def build_report(
     }
     if heat_context is not None:
         report["portfolio_heat"] = heat_context
+    staged_paper = _load_staged_paper_scoreboard(storage_root, session)
+    if staged_paper is not None:
+        report["staged_paper"] = staged_paper
     return report
 
 
@@ -1041,6 +1055,54 @@ def _render_paper_tracking_lines(paper: Json) -> list[str]:
             f"win {stats.get('win_rate_percent') or '—'}, "
             f"net avg {stats.get('net_average_r_return') or '—'}."
         )
+    return lines
+
+
+def _render_staged_paper_lines(report: Json) -> list[str]:
+    raw = report.get("staged_paper")
+    if not isinstance(raw, dict):
+        return []
+    board = _mapping(raw)
+    pass_bar = _mapping(board.get("pass_bar"))
+    staged = _mapping(board.get("staged"))
+
+    def fmt(value: object) -> str:
+        return "—" if value is None else str(value)
+
+    stale_note = (
+        f" (stale: scoreboard session {board.get('_stale_session')})"
+        if board.get("_stale_session")
+        else ""
+    )
+    lines = [
+        "",
+        "## Staged paper test (fake money)",
+        "",
+        f"- Pass bar (Plan 94): `{pass_bar.get('status') or 'UNKNOWN'}`; "
+        f"staged closed trades {fmt(staged.get('closed'))}; "
+        f"sessions {fmt(board.get('session_count'))}.{stale_note}",
+        "",
+        "| Book | Trades | Closed | Win% | PF | Return% | MaxDD% |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for label, key in (
+        ("Baseline (next-open)", "baseline"),
+        ("Staged (retest)", "staged"),
+        ("Dynamic scaled", "dynamic"),
+    ):
+        book = _mapping(board.get(key))
+        lines.append(
+            f"| {label} | {fmt(book.get('trades'))} | {fmt(book.get('closed'))} "
+            f"| {fmt(book.get('win_pct'))} | {fmt(book.get('profit_factor'))} "
+            f"| {fmt(book.get('return_pct'))} | {fmt(book.get('max_drawdown_pct'))} |"
+        )
+    lines.extend(
+        [
+            "",
+            "- Paper research only: no orders were placed. All books use retained "
+            "bars with identical exit rules; live promotion requires the frozen pass bar.",
+        ]
+    )
     return lines
 
 
@@ -1260,6 +1322,7 @@ def render(report: Json) -> str:
     lines.extend(_render_paper_tracking_lines(_mapping(report.get("paper_tracking"))))
 
     lines.extend(_render_portfolio_heat_lines(report))
+    lines.extend(_render_staged_paper_lines(report))
     lines.extend(_render_funnel_lines(report))
     lines.extend(["", "## Market breadth", ""])
     if breadth.get("present"):

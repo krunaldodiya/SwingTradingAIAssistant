@@ -235,6 +235,7 @@ from .setup_research_selection import (
     selection_research_available,
 )
 from .setup_screen import screen_setup_current
+from .staged_paper import update_staged_paper
 from .storage_root_lease import StorageRootLease, StorageRootLeaseError
 from .watchlist_screen import screen_watchlist_current
 from .workflow_coordination import PublicationGateV1
@@ -702,6 +703,29 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="PORTFOLIO_HEAT_JSON",
     )
     premarket.add_argument("--output", choices=("json",), required=True)
+    staged_paper = commands.add_parser(
+        "staged-paper-update",
+        help="advance the forward paper books (baseline/staged/dynamic) to a session",
+        description=(
+            "Paper-only bookkeeping over retained scan artifacts and bars "
+            "(Plan 94). Never calls a broker and never places an order."
+        ),
+    )
+    staged_paper.add_argument(
+        "--storage-root",
+        type=Path,
+        required=True,
+        metavar="ABSOLUTE_OWNER_PRIVATE_ROOT",
+    )
+    staged_paper.add_argument(
+        "--artifacts-dir",
+        type=Path,
+        default=None,
+        metavar="DAILY_SCAN_ARTIFACTS_DIR",
+    )
+    staged_paper.add_argument("--date", type=_date, default=None, metavar="YYYY-MM-DD")
+    staged_paper.add_argument("--provider", default=None, metavar="PRICE_PROVIDER")
+    staged_paper.add_argument("--output", choices=("json",), default="json")
     agent_run = commands.add_parser(
         "research-run-current",
         help="return compact admitted current research facts for an explicit stock list",
@@ -820,6 +844,8 @@ def main(  # noqa: C901 - command dispatch remains explicit.
             )
         if args.command == "premarket-brief":
             return _run_premarket_brief_command(args)
+        if args.command == "staged-paper-update":
+            return _run_staged_paper_update_command(args)
         if args.command == "research-current":
             return _run_research_current_command(
                 args, current_stock_research, current_stock_research_v2
@@ -894,6 +920,110 @@ def _heat_summary_arg(args: argparse.Namespace) -> dict[str, object] | None:
         "unprotected_symbols": unprotected,
         "event_alert_symbols": alerted,
     }
+
+
+def _staged_paper_scan_dir(
+    storage_root: Path, artifacts_dir: Path | None
+) -> Path | None:
+    candidates = (
+        artifacts_dir,
+        storage_root / "daily-scan",
+        storage_root / "market-data" / "daily-scan",
+    )
+    for candidate in candidates:
+        if candidate is not None and candidate.is_dir():
+            return candidate
+    return None
+
+
+def _latest_staged_scan_session(scan_dir: Path) -> date | None:
+    latest: date | None = None
+    for path in scan_dir.glob("scan-*.json"):
+        try:
+            day = date.fromisoformat(path.stem.removeprefix("scan-"))
+        except ValueError:
+            continue
+        latest = day if latest is None or day > latest else latest
+    return latest
+
+
+def _read_json_mapping(path: Path) -> dict[str, Any] | None:
+    try:
+        raw: Any = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    return cast(dict[str, Any], raw) if isinstance(raw, dict) else None
+
+
+def _run_staged_paper_update_command(args: argparse.Namespace) -> int:
+    storage_root: Path = args.storage_root
+    if not storage_root.is_absolute():
+        sys.stdout.write(
+            json.dumps(
+                {"status": "INVALID", "warning": "STORAGE_ROOT_NOT_ABSOLUTE"},
+                sort_keys=True,
+            )
+            + "\n"
+        )
+        return 2
+    result: dict[str, Any]
+    scan_dir = _staged_paper_scan_dir(storage_root, args.artifacts_dir)
+    if scan_dir is None:
+        result = {"status": "UNAVAILABLE", "warnings": ["DAILY_SCAN_UNAVAILABLE"]}
+    else:
+        session = args.date or _latest_staged_scan_session(scan_dir)
+        page = (
+            _read_json_mapping(scan_dir / f"scan-{session.isoformat()}.json")
+            if session is not None
+            else None
+        )
+        if session is None or page is None:
+            result = {"status": "UNAVAILABLE", "warnings": ["SCAN_UNAVAILABLE"]}
+        else:
+            inner_raw = page.get("scan")
+            inner: dict[str, Any] = (
+                cast(dict[str, Any], inner_raw) if isinstance(inner_raw, dict) else page
+            )
+            regime_by_date: dict[date, Any] = {}
+            for path in sorted(scan_dir.glob("scan-*.json")):
+                try:
+                    day = date.fromisoformat(path.stem.removeprefix("scan-"))
+                except ValueError:
+                    continue
+                if day > session:
+                    continue
+                other = _read_json_mapping(path)
+                if other is None:
+                    continue
+                other_raw = other.get("scan")
+                other_inner: dict[str, Any] = (
+                    cast(dict[str, Any], other_raw)
+                    if isinstance(other_raw, dict)
+                    else other
+                )
+                regime_raw = other_inner.get("market_regime")
+                regime_map: dict[str, Any] = (
+                    cast(dict[str, Any], regime_raw)
+                    if isinstance(regime_raw, dict)
+                    else {}
+                )
+                breadth_raw = regime_map.get("breadth_v2")
+                if isinstance(breadth_raw, dict):
+                    breadth_map = cast(dict[str, Any], breadth_raw)
+                    regime_by_date[day] = {
+                        "pct_above_sma50": breadth_map.get("pct_above_sma50"),
+                        "delta_5d_above_sma20": breadth_map.get("delta_5d_above_sma20"),
+                        "regime_v2": breadth_map.get("regime_v2"),
+                    }
+            result = update_staged_paper(
+                storage_root,
+                session,
+                inner,
+                regime_by_date=regime_by_date,
+                provider=args.provider,
+            )
+    sys.stdout.write(json.dumps(result, sort_keys=True, default=str) + "\n")
+    return 0
 
 
 def _run_premarket_brief_command(args: argparse.Namespace) -> int:
