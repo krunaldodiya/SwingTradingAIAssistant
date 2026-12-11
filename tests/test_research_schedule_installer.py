@@ -1,4 +1,4 @@
-"""The installer check treats the PRD-optional capture head start as optional."""
+"""The installer check treats capture head start as optional and premarket as active."""
 
 from __future__ import annotations
 
@@ -45,6 +45,7 @@ def _env(
     tmp_path: Path,
     *,
     capture_enabled: bool,
+    premarket_enabled: bool = True,
     scan_enabled: bool = True,
     sync_enabled: bool = True,
     backup_enabled: bool = True,
@@ -69,7 +70,7 @@ def _env(
         '  *"is-enabled swing-data-capture.timer"*)\n'
         "    exit 1 ;;\n"
         '  *"is-enabled swing-premarket.timer"*)\n'
-        "    exit 1 ;;\n"
+        f"    exit {0 if premarket_enabled else 1} ;;\n"
         '  *"is-enabled swing-daily-scan.timer"*)\n'
         f"    exit {0 if scan_enabled else 1} ;;\n"
         '  *"is-enabled research-ledger-sync.timer"*)\n'
@@ -104,13 +105,20 @@ def _run(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_check_accepts_the_single_research_timer(tmp_path: Path) -> None:
+def test_check_accepts_the_active_research_timers(tmp_path: Path) -> None:
     result = _run(_env(tmp_path, capture_enabled=False))
 
     assert result.returncode == 0, result.stderr
     assert "disabled: swing-data-capture.timer" in result.stdout
-    assert "disabled: swing-premarket.timer" in result.stdout
+    assert "enabled: swing-premarket.timer" in result.stdout
     assert "enabled: swing-daily-scan.timer" in result.stdout
+
+
+def test_check_fails_without_the_premarket_timer(tmp_path: Path) -> None:
+    result = _run(_env(tmp_path, capture_enabled=False, premarket_enabled=False))
+
+    assert result.returncode == 1
+    assert "MISSING: swing-premarket.timer" in result.stderr
 
 
 def test_check_still_fails_without_the_required_scan_timer(tmp_path: Path) -> None:

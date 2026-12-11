@@ -555,7 +555,7 @@ Existing `provider=bharatstock` and `provider=upstox` stores remain immutable.
 | FR15 | Split/bonus `adjusted_close` and `adjustment_factor` are derived from official NSE corporate actions and retained with `as_of` evidence. |
 | FR16 | The G09 grader keeps its `ADJUSTED` basis; the evaluator keeps its explicit raw basis; mixed evidence fails closed. |
 | FR17 | Corporate-action evidence is versioned by `as_of`; later events or corrections create a new revision. |
-| FR18 | Phase 2 adopts one research timer at 16:45 IST with a 17:30 IST research target and a readiness receipt; the pre-market timer is removed or disabled. |
+| FR18 | Phase 2 adopts one research timer at 16:45 IST with a 17:30 IST research target and a readiness receipt. **2026-12-11 amendment:** the read-only pre-market projection timer is active at 08:30 IST; it does not capture or scan. |
 | FR19 | No live pre-open execution check is added. |
 
 ---
@@ -707,7 +707,7 @@ Rollback is a configuration change back to `provider=bharatstock`. Existing Bhar
 - Capture starts at 16:45; research target is 17:30.
 - Research waits for a complete capture receipt.
 - Missing/stale data does not substitute.
-- The pre-market timer is removed or disabled; post-market is the primary view.
+- The pre-market projection timer is active at 08:30 IST; it is a read-only projection of the latest completed after-close pass. Post-market remains the primary research view.
 
 ### 11.7 Parity and end-to-end
 

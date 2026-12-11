@@ -1,5 +1,5 @@
 [Unit]
-Description=Retired pre-market projection of prior completed-session facts
+Description=Daily pre-market projection of prior completed-session facts
 Documentation=file://@REPO@/docs/workflows/desktop-app.md
 After=network-online.target
 Wants=network-online.target
