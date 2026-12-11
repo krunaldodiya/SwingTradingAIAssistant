@@ -763,3 +763,36 @@ def test_broker_decoupling_ast():
                 if "angel_one" in value.lower() or "angelone" in value.lower()
             )
     assert offenders == []
+
+
+def test_generic_trigger_below_last_is_protective():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt(gtt_type="GENERIC", trigger="95.00")),
+    )
+    row = _row(payload)
+    assert row["coverage_status"] == "PROTECTED"
+    assert row["gtt_classification"] == "PROTECTIVE"
+    assert row["protective_stop_inr"] == 95.0
+    assert row["open_risk_inr"] == 500.0
+
+
+def test_generic_trigger_above_last_is_target_only():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt(gtt_type="GENERIC", trigger="105.00")),
+    )
+    row = _row(payload)
+    assert row["coverage_status"] == "UNPROTECTED_NO_GTT"
+    assert row["gtt_classification"] == "TARGET_LIMIT_ONLY"
+    assert row["protective_stop_inr"] is None
+
+
+def test_exchange_mismatch_rule_does_not_match():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt(gtt_type="GENERIC", trigger="95.00", exchange="BSE")),
+    )
+    row = _row(payload)
+    assert row["coverage_status"] == "UNPROTECTED_NO_GTT"
+    assert row["gtt_classification"] == "NONE"

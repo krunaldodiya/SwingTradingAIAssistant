@@ -239,3 +239,19 @@ Gates on the fix commit: 307 focused tests passed (portfolio, pass_report,
 premarket, daily-scan runner), ruff clean, full `uv run pyright` 0 errors,
 manifests re-refreshed to fixpoint. Bounded re-review by both original
 reviewers requested on the new commit; no push/PR/live call yet.
+
+## 12. Live-smoke follow-up (2026-12-11): GENERIC GTT classification
+
+First live `portfolio heat` smoke (one read-only login, exit 0, no cash
+override) completed successfully. A follow-up diagnostic GTT fetch
+(counts/enums only) showed every live Angel One rule carries
+`gtt_type='GENERIC'` with status `'NEW'` — not `SINGLE`/`OCO` — so matched
+rules initially classified `UNPROTECTED_UNKNOWN_GTT` (fail-closed by
+design, D4). All held-symbol triggers sat **above** last prices
+(take-profit targets, hence no recognised stop protection), and one rule
+sits on a different exchange than its holding, correctly unmatched.
+Fix: `GENERIC` is classified exactly like `SINGLE` (operative
+`trigger_price` iff 0 < trigger < last; `TARGET_LIMIT_ONLY` at/above).
+Fixture tests use the observed enum strings with synthetic prices; no raw
+payload, account values, or instrument tokens are recorded here. Unknown
+types/statuses remain fail-closed UNKNOWN.
