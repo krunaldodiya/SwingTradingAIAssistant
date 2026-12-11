@@ -519,6 +519,16 @@ Current/live prioritization MUST NOT delete, weaken, bypass, or misrepresent exi
 ## Research integrity
 
 - Use point-in-time constituent membership and sector classification.
+- Sector-strength gating is an open concern (recorded 2026-12-11): live
+  selection does not require sector strength — a stock in a downtrending
+  sector can qualify on stock-level rules alone (the live `sector_participation`
+  tag is informational; the only live sector control is the max-2-per-sector
+  concentration cap). The backtest-only industry relative-strength percentile
+  gate (`--require-top-sector-pct`, Plan 93) showed mixed evidence across
+  strategies and stays opt-in/off by default. Do not promote any sector gate to
+  live selection without a screened trend-based variant (e.g. sector index vs
+  its 50-session average) passing IS/OOS A/B against the frozen baseline plus
+  forward paper evidence, under the strict adoption rule.
 - Handle corporate actions, symbol changes, missing or stale bars, and exchange calendars explicitly.
 - Prevent look-ahead, survivorship, selection, and data-snooping bias.
 - Do not fill at a signal close unless execution there is genuinely possible and justified.
