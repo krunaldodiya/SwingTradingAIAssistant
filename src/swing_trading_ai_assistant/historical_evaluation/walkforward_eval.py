@@ -631,15 +631,18 @@ def _vcp_stage2_vol_signal(
 def _industry_percentiles(
     series_map: dict[str, SymbolSeries],
     sector_map: dict[str, str],
-    idx: int,
+    session: date,
 ) -> dict[str, float | None]:
-    """Point-in-time industry ret20 percentiles at bar idx (Plan 93 §3.3)."""
+    """Point-in-time industry ret20 percentiles at session (date-aligned)."""
     groups: dict[str, list[float]] = {}
     for sym, series in series_map.items():
         industry = sector_map.get(sym)
-        if industry is None or idx >= len(series.bars):
+        if industry is None:
             continue
-        r20 = _series_value(series.ret20, idx)
+        member_idx = series.date_to_idx.get(session)
+        if member_idx is None:
+            continue
+        r20 = _series_value(series.ret20, member_idx)
         if r20 is None:
             continue
         groups.setdefault(industry, []).append(r20)
@@ -741,6 +744,8 @@ def _resolve_exit(  # noqa: C901 - explicit exit precedence
                 resolved = _resolve_intrabar(minute_bars, eff_stop, target)
                 if resolved is not None:
                     price, reason, stamp = resolved
+                    if reason == "STOP" and eff_stop > stop:
+                        reason = "BREAKEVEN_STOP"
                     if intrabar_stats is not None:
                         intrabar_stats.resolved += 1
                     return k, price, reason, "1M_INTRADAY", stamp
@@ -1794,19 +1799,21 @@ def _sector_tag_and_gate(
     sim: SimulatedTrade,
     *,
     sym: str,
-    idx: int,
+    session: date,
     series_map: dict[str, SymbolSeries],
     sector_map: dict[str, str] | None,
     require_top_sector_pct: float | None,
-    sector_cache: dict[int, dict[str, float | None]],
+    sector_cache: dict[date, dict[str, float | None]],
 ) -> SimulatedTrade | None:
     """Tag industry percentile; return None when the sector gate drops the trade."""
     industry = sector_map.get(sym) if sector_map is not None else None
     percentile: float | None = None
     if sector_map is not None and industry is not None:
-        if idx not in sector_cache:
-            sector_cache[idx] = _industry_percentiles(series_map, sector_map, idx)
-        percentile = sector_cache[idx].get(industry)
+        if session not in sector_cache:
+            sector_cache[session] = _industry_percentiles(
+                series_map, sector_map, session
+            )
+        percentile = sector_cache[session].get(industry)
     if require_top_sector_pct is not None and (
         percentile is None or percentile < 100.0 - require_top_sector_pct
     ):
@@ -1829,11 +1836,13 @@ def _staged_confirmation(
 ) -> tuple[int | None, str | None, bool]:
     """Scan the watch window; return (confirm_idx, confirm_label, touched)."""
     touched = False
+    touch_idx = -1
     for j in range(idx + 1, min(idx + 11, len(bars))):
         bar_j = bars[j]
         if not touched and bar_j.low <= broken_high:
             touched = True
-        if not touched or bar_j.close <= broken_high:
+            touch_idx = j
+        if not touched or j <= touch_idx or bar_j.close <= broken_high:
             continue
         if not _passes_common_safety(bars, j):
             continue
@@ -1908,7 +1917,7 @@ def _collect_staged_trades(
     candidates = 0
     touched_count = 0
     investable = 0
-    sector_cache: dict[int, dict[str, float | None]] = {}
+    sector_cache: dict[date, dict[str, float | None]] = {}
     for sym, sym_series in series_map.items():
         cooldown_until = -1
         bars = sym_series.bars
@@ -1982,7 +1991,7 @@ def _collect_staged_trades(
             gated = _sector_tag_and_gate(
                 sim,
                 sym=sym,
-                idx=idx,
+                session=bar.session,
                 series_map=series_map,
                 sector_map=sector_map,
                 require_top_sector_pct=require_top_sector_pct,
@@ -2064,7 +2073,7 @@ def _collect_strategy_trades_with_counts(
     raw_breakouts = 0
     insufficient_history = 0
     simulated_count = 0
-    sector_cache: dict[int, dict[str, float | None]] = {}
+    sector_cache: dict[date, dict[str, float | None]] = {}
 
     for sym, sym_series in series_map.items():
         cooldown_until = -1
@@ -2114,7 +2123,7 @@ def _collect_strategy_trades_with_counts(
                 gated = _sector_tag_and_gate(
                     sim,
                     sym=sym,
-                    idx=idx,
+                    session=bar.session,
                     series_map=series_map,
                     sector_map=sector_map,
                     require_top_sector_pct=require_top_sector_pct,

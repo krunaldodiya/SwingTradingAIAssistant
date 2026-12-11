@@ -670,14 +670,16 @@ def _norm_trade_symbol(symbol: str) -> str:
 
 def _aggregate_fills(
     rows: Sequence[TradeRecord],
-) -> dict[str, tuple[Decimal, Decimal]]:
-    fills: dict[str, tuple[Decimal, Decimal]] = {}
+) -> dict[str, tuple[Decimal, Decimal, str]]:
+    fills: dict[str, tuple[Decimal, Decimal, str]] = {}
     for row in rows:
         if row.side.strip().upper() != "BUY" or row.quantity <= 0:
             continue
         key = _norm_trade_symbol(row.symbol)
-        qty, notional = fills.get(key, (Decimal("0"), Decimal("0")))
-        fills[key] = (qty + row.quantity, notional + row.price * row.quantity)
+        qty, notional, original = fills.get(
+            key, (Decimal("0"), Decimal("0"), row.symbol)
+        )
+        fills[key] = (qty + row.quantity, notional + row.price * row.quantity, original)
     return fills
 
 
@@ -687,9 +689,12 @@ def _planned_price(record: dict[str, object]) -> tuple[Decimal, str]:
         "OPEN_NEXT_SESSION" if record.get("open_next_session_entry") else "ENTRY_PRICE"
     )
     try:
-        return Decimal(str(raw_price)), source
+        parsed = Decimal(str(raw_price))
     except Exception:
         return Decimal("0"), source
+    if not parsed.is_finite() or abs(parsed) > Decimal("1e15"):
+        return Decimal("0"), source
+    return parsed, source
 
 
 def _reconcile_paper_payload(
@@ -704,12 +709,17 @@ def _reconcile_paper_payload(
     """Match today's planned paper entries against today's BUY fills (Plan 93 §3.6)."""
 
     planned: dict[str, dict[str, object]] = {}
+    duplicate_planned: list[str] = []
     for record in planned_records:
         if str(record.get("entry_session") or "") != entry_session:
             continue
         symbol = record.get("symbol")
         if isinstance(symbol, str) and symbol:
-            planned[_norm_trade_symbol(symbol)] = record
+            key = _norm_trade_symbol(symbol)
+            if key in planned:
+                duplicate_planned.append(symbol)
+            else:
+                planned[key] = record
     fills = _aggregate_fills(trades.rows)
     matched: list[dict[str, object]] = []
     missed: list[str] = []
@@ -720,7 +730,7 @@ def _reconcile_paper_payload(
         if key not in fills:
             missed.append(symbol)
             continue
-        qty, notional = fills[key]
+        qty, notional, _original = fills[key]
         vwap = notional / qty if qty > 0 else Decimal("0")
         labels: list[str] = []
         slippage_bps: float | None = None
@@ -741,7 +751,7 @@ def _reconcile_paper_payload(
                 "labels": labels,
             }
         )
-    unmatched = sorted(fills_key for fills_key in fills if fills_key not in planned)
+    unmatched = sorted(fills[key][2] for key in fills if key not in planned)
     return {
         "schema": "portfolio-reconcile-paper@v1",
         "schema_version": 1,
@@ -752,6 +762,7 @@ def _reconcile_paper_payload(
         "matched": matched,
         "missed_planned": sorted(missed),
         "unmatched_fills": unmatched,
+        "duplicate_planned": sorted(duplicate_planned),
         "limitations": [
             "BROKER_READ_ONLY",
             "POINT_IN_TIME_SNAPSHOT",
@@ -779,7 +790,11 @@ def _emit_reconcile_paper(payload: dict[str, object], output: str) -> int:
                 str(row["symbol"]),
                 _money(row.get("planned_price_inr")),
                 _money(row.get("fill_vwap_inr")),
-                _percent(row.get("slippage_bps")),
+                (
+                    f"{row['slippage_bps']:.2f}"
+                    if isinstance(row.get("slippage_bps"), (int, float))
+                    else "-"
+                ),
                 _quantity(row.get("filled_qty")),
             )
         )

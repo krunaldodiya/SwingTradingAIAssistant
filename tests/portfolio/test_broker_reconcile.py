@@ -67,9 +67,12 @@ class _FakeClient:
 def _run(monkeypatch, tmp_path, rows, planned):
     account = type("Account", (), {"account_id": "angel-main", "broker": "ANGEL_ONE"})()
     client = _FakeClient(rows)
-    monkeypatch.setattr(
-        cli_module, "_open_client", lambda root, account_id: (account, client)
-    )
+
+    def _open(root, account_id):
+        client.login()  # real _open_client logs in exactly once
+        return account, client
+
+    monkeypatch.setattr(cli_module, "_open_client", _open)
     planned_map = {
         (str(rec["symbol"]), str(rec["entry_session"]), "bharatstock"): rec
         for rec in planned
@@ -119,6 +122,7 @@ def test_reconcile_matches_vwap_and_lists_gaps(monkeypatch, tmp_path, capsys):
     ]
     code, client = _run(monkeypatch, tmp_path, rows, planned)
     assert code == 0
+    assert client.logins == 1
     assert client.trades_calls == 1
     payload = json.loads(capsys.readouterr().out)
     assert payload["schema"] == "portfolio-reconcile-paper@v1"
@@ -131,7 +135,7 @@ def test_reconcile_matches_vwap_and_lists_gaps(monkeypatch, tmp_path, capsys):
     assert matched["filled_qty"] == 20.0
     assert matched["planned_source"] == "OPEN_NEXT_SESSION"
     assert payload["missed_planned"] == ["BBB"]
-    assert payload["unmatched_fills"] == ["CCC"]
+    assert payload["unmatched_fills"] == ["CCC-EQ"]
 
 
 def test_reconcile_planned_price_unavailable_label(monkeypatch, tmp_path, capsys):
@@ -171,3 +175,85 @@ def test_reconcile_trades_unsupported_exit1(monkeypatch, tmp_path):
         ]
     )
     assert code == 1
+
+
+def test_reconcile_duplicate_planned_first_wins(monkeypatch, tmp_path, capsys):
+    today = _today()
+    planned = [
+        {
+            "symbol": "AAA",
+            "entry_session": today,
+            "open_next_session_entry": "100",
+            "entry_price_inr": "100",
+        },
+        {
+            "symbol": "AAA-EQ",
+            "entry_session": today,
+            "open_next_session_entry": "120",
+            "entry_price_inr": "120",
+        },
+    ]
+    rows = [_trade("AAA-EQ", qty="10", price="101.00")]
+    code, _client = _run(monkeypatch, tmp_path, rows, planned)
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["duplicate_planned"] == ["AAA-EQ"]
+    assert payload["matched"][0]["planned_price_inr"] == 100.0
+
+
+def test_reconcile_absurd_planned_price_labelled(monkeypatch, tmp_path, capsys):
+    today = _today()
+    planned = [
+        {
+            "symbol": "EEE",
+            "entry_session": today,
+            "open_next_session_entry": "1e999",
+            "entry_price_inr": "10",
+        }
+    ]
+    rows = [_trade("EEE-EQ", qty="5", price="25.00", token="555")]  # noqa: S106 - synthetic token
+    code, _client = _run(monkeypatch, tmp_path, rows, planned)
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["matched"][0]["slippage_bps"] is None
+    assert "PLANNED_PRICE_UNAVAILABLE" in payload["matched"][0]["labels"]
+
+
+def test_reconcile_table_bps_has_no_percent(monkeypatch, tmp_path, capsys):
+    today = _today()
+    planned = [
+        {
+            "symbol": "AAA",
+            "entry_session": today,
+            "open_next_session_entry": "100",
+            "entry_price_inr": "100",
+        }
+    ]
+    rows = [_trade("AAA-EQ", qty="10", price="101.00")]
+    account = type("Account", (), {"account_id": "angel-main", "broker": "ANGEL_ONE"})()
+    client = _FakeClient(rows)
+
+    def _open(root, account_id):
+        client.login()
+        return account, client
+
+    monkeypatch.setattr(cli_module, "_open_client", _open)
+    monkeypatch.setattr(
+        cli_module,
+        "_load_existing_events",
+        lambda root: {("AAA", today, "bharatstock"): planned[0]},
+    )
+    code = cli_module.main(
+        [
+            "reconcile-paper",
+            "--storage-root",
+            str(tmp_path),
+            "--account",
+            "angel-main",
+            "--output",
+            "table",
+        ]
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "100.00" in out and "100.00%" not in out

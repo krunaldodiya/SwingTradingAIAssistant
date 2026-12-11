@@ -223,7 +223,8 @@ premarket + daily-scan + registry selections), ruff clean, full `uv run
 pyright` 0 errors, vulture clean, manifests fixpoint-clean. No live broker
 call was made (fake connectors only); no variant is promoted live by this PR.
 
-A/B evidence (nse-bhavcopy 2023-01-01–2026-11-30, 1% risk, 10 slots, fixed
+A/B evidence (nse-bhavcopy, requested 2023-01-01–2026-11-30 with artifacts
+recording the effective window 2023-01-02–2026-12-10, 1% risk, 10 slots, fixed
 scaling; baseline = same code with each toggle off). Overall PF/win are from
 signal generation (identical across BASE/BREAKEVEN; SECTOR50 drops trades
 pre-simulation-count so raw counts rise via cooldown semantics — gate-dropped
@@ -237,12 +238,16 @@ trades set no cooldown, by design):
 | vcp_stage2_vol | −8.68% / −18.90% / 75 | −9.62% / −18.49% / 58 | −10.63% / −20.63% / 75 |
 | leadership_20d_staged | +25.04% / −16.22% / 146 | +33.94% / −9.85% / 131 | +26.75% / −16.35% / 146 |
 | legacy_21d_bos | −1.83% / −29.48% / 156 | +2.01% / −22.80% / 141 | −4.43% / −31.41% / 158 |
+| leadership_20d_bo | −16.51% / −43.21% / 183 | −7.42% / −38.48% / 169 | −21.45% / −46.58% / 185 |
+| leadership_60d_ext15 | −6.49% / −33.72% / 165 | −13.50% / −38.86% / 146 | −10.37% / −36.47% / 165 |
 
 Readings (hypotheses, not promotions): staged lifecycle is the standout
 (overall PF 1.23, portfolio SQN 1.40 base / 1.97 sector-gated) — confirmation-
 timed entry materially beats next-open entry on the same base signals;
 Stage-2 template as frozen underperforms plain VCP on this window;
-breakeven-at-1.5R degrades every listed strategy here; sector gate is mixed
+breakeven-at-1.5R degrades return/maxDD on filtered/ext15/vcp/stage2/legacy
+here (staged is the exception on return, +25.04%→+26.75%, though its maxDD
+also worsens slightly −16.22%→−16.35%); sector gate is mixed
 (helps filtered/staged/legacy, hurts VCP/Stage-2). Survivorship-biased
 universe and single-window caveats from Plan 92 §11 apply unchanged. Live
 promotion of any variant needs a separate owner decision + live-label

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import math
+import random
 import statistics
 from contextlib import redirect_stdout
 from datetime import UTC, date, datetime, timedelta
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pyarrow as pa  # pyright: ignore[reportMissingImports]
@@ -27,12 +29,15 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     _collect_strategy_trades_with_counts,
     _compute_daily_cross_section,
     _curve_metrics,
+    _dd_scale_value,
     _industry_percentiles,
     _load_adjusted_daily_bars,
     _membership_basis,
     _monte_carlo_block,
     _over_filtered_low_n,
     _resolve_exit,
+    _sector_tag_and_gate,
+    _staged_confirmation,
     _vcp_stage2_vol_signal,
     _window_exit_trades,
     format_walkforward_table,
@@ -820,6 +825,17 @@ def test_run_walkforward_evaluation_portfolio_and_exit_options(
     assert portfolio["max_slots"] == 10
     assert cast(int, portfolio["max_concurrent_positions"]) <= 10
     assert "PORTFOLIO" in format_walkforward_table(report)
+    funnel = cast(
+        dict[str, object],
+        cast(dict[str, object], portfolio["filter_funnel"]),
+    )
+    assert cast(int, funnel["raw_breakouts"]) >= cast(int, funnel["simulated_trades"])
+    assert cast(int, funnel["simulated_trades"]) >= cast(
+        int, funnel["after_sector_leadership"]
+    )
+    assert cast(int, funnel["after_sector_leadership"]) >= cast(
+        int, funnel["final_trades"]
+    )
 
 
 def test_trades_per_year_uses_evaluation_window() -> None:
@@ -1192,7 +1208,9 @@ def test_sector_percentile_helper() -> None:
         "BOT": prepare_symbol_series(_dated_bars(132, lambda i: 100.0 - i * 0.5)),
     }
     pct = _industry_percentiles(
-        series_map, {"TOP": "Tech", "MID": "Finance", "BOT": "Energy"}, 131
+        series_map,
+        {"TOP": "Tech", "MID": "Finance", "BOT": "Energy"},
+        series_map["TOP"].bars[131].session,
     )
     assert pct == {"Tech": 100.0, "Finance": 50.0, "Energy": 0.0}
 
@@ -1374,3 +1392,186 @@ def test_staged_lifecycle_expiry_without_confirmation() -> None:
     assert trades == []
     assert counts["staged_investable"] == 0
     assert counts["staged_watch_touched"] >= 1
+
+
+def test_sector_percentile_date_aligned_not_positional() -> None:
+    # AAA jumps late (ret20 at its own idx100 is +30% positional), BBB starts
+    # 40 sessions later; at BBB idx100 (global day 140) AAA aligned ret20 is
+    # 0% (already at the jumped level 20 sessions ago) -> BBB ranks top.
+    aaa = prepare_symbol_series(
+        _dated_bars(180, lambda i: 100.0 if i < 100 else (130.0 if i < 120 else 200.0))
+    )
+    bbb = prepare_symbol_series(_dated_bars(180, lambda i: 100.0 + i * 0.5)[40:])
+    session = bbb.bars[100].session
+    pct = _industry_percentiles(
+        {"BBB": bbb, "AAA": aaa}, {"BBB": "Tech", "AAA": "Finance"}, session
+    )
+    assert pct == {"Tech": 100.0, "Finance": 0.0}
+
+
+def test_sector_gate_boundary_and_single_industry() -> None:
+    day = date(2026, 1, 5)
+    sim = _portfolio_trade("AAA", entry=day, exit_=date(2026, 1, 9), net_r=1.0)
+    series_map = {"AAA": prepare_symbol_series(_dated_bars(60, lambda i: 100.0 + i))}
+    cache = {day: {"Tech": 75.0}}
+    passed = _sector_tag_and_gate(
+        sim,
+        sym="AAA",
+        session=day,
+        series_map=series_map,
+        sector_map={"AAA": "Tech"},
+        require_top_sector_pct=25.0,
+        sector_cache=cache,
+    )
+    assert passed is not None and passed.industry_rs_percentile == 75.0
+    cache[day] = {"Tech": 74.9}
+    dropped = _sector_tag_and_gate(
+        sim,
+        sym="AAA",
+        session=day,
+        series_map=series_map,
+        sector_map={"AAA": "Tech"},
+        require_top_sector_pct=25.0,
+        sector_cache=cache,
+    )
+    assert dropped is None
+    single = _industry_percentiles(
+        series_map, {"AAA": "Tech"}, series_map["AAA"].bars[30].session
+    )
+    assert single == {"Tech": 100.0}
+
+
+def test_staged_same_bar_touch_does_not_confirm() -> None:
+    bars = _dated_bars(140, lambda i: 100.0)
+    bars[121] = DailyBar(
+        session=bars[121].session,
+        open=125.0,
+        high=129.0,
+        low=124.0,
+        close=128.0,
+        volume=3_000_000,
+    )
+    bars[122] = DailyBar(
+        session=bars[122].session,
+        open=125.0,
+        high=126.0,
+        low=124.0,
+        close=125.0,
+        volume=3_000_000,
+    )
+    bars[123] = DailyBar(
+        session=bars[123].session,
+        open=125.0,
+        high=129.0,
+        low=124.0,
+        close=128.0,
+        volume=3_000_000,
+    )
+    dates = [b.session for b in bars]
+    confirm_idx, _label, touched = _staged_confirmation(
+        bars,
+        120,
+        broken_high=126.0,
+        signal_low10=110.0,
+        date_to_global_idx={d: i for i, d in enumerate(dates)},
+        all_dates=dates,
+        pct20_by_date=dict.fromkeys(dates, 50.0),
+        pct50_by_date=dict.fromkeys(dates, 40.0),
+    )
+    assert touched is True
+    assert confirm_idx == 123
+
+
+def test_breakeven_intrabar_label() -> None:
+
+    def bar(i: int, open_: float, high: float, low: float, close: float):
+        return DailyBar(
+            session=date(2026, 1, 1) + timedelta(days=i),
+            open=open_,
+            high=high,
+            low=low,
+            close=close,
+            volume=1000,
+        )
+
+    bars = [
+        bar(0, 100.0, 101.0, 99.0, 100.0),
+        bar(1, 100.0, 101.0, 99.0, 100.0),
+        bar(2, 100.0, 108.0, 99.0, 107.0),
+        bar(3, 107.0, 131.0, 100.1, 107.0),
+        bar(4, 107.0, 108.0, 106.0, 107.0),
+    ]
+
+    def resolver(symbol: str, session: date):
+        stamp = datetime(2026, 1, 4, 9, 15)
+        return [SimpleNamespace(low=100.0, high=101.0, start=stamp)]
+
+    resolved = _resolve_exit(
+        "AAA",
+        bars,
+        1,
+        100.0,
+        95.0,
+        130.0,
+        10,
+        risk=5.0,
+        intraday_resolver=resolver,
+        breakeven_price=100.25,
+        breakeven_arm_price=107.5,
+    )
+    assert resolved is not None
+    assert resolved[2] == "BREAKEVEN_STOP" and resolved[1] == 100.25
+
+
+def test_dd_scale_recovery_steps() -> None:
+    policy = RiskPolicy(risk_scaling="dynamic")
+    assert _dd_scale_value(True, policy, 100.0, 100.0) == 1.0
+    assert _dd_scale_value(True, policy, 96.0, 100.0) == 1.0
+    assert _dd_scale_value(True, policy, 95.0, 100.0) == 0.5
+    assert _dd_scale_value(True, policy, 89.0, 100.0) == 0.25
+    assert _dd_scale_value(True, policy, 97.0, 100.0) == 1.0
+    assert _dd_scale_value(False, policy, 80.0, 100.0) == 1.0
+
+
+def test_rolling_boundary_11_vs_12() -> None:
+    start = date(2025, 1, 1)
+    eleven = [start + timedelta(days=30 * i) for i in range(11)] + [
+        start + timedelta(days=400)
+    ]
+    assert _over_filtered_low_n(eleven, 12) is True
+    dense = [start + timedelta(days=7 * i) for i in range(101)]
+    assert _over_filtered_low_n(dense, 12) is False
+
+
+def test_monte_carlo_seed_differs() -> None:
+    rng = random.Random(7)  # noqa: S311 - deterministic test fixture data
+    curve = [1.0]
+    equity = 1.0
+    for _ in range(80):
+        equity *= 1.0 + rng.gauss(0.001, 0.02)
+        curve.append(equity)
+    taken = [1.0, -1.0] * 15
+    fractions = [0.005, -0.0025] * 15
+    a = _monte_carlo_block(
+        curve,
+        taken,
+        capital_inr=1_000_000.0,
+        runs=50,
+        seed=42,
+        taken_pnl_fractions=fractions,
+    )
+    b = _monte_carlo_block(
+        curve,
+        taken,
+        capital_inr=1_000_000.0,
+        runs=50,
+        seed=43,
+        taken_pnl_fractions=fractions,
+    )
+    assert a != b
+
+
+def test_summarize_zero_variance_sqn_none() -> None:
+    day = date(2026, 1, 5)
+    trades = [_portfolio_trade("A", entry=day, exit_=date(2026, 1, 9), net_r=1.0)] * 3
+    assert summarize_trades(trades)["sqn"] is None
