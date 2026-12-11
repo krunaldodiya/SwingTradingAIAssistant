@@ -4,8 +4,9 @@ Status: **DRAFT v1 for owner review (2026-12-11)** — no implementation starts 
 owner approves this document; each phase then gets its own frozen plan, Issue, tests-first
 implementation, dual independent review, PR, and CI per `docs/mandatory-agent-instructions.md`.
 Date: 2026-12-11
-Realizes: `docs/prd/2026-12-09-institutional-swing-risk-and-execution-prd.md` §7.5
-("Equity fundamentals & FII/DII global macro remain separate future governed PRDs") and
+Realizes: `docs/prd/2026-12-09-institutional-swing-risk-and-execution-prd.md`
+§4 item 4 ("Equity fundamentals & FII/DII global macro remain separate future
+governed PRDs") and
 `docs/architecture-freeze-v1.md` (fundamentals stay explicit equity capabilities;
 unsupported evidence is typed insufficient evidence, never inferred).
 
@@ -130,8 +131,9 @@ independent derivation, tests-first including PIT-causality cases, IS/OOS A/B ve
 frozen baseline (unscreened universe / benchmark), independent exact-bytes review.
 Official provider/exchange documentation may define *contracts* (endpoint shapes,
 field meanings) but never trading logic. Third-party repository code is never copied;
-at most, endpoint existence may inform a probe (see the 2026-12-11 BennyThadikaran scan
-recorded in memory: idea register only).
+at most, endpoint existence may inform a probe (probe limited to endpoint
+existence and contract shapes; no concepts, thresholds, lists, or code are
+carried over from any third-party source).
 
 ## 9. Delivery slices
 
