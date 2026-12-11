@@ -393,9 +393,12 @@ autonomous trading bot.
 - Return explicit malformed, unsupported, or insufficient-evidence outcomes
   instead of embedding an index/category check, omitting a member, weakening a
   threshold, or silently substituting another stock.
-- Use an explicit swing horizon and bar frequency. Exclude intraday trading,
-  futures, options, crypto, long-term investing, generic multi-asset features,
-  unsupported evidence, and broker order placement.
+- Use explicit horizons per segment: swing (daily bars, days-to-weeks) and
+  long-term investment research (quarterly filings, multi-quarter/multi-year;
+  see `docs/prd/2026-12-11-long-term-investment-segment-prd.md`). Exclude
+  intraday trading, futures, options, crypto, generic multi-asset features,
+  unsupported evidence, and broker order placement. Long-term investing is in
+  scope only as that separate segment — never as swing inputs.
 - Never use guaranteed-return, certainty, or financial-adviser language.
 - Treat `NO_TRADE`, missing evidence, unsupported capability, and insufficient
   data as first-class outcomes.

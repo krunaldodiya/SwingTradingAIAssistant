@@ -1,8 +1,9 @@
 # PRD: Long-Term Investment Segment (Fundamental Research)
 
-Status: **DRAFT v1 for owner review (2026-12-11)** — no implementation starts until the
-owner approves this document; each phase then gets its own frozen plan, Issue, tests-first
-implementation, dual independent review, PR, and CI per `docs/mandatory-agent-instructions.md`.
+Status: **v2 — owner-expanded framework adopted (2026-12-11)**. No implementation starts
+until each phase below is frozen in its own plan; then Issue, tests-first implementation,
+dual independent review, PR, and CI per `docs/mandatory-agent-instructions.md`. The
+owner may amend any adopted default below; amendments follow the same docs PR path.
 Date: 2026-12-11
 Realizes: `docs/prd/2026-12-09-institutional-swing-risk-and-execution-prd.md`
 §4 item 4 ("Equity fundamentals & FII/DII global macro remain separate future
@@ -23,6 +24,13 @@ The owner directive behind this PRD (2026-12-11): two segments — short-term sw
 and long-term investment — with fundamental analysis used **only** in the long-term
 segment and formally excluded from swing trading.
 
+Primary user (adopted default, owner may amend): a serious individual investor
+managing their own portfolio. Coverage begins with single-stock research
+(Phases 1–3); portfolio research arrives with the Phase-4 paper portfolio and
+Phase-5 monitoring. Philosophy: research-first decision support — reports,
+rankings, and flags for the investor's own judgement, never recommendations,
+scores-as-advice, or black-box verdicts.
+
 ## 2. Non-goals (binding)
 
 - **No fundamentals in swing.** Swing gates, scoring, and sizing never consume filing
@@ -37,6 +45,18 @@ segment and formally excluded from swing trading.
   in its phase plan (mandatory instructions § Independent research logic).
 - No live promotion of any long-term rule without backtest (Phase 3) **and** forward
   paper evidence (Phase 4), under the STRICT ADOPTION RULE.
+- No third-party aggregator datasets (processed financial websites/CSV dumps) as
+  backtest or screen inputs in Phases 1–2. Official exchange filings are the source of
+  record; any later supplement requires its own governed decision proving point-in-time
+  correctness (announcement-aligned, restatement-versioned). Silently-restated history
+  is rejected as evidence.
+- No tax computation in Phases 1–3. If ever added, taxation is a separate versioned
+  module with effective-dated Indian holding-period/capital-gains rules, never embedded
+  in research metrics.
+- No LLM-generated numbers. Deterministic code owns every calculation; any future
+  document-reading assistance (e.g. annual-report extraction) is a separate governed
+  phase with mandatory source citations and may never invent, assume, or estimate
+  figures (mandatory instructions § Deterministic tool and AI boundary).
 
 ## 3. Data foundation (Phase 1)
 
@@ -91,13 +111,83 @@ filings, economic rationale):
 Phase-2 output is **research reports only** (ranked tables with every input shown):
 no composite score presented as a recommendation, no live labels.
 
+## 4A. Research pillars — adopted framework and dispositions
+
+Owner-expanded framework (2026-12-11): the segment is an investment research
+platform, not a single screener. Fifteen research pillars map to phases as
+follows; anything marked deferred or rejected needs its own governed decision
+before work starts.
+
+| # | Pillar | Disposition |
+|---|---|---|
+| 1 | Business understanding | Phase 2 report sections from filing facts only; qualitative narrative deferred to Phase 5+ |
+| 2 | Fundamental analysis | Phases 1–3 core |
+| 3 | Financial statement forensics | Phase 2 divergence flags (§4B) |
+| 4 | Management quality & governance | Phase 2 safety flags; Phase 5 monitoring (pledge/holding/auditor events from filings) |
+| 5 | Competitive advantage / moat | Deferred: no numeric moat score without a screened, filing-measurable definition; narrative evidence only until then |
+| 6 | Capital allocation efficiency | Phase 2 candidates incl. incremental ROCE (§4B) |
+| 7 | Industry & competitive analysis | Phase 2 peer-relative screens (PIT sector peers); TAM/Porter-style qualitative work deferred |
+| 8 | Intrinsic valuation | Phase 3 ensemble (§4C) |
+| 9 | Risk assessment | Split by construction: price-risk metrics from bhavcopy bars vs fundamental-risk flags from filings; never conflated |
+| 10 | Growth sustainability | Phase 2 TTM consistency candidates |
+| 11 | Shareholder returns & dilution | Phase 2 candidates (§4B) |
+| 12 | Macro & regulatory | Deferred (FII/DII/global context remains separate per swing PRD §4 item 4); regulatory events via filings are a Phase-5 candidate |
+| 13 | Portfolio construction | Phase 4 paper portfolio (concentration caps reuse existing risk contracts) |
+| 14 | Investor behaviour/discipline | Rejected as a computed engine; supported only via thesis records (§4D) |
+| 15 | Investment thesis monitoring | Phase 5 core (§4D) |
+
+## 4B. Forensics, capital allocation, and dilution candidates (Phase 2)
+
+Flags explain why a pattern deserves investigation; they are research prompts,
+not verdicts. Candidates (formulas frozen per metric in the Phase-2 plan):
+
+- Divergence flags: profit-after-tax vs operating cash flow (TTM annual),
+  receivables growth vs revenue growth, inventory growth vs sales growth,
+  goodwill jumps, contingent liabilities where disclosed.
+- Leverage & coverage: debt/equity, interest coverage (sector-aware;
+  financials handled separately per §4).
+- Capital allocation: ROCE/ROE persistence, incremental ROCE (change in EBIT
+  over change in capital employed, trailing — exact definition frozen in
+  Phase 2), reinvestment actually occurring vs profits claimed.
+- Dilution: share-count trend vs aggregate profit growth (per-share vs total
+  divergence), equity raised despite claimed cash generation.
+- Governance events visible in filings (auditor resignation/qualification
+  mentions where structured data exposes them) are Phase-5 monitoring
+  candidates, never inferred from absence of data.
+
+## 4C. Valuation ensemble (Phase 3)
+
+Multiple methods, each only where its inputs are point-in-time available and
+assumptions are fully visible: relative multiples (earnings, EV/EBITDA, book
+value for financials with sector caveats), owner-earnings/DCF-style models and
+reverse-DCF implied-expectations readings **only** with displayed editable
+assumptions (growth, margins, discount rate, terminal assumptions), scenario
+bands (bear/base/bull) with margin-of-safety arithmetic shown. No intrinsic
+value is ever emitted without its assumption table and input provenance.
+Every output value links to filing payloads and calculation version.
+
+## 4D. Thesis monitoring (Phase 5 core)
+
+- Thesis record: at adoption, the frozen assumptions are stored, derived only
+  from screen inputs/filing facts at that date (e.g. growth band, ROCE band,
+  leverage ceiling, promoter holding).
+- Each new filing re-evaluates those recorded assumptions; output is
+  on-track/attention flags with evidence links and suggested investigation
+  prompts. Research only — never sell signals or return promises.
+- Management promise tracker is a Phase-5 candidate requiring its own
+  screening: guidance statements extracted with source citations, deterministic
+  comparison of promised vs reported values; unverifiable guidance is typed
+  insufficient evidence.
+
 ## 5. Backtest protocol (Phase 3)
 
 - Signals evaluated at filing announcement + next-session entry (mirrors the swing
   segment's causal entry convention); quarterly rebalance after results season.
 - Universe membership must be point-in-time where obtainable; otherwise the run is
   labelled `CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED` and treated as weak evidence.
-- Benchmark: broad index price return with dividends labelled as approximation;
+- Benchmark: total-return index appropriate to the universe (official TRI series
+  where obtainable, e.g. NIFTY 500 TRI / Nifty 200 TRI); a price-index approximation
+  is labelled weak evidence, never silently substituted;
   costs per the swing segment defaults (25 bps round trip) plus explicit turnover cost.
 - IS/OOS split by time with an untouched final segment; filter funnel with
   `OVER_FILTERED_LOW_N` guard; success bar (outperformance, PF, drawdown limits)
@@ -143,6 +233,7 @@ carried over from any third-party source).
 | 2 | Quality/valuation screen reports (research output only) | Per-metric screening test + unit tests |
 | 3 | PIT backtest vs benchmark, IS/OOS | Frozen success bar met OOS, funnel reported |
 | 4 | Quarterly forward paper portfolio | Frozen pass bar over multiple quarters |
+| 5 | Continuous monitoring: thesis records, quarterly re-evaluation, event/governance flags | Phase-4 verdict first; event/guidance sources frozen separately |
 
 Each phase: own plan under `docs/plans/`, Issue, tests-first PR(s), dual R4 review,
 hosted CI, merge via PR only. Phase boundaries are owner decision points.
