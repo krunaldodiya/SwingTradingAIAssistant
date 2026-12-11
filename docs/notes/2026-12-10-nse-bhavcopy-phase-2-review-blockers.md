@@ -1,9 +1,10 @@
 # Phase 2 review blockers: NSE bhavcopy live cutover
 
-Status: **CORRECTIONS IMPLEMENTED — fresh exact-commit review pending**
+Status: **CLOSED — both exact-commit reviews PASS on `909963e`; #507 merged
+2026-12-11**
 Date: 2026-12-10
 Original reviewed candidate: `29002f2` (base `a2e1436`)
-Current candidate: `cbe887b` on `feat/nse-bhavcopy-live-cutover`
+Merged candidate: `909963e` on `main`
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 
 Two independent read-only reviews were performed on the exact candidate. Both

@@ -1,11 +1,11 @@
 # Goal brief: provider-neutral NSE bhavcopy cutover
 
-Status: **Paused by owner 2026-12-10 — Phase 1 complete; resume Phase 2 Slice 2A**
+Status: **Phase 2 merged 2026-12-11 — #507 merged; G09 #332 remains open (NSE segment session 1/10)**
 Date: 2026-12-09
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Governing PRD (draft): [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
 Owner: Repository Owner (`krunaldodiya`)
-Branch: `feat/nse-bhavcopy-provider`
+Branch: `main`
 
 > This file is an execution brief, not a new authority. The governing sources are
 > Issue #504, the PRD, `docs/mandatory-agent-instructions.md`, and the referenced

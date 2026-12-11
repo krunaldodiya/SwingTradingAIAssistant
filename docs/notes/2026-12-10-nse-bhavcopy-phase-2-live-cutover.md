@@ -1,12 +1,14 @@
 # Phase 2 live cutover: NSE bhavcopy capture, readers and timer
 
-Status: **CORRECTIONS IMPLEMENTED — fresh exact-commit review pending; see
-[`2026-12-10-nse-bhavcopy-phase-2-review-blockers.md`](2026-12-10-nse-bhavcopy-phase-2-review-blockers.md)**
+Status: **MERGED in #507 on 2026-12-11 — both exact-commit reviews PASS on
+`909963e`; see
+[`2026-12-10-nse-bhavcopy-phase-2-review-blockers.md`](2026-12-10-nse-bhavcopy-phase-2-review-blockers.md).
+G09 #332 remains open.**
 Date: 2026-12-10
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Governing PRD: [`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md`](../prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
 Branch: `feat/nse-bhavcopy-live-cutover`
-Current candidate: `cbe887b`
+Merged candidate: `909963e` (code `d30de70` + docs-only owner-boundary note)
 
 > Historical BharatStock and Yahoo evidence keeps its original labels and
 > identities. NSE data is never relabelled as BharatStock.
@@ -76,6 +78,25 @@ Current candidate: `cbe887b`
   first cold NSE history build; the final 22:17 manual pass completed in
   about 32 minutes. The larger budget keeps the cold path inside the unit
   deadline while the warm path still targets 17:30.
+
+## Final merged evidence (2026-12-11)
+
+- Final page handle `bad025e6…`; runtime `cf6c6ec5…`; result `9cf37655…`.
+- 200/200 evaluated, 10 candidates, 188 eligible, 4 ineligible, 8 unknown;
+  benchmark +0.06%; closed 19-key schema with no `price_provider`.
+- Eligibility history labels are NSE; observation limitations are neutral.
+- Paper tracking is provider-scoped (`nse-bhavcopy`, 11/11).
+- Ledger `2026-12-10-bad025e6-nifty200-scan.md` names official NSE bhavcopy.
+- Corrected post-scan analysis: INSUFFICIENT 0, NOT_QUALIFIED 6, WATCH 4.
+  The first 00:18 entry recorded all-INSUFFICIENT because the analysis window
+  used the host-local date after midnight; it was regenerated from the scan
+  UTC date with a transparent ledger correction.
+- G09 on the final page is `PARTIAL`/`PENDING` (session 1/10 for the new NSE
+  segment), 10 candidate rows, all `bar_source.provider_source =
+  nse-bhavcopy-cm@v1`.
+- The `3b48`, `b261` and `96c9` passes are archival; the raw cache is
+  owner-private, and the structural bhavcopy validation is not a claim of
+  cryptographic source authentication.
 
 ## Final correction set
 
