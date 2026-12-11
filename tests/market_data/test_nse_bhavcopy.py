@@ -280,6 +280,12 @@ def test_event_factor_classification() -> None:
         "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share"
     ) == Decimal("0.2")
     assert _event_factor("Dividend - Rs 30 Per Share") is None
+    # Official 2021 subjects with upstream spellings (CAMS/ASHAPURMIN/NEOGEN).
+    assert _event_factor("Interim Divdend - Rs 7.60 Per Share") is None
+    assert _event_factor("Div - Rs 0.50 Per Sh") is None
+    assert _event_factor("Extra-Ordinary General Meting") is None
+    # Official 2022 hyphen variant is a real bonus (AJANTPHARM).
+    assert _event_factor("Bonus- 1:2") == Decimal(2) / Decimal(3)
     with pytest.raises(DailyProviderError) as error:
         _event_factor("Unexplained reorganisation")
     assert error.value.code == "CORPORATE_ACTION_EVENT_INVALID"

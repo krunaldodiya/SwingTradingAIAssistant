@@ -13,6 +13,6 @@ SIGNAL_DECISIONS_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/research_packet/bharatstock.py": "52ca60d15ed3f5d7fcff5205f2b995d19db96749efe658699b53f6496d3d5236",
     "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "e279d7ec9fea52b30b758ed234c2584ce27510a98d9f881a9ede1104acdc4598",
     "src/swing_trading_ai_assistant/market_data/nse_capture.py": "3f0081b931a1822e1ec26b8a090f2e0ae052c9670a05ec2628b511aa4c3a7a14",
-    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "38558a6feb02c243c18b8d431c43d1d7183fe1218db67444a4b2e1943c694999",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "ccdabffd1f9637a7c7197fc7bb7c448c115d27f3f0d9e89c587e1011ba7c4c34",
     "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py": "a3ad0a7dddf55e34d2a37337183d5c9f1b0c925be1ab087d34bf9b332db71925",
 }
