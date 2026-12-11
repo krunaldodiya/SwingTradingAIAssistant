@@ -1,4 +1,4 @@
-"""The installer check treats the PRD-optional capture head start as optional."""
+"""The installer check treats capture head start as optional and premarket as active."""
 
 from __future__ import annotations
 
@@ -11,8 +11,6 @@ _TEMPLATE_DIR = Path(__file__).parents[1] / "scripts" / "systemd"
 _UNITS = (
     "swing-premarket.service",
     "swing-premarket.timer",
-    "swing-data-capture.service",
-    "swing-data-capture.timer",
     "swing-daily-scan.service",
     "swing-daily-scan.timer",
     "research-ledger-sync.service",
@@ -44,7 +42,7 @@ def _render(template: Path, tmp_path: Path) -> str:
 def _env(
     tmp_path: Path,
     *,
-    capture_enabled: bool,
+    premarket_enabled: bool = True,
     scan_enabled: bool = True,
     sync_enabled: bool = True,
     backup_enabled: bool = True,
@@ -66,10 +64,8 @@ def _env(
     systemctl.write_text(
         "#!/usr/bin/env bash\n"
         'case "$*" in\n'
-        '  *"is-enabled swing-data-capture.timer"*)\n'
-        "    exit 1 ;;\n"
         '  *"is-enabled swing-premarket.timer"*)\n'
-        "    exit 1 ;;\n"
+        f"    exit {0 if premarket_enabled else 1} ;;\n"
         '  *"is-enabled swing-daily-scan.timer"*)\n'
         f"    exit {0 if scan_enabled else 1} ;;\n"
         '  *"is-enabled research-ledger-sync.timer"*)\n'
@@ -104,24 +100,30 @@ def _run(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_check_accepts_the_single_research_timer(tmp_path: Path) -> None:
-    result = _run(_env(tmp_path, capture_enabled=False))
+def test_check_accepts_the_active_research_timers(tmp_path: Path) -> None:
+    result = _run(_env(tmp_path))
 
     assert result.returncode == 0, result.stderr
-    assert "disabled: swing-data-capture.timer" in result.stdout
-    assert "disabled: swing-premarket.timer" in result.stdout
+    assert "enabled: swing-premarket.timer" in result.stdout
     assert "enabled: swing-daily-scan.timer" in result.stdout
 
 
+def test_check_fails_without_the_premarket_timer(tmp_path: Path) -> None:
+    result = _run(_env(tmp_path, premarket_enabled=False))
+
+    assert result.returncode == 1
+    assert "MISSING: swing-premarket.timer" in result.stderr
+
+
 def test_check_still_fails_without_the_required_scan_timer(tmp_path: Path) -> None:
-    result = _run(_env(tmp_path, capture_enabled=True, scan_enabled=False))
+    result = _run(_env(tmp_path, scan_enabled=False))
 
     assert result.returncode == 1
     assert "MISSING: swing-daily-scan.timer" in result.stderr
 
 
 def test_check_still_fails_without_the_required_backup_timer(tmp_path: Path) -> None:
-    result = _run(_env(tmp_path, capture_enabled=True, backup_enabled=False))
+    result = _run(_env(tmp_path, backup_enabled=False))
 
     assert result.returncode == 1
     assert "MISSING: swing-data-backup.timer" in result.stderr
@@ -131,7 +133,6 @@ def test_check_requires_the_backup_unit_files(tmp_path: Path) -> None:
     result = _run(
         _env(
             tmp_path,
-            capture_enabled=False,
             missing="swing-data-backup.service",
         )
     )
@@ -140,30 +141,9 @@ def test_check_requires_the_backup_unit_files(tmp_path: Path) -> None:
     assert "MISSING: swing-data-backup.service" in result.stderr
 
 
-def test_check_requires_the_capture_timer_file_but_not_its_enablement(
-    tmp_path: Path,
-) -> None:
-    missing = _run(
-        _env(
-            tmp_path,
-            capture_enabled=False,
-            missing="swing-data-capture.timer",
-        )
-    )
-
-    assert missing.returncode == 1
-    assert "MISSING: swing-data-capture.timer" in missing.stderr
-
-    disabled = _run(_env(tmp_path, capture_enabled=False))
-
-    assert disabled.returncode == 0
-
-
 def test_check_reports_units_left_behind_by_a_moved_checkout(tmp_path: Path) -> None:
     """A unit whose absolute paths name another checkout is stale, not installed."""
-    result = _run(
-        _env(tmp_path, capture_enabled=True, stale="swing-daily-scan.service")
-    )
+    result = _run(_env(tmp_path, stale="swing-daily-scan.service"))
 
     assert result.returncode == 1
     assert "STALE: swing-daily-scan.service" in result.stderr
@@ -171,7 +151,7 @@ def test_check_reports_units_left_behind_by_a_moved_checkout(tmp_path: Path) -> 
 
 def test_check_renders_the_resolved_rclone_path(tmp_path: Path) -> None:
     """A fresh install must not assume rclone lives at /usr/bin."""
-    result = _run(_env(tmp_path, capture_enabled=True))
+    result = _run(_env(tmp_path))
 
     assert result.returncode == 0, result.stderr
     unit = (
@@ -182,7 +162,7 @@ def test_check_renders_the_resolved_rclone_path(tmp_path: Path) -> None:
 
 
 def test_check_fails_without_an_executable_rclone(tmp_path: Path) -> None:
-    env = _env(tmp_path, capture_enabled=True)
+    env = _env(tmp_path)
     env["SWING_RCLONE_BIN"] = str(tmp_path / "missing-rclone")
 
     result = _run(env)
@@ -192,7 +172,7 @@ def test_check_fails_without_an_executable_rclone(tmp_path: Path) -> None:
 
 
 def test_check_rejects_a_directory_as_rclone(tmp_path: Path) -> None:
-    env = _env(tmp_path, capture_enabled=True)
+    env = _env(tmp_path)
     env["SWING_RCLONE_BIN"] = str(tmp_path)
 
     result = _run(env)
@@ -202,7 +182,7 @@ def test_check_rejects_a_directory_as_rclone(tmp_path: Path) -> None:
 
 
 def test_check_rejects_a_relative_rclone_path(tmp_path: Path) -> None:
-    env = _env(tmp_path, capture_enabled=True)
+    env = _env(tmp_path)
     env["SWING_RCLONE_BIN"] = os.path.relpath(SCRIPT, Path.cwd())
 
     result = _run(env)
@@ -212,7 +192,7 @@ def test_check_rejects_a_relative_rclone_path(tmp_path: Path) -> None:
 
 
 def test_check_rejects_unsupported_rclone_characters(tmp_path: Path) -> None:
-    env = _env(tmp_path, capture_enabled=True)
+    env = _env(tmp_path)
     rclone = tmp_path / "rclone&bad"
     rclone.write_text("#!/usr/bin/env bash\nexit 0\n")
     rclone.chmod(0o755)

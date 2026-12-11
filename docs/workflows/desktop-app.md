@@ -136,8 +136,9 @@ Daily research uses only these commands:
 Main scan and Post-market are two views of the same after-close run. Manual
 generation follows the same-day windows:
 
-- **Pre-market:** current IST day, at or after **06:00 IST** (a retained
-  projection only; the 08:30 timer is disabled).
+- **Pre-market:** current IST day, at or after **06:00 IST**. The 08:30 timer
+  generates it automatically from the latest retained completed-session pass;
+  manual generation is also supported.
 - **Main scan:** current IST day, at or after **16:45 IST**. Capture is the
   first stage of the same pass and research targets **17:30 IST**.
 - **Post-market:** view available at or after **17:30 IST**, but generation
@@ -212,8 +213,7 @@ installer after a second confirmation click.
 | Unit | Schedule |
 |---|---|
 | `swing-daily-scan.timer` | daily 16:45 IST, with in-script weekend/holiday checks; capture first, research target 17:30 IST |
-| `swing-premarket.timer` | retained for rollback, disabled |
-| `swing-data-capture.timer` | retained for rollback, disabled |
+| `swing-premarket.timer` | daily 08:30 IST projection of the latest completed after-close pass |
 
 Install or verify:
 

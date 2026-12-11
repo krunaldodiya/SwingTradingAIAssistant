@@ -178,14 +178,14 @@ the retained artifact.
 
 ## Timer contract
 
-> **2026-12-10 update:** the 08:30 pre-market timer and the 20:00 capture head
-> start are retired and kept disabled for rollback. The single research timer
-> is `swing-daily-scan.timer` at 16:45 IST; capture is its first stage and the
-> research target is 17:30 IST. The pre-market projection remains available as
-> a manual read-only command.
+> **2026-12-11 update:** the 08:30 pre-market projection timer is active and
+> generates each session's brief from the latest completed after-close pass.
+> The primary research timer remains `swing-daily-scan.timer` at 16:45 IST;
+> capture is its first stage and the research target is 17:30 IST. The separate
+> 20:00 capture head-start unit has been removed.
 
-- `swing-premarket.timer`: retained for rollback but disabled; the manual
-  pre-market projection remains available.
+- `swing-premarket.timer`: daily 08:30 IST pre-market projection of the
+  latest completed after-close pass.
 - `swing-daily-scan.timer`: daily 16:45 IST, `Persistent=true`, runs capture
   and the after-close research pass.
 - `scripts/install_research_schedule.sh` installs/verifies the units, keeps the

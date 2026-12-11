@@ -616,12 +616,15 @@ rclone from `SWING_RCLONE_BIN`, then `PATH`; it does not assume
 absolute rclone path into the tracked ledger-sync unit, so a fresh install does
 not need a machine-local drop-in.
 
-The same installer installs `swing-premarket.timer` and
-`swing-data-capture.timer` only as rollback units and keeps them disabled. The
-single research timer is `swing-daily-scan.timer` at **16:45 IST**; capture is
+The same installer enables `swing-premarket.timer` at **08:30 IST** for the
+read-only projection of the latest completed after-close pass. The primary
+research timer remains `swing-daily-scan.timer` at **16:45 IST**; capture is
 the first stage of that pass and the scan/research target is **17:30 IST**.
-`--check` requires the scan, ledger-sync, and backup timers to be enabled and
-the retired pre-market and capture timers to be disabled. The capture stage runs
+The separate 20:00 capture head-start unit has been removed. This does **not**
+disable capture: `swing-daily-scan.service` runs `capture_provider_data.sh` as
+its first stage, waits for an active capture, retries an incomplete receipt,
+and fails closed before the scan. `--check` requires the pre-market, scan,
+ledger-sync and backup timers to be enabled. The capture stage runs
 `scripts/capture_provider_data.sh`, which warms the provider raw evidence and
 updates the adjusted benchmark store, using only the governed retained Nifty 200
 snapshot and the date. It reads no exchange calendar, pair state, safety policy,

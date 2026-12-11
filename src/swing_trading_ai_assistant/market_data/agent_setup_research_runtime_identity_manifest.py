@@ -10,6 +10,6 @@ AGENT_SETUP_RESEARCH_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "59bb4bac939c1f93791d97209ed5a3a63cf83b5b30587bd02d8b05df71bc0cfc",
     "src/swing_trading_ai_assistant/market_data/cli.py": "0773f13dc3646f69a60d915059c16e607c2fe9ca81480ac7f8e9cbf598edfef5",
     "src/swing_trading_ai_assistant/market_data/current_stock_research_v2.py": "809421d12b54c90b025fb7208d16cfcdafa497f63dadd3ec0a3a9642acb77b19",
-    "src/swing_trading_ai_assistant/market_data/current_stock_research_v2_runtime_identity_manifest.py": "631c2ca857db9a7b78f0988d14c8382061f08784c62ea0fbfb4f2bd15b8a2e17",
+    "src/swing_trading_ai_assistant/market_data/current_stock_research_v2_runtime_identity_manifest.py": "dd667637c660976e6edc794588cc6bc671dc74c51589450b424baf6df49cbe5a",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
 }

@@ -162,7 +162,7 @@ SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-eviden
 # duplicated; a timed-out or failed one is resumed from its checkpoint.
 CAPTURE_RECEIPT="$LOG/capture-$STAMP.json"
 CAPTURE_COMMAND=${SWING_CAPTURE_COMMAND:-$REPO/scripts/capture_provider_data.sh}
-CAPTURE_SERVICE=${SWING_CAPTURE_SERVICE:-swing-data-capture.service}
+CAPTURE_SERVICE=${SWING_CAPTURE_SERVICE:-}
 # The whole pass must fit swing-daily-scan.service TimeoutStartSec=7500:
 #   preflight (unit/lease wait + capture retry) 2700 (16:45 -> 17:30)
 #   + capture kill-after grace 30
@@ -223,6 +223,10 @@ PY
 }
 
 capture_service_state() {
+  if [ -z "$CAPTURE_SERVICE" ]; then
+    echo inactive
+    return 0
+  fi
   if [ -n "${SWING_CAPTURE_SERVICE_STATE_COMMAND:-}" ]; then
     bash -c "$SWING_CAPTURE_SERVICE_STATE_COMMAND" 2> /dev/null || true
   else

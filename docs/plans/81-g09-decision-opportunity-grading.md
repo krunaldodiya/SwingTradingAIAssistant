@@ -268,3 +268,42 @@ single-page scope are unchanged.
    production store returns a valid report (`ed5be825…`, `NIFTY_200`, 200 rows,
    decision session 2026-10-26, `window.state = PENDING`, 2 pending candidates,
    exit `1` for the pending data state).
+
+## Amendment 4 (historical segment grading, 2026-12-10)
+
+Governing issue: [#332](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/332).
+This amendment supersedes only the historical-read admission requirement. The
+frozen recipe numbers, arithmetic, window, denominator and adjustment handling
+are unchanged. The single-page report adds the scanner runtime identity so the
+series can segment it; no existing field changes meaning.
+
+1. **Observed defect.** The grader re-admitted every page and capture revision
+   under the current scanner runtime identity. After a scanner code change, old
+   diary pages became `UNAVAILABLE`; the forward series could not accumulate a
+   segment. The pages were not missing, only unreadable under the new build.
+2. **Correction.** Historical G09 grading uses a completed-session row reader
+   (envelope shape, canonical bytes, page handle, schema, page identity, scan
+   identity and row/scan binding validated; observation packets not re-admitted)
+   and the strict capture reader with an explicit read-only `historical=True`
+   admission (filename identity, canonical revision bytes, request/member/history
+   shape, provider profile, OHLCV and pointer/correction chain validated). The
+   revision's recorded runtime identity is accepted as evidence; it is not
+   required to equal the current scanner build. The flag is rejected on write.
+3. **Boundary.** The historical path is read-only and G09-only. Current
+   research, scan, eligibility and capture readers remain strict. Unknown
+   schema, non-canonical bytes, mixed profile/provider or invalid rows fail
+   closed. No evidence is relabelled, rewritten or fabricated.
+4. **Segments.** The series report groups pages by the requested provider and
+   the scanner runtime identity recorded in each page. A completed segment
+   remains reportable after newer versions exist. A provider cutover is scoped
+   by the series `--provider` because the closed page schema does not carry
+   provider; future revisions are still filtered to the requested provider.
+5. **Closure.** The issue can close when a segment with completed windows is
+   graded and the frozen pass shape is applied. A complete segment with zero
+   candidate rows cannot satisfy the candidate-quality shape; the current
+   candidate-bearing segment must complete or a later segment must do so.
+6. **Evidence (2026-12-10).** 36 pages: 3 complete (segment `df2dc458…`, zero
+   candidates), 2 partial (current segment `7fbca4d0…`, 11 candidate rows), 31
+   unavailable from older page/revision shapes. Historical grading makes the
+   three old pages readable; it does not convert partial windows into complete
+   ones.
