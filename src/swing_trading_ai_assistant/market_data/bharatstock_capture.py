@@ -361,6 +361,7 @@ class CaptureRequestV2:
     configuration_identity_sha256: str | None = None
     contract_version: str = CONTRACT_VERSION_V3
     terminal_missing_policy: Literal["LEGACY", "EXACT_LAST_SESSION"] = "LEGACY"
+    historical: bool = False
     request_identity_sha256: str = field(init=False)
 
     def __post_init__(self) -> None:
@@ -412,8 +413,11 @@ class CaptureRequestV2:
             )
             or self.selection_identity_sha256 != selection_identity_v2(self.members)
             or self.schema_identity_sha256 != _schema_identity()
-            or self.runtime_code_identity_sha256
-            not in (_runtime_identity(), *_READ_ONLY_RUNTIME_IDENTITIES_V3)
+            or (
+                not self.historical
+                and self.runtime_code_identity_sha256
+                not in (_runtime_identity(), *_READ_ONLY_RUNTIME_IDENTITIES_V3)
+            )
             or self.configuration_identity_sha256 != configuration_identity
         ):
             raise ValueError("BharatStock capture request is invalid")
@@ -984,7 +988,7 @@ def _capture_profile_from_value(value: object) -> CaptureProfile:
     return profile
 
 
-def _request_from_value(value: object) -> CaptureRequestV2:
+def _request_from_value(value: object, *, historical: bool = False) -> CaptureRequestV2:
     if type(value) is not dict:
         raise ValueError
     row = cast(dict[str, object], value)
@@ -1017,6 +1021,7 @@ def _request_from_value(value: object) -> CaptureRequestV2:
             Literal["LEGACY", "EXACT_LAST_SESSION"],
             row.get("terminal_missing_policy", "LEGACY"),
         ),
+        historical=historical,
     )
     if row.get("request_identity_sha256") != request.request_identity_sha256:
         raise ValueError
@@ -1046,13 +1051,13 @@ def _member_from_value(value: object) -> CaptureMemberResultV2:
     )
 
 
-def _revision_from_bytes(raw: bytes) -> CaptureRevisionV2:
+def _revision_from_bytes(raw: bytes, *, historical: bool = False) -> CaptureRevisionV2:
     try:
         value = json.loads(raw)
         if type(value) is not dict:
             raise ValueError("capture revision invalid")
         row = cast(dict[str, object], value)
-        request = _request_from_value(row["request"])
+        request = _request_from_value(row["request"], historical=historical)
         members_value = row["members"]
         if (
             type(members_value) is not list
@@ -1278,6 +1283,8 @@ def _read_pointer(
     requests: _PrivateDirectory,
     revisions: _PrivateDirectory,
     request: CaptureRequestV2,
+    *,
+    historical: bool = False,
 ) -> CaptureRevisionV2 | None:
     try:
         raw = _read_exact(requests, f"{request.request_identity_sha256}.json", 256)
@@ -1297,7 +1304,9 @@ def _read_pointer(
     revision_identity = value.get("revision_identity_sha256")
     if not _valid_digest(revision_identity):
         raise ValueError("capture pointer invalid")
-    revision = _read_named(revisions, cast(str, revision_identity))
+    revision = _read_named(
+        revisions, cast(str, revision_identity), historical=historical
+    )
     if revision.request != request:
         raise ValueError("capture pointer invalid")
     return revision
@@ -1370,9 +1379,12 @@ def _require_predecessor_admitted_chain(
         current = parent
 
 
-def _read_named(revisions: _PrivateDirectory, identity: str) -> CaptureRevisionV2:
+def _read_named(
+    revisions: _PrivateDirectory, identity: str, *, historical: bool = False
+) -> CaptureRevisionV2:
     revision = _revision_from_bytes(
-        _read_exact(revisions, f"{identity}.json", _MAX_REVISION_BYTES)
+        _read_exact(revisions, f"{identity}.json", _MAX_REVISION_BYTES),
+        historical=historical,
     )
     if revision.revision_identity_sha256 != identity:
         raise ValueError("capture revision invalid")
@@ -1418,6 +1430,8 @@ def _require_admitted_chain(
     requests: _PrivateDirectory,
     revisions: _PrivateDirectory,
     revision: CaptureRevisionV2,
+    *,
+    historical: bool = False,
 ) -> int:
     seen: set[str] = set()
     current = revision
@@ -1428,12 +1442,15 @@ def _require_admitted_chain(
         ):
             raise ValueError("capture correction lineage is invalid")
         seen.add(current.revision_identity_sha256)
-        if _read_pointer(requests, revisions, current.request) != current:
+        if (
+            _read_pointer(requests, revisions, current.request, historical=historical)
+            != current
+        ):
             raise ValueError("capture revision is not admitted")
         parent_identity = current.request.parent_revision_sha256
         if parent_identity is None:
             return len(seen)
-        parent = _read_named(revisions, parent_identity)
+        parent = _read_named(revisions, parent_identity, historical=historical)
         if (
             not _is_matching_correction_parent(current.request, parent)
             or parent.observed_at > current.observed_at
@@ -1601,6 +1618,8 @@ def _acquire_revision(  # noqa: C901 - explicit profile and evidence bounds
     current_time = _now if clock is None else clock
     if (failure := _publication_failure(request, clock)) is not None:
         return failure
+    if request.historical:
+        raise ValueError("historical capture requests are read-only")
     active_client = BharatStockClient() if client is None else client
     profile = getattr(active_client, "capture_profile", BHARATSTOCK_CAPTURE_PROFILE)
     if type(profile) is not CaptureProfile:
@@ -1747,6 +1766,7 @@ def validate_current_capture_request_v2(request: object) -> None:
     """Admit current writer bytes, never the supported read-only V3 identity."""
     if (
         type(request) is not CaptureRequestV2
+        or request.historical
         or request.runtime_code_identity_sha256 != _runtime_identity()
         or replace(request) != request
     ):
@@ -1781,7 +1801,7 @@ def _capture_preflight(
     return active_lease, lease is None
 
 
-def capture_bharatstock_v2(
+def capture_bharatstock_v2(  # noqa: C901 - explicit capture boundary
     request: CaptureRequestV2,
     store_root: Path,
     schedule_root: Path,
@@ -1796,6 +1816,8 @@ def capture_bharatstock_v2(
     It is validated but never entered or closed here.
     """
 
+    if request.historical:
+        raise ValueError("historical capture requests are read-only")
     active_client = BharatStockClient() if client is None else client
     profile = getattr(active_client, "capture_profile", BHARATSTOCK_CAPTURE_PROFILE)
     request = bind_capture_request_profile(request, profile)
@@ -1869,6 +1891,7 @@ def read_bharatstock_capture_revision_v2(
     revision_sha256: str,
     *,
     lease: StorageRootLease | None = None,
+    historical: bool = False,
 ) -> CaptureRevisionV2 | _PredecessorCaptureRevisionV2:
     """Read admitted evidence under an owned or validated caller-owned lease."""
 
@@ -1903,8 +1926,12 @@ def read_bharatstock_capture_revision_v2(
                 revisions = stack.enter_context(
                     _open_directory(operation, namespace, "revisions", create=False)
                 )
-                revision = _read_named(revisions, revision_sha256)
-                _require_admitted_chain(requests, revisions, revision)
+                revision = _read_named(
+                    revisions, revision_sha256, historical=historical
+                )
+                _require_admitted_chain(
+                    requests, revisions, revision, historical=historical
+                )
                 validate_capture_revision_v2(revision)
                 return revision
             except FileNotFoundError:

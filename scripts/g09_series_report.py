@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import sys
+from contextlib import suppress
 from pathlib import Path
 from typing import cast
 
@@ -40,28 +41,41 @@ def _digest(value: object) -> str:
 
 def _select(root: Path, since: str | None, dedupe: bool) -> list[str]:
     handles = list(list_scan_decision_evidence_handles_v1(root))
-    metadata = {
-        handle: read_scan_decision_evidence_metadata_v1(root, handle)
-        for handle in handles
-    }
+    metadata: dict[str, dict[str, object]] = {}
+    for handle in handles:
+        try:
+            metadata[handle] = read_scan_decision_evidence_metadata_v1(root, handle)
+        except ScanDecisionEvidenceUnavailable:
+            metadata[handle] = {}
     if since is not None:
         handles = [
             handle
             for handle in handles
-            if str(metadata[handle]["scan_timestamp"]) >= since
+            if isinstance(metadata[handle].get("scan_timestamp"), str)
+            and str(metadata[handle]["scan_timestamp"]) >= since
         ]
+    undated = [
+        handle
+        for handle in handles
+        if not isinstance(metadata[handle].get("scan_timestamp"), str)
+    ]
+    dated = [
+        handle
+        for handle in handles
+        if isinstance(metadata[handle].get("scan_timestamp"), str)
+    ]
     if dedupe:
         latest: dict[str, tuple[str, str]] = {}
-        for handle in handles:
+        for handle in dated:
             timestamp = str(metadata[handle]["scan_timestamp"])
             day = timestamp[:10]
             if day not in latest or (timestamp, handle) > latest[day]:
                 latest[day] = (timestamp, handle)
-        handles = sorted(
+        dated = sorted(
             (value[1] for value in latest.values()),
             key=lambda h: (str(metadata[h]["scan_timestamp"]), h),
         )
-    return handles
+    return dated + sorted(undated)
 
 
 def _mapping(value: object) -> dict[str, object]:
@@ -75,6 +89,10 @@ def _integer(value: object) -> int:
 def _page(
     root: Path, handle: str, *, provider: str = "bharatstock"
 ) -> dict[str, object]:
+    metadata: dict[str, object] = {}
+    with suppress(ScanDecisionEvidenceUnavailable):
+        metadata = read_scan_decision_evidence_metadata_v1(root, handle)
+    identity = metadata.get("scanner_runtime_code_identity_sha256")
     try:
         report = grade_scan_decision_evidence_v1(
             root, decision_evidence=handle, provider=provider
@@ -84,6 +102,8 @@ def _page(
             "handle": handle,
             "state": "UNAVAILABLE",
             "reason": type(error).__name__,
+            "scan_timestamp": metadata.get("scan_timestamp"),
+            "scanner_runtime_code_identity_sha256": identity,
         }
     summary = _mapping(report.get("summary"))
     window = _mapping(report.get("window"))
@@ -92,6 +112,9 @@ def _page(
         "handle": handle,
         "state": str(report.get("report_state")),
         "scan_timestamp": page.get("scan_timestamp"),
+        "scanner_runtime_code_identity_sha256": identity
+        if isinstance(identity, str)
+        else page.get("scanner_runtime_code_identity_sha256"),
         "decision_session": window.get("decision_session"),
         "window_state": window.get("state"),
         "candidate_rows": _integer(summary.get("candidate_rows")),
@@ -140,6 +163,33 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "opportunities": sum(_integer(page.get("opportunities")) for page in pages),
     }
+    segments: dict[tuple[str, str], list[dict[str, object]]] = {}
+    for page in pages:
+        identity = page.get("scanner_runtime_code_identity_sha256")
+        key = (
+            args.provider,
+            identity if isinstance(identity, str) and identity else "UNAVAILABLE",
+        )
+        segments.setdefault(key, []).append(page)
+    segment_reports: list[dict[str, object]] = []
+    for (segment_provider, identity), segment_pages in sorted(segments.items()):
+        segment_states = [page["state"] for page in segment_pages]
+        segment_reports.append(
+            {
+                "provider": segment_provider,
+                "scanner_runtime_code_identity_sha256": identity,
+                "pages": len(segment_pages),
+                "complete": segment_states.count("COMPLETE"),
+                "partial": segment_states.count("PARTIAL"),
+                "unavailable": segment_states.count("UNAVAILABLE"),
+                "series_state": (
+                    "COMPLETE"
+                    if segment_states
+                    and all(state == "COMPLETE" for state in segment_states)
+                    else "PENDING"
+                ),
+            }
+        )
     report = {
         "schema": SCHEMA,
         "selection": {
@@ -149,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
             "handles": handles,
         },
         "summary": summary,
+        "segments": segment_reports,
         "series_state": "COMPLETE"
         if states and all(s == "COMPLETE" for s in states)
         else "PENDING",
