@@ -138,9 +138,12 @@ def test_scan_requests_only_current_structure_question() -> None:
     tree = ast.parse(scan_path.read_text(encoding="utf-8"), filename=str(scan_path))
     bound_names: set[str] = {"research_current_stock_v2"}
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            if node.module.endswith("current_stock_research_v2"):
-                bound_names.update(alias.asname or alias.name for alias in node.names)
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.module
+            and node.module.endswith("current_stock_research_v2")
+        ):
+            bound_names.update(alias.asname or alias.name for alias in node.names)
     questions: list[object] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
