@@ -10,7 +10,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Final, cast
+from typing import Final, Literal, cast
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 
@@ -19,7 +19,22 @@ DEFAULT_MAX_CORRELATION: Final = 0.85
 DEFAULT_CORRELATION_LOOKBACK: Final = 60
 DEFAULT_MAX_HEAT_PCT: Final = 20.0
 DEFAULT_EARNINGS_BLACKOUT_SESSIONS: Final = 3
+DEFAULT_DD_THROTTLE_1_PCT: Final = 5.0
+DEFAULT_DD_THROTTLE_2_PCT: Final = 10.0
 MIN_CORRELATION_SESSIONS: Final = 20
+
+
+def _validate_scaling(
+    risk_scaling: str, dd_throttle_1_pct: float, dd_throttle_2_pct: float
+) -> None:
+    if risk_scaling not in ("fixed", "dynamic"):
+        raise ValueError("risk_scaling must be 'fixed' or 'dynamic'")
+    if (
+        math.isnan(dd_throttle_1_pct)
+        or math.isnan(dd_throttle_2_pct)
+        or not 0 < dd_throttle_1_pct < dd_throttle_2_pct <= 50
+    ):
+        raise ValueError("dd thresholds must satisfy 0 < t1 < t2 <= 50")
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +49,9 @@ class RiskPolicy:
     max_heat_pct: float | None = DEFAULT_MAX_HEAT_PCT
     earnings_blackout_enabled: bool = False
     earnings_blackout_sessions: int = DEFAULT_EARNINGS_BLACKOUT_SESSIONS
+    risk_scaling: Literal["fixed", "dynamic"] = "fixed"
+    dd_throttle_1_pct: float = DEFAULT_DD_THROTTLE_1_PCT
+    dd_throttle_2_pct: float = DEFAULT_DD_THROTTLE_2_PCT
 
     def __post_init__(self) -> None:
         if type(self.require_healthy_regime) is not bool:
@@ -64,6 +82,9 @@ class RiskPolicy:
             or not 1 <= self.earnings_blackout_sessions <= 30
         ):
             raise ValueError("earnings_blackout_sessions is outside 1..30")
+        _validate_scaling(
+            self.risk_scaling, self.dd_throttle_1_pct, self.dd_throttle_2_pct
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,6 +242,55 @@ def load_event_blackout_evidence(
     )
 
 
+def normalize_regime_label(regime_label: str | None) -> str:
+    """Map live-scan and evaluator regime labels to one canonical vocabulary."""
+    text = (regime_label or "").strip().upper()
+    if text in {
+        "HEALTHY_RECOVERY_THRUST",
+        "RECOVERY_THRUST",
+        "ACTIONABLE_RECOVERY_THRUST",
+        "HEALTHY_RECOVERY",
+    }:
+        return "HEALTHY_RECOVERY_THRUST"
+    if text in {"EXTENDED_HIGH_BREADTH", "EXTENDED_FROTHY", "FROTHY_CAUTION"}:
+        return "EXTENDED_HIGH_BREADTH"
+    if text in {
+        "WEAK_OR_DETERIORATING",
+        "BEAR_WASHOUT",
+        "DETERIORATING",
+        "NEUTRAL_ROTATION",
+    } or text.startswith("WEAK_"):
+        return "WEAK_OR_DETERIORATING"
+    return "UNKNOWN"
+
+
+def regime_risk_scale(
+    policy: RiskPolicy, regime_label: str, *, tight_base_eligible: bool
+) -> float:
+    """Regime multiplier for effective risk (drawdown scaling applied downstream)."""
+    label = normalize_regime_label(regime_label)
+    if label == "HEALTHY_RECOVERY_THRUST":
+        return 1.0
+    if (
+        label == "EXTENDED_HIGH_BREADTH"
+        and policy.risk_scaling == "dynamic"
+        and tight_base_eligible
+    ):
+        return 0.5
+    return 0.0
+
+
+def tight_base_eligible(
+    extension_atr: float | None, contraction_ratio_5d: float | None
+) -> bool:
+    return (
+        extension_atr is not None
+        and contraction_ratio_5d is not None
+        and extension_atr <= 1.5
+        and contraction_ratio_5d <= 0.90
+    )
+
+
 def check_entry(  # noqa: C901 - explicit risk precedence
     *,
     symbol: str,
@@ -232,16 +302,26 @@ def check_entry(  # noqa: C901 - explicit risk precedence
     risk_pct: float,
     policy: RiskPolicy,
     event_evidence: EventBlackoutEvidence | None = None,
+    extension_atr: float | None = None,
+    contraction_ratio_5d: float | None = None,
 ) -> RiskRejection | None:
     """Evaluate one candidate against the portfolio risk policy."""
+    label = normalize_regime_label(regime_label)
     if (
         policy.require_healthy_regime
         and not policy.allow_unfiltered
-        and regime_label != "HEALTHY_RECOVERY_THRUST"
+        and label != "HEALTHY_RECOVERY_THRUST"
     ):
-        if regime_label == "EXTENDED_HIGH_BREADTH":
+        if (
+            label == "EXTENDED_HIGH_BREADTH"
+            and policy.risk_scaling == "dynamic"
+            and tight_base_eligible(extension_atr, contraction_ratio_5d)
+        ):
+            pass  # approved at reduced scale; downstream gates still apply
+        elif label == "EXTENDED_HIGH_BREADTH":
             return RiskRejection("REGIME_CAUTION", regime_label)
-        return RiskRejection("REGIME_BLOCKED", regime_label)
+        else:
+            return RiskRejection("REGIME_BLOCKED", regime_label)
     if policy.earnings_blackout_enabled:
         if event_evidence is None or not event_evidence.available:
             return RiskRejection(
