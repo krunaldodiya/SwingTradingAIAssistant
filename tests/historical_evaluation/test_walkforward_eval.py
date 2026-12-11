@@ -1575,3 +1575,72 @@ def test_summarize_zero_variance_sqn_none() -> None:
     day = date(2026, 1, 5)
     trades = [_portfolio_trade("A", entry=day, exit_=date(2026, 1, 9), net_r=1.0)] * 3
     assert summarize_trades(trades)["sqn"] is None
+
+
+def test_stage2_warmup_counter() -> None:
+    series = prepare_symbol_series(_dated_bars(270, lambda i: 100.0 + i * 0.2))
+    series_map = {"BBB": series}
+    cross = _compute_daily_cross_section(series_map)
+    _trades, counts = _collect_strategy_trades_with_counts(
+        "vcp_stage2_vol", series_map, cross, cost_bps=25.0, target_r=3.0, max_hold=40
+    )
+    assert counts["warmup_excluded_sessions"] == 251
+
+
+def test_grouping_limitation_assumption(tmp_path: Path) -> None:
+    start = date(2026, 1, 1)
+    rows: list[dict[str, object]] = []
+    for i in range(165):
+        d = start + timedelta(days=i)
+        lead_close = 120.0 + i * 0.4
+        lead_vol = 4_000_000
+        if i == 130:
+            lead_close = 185.0
+            lead_vol = 8_000_000
+        elif 131 <= i <= 145:
+            lead_close = 190.0 + (i - 130) * 1.5
+        rows.append(
+            {
+                "symbol": "LEAD",
+                "session": d,
+                "open": lead_close - 1.5,
+                "high": lead_close + 0.5,
+                "low": lead_close - 4.5,
+                "close": lead_close,
+                "volume": lead_vol,
+            }
+        )
+        rows.append(
+            {
+                "symbol": "FLAT",
+                "session": d,
+                "open": 200.0,
+                "high": 202.0,
+                "low": 198.0,
+                "close": 200.0,
+                "volume": 3_000_000,
+            }
+        )
+        mid_close = 100.0 + i * 0.1
+        rows.append(
+            {
+                "symbol": "MID",
+                "session": d,
+                "open": mid_close - 0.5,
+                "high": mid_close + 1.0,
+                "low": mid_close - 1.0,
+                "close": mid_close,
+                "volume": 3_000_000,
+            }
+        )
+    _write_parquet_bars(tmp_path, rows)
+    report = run_walkforward_evaluation(
+        tmp_path,
+        split_date=start + timedelta(days=125),
+        max_slots=10,
+        risk_policy=RiskPolicy(),
+        strategies=("vcp_tight_20d",),
+    )
+    assumptions = cast(dict[str, object], report["execution_assumptions"])
+    grouping = assumptions.get("industry_grouping")
+    assert isinstance(grouping, str) and grouping.startswith("CURRENT_SNAPSHOT")

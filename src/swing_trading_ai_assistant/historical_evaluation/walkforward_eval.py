@@ -599,6 +599,10 @@ def _stage2_trend_ok(sym_series: SymbolSeries, idx: int) -> bool:
     return close >= 0.75 * max(b.high for b in window)
 
 
+def _stage2_warmup_increment(strategy_name: str, idx: int) -> int:
+    return 1 if strategy_name == "vcp_stage2_vol" and idx < 251 else 0
+
+
 def _stage2_insufficient_history(
     sym_series: SymbolSeries, idx: int, bm20: float | None, bm60: float | None
 ) -> bool:
@@ -2072,6 +2076,7 @@ def _collect_strategy_trades_with_counts(
     trades: list[SimulatedTrade] = []
     raw_breakouts = 0
     insufficient_history = 0
+    warmup_excluded = 0
     simulated_count = 0
     sector_cache: dict[date, dict[str, float | None]] = {}
 
@@ -2088,6 +2093,7 @@ def _collect_strategy_trades_with_counts(
             )
             bm20 = bm20_by_date.get(bar.session)
             bm60 = bm60_by_date.get(bar.session)
+            warmup_excluded += _stage2_warmup_increment(strategy_name, idx)
             if strategy_name == "vcp_stage2_vol" and _stage2_insufficient_history(
                 sym_series, idx, bm20, bm60
             ):
@@ -2139,6 +2145,7 @@ def _collect_strategy_trades_with_counts(
         "simulated_trades": simulated_count,
         "after_sector_leadership": len(trades),
         "insufficient_history_stage2": insufficient_history,
+        "warmup_excluded_sessions": warmup_excluded,
     }
 
 
@@ -2648,6 +2655,9 @@ def run_walkforward_evaluation(
             )
             funnel["raw_breakouts"] = collect_counts["raw_breakouts"]
             funnel["simulated_trades"] = collect_counts["simulated_trades"]
+            funnel["warmup_excluded_sessions"] = collect_counts.get(
+                "warmup_excluded_sessions", 0
+            )
             funnel["after_sector_leadership"] = collect_counts.get(
                 "after_sector_leadership", len(trades)
             )
@@ -2701,6 +2711,11 @@ def run_walkforward_evaluation(
             "MARK_TO_MARKET_AT_END_DATE" if end_date is not None else "FULL_TRADE"
         ),
     )
+    if sector_map is not None:
+        assumptions["industry_grouping"] = (
+            "CURRENT_SNAPSHOT_STATIC_MAP "
+            "(grouping not point-in-time; returns are point-in-time)"
+        )
     if risk_policy is not None:
         assumptions["risk_policy"] = {
             "require_healthy_regime": risk_policy.require_healthy_regime,

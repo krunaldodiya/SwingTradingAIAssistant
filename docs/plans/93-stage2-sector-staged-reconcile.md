@@ -215,8 +215,8 @@ Implemented per §§3–6: sma150/200 series; `vcp_stage2_vol` fail-closed below
 point-in-time industry ret20 percentiles tagged on every simulated trade with
 opt-in `--require-top-sector-pct` gate; causal `--breakeven-at-r` ratchet
 (next-session activation, gap/ambiguous precedence preserved);
-`leadership_20d_staged` lifecycle (664 candidates → 486 touched → 252
-investable in the base run, zero-firing flag wired); `portfolio
+`leadership_20d_staged` lifecycle (687 candidates → 505 touched → 199
+investable in the regenerated base run, zero-firing flag wired); `portfolio
 reconcile-paper` (one login, trades-only, going-forward symbol matching).
 Gates: focused suites green (historical_evaluation + portfolio + pass_report +
 premarket + daily-scan + registry selections), ruff clean, full `uv run
@@ -232,23 +232,25 @@ trades set no cooldown, by design):
 
 | Strategy | BASE ret / maxDD / taken | SECTOR50 ret / maxDD / taken | BREAKEVEN1.5 ret / maxDD / taken |
 |---|---|---|---|
-| leadership_20d_bo_filtered | −14.66% / −39.96% / 202 | −6.78% / −38.79% / 189 | −18.05% / −42.34% / 203 |
-| leadership_20d_ext15 | −10.30% / −36.90% / 203 | −8.18% / −37.58% / 188 | −14.70% / −39.99% / 203 |
-| vcp_tight_20d | +3.10% / −29.00% / 138 | −3.89% / −24.88% / 124 | +0.85% / −30.67% / 138 |
-| vcp_stage2_vol | −8.68% / −18.90% / 75 | −9.62% / −18.49% / 58 | −10.63% / −20.63% / 75 |
-| leadership_20d_staged | +25.04% / −16.22% / 146 | +33.94% / −9.85% / 131 | +26.75% / −16.35% / 146 |
-| legacy_21d_bos | −1.83% / −29.48% / 156 | +2.01% / −22.80% / 141 | −4.43% / −31.41% / 158 |
-| leadership_20d_bo | −16.51% / −43.21% / 183 | −7.42% / −38.48% / 169 | −21.45% / −46.58% / 185 |
-| leadership_60d_ext15 | −6.49% / −33.72% / 165 | −13.50% / −38.86% / 146 | −10.37% / −36.47% / 165 |
+| leadership_20d_bo_filtered | −14.66% / −39.96% / 202 | −6.36% / −39.83% / 189 | −18.05% / −42.34% / 203 |
+| leadership_20d_ext15 | −10.30% / −36.90% / 203 | −7.77% / −38.66% / 188 | −14.70% / −39.99% / 203 |
+| vcp_tight_20d | +3.10% / −29.00% / 138 | −2.26% / −25.55% / 120 | +0.85% / −30.67% / 138 |
+| vcp_stage2_vol | −8.68% / −18.90% / 75 | −8.59% / −17.56% / 57 | −10.63% / −20.63% / 75 |
+| leadership_20d_staged | +15.79% / −10.63% / 123 | +18.28% / −9.66% / 113 | +15.03% / −10.29% / 123 |
+| legacy_21d_bos | −1.83% / −29.48% / 156 | −3.20% / −28.27% / 143 | −4.43% / −31.41% / 158 |
+| leadership_20d_bo | −16.51% / −43.21% / 183 | −9.02% / −38.76% / 168 | −21.45% / −46.58% / 185 |
+| leadership_60d_ext15 | −6.49% / −33.72% / 165 | −10.83% / −40.24% / 148 | −10.37% / −36.47% / 165 |
 
-Readings (hypotheses, not promotions): staged lifecycle is the standout
-(overall PF 1.23, portfolio SQN 1.40 base / 1.97 sector-gated) — confirmation-
-timed entry materially beats next-open entry on the same base signals;
+Readings (hypotheses, not promotions; numbers regenerated on the fix-round
+code — sector alignment and same-bar staged exclusion changed both the
+SECTOR columns and staged rows vs the first A/B): staged lifecycle remains
+the standout (687 candidates → 505 touched → 199 investable; overall
+PF 1.13, portfolio SQN 1.12 base / 1.34 sector-gated) — confirmation-timed
+entry beats next-open entry on the same base signals;
 Stage-2 template as frozen underperforms plain VCP on this window;
-breakeven-at-1.5R degrades return/maxDD on filtered/ext15/vcp/stage2/legacy
-here (staged is the exception on return, +25.04%→+26.75%, though its maxDD
-also worsens slightly −16.22%→−16.35%); sector gate is mixed
-(helps filtered/staged/legacy, hurts VCP/Stage-2). Survivorship-biased
-universe and single-window caveats from Plan 92 §11 apply unchanged. Live
-promotion of any variant needs a separate owner decision + live-label
-implementation; none is taken here.
+breakeven-at-1.5R degrades return on every listed strategy here and worsens
+maxDD on all but staged (marginally better); sector gate is mixed
+(helps filtered/ext15/staged/lead20 on return, hurts vcp/stage2/legacy/60d).
+Survivorship-biased universe and single-window caveats from Plan 92 §11 apply
+unchanged. Live promotion of any variant needs a separate owner decision +
+live-label implementation; none is taken here.
