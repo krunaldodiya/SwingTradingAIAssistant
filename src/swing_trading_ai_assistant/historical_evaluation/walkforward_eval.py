@@ -68,6 +68,16 @@ STRATEGY_DESCRIPTIONS: Final[dict[str, str]] = {
         "Leadership 60D high breakout with dual RS20>0 & RS60>0, CLV >= 0.60, "
         "extension <= 1.5 ATR, and a healthy recovery-thrust breadth regime."
     ),
+    "vcp_stage2_vol": (
+        "Stage 2 trend-template VCP: leadership 20D breakout plus "
+        "close>sma50>sma150>sma200 with rising sma200, 25%/75% of the 252-session "
+        "range, and volume dry-up plus breakout surge; fail-closed below 252 bars."
+    ),
+    "leadership_20d_staged": (
+        "Staged lifecycle variant: leadership 20D breakout becomes a watch candidate; "
+        "entry only after a retest touch and close back above the broken high within "
+        "10 sessions (confirmation-session safety/demand/regime predicates frozen in Plan 93)."
+    ),
 }
 
 _RANKING_KEYS: Final = ("rs_score", "fifo")
@@ -132,6 +142,8 @@ class SimulatedTrade:
     exit_timestamp_ist: datetime | None = None
     extension_atr: float | None = None
     contraction_ratio_5d: float | None = None
+    industry: str | None = None
+    industry_rs_percentile: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +158,8 @@ class SymbolSeries:
     sma20: tuple[float | None, ...]
     sma50: tuple[float | None, ...]
     emas: dict[int, tuple[float | None, ...]]
+    sma150: tuple[float | None, ...] = ()
+    sma200: tuple[float | None, ...] = ()
 
 
 def _retrieved_at(pq_file: Path) -> str:
@@ -366,6 +380,8 @@ def prepare_symbol_series(
         ret60=_rolling_return(closes, 60),
         sma20=_rolling_sma(closes, 20),
         sma50=_rolling_sma(closes, 50),
+        sma150=_rolling_sma(closes, 150),
+        sma200=_rolling_sma(closes, 200),
         emas={window: _rolling_ema(closes, window) for window in set(ema_windows)},
     )
 
@@ -560,6 +576,97 @@ def _vcp_tight_20d_signal(
     return contraction is not None and contraction <= 0.90
 
 
+def _series_value(values: Sequence[float | None], idx: int) -> float | None:
+    return values[idx] if 0 <= idx < len(values) else None
+
+
+def _stage2_trend_ok(sym_series: SymbolSeries, idx: int) -> bool:
+    bars = sym_series.bars
+    sma50 = _series_value(sym_series.sma50, idx)
+    sma150 = _series_value(sym_series.sma150, idx)
+    sma200 = _series_value(sym_series.sma200, idx)
+    sma200_prev = _series_value(sym_series.sma200, idx - 20)
+    if sma50 is None or sma150 is None or sma200 is None or sma200_prev is None:
+        return False
+    close = bars[idx].close
+    if not (close > sma50 > sma150 > sma200):
+        return False
+    if not sma200 > sma200_prev:
+        return False
+    window = bars[idx - 251 : idx + 1]
+    if close < 1.25 * min(b.low for b in window):
+        return False
+    return close >= 0.75 * max(b.high for b in window)
+
+
+def _stage2_warmup_increment(strategy_name: str, idx: int) -> int:
+    return 1 if strategy_name == "vcp_stage2_vol" and idx < 251 else 0
+
+
+def _stage2_insufficient_history(
+    sym_series: SymbolSeries, idx: int, bm20: float | None, bm60: float | None
+) -> bool:
+    return idx < 251 and _vcp_tight_20d_signal(sym_series, idx, bm20, bm60)
+
+
+def _vcp_stage2_vol_signal(
+    sym_series: SymbolSeries, idx: int, bm20: float | None, bm60: float | None
+) -> bool:
+    """Stage 2 trend + volume-confirmed VCP (Plan 93 §3.2; fail-closed history)."""
+    if idx < 251:
+        return False
+    if not _leadership_breakout_signal(sym_series, idx, bm20, bm60, horizon=20):
+        return False
+    if not _stage2_trend_ok(sym_series, idx):
+        return False
+    bars = sym_series.bars
+    prev50 = [b.volume for b in bars[idx - 50 : idx]]
+    if len(prev50) < 50 or any(v <= 0 for v in prev50):
+        return False
+    vol_sma50_prev = sum(prev50) / 50.0
+    if vol_sma50_prev <= 0:
+        return False
+    dry_up = sum(b.volume for b in bars[idx - 5 : idx]) / 5.0
+    if not dry_up < vol_sma50_prev:
+        return False
+    return bars[idx].volume >= 1.25 * vol_sma50_prev
+
+
+def _industry_percentiles(
+    series_map: dict[str, SymbolSeries],
+    sector_map: dict[str, str],
+    session: date,
+) -> dict[str, float | None]:
+    """Point-in-time industry ret20 percentiles at session (date-aligned)."""
+    groups: dict[str, list[float]] = {}
+    for sym, series in series_map.items():
+        industry = sector_map.get(sym)
+        if industry is None:
+            continue
+        member_idx = series.date_to_idx.get(session)
+        if member_idx is None:
+            continue
+        r20 = _series_value(series.ret20, member_idx)
+        if r20 is None:
+            continue
+        groups.setdefault(industry, []).append(r20)
+    means = {
+        industry: sum(values) / len(values)
+        for industry, values in groups.items()
+        if values
+    }
+    if not means:
+        return {}
+    ordered = sorted(means.items(), key=lambda item: (-item[1], item[0]))
+    count = len(ordered)
+    percentiles: dict[str, float | None] = {}
+    for rank, (industry, _value) in enumerate(ordered):
+        percentiles[industry] = (
+            100.0 if count == 1 else round(100.0 * (1.0 - rank / (count - 1)), 4)
+        )
+    return percentiles
+
+
 def _regime_label_for_date(
     date_idx: int,
     all_dates: Sequence[date],
@@ -604,6 +711,8 @@ def _resolve_exit(  # noqa: C901 - explicit exit precedence
     trail_ema: Sequence[float | None] | None = None,
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
+    breakeven_price: float | None = None,
+    breakeven_arm_price: float | None = None,
 ) -> tuple[int, float, str, str, datetime | None] | None:
     """Resolve one trade's exit deterministically.
 
@@ -614,20 +723,21 @@ def _resolve_exit(  # noqa: C901 - explicit exit precedence
     end_idx = min(len(bars) - 1, entry_idx + max_hold - 1)
     trail_armed = False
     trail_arm_price = entry + risk
+    eff_stop = stop
     for k in range(entry_idx, end_idx + 1):
         prev_c = bars[k - 1].close
         cur = bars[k]
         if prev_c <= 0 or abs(cur.close - prev_c) / prev_c > _MAX_SINGLE_DAY_MOVE:
             return None
-        if cur.open <= stop:
+        if cur.open <= eff_stop:
             return k, cur.open, "GAP_STOP", "1D_CONSERVATIVE", None
         if target is not None and cur.open >= target:
             return k, cur.open, "GAP_TARGET", "1D_CONSERVATIVE", None
         ambiguous = (
             target is not None
-            and cur.low <= stop
+            and cur.low <= eff_stop
             and cur.high >= target
-            and cur.open > stop
+            and cur.open > eff_stop
             and cur.open < target
         )
         if ambiguous and intrabar_stats is not None:
@@ -635,16 +745,19 @@ def _resolve_exit(  # noqa: C901 - explicit exit precedence
         if ambiguous and intraday_resolver is not None and target is not None:
             minute_bars = intraday_resolver(symbol, cur.session)
             if minute_bars:
-                resolved = _resolve_intrabar(minute_bars, stop, target)
+                resolved = _resolve_intrabar(minute_bars, eff_stop, target)
                 if resolved is not None:
                     price, reason, stamp = resolved
+                    if reason == "STOP" and eff_stop > stop:
+                        reason = "BREAKEVEN_STOP"
                     if intrabar_stats is not None:
                         intrabar_stats.resolved += 1
                     return k, price, reason, "1M_INTRADAY", stamp
             if intrabar_stats is not None:
                 intrabar_stats.conservative += 1
-        if cur.low <= stop:
-            return k, stop, "STOP", "1D_CONSERVATIVE", None
+        if cur.low <= eff_stop:
+            reason = "BREAKEVEN_STOP" if eff_stop > stop else "STOP"
+            return k, eff_stop, reason, "1D_CONSERVATIVE", None
         if target is not None and cur.high >= target:
             return k, target, "TARGET", "1D_CONSERVATIVE", None
         if trail_ema is not None:
@@ -653,6 +766,13 @@ def _resolve_exit(  # noqa: C901 - explicit exit precedence
             ema_value = trail_ema[k] if k < len(trail_ema) else None
             if trail_armed and ema_value is not None and cur.close < ema_value:
                 return k, cur.close, "TRAIL_EMA_STOP", "1D_CONSERVATIVE", None
+        if (
+            breakeven_price is not None
+            and breakeven_arm_price is not None
+            and cur.high >= breakeven_arm_price
+            and cur.low > eff_stop
+        ):
+            eff_stop = max(eff_stop, breakeven_price)
     return end_idx, bars[end_idx].close, "TIME_STOP", "1D_CONSERVATIVE", None
 
 
@@ -670,6 +790,7 @@ def simulate_trade(
     rs_score: float = 0.0,
     extension_atr: float | None = None,
     contraction_ratio_5d: float | None = None,
+    breakeven_at_r: float | None = None,
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
 ) -> SimulatedTrade | None:
@@ -690,6 +811,14 @@ def simulate_trade(
         return None
     target_price = entry_price + target_r * risk if target_r > 0 else None
     ema_series = sym_series.emas.get(trail_ema) if trail_ema is not None else None
+    breakeven_price = (
+        entry_price * (1.0 + (cost_bps + slippage_bps) / 10_000.0)
+        if breakeven_at_r is not None
+        else None
+    )
+    breakeven_arm_price = (
+        entry_price + breakeven_at_r * risk if breakeven_at_r is not None else None
+    )
     resolved = _resolve_exit(
         symbol,
         bars,
@@ -702,6 +831,8 @@ def simulate_trade(
         trail_ema=ema_series,
         intraday_resolver=intraday_resolver,
         intrabar_stats=intrabar_stats,
+        breakeven_price=breakeven_price,
+        breakeven_arm_price=breakeven_arm_price,
     )
     if resolved is None:
         return None
@@ -1661,7 +1792,240 @@ def _strategy_triggered(
         return healthy_regime and _leadership_breakout_signal(
             sym_series, idx, bm20, bm60, horizon=60
         )
+    if strategy_name == "vcp_stage2_vol":
+        return healthy_regime and _vcp_stage2_vol_signal(sym_series, idx, bm20, bm60)
+    if strategy_name == "leadership_20d_staged":
+        return healthy_regime and _leadership_20d_signal(sym_series, idx, bm20, bm60)
     return False
+
+
+def _sector_tag_and_gate(
+    sim: SimulatedTrade,
+    *,
+    sym: str,
+    session: date,
+    series_map: dict[str, SymbolSeries],
+    sector_map: dict[str, str] | None,
+    require_top_sector_pct: float | None,
+    sector_cache: dict[date, dict[str, float | None]],
+) -> SimulatedTrade | None:
+    """Tag industry percentile; return None when the sector gate drops the trade."""
+    industry = sector_map.get(sym) if sector_map is not None else None
+    percentile: float | None = None
+    if sector_map is not None and industry is not None:
+        if session not in sector_cache:
+            sector_cache[session] = _industry_percentiles(
+                series_map, sector_map, session
+            )
+        percentile = sector_cache[session].get(industry)
+    if require_top_sector_pct is not None and (
+        percentile is None or percentile < 100.0 - require_top_sector_pct
+    ):
+        return None
+    if industry is not None or percentile is not None:
+        return replace(sim, industry=industry, industry_rs_percentile=percentile)
+    return sim
+
+
+def _staged_confirmation(
+    bars: Sequence[DailyBar],
+    idx: int,
+    *,
+    broken_high: float,
+    signal_low10: float,
+    date_to_global_idx: dict[date, int],
+    all_dates: Sequence[date],
+    pct20_by_date: dict[date, float],
+    pct50_by_date: dict[date, float],
+) -> tuple[int | None, str | None, bool]:
+    """Scan the watch window; return (confirm_idx, confirm_label, touched)."""
+    touched = False
+    touch_idx = -1
+    for j in range(idx + 1, min(idx + 11, len(bars))):
+        bar_j = bars[j]
+        if not touched and bar_j.low <= broken_high:
+            touched = True
+            touch_idx = j
+        if not touched or j <= touch_idx or bar_j.close <= broken_high:
+            continue
+        if not _passes_common_safety(bars, j):
+            continue
+        if bar_j.close < signal_low10:
+            continue
+        gj = date_to_global_idx.get(bar_j.session)
+        if gj is None:
+            continue
+        label_j, healthy_j = _regime_label_for_date(
+            gj, all_dates, pct20_by_date, pct50_by_date
+        )
+        if not healthy_j:
+            continue
+        return j, label_j, touched
+    return None, None, touched
+
+
+def _in_collect_window(
+    bar: DailyBar,
+    sym: str,
+    start_date: date | None,
+    end_date: date | None,
+    membership: MembershipEvidence | None,
+) -> bool:
+    if start_date is not None and bar.session < start_date:
+        return False
+    if end_date is not None and bar.session > end_date:
+        return False
+    return not (
+        membership is not None and membership.is_member(sym, bar.session) is False
+    )
+
+
+def _signal_rs_score(
+    sym_series: SymbolSeries, idx: int, bm20: float | None, bm60: float | None
+) -> float:
+    r20 = _series_value(sym_series.ret20, idx)
+    r60 = _series_value(sym_series.ret60, idx)
+    if r20 is None or r60 is None or bm20 is None or bm60 is None:
+        return 0.0
+    return (r20 - bm20) + (r60 - bm60)
+
+
+def _collect_staged_trades(
+    series_map: dict[str, SymbolSeries],
+    cross_section: tuple[
+        tuple[date, ...],
+        dict[date, float],
+        dict[date, float],
+        dict[date, float],
+        dict[date, float],
+    ],
+    *,
+    cost_bps: float,
+    target_r: float,
+    max_hold: int,
+    trail_ema: int | None = None,
+    slippage_bps: float = 0.0,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    intraday_resolver: IntradayResolver | None = None,
+    intrabar_stats: IntrabarStats | None = None,
+    membership: MembershipEvidence | None = None,
+    sector_map: dict[str, str] | None = None,
+    require_top_sector_pct: float | None = None,
+    breakeven_at_r: float | None = None,
+) -> tuple[list[SimulatedTrade], dict[str, int]]:
+    """Staged lifecycle variant (Plan 93 §3.5): candidate → watch → investable."""
+    all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
+    date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
+    trades: list[SimulatedTrade] = []
+    candidates = 0
+    touched_count = 0
+    investable = 0
+    sector_cache: dict[date, dict[str, float | None]] = {}
+    for sym, sym_series in series_map.items():
+        cooldown_until = -1
+        bars = sym_series.bars
+        for idx, bar in enumerate(bars):
+            if idx <= cooldown_until:
+                continue
+            if not _in_collect_window(bar, sym, start_date, end_date, membership):
+                continue
+            bm20 = bm20_by_date.get(bar.session)
+            bm60 = bm60_by_date.get(bar.session)
+            regime_label, healthy = _regime_label_for_date(
+                date_to_global_idx[bar.session],
+                all_dates,
+                pct20_by_date,
+                pct50_by_date,
+            )
+            if not healthy or not _leadership_20d_signal(sym_series, idx, bm20, bm60):
+                continue
+            candidates += 1
+            broken_high = max(b.high for b in bars[idx - 20 : idx])
+            signal_low10 = min(b.low for b in bars[idx - 9 : idx + 1])
+            confirm_idx, confirm_label_found, touched = _staged_confirmation(
+                bars,
+                idx,
+                broken_high=broken_high,
+                signal_low10=signal_low10,
+                date_to_global_idx=date_to_global_idx,
+                all_dates=all_dates,
+                pct20_by_date=pct20_by_date,
+                pct50_by_date=pct50_by_date,
+            )
+            if touched:
+                touched_count += 1
+            if confirm_idx is None:
+                continue
+            confirm_label = confirm_label_found or regime_label
+            r20 = sym_series.ret20[confirm_idx]
+            r60 = sym_series.ret60[confirm_idx]
+            bm20j = bm20_by_date.get(bars[confirm_idx].session)
+            bm60j = bm60_by_date.get(bars[confirm_idx].session)
+            rs_score = (
+                (r20 - bm20j) + (r60 - bm60j)
+                if r20 is not None
+                and r60 is not None
+                and bm20j is not None
+                and bm60j is not None
+                else 0.0
+            )
+            sim = simulate_trade(
+                sym,
+                sym_series,
+                confirm_idx,
+                regime_label=confirm_label,
+                cost_bps=cost_bps,
+                target_r=target_r,
+                max_hold=max_hold,
+                trail_ema=trail_ema,
+                slippage_bps=slippage_bps,
+                rs_score=rs_score,
+                extension_atr=_breakout_extension_atr(
+                    sym_series, confirm_idx, horizon=20
+                ),
+                contraction_ratio_5d=_contraction_ratio_5d(sym_series, confirm_idx),
+                breakeven_at_r=breakeven_at_r,
+                intraday_resolver=intraday_resolver,
+                intrabar_stats=intrabar_stats,
+            )
+            if sim is None:
+                continue
+            investable += 1
+            gated = _sector_tag_and_gate(
+                sim,
+                sym=sym,
+                session=bar.session,
+                series_map=series_map,
+                sector_map=sector_map,
+                require_top_sector_pct=require_top_sector_pct,
+                sector_cache=sector_cache,
+            )
+            if gated is None:
+                continue
+            trades.append(gated)
+            cooldown_until = sym_series.date_to_idx.get(sim.exit_session, confirm_idx)
+    counts = {
+        "raw_breakouts": candidates,
+        "simulated_trades": investable,
+        "after_sector_leadership": len(trades),
+        "insufficient_history_stage2": 0,
+        "staged_candidates": candidates,
+        "staged_watch_touched": touched_count,
+        "staged_investable": investable,
+    }
+    return trades, counts
+
+
+def _tight_measures(
+    strategy_name: str, sym_series: SymbolSeries, idx: int
+) -> tuple[float | None, float | None]:
+    if strategy_name == "legacy_21d_bos":
+        return None, None
+    return (
+        _breakout_extension_atr(sym_series, idx, horizon=20),
+        _contraction_ratio_5d(sym_series, idx),
+    )
 
 
 def _collect_strategy_trades_with_counts(
@@ -1685,25 +2049,43 @@ def _collect_strategy_trades_with_counts(
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
     membership: MembershipEvidence | None = None,
+    sector_map: dict[str, str] | None = None,
+    require_top_sector_pct: float | None = None,
+    breakeven_at_r: float | None = None,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
+    if strategy_name == "leadership_20d_staged":
+        return _collect_staged_trades(
+            series_map,
+            cross_section,
+            cost_bps=cost_bps,
+            target_r=target_r,
+            max_hold=max_hold,
+            trail_ema=trail_ema,
+            slippage_bps=slippage_bps,
+            start_date=start_date,
+            end_date=end_date,
+            intraday_resolver=intraday_resolver,
+            intrabar_stats=intrabar_stats,
+            membership=membership,
+            sector_map=sector_map,
+            require_top_sector_pct=require_top_sector_pct,
+            breakeven_at_r=breakeven_at_r,
+        )
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
     date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
     trades: list[SimulatedTrade] = []
     raw_breakouts = 0
+    insufficient_history = 0
+    warmup_excluded = 0
+    simulated_count = 0
+    sector_cache: dict[date, dict[str, float | None]] = {}
 
     for sym, sym_series in series_map.items():
         cooldown_until = -1
         for idx, bar in enumerate(sym_series.bars):
             if idx <= cooldown_until:
                 continue
-            if (start_date is not None and bar.session < start_date) or (
-                end_date is not None and bar.session > end_date
-            ):
-                continue
-            if (
-                membership is not None
-                and membership.is_member(sym, bar.session) is False
-            ):
+            if not _in_collect_window(bar, sym, start_date, end_date, membership):
                 continue
             g_idx = date_to_global_idx[bar.session]
             regime_label, healthy_regime = _regime_label_for_date(
@@ -1711,23 +2093,20 @@ def _collect_strategy_trades_with_counts(
             )
             bm20 = bm20_by_date.get(bar.session)
             bm60 = bm60_by_date.get(bar.session)
+            warmup_excluded += _stage2_warmup_increment(strategy_name, idx)
+            if strategy_name == "vcp_stage2_vol" and _stage2_insufficient_history(
+                sym_series, idx, bm20, bm60
+            ):
+                insufficient_history += 1
             if not _strategy_triggered(
                 strategy_name, sym_series, idx, bm20, bm60, healthy_regime
             ):
                 continue
             raw_breakouts += 1
-            r20 = sym_series.ret20[idx]
-            r60 = sym_series.ret60[idx]
-            if r20 is None or r60 is None or bm20 is None or bm60 is None:
-                rs_score = 0.0
-            else:
-                rs_score = (r20 - bm20) + (r60 - bm60)
-            if strategy_name == "legacy_21d_bos":
-                extension_atr = None
-                contraction_ratio_5d = None
-            else:
-                extension_atr = _breakout_extension_atr(sym_series, idx, horizon=20)
-                contraction_ratio_5d = _contraction_ratio_5d(sym_series, idx)
+            rs_score = _signal_rs_score(sym_series, idx, bm20, bm60)
+            extension_atr, contraction_ratio_5d = _tight_measures(
+                strategy_name, sym_series, idx
+            )
             sim = simulate_trade(
                 sym,
                 sym_series,
@@ -1741,13 +2120,33 @@ def _collect_strategy_trades_with_counts(
                 rs_score=rs_score,
                 extension_atr=extension_atr,
                 contraction_ratio_5d=contraction_ratio_5d,
+                breakeven_at_r=breakeven_at_r,
                 intraday_resolver=intraday_resolver,
                 intrabar_stats=intrabar_stats,
             )
             if sim is not None:
+                simulated_count += 1
+                gated = _sector_tag_and_gate(
+                    sim,
+                    sym=sym,
+                    session=bar.session,
+                    series_map=series_map,
+                    sector_map=sector_map,
+                    require_top_sector_pct=require_top_sector_pct,
+                    sector_cache=sector_cache,
+                )
+                if gated is None:
+                    continue
+                sim = gated
                 trades.append(sim)
                 cooldown_until = sym_series.date_to_idx.get(sim.exit_session, idx)
-    return trades, {"raw_breakouts": raw_breakouts, "simulated_trades": len(trades)}
+    return trades, {
+        "raw_breakouts": raw_breakouts,
+        "simulated_trades": simulated_count,
+        "after_sector_leadership": len(trades),
+        "insufficient_history_stage2": insufficient_history,
+        "warmup_excluded_sessions": warmup_excluded,
+    }
 
 
 def _collect_strategy_trades(
@@ -1771,6 +2170,9 @@ def _collect_strategy_trades(
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
     membership: MembershipEvidence | None = None,
+    sector_map: dict[str, str] | None = None,
+    require_top_sector_pct: float | None = None,
+    breakeven_at_r: float | None = None,
 ) -> list[SimulatedTrade]:
     trades, _counts = _collect_strategy_trades_with_counts(
         strategy_name,
@@ -1786,6 +2188,9 @@ def _collect_strategy_trades(
         intraday_resolver=intraday_resolver,
         intrabar_stats=intrabar_stats,
         membership=membership,
+        sector_map=sector_map,
+        require_top_sector_pct=require_top_sector_pct,
+        breakeven_at_r=breakeven_at_r,
     )
     return trades
 
@@ -1811,6 +2216,9 @@ def _evaluate_strategy(
     end_date: date | None = None,
     intraday_resolver: IntradayResolver | None = None,
     membership: MembershipEvidence | None = None,
+    sector_map: dict[str, str] | None = None,
+    require_top_sector_pct: float | None = None,
+    breakeven_at_r: float | None = None,
 ) -> dict[str, object]:
     intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
@@ -1827,6 +2235,9 @@ def _evaluate_strategy(
         intraday_resolver=intraday_resolver,
         intrabar_stats=intrabar_stats,
         membership=membership,
+        sector_map=sector_map,
+        require_top_sector_pct=require_top_sector_pct,
+        breakeven_at_r=breakeven_at_r,
     )
     trades = _window_exit_trades(
         trades,
@@ -1956,6 +2367,8 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     monte_carlo_runs: int = 0,
     rf_annual_pct: float = 6.5,
     min_trades_per_year_warn: int = 12,
+    breakeven_at_r: float | None = None,
+    require_top_sector_pct: float | None = None,
 ) -> None:
     if not storage_root.is_absolute():
         raise ValueError("storage_root must be absolute")
@@ -1985,6 +2398,14 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         raise ValueError("rf_annual_pct must be finite and >= -100")
     if type(min_trades_per_year_warn) is not int or min_trades_per_year_warn < 1:
         raise ValueError("min_trades_per_year_warn must be a positive integer")
+    if breakeven_at_r is not None and (
+        not math.isfinite(breakeven_at_r) or breakeven_at_r <= 0
+    ):
+        raise ValueError("breakeven_at_r must be finite and positive")
+    if require_top_sector_pct is not None and not (
+        math.isfinite(require_top_sector_pct) and 0 < require_top_sector_pct <= 100
+    ):
+        raise ValueError("require_top_sector_pct must be in (0, 100]")
     unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
     if unknown:
         raise ValueError(f"unsupported strategies: {unknown}")
@@ -2064,6 +2485,8 @@ def run_walkforward_evaluation(
     mc_seed: int = 42,
     rf_annual_pct: float = 6.5,
     min_trades_per_year_warn: int = 12,
+    breakeven_at_r: float | None = None,
+    require_top_sector_pct: float | None = None,
 ) -> dict[str, object]:
     """Run deterministic zero-look-ahead, cost-aware walk-forward evaluation."""
     _validate_walkforward_options(
@@ -2084,6 +2507,8 @@ def run_walkforward_evaluation(
         monte_carlo_runs=monte_carlo_runs,
         rf_annual_pct=rf_annual_pct,
         min_trades_per_year_warn=min_trades_per_year_warn,
+        breakeven_at_r=breakeven_at_r,
+        require_top_sector_pct=require_top_sector_pct,
     )
 
     wanted_symbols, universe_scope = _resolve_eval_symbols(storage_root, symbols)
@@ -2103,7 +2528,11 @@ def run_walkforward_evaluation(
         start=start_date or all_dates[0],
         end=end_date or all_dates[-1],
     )
-    sector_map = load_sector_map(storage_root) if risk_policy is not None else None
+    sector_map = (
+        load_sector_map(storage_root)
+        if risk_policy is not None or require_top_sector_pct is not None
+        else None
+    )
     event_evidence = (
         load_event_blackout_evidence(storage_root, symbols=set(series_map))
         if risk_policy is not None and risk_policy.earnings_blackout_enabled
@@ -2154,6 +2583,9 @@ def run_walkforward_evaluation(
             end_date=end_date,
             intraday_resolver=intraday_resolver,
             membership=membership,
+            sector_map=sector_map,
+            require_top_sector_pct=require_top_sector_pct,
+            breakeven_at_r=breakeven_at_r,
         )
         if max_slots is not None:
             trades, collect_counts = _collect_strategy_trades_with_counts(
@@ -2169,6 +2601,9 @@ def run_walkforward_evaluation(
                 end_date=end_date,
                 intraday_resolver=intraday_resolver,
                 membership=membership,
+                sector_map=sector_map,
+                require_top_sector_pct=require_top_sector_pct,
+                breakeven_at_r=breakeven_at_r,
             )
             trades = _window_exit_trades(
                 trades,
@@ -2219,7 +2654,21 @@ def run_walkforward_evaluation(
                 report["portfolio"].get("filter_funnel") or {},
             )
             funnel["raw_breakouts"] = collect_counts["raw_breakouts"]
-            funnel["simulated_trades"] = len(trades)
+            funnel["simulated_trades"] = collect_counts["simulated_trades"]
+            funnel["warmup_excluded_sessions"] = collect_counts.get(
+                "warmup_excluded_sessions", 0
+            )
+            funnel["after_sector_leadership"] = collect_counts.get(
+                "after_sector_leadership", len(trades)
+            )
+            funnel["insufficient_history_stage2"] = collect_counts.get(
+                "insufficient_history_stage2", 0
+            )
+            if "staged_investable" in collect_counts:
+                funnel["staged_candidates"] = collect_counts["staged_candidates"]
+                funnel["staged_watch_touched"] = collect_counts["staged_watch_touched"]
+                funnel["staged_investable"] = collect_counts["staged_investable"]
+                funnel["staged_zero_firing"] = collect_counts["staged_investable"] == 0
             funnel["stages"] = [
                 {
                     "stage": "raw_breakouts",
@@ -2230,9 +2679,18 @@ def run_walkforward_evaluation(
                 },
                 {
                     "stage": "simulated_trades",
-                    "count": len(trades),
+                    "count": collect_counts["simulated_trades"],
                     "retained_pct": _retained_pct(
-                        len(trades), collect_counts["raw_breakouts"]
+                        collect_counts["simulated_trades"],
+                        collect_counts["raw_breakouts"],
+                    ),
+                },
+                {
+                    "stage": "after_sector_leadership",
+                    "count": collect_counts.get("after_sector_leadership", len(trades)),
+                    "retained_pct": _retained_pct(
+                        collect_counts.get("after_sector_leadership", len(trades)),
+                        collect_counts["simulated_trades"],
                     ),
                 },
                 *cast(list[object], funnel.get("stages") or []),
@@ -2253,6 +2711,11 @@ def run_walkforward_evaluation(
             "MARK_TO_MARKET_AT_END_DATE" if end_date is not None else "FULL_TRADE"
         ),
     )
+    if sector_map is not None:
+        assumptions["industry_grouping"] = (
+            "CURRENT_SNAPSHOT_STATIC_MAP "
+            "(grouping not point-in-time; returns are point-in-time)"
+        )
     if risk_policy is not None:
         assumptions["risk_policy"] = {
             "require_healthy_regime": risk_policy.require_healthy_regime,
@@ -2458,6 +2921,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--mc-seed", type=int, default=42)
     parser.add_argument("--rf-annual-pct", type=float, default=6.5)
     parser.add_argument("--min-trades-per-year-warn", type=int, default=12)
+    parser.add_argument("--require-top-sector-pct", type=float, default=None)
+    parser.add_argument("--breakeven-at-r", type=float, default=None)
     parser.add_argument("--output", choices=("table", "json"), default="table")
     args = parser.parse_args(list(argv) if argv is not None else None)
     risk_policy = (
@@ -2498,6 +2963,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         mc_seed=args.mc_seed,
         rf_annual_pct=args.rf_annual_pct,
         min_trades_per_year_warn=args.min_trades_per_year_warn,
+        breakeven_at_r=args.breakeven_at_r,
+        require_top_sector_pct=args.require_top_sector_pct,
         risk_policy=risk_policy,
     )
     if args.output == "json":

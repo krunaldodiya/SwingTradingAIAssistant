@@ -13,6 +13,9 @@ from typing import NoReturn, cast
 from zoneinfo import ZoneInfo
 
 from ..historical_evaluation.portfolio_risk import load_sector_map
+from ..market_data.paper_tracking import (
+    _load_existing_events,  # pyright: ignore[reportPrivateUsage]
+)
 from ..market_data.premarket_brief import (
     _corporate_actions,  # pyright: ignore[reportPrivateUsage]
     _event_notices,  # pyright: ignore[reportPrivateUsage]
@@ -40,7 +43,7 @@ from .payloads import (
     section_records,
     snapshot_payload,
 )
-from .records import SECTION_ORDER, Section
+from .records import SECTION_ORDER, Section, TradeRecord, TradesSnapshot
 
 _RIGHT = frozenset({2, 3, 4, 5, 6, 7})
 _INVALID_CODES = frozenset(
@@ -593,6 +596,12 @@ def _build_parser() -> argparse.ArgumentParser:
     snapshot.add_argument("--storage-root", type=Path, required=True)
     snapshot.add_argument("--account", required=True)
     snapshot.add_argument("--output", choices=("json", "table"), default="table")
+    reconcile = commands.add_parser(
+        "reconcile-paper", help="audit today's paper entries against broker fills"
+    )
+    reconcile.add_argument("--storage-root", type=Path, required=True)
+    reconcile.add_argument("--account", required=True)
+    reconcile.add_argument("--output", choices=("json", "table"), default="table")
     return parser
 
 
@@ -654,35 +663,180 @@ def _run_heat(args: argparse.Namespace) -> int:
     return _emit_heat(payload, args.output)
 
 
-def _dispatch(args: argparse.Namespace) -> int:
-    if args.command == "accounts":
-        if args.account_command == "add":
-            return _emit_account(
-                add_account(
-                    args.storage_root,
-                    account_id=args.account_id,
-                    broker=args.broker,
-                    display_name=args.display_name,
-                    credential_prefix=args.credential_prefix,
-                ),
-                args.output,
-            )
-        if args.account_command == "list":
-            return _emit_accounts(list_accounts(args.storage_root), args.output)
-        if args.account_command == "verify":
-            return _emit_account(
-                verify_account(args.storage_root, account_id=args.account),
-                args.output,
-            )
-    if args.command == "heat":
-        return _run_heat(args)
-    if args.command == "review":
-        account, client = _open_client(args.storage_root, args.account)
-        snapshot = client.holdings()
-        return _emit_review(
-            review_payload(account.account_id, account.broker, snapshot),
-            args.output,
+def _norm_trade_symbol(symbol: str) -> str:
+    text = symbol.strip().upper()
+    return text[:-3] if text.endswith("-EQ") else text
+
+
+def _aggregate_fills(
+    rows: Sequence[TradeRecord],
+) -> dict[str, tuple[Decimal, Decimal, str]]:
+    fills: dict[str, tuple[Decimal, Decimal, str]] = {}
+    for row in rows:
+        if row.side.strip().upper() != "BUY" or row.quantity <= 0:
+            continue
+        key = _norm_trade_symbol(row.symbol)
+        qty, notional, original = fills.get(
+            key, (Decimal("0"), Decimal("0"), row.symbol)
         )
+        fills[key] = (qty + row.quantity, notional + row.price * row.quantity, original)
+    return fills
+
+
+def _planned_price(record: dict[str, object]) -> tuple[Decimal, str]:
+    raw_price = record.get("open_next_session_entry") or record.get("entry_price_inr")
+    source = (
+        "OPEN_NEXT_SESSION" if record.get("open_next_session_entry") else "ENTRY_PRICE"
+    )
+    try:
+        parsed = Decimal(str(raw_price))
+    except Exception:
+        return Decimal("0"), source
+    if not parsed.is_finite() or abs(parsed) > Decimal("1e15"):
+        return Decimal("0"), source
+    return parsed, source
+
+
+def _reconcile_paper_payload(
+    trades: TradesSnapshot,
+    planned_records: Sequence[dict[str, object]],
+    *,
+    account_id: str,
+    broker: str,
+    retrieved_at: str,
+    entry_session: str,
+) -> dict[str, object]:
+    """Match today's planned paper entries against today's BUY fills (Plan 93 §3.6)."""
+
+    planned: dict[str, dict[str, object]] = {}
+    duplicate_planned: list[str] = []
+    for record in planned_records:
+        if str(record.get("entry_session") or "") != entry_session:
+            continue
+        symbol = record.get("symbol")
+        if isinstance(symbol, str) and symbol:
+            key = _norm_trade_symbol(symbol)
+            if key in planned:
+                duplicate_planned.append(symbol)
+            else:
+                planned[key] = record
+    fills = _aggregate_fills(trades.rows)
+    matched: list[dict[str, object]] = []
+    missed: list[str] = []
+    for key in sorted(planned):
+        record = planned[key]
+        symbol = str(record.get("symbol") or key)
+        planned_price, source = _planned_price(record)
+        if key not in fills:
+            missed.append(symbol)
+            continue
+        qty, notional, _original = fills[key]
+        vwap = notional / qty if qty > 0 else Decimal("0")
+        labels: list[str] = []
+        slippage_bps: float | None = None
+        if planned_price > 0:
+            slippage_bps = round(
+                float((vwap - planned_price) / planned_price * Decimal("10000")), 2
+            )
+        else:
+            labels.append("PLANNED_PRICE_UNAVAILABLE")
+        matched.append(
+            {
+                "symbol": symbol,
+                "planned_price_inr": float(planned_price.quantize(Decimal("0.01"))),
+                "planned_source": source,
+                "fill_vwap_inr": float(vwap.quantize(Decimal("0.01"))),
+                "slippage_bps": slippage_bps,
+                "filled_qty": float(qty),
+                "labels": labels,
+            }
+        )
+    unmatched = sorted(fills[key][2] for key in fills if key not in planned)
+    return {
+        "schema": "portfolio-reconcile-paper@v1",
+        "schema_version": 1,
+        "account_id": account_id,
+        "broker": broker,
+        "retrieved_at": retrieved_at,
+        "entry_session": entry_session,
+        "matched": matched,
+        "missed_planned": sorted(missed),
+        "unmatched_fills": unmatched,
+        "duplicate_planned": sorted(duplicate_planned),
+        "limitations": [
+            "BROKER_READ_ONLY",
+            "POINT_IN_TIME_SNAPSHOT",
+            "GOING_FORWARD_ONLY",
+        ],
+    }
+
+
+def _emit_reconcile_paper(payload: dict[str, object], output: str) -> int:
+    if output == "json":
+        print(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
+        return 0
+    print(
+        f"Account {payload.get('account_id')} ({payload.get('broker')}) "
+        f"entry session {payload.get('entry_session')} at {payload.get('retrieved_at')}"
+    )
+    rows = _objects(payload["matched"], "reconcile matched rows are invalid")
+    table_rows: list[tuple[str, str, str, str, str]] = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        row = cast("dict[str, object]", item)
+        table_rows.append(
+            (
+                str(row["symbol"]),
+                _money(row.get("planned_price_inr")),
+                _money(row.get("fill_vwap_inr")),
+                (
+                    f"{row['slippage_bps']:.2f}"
+                    if isinstance(row.get("slippage_bps"), (int, float))
+                    else "-"
+                ),
+                _quantity(row.get("filled_qty")),
+            )
+        )
+    print(
+        _table(
+            ("Symbol", "Planned", "Fill VWAP", "Slip bps", "Qty"),
+            table_rows,
+            right=_RIGHT,
+        )
+    )
+    print(
+        f"Missed planned: {', '.join(str(v) for v in cast(list[object], payload.get('missed_planned') or [])) or 'none'}"
+    )
+    print(
+        f"Unmatched fills: {', '.join(str(v) for v in cast(list[object], payload.get('unmatched_fills') or [])) or 'none'}"
+    )
+    return 0
+
+
+def _run_reconcile_paper(args: argparse.Namespace) -> int:
+    account, client = _open_client(args.storage_root, args.account)
+    if Section.TRADES not in client.capabilities:
+        raise PortfolioError(
+            "SECTION_UNSUPPORTED", "broker does not support the trade book"
+        )
+    retrieved_at = _now()
+    entry_session = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+    trades = client.trades()
+    planned_map = _load_existing_events(args.storage_root / "paper-observations-v1")
+    records = list(planned_map.values())
+    payload = _reconcile_paper_payload(
+        trades,
+        records,
+        account_id=account.account_id,
+        broker=account.broker,
+        retrieved_at=retrieved_at,
+        entry_session=entry_session,
+    )
+    return _emit_reconcile_paper(payload, args.output)
+
+
+def _dispatch_record_family(args: argparse.Namespace) -> int | None:
     if args.command in {"holdings", "positions", "orders", "trades", "gtt"}:
         section = Section(args.command)
         account, client = _open_client(args.storage_root, args.account)
@@ -726,6 +880,43 @@ def _dispatch(args: argparse.Namespace) -> int:
             sections=sections,
         )
         return _emit_snapshot(payload, args.output)
+    return None
+
+
+def _dispatch(args: argparse.Namespace) -> int:
+    if args.command == "accounts":
+        if args.account_command == "add":
+            return _emit_account(
+                add_account(
+                    args.storage_root,
+                    account_id=args.account_id,
+                    broker=args.broker,
+                    display_name=args.display_name,
+                    credential_prefix=args.credential_prefix,
+                ),
+                args.output,
+            )
+        if args.account_command == "list":
+            return _emit_accounts(list_accounts(args.storage_root), args.output)
+        if args.account_command == "verify":
+            return _emit_account(
+                verify_account(args.storage_root, account_id=args.account),
+                args.output,
+            )
+    if args.command == "heat":
+        return _run_heat(args)
+    if args.command == "review":
+        account, client = _open_client(args.storage_root, args.account)
+        snapshot = client.holdings()
+        return _emit_review(
+            review_payload(account.account_id, account.broker, snapshot),
+            args.output,
+        )
+    record_result = _dispatch_record_family(args)
+    if record_result is not None:
+        return record_result
+    if args.command == "reconcile-paper":
+        return _run_reconcile_paper(args)
     raise PortfolioError("INVALID_ARGUMENT", "unknown command")
 
 

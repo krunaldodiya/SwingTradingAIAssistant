@@ -96,9 +96,12 @@ def _load_existing_events(
         if len(trade_file.stem) != 64:
             continue
         try:
-            record = cast(dict[str, object], json.loads(trade_file.read_text()))
-        except (OSError, ValueError):
+            raw_record = json.loads(trade_file.read_text())
+        except (OSError, ValueError, RecursionError):
             continue
+        if not isinstance(raw_record, dict):
+            continue
+        record = cast(dict[str, object], raw_record)
         sym = record.get("symbol")
         entry_s = record.get("entry_session")
         provider = record.get("price_provider")
