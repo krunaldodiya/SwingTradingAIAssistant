@@ -23,6 +23,9 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import cast
 
+from swing_trading_ai_assistant.historical_evaluation.portfolio_risk import (
+    normalize_regime_label,
+)
 from swing_trading_ai_assistant.market_data.research_tier import (
     evaluate_research_tier,
     evaluate_research_tier_v2,
@@ -700,6 +703,73 @@ def _heat_context(
     }
 
 
+def _live_funnel(
+    directory: Path,
+    session: str,
+    scan: Json,
+    analysis: Json | None,
+    *,
+    threshold: int,
+) -> Json:
+    """Offline signal-funnel counters from retained artifacts only (Plan 92)."""
+    outcomes = _mapping(_mapping(analysis).get("policy")).get("outcome_counts")
+    outcomes_map = outcomes if isinstance(outcomes, dict) else {}
+
+    def _oc(key: str) -> int:
+        value = outcomes_map.get(key)
+        return value if isinstance(value, int) else 0
+
+    per_gate: dict[str, int] = dict.fromkeys(_POLICY_GATE_IDS, 0)
+    for member in _rows(_mapping(analysis).get("members")):
+        for gate in _rows(_mapping(member.get("policy")).get("gates")):
+            gate_id = _text(gate.get("id"))
+            if gate_id in per_gate and gate.get("status") == "PASS":
+                per_gate[gate_id] += 1
+    tier_counts = _mapping(_mapping(analysis).get("research_tier")).get("tier_counts")
+    tier_map = (
+        cast(dict[str, object], tier_counts) if isinstance(tier_counts, dict) else {}
+    )
+    retained: list[str] = []
+    historical_watch_qualified = 0
+    for path in sorted(directory.glob("scan-*.json")):
+        day = path.stem.removeprefix("scan-")
+        if _DAY.fullmatch(day) and _valid_day(day) and day <= session:
+            retained.append(day)
+    for day in retained:
+        past = _load(directory / f"analysis-{day}.json")
+        if past is None:
+            continue
+        past_outcomes = _mapping(_mapping(past.get("policy")).get("outcome_counts"))
+        historical_watch_qualified += _count(past_outcomes.get("WATCH")) + _count(
+            past_outcomes.get("QUALIFIED")
+        )
+    annualized = (
+        round(historical_watch_qualified / (len(retained) / 252.0), 2)
+        if retained
+        else None
+    )
+    breadth_v2 = _mapping(_mapping(scan.get("market_regime")).get("breadth_v2"))
+    regime_raw = (
+        _text(breadth_v2.get("regime_v2"))
+        or _text(_mapping(scan.get("market_regime")).get("regime"))
+        or ""
+    )
+    return {
+        "evaluated_members": _count(scan.get("total_stocks_scanned")),
+        "safety_eligible": _count(scan.get("eligible_count")),
+        "structure_breakout": _count(scan.get("candidate_count")),
+        "per_gate_pass_counts": per_gate,
+        "watch": _oc("WATCH"),
+        "qualified": _oc("QUALIFIED"),
+        "research_qualified": _count(tier_map.get("RESEARCH_QUALIFIED")),
+        "research_watch": _count(tier_map.get("RESEARCH_WATCH")),
+        "retained_sessions": len(retained),
+        "annualized_watch_plus_qualified": annualized,
+        "over_filtered_low_n": annualized is not None and annualized < threshold,
+        "regime_evaluator_label": normalize_regime_label(regime_raw),
+    }
+
+
 def build_report(
     storage_root: Path,
     day: str | None,
@@ -707,6 +777,7 @@ def build_report(
     portfolio_heat: Json | None = None,
     risk_pct: float = 1.0,
     sizing_stop_basis: str = "eval_stop_inr",
+    min_trades_per_year_warn: int = 12,
 ) -> Json | None:
     directory = artifacts_dir or storage_root / "daily-scan"
     session = day or _latest_session(directory)
@@ -769,6 +840,13 @@ def build_report(
         "leadership_watchlist": leadership_watchlist,
         "outcomes": _mapping((analysis or {}).get("policy")).get("outcome_counts"),
         "rows": rows,
+        "funnel": _live_funnel(
+            directory,
+            session,
+            scan,
+            analysis,
+            threshold=min_trades_per_year_warn,
+        ),
         "research_rows": _research_rows(analysis),
         "research_rows_v2": _research_rows_v2(analysis),
         "paper_tracking": _paper_tracking_summary(directory, session),
@@ -994,6 +1072,35 @@ def _render_portfolio_heat_lines(report: Json) -> list[str]:
     return lines
 
 
+def _render_funnel_lines(report: Json) -> list[str]:
+    funnel = _mapping(report.get("funnel"))
+    if not funnel:
+        return []
+    gates = _mapping(funnel.get("per_gate_pass_counts"))
+    gate_text = ", ".join(
+        f"{gate_id} {gates.get(gate_id, 0)}" for gate_id in _POLICY_GATE_IDS
+    )
+    lines = [
+        "",
+        "## Signal funnel",
+        "",
+        f"- Evaluated {funnel.get('evaluated_members')} -> safety-eligible {funnel.get('safety_eligible')} "
+        f"-> structure breakout {funnel.get('structure_breakout')} -> watch {funnel.get('watch')} "
+        f"-> qualified {funnel.get('qualified')} (research-qualified {funnel.get('research_qualified')}, "
+        f"research-watch {funnel.get('research_watch')}).",
+        f"- Per-gate passes (this session): {gate_text}.",
+        f"- Retained sessions {funnel.get('retained_sessions')}; annualized "
+        f"watch+qualified {funnel.get('annualized_watch_plus_qualified')}; "
+        f"regime (evaluator label) `{funnel.get('regime_evaluator_label')}`.",
+    ]
+    if funnel.get("over_filtered_low_n"):
+        lines.append(
+            "- **OVER_FILTERED_LOW_N**: annualized watch+qualified is below threshold "
+            "— the strict label may be starving (see Plan 92)."
+        )
+    return lines
+
+
 def render(report: Json) -> str:
     breadth = _mapping(report.get("breadth"))
     freshness = _mapping(report.get("freshness"))
@@ -1122,6 +1229,7 @@ def render(report: Json) -> str:
     lines.extend(_render_paper_tracking_lines(_mapping(report.get("paper_tracking"))))
 
     lines.extend(_render_portfolio_heat_lines(report))
+    lines.extend(_render_funnel_lines(report))
     lines.extend(["", "## Market breadth", ""])
     if breadth.get("present"):
         change = breadth.get("change")
@@ -1174,6 +1282,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=("eval_stop_inr", "v3_causal_stop_inr"),
         default="eval_stop_inr",
     )
+    parser.add_argument("--min-trades-per-year-warn", type=int, default=12)
     args = parser.parse_args(argv)
 
     root = Path(args.storage_root)
@@ -1189,6 +1298,12 @@ def main(argv: list[str] | None = None) -> int:
             print("pass_report_invalid: date must be YYYY-MM-DD", file=sys.stderr)
             return 2
 
+    if args.min_trades_per_year_warn < 1:
+        print(
+            "pass_report_invalid: min trades per year warn must be >= 1",
+            file=sys.stderr,
+        )
+        return 2
     if not (0 < args.risk_pct <= 100):
         print("pass_report_invalid: risk pct must be in (0, 100]", file=sys.stderr)
         return 2
@@ -1207,6 +1322,7 @@ def main(argv: list[str] | None = None) -> int:
         portfolio_heat=heat_payload,
         risk_pct=args.risk_pct,
         sizing_stop_basis=args.sizing_stop_basis,
+        min_trades_per_year_warn=args.min_trades_per_year_warn,
     )
     if report is None:
         print("pass_report_unavailable: no scan page for that date", file=sys.stderr)

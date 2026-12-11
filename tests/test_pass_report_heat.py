@@ -29,7 +29,9 @@ def _write(directory: Path, name: str, payload: dict[str, object]) -> None:
     (directory / name).write_text(json.dumps(payload))
 
 
-def _artifacts(root: Path, outcome: str = "WATCH") -> None:
+def _artifacts(
+    root: Path, outcome: str = "WATCH", breadth_regime: str | None = None
+) -> None:
     scan = {
         "schema": "swing-trade-scan@v3",
         "result_identity_sha256": "b" * 64,
@@ -43,6 +45,7 @@ def _artifacts(root: Path, outcome: str = "WATCH") -> None:
             "regime": "RANGE_OR_TRANSITION",
             "uptrend_percent": "20.0%",
             "downtrend_percent": "22.0%",
+            **({"breadth_v2": {"regime_v2": breadth_regime}} if breadth_regime else {}),
         },
         "candidates": [
             {
@@ -376,3 +379,60 @@ def test_sector_headroom_absent_industry_is_true(tmp_path: Path, monkeypatch):
     )
     assert built is not None
     assert built["rows"][0]["sizing"]["sector_headroom_ok"] is True
+
+
+def test_live_funnel_counts_and_label(tmp_path: Path):
+    _artifacts(tmp_path, breadth_regime="EXTENDED_FROTHY")
+    built = report.build_report(tmp_path, "2026-12-09")
+    assert built is not None
+    funnel = built["funnel"]
+    assert funnel["evaluated_members"] == 200
+    assert funnel["safety_eligible"] == 180
+    assert funnel["structure_breakout"] == 1
+    assert funnel["per_gate_pass_counts"]["RETEST_CONFIRMED"] == 0
+    assert funnel["watch"] == 1
+    assert funnel["qualified"] == 0
+    assert funnel["retained_sessions"] == 1
+    assert funnel["regime_evaluator_label"] == "EXTENDED_HIGH_BREADTH"
+    assert funnel["over_filtered_low_n"] is False
+    assert "## Signal funnel" in report.render(built)
+
+
+def test_live_funnel_over_filtered_flag(tmp_path: Path):
+    start = date(2025, 12, 1)
+    for i in range(260):
+        day = (start + timedelta(days=i)).isoformat()
+        _write(
+            tmp_path / "daily-scan",
+            f"scan-{day}.json",
+            {
+                "decision_evidence_handle": "a" * 64,
+                "scan": {
+                    "result_identity_sha256": "b" * 64,
+                    "total_stocks_scanned": 200,
+                    "candidate_count": 1,
+                    "eligible_count": 180,
+                    "ineligible_count": 10,
+                    "unknown_count": 10,
+                    "market_regime": {},
+                    "candidates": [],
+                },
+            },
+        )
+        _write(
+            tmp_path / "daily-scan",
+            f"analysis-{day}.json",
+            {
+                "scan_result_identity_sha256": "b" * 64,
+                "policy": {"outcome_counts": {"NOT_QUALIFIED": 1}},
+                "members": [],
+            },
+        )
+    last = (start + timedelta(days=259)).isoformat()
+    built = report.build_report(tmp_path, last)
+    assert built is not None
+    funnel = built["funnel"]
+    assert funnel["retained_sessions"] == 260
+    assert funnel["annualized_watch_plus_qualified"] == 0.0
+    assert funnel["over_filtered_low_n"] is True
+    assert "OVER_FILTERED_LOW_N" in report.render(built)

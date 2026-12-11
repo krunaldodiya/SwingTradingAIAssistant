@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -15,6 +16,8 @@ from swing_trading_ai_assistant.historical_evaluation.portfolio_risk import (
     build_return_series,
     check_entry,
     load_event_blackout_evidence,
+    normalize_regime_label,
+    regime_risk_scale,
 )
 from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     SimulatedTrade,
@@ -252,6 +255,134 @@ def test_risk_policy_validation() -> None:
         {"correlation_lookback": 10},
         {"max_heat_pct": 0},
         {"earnings_blackout_sessions": 0},
+        {"risk_scaling": "bogus"},
+        {"dd_throttle_1_pct": 10.0, "dd_throttle_2_pct": 5.0},
+        {"dd_throttle_1_pct": 0.0},
     ):
         with pytest.raises(ValueError):
-            RiskPolicy(**kwargs)
+            RiskPolicy(**cast(Any, kwargs))
+
+
+def test_regime_vocabulary_mapping() -> None:
+    assert normalize_regime_label("RECOVERY_THRUST") == "HEALTHY_RECOVERY_THRUST"
+    assert (
+        normalize_regime_label("ACTIONABLE_RECOVERY_THRUST")
+        == "HEALTHY_RECOVERY_THRUST"
+    )
+    assert normalize_regime_label("HEALTHY_RECOVERY") == "HEALTHY_RECOVERY_THRUST"
+    assert normalize_regime_label("EXTENDED_FROTHY") == "EXTENDED_HIGH_BREADTH"
+    assert normalize_regime_label("FROTHY_CAUTION") == "EXTENDED_HIGH_BREADTH"
+    assert normalize_regime_label("BEAR_WASHOUT") == "WEAK_OR_DETERIORATING"
+    assert normalize_regime_label("DETERIORATING") == "WEAK_OR_DETERIORATING"
+    assert normalize_regime_label("NEUTRAL_ROTATION") == "WEAK_OR_DETERIORATING"
+    assert normalize_regime_label("WEAK_ANYTHING") == "WEAK_OR_DETERIORATING"
+    assert (
+        normalize_regime_label("HEALTHY_RECOVERY_THRUST") == "HEALTHY_RECOVERY_THRUST"
+    )
+    assert normalize_regime_label("EXTENDED_HIGH_BREADTH") == "EXTENDED_HIGH_BREADTH"
+    assert normalize_regime_label("WEAK_OR_DETERIORATING") == "WEAK_OR_DETERIORATING"
+    assert normalize_regime_label("UNKNOWN") == "UNKNOWN"
+    assert normalize_regime_label("GARBAGE") == "UNKNOWN"
+    assert normalize_regime_label("") == "UNKNOWN"
+
+
+def _dynamic_common() -> dict[str, object]:
+    policy = RiskPolicy(
+        risk_scaling="dynamic",
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=None,
+    )
+    return {
+        "symbol": "A",
+        "entry_session": date(2026, 1, 5),
+        "active_symbols": [],
+        "sectors": {},
+        "returns": {},
+        "risk_pct": 1.0,
+        "policy": policy,
+    }
+
+
+def test_dynamic_caution_tight_base_only() -> None:
+    common = _dynamic_common()
+    assert (
+        check_entry(
+            regime_label="EXTENDED_HIGH_BREADTH",
+            extension_atr=1.5,
+            contraction_ratio_5d=0.90,
+            **common,
+        )
+        is None
+    )
+    for ext, contraction in ((1.51, 0.90), (1.5, 0.91), (None, 0.90), (1.5, None)):
+        rejection = check_entry(
+            regime_label="EXTENDED_HIGH_BREADTH",
+            extension_atr=ext,
+            contraction_ratio_5d=contraction,
+            **common,
+        )
+        assert rejection is not None and rejection.reason == "REGIME_CAUTION"
+    # Live-vocabulary labels normalise inside check_entry.
+    assert (
+        check_entry(
+            regime_label="EXTENDED_FROTHY",
+            extension_atr=1.0,
+            contraction_ratio_5d=0.8,
+            **common,
+        )
+        is None
+    )
+    assert check_entry(regime_label="RECOVERY_THRUST", **common) is None
+
+
+def test_fixed_mode_caution_still_blocks_tight_base() -> None:
+    policy = RiskPolicy(
+        max_sector_positions=None, max_correlation=None, max_heat_pct=None
+    )
+    rejection = check_entry(
+        regime_label="EXTENDED_HIGH_BREADTH",
+        extension_atr=1.0,
+        contraction_ratio_5d=0.8,
+        symbol="A",
+        entry_session=date(2026, 1, 5),
+        active_symbols=[],
+        sectors={},
+        returns={},
+        risk_pct=1.0,
+        policy=policy,
+    )
+    assert rejection is not None and rejection.reason == "REGIME_CAUTION"
+
+
+def test_regime_risk_scale_values() -> None:
+    fixed = RiskPolicy()
+    dynamic = RiskPolicy(risk_scaling="dynamic")
+    assert (
+        regime_risk_scale(fixed, "HEALTHY_RECOVERY_THRUST", tight_base_eligible=False)
+        == 1.0
+    )
+    assert (
+        regime_risk_scale(dynamic, "HEALTHY_RECOVERY_THRUST", tight_base_eligible=False)
+        == 1.0
+    )
+    assert (
+        regime_risk_scale(dynamic, "EXTENDED_HIGH_BREADTH", tight_base_eligible=True)
+        == 0.5
+    )
+    assert (
+        regime_risk_scale(dynamic, "EXTENDED_HIGH_BREADTH", tight_base_eligible=False)
+        == 0.0
+    )
+    assert (
+        regime_risk_scale(fixed, "EXTENDED_HIGH_BREADTH", tight_base_eligible=True)
+        == 0.0
+    )
+    assert (
+        regime_risk_scale(dynamic, "EXTENDED_FROTHY", tight_base_eligible=True) == 0.5
+    )
+    assert (
+        regime_risk_scale(dynamic, "WEAK_OR_DETERIORATING", tight_base_eligible=True)
+        == 0.0
+    )
+    assert regime_risk_scale(dynamic, "UNKNOWN", tight_base_eligible=True) == 0.0

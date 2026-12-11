@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import statistics
 from contextlib import redirect_stdout
 from datetime import UTC, date, datetime, timedelta
 from io import StringIO
@@ -13,6 +14,9 @@ import pyarrow as pa  # pyright: ignore[reportMissingImports]
 import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
 import pytest
 
+from swing_trading_ai_assistant.historical_evaluation.portfolio_risk import (
+    RiskPolicy,
+)
 from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     DailyBar,
     IntrabarStats,
@@ -20,6 +24,8 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     SimulatedTrade,
     _load_adjusted_daily_bars,
     _membership_basis,
+    _monte_carlo_block,
+    _over_filtered_low_n,
     _window_exit_trades,
     format_walkforward_table,
     load_retained_one_minute_bars,
@@ -224,6 +230,9 @@ def _portfolio_trade(
     exit_: date,
     net_r: float,
     rs_score: float = 0.0,
+    regime: str = "HEALTHY_RECOVERY_THRUST",
+    extension_atr: float | None = None,
+    contraction_ratio_5d: float | None = None,
 ) -> SimulatedTrade:
     return SimulatedTrade(
         symbol=symbol,
@@ -237,8 +246,10 @@ def _portfolio_trade(
         exit_reason="TARGET",
         gross_r=net_r,
         net_r=net_r,
-        regime_label="HEALTHY_RECOVERY_THRUST",
+        regime_label=regime,
         rs_score=rs_score,
+        extension_atr=extension_atr,
+        contraction_ratio_5d=contraction_ratio_5d,
     )
 
 
@@ -799,3 +810,172 @@ def test_run_walkforward_evaluation_portfolio_and_exit_options(
     assert portfolio["max_slots"] == 10
     assert cast(int, portfolio["max_concurrent_positions"]) <= 10
     assert "PORTFOLIO" in format_walkforward_table(report)
+
+
+def _dynamic_policy(**overrides: object) -> RiskPolicy:
+    kwargs: dict[str, object] = {
+        "risk_scaling": "dynamic",
+        "max_sector_positions": None,
+        "max_correlation": None,
+        "max_heat_pct": None,
+    }
+    kwargs.update(overrides)
+    return RiskPolicy(**cast(Any, kwargs))
+
+
+def test_dynamic_caution_half_size_and_fixed_block() -> None:
+    day = date(2026, 1, 5)
+    trade = _portfolio_trade(
+        "AAA",
+        entry=day,
+        exit_=date(2026, 1, 9),
+        net_r=2.0,
+        regime="EXTENDED_HIGH_BREADTH",
+        extension_atr=1.0,
+        contraction_ratio_5d=0.8,
+    )
+    dynamic = simulate_portfolio(
+        [trade], risk_per_trade_pct=1.0, risk_policy=_dynamic_policy()
+    )
+    assert dynamic["trades_taken"] == 1
+    assert dynamic["compounded_return_pct"] == 1.0  # 0.5x risk * 2R
+    fixed = simulate_portfolio(
+        [trade],
+        risk_per_trade_pct=1.0,
+        risk_policy=RiskPolicy(
+            max_sector_positions=None, max_correlation=None, max_heat_pct=None
+        ),
+    )
+    assert fixed["trades_taken"] == 0
+    assert fixed["compounded_return_pct"] == 0.0
+
+
+def test_mtm_throttle_open_drawdown() -> None:
+    sessions = [date(2026, 1, 5) + timedelta(days=i) for i in range(10)]
+    trade_a = _portfolio_trade("AAA", entry=sessions[0], exit_=sessions[5], net_r=-1.0)
+    trade_b = _portfolio_trade("BBB", entry=sessions[4], exit_=sessions[9], net_r=2.0)
+    closes_aaa = {
+        sessions[0]: 100.0,
+        sessions[1]: 90.0,
+        sessions[2]: 80.0,
+        sessions[3]: 75.0,
+        sessions[4]: 75.0,
+        sessions[5]: 95.0,
+    }
+    closes_bbb = dict.fromkeys(sessions, 100.0)
+    portfolio = simulate_portfolio(
+        [trade_a, trade_b],
+        risk_per_trade_pct=1.0,
+        risk_policy=_dynamic_policy(),
+        closes_by_symbol={"AAA": closes_aaa, "BBB": closes_bbb},
+        all_sessions=sessions,
+    )
+    assert portfolio["trades_taken"] == 2
+    # A closes -1% (Jan10); B entered at MTM 0.95 (Jan9, A marked -5R at Jan8
+    # close -> 5% DD -> 0.5x) and adds 0.95*0.005*2 = +0.95% -> net -0.05%.
+    assert portfolio["compounded_return_pct"] == -0.05
+    mtm = cast(dict[str, object], portfolio["mtm"])
+    assert mtm["max_drawdown_mtm_pct"] == -5.0
+    assert cast(float, mtm["avg_capital_deployed_pct"]) > 0.0
+
+
+def test_simulate_portfolio_funnel_counts() -> None:
+    day = date(2026, 1, 5)
+    trades = [
+        _portfolio_trade("H1", entry=day, exit_=date(2026, 1, 9), net_r=1.0),
+        _portfolio_trade("H2", entry=day, exit_=date(2026, 1, 9), net_r=1.0),
+        _portfolio_trade(
+            "W1",
+            entry=day,
+            exit_=date(2026, 1, 9),
+            net_r=1.0,
+            regime="WEAK_OR_DETERIORATING",
+        ),
+        _portfolio_trade(
+            "E1",
+            entry=day,
+            exit_=date(2026, 1, 9),
+            net_r=1.0,
+            regime="EXTENDED_HIGH_BREADTH",
+            extension_atr=1.0,
+            contraction_ratio_5d=0.8,
+        ),
+    ]
+    portfolio = simulate_portfolio(
+        trades,
+        risk_per_trade_pct=1.0,
+        risk_policy=RiskPolicy(
+            max_sector_positions=None, max_correlation=None, max_heat_pct=None
+        ),
+    )
+    funnel = cast(dict[str, object], portfolio["filter_funnel"])
+    assert funnel["portfolio_considered"] == 4
+    assert funnel["after_risk_policy"] == 2
+    assert funnel["final_trades"] == 2
+    rejected = cast(dict[str, object], funnel["rejected_by_reason"])
+    assert rejected["REGIME_BLOCKED"] == 1
+    assert rejected["REGIME_CAUTION"] == 1
+    assert funnel["over_filtered_low_n"] is False
+
+
+def test_rolling_low_n_flag() -> None:
+    sparse = [date(2025, 1, 1) + timedelta(days=120 * i) for i in range(6)]
+    assert _over_filtered_low_n(sparse, 12) is True
+    dense = [date(2025, 1, 1) + timedelta(days=7 * i) for i in range(80)]
+    assert _over_filtered_low_n(dense, 12) is False
+    assert _over_filtered_low_n([date(2026, 1, 1)] * 3, 12) is False
+    assert _over_filtered_low_n([], 12) is True
+
+
+def test_summarize_metrics_formulas() -> None:
+    day = date(2026, 1, 5)
+    trades = [
+        _portfolio_trade("A", entry=day, exit_=date(2026, 1, 9), net_r=r)
+        for r in (2.0, -1.0, 1.0, -1.0, 3.0)
+    ]
+    summary = summarize_trades(trades)
+    assert summary["expectancy_r"] == 0.8
+    assert summary["payoff_ratio"] == 2.0
+    expected_sqn = round(
+        min(len(trades), 100) ** 0.5
+        * 0.8
+        / statistics.pstdev([2.0, -1.0, 1.0, -1.0, 3.0]),
+        4,
+    )
+    assert summary["sqn"] == expected_sqn
+    wins_only = summarize_trades(trades[:1] + trades[4:])
+    assert wins_only["payoff_ratio"] is None
+    assert summarize_trades(trades[:1])["sqn"] is None
+    empty = summarize_trades([])
+    assert empty["sqn"] is None and empty["expectancy_r"] is None
+
+
+def test_monte_carlo_block_determinism_and_insufficient() -> None:
+    curve = [1.0]
+    equity = 1.0
+    for i in range(60):
+        equity *= 1.01 if i % 3 else 0.99
+        curve.append(equity)
+    first = _monte_carlo_block(
+        curve, [1.0, -1.0] * 10, capital_inr=1_000_000.0, runs=50, seed=42
+    )
+    second = _monte_carlo_block(
+        curve, [1.0, -1.0] * 10, capital_inr=1_000_000.0, runs=50, seed=42
+    )
+    assert first == second
+    assert first["status"] == "OK"
+    assert first["mc_block_dd_p50_pct"] >= first["mc_block_dd_p95_pct"] - 0.05
+    assert first["mc_block_dd_p95_pct"] >= first["mc_block_dd_p99_pct"] - 0.05
+    assert 0.0 <= cast(float, first["prob_dd_exceeds_20pct"]) <= 1.0
+    assert "iid_lower_bound" in first
+    short = _monte_carlo_block(
+        curve[:10], [1.0], capital_inr=1_000_000.0, runs=10, seed=42
+    )
+    assert short["status"] == "INSUFFICIENT_HISTORY"
+
+
+def test_simulate_portfolio_monte_carlo_block_present() -> None:
+    day = date(2026, 1, 5)
+    trades = [_portfolio_trade("A", entry=day, exit_=date(2026, 1, 9), net_r=1.0)]
+    off = simulate_portfolio(trades, risk_per_trade_pct=1.0)
+    assert cast(dict[str, object], off["monte_carlo"])["status"] == "NOT_RUN"
