@@ -122,7 +122,7 @@ def _rule_outcome(
         if trigger is not None and trigger >= last:
             return "TARGET", trigger, qty
         return "NONPROTECTIVE", None, qty
-    if gtt_type == "SINGLE":
+    if gtt_type in {"SINGLE", "GENERIC"}:
         trigger = rule.trigger_price
         if Decimal("0") < trigger < last:
             return "OPERATIVE", trigger, qty
