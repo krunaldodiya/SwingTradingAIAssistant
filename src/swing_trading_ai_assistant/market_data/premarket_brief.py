@@ -1331,6 +1331,7 @@ def write_premarket_brief(
         [Path, Sequence[str], date, date], dict[str, dict[str, object]]
     ]
     | None = None,
+    portfolio_heat: dict[str, object] | None = None,
 ) -> tuple[dict[str, object], Path]:
     """Build, persist, and return one projection and its artifact path."""
     metadata = os.lstat(storage_root)
@@ -1355,6 +1356,8 @@ def write_premarket_brief(
             generated_at=generated_at,
             direction_reader=direction_reader,
         )
+        if portfolio_heat is not None:
+            payload["portfolio_heat"] = portfolio_heat
         path = _write_payload(storage_root, payload)
         return payload, path
     finally:

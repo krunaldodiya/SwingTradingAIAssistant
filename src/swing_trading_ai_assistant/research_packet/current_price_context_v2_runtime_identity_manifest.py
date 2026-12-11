@@ -4,7 +4,7 @@ from typing import Final
 
 CURRENT_PRICE_CONTEXT_RUNTIME_SOURCE_SHA256_V2: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/catalog.py": "beeaef5bf4458710c43491cfb1187e77d000d625328891de4f990b388f0b4f03",
-    "src/swing_trading_ai_assistant/market_data/cli.py": "993303a1ebdab7990e391b63576e05fb25f35fc401c2e9a3a0bd5e1f7e6a3935",
+    "src/swing_trading_ai_assistant/market_data/cli.py": "094f94df9ecce35b71c2e2879473423e122ece34383910a0a0350291aff1954a",
     "src/swing_trading_ai_assistant/market_data/current_raw_acquisition.py": "f1a277c0ea35bc57c3eb41c62763c9f5df33de0062dfa758697b301cb2ff980c",
     "src/swing_trading_ai_assistant/market_data/current_raw_acquisition_transport.py": "79ae5ec7826ca987eba103d34e2665f8457f4f602593d3ef736597ce69219651",
     "src/swing_trading_ai_assistant/market_data/current_raw_price_context.py": "388a8e96353ec46295b3e328f120020b70409a47caf4910da9b4116bd97bf8ad",
@@ -16,12 +16,12 @@ CURRENT_PRICE_CONTEXT_RUNTIME_SOURCE_SHA256_V2: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/storage_root_lease.py": "f93eac4f668dbdb0e236a3a54452a8d022c5700e91452536acafb1300b22f6ff",
     "src/swing_trading_ai_assistant/research_packet/__init__.py": "b7dcf830515526b5fef268f91ea60fce3524a92fd7683f48505a336f037cea5f",
     "src/swing_trading_ai_assistant/research_packet/current_price_context.py": "d5e16db2378da4dfcfaa3a711d84967875926485104e4a2b7c66da46d82204c0",
-    "src/swing_trading_ai_assistant/research_packet/current_price_context_runtime_identity_manifest.py": "446ca224926753731101a04a449c1e59ff0a5ffb0326d3f6ffeef271d14eb563",
+    "src/swing_trading_ai_assistant/research_packet/current_price_context_runtime_identity_manifest.py": "e3fff4e4c620652c6551ea012b06dac04aecdcaa66ccc99b2bff963069230c52",
     "src/swing_trading_ai_assistant/research_packet/current_price_context_v2.py": "051474a5f798fe036af46424c6bcc5f05027062f06ecb9c739af5537a48a7d66",
     "src/swing_trading_ai_assistant/volume_analysis/__init__.py": "89cce37fb8cc6c1b9b12b0959cf4a2edb5103e13dcf93ce1b969092af3f147c3",
     "src/swing_trading_ai_assistant/volume_analysis/current.py": "e55e854e4a1629be4e2bf522dc1dcaf2cd9ae763784ac557b6b201591a6c8618",
     "src/swing_trading_ai_assistant/volume_analysis/request.py": "241fa165aa3e684037499a187d18779f835997ce9c064a6a32a2c542dc6ecc97",
     "src/swing_trading_ai_assistant/volume_analysis/service.py": "3c23777c5825f2b4c46c6b5ff9de184826c25910688ef2ec432dfc86da096893",
     "src/swing_trading_ai_assistant/market_data/setup_screen.py": "23dad05aae687deff03e1bbd0670cef93332c1d19d5e1abd92968181df84fa60",
-    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "57d5b7f5d6bb76d2a149e8d75b19807a002b6a51d17e9e8d97a986fd69ba1ed9",
+    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "eb3e2f0fc926bcfd83099d1be0197715b2292bdf94dc8fe9e32b2907d8099528",
 }

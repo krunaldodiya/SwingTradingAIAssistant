@@ -1,0 +1,505 @@
+"""Plan 91 / PRD Slice 1: portfolio heat, GTT audit, sizing bridge (tests-first)."""
+
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from swing_trading_ai_assistant.market_data import cli as market_cli
+from swing_trading_ai_assistant.portfolio import cli as cli_module
+from swing_trading_ai_assistant.portfolio.heat import (
+    build_heat_payload,
+    compute_candidate_sizing,
+    load_heat_artifact,
+)
+from swing_trading_ai_assistant.portfolio.records import (
+    GttRecord,
+    GttSnapshot,
+    HoldingRow,
+    HoldingsSnapshot,
+    Section,
+)
+
+
+def _holding(
+    symbol: str = "AAA-EQ",
+    *,
+    quantity: str = "100",
+    t1: str = "0",
+    avg: str = "90.00",
+    last: str = "100.00",
+    token: str | None = "111",  # noqa: S107 - synthetic symbol token
+    isin: str | None = "INE000A01001",
+    exchange: str | None = "NSE",
+) -> HoldingRow:
+    qty = Decimal(quantity)
+    t1d = Decimal(t1)
+    avgd = Decimal(avg)
+    lastd = Decimal(last)
+    return HoldingRow(
+        symbol=symbol,
+        quantity=qty,
+        t1_quantity=t1d,
+        average_price=avgd,
+        last_price=lastd,
+        previous_close=lastd,
+        invested=(qty + t1d) * avgd,
+        current=(qty + t1d) * lastd,
+        pnl=(qty + t1d) * (lastd - avgd),
+        pnl_pct=Decimal("0"),
+        day_change=None,
+        day_pct=None,
+        exchange=exchange,
+        symbol_token=token,
+        isin=isin,
+    )
+
+
+def _holdings(*rows: HoldingRow) -> HoldingsSnapshot:
+    current = sum((r.quantity + r.t1_quantity) * r.last_price for r in rows)
+    invested = sum((r.quantity + r.t1_quantity) * r.average_price for r in rows)
+    return HoldingsSnapshot(
+        rows=tuple(rows),
+        invested=invested,
+        current=current,
+        overall_pnl=current - invested,
+        overall_pnl_pct=None,
+        day_change=None,
+        day_change_pct=None,
+        limitations=(),
+        retrieved_at="2026-12-11T10:00:00+00:00",
+    )
+
+
+def _gtt(
+    rule_id: str = "1",
+    *,
+    symbol: str = "AAA",
+    token: str | None = "111",  # noqa: S107 - synthetic symbol token
+    gtt_type: str | None = "SINGLE",
+    trigger: str = "95.00",
+    stoploss_trigger: str | None = None,
+    qty: str = "100",
+    status: str | None = "NEW",
+    side: str = "SELL",
+    exchange: str = "NSE",
+) -> GttRecord:
+    return GttRecord(
+        rule_id=rule_id,
+        symbol=symbol,
+        exchange=exchange,
+        symbol_token=token,
+        side=side,
+        product_type="DELIVERY",
+        gtt_type=gtt_type,
+        quantity=Decimal(qty),
+        disclosed_quantity=None,
+        price=Decimal(trigger),
+        trigger_price=Decimal(trigger),
+        stoploss_price=None,
+        stoploss_trigger_price=Decimal(stoploss_trigger) if stoploss_trigger else None,
+        status=status,
+        created_at=None,
+        updated_at=None,
+        expires_at=None,
+    )
+
+
+def _gtt_snapshot(*rows: GttRecord) -> GttSnapshot:
+    return GttSnapshot(
+        rows=tuple(rows), limitations=(), retrieved_at="2026-12-11T10:00:00+00:00"
+    )
+
+
+def _payload(holdings, gtt, **overrides):
+    kwargs = {
+        "sector_map": {"AAA": "Financial Services"},
+        "event_isins": frozenset(),
+        "event_symbols": frozenset(),
+        "freshness": {"state": "FRESH"},
+        "retrieved_at": "2026-12-11T10:00:00+00:00",
+    }
+    kwargs.update(overrides)
+    return build_heat_payload(holdings, gtt, **kwargs)
+
+
+def _row(payload, symbol="AAA-EQ"):
+    rows = {r["symbol"]: r for r in payload["holdings"]}
+    return rows[symbol]
+
+
+# --- GTT matching & classification -----------------------------------------
+
+
+def test_protected_single_by_token():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt()))
+    row = _row(payload)
+    assert row["coverage_status"] == "PROTECTED"
+    assert row["gtt_classification"] == "PROTECTIVE"
+    assert row["protective_stop_inr"] == 95.0
+    assert row["covered_qty"] == 100.0
+    assert row["uncovered_qty"] == 0.0
+    assert row["open_risk_inr"] == 500.0  # (100-95)*100
+    assert row["entry_risk_inr"] == 0.0  # avg 90 < stop 95 -> max(0,...) guard below
+    # entry_risk: (avg-stop) negative -> 0 by construction
+
+
+def test_entry_risk_positive_when_avg_above_stop():
+    payload = _payload(_holdings(_holding(avg="98.00")), _gtt_snapshot(_gtt()))
+    row = _row(payload)
+    assert row["entry_risk_inr"] == 300.0  # (98-95)*100
+
+
+def test_symbol_fallback_strips_eq_when_token_missing():
+    payload = _payload(
+        _holdings(_holding(token=None)),
+        _gtt_snapshot(_gtt(token=None, symbol="AAA")),
+    )
+    assert _row(payload)["coverage_status"] == "PROTECTED"
+
+
+def test_target_limit_only_when_trigger_at_or_above_last():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt(trigger="100.00")))
+    row = _row(payload)
+    assert row["coverage_status"] == "UNPROTECTED_NO_GTT"
+    assert row["gtt_classification"] == "TARGET_LIMIT_ONLY"
+    assert row["protective_stop_inr"] is None
+
+
+def test_oco_uses_stoploss_trigger():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt(gtt_type="OCO", trigger="150.00", stoploss_trigger="92.00")),
+    )
+    row = _row(payload)
+    assert row["coverage_status"] == "PROTECTED"
+    assert row["protective_stop_inr"] == 92.0
+
+
+def test_oco_stoploss_above_last_is_not_protective():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(
+            _gtt(gtt_type="OCO", trigger="150.00", stoploss_trigger="120.00")
+        ),
+    )
+    row = _row(payload)
+    assert row["coverage_status"] == "UNPROTECTED_NO_GTT"
+    assert row["gtt_classification"] == "NON_PROTECTIVE"
+
+
+def test_unknown_status_fails_closed():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt(status="NEW2")))
+    row = _row(payload)
+    assert row["coverage_status"] == "UNPROTECTED_UNKNOWN_GTT"
+    assert row["gtt_classification"] == "UNKNOWN"
+
+
+def test_unknown_type_fails_closed():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt(gtt_type="XYZ")))
+    row = _row(payload)
+    assert row["coverage_status"] == "UNPROTECTED_UNKNOWN_GTT"
+
+
+def test_cancelled_rule_ignored_not_unknown():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt(status="CANCELLED")))
+    row = _row(payload)
+    assert row["coverage_status"] == "UNPROTECTED_NO_GTT"
+    assert row["gtt_classification"] == "NONE"
+
+
+def test_partial_coverage():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt(qty="40")))
+    row = _row(payload)
+    assert row["coverage_status"] == "PARTIALLY_PROTECTED_GTT"
+    assert row["covered_qty"] == 40.0
+    assert row["uncovered_qty"] == 60.0
+    assert row["unprotected_notional_inr"] == 6000.0
+    assert row["open_risk_inr"] == 200.0
+
+
+def test_duplicate_gtts_capped_at_held():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt("1", qty="80"), _gtt("2", qty="80")),
+    )
+    row = _row(payload)
+    assert row["covered_qty"] == 100.0
+    assert row["coverage_status"] == "PROTECTED"
+
+
+def test_t1_quantity_included_once():
+    payload = _payload(
+        _holdings(_holding(quantity="90", t1="10")), _gtt_snapshot(_gtt(qty="90"))
+    )
+    row = _row(payload)
+    assert row["quantity"] == 90.0
+    assert row["t1_quantity"] == 10.0
+    assert row["covered_qty"] == 90.0
+    assert row["coverage_status"] == "PARTIALLY_PROTECTED_GTT"
+
+
+def test_buy_side_rule_never_protects():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt(side="BUY")))
+    assert _row(payload)["coverage_status"] == "UNPROTECTED_NO_GTT"
+
+
+# --- Summary, cash basis, sectors, events, shocks ---------------------------
+
+
+def test_cash_unavailable_labels_holdings_basis():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt()))
+    summary = payload["summary"]
+    assert summary["cash_state"] == "CASH_UNAVAILABLE"
+    assert summary["account_equity_inr"] is None
+    assert summary["equity_basis"] == "HOLDINGS_VALUE_BASIS"
+    assert summary["holdings_value_inr"] == 10000.0
+    assert summary["protected_heat_inr"] == 500.0
+    assert summary["protected_heat_pct"] == 5.0  # of holdings basis, labelled
+    assert summary["remaining_heat_budget_inr"] == 1500.0  # 20%*10000 - 500
+
+
+def test_cash_available_uses_total_equity():
+    payload = _payload(
+        _holdings(_holding()), _gtt_snapshot(_gtt()), cash_inr=Decimal("10000")
+    )
+    summary = payload["summary"]
+    assert summary["cash_state"] == "AVAILABLE"
+    assert summary["account_equity_inr"] == 20000.0
+    assert summary["equity_basis"] == "TOTAL_EQUITY"
+    assert summary["protected_heat_pct"] == 2.5
+    assert summary["remaining_deployable_cash_inr"] == 10000.0
+
+
+def test_sector_unmapped_labelled_never_guessed():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt()), sector_map={})
+    row = _row(payload)
+    assert row["industry"] is None
+    assert row["industry_status"] == "INDUSTRY_UNAVAILABLE"
+    assert payload["sector_counts"] == {"INDUSTRY_UNAVAILABLE": 1}
+
+
+def test_sector_lookup_strips_eq_suffix():
+    payload = _payload(_holdings(_holding(symbol="AAA-EQ")), _gtt_snapshot(_gtt()))
+    assert _row(payload)["industry"] == "Financial Services"
+
+
+def test_event_alert_by_isin_and_symbol():
+    by_isin = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt()),
+        event_isins=frozenset({"INE000A01001"}),
+    )
+    assert _row(by_isin)["event_notice_alert"] is True
+    by_symbol = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt()),
+        event_symbols=frozenset({"AAA"}),
+    )
+    assert _row(by_symbol)["event_notice_alert"] is True
+    quiet = _payload(_holdings(_holding()), _gtt_snapshot(_gtt()))
+    assert _row(quiet)["event_notice_alert"] is False
+
+
+def test_shock_scenarios():
+    payload = _payload(_holdings(_holding()), _gtt_snapshot())
+    shocks = {s["scenario"]: s for s in payload["shocks"]}
+    assert shocks["WORST_HOLDING_MINUS_10PCT"]["impact_inr"] == 1000.0
+    assert shocks["UNPROTECTED_GAP_MINUS_15PCT"]["impact_inr"] == 1500.0
+
+
+def test_freshness_passthrough_and_stale_label():
+    stale = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt()),
+        freshness={"state": "STALE", "store_last_session": "2026-12-08"},
+    )
+    assert stale["freshness"]["state"] == "STALE_MARKET_EVIDENCE"
+
+
+def test_empty_holdings_is_valid_zero_state():
+    payload = _payload(_holdings(), _gtt_snapshot())
+    assert payload["summary"]["holdings"] == 0
+    assert payload["summary"]["protected_heat_inr"] == 0.0
+
+
+# --- Sizing helper ----------------------------------------------------------
+
+
+def test_sizing_risk_cap_binds():
+    out = compute_candidate_sizing(
+        entry_inr=Decimal("100"),
+        stop_inr=Decimal("95"),
+        risk_budget_inr=Decimal("1000"),
+        remaining_cash_inr=Decimal("100000"),
+        adv20_turnover_inr=Decimal("100000000"),
+    )
+    assert out["shares"] == 200  # 1000 / 5
+    assert out["deployed_inr"] == 20000.0
+    assert out["risk_inr"] == 1000.0
+    assert out["cap_binding"] == "RISK"
+
+
+def test_sizing_cash_cap_binds():
+    out = compute_candidate_sizing(
+        entry_inr=Decimal("100"),
+        stop_inr=Decimal("95"),
+        risk_budget_inr=Decimal("100000"),
+        remaining_cash_inr=Decimal("5000"),
+        adv20_turnover_inr=None,
+    )
+    assert out["shares"] == 50
+    assert out["cap_binding"] == "CASH"
+    assert "LIQUIDITY_UNAVAILABLE" in out["labels"]
+
+
+def test_sizing_adv20_cap_binds():
+    out = compute_candidate_sizing(
+        entry_inr=Decimal("100"),
+        stop_inr=Decimal("95"),
+        risk_budget_inr=Decimal("100000"),
+        remaining_cash_inr=None,
+        adv20_turnover_inr=Decimal("1000000"),  # 1% = 10000 -> 100 shares
+    )
+    assert out["shares"] == 100
+    assert out["cap_binding"] == "ADV20"
+    assert "CASH_UNAVAILABLE" in out["labels"]
+
+
+def test_sizing_stop_not_below_entry():
+    out = compute_candidate_sizing(
+        entry_inr=Decimal("100"),
+        stop_inr=Decimal("100"),
+        risk_budget_inr=Decimal("1000"),
+        remaining_cash_inr=Decimal("100000"),
+        adv20_turnover_inr=None,
+    )
+    assert out["shares"] == 0
+    assert "STOP_NOT_BELOW_ENTRY" in out["labels"]
+
+
+# --- Artifact loader --------------------------------------------------------
+
+
+def test_load_heat_artifact_roundtrip(tmp_path: Path):
+    payload = _payload(_holdings(_holding()), _gtt_snapshot(_gtt()))
+    path = tmp_path / "heat.json"
+    path.write_text(json.dumps(payload))
+    loaded, warning = load_heat_artifact(path)
+    assert warning is None
+    assert loaded is not None
+    assert loaded["schema"] == "portfolio-heat@v1"
+    assert loaded["summary"]["holdings"] == 1
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["not json", json.dumps({"schema": "other@v1"}), json.dumps([1, 2])],
+)
+def test_load_heat_artifact_never_raises(tmp_path: Path, content: str):
+    path = tmp_path / "heat.json"
+    path.write_text(content)
+    loaded, warning = load_heat_artifact(path)
+    assert loaded is None
+    assert warning is not None
+
+
+def test_load_heat_artifact_missing_file(tmp_path: Path):
+    loaded, warning = load_heat_artifact(tmp_path / "nope.json")
+    assert loaded is None
+    assert warning is not None
+
+
+# --- CLI wiring (one login, holdings+gtt) -----------------------------------
+
+
+class _FakeHeatClient:
+    broker = "ANGEL_ONE"
+    capabilities = frozenset({Section.HOLDINGS, Section.GTT})
+    authenticated_client_code = None
+    logins = 0
+
+    def __init__(self) -> None:
+        self.holdings_calls = 0
+        self.gtt_calls = 0
+
+    def login(self) -> None:
+        type(self).logins += 1
+
+    def holdings(self):
+        self.holdings_calls += 1
+        return _holdings(_holding())
+
+    def gtt_rules(self):
+        self.gtt_calls += 1
+        return _gtt_snapshot(_gtt())
+
+
+def test_cli_heat_one_login_json(monkeypatch, tmp_path, capsys):
+    account = type("Account", (), {"account_id": "angel-main", "broker": "ANGEL_ONE"})()
+    client = _FakeHeatClient()
+    _FakeHeatClient.logins = 0
+
+    def _open(root, account_id):
+        client.login()  # real _open_client logs in exactly once
+        return account, client
+
+    monkeypatch.setattr(cli_module, "_open_client", _open)
+    monkeypatch.setattr(
+        cli_module, "load_sector_map", lambda root: {"AAA": "Financial Services"}
+    )
+    code = cli_module.main(
+        [
+            "heat",
+            "--storage-root",
+            str(tmp_path),
+            "--account",
+            "angel-main",
+            "--output",
+            "json",
+        ]
+    )
+    assert code == 0
+    assert _FakeHeatClient.logins == 1
+    assert client.holdings_calls == 1
+    assert client.gtt_calls == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["schema"] == "portfolio-heat@v1"
+    assert payload["holdings"][0]["coverage_status"] == "PROTECTED"
+    assert payload["summary"]["cash_state"] == "CASH_UNAVAILABLE"
+
+
+def test_premarket_cli_attaches_heat_artifact(monkeypatch, tmp_path, capsys):
+    captured: dict[str, object] = {}
+
+    def fake_write(root, session, *, watchlist_file, generated_at, portfolio_heat=None):
+        captured["heat"] = portfolio_heat
+        return {"status": "GENERATED"}, tmp_path / "premarket.json"
+
+    monkeypatch.setattr(market_cli, "write_premarket_brief", fake_write)
+    heat_path = tmp_path / "heat.json"
+    heat_path.write_text(
+        json.dumps(_payload(_holdings(_holding()), _gtt_snapshot(_gtt())))
+    )
+    args = market_cli.build_parser().parse_args(
+        [
+            "premarket-brief",
+            "--storage-root",
+            str(tmp_path),
+            "--for-session",
+            "2026-12-11",
+            "--portfolio-heat-json",
+            str(heat_path),
+            "--output",
+            "json",
+        ]
+    )
+    code = market_cli._run_premarket_brief_command(args)
+    assert code == 0
+    heat = captured["heat"]
+    assert isinstance(heat, dict)
+    assert heat["schema"] == "portfolio-heat@v1"
+    assert json.loads(capsys.readouterr().out)["status"] == "GENERATED"

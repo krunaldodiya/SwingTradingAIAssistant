@@ -4,5 +4,5 @@ SETUP_INTERPRETATION_RUNTIME_SOURCE_SHA256_V2 = {
     "src/swing_trading_ai_assistant/research_comparison/setup_interpretation_v2.py": "d3a7bff81f38781357e07ebe90df08f06a110c06de768e215151fecef1998dba",
     "src/swing_trading_ai_assistant/research_comparison/setup_interpretation_v2_cli.py": "71691020e0f0b46f501932b5ffac285382395d3619f04678718a582038a7fbed",
     "src/swing_trading_ai_assistant/research_comparison/setup_interpretation.py": "711740e81b3c055b8ed29df6f05f866104467962f642088aac22e56215ccc232",
-    "src/swing_trading_ai_assistant/market_data/cli.py": "993303a1ebdab7990e391b63576e05fb25f35fc401c2e9a3a0bd5e1f7e6a3935",
+    "src/swing_trading_ai_assistant/market_data/cli.py": "094f94df9ecce35b71c2e2879473423e122ece34383910a0a0350291aff1954a",
 }

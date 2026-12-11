@@ -28,6 +28,7 @@ from swing_trading_ai_assistant.market_regime.current_supplied_cohort import (
     current_supplied_cohort_market_regime_runtime_code_identity_v1,
     evaluate_current_supplied_cohort_market_regime_v1,
 )
+from swing_trading_ai_assistant.portfolio.heat import load_heat_artifact
 from swing_trading_ai_assistant.relative_strength import (
     relative_strength_request_from_json,
     research_current_relative_strength,
@@ -694,6 +695,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         metavar="ABSOLUTE_DESKTOP_WATCHLIST_JSON",
     )
+    premarket.add_argument(
+        "--portfolio-heat-json",
+        type=Path,
+        default=None,
+        metavar="PORTFOLIO_HEAT_JSON",
+    )
     premarket.add_argument("--output", choices=("json",), required=True)
     agent_run = commands.add_parser(
         "research-run-current",
@@ -866,12 +873,21 @@ def _run_premarket_brief_command(args: argparse.Namespace) -> int:
     if not storage_root.is_absolute():
         raise PremarketInvalidRequest("storage root must be absolute")
     generated_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    heat_arg: dict[str, object] | None = None
+    if getattr(args, "portfolio_heat_json", None):
+        loaded, warning = load_heat_artifact(args.portfolio_heat_json)
+        heat_arg = (
+            loaded
+            if loaded is not None
+            else {"status": "UNAVAILABLE", "warning": warning}
+        )
     try:
         payload, _path = write_premarket_brief(
             storage_root,
             args.for_session,
             watchlist_file=args.watchlist_file,
             generated_at=generated_at,
+            portfolio_heat=heat_arg,
         )
     except PremarketBlocked as blocked:
         sys.stdout.write(
