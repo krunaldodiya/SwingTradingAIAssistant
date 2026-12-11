@@ -525,6 +525,14 @@ heat_args=()
 if [ -n "${SWING_PORTFOLIO_HEAT_JSON:-}" ]; then
   heat_args+=(--portfolio-heat-json "$SWING_PORTFOLIO_HEAT_JSON")
 fi
+# Forward paper test books (Plan 94): retained bars only, lease-guarded
+# store, never fails the pass.
+"$REPO/.venv/bin/market-data" staged-paper-update \
+  --storage-root "$STORE" --artifacts-dir "$LOG" --date "$STAMP" \
+  --provider "$SCAN_PROVIDER" --output json \
+  > "$LOG/staged-paper-$STAMP.json" 2> "$LOG/staged-paper-$STAMP.err"
+echo "$(date -Is) staged_paper_exit=$?" >> "$LOG/scan-$STAMP.err"
+
 "$REPO/.venv/bin/python" "$REPO/scripts/pass_report.py" \
   --storage-root "$STORE" --artifacts-dir "$LOG" --date "$STAMP" "${heat_args[@]}" \
   > "$LOG/report-$STAMP.md" 2> "$LOG/report-$STAMP.err"

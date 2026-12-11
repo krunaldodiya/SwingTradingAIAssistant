@@ -490,3 +490,63 @@ def test_live_funnel_annualized_uses_analysed_sessions(tmp_path: Path):
     assert built is not None
     # 5 watch over 10 analysed sessions -> 5 / (10/252) = 126.0
     assert built["funnel"]["annualized_watch_plus_qualified"] == 126.0
+
+
+def test_staged_paper_section_rendered_when_scoreboard_present(tmp_path: Path):
+    day = "2026-01-01"
+    _write(
+        tmp_path / "daily-scan",
+        f"scan-{day}.json",
+        {
+            "decision_evidence_handle": "a" * 64,
+            "scan": {
+                "result_identity_sha256": "b" * 64,
+                "total_stocks_scanned": 200,
+                "candidate_count": 0,
+                "eligible_count": 180,
+                "ineligible_count": 10,
+                "unknown_count": 10,
+                "market_regime": {},
+                "candidates": [],
+            },
+        },
+    )
+    _write(
+        tmp_path / "daily-scan",
+        f"analysis-{day}.json",
+        {
+            "scan_result_identity_sha256": "b" * 64,
+            "policy": {"outcome_counts": {}},
+            "members": [],
+        },
+    )
+    book = {
+        "trades": 15,
+        "closed": 15,
+        "win_pct": 60.0,
+        "profit_factor": 1.2,
+        "total_r": 3.0,
+        "return_pct": 3.0,
+        "max_drawdown_pct": -2.0,
+    }
+    _write(
+        tmp_path / "staged-paper-v1",
+        "scoreboard.json",
+        {
+            "schema": "staged-paper@v1",
+            "status": "OK",
+            "session": day,
+            "baseline": {**book, "return_pct": 1.0, "max_drawdown_pct": -5.0},
+            "staged": book,
+            "dynamic": book,
+            "session_count": 30,
+            "pass_bar": {"status": "PASS", "reasons": []},
+        },
+    )
+    built = report.build_report(tmp_path, day)
+    assert built is not None
+    assert built["staged_paper"]["pass_bar"]["status"] == "PASS"
+    text = report.render(built)
+    assert "## Staged paper test (fake money)" in text
+    assert "Pass bar (Plan 94): `PASS`" in text
+    assert "no orders were placed" in text

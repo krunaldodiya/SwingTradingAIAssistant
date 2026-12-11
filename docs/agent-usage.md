@@ -220,6 +220,7 @@ the authoritative contract; §4 adds exits, boundaries and prerequisites.
 | Live read-only broker portfolio review | `portfolio accounts add --storage-root ROOT --broker angel-one --account-id ID --display-name NAME --credential-prefix PREFIX`; `portfolio accounts list --storage-root ROOT`; `portfolio accounts verify --storage-root ROOT --account ID`; `portfolio review --storage-root ROOT --account ID --output json` | [Plan 84](plans/84-live-broker-portfolio-accounts.md) |
 | Live read-only broker records | `portfolio holdings`, `positions`, `orders`, `trades`, `gtt` each with `--storage-root ROOT --account ID --output json`; `portfolio snapshot --storage-root ROOT --account ID --output json` | [Plan 85](plans/85-read-only-broker-records.md) |
 | Live portfolio heat & GTT audit | `portfolio heat --storage-root ROOT --account ID [--cash-inr INR \| --account-equity-inr INR] --output json`; offline consumers `pass_report --portfolio-heat-json FILE` and `market-data premarket-brief --portfolio-heat-json FILE` | [Plan 91](plans/91-live-portfolio-heat-gtt-audit.md) |
+| Forward paper test books (staged lifecycle + dynamic scaling) | `market-data staged-paper-update --storage-root ROOT [--artifacts-dir DIR] [--date YYYY-MM-DD] [--provider P] --output json`; the daily scan runs it before pass_report and the report renders the scoreboard | [Plan 94](plans/94-paper-staged-dynamic-test.md) |
 | Multi-year walk-forward evaluation (fixed vs dynamic scaling, funnel, metrics, Monte Carlo) | `python -m swing_trading_ai_assistant.historical_evaluation.walkforward_eval --storage-root ROOT --provider nse-bhavcopy --start-date YYYY-MM-DD --end-date YYYY-MM-DD --risk-per-trade 1 --max-slots 10 [--risk-scaling dynamic] [--dd-throttle-1 5] [--dd-throttle-2 10] [--monte-carlo-runs N] [--mc-seed 42] [--rf-annual-pct 6.5] --output json` | [Plan 92](plans/92-dynamic-exposure-metrics.md) |
 | View past retained research in a desktop window | `desktop/crates/swing-desktop` (read-only; no CLI invocation in Phase 1) | [desktop-app.md](workflows/desktop-app.md), [Plan 89](plans/89-desktop-research-browser.md) |
 
@@ -228,6 +229,8 @@ over the same retained artifacts. It does not run research, recompute facts, or
 replace the CLI. Fundamentals, FII/DII, global macro, and news sentiment are not
 implemented there and are shown as explicit gaps. See
 [desktop-app.md](workflows/desktop-app.md).
+
+**Staged paper test.** `staged-paper-update` maintains baseline/staged/dynamic paper books over retained bars (fake money, no orders), lease-guarded and idempotent per session. The pass bar (Plan 94 §3.5) is frozen before forward data accumulates; status stays `IN_PROGRESS` until its minimums are met.
 
 **Descriptive structural levels.** `swing-analysis --levels` is a read-only
 projection of existing support/resistance, ATR and stop facts. It returns
