@@ -852,6 +852,47 @@ def _order_portfolio_trades(
     return sorted(trades, key=lambda t: (t.entry_session, t.symbol))
 
 
+def _retained_pct(count: int, previous: int) -> float | None:
+    return round(count / previous * 100.0, 2) if previous > 0 else None
+
+
+def _empty_mtm_block(status: str, rf_annual_pct: float) -> dict[str, object]:
+    return {
+        "status": status,
+        "points": 0,
+        "sharpe": None,
+        "sortino": None,
+        "calmar": None,
+        "ulcer_index": None,
+        "cagr_pct": None,
+        "max_drawdown_mtm_pct": None,
+        "avg_capital_deployed_pct": None,
+        "rf_annual_pct": rf_annual_pct,
+        "throttle_basis": None,
+    }
+
+
+def _iid_trade_dd_p95(
+    fractions: Sequence[float], rng: random.Random, runs: int
+) -> float | None:
+    events = [f for f in fractions if math.isfinite(f)]
+    if len(events) < 20:
+        return None
+    dds: list[float] = []
+    for _ in range(runs):
+        shuffled = list(events)
+        rng.shuffle(shuffled)
+        equity = 1.0
+        peak = 1.0
+        max_dd = 0.0
+        for fraction in shuffled:
+            equity += fraction
+            peak = max(peak, equity)
+            max_dd = max(max_dd, (peak - equity) / peak if peak > 0 else 0.0)
+        dds.append(-max_dd * 100.0)
+    return round(_percentile(sorted(dds), 0.95), 2)
+
+
 def _r_metrics(net_rs: Sequence[float]) -> dict[str, object]:
     if not net_rs:
         return {"expectancy_r": None, "payoff_ratio": None, "sqn": None}
@@ -882,8 +923,9 @@ def _over_filtered_low_n(signal_dates: Sequence[date], threshold: int) -> bool:
     dates = sorted(signal_dates)
     span_days = (dates[-1] - dates[0]).days
     if span_days < 365:
-        annualized = len(dates) * 365.25 / max(span_days, 1)
-        return annualized < threshold
+        # No rolling 365-day window fits inside the span: not assessable
+        # as starved (annualised rates over tiny spans are meaningless).
+        return False
     min_count = len(dates)
     j = 0
     for i, start in enumerate(dates):
@@ -927,6 +969,7 @@ def _monte_carlo_block(
     capital_inr: float,
     runs: int,
     seed: int,
+    taken_pnl_fractions: Sequence[float] | None = None,
 ) -> dict[str, object]:
     """Seeded monthly-block bootstrap over daily MTM returns (+ labelled IID)."""
     if runs <= 0:
@@ -949,12 +992,12 @@ def _monte_carlo_block(
     p50 = _percentile(ordered, 0.50)
     p95 = _percentile(ordered, 0.95)
     p99 = _percentile(ordered, 0.99)
-    iid_dds: list[float] = []
-    for _ in range(runs):
-        shuffled = list(returns)
-        rng.shuffle(shuffled)
-        iid_dds.append(-_path_max_dd(shuffled) * 100.0)
-    iid_ordered = sorted(iid_dds)
+    iid_p95 = _iid_trade_dd_p95(taken_pnl_fractions or (), rng, runs)
+    iid_block: dict[str, object] = (
+        {"status": "OK", "dd_p95_pct": iid_p95}
+        if iid_p95 is not None
+        else {"status": "UNAVAILABLE"}
+    )
     return {
         "status": "OK",
         "runs": runs,
@@ -966,10 +1009,7 @@ def _monte_carlo_block(
         "prob_dd_exceeds_20pct": round(sum(1 for d in dds if d < -20.0) / len(dds), 4)
         if dds
         else None,
-        "iid_lower_bound": {
-            "status": "OK",
-            "dd_p95_pct": round(_percentile(iid_ordered, 0.95), 2),
-        },
+        "iid_lower_bound": iid_block,
     }
 
 
@@ -982,6 +1022,8 @@ def _curve_metrics(
     if len(curve) < 2:
         return {"status": "UNAVAILABLE"}
     equities = [eq for _, eq in curve]
+    if any(not math.isfinite(eq) for eq in equities):
+        return {"status": "UNAVAILABLE"}
     returns = [
         equities[i] / equities[i - 1] - 1.0
         for i in range(1, len(equities))
@@ -995,7 +1037,7 @@ def _curve_metrics(
     sharpe = (
         round(statistics.fmean(excess) / sd * math.sqrt(252.0), 4) if sd > 0 else None
     )
-    downside = math.sqrt(sum(min(0.0, x) ** 2 for x in excess) / len(excess))
+    downside = statistics.pstdev([min(0.0, x) for x in excess])
     sortino = (
         round(statistics.fmean(excess) / downside * math.sqrt(252.0), 4)
         if downside > 0
@@ -1051,7 +1093,8 @@ def _close_lookup(
             idx = bisect.bisect_right(days, bound) - 1
         if idx < 0:
             return None
-        return closes_by_symbol[sym][days[idx]]
+        value = closes_by_symbol[sym][days[idx]]
+        return value if math.isfinite(value) else None
 
     return lookup
 
@@ -1131,7 +1174,13 @@ def _admit_candidate(
 def _dd_scale_value(
     dynamic: bool, policy: RiskPolicy | None, current: float, peak_ref: float
 ) -> float:
-    if not dynamic or policy is None or peak_ref <= 0:
+    if (
+        not dynamic
+        or policy is None
+        or peak_ref <= 0
+        or not math.isfinite(current)
+        or not math.isfinite(peak_ref)
+    ):
         return 1.0
     dd_pct = (peak_ref - current) / peak_ref * 100.0
     if dd_pct >= policy.dd_throttle_2_pct:
@@ -1278,7 +1327,7 @@ def _run_portfolio_days(
                 regime_risk_scale(
                     policy, candidate.regime_label, tight_base_eligible=tight
                 )
-                if policy is not None
+                if policy is not None and dynamic
                 else 1.0
             )
             effective_pct = risk_pct * regime_scale * dd_scale
@@ -1334,6 +1383,94 @@ def _run_portfolio_days(
     )
 
 
+def _funnel_block(
+    *,
+    considered: int,
+    after_policy: int,
+    taken: Sequence[SimulatedTrade],
+    skipped: int,
+    rejections: Sequence[RiskRejection],
+    trades_per_year: float | None,
+    signal_dates: Sequence[date],
+    min_warn: int,
+    window_years: float | None,
+) -> dict[str, object]:
+    stages = [
+        {
+            "stage": "portfolio_considered",
+            "count": considered,
+            "retained_pct": 100.0 if considered > 0 else None,
+        },
+        {
+            "stage": "after_risk_policy",
+            "count": after_policy,
+            "retained_pct": _retained_pct(after_policy, considered),
+        },
+        {
+            "stage": "final_trades",
+            "count": len(taken),
+            "retained_pct": _retained_pct(len(taken), after_policy),
+        },
+    ]
+    rolling_low = _over_filtered_low_n(signal_dates, min_warn)
+    window_low = (
+        window_years is not None
+        and window_years >= 1.0
+        and trades_per_year is not None
+        and trades_per_year < min_warn
+    )
+    return {
+        "portfolio_considered": considered,
+        "after_risk_policy": after_policy,
+        "final_trades": len(taken),
+        "slot_skipped": skipped,
+        "rejected_by_reason": rejection_counts(list(rejections)),
+        "trades_per_year": trades_per_year,
+        "over_filtered_low_n": rolling_low or window_low,
+        "stages": stages,
+    }
+
+
+def _mtm_mc_blocks(
+    *,
+    curve: Sequence[tuple[date, float]],
+    deployed_pcts: Sequence[float],
+    dynamic: bool,
+    taken_r: Sequence[float],
+    pnl_fractions: Sequence[float],
+    capital_inr: float,
+    monte_carlo_runs: int,
+    mc_seed: int,
+    rf_annual_pct: float,
+) -> tuple[dict[str, object], dict[str, object]]:
+    if curve:
+        mtm_block: dict[str, object] = _curve_metrics(
+            curve, deployed_pcts, rf_annual_pct=rf_annual_pct
+        )
+        if mtm_block.get("status") == "UNAVAILABLE":
+            mtm_block = _empty_mtm_block("UNAVAILABLE", rf_annual_pct)
+        else:
+            mtm_block["throttle_basis"] = "MTM_DAILY"
+    elif dynamic:
+        mtm_block = _empty_mtm_block("UNAVAILABLE", rf_annual_pct)
+        mtm_block["throttle_basis"] = "CLOSED_EQUITY"
+    else:
+        mtm_block = _empty_mtm_block("NOT_RUN", rf_annual_pct)
+    monte_carlo_block: dict[str, object]
+    if monte_carlo_runs > 0:
+        monte_carlo_block = _monte_carlo_block(
+            [eq for _, eq in curve],
+            taken_r,
+            capital_inr=capital_inr,
+            runs=monte_carlo_runs,
+            seed=mc_seed,
+            taken_pnl_fractions=pnl_fractions,
+        )
+    else:
+        monte_carlo_block = {"status": "NOT_RUN"}
+    return mtm_block, monte_carlo_block
+
+
 def simulate_portfolio(
     trades: Sequence[SimulatedTrade],
     *,
@@ -1351,6 +1488,8 @@ def simulate_portfolio(
     mc_seed: int = 42,
     rf_annual_pct: float = 6.5,
     min_trades_per_year_warn: int = 12,
+    window_start: date | None = None,
+    window_end: date | None = None,
 ) -> dict[str, object]:
     """Simulate a slot-capped portfolio with fixed fractional risk.
 
@@ -1364,8 +1503,16 @@ def simulate_portfolio(
         raise ValueError("capital_inr must be positive")
     if monte_carlo_runs < 0:
         raise ValueError("monte_carlo_runs must be non-negative")
-    if math.isnan(rf_annual_pct) or rf_annual_pct < -100.0:
-        raise ValueError("rf_annual_pct must be >= -100")
+    if not math.isfinite(rf_annual_pct) or rf_annual_pct < -100.0:
+        raise ValueError("rf_annual_pct must be finite and >= -100")
+    if type(min_trades_per_year_warn) is not int or min_trades_per_year_warn < 1:
+        raise ValueError("min_trades_per_year_warn must be a positive integer")
+    if (
+        window_start is not None
+        and window_end is not None
+        and window_end < window_start
+    ):
+        raise ValueError("window_end must be on or after window_start")
     ordered = _order_portfolio_trades(trades, ranking_key)
     entries_by_day: dict[date, list[SimulatedTrade]] = {}
     for trade in ordered:
@@ -1374,6 +1521,13 @@ def simulate_portfolio(
         {trade.entry_session for trade in trades}
         | {trade.exit_session for trade in trades}
     )
+    sessions_eff = all_sessions
+    if closes_by_symbol is not None and all_sessions is not None:
+        sessions_eff = sorted(
+            set(all_sessions)
+            | {trade.entry_session for trade in trades}
+            | {trade.exit_session for trade in trades}
+        )
     (
         equity,
         max_drawdown,
@@ -1396,7 +1550,7 @@ def simulate_portfolio(
         returns=returns,
         event_evidence=event_evidence,
         closes_by_symbol=closes_by_symbol,
-        all_sessions=all_sessions,
+        all_sessions=sessions_eff,
     )
     net_r = sum(trade.net_r for trade in taken)
     wins = sum(trade.net_r for trade in taken if trade.net_r > 0)
@@ -1405,46 +1559,38 @@ def simulate_portfolio(
     taken_r = [trade.net_r for trade in taken]
     r_metrics = _r_metrics(taken_r)
     signal_dates = [trade.signal_session for trade in taken]
-    if signal_dates:
-        span_days = max(1, (max(signal_dates) - min(signal_dates)).days + 1)
-        trades_per_year: float | None = round(
-            len(signal_dates) / (span_days / 365.25), 2
-        )
-    else:
-        trades_per_year = None
-    funnel: dict[str, object] = {
-        "portfolio_considered": funnel_counts["portfolio_considered"],
-        "after_risk_policy": funnel_counts["after_risk_policy"],
-        "final_trades": len(taken),
-        "slot_skipped": skipped,
-        "rejected_by_reason": rejection_counts(rejections),
-        "trades_per_year": trades_per_year,
-        "over_filtered_low_n": _over_filtered_low_n(
-            signal_dates, min_trades_per_year_warn
-        )
-        if min_trades_per_year_warn > 0
-        else False,
-    }
+    window_years: float | None = None
+    trades_per_year: float | None = None
+    if window_start is not None and window_end is not None:
+        window_years = ((window_end - window_start).days + 1) / 365.25
+        if window_years > 0:
+            trades_per_year = round(len(taken) / window_years, 2)
+    considered = int(funnel_counts["portfolio_considered"])
+    after_policy = int(funnel_counts["after_risk_policy"])
+    funnel = _funnel_block(
+        considered=considered,
+        after_policy=after_policy,
+        taken=taken,
+        skipped=skipped,
+        rejections=rejections,
+        trades_per_year=trades_per_year,
+        signal_dates=signal_dates,
+        min_warn=min_trades_per_year_warn,
+        window_years=window_years,
+    )
     dynamic = risk_policy is not None and risk_policy.risk_scaling == "dynamic"
-    if curve:
-        mtm_block: dict[str, object] = _curve_metrics(
-            curve, deployed_pcts, rf_annual_pct=rf_annual_pct
-        )
-    elif dynamic:
-        mtm_block = {"status": "UNAVAILABLE"}
-    else:
-        mtm_block = {"status": "NOT_RUN"}
-    monte_carlo_block: dict[str, object]
-    if monte_carlo_runs > 0:
-        monte_carlo_block = _monte_carlo_block(
-            [eq for _, eq in curve],
-            taken_r,
-            capital_inr=capital_inr,
-            runs=monte_carlo_runs,
-            seed=mc_seed,
-        )
-    else:
-        monte_carlo_block = {"status": "NOT_RUN"}
+    mtm_block, monte_carlo_block = _mtm_mc_blocks(
+        curve=curve,
+        deployed_pcts=deployed_pcts,
+        dynamic=dynamic,
+        taken_r=taken_r,
+        pnl_fractions=pnl_fractions,
+        capital_inr=capital_inr,
+        monte_carlo_runs=monte_carlo_runs,
+        mc_seed=mc_seed,
+        rf_annual_pct=rf_annual_pct,
+    )
+
     return {
         "max_slots": max_slots,
         "risk_per_trade_pct": risk_per_trade_pct,
@@ -1468,6 +1614,7 @@ def simulate_portfolio(
             if pnl_fractions
             else None
         ),
+        "released_trades": len(pnl_fractions),
         "payoff_ratio": r_metrics["payoff_ratio"],
         "sqn": r_metrics["sqn"],
         "filter_funnel": funnel,
@@ -1577,8 +1724,12 @@ def _collect_strategy_trades_with_counts(
                 rs_score = 0.0
             else:
                 rs_score = (r20 - bm20) + (r60 - bm60)
-            extension_atr = _breakout_extension_atr(sym_series, idx, horizon=20)
-            contraction_ratio_5d = _contraction_ratio_5d(sym_series, idx)
+            if strategy_name == "legacy_21d_bos":
+                extension_atr = None
+                contraction_ratio_5d = None
+            else:
+                extension_atr = _breakout_extension_atr(sym_series, idx, horizon=20)
+                contraction_ratio_5d = _contraction_ratio_5d(sym_series, idx)
             sim = simulate_trade(
                 sym,
                 sym_series,
@@ -1804,6 +1955,9 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     start_date: date | None,
     end_date: date | None,
     strategies: Sequence[str],
+    monte_carlo_runs: int = 0,
+    rf_annual_pct: float = 6.5,
+    min_trades_per_year_warn: int = 12,
 ) -> None:
     if not storage_root.is_absolute():
         raise ValueError("storage_root must be absolute")
@@ -1827,6 +1981,12 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         _validate_portfolio_inputs(max_slots, risk_per_trade_pct, ranking_key)
     elif ranking_key not in _RANKING_KEYS:
         raise ValueError(f"unsupported ranking key: {ranking_key}")
+    if type(monte_carlo_runs) is not int or monte_carlo_runs < 0:
+        raise ValueError("monte_carlo_runs must be a non-negative integer")
+    if not math.isfinite(rf_annual_pct) or rf_annual_pct < -100.0:
+        raise ValueError("rf_annual_pct must be finite and >= -100")
+    if type(min_trades_per_year_warn) is not int or min_trades_per_year_warn < 1:
+        raise ValueError("min_trades_per_year_warn must be a positive integer")
     unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
     if unknown:
         raise ValueError(f"unsupported strategies: {unknown}")
@@ -1923,6 +2083,9 @@ def run_walkforward_evaluation(
         start_date=start_date,
         end_date=end_date,
         strategies=strategies,
+        monte_carlo_runs=monte_carlo_runs,
+        rf_annual_pct=rf_annual_pct,
+        min_trades_per_year_warn=min_trades_per_year_warn,
     )
 
     wanted_symbols, universe_scope = _resolve_eval_symbols(storage_root, symbols)
@@ -2050,6 +2213,8 @@ def run_walkforward_evaluation(
                 mc_seed=mc_seed,
                 rf_annual_pct=rf_annual_pct,
                 min_trades_per_year_warn=min_trades_per_year_warn,
+                window_start=start_date or all_dates[0],
+                window_end=end_date or all_dates[-1],
             )
             funnel = cast(
                 dict[str, object],
@@ -2057,6 +2222,23 @@ def run_walkforward_evaluation(
             )
             funnel["raw_breakouts"] = collect_counts["raw_breakouts"]
             funnel["simulated_trades"] = len(trades)
+            funnel["stages"] = [
+                {
+                    "stage": "raw_breakouts",
+                    "count": collect_counts["raw_breakouts"],
+                    "retained_pct": 100.0
+                    if collect_counts["raw_breakouts"] > 0
+                    else None,
+                },
+                {
+                    "stage": "simulated_trades",
+                    "count": len(trades),
+                    "retained_pct": _retained_pct(
+                        len(trades), collect_counts["raw_breakouts"]
+                    ),
+                },
+                *cast(list[object], funnel.get("stages") or []),
+            ]
         strategy_reports[name] = report
 
     assumptions = _execution_assumptions(

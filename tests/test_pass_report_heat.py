@@ -436,3 +436,57 @@ def test_live_funnel_over_filtered_flag(tmp_path: Path):
     assert funnel["annualized_watch_plus_qualified"] == 0.0
     assert funnel["over_filtered_low_n"] is True
     assert "OVER_FILTERED_LOW_N" in report.render(built)
+
+
+def test_live_funnel_missing_analysis_is_unavailable(tmp_path: Path):
+    _artifacts(tmp_path)
+    (tmp_path / "daily-scan" / "analysis-2026-12-09.json").unlink()
+    built = report.build_report(tmp_path, "2026-12-09")
+    assert built is not None
+    funnel = built["funnel"]
+    assert funnel["watch"] is None
+    assert funnel["qualified"] is None
+    assert funnel["per_gate_pass_counts"]["RETEST_CONFIRMED"] is None
+    assert funnel["annualized_watch_plus_qualified"] is None
+    text = report.render(built)
+    assert "unavailable" in text.lower()
+
+
+def test_live_funnel_annualized_uses_analysed_sessions(tmp_path: Path):
+    start = date(2026, 1, 1)
+    for i in range(50):
+        day = (start + timedelta(days=i)).isoformat()
+        _write(
+            tmp_path / "daily-scan",
+            f"scan-{day}.json",
+            {
+                "decision_evidence_handle": "a" * 64,
+                "scan": {
+                    "result_identity_sha256": "b" * 64,
+                    "total_stocks_scanned": 200,
+                    "candidate_count": 1,
+                    "eligible_count": 180,
+                    "ineligible_count": 10,
+                    "unknown_count": 10,
+                    "market_regime": {},
+                    "candidates": [],
+                },
+            },
+        )
+    # Only 10 of 50 retained sessions have analyses; watch total = 5.
+    for i in range(10):
+        day = (start + timedelta(days=i)).isoformat()
+        _write(
+            tmp_path / "daily-scan",
+            f"analysis-{day}.json",
+            {
+                "scan_result_identity_sha256": "b" * 64,
+                "policy": {"outcome_counts": {"WATCH": 5 if i == 0 else 0}},
+                "members": [],
+            },
+        )
+    last = (start + timedelta(days=49)).isoformat()
+    built = report.build_report(tmp_path, last)
+    assert built is not None
+    # 5 watch over 10 analysed sessions -> 5 / (10/252) = 126.0
+    assert built["funnel"]["annualized_watch_plus_qualified"] == 126.0

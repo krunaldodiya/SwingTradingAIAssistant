@@ -18,6 +18,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -703,6 +704,23 @@ def _heat_context(
     }
 
 
+def _historical_watch_qualified(
+    directory: Path, retained: Sequence[str]
+) -> tuple[int, int]:
+    total = 0
+    analysed = 0
+    for day in retained:
+        past = _load(directory / f"analysis-{day}.json")
+        if past is None:
+            continue
+        analysed += 1
+        past_outcomes = _mapping(_mapping(past.get("policy")).get("outcome_counts"))
+        total += _count(past_outcomes.get("WATCH")) + _count(
+            past_outcomes.get("QUALIFIED")
+        )
+    return total, analysed
+
+
 def _live_funnel(
     directory: Path,
     session: str,
@@ -712,40 +730,43 @@ def _live_funnel(
     threshold: int,
 ) -> Json:
     """Offline signal-funnel counters from retained artifacts only (Plan 92)."""
+    has_analysis = analysis is not None
     outcomes = _mapping(_mapping(analysis).get("policy")).get("outcome_counts")
     outcomes_map = outcomes if isinstance(outcomes, dict) else {}
 
-    def _oc(key: str) -> int:
+    def _oc(key: str) -> int | None:
+        if not has_analysis:
+            return None
         value = outcomes_map.get(key)
         return value if isinstance(value, int) else 0
 
-    per_gate: dict[str, int] = dict.fromkeys(_POLICY_GATE_IDS, 0)
-    for member in _rows(_mapping(analysis).get("members")):
-        for gate in _rows(_mapping(member.get("policy")).get("gates")):
-            gate_id = _text(gate.get("id"))
-            if gate_id in per_gate and gate.get("status") == "PASS":
-                per_gate[gate_id] += 1
+    per_gate: dict[str, int | None] = dict.fromkeys(
+        _POLICY_GATE_IDS, 0 if has_analysis else None
+    )
+    if has_analysis:
+        for member in _rows(_mapping(analysis).get("members")):
+            for gate in _rows(_mapping(member.get("policy")).get("gates")):
+                gate_id = _text(gate.get("id"))
+                if gate_id in per_gate and gate.get("status") == "PASS":
+                    current = per_gate[gate_id]
+                    per_gate[gate_id] = (current or 0) + 1
     tier_counts = _mapping(_mapping(analysis).get("research_tier")).get("tier_counts")
     tier_map = (
         cast(dict[str, object], tier_counts) if isinstance(tier_counts, dict) else {}
     )
     retained: list[str] = []
     historical_watch_qualified = 0
+    analysed_sessions = 0
     for path in sorted(directory.glob("scan-*.json")):
         day = path.stem.removeprefix("scan-")
         if _DAY.fullmatch(day) and _valid_day(day) and day <= session:
             retained.append(day)
-    for day in retained:
-        past = _load(directory / f"analysis-{day}.json")
-        if past is None:
-            continue
-        past_outcomes = _mapping(_mapping(past.get("policy")).get("outcome_counts"))
-        historical_watch_qualified += _count(past_outcomes.get("WATCH")) + _count(
-            past_outcomes.get("QUALIFIED")
-        )
+    historical_watch_qualified, analysed_sessions = _historical_watch_qualified(
+        directory, retained
+    )
     annualized = (
-        round(historical_watch_qualified / (len(retained) / 252.0), 2)
-        if retained
+        round(historical_watch_qualified / (analysed_sessions / 252.0), 2)
+        if analysed_sessions > 0
         else None
     )
     breadth_v2 = _mapping(_mapping(scan.get("market_regime")).get("breadth_v2"))
@@ -761,8 +782,12 @@ def _live_funnel(
         "per_gate_pass_counts": per_gate,
         "watch": _oc("WATCH"),
         "qualified": _oc("QUALIFIED"),
-        "research_qualified": _count(tier_map.get("RESEARCH_QUALIFIED")),
-        "research_watch": _count(tier_map.get("RESEARCH_WATCH")),
+        "research_qualified": (
+            _count(tier_map.get("RESEARCH_QUALIFIED")) if has_analysis else None
+        ),
+        "research_watch": (
+            _count(tier_map.get("RESEARCH_WATCH")) if has_analysis else None
+        ),
         "retained_sessions": len(retained),
         "annualized_watch_plus_qualified": annualized,
         "over_filtered_low_n": annualized is not None and annualized < threshold,
@@ -1078,7 +1103,8 @@ def _render_funnel_lines(report: Json) -> list[str]:
         return []
     gates = _mapping(funnel.get("per_gate_pass_counts"))
     gate_text = ", ".join(
-        f"{gate_id} {gates.get(gate_id, 0)}" for gate_id in _POLICY_GATE_IDS
+        f"{gate_id} {gates.get(gate_id) if gates.get(gate_id) is not None else '—'}"
+        for gate_id in _POLICY_GATE_IDS
     )
     lines = [
         "",
@@ -1093,6 +1119,11 @@ def _render_funnel_lines(report: Json) -> list[str]:
         f"watch+qualified {funnel.get('annualized_watch_plus_qualified')}; "
         f"regime (evaluator label) `{funnel.get('regime_evaluator_label')}`.",
     ]
+    if funnel.get("watch") is None:
+        lines.append(
+            "- Analysis artifact unavailable for this session; watch/qualified/gate "
+            "counts are unavailable (not zero)."
+        )
     if funnel.get("over_filtered_low_n"):
         lines.append(
             "- **OVER_FILTERED_LOW_N**: annualized watch+qualified is below threshold "

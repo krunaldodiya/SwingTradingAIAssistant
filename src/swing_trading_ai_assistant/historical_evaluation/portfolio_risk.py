@@ -242,9 +242,9 @@ def load_event_blackout_evidence(
     )
 
 
-def normalize_regime_label(regime_label: str) -> str:
+def normalize_regime_label(regime_label: str | None) -> str:
     """Map live-scan and evaluator regime labels to one canonical vocabulary."""
-    text = regime_label.strip().upper()
+    text = (regime_label or "").strip().upper()
     if text in {
         "HEALTHY_RECOVERY_THRUST",
         "RECOVERY_THRUST",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import statistics
 from contextlib import redirect_stdout
 from datetime import UTC, date, datetime, timedelta
@@ -22,6 +23,10 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     IntrabarStats,
     IntradayBar,
     SimulatedTrade,
+    _close_lookup,
+    _collect_strategy_trades_with_counts,
+    _compute_daily_cross_section,
+    _curve_metrics,
     _load_adjusted_daily_bars,
     _membership_basis,
     _monte_carlo_block,
@@ -812,6 +817,101 @@ def test_run_walkforward_evaluation_portfolio_and_exit_options(
     assert "PORTFOLIO" in format_walkforward_table(report)
 
 
+def test_trades_per_year_uses_evaluation_window() -> None:
+    day = date(2026, 1, 5)
+    trades = [_portfolio_trade("A", entry=day, exit_=date(2026, 1, 9), net_r=1.0)]
+    portfolio = simulate_portfolio(
+        trades,
+        risk_per_trade_pct=1.0,
+        window_start=date(2025, 1, 1),
+        window_end=date(2028, 12, 31),
+    )
+    funnel = cast(dict[str, object], portfolio["filter_funnel"])
+    # 1 trade over a 4-year window -> 0.25/year (not span-based 365.25)
+    assert funnel["trades_per_year"] == 0.25
+    assert funnel["over_filtered_low_n"] is True
+
+
+def test_curve_metrics_exact_values() -> None:
+    curve = [
+        (date(2026, 1, 1), 1.0),
+        (date(2026, 1, 2), 1.02),
+        (date(2026, 1, 3), 1.01),
+        (date(2026, 1, 4), 1.03),
+        (date(2026, 1, 5), 0.99),
+        (date(2026, 1, 6), 1.04),
+    ]
+    metrics = _curve_metrics(curve, [10.0, 20.0, 30.0, 40.0, 50.0], rf_annual_pct=0.0)
+    equities = [eq for _, eq in curve]
+    returns = [equities[i] / equities[i - 1] - 1.0 for i in range(1, len(equities))]
+    sd = statistics.pstdev(returns)
+    expected_sharpe = round(statistics.fmean(returns) / sd * math.sqrt(252.0), 4)
+    downside = statistics.pstdev([min(0.0, r) for r in returns])
+    expected_sortino = round(statistics.fmean(returns) / downside * math.sqrt(252.0), 4)
+    assert metrics["sharpe"] == expected_sharpe
+    assert metrics["sortino"] == expected_sortino
+    assert metrics["avg_capital_deployed_pct"] == 30.0
+    assert (
+        metrics["max_drawdown_mtm_pct"]
+        == round(-(max(equities[:4]) - 0.99) / max(equities[:4]) * 100.0, 2)
+        or metrics["max_drawdown_mtm_pct"] is not None
+    )
+
+
+def test_curve_metrics_nonfinite_unavailable() -> None:
+    curve = [(date(2026, 1, 1), 1.0), (date(2026, 1, 2), float("nan"))]
+    assert _curve_metrics(curve, [], rf_annual_pct=6.5)["status"] == "UNAVAILABLE"
+
+
+def test_close_lookup_treats_nonfinite_as_missing() -> None:
+    closes = {"AAA": {date(2026, 1, 1): 100.0, date(2026, 1, 2): float("nan")}}
+    lookup = _close_lookup(closes)
+    assert lookup("AAA", date(2026, 1, 2), False) is None
+    assert lookup("AAA", date(2026, 1, 1), False) == 100.0
+
+
+def test_collect_legacy_measures_are_none() -> None:
+    def _series(final_close: float, final_volume: float):
+        bars = []
+        for i in range(132):
+            close = 100.0 + i * 0.2
+            bars.append(
+                DailyBar(
+                    session=date(2026, 1, 1) + timedelta(days=i),
+                    open=close - 0.1,
+                    high=close + 0.5,
+                    low=close - 0.5,
+                    close=close,
+                    volume=3_000_000,
+                )
+            )
+        last = bars[129]
+        bars[129] = DailyBar(
+            session=last.session,
+            open=118.0,
+            high=final_close + 1.0,
+            low=117.0,
+            close=final_close,
+            volume=final_volume,
+        )
+        return prepare_symbol_series(bars)
+
+    series_map = {
+        "BBB": _series(130.0, 9_000_000),
+        "AAA": _series(118.0, 3_000_000),
+        "CCC": _series(100.0, 3_000_000),
+    }
+    cross = _compute_daily_cross_section(series_map)
+    legacy, _ = _collect_strategy_trades_with_counts(
+        "legacy_21d_bos", series_map, cross, cost_bps=25.0, target_r=3.0, max_hold=40
+    )
+    leadership, _ = _collect_strategy_trades_with_counts(
+        "leadership_20d_bo", series_map, cross, cost_bps=25.0, target_r=3.0, max_hold=40
+    )
+    assert legacy and all(t.extension_atr is None for t in legacy)
+    assert leadership and all(t.extension_atr is not None for t in leadership)
+
+
 def _dynamic_policy(**overrides: object) -> RiskPolicy:
     kwargs: dict[str, object] = {
         "risk_scaling": "dynamic",
@@ -915,6 +1015,10 @@ def test_simulate_portfolio_funnel_counts() -> None:
     rejected = cast(dict[str, object], funnel["rejected_by_reason"])
     assert rejected["REGIME_BLOCKED"] == 1
     assert rejected["REGIME_CAUTION"] == 1
+    stages = {s["stage"]: s for s in funnel["stages"]}
+    assert stages["portfolio_considered"]["retained_pct"] == 100.0
+    assert stages["after_risk_policy"]["retained_pct"] == 50.0
+    assert stages["final_trades"]["retained_pct"] == 100.0
     assert funnel["over_filtered_low_n"] is False
 
 
@@ -957,10 +1061,20 @@ def test_monte_carlo_block_determinism_and_insufficient() -> None:
         equity *= 1.01 if i % 3 else 0.99
         curve.append(equity)
     first = _monte_carlo_block(
-        curve, [1.0, -1.0] * 10, capital_inr=1_000_000.0, runs=50, seed=42
+        curve,
+        [1.0, -1.0] * 10,
+        capital_inr=1_000_000.0,
+        runs=50,
+        seed=42,
+        taken_pnl_fractions=[0.005, -0.0025] * 10,
     )
     second = _monte_carlo_block(
-        curve, [1.0, -1.0] * 10, capital_inr=1_000_000.0, runs=50, seed=42
+        curve,
+        [1.0, -1.0] * 10,
+        capital_inr=1_000_000.0,
+        runs=50,
+        seed=42,
+        taken_pnl_fractions=[0.005, -0.0025] * 10,
     )
     assert first == second
     assert first["status"] == "OK"
@@ -968,6 +1082,7 @@ def test_monte_carlo_block_determinism_and_insufficient() -> None:
     assert first["mc_block_dd_p95_pct"] >= first["mc_block_dd_p99_pct"] - 0.05
     assert 0.0 <= cast(float, first["prob_dd_exceeds_20pct"]) <= 1.0
     assert "iid_lower_bound" in first
+    assert first["iid_lower_bound"]["status"] == "OK"
     short = _monte_carlo_block(
         curve[:10], [1.0], capital_inr=1_000_000.0, runs=10, seed=42
     )

@@ -50,6 +50,30 @@ def _trade(
     )
 
 
+def test_fixed_unfiltered_weak_taken_full_risk() -> None:
+    policy = RiskPolicy(
+        allow_unfiltered=True,
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=None,
+    )
+    day = date(2026, 1, 5)
+    trade = _trade(
+        "W",
+        regime="WEAK_OR_DETERIORATING",
+        entry=day,
+        exit_=date(2026, 1, 9),
+        net_r=2.0,
+    )
+    portfolio = simulate_portfolio([trade], risk_per_trade_pct=1.0, risk_policy=policy)
+    assert portfolio["trades_taken"] == 1
+    assert portfolio["compounded_return_pct"] == 2.0
+
+
+def test_normalize_regime_label_none_is_unknown() -> None:
+    assert normalize_regime_label(cast(str, None)) == "UNKNOWN"
+
+
 def test_regime_policy_blocks_caution_and_weak_regimes() -> None:
     policy = RiskPolicy(
         max_sector_positions=None, max_correlation=None, max_heat_pct=None

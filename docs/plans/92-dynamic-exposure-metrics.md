@@ -226,6 +226,42 @@ No Stage-2/sector-RS/breakeven/staged-label (PR 3), no reconcile-paper (PR 3), n
 changes, no default enablement of dynamic scaling, no ICT/SMC/crypto/F&O/intraday/leverage,
 no changes to frozen `swing-analysis-policy@v1` outcomes.
 
+## 11. Implementation + review-fix evidence (2026-12-11, bounded re-review pending)
+
+First-round R4 reviews BLOCKED `9c19327` (functional: fixed-mode zero-risk admission
+for unfiltered policies, span-based trades/year, legacy tight measures, funnel
+retained-%/missing-analysis semantics, Sortino formula deviation, IID definition,
+missing A/B evidence; security: finite guards, funnel denominator). All fixed
+tests-first in the fix commit: fixed mode applies scale 1.0 verbatim;
+trades/year uses the evaluation window passed into `simulate_portfolio`;
+legacy trades keep None measures; funnel emits retained-% stages and
+analysed-session denominators with null (not zero) unavailable counts;
+Sortino uses the frozen pstdev-of-clipped-excess formula with an exact-value
+test; IID secondary shuffles taken-trade portfolio impacts (labelled lower
+bound); MTM session set covers entry/exit dates outside the window so
+`portfolio_considered` matches fixed mode; non-finite closes/eval futures are
+treated as missing; `normalize_regime_label(None)` → UNKNOWN; rf/warn
+validation added. Focused suites after fix: 322+ passed (historical + pass_report
++ portfolio + premarket sets), ruff clean, full `uv run pyright` 0 errors,
+manifest audit clean.
+
+Multi-year A/B evidence (nse-bhavcopy, 2023-01-01–2026-11-30, 1% risk, 10 slots;
+signal generation identical — only admission/sizing/throttle differ):
+
+| Strategy | Fixed ret / maxDD / taken | Dynamic ret / maxDD / taken | MC block p95 DD |
+|---|---|---|---|
+| leadership_20d_bo_filtered | −14.66% / −39.96% / 202 | +5.39% / −18.59% / 202 | −6.28% |
+| leadership_20d_ext15 | −10.30% / −36.90% / 203 | +8.04% / −16.93% / 203 | −5.03% |
+| vcp_tight_20d | +3.10% / −29.00% / 138 | +10.41% / −14.64% / 138 | −6.00% |
+| legacy_21d_bos | −1.83% / −29.48% / 156 | +9.80% / −14.60% / 156 | −4.82% |
+| leadership_20d_bo | −16.51% / −43.21% / 183 | +6.22% / −20.30% / 392 | −8.62% |
+
+Dynamic remains opt-in (default fixed); enabling by default is a separate
+owner decision on this evidence. Known limitation: 21-session block bootstrap
+cannot reproduce multi-quarter regime drawdowns, so MC p95 understates realised
+max-DD — realised maxDD remains the primary gauge. Not yet done (pause gates):
+bounded re-review on exact fix-commit bytes, push/PR/hosted CI/merge.
+
 ## 11. Implementation evidence (2026-12-11, pending review)
 
 - Mapper + dynamic CAUTION (tight-base only, fail-closed on missing measures) +
