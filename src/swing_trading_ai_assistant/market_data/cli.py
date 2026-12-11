@@ -866,6 +866,36 @@ def main(  # noqa: C901 - command dispatch remains explicit.
         return 2
 
 
+def _heat_summary_arg(args: argparse.Namespace) -> dict[str, object] | None:
+    if not getattr(args, "portfolio_heat_json", None):
+        return None
+    loaded, warning = load_heat_artifact(args.portfolio_heat_json)
+    if loaded is None:
+        return {"status": "UNAVAILABLE", "warning": warning}
+    unprotected: list[str] = []
+    alerted: list[str] = []
+    holdings = loaded.get("holdings")
+    rows = cast(list[object], holdings) if isinstance(holdings, list) else []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        row = cast(dict[str, object], item)
+        symbol = row.get("symbol")
+        if not isinstance(symbol, str):
+            continue
+        if row.get("coverage_status") != "PROTECTED":
+            unprotected.append(symbol)
+        if row.get("event_notice_alert") is True:
+            alerted.append(symbol)
+    return {
+        "status": "OK",
+        "retrieved_at": loaded.get("retrieved_at"),
+        "summary": loaded.get("summary"),
+        "unprotected_symbols": unprotected,
+        "event_alert_symbols": alerted,
+    }
+
+
 def _run_premarket_brief_command(args: argparse.Namespace) -> int:
     if args.output != "json":
         raise PremarketInvalidRequest("premarket output must be json")
@@ -873,14 +903,7 @@ def _run_premarket_brief_command(args: argparse.Namespace) -> int:
     if not storage_root.is_absolute():
         raise PremarketInvalidRequest("storage root must be absolute")
     generated_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-    heat_arg: dict[str, object] | None = None
-    if getattr(args, "portfolio_heat_json", None):
-        loaded, warning = load_heat_artifact(args.portfolio_heat_json)
-        heat_arg = (
-            loaded
-            if loaded is not None
-            else {"status": "UNAVAILABLE", "warning": warning}
-        )
+    heat_arg = _heat_summary_arg(args)
     try:
         payload, _path = write_premarket_brief(
             storage_root,

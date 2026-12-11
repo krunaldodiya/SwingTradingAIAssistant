@@ -3,7 +3,7 @@
 from typing import Final
 
 WATCHLIST_SCREEN_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
-    "src/swing_trading_ai_assistant/market_data/cli.py": "094f94df9ecce35b71c2e2879473423e122ece34383910a0a0350291aff1954a",
+    "src/swing_trading_ai_assistant/market_data/cli.py": "0773f13dc3646f69a60d915059c16e607c2fe9ca81480ac7f8e9cbf598edfef5",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
     "src/swing_trading_ai_assistant/market_data/watchlist_screen.py": "d5acce34fa05cb5d96c70a4201163b5306d9d719877d32d1ce9ceb49e7c06b7b",
     "src/swing_trading_ai_assistant/volume_analysis/__init__.py": "89cce37fb8cc6c1b9b12b0959cf4a2edb5103e13dcf93ce1b969092af3f147c3",
@@ -11,5 +11,5 @@ WATCHLIST_SCREEN_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/volume_analysis/request.py": "241fa165aa3e684037499a187d18779f835997ce9c064a6a32a2c542dc6ecc97",
     "src/swing_trading_ai_assistant/volume_analysis/service.py": "3c23777c5825f2b4c46c6b5ff9de184826c25910688ef2ec432dfc86da096893",
     "src/swing_trading_ai_assistant/market_data/setup_screen.py": "23dad05aae687deff03e1bbd0670cef93332c1d19d5e1abd92968181df84fa60",
-    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "eb3e2f0fc926bcfd83099d1be0197715b2292bdf94dc8fe9e32b2907d8099528",
+    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "59bb4bac939c1f93791d97209ed5a3a63cf83b5b30587bd02d8b05df71bc0cfc",
 }

@@ -316,22 +316,15 @@ def _paper_tracking_summary(directory: Path, session: str) -> Json | None:
 
 
 def _candidate_rows(analysis: Json | None, scan: Json) -> list[Json]:
-    members_by_symbol: dict[str, Json] = {}
-    policies: dict[str, Json] = {}
-    for member in _rows((analysis or {}).get("members")):
-        mapped = _mapping(member)
-        sym = _text(mapped.get("symbol"))
-        if sym:
-            members_by_symbol[sym] = mapped
-            policies[sym] = _mapping(mapped.get("policy"))
+    policies = {
+        _text(_mapping(member).get("symbol")): _mapping(_mapping(member).get("policy"))
+        for member in _rows((analysis or {}).get("members"))
+    }
     rows: list[Json] = []
     for candidate in _rows(scan.get("candidates")):
         symbol = _text(candidate.get("symbol")) or "?"
         summary = _mapping(candidate.get("candidate_summary"))
         policy = policies.get(symbol, {})
-        member = members_by_symbol.get(symbol, {})
-        levels = _mapping(member.get("levels"))
-        demand = _mapping(member.get("demand_zone"))
         gates = _rows(policy.get("gates"))
         rows.append(
             {
@@ -349,10 +342,6 @@ def _candidate_rows(analysis: Json | None, scan: Json) -> list[Json]:
                 "broken_high": _text(summary.get("broken_high_level_inr")),
                 "stop": _text(summary.get("supporting_stop_reference_inr")),
                 "risk": _text(summary.get("risk_per_share_inr")),
-                "atr20": _text(member.get("atr20")),
-                "structural_stop": _text(levels.get("structural_stop")),
-                "atr_bounded_stop": _text(levels.get("atr_bounded_stop")),
-                "demand_low": _text(demand.get("low")),
                 "breakout_percent": _text(
                     _mapping(summary.get("breakout_distance")).get("percent")
                 ),
@@ -442,11 +431,13 @@ def _norm_heat_symbol(symbol: str) -> str:
     return text[:-3] if text.endswith("-EQ") else text
 
 
-def _median_turnover_20(bars: object) -> Decimal | None:
-    if not isinstance(bars, dict) or len(bars) < 20:
+def _median_turnover_20(bars: object, as_of: date | None) -> Decimal | None:
+    if not isinstance(bars, dict):
         return None
     values: list[Decimal] = []
     for day in sorted(bars):
+        if as_of is not None and isinstance(day, date) and day > as_of:
+            continue
         bar = bars[day]
         if not isinstance(bar, dict):
             continue
@@ -456,7 +447,7 @@ def _median_turnover_20(bars: object) -> Decimal | None:
             values.append(close * volume)
     if len(values) < 20:
         return None
-    values = sorted(values)[-20:]
+    values = sorted(values[-20:])
     middle = len(values) // 2
     if len(values) % 2:
         return values[middle]
@@ -477,7 +468,10 @@ def _pearson(xs: list[float], ys: list[float]) -> float | None:
 
 
 def _max_corr_vs_held(
-    symbol: str, held: list[str], bars_by_symbol: dict[str, object]
+    symbol: str,
+    held: list[str],
+    bars_by_symbol: dict[str, object],
+    as_of: date | None,
 ) -> float | None:
     def closes(sym: str) -> dict[object, float]:
         raw = bars_by_symbol.get(sym)
@@ -485,6 +479,8 @@ def _max_corr_vs_held(
             return {}
         out: dict[object, float] = {}
         for day, bar in raw.items():
+            if as_of is not None and isinstance(day, date) and day > as_of:
+                continue
             close = _dec(_mapping(bar).get("close"))
             if close is not None and close > 0:
                 out[day] = float(close)
@@ -511,11 +507,40 @@ def _max_corr_vs_held(
     return round(best, 4) if best is not None else None
 
 
+def _money2(value: Decimal | None) -> float | None:
+    return float(value.quantize(Decimal("0.01"))) if value is not None else None
+
+
+def _parity_eval_stop(
+    bars: object, entry: Decimal, atr: Decimal | None, as_of: date | None
+) -> Decimal | None:
+    """Walkforward-parity stop: max(min low of last 10 sessions, entry-2.5*ATR)."""
+    if atr is None or as_of is None or not isinstance(bars, dict):
+        return None
+    sessions = [
+        day for day in sorted(bars) if not isinstance(day, date) or day <= as_of
+    ]
+    if any(not isinstance(day, date) for day in sessions):
+        return None
+    if len(sessions) < 10:
+        return None
+    lows: list[Decimal] = []
+    for day in sessions[-10:]:
+        bar = bars[day]
+        low = _dec(_mapping(bar).get("low")) if isinstance(bar, dict) else None
+        if low is None:
+            return None
+        lows.append(low)
+    return max(min(lows), entry - Decimal("2.5") * atr)
+
+
 def _attach_sizing(
     rows: list[Json],
+    members_by_symbol: dict[str, Json],
     heat: Json,
     storage_root: Path,
     scan: Json,
+    session_date: date | None,
     risk_pct: float,
     stop_basis: str,
 ) -> None:
@@ -556,21 +581,44 @@ def _attach_sizing(
                 "labels": ["ENTRY_UNAVAILABLE"],
             }
             continue
-        if stop_basis == "v3_causal_stop_inr":
-            stop = _dec(row.get("stop"))
-        else:
-            structural = _dec(row.get("structural_stop")) or _dec(row.get("demand_low"))
-            atr_bounded = _dec(row.get("atr_bounded_stop"))
-            if atr_bounded is None:
-                atr = _dec(row.get("atr20"))
-                atr_bounded = entry - Decimal("2.5") * atr if atr is not None else None
-            candidates = [v for v in (structural, atr_bounded) if v is not None]
-            stop = max(candidates) if candidates else None
+        member = members_by_symbol.get(symbol, {})
+        atr = _dec(member.get("atr20"))
+        eval_stop = _parity_eval_stop(
+            bars_by_symbol.get(symbol), entry, atr, session_date
+        )
+        v3_stop = _dec(row.get("stop"))
+        stop = v3_stop if stop_basis == "v3_causal_stop_inr" else eval_stop
         if stop is None:
             row["sizing"] = {
                 "status": "STOP_UNAVAILABLE",
                 "shares": 0,
                 "labels": ["STOP_UNAVAILABLE"],
+                "stop_basis": stop_basis,
+                "stop_inr": None,
+                "eval_stop_inr": _money2(eval_stop),
+                "v3_causal_stop_inr": _money2(v3_stop),
+            }
+            continue
+        if (
+            stop_basis == "eval_stop_inr"
+            and eval_stop is not None
+            and entry > 0
+            and (entry - eval_stop) / entry > Decimal("0.15")
+        ):
+            row["sizing"] = {
+                "status": "BLOCKED_RISK_DISTANCE",
+                "shares": 0,
+                "deployed_inr": 0.0,
+                "risk_inr": 0.0,
+                "risk_pct": None,
+                "cap_binding": "NONE",
+                "labels": ["STOP_RISK_EXCEEDS_15PCT"],
+                "stop_basis": stop_basis,
+                "stop_inr": _money2(eval_stop),
+                "eval_stop_inr": _money2(eval_stop),
+                "v3_causal_stop_inr": _money2(v3_stop),
+                "sector_headroom_ok": None,
+                "max_corr_vs_held": None,
             }
             continue
         sizing = compute_candidate_sizing(
@@ -578,16 +626,23 @@ def _attach_sizing(
             stop_inr=stop,
             risk_budget_inr=risk_budget,
             remaining_cash_inr=remaining_cash,
-            adv20_turnover_inr=_median_turnover_20(bars_by_symbol.get(symbol)),
+            adv20_turnover_inr=_median_turnover_20(
+                bars_by_symbol.get(symbol), session_date
+            ),
             risk_basis_inr=basis,
         )
         sizing["stop_basis"] = stop_basis
+        sizing["eval_stop_inr"] = _money2(eval_stop)
+        sizing["v3_causal_stop_inr"] = _money2(v3_stop)
         industry = _text(row.get("industry"))
-        sector_count = sector_counts.get(industry) if industry else None
-        sizing["sector_headroom_ok"] = (
-            sector_count < 2 if isinstance(sector_count, int) else None
-        )
-        corr = _max_corr_vs_held(symbol, held, bars_by_symbol)
+        if industry is None:
+            sizing["sector_headroom_ok"] = None
+        else:
+            sector_count = sector_counts.get(industry, 0)
+            sizing["sector_headroom_ok"] = (
+                sector_count < 2 if isinstance(sector_count, int) else None
+            )
+        corr = _max_corr_vs_held(symbol, held, bars_by_symbol, session_date)
         sizing["max_corr_vs_held"] = corr
         if corr is None:
             sizing["labels"] = [
@@ -600,8 +655,10 @@ def _attach_sizing(
 def _heat_context(
     heat: Json,
     rows: list[Json],
+    members_by_symbol: dict[str, Json],
     storage_root: Path,
     scan: Json,
+    session_date: date | None,
     risk_pct: float,
     stop_basis: str,
 ) -> Json:
@@ -610,7 +667,16 @@ def _heat_context(
             "status": "UNAVAILABLE",
             "warning": _text(heat.get("warning")) or "HEAT_ARTIFACT_INVALID",
         }
-    _attach_sizing(rows, heat, storage_root, scan, risk_pct, stop_basis)
+    _attach_sizing(
+        rows,
+        members_by_symbol,
+        heat,
+        storage_root,
+        scan,
+        session_date,
+        risk_pct,
+        stop_basis,
+    )
     retrieved = _text(heat.get("retrieved_at"))
     age_seconds: int | None = None
     if retrieved:
@@ -668,8 +734,24 @@ def build_report(
     rows = _candidate_rows(analysis, scan)
     heat_context: Json | None = None
     if portfolio_heat is not None:
+        members_by_symbol = {
+            str(m.get("symbol")): _mapping(m)
+            for m in _rows((analysis or {}).get("members"))
+            if _text(m.get("symbol"))
+        }
+        try:
+            session_date = date.fromisoformat(completed or session)
+        except ValueError:
+            session_date = None
         heat_context = _heat_context(
-            portfolio_heat, rows, storage_root, scan, risk_pct, sizing_stop_basis
+            portfolio_heat,
+            rows,
+            members_by_symbol,
+            storage_root,
+            scan,
+            session_date,
+            risk_pct,
+            sizing_stop_basis,
         )
     report: Json = {
         "run_label": session,
@@ -875,11 +957,13 @@ def _render_portfolio_heat_lines(report: Json) -> list[str]:
     unprotected = [
         str(item) for item in cast(list[object], heat.get("unprotected_symbols") or [])
     ]
+    age_value = heat.get("age_seconds")
+    age_text = f"{age_value}s" if isinstance(age_value, int) else "unknown"
     lines = [
         "",
         "## Portfolio heat (pre-captured)",
         "",
-        f"- Retrieved {heat.get('retrieved_at') or '—'} (age {heat.get('age_seconds') if heat.get('age_seconds') is not None else '—'}s); "
+        f"- Retrieved {heat.get('retrieved_at') or '—'} (age {age_text}); "
         f"protected heat INR {summary.get('protected_heat_inr')} ({summary.get('protected_heat_pct')}% of {summary.get('equity_basis')}); "
         f"unprotected notional INR {summary.get('unprotected_notional_inr')}; cash {summary.get('cash_state') or '—'}.",
         f"- Unprotected/partial/unknown symbols: {', '.join(unprotected) or 'none'}.",
@@ -893,8 +977,8 @@ def _render_portfolio_heat_lines(report: Json) -> list[str]:
         lines.extend(
             [
                 "",
-                "| Symbol | Shares | Deployed INR | Risk INR | Cap | Stop basis | Sector ok | Max corr vs held | Labels |",
-                "|---|---:|---:|---:|---|---|---|---:|---|",
+                "| Symbol | Shares | Deployed INR | Risk INR | Cap | Stop INR | Stop basis | Sector ok | Max corr vs held | Labels |",
+                "|---|---:|---:|---:|---|---:|---|---|---:|---|",
             ]
         )
         for row in sized:
@@ -904,7 +988,7 @@ def _render_portfolio_heat_lines(report: Json) -> list[str]:
             )
             lines.append(
                 f"| {row.get('symbol')} | {sizing.get('shares')} | {sizing.get('deployed_inr')} | "
-                f"{sizing.get('risk_inr')} | {sizing.get('cap_binding')} | {sizing.get('stop_basis') or '—'} | "
+                f"{sizing.get('risk_inr')} | {sizing.get('cap_binding')} | {sizing.get('stop_inr')} | {sizing.get('stop_basis') or '—'} | "
                 f"{sizing.get('sector_headroom_ok')} | {sizing.get('max_corr_vs_held')} | {labels} |"
             )
     return lines

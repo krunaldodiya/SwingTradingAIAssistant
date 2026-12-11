@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -13,6 +14,7 @@ from swing_trading_ai_assistant.portfolio import cli as cli_module
 from swing_trading_ai_assistant.portfolio.heat import (
     build_heat_payload,
     compute_candidate_sizing,
+    latest_freshness,
     load_heat_artifact,
 )
 from swing_trading_ai_assistant.portfolio.records import (
@@ -59,8 +61,9 @@ def _holding(
 
 
 def _holdings(*rows: HoldingRow) -> HoldingsSnapshot:
-    current = sum((r.quantity + r.t1_quantity) * r.last_price for r in rows)
-    invested = sum((r.quantity + r.t1_quantity) * r.average_price for r in rows)
+    # Adapter semantics (angel_one.py): snapshot totals use SETTLED qty only.
+    current = sum((r.quantity * r.last_price for r in rows), Decimal("0"))
+    invested = sum((r.quantity * r.average_price for r in rows), Decimal("0"))
     return HoldingsSnapshot(
         rows=tuple(rows),
         invested=invested,
@@ -188,7 +191,7 @@ def test_oco_stoploss_above_last_is_not_protective():
     )
     row = _row(payload)
     assert row["coverage_status"] == "UNPROTECTED_NO_GTT"
-    assert row["gtt_classification"] == "NON_PROTECTIVE"
+    assert row["gtt_classification"] == "TARGET_LIMIT_ONLY"
 
 
 def test_unknown_status_fails_closed():
@@ -259,7 +262,7 @@ def test_cash_unavailable_labels_holdings_basis():
     assert summary["holdings_value_inr"] == 10000.0
     assert summary["protected_heat_inr"] == 500.0
     assert summary["protected_heat_pct"] == 5.0  # of holdings basis, labelled
-    assert summary["remaining_heat_budget_inr"] == 1500.0  # 20%*10000 - 500
+    assert summary["remaining_heat_budget_inr"] is None  # no basis w/o cash/equity
 
 
 def test_cash_available_uses_total_equity():
@@ -501,5 +504,262 @@ def test_premarket_cli_attaches_heat_artifact(monkeypatch, tmp_path, capsys):
     assert code == 0
     heat = captured["heat"]
     assert isinstance(heat, dict)
-    assert heat["schema"] == "portfolio-heat@v1"
+    assert heat["status"] == "OK"
+    assert "holdings" not in heat  # summary-only embed, never full holdings
+    assert heat["summary"]["holdings"] == 1
+    assert heat["unprotected_symbols"] == []
     assert json.loads(capsys.readouterr().out)["status"] == "GENERATED"
+
+
+def test_premarket_cli_malformed_heat_degrades(monkeypatch, tmp_path):
+    captured: dict[str, object] = {}
+
+    def fake_write(root, session, *, watchlist_file, generated_at, portfolio_heat=None):
+        captured["heat"] = portfolio_heat
+        return {"status": "GENERATED"}, tmp_path / "premarket.json"
+
+    monkeypatch.setattr(market_cli, "write_premarket_brief", fake_write)
+    bad = tmp_path / "heat.json"
+    bad.write_text(
+        '{"schema": "portfolio-heat@v1", "summary": {"x": NaN}, "holdings": []}'
+    )
+    args = market_cli.build_parser().parse_args(
+        [
+            "premarket-brief",
+            "--storage-root",
+            str(tmp_path),
+            "--for-session",
+            "2026-12-11",
+            "--portfolio-heat-json",
+            str(bad),
+            "--output",
+            "json",
+        ]
+    )
+    assert market_cli._run_premarket_brief_command(args) == 0
+    assert captured["heat"] == {
+        "status": "UNAVAILABLE",
+        "warning": "HEAT_ARTIFACT_INVALID",
+    }
+
+
+def test_t1_summary_basis_includes_t1_value():
+    payload = _payload(
+        _holdings(_holding(quantity="90", t1="10")),
+        _gtt_snapshot(_gtt(qty="100")),
+        cash_inr=Decimal("10000"),
+    )
+    summary = payload["summary"]
+    assert summary["holdings_value_inr"] == 10000.0  # (90+10)*100, T1 included
+    assert summary["account_equity_inr"] == 20000.0
+    assert summary["remaining_deployable_cash_inr"] == 10000.0
+
+
+def test_account_equity_override_precedence():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt()),
+        cash_inr=Decimal("5000"),
+        account_equity_inr=Decimal("30000"),
+    )
+    summary = payload["summary"]
+    assert summary["account_equity_inr"] == 30000.0
+    assert summary["remaining_deployable_cash_inr"] == 20000.0
+
+
+def test_partial_plus_unknown_limitation_and_classification():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt("1", qty="40"), _gtt("2", status="NEW2")),
+    )
+    row = _row(payload)
+    assert row["coverage_status"] == "PARTIALLY_PROTECTED_GTT"
+    assert row["gtt_classification"] == "UNKNOWN"
+    assert "GTT_STATUS_UNKNOWN" in payload["limitations"]
+
+
+def test_freshness_unknown_and_latest_key():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt()),
+        freshness={
+            "state": "UNKNOWN",
+            "store_last_session": "2026-12-08",
+            "expected_session": "2026-12-09",
+        },
+    )
+    assert payload["freshness"]["state"] == "UNAVAILABLE"
+    assert payload["freshness"]["latest_retained_session"] == "2026-12-08"
+
+
+def test_event_context_unavailable_limitation():
+    payload = _payload(
+        _holdings(_holding()),
+        _gtt_snapshot(_gtt()),
+        event_context_available=False,
+    )
+    assert "EVENT_CONTEXT_UNAVAILABLE" in payload["limitations"]
+
+
+def test_load_artifact_rejects_nested_nan_overflow_shallow(tmp_path: Path):
+    cases = [
+        "[" * 5000 + "]" * 5000,
+        '{"schema": "portfolio-heat@v1", "summary": {"holdings_value_inr": NaN}, "holdings": []}',
+        '{"schema": "portfolio-heat@v1", "summary": {"holdings_value_inr": 1e999}, "holdings": []}',
+        '{"schema": "portfolio-heat@v1", "summary": {}, "holdings": []}',
+        '{"schema": "portfolio-heat@v1", "summary": {"holdings_value_inr": 1}, "holdings": [1]}',
+    ]
+    for index, content in enumerate(cases):
+        path = tmp_path / f"bad{index}.json"
+        path.write_text(content)
+        loaded, warning = load_heat_artifact(path)
+        assert loaded is None, content[:40]
+        assert warning is not None
+
+
+def test_sizing_adv_sensitivity_monotonic():
+    shares = []
+    for pct in ("0.5", "1.0", "2.0"):
+        out = compute_candidate_sizing(
+            entry_inr=Decimal("100"),
+            stop_inr=Decimal("95"),
+            risk_budget_inr=Decimal("1000000"),
+            remaining_cash_inr=None,
+            adv20_turnover_inr=Decimal("1000000"),
+            adv20_participation_pct=Decimal(pct),
+        )
+        assert out["cap_binding"] == "ADV20"
+        shares.append(out["shares"])
+    assert shares == [50, 100, 200]
+
+
+def test_latest_freshness_picks_latest_file(tmp_path: Path):
+    daily = tmp_path / "daily-scan"
+    daily.mkdir(parents=True)
+    (daily / "benchmark-freshness-2026-12-14.json").write_text(
+        json.dumps({"state": "FRESH", "store_last_session": "2026-12-08"})
+    )
+    (daily / "benchmark-freshness-2026-12-15.json").write_text(
+        json.dumps({"state": "STALE", "store_last_session": "2026-12-09"})
+    )
+    result = latest_freshness(tmp_path)
+    assert result["state"] == "STALE"
+    assert result["store_last_session"] == "2026-12-09"
+
+
+def test_cli_heat_negative_cash_rejected(monkeypatch, tmp_path, capsys):
+    code = cli_module.main(
+        [
+            "heat",
+            "--storage-root",
+            str(tmp_path),
+            "--account",
+            "angel-main",
+            "--cash-inr",
+            "-5",
+            "--output",
+            "json",
+        ]
+    )
+    assert code == 2
+
+
+def test_cli_heat_gtt_unsupported(monkeypatch, tmp_path):
+    account = type("Account", (), {"account_id": "x", "broker": "ANGEL_ONE"})()
+    client = _FakeHeatClient()
+    client.capabilities = frozenset({Section.HOLDINGS})
+    monkeypatch.setattr(
+        cli_module, "_open_client", lambda root, account_id: (account, client)
+    )
+    code = cli_module.main(
+        [
+            "heat",
+            "--storage-root",
+            str(tmp_path),
+            "--account",
+            "x",
+            "--output",
+            "json",
+        ]
+    )
+    assert code == 1
+
+
+def test_cli_heat_second_broker_stub(monkeypatch, tmp_path, capsys):
+    account = type("Account", (), {"account_id": "z-main", "broker": "ZERODHA"})()
+    client = _FakeHeatClient()
+    monkeypatch.setattr(
+        cli_module,
+        "_open_client",
+        lambda root, account_id: (account, client),
+    )
+    monkeypatch.setattr(cli_module, "load_sector_map", lambda root: {"AAA": "FS"})
+    code = cli_module.main(
+        [
+            "heat",
+            "--storage-root",
+            str(tmp_path),
+            "--account",
+            "z-main",
+            "--output",
+            "json",
+        ]
+    )
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["broker"] == "ZERODHA"
+    assert payload["holdings"][0]["coverage_status"] == "PROTECTED"
+
+
+def test_heat_event_sets_integration(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        cli_module,
+        "_corporate_actions",
+        lambda root, today: {"events": [{"isin": "INE000A01001"}]},
+    )
+    monkeypatch.setattr(
+        cli_module,
+        "_event_notices",
+        lambda root, today: {"notices": [{"symbol": "ZZZ", "isin": "INE9"}]},
+    )
+    isins, symbols, ok = cli_module._heat_event_sets(tmp_path)
+    assert ok is True
+    assert isins == frozenset({"INE000A01001", "INE9"})
+    assert symbols == frozenset({"ZZZ"})
+
+    def _boom(root, today):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(cli_module, "_corporate_actions", _boom)
+    isins2, symbols2, ok2 = cli_module._heat_event_sets(tmp_path)
+    assert ok2 is False
+    assert isins2 == frozenset() and symbols2 == frozenset()
+
+
+def test_broker_decoupling_ast():
+    repo = Path(__file__).parents[2]
+    files = [
+        repo / "src/swing_trading_ai_assistant/portfolio/heat.py",
+        repo / "scripts/pass_report.py",
+    ]
+    files += sorted((repo / "src/swing_trading_ai_assistant/market_data").rglob("*.py"))
+    files += sorted(
+        (repo / "src/swing_trading_ai_assistant/historical_evaluation").rglob("*.py")
+    )
+    offenders: list[str] = []
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
+        for node in ast.walk(tree):
+            values: list[str] = []
+            if isinstance(node, ast.Import):
+                values = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                values = [node.module or ""]
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                values = [node.value]
+            offenders.extend(
+                f"{path.relative_to(repo)}:{node.lineno}:{value[:60]}"
+                for value in values
+                if "angel_one" in value.lower() or "angelone" in value.lower()
+            )
+    assert offenders == []

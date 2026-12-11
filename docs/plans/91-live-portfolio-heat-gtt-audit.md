@@ -84,8 +84,14 @@ Envelope mirrors existing record envelopes: `schema_version`, `account_id`, `bro
 7. Sector: retained universe/industry snapshot only; unmapped ⇒ `INDUSTRY_UNAVAILABLE`, no guessing.
    Correlation vs held: retained bars, existing semantics (60-session returns, cap 0.85,
    <20 overlap sessions ⇒ `CORRELATION_UNAVAILABLE`, never 0).
-8. Events: held symbols ∩ retained `current_event_notice_v2`/blackout records ⇒
-   `HELD_EVENT_NOTICE_ALERT` (alert is a fact flag, never advice).
+8. Events: held symbols ∩ retained event evidence ⇒ `HELD_EVENT_NOTICE_ALERT`
+   (alert is a fact flag, never advice). Admitted sources are the retained
+   corporate-action snapshots (by ISIN; premarket projection window
+   for_session−7d…+30d) and the retained event-notice archive
+   (`.current-event-notice-v1`, co-written by v2 retention; broadcast window
+   today−7d…today) — the same sources the premarket brief projects. If those
+   readers fail, the payload carries `EVENT_CONTEXT_UNAVAILABLE` instead of a
+   silent all-clear.
 9. Freshness: retained artifacts only; lagging latest session ⇒ `STALE_MARKET_EVIDENCE`.
 
 ### 3.4 Sizing bridge (offline-safe; no network in scan path)
@@ -206,3 +212,30 @@ crypto/F&O/intraday/leverage, or changes to frozen `swing-analysis-policy@v1`.
 - Not yet done (pause gates): independent R4 functional + security/privacy reviews
   on exact committed bytes, hosted CI, PR creation/merge, live broker smoke
   (requires explicit owner credential approval). No live call was made.
+
+## 12. Review-fix evidence (2026-12-11, bounded re-review pending)
+
+Both R4 reviewers BLOCKED `ff8af65` (candidate identity held, no drift). Fixes,
+tests-first, in disposition order: ADV20 now last-20-session median bound to the
+scan session (was 20-largest-ever); summary equity basis computed from held
+(qty+T1) rows, not the adapter's settled-only snapshot total; eval stop is the
+walkforward parity stop (max of last-10-session low and entry−2.5·ATR, from
+retained bars + member ATR) with the >15% risk-distance block, and both
+`eval_stop_inr`/`v3_causal_stop_inr` are emitted as distinct fields with a Stop
+column; heat-absent pass_report rows are byte-identical to base (sizing inputs
+read from the members map, not added row keys); AST broker-decoupling test
+added (175 files, 0 hits), ADV sensitivity test, second-broker (ZERODHA-style)
+stub CLI test; artifact loader rejects deeply-nested/non-finite/shallow payloads
+without raising; premarket embeds summary-only heat context; daily scan gains
+`SWING_PORTFOLIO_HEAT_JSON` plumbing (never invokes `portfolio`); event-alert
+sources corrected to the admitted retained sources with
+`EVENT_CONTEXT_UNAVAILABLE` on reader failure; `remaining_heat_budget_inr` is
+null when cash is unavailable (per §3.2); freshness UNKNOWN maps to UNAVAILABLE
+with `latest_retained_session`; OCO trigger ≥ last is `TARGET_LIMIT_ONLY`;
+absent-industry sector headroom is True; `GTT_STATUS_UNKNOWN` also fires on
+UNKNOWN classification; heat/ADV constants read from policy
+(`DEFAULT_MAX_HEAT_PCT`, `DEFAULT_MAX_SLOTS`).
+Gates on the fix commit: 307 focused tests passed (portfolio, pass_report,
+premarket, daily-scan runner), ruff clean, full `uv run pyright` 0 errors,
+manifests re-refreshed to fixpoint. Bounded re-review by both original
+reviewers requested on the new commit; no push/PR/live call yet.

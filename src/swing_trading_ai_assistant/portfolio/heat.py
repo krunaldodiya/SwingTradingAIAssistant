@@ -9,26 +9,27 @@ unit-testable. All classifications fail closed with explicit labels.
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
 from typing import Final, cast
 
+from ..historical_evaluation.portfolio_report import DEFAULT_MAX_SLOTS
+from ..historical_evaluation.portfolio_risk import DEFAULT_MAX_HEAT_PCT
 from .records import GttRecord, GttSnapshot, HoldingRow, HoldingsSnapshot
 
 HEAT_SCHEMA: Final = "portfolio-heat@v1"
 BASE_LIMITATIONS: Final = ("BROKER_READ_ONLY", "POINT_IN_TIME_SNAPSHOT")
-# Fixture-verified active GTT statuses (see tests/portfolio/test_angel_one_records.py
-# _gtt_row default "NEW"). Extend ONLY with fixture evidence per broker adapter;
+# Fixture-verified active GTT statuses (see portfolio record tests' GTT fixture
+# default "NEW"). Extend ONLY with fixture evidence per broker adapter;
 # anything else unknown fails closed to UNPROTECTED_UNKNOWN_GTT.
 ACTIVE_GTT_STATUSES: Final = frozenset({"NEW"})
 TERMINAL_GTT_STATUSES: Final = frozenset(
     {"CANCELLED", "CANCELED", "TRIGGERED", "EXPIRED"}
 )
-# Mirrors historical_evaluation.portfolio_risk.DEFAULT_MAX_HEAT_PCT (20%).
-MAX_HEAT_PCT: Final = Decimal("20")
-MAX_SLOTS: Final = 10
+MAX_HEAT_PCT: Final = Decimal(str(DEFAULT_MAX_HEAT_PCT))
 _MAX_ARTIFACT_BYTES: Final = 4 * 1024 * 1024
 _Q2 = Decimal("0.01")
 _Q4 = Decimal("0.0001")
@@ -66,13 +67,16 @@ def _freshness_state(freshness: Mapping[str, object]) -> dict[str, object]:
     raw = str(freshness.get("state") or "UNAVAILABLE").strip().upper()
     if raw == "FRESH":
         state = "FRESH"
-    elif raw == "UNAVAILABLE":
-        state = "UNAVAILABLE"
-    else:
+    elif raw == "STALE":
         state = "STALE_MARKET_EVIDENCE"
+    else:
+        # UNKNOWN / UNAVAILABLE / anything else: no evidence of freshness or
+        # staleness — say UNAVAILABLE rather than mislabelling as stale.
+        state = "UNAVAILABLE"
     return {
         "state": state,
-        "store_last_session": freshness.get("store_last_session"),
+        "latest_retained_session": freshness.get("store_last_session")
+        or freshness.get("latest_retained_session"),
         "expected_session": freshness.get("expected_session"),
     }
 
@@ -115,6 +119,8 @@ def _rule_outcome(
         trigger = rule.stoploss_trigger_price
         if trigger is not None and Decimal("0") < trigger < last:
             return "OPERATIVE", trigger, qty
+        if trigger is not None and trigger >= last:
+            return "TARGET", trigger, qty
         return "NONPROTECTIVE", None, qty
     if gtt_type == "SINGLE":
         trigger = rule.trigger_price
@@ -205,6 +211,7 @@ def build_heat_payload(
     freshness: Mapping[str, object],
     cash_inr: Decimal | None = None,
     account_equity_inr: Decimal | None = None,
+    event_context_available: bool = True,
     retrieved_at: str,
 ) -> dict[str, object]:
     """Build the broker-neutral heat payload from one login's snapshots."""
@@ -212,6 +219,7 @@ def build_heat_payload(
     rows: list[dict[str, object]] = []
     sector_counts: Counter[str] = Counter()
     sector_sums: dict[str, Decimal] = {}
+    holdings_value_calc = Decimal("0")
     protected_heat = Decimal("0")
     unprotected_notional = Decimal("0")
     limitations: list[str] = list(BASE_LIMITATIONS)
@@ -229,6 +237,7 @@ def build_heat_payload(
         uncovered = cast(Decimal, info["uncovered_qty"])
         stop = cast("Decimal | None", info["stop"])
         current_value = held * holding.last_price
+        holdings_value_calc += current_value
         industry = sector_map.get(holding.symbol) or sector_map.get(
             _norm_symbol(holding.symbol)
         )
@@ -282,7 +291,7 @@ def build_heat_payload(
             }
         )
 
-    holdings_value = Decimal(holdings.current)
+    holdings_value = holdings_value_calc
     if account_equity_inr is not None:
         basis_value = account_equity_inr
         basis_label = "TOTAL_EQUITY"
@@ -305,6 +314,13 @@ def build_heat_payload(
         limitations.append("INDUSTRY_UNAVAILABLE")
     if any(r["coverage_status"] == "UNPROTECTED_UNKNOWN_GTT" for r in rows):
         limitations.append("GTT_STATUS_UNKNOWN")
+    if (
+        any(r["gtt_classification"] == "UNKNOWN" for r in rows)
+        and "GTT_STATUS_UNKNOWN" not in limitations
+    ):
+        limitations.append("GTT_STATUS_UNKNOWN")
+    if not event_context_available:
+        limitations.append("EVENT_CONTEXT_UNAVAILABLE")
 
     def _shock(name: str, impact: Decimal) -> dict[str, object]:
         pct = (
@@ -346,16 +362,20 @@ def build_heat_payload(
         "protected_heat_inr": _money(protected_heat),
         "protected_heat_pct": _pct4(protected_pct),
         "unprotected_notional_inr": _money(unprotected_notional),
-        "remaining_heat_budget_inr": _money(
-            max(
-                Decimal("0"),
-                basis_value * MAX_HEAT_PCT / Decimal("100") - protected_heat,
+        "remaining_heat_budget_inr": (
+            None
+            if cash_state == "CASH_UNAVAILABLE"
+            else _money(
+                max(
+                    Decimal("0"),
+                    basis_value * MAX_HEAT_PCT / Decimal("100") - protected_heat,
+                )
             )
         ),
         "remaining_deployable_cash_inr": (
             _money(remaining_cash) if remaining_cash is not None else None
         ),
-        "remaining_slots": max(0, MAX_SLOTS - len(rows)),
+        "remaining_slots": max(0, DEFAULT_MAX_SLOTS - len(rows)),
         "event_alert_count": sum(1 for r in rows if r["event_notice_alert"]),
     }
     return {
@@ -432,24 +452,56 @@ def compute_candidate_sizing(
     return base
 
 
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _all_finite(payload: object) -> bool:
+    stack: list[object] = [payload]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, float) and not math.isfinite(item):
+            return False
+        if isinstance(item, dict):
+            stack.extend(cast(dict[str, object], item).values())
+        elif isinstance(item, list):
+            stack.extend(cast(list[object], item))
+    return True
+
+
 def load_heat_artifact(path: Path) -> tuple[dict[str, object] | None, str | None]:
     """Load a pre-captured heat artifact. Never raises; returns (payload, warning)."""
     try:
         if path.stat().st_size > _MAX_ARTIFACT_BYTES:
             return None, "HEAT_ARTIFACT_TOO_LARGE"
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(
+            path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        )
     except OSError:
         return None, "HEAT_ARTIFACT_UNAVAILABLE"
-    except ValueError:
+    except (ValueError, RecursionError):
         return None, "HEAT_ARTIFACT_INVALID"
     if not isinstance(payload, dict):
         return None, "HEAT_ARTIFACT_INVALID"
     data = cast(dict[str, object], payload)
-    if (
-        data.get("schema") != HEAT_SCHEMA
-        or not isinstance(data.get("summary"), dict)
-        or not isinstance(data.get("holdings"), list)
-    ):
+    summary = data.get("summary")
+    holdings_raw = data.get("holdings")
+    holdings = (
+        cast(list[object], holdings_raw) if isinstance(holdings_raw, list) else None
+    )
+    summary_map = (
+        cast(dict[str, object], summary) if isinstance(summary, dict) else None
+    )
+    holdings_value = (
+        summary_map.get("holdings_value_inr") if summary_map is not None else None
+    )
+    if data.get("schema") != HEAT_SCHEMA or summary_map is None or holdings is None:
+        return None, "HEAT_ARTIFACT_INVALID"
+    if not all(isinstance(row, dict) for row in holdings):
+        return None, "HEAT_ARTIFACT_INVALID"
+    if not isinstance(holdings_value, (int, float)) or isinstance(holdings_value, bool):
+        return None, "HEAT_ARTIFACT_INVALID"
+    if not _all_finite(data):
         return None, "HEAT_ARTIFACT_INVALID"
     return data, None
 

@@ -596,13 +596,15 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _heat_event_sets(storage_root: Path) -> tuple[frozenset[str], frozenset[str]]:
+def _heat_event_sets(
+    storage_root: Path,
+) -> tuple[frozenset[str], frozenset[str], bool]:
     try:
         today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
         corporate = _corporate_actions(storage_root, today)
         notices = _event_notices(storage_root, today)
     except Exception:
-        return frozenset(), frozenset()
+        return frozenset(), frozenset(), False
     isins: set[str] = set()
     symbols: set[str] = set()
     for event in _objects(corporate.get("events"), "corporate events are invalid"):
@@ -618,7 +620,7 @@ def _heat_event_sets(storage_root: Path) -> tuple[frozenset[str], frozenset[str]
             symbols.add(str(notice_map["symbol"]))
         if isinstance(notice_map.get("isin"), str):
             isins.add(str(notice_map["isin"]))
-    return frozenset(isins), frozenset(symbols)
+    return frozenset(isins), frozenset(symbols), True
 
 
 def _run_heat(args: argparse.Namespace) -> int:
@@ -634,7 +636,7 @@ def _run_heat(args: argparse.Namespace) -> int:
     retrieved_at = _now()
     holdings = client.holdings()
     gtt = client.gtt_rules()
-    event_isins, event_symbols = _heat_event_sets(args.storage_root)
+    event_isins, event_symbols, event_ok = _heat_event_sets(args.storage_root)
     payload = build_heat_payload(
         holdings,
         gtt,
@@ -644,6 +646,7 @@ def _run_heat(args: argparse.Namespace) -> int:
         freshness=latest_freshness(args.storage_root),
         cash_inr=args.cash_inr,
         account_equity_inr=args.account_equity_inr,
+        event_context_available=event_ok,
         retrieved_at=retrieved_at,
     )
     payload["account_id"] = account.account_id
