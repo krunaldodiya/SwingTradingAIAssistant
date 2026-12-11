@@ -795,9 +795,15 @@ def _live_funnel(
     }
 
 
-def _load_staged_paper_scoreboard(storage_root: Path) -> Json | None:
+def _load_staged_paper_scoreboard(storage_root: Path, session: str) -> Json | None:
     raw = _load(storage_root / "staged-paper-v1" / "scoreboard.json")
-    return raw if isinstance(raw, dict) else None
+    if not isinstance(raw, dict):
+        return None
+    if str(raw.get("session") or "") != session:
+        stale = dict(raw)
+        stale["_stale_session"] = str(raw.get("session") or "unknown")
+        return stale
+    return raw
 
 
 def build_report(
@@ -901,7 +907,7 @@ def build_report(
     }
     if heat_context is not None:
         report["portfolio_heat"] = heat_context
-    staged_paper = _load_staged_paper_scoreboard(storage_root)
+    staged_paper = _load_staged_paper_scoreboard(storage_root, session)
     if staged_paper is not None:
         report["staged_paper"] = staged_paper
     return report
@@ -1063,13 +1069,18 @@ def _render_staged_paper_lines(report: Json) -> list[str]:
     def fmt(value: object) -> str:
         return "—" if value is None else str(value)
 
+    stale_note = (
+        f" (stale: scoreboard session {board.get('_stale_session')})"
+        if board.get("_stale_session")
+        else ""
+    )
     lines = [
         "",
         "## Staged paper test (fake money)",
         "",
         f"- Pass bar (Plan 94): `{pass_bar.get('status') or 'UNKNOWN'}`; "
         f"staged closed trades {fmt(staged.get('closed'))}; "
-        f"sessions {fmt(board.get('session_count'))}.",
+        f"sessions {fmt(board.get('session_count'))}.{stale_note}",
         "",
         "| Book | Trades | Closed | Win% | PF | Return% | MaxDD% |",
         "|---|---:|---:|---:|---:|---:|---:|",

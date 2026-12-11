@@ -126,3 +126,21 @@ APPROVE on exact bytes, hosted CI green. Live forward accumulation begins only
 after merge (first real update runs in the next daily pass); the pass-bar verdict
 itself is reached weeks later by the unattended daily scan — this PR delivers the
 instrument, not the verdict.
+
+## 7. Review-fix addendum (2026-12-11, pre-merge)
+
+R4 functional BLOCK fix: `session_count` now counts **distinct forward update
+sessions persisted in the store** (`update_sessions`), never full retained bar
+history — the sessions arm of §3.5 binds from the first forward run. Security
+minors fixed in the same round: deeply-nested corrupt JSON degrades to
+`UNAVAILABLE` (RecursionError guarded), and the atomic writer now uses
+O_EXCL|O_NOFOLLOW|O_CLOEXEC 0600 + fsync. Live-mirror definitions are pinned as
+implemented: safety uses upper-median turnover and 20 in-window moves with the
+walkforward thresholds, without the sim 119-bar prerequisite (scan eligibility
+already gates on full retained history); dynamic extension is measured vs the
+signal broken-high and contraction includes the confirmation bar. PF uses a
+documented all-wins sentinel (no losses); entries at/below stop record
+`INVALID_RISK` instead of staying silently pending; pass_report labels a
+scoreboard whose session differs from the report session as stale. `skipped_invalid`
+counts only malformed candidate rows (`skipped_filtered` counts direction/safety
+exclusions).

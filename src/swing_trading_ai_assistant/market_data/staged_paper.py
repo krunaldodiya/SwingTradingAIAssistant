@@ -18,6 +18,7 @@ import json
 import os
 import statistics
 from collections.abc import Mapping
+from contextlib import suppress
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -111,16 +112,21 @@ def _safety_ok(bar_list: list[Mapping[str, Any]], idx: int) -> bool:
     close = _bar_float(bar_list[idx], "close")
     if close < _MIN_PRICE_INR:
         return False
-    window = bar_list[max(0, idx - 19) : idx + 1]
+    window_start = max(0, idx - 19)
+    window = bar_list[window_start : idx + 1]
     turnovers = [_bar_float(bar, "close") * _bar_float(bar, "volume") for bar in window]
-    if not turnovers or statistics.median(turnovers) < _MIN_MEDIAN_TURNOVER_INR:
+    # Upper median, mirroring the walkforward safety definition.
+    if (
+        not turnovers
+        or sorted(turnovers)[len(turnovers) // 2] < _MIN_MEDIAN_TURNOVER_INR
+    ):
         return False
-    for prev, cur in zip(window, window[1:], strict=False):
-        prev_close = _bar_float(prev, "close")
+    for pos in range(max(1, window_start), idx + 1):
+        prev_close = _bar_float(bar_list[pos - 1], "close")
         if prev_close <= 0:
             return False
         if (
-            abs(_bar_float(cur, "close") - prev_close) / prev_close
+            abs(_bar_float(bar_list[pos], "close") - prev_close) / prev_close
             > _MAX_SINGLE_DAY_MOVE
         ):
             return False
@@ -179,7 +185,9 @@ def _outcome(
     bars_slice: dict[date, dict[str, Any]],
 ) -> dict[str, Any]:
     risk = entry_price - stop_price
-    if risk <= 0 or not bars_slice:
+    if risk <= 0:
+        return {"status": "INVALID_RISK", "net_r": None, "exit_session": None}
+    if not bars_slice:
         return _pending_outcome()
     record: dict[str, object] = {
         "entry_price_inr": _decimal_text(entry_price),
@@ -205,16 +213,19 @@ def _outcome(
     }
 
 
-def _candidates_from_scan(scan: Mapping[str, Any]) -> tuple[list[dict[str, Any]], int]:
+def _candidates_from_scan(
+    scan: Mapping[str, Any],
+) -> tuple[list[dict[str, Any]], int, int]:
     candidates = scan.get("candidates")
     rows: list[Any] = (
         cast(list[Any], candidates) if isinstance(candidates, list) else []
     )
     created: list[dict[str, Any]] = []
-    skipped = 0
+    skipped_invalid = 0
+    skipped_filtered = 0
     for candidate in rows:
         if not isinstance(candidate, Mapping):
-            skipped += 1
+            skipped_invalid += 1
             continue
         candidate_map = cast(Mapping[str, Any], candidate)
         summary_raw = candidate_map.get("candidate_summary")
@@ -238,15 +249,16 @@ def _candidates_from_scan(scan: Mapping[str, Any]) -> tuple[list[dict[str, Any]]
         except (TypeError, ValueError):
             event_session = None
         if (
-            summary.get("setup_direction") != "UP"
-            or safety.get("status") != "ELIGIBLE"
-            or not isinstance(symbol, str)
-            or not symbol
-            or event_session is None
+            event_session is None
             or broken is None
             or stop is None
+            or not isinstance(symbol, str)
+            or not symbol
         ):
-            skipped += 1
+            skipped_invalid += 1
+            continue
+        if summary.get("setup_direction") != "UP" or safety.get("status") != "ELIGIBLE":
+            skipped_filtered += 1
             continue
         created.append(
             {
@@ -258,12 +270,12 @@ def _candidates_from_scan(scan: Mapping[str, Any]) -> tuple[list[dict[str, Any]]
                 "stop_reference_inr": _decimal_text(stop),
             }
         )
-    return created, skipped
+    return created, skipped_invalid, skipped_filtered
 
 
 def candidate_symbols(scan: Mapping[str, Any]) -> list[str]:
     """Symbols whose retained bars the CLI/update path needs for a scan page."""
-    candidates, _ = _candidates_from_scan(scan)
+    candidates, _, _ = _candidates_from_scan(scan)
     return [str(item["symbol"]) for item in candidates]
 
 
@@ -272,14 +284,24 @@ def _candidate_id(symbol: str, event_session: str, provider: str) -> str:
     return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:32]
 
 
-def _load_state(store_dir: Path) -> list[dict[str, Any]] | None:
-    """Return records, [] when absent, or None when the store is malformed."""
+def _is_valid_session_str(value: str) -> bool:
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _load_state(
+    store_dir: Path,
+) -> tuple[list[dict[str, Any]], list[str]] | None:
+    """Return (records, update_sessions); ([], []) when absent, None when malformed."""
     path = store_dir / STATE_FILENAME
     if not path.exists():
-        return []
+        return [], []
     try:
         payload_any: Any = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(payload_any, dict):
         return None
@@ -292,18 +314,39 @@ def _load_state(store_dir: Path) -> list[dict[str, Any]] | None:
     records_list = cast(list[Any], records_raw)
     if not all(isinstance(item, dict) for item in records_list):
         return None
-    return [cast(dict[str, Any], item) for item in records_list]
+    sessions_raw = payload.get("update_sessions")
+    sessions: list[str] = (
+        [item for item in cast(list[Any], sessions_raw) if isinstance(item, str)]
+        if isinstance(sessions_raw, list)
+        else []
+    )
+    return [cast(dict[str, Any], item) for item in records_list], sessions
 
 
 def _write_json_atomic(path: Path, payload: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.parent / f".{path.name}.tmp-{os.getpid()}"
-    tmp.write_bytes(
-        (
-            json.dumps(payload, sort_keys=True, indent=1, ensure_ascii=False) + "\n"
-        ).encode("utf-8")
+    data = (
+        json.dumps(payload, sort_keys=True, indent=1, ensure_ascii=False) + "\n"
+    ).encode("utf-8")
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_EXCL
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_CLOEXEC", 0)
     )
-    os.replace(tmp, path)
+    fd = os.open(tmp, flags, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        with suppress(OSError):
+            tmp.unlink(missing_ok=True)
+        raise
 
 
 def _populate_baseline(
@@ -510,6 +553,7 @@ def _book_stats(
     if losses < 0:
         profit_factor: float | None = round(gains / abs(losses), 4)
     elif gains > 0:
+        # No losses to divide by: documented all-wins sentinel (Plan 94 §3.4).
         profit_factor = 999.0
     else:
         profit_factor = None
@@ -660,11 +704,12 @@ def update_staged_paper(
         return unavailable
     lease = lease_result.lease
     try:
-        records = _load_state(store_dir)
-        if records is None:
+        loaded_state = _load_state(store_dir)
+        if loaded_state is None:
             unavailable["warnings"].append("MALFORMED_STATE")
             return unavailable
-        raw_candidates, skipped_invalid = _candidates_from_scan(scan)
+        records, prior_sessions = loaded_state
+        raw_candidates, skipped_invalid, skipped_filtered = _candidates_from_scan(scan)
         by_id = {
             str(record.get("candidate_id")): record
             for record in records
@@ -716,19 +761,22 @@ def update_staged_paper(
                 bars_all=bars_map.get(str(record.get("symbol") or "")),
                 regime_by_date=regime_by_date,
             )
-        session_count = max(
-            (
-                sum(1 for day in bars if day <= session_date)
-                for bars in bars_map.values()
-            ),
-            default=0,
+        # Forward-test sessions only: distinct update sessions persisted in the
+        # store (never the full retained bar history).
+        update_sessions = sorted(
+            {
+                *(s for s in prior_sessions if _is_valid_session_str(s)),
+                session_date.isoformat(),
+            }
         )
+        session_count = len(update_sessions)
         scoreboard = build_scoreboard(records, session_count=session_count)
         _write_json_atomic(
             store_dir / STATE_FILENAME,
             {
                 "schema": SCHEMA,
                 "updated_session": session_date.isoformat(),
+                "update_sessions": update_sessions,
                 "records": records,
             },
         )
@@ -746,6 +794,7 @@ def update_staged_paper(
             "session": session_date.isoformat(),
             "created": created,
             "skipped_invalid": skipped_invalid,
+            "skipped_filtered": skipped_filtered,
             "records": len(records),
             "warnings": [],
             "scoreboard": scoreboard,

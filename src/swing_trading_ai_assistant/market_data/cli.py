@@ -950,7 +950,7 @@ def _latest_staged_scan_session(scan_dir: Path) -> date | None:
 def _read_json_mapping(path: Path) -> dict[str, Any] | None:
     try:
         raw: Any = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     return cast(dict[str, Any], raw) if isinstance(raw, dict) else None
 

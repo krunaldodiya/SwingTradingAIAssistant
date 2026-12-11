@@ -290,3 +290,100 @@ def test_pass_bar_minimums_and_verdicts() -> None:
 
     board = sp.build_scoreboard(winners15, session_count=10)
     assert board["pass_bar"]["status"] == "IN_PROGRESS"
+
+
+def test_session_count_counts_forward_updates_only(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    closes = [100.0 + i for i in range(10)] + [125.0] + [124.0] * 390
+    bars = _bars(closes, opens={11: 126.0})
+    regime = _regime(bars)
+    first = sp.update_staged_paper(
+        root, _day(30), _scan(), bars_by_symbol={"AAA": bars}, regime_by_date=regime
+    )
+    assert first["scoreboard"]["session_count"] == 1
+    assert any(
+        "sessions 1 below" in reason
+        for reason in first["scoreboard"]["pass_bar"]["reasons"]
+    )
+    second = sp.update_staged_paper(
+        root, _day(31), _scan(), bars_by_symbol={"AAA": bars}, regime_by_date=regime
+    )
+    assert second["scoreboard"]["session_count"] == 2
+    rerun = sp.update_staged_paper(
+        root, _day(31), _scan(), bars_by_symbol={"AAA": bars}, regime_by_date=regime
+    )
+    assert rerun["scoreboard"]["session_count"] == 2
+
+
+def test_malformed_and_deeply_nested_state_degrades(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    store = root / "staged-paper-v1"
+    store.mkdir()
+    bars = _bars(_confirm_closes(), opens={11: 126.0, 13: 127.0})
+    (store / "state.json").write_text("{not json")
+    result = sp.update_staged_paper(
+        root,
+        _day(20),
+        _scan(),
+        bars_by_symbol={"AAA": bars},
+        regime_by_date=_regime(bars),
+    )
+    assert result["status"] == "UNAVAILABLE"
+    assert "MALFORMED_STATE" in result["warnings"]
+    (store / "state.json").write_text("[" * 5000 + "]" * 5000)
+    result2 = sp.update_staged_paper(
+        root,
+        _day(20),
+        _scan(),
+        bars_by_symbol={"AAA": bars},
+        regime_by_date=_regime(bars),
+    )
+    assert result2["status"] == "UNAVAILABLE"
+
+
+def test_future_bars_do_not_leak_into_earlier_update(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    bars = _bars(_confirm_closes(), opens={11: 126.0, 13: 127.0})
+    sp.update_staged_paper(
+        root,
+        _day(12),
+        _scan(),
+        bars_by_symbol={"AAA": bars},
+        regime_by_date=_regime(bars),
+    )
+    record = _state(root)["records"][0]
+    assert record["state"] == "CONFIRMED"
+    assert record["staged_entry"] is None
+    assert record["baseline_outcome"]["status"] == "ACTIVE"
+
+
+def test_confirm_at_expiry_boundary(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    closes = [100.0 + i for i in range(10)] + [125.0] + [124.0] * 9 + [128.0, 127.0]
+    bars = _bars(closes, opens={11: 126.0, 21: 127.0})
+    sp.update_staged_paper(
+        root,
+        _day(21),
+        _scan(),
+        bars_by_symbol={"AAA": bars},
+        regime_by_date=_regime(bars),
+    )
+    record = _state(root)["records"][0]
+    assert record["state"] == "CONFIRMED"
+    assert record["confirm_session"] == _day(20).isoformat()
+
+
+def test_safety_jump_blocks_confirmation(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    closes = [100.0 + i for i in range(10)] + [125.0, 120.0, 170.0, 171.0]
+    bars = _bars(closes, opens={11: 126.0, 13: 171.0})
+    sp.update_staged_paper(
+        root,
+        _day(13),
+        _scan(),
+        bars_by_symbol={"AAA": bars},
+        regime_by_date=_regime(bars),
+    )
+    record = _state(root)["records"][0]
+    assert record["state"] == "WATCH"
+    assert record["confirm_session"] is None

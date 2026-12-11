@@ -550,3 +550,9 @@ def test_staged_paper_section_rendered_when_scoreboard_present(tmp_path: Path):
     assert "## Staged paper test (fake money)" in text
     assert "Pass bar (Plan 94): `PASS`" in text
     assert "no orders were placed" in text
+    stale_board = dict(built["staged_paper"])
+    stale_board["session"] = "2025-12-31"
+    _write(tmp_path / "staged-paper-v1", "scoreboard.json", stale_board)
+    built_stale = report.build_report(tmp_path, day)
+    assert built_stale is not None
+    assert "stale: scoreboard session 2025-12-31" in report.render(built_stale)
