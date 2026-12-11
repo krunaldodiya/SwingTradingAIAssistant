@@ -214,7 +214,6 @@ installer after a second confirmation click.
 |---|---|
 | `swing-daily-scan.timer` | daily 16:45 IST, with in-script weekend/holiday checks; capture first, research target 17:30 IST |
 | `swing-premarket.timer` | daily 08:30 IST projection of the latest completed after-close pass |
-| `swing-data-capture.timer` | separate 20:00 head start only; retained for rollback, disabled. Capture still runs inside the 16:45 pass. |
 
 Install or verify:
 

@@ -69,8 +69,8 @@ Merged candidate: `909963e` (code `d30de70` + docs-only owner-boundary note)
   a **17:30 IST** research target.
 - `swing-premarket.timer` is active at **08:30 IST** and generates the
   read-only projection of the latest completed after-close pass.
-- `swing-data-capture.timer` remains installed for rollback and is disabled;
-  capture is the first stage of the 16:45 pass.
+- The separate 20:00 capture head-start unit has been removed; capture is the
+  first stage of the 16:45 pass.
 - `--check` requires scan/sync/backup timers enabled and the retired timers
   disabled.
 - `swing-daily-scan.service` sets `SWING_CAPTURE_PROVIDER=nse-bhavcopy` and

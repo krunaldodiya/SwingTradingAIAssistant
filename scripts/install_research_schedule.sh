@@ -8,8 +8,8 @@
 #   research-ledger-sync.timer mirrors the private ledger to Google Drive hourly
 #   swing-data-backup.timer    daily incremental restic backup of the data root
 #
-# swing-data-capture.timer is retained as a rollback unit and remains disabled;
-# capture is the first stage of the 16:45 pass.
+# The separate 20:00 capture head-start unit has been removed; capture is the
+# first stage of the 16:45 pass and is not a separate schedule.
 #
 # Usage:
 #   scripts/install_research_schedule.sh            # install and enable all
@@ -37,8 +37,6 @@ BACKUP_CONFIG=${SWING_BACKUP_DOPPLER_CONFIG:-dev_backup}
 
 PREMARKET_SERVICE=swing-premarket.service
 PREMARKET_TIMER=swing-premarket.timer
-CAPTURE_SERVICE=swing-data-capture.service
-CAPTURE_TIMER=swing-data-capture.timer
 SCAN_SERVICE=swing-daily-scan.service
 SCAN_TIMER=swing-daily-scan.timer
 SYNC_SERVICE=research-ledger-sync.service
@@ -96,17 +94,9 @@ verify() {
       failed=1
     fi
   done
-  # The capture head-start timer is the only retired unit; the after-close pass
-  # owns capture. The pre-market projection is an active read-only stage.
-  if systemctl --user is-enabled "$CAPTURE_TIMER" >/dev/null 2>&1; then
-    echo "UNEXPECTED: $CAPTURE_TIMER is enabled; the after-close scan owns capture" >&2
-    failed=1
-  else
-    echo "disabled: $CAPTURE_TIMER"
-  fi
-  for unit in "$PREMARKET_SERVICE" "$PREMARKET_TIMER" "$CAPTURE_SERVICE" \
-      "$CAPTURE_TIMER" "$SCAN_SERVICE" "$SCAN_TIMER" "$SYNC_SERVICE" \
-      "$SYNC_TIMER" "$BACKUP_SERVICE" "$BACKUP_TIMER"; do
+  for unit in "$PREMARKET_SERVICE" "$PREMARKET_TIMER" "$SCAN_SERVICE" \
+      "$SCAN_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER" "$BACKUP_SERVICE" \
+      "$BACKUP_TIMER"; do
     if [ ! -f "$UNIT_DST/$unit" ]; then
       echo "MISSING: $unit" >&2
       failed=1
@@ -134,16 +124,15 @@ case "${1:-}" in
     exit $?
     ;;
   --uninstall)
-    for unit in "$PREMARKET_TIMER" "$CAPTURE_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
+    for unit in "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
       systemctl --user disable --now "$unit" 2>/dev/null || true
     done
     rm -f "$UNIT_DST/$PREMARKET_TIMER" "$UNIT_DST/$PREMARKET_SERVICE"
-    rm -f "$UNIT_DST/$CAPTURE_TIMER" "$UNIT_DST/$CAPTURE_SERVICE"
     rm -f "$UNIT_DST/$SCAN_TIMER" "$UNIT_DST/$SCAN_SERVICE"
     rm -f "$UNIT_DST/$SYNC_TIMER" "$UNIT_DST/$SYNC_SERVICE"
     rm -f "$UNIT_DST/$BACKUP_TIMER" "$UNIT_DST/$BACKUP_SERVICE"
     systemctl --user daemon-reload
-    echo "removed the pre-market, data capture, daily scan, ledger sync and data backup units"
+    echo "removed the pre-market, daily scan, ledger sync and data backup units"
     exit 0
     ;;
   "")
@@ -162,8 +151,6 @@ mkdir -p "$UNIT_DST" "$LOGDIR"
 }
 render "$UNIT_SRC/$PREMARKET_SERVICE" > "$UNIT_DST/$PREMARKET_SERVICE"
 render "$UNIT_SRC/$PREMARKET_TIMER" > "$UNIT_DST/$PREMARKET_TIMER"
-render "$UNIT_SRC/$CAPTURE_SERVICE" > "$UNIT_DST/$CAPTURE_SERVICE"
-render "$UNIT_SRC/$CAPTURE_TIMER" > "$UNIT_DST/$CAPTURE_TIMER"
 render "$UNIT_SRC/$SCAN_SERVICE" > "$UNIT_DST/$SCAN_SERVICE"
 render "$UNIT_SRC/$SCAN_TIMER" > "$UNIT_DST/$SCAN_TIMER"
 render "$UNIT_SRC/$SYNC_SERVICE" > "$UNIT_DST/$SYNC_SERVICE"
@@ -171,13 +158,11 @@ render "$UNIT_SRC/$SYNC_TIMER" > "$UNIT_DST/$SYNC_TIMER"
 render "$UNIT_SRC/$BACKUP_SERVICE" > "$UNIT_DST/$BACKUP_SERVICE"
 render "$UNIT_SRC/$BACKUP_TIMER" > "$UNIT_DST/$BACKUP_TIMER"
 chmod 644 "$UNIT_DST/$PREMARKET_SERVICE" "$UNIT_DST/$PREMARKET_TIMER"
-chmod 644 "$UNIT_DST/$CAPTURE_SERVICE" "$UNIT_DST/$CAPTURE_TIMER"
 chmod 644 "$UNIT_DST/$SCAN_SERVICE" "$UNIT_DST/$SCAN_TIMER"
 chmod 644 "$UNIT_DST/$SYNC_SERVICE" "$UNIT_DST/$SYNC_TIMER"
 chmod 644 "$UNIT_DST/$BACKUP_SERVICE" "$UNIT_DST/$BACKUP_TIMER"
 systemctl --user daemon-reload
 systemctl --user enable --now "$PREMARKET_TIMER"
-systemctl --user disable --now "$CAPTURE_TIMER" 2>/dev/null || true
 systemctl --user enable --now "$SCAN_TIMER"
 systemctl --user enable --now "$SYNC_TIMER"
 systemctl --user enable --now "$BACKUP_TIMER"
