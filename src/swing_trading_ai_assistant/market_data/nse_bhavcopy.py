@@ -63,15 +63,18 @@ _MAX_VOLUME: Final = (1 << 63) - 1
 _ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]\Z")
 _SYMBOL = re.compile(r"[A-Z0-9][A-Z0-9&._-]{0,63}\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
-_BONUS = re.compile(r"bonus\s+(\d+)\s*:\s*(\d+)", re.IGNORECASE)
+_BONUS = re.compile(r"bonus[\s-]*(\d+)\s*:\s*(\d+)", re.IGNORECASE)
 _SPLIT = re.compile(
     r"from\s+(?:rs\.?|re\.?)\s*([0-9.]+)\s*/?-?\s*.*?to\s+(?:rs\.?|re\.?)\s*([0-9.]+)",
     re.IGNORECASE,
 )
 _NON_PRICE_MARKERS: Final = (
     "dividend",
+    "divdend",
+    "div - rs",
     "interest",
     "meeting",
+    "meting",
     "record date",
     "right",
     "rights",

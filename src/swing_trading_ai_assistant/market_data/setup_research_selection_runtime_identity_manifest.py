@@ -5,7 +5,7 @@ from typing import Final
 SETUP_RESEARCH_SELECTION_RUNTIME_SOURCE_SHA256_V1: Final = {
     "src/swing_trading_ai_assistant/market_data/setup_research_selection.py": "032b8f4e746aea38374e75e989e18eed57b9cef296cd449817878f688b4640e6",
     "src/swing_trading_ai_assistant/market_data/agent_setup_research.py": "57478fbd56121ad82d5b16295594e8a0896ff6aea85984679fc99e119a90a4ce",
-    "src/swing_trading_ai_assistant/market_data/agent_setup_research_runtime_identity_manifest.py": "ee5b23d3795a205cbaf5ab701dd00c4e76bde8ddf30346f3758cd65f4bb2b7a0",
+    "src/swing_trading_ai_assistant/market_data/agent_setup_research_runtime_identity_manifest.py": "b1c9a9aa20b43b89cb6ae6ce83c532383a2f1a4575ee32cca77b6e6f65ea5b69",
     "src/swing_trading_ai_assistant/market_data/cli.py": "3affcedd5a64d2c5515d5497e4301c68e194a4506d00e240a606c5e2fd35fed7",
     "src/swing_trading_ai_assistant/market_data/efficient_current_nifty100_adjusted_capture.py": "999ed7bb121cd0cb49f64f0f7215ba714ec97858b689217045b824fc2e6fc86a",
     "src/swing_trading_ai_assistant/market_data/bharatstock_capture.py": "9d4b6dcd8c6bfc44d8059ec9244b0d053fa18e491b4572f8d3e20a9b4a97bd7f",
