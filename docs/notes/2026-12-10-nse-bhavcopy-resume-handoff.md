@@ -1,5 +1,10 @@
 # Resume handoff: NSE bhavcopy after Phase 1
 
+> **Superseded 2026-12-10:** Phase 2 Slice 2A/2B/2C is implemented on this
+> branch. See
+> [`2026-12-10-nse-bhavcopy-phase-2-live-cutover.md`](2026-12-10-nse-bhavcopy-phase-2-live-cutover.md).
+> This note remains as the Phase 1 handoff record.
+
 Status: **Paused by owner 2026-12-10**
 Governing Issue: [#504](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/504)
 Branch: `feat/nse-bhavcopy-live-cutover`

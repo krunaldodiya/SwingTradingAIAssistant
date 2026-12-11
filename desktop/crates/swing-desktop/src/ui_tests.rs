@@ -873,7 +873,7 @@ fn post_market_generate_waits_for_today_scan(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, _, cx| {
         content.update(cx, |state, cx| {
             state.daily.day = "2026-12-02".to_string();
-            state.daily.test_clock = Some(("2026-12-02".to_string(), 17 * 60));
+            state.daily.test_clock = Some(("2026-12-02".to_string(), 17 * 60 + 30));
             state.daily.session = None;
             state.daily.session_error = None;
             state.daily_generate(crate::screens::daily::DailyView::PostMarket, cx);
@@ -962,7 +962,7 @@ fn corrupt_daily_artifacts_are_failed_not_generated(cx: &mut TestAppContext) {
     .unwrap();
     cx.update_window(handle.into(), |_, _, cx| {
         content.update(cx, |state, cx| {
-            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60));
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60 + 30));
             state.daily_generate(crate::screens::daily::DailyView::PostMarket, cx);
         });
     })
@@ -1023,7 +1023,7 @@ fn identity_less_daily_artifacts_are_failed(cx: &mut TestAppContext) {
     .unwrap();
     cx.update_window(handle.into(), |_, _, cx| {
         content.update(cx, |state, cx| {
-            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60));
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60 + 30));
             state.daily_generate(crate::screens::daily::DailyView::PostMarket, cx);
         });
     })
@@ -1055,7 +1055,7 @@ fn unsupported_scan_schema_blocks_post_market(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         content.update(cx, |state, cx| {
             state.daily.day = "2026-11-30".to_string();
-            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60));
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60 + 30));
             state.daily.refresh(&fixture.root);
             cx.notify();
         });
@@ -1095,7 +1095,7 @@ fn valid_today_scan_allows_post_market_view(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, _, cx| {
         content.update(cx, |state, _cx| {
             state.daily.day = "2026-11-30".to_string();
-            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60));
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60 + 30));
             state.daily.refresh(&fixture.root);
             assert!(
                 state
@@ -1168,7 +1168,7 @@ fn symlinked_scan_file_blocks_post_market(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, _, cx| {
         content.update(cx, |state, cx| {
             state.daily.day = "2026-11-30".to_string();
-            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60));
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60 + 30));
             state.daily.refresh(&fixture.root);
             state.daily_generate(crate::screens::daily::DailyView::PostMarket, cx);
         });
@@ -1209,7 +1209,7 @@ fn symlinked_daily_scan_fails_closed(cx: &mut TestAppContext) {
     .unwrap();
     cx.update_window(handle.into(), |_, _, cx| {
         content.update(cx, |state, cx| {
-            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60));
+            state.daily.test_clock = Some(("2026-11-30".to_string(), 17 * 60 + 30));
             state.daily_generate(crate::screens::daily::DailyView::PostMarket, cx);
         });
     })

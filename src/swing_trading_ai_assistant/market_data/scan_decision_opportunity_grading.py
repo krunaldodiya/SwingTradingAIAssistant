@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Final, cast
 
 from . import capture_forward_adjusted_ohlcv as private_store
-from .bharatstock import BharatStockDailyPrice
+from .bharatstock import PROVIDER_SOURCE, BharatStockDailyPrice
 from .bharatstock_capture import (
     CaptureRevisionV2,
     read_bharatstock_capture_revision_v2,
@@ -50,11 +50,18 @@ _OPPORTUNITY_RATIO: Final = Decimal("1.03")
 _COST_RATE: Final = Decimal("0.0025")
 _BASIS_POINTS: Final = Decimal(10000)
 _DECIMAL_CONTEXT: Final = Context(prec=64, rounding=ROUND_HALF_EVEN)
+# The NSE capture profile lands separately; keep the grader able to select it
+# without importing the not-yet-merged capture layer.
+_NSE_PROVIDER_SOURCE: Final = "nse-bhavcopy-cm@v1"
+_PROVIDER_SOURCES: Final = {
+    "bharatstock": PROVIDER_SOURCE,
+    "nse-bhavcopy": _NSE_PROVIDER_SOURCE,
+}
 _DIGEST: Final = re.compile(r"[0-9a-f]{64}\Z")
 _INSTANT: Final = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\Z")
 _MAX_ROWS: Final = 500
 _MAX_SCHEDULE_BYTES: Final = 4 * 1024 * 1024
-_MAX_SCHEDULE_TOTAL_BYTES: Final = 64 * 1024 * 1024
+_MAX_SCHEDULE_TOTAL_BYTES: Final = 128 * 1024 * 1024
 # The calendar namespace is append-only: each scan or capture admits one
 # content-addressed full-calendar snapshot (about 4.6 KB), so a healthy store's
 # entry count rises monotonically and a low count limit is not a corruption
@@ -146,6 +153,7 @@ class _RevisionCandidate:
     observed_at: datetime
     request_sessions: frozenset[date]
     row_sessions: frozenset[date]
+    provider_source: str = PROVIDER_SOURCE
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +171,7 @@ class _SymbolBars:
     basis: str
     decision: _Bar
     window: dict[date, _Bar]
+    provider_source: str = PROVIDER_SOURCE
 
 
 @dataclass(frozen=True, slots=True)
@@ -635,6 +644,8 @@ def _revision_member(
     observed_at: datetime,
     request_sessions: frozenset[date],
     item: object,
+    *,
+    provider_source: str = PROVIDER_SOURCE,
 ) -> _RevisionCandidate:
     if type(item) is not dict:
         raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
@@ -669,6 +680,7 @@ def _revision_member(
         observed_at=observed_at,
         request_sessions=request_sessions,
         row_sessions=frozenset(row_sessions),
+        provider_source=provider_source,
     )
 
 
@@ -678,6 +690,7 @@ def _revision_entry(
     try:
         request = value["request"]
         members = value["members"]
+        provider_source = value.get("provider_source", PROVIDER_SOURCE)
         observed_at = _instant(value["observed_at"])
         recorded_identity = value["revision_identity_sha256"]
     except (KeyError, ValueError) as error:
@@ -687,6 +700,8 @@ def _revision_entry(
     if (
         type(request) is not dict
         or type(members) is not list
+        or type(provider_source) is not str
+        or not provider_source
         or recorded_identity != identity
     ):
         raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
@@ -707,7 +722,13 @@ def _revision_entry(
     if len(request_sessions) != len(request_session_items):
         raise DecisionOpportunityUnavailable("OPPORTUNITY_STORAGE_UNAVAILABLE")
     return tuple(
-        _revision_member(identity, observed_at, request_sessions, item)
+        _revision_member(
+            identity,
+            observed_at,
+            request_sessions,
+            item,
+            provider_source=provider_source,
+        )
         for item in members
     )
 
@@ -717,11 +738,13 @@ def _choose_revision(
     symbol: str,
     decision: date,
     window: tuple[date, ...],
+    *,
+    provider_source: str = PROVIDER_SOURCE,
 ) -> _RevisionCandidate | None:
     window_set = set(window)
     best: tuple[tuple[int, datetime, str], _RevisionCandidate] | None = None
     for entry in entries:
-        if entry.symbol != symbol:
+        if entry.symbol != symbol or entry.provider_source != provider_source:
             continue
         if decision not in entry.request_sessions or decision not in entry.row_sessions:
             continue
@@ -796,6 +819,7 @@ def _admit_symbol_bars(
         observed_at=revision.observed_at.isoformat().replace("+00:00", "Z"),
         price_basis=revision.price_basis,
         basis=basis,
+        provider_source=candidate.provider_source,
         decision=decision_bar,
         window=window_bars,
     )
@@ -840,6 +864,8 @@ def _read_revision_bars(
     symbols: tuple[str, ...],
     decision: date,
     window: tuple[date, ...],
+    *,
+    provider_source: str = PROVIDER_SOURCE,
 ) -> dict[str, _SymbolBars | _SymbolUnavailable]:
     wanted = set(symbols)
     with _lease(root) as lease, ExitStack() as stack:
@@ -855,7 +881,13 @@ def _read_revision_bars(
         index = _read_revision_index(operation, revisions, wanted)
         results: dict[str, _SymbolBars | _SymbolUnavailable] = {}
         for symbol in symbols:
-            candidate = _choose_revision(index, symbol, decision, window)
+            candidate = _choose_revision(
+                index,
+                symbol,
+                decision,
+                window,
+                provider_source=provider_source,
+            )
             if candidate is None:
                 results[symbol] = _SymbolUnavailable("DECISION_BAR_UNAVAILABLE")
                 continue
@@ -940,6 +972,7 @@ def _row_record(
         bar_source = {
             "revision_identity_sha256": bars.identity,
             "observed_at": bars.observed_at,
+            "provider_source": bars.provider_source,
             "price_basis": bars.price_basis,
             "basis": bars.basis,
         }
@@ -1155,11 +1188,17 @@ def _select_handle(root: Path, decision_evidence: str | None) -> str:
 
 
 def grade_scan_decision_evidence_v1(
-    root: Path, *, decision_evidence: str | None = None
+    root: Path,
+    *,
+    decision_evidence: str | None = None,
+    provider: str = "bharatstock",
 ) -> dict[str, object]:
     """Grade exactly one retained decision page from retained evidence only."""
     if not root.is_absolute():
         raise ValueError("invalid grading root")
+    provider_source = _PROVIDER_SOURCES.get(provider)
+    if provider_source is None:
+        raise ValueError("unsupported provider")
     handle = _select_handle(root, decision_evidence)
     page = _read_page(root, handle)
     scan = page.scan
@@ -1171,7 +1210,12 @@ def grade_scan_decision_evidence_v1(
     window = _window_sessions(calendar, decision)
     reasons = _reason_map(scan)
     symbols = tuple(cast(str, row["symbol"]) for row in page.rows)
-    bars_by_symbol = _read_revision_bars(root, symbols, decision, window)
+    if provider_source == PROVIDER_SOURCE:
+        bars_by_symbol = _read_revision_bars(root, symbols, decision, window)
+    else:
+        bars_by_symbol = _read_revision_bars(
+            root, symbols, decision, window, provider_source=provider_source
+        )
     rows = [
         _row_record(
             row,
@@ -1198,6 +1242,7 @@ def grade_scan_decision_evidence_v1(
     window_complete = len(window) == WINDOW_SESSIONS
     report: dict[str, object] = {
         "schema": SCHEMA,
+        "provider": provider,
         "recipe": {
             "identity": RECIPE_IDENTITY,
             "source": RECIPE_SOURCE,

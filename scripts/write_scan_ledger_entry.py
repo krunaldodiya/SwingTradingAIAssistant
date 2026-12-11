@@ -21,6 +21,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Generator
@@ -456,6 +457,12 @@ def _reason_table(scan: Json) -> list[str]:
     return lines
 
 
+def _daily_provider_label(provider: str) -> str:
+    if provider == "nse-bhavcopy":
+        return "official NSE bhavcopy daily history"
+    return "BharatStock daily history"
+
+
 def build_entry(
     *,
     scan_envelope: Json,
@@ -469,6 +476,7 @@ def build_entry(
     handle: str | None = None,
     freshness: Json | None = None,
     storage_root: Path | None = None,
+    provider: str = "bharatstock",
 ) -> str:
     """Render the complete Markdown entry for one pass."""
     scan = _scan_section(scan_envelope)
@@ -489,7 +497,7 @@ def build_entry(
         "type: scan-review",
         f"scope: Nifty 200 exact universe (200 members) - completed session {scope_session}",
         "sources: Official Nifty 200 membership; Upstox quote/circuit/corporate-action "
-        "safety evidence; BharatStock daily history",
+        f"safety evidence; {_daily_provider_label(provider)}",
         f"evidence: decision-evidence handle {evidence_handle}; scan schema "
         f"{_text(scan.get('schema'))}; scan result identity "
         f"{_text(scan.get('result_identity_sha256')) or 'not projected'}",
@@ -693,6 +701,7 @@ def _write_entry(
         status=str(args.status),
         commands=list(args.command),
         handle=handle,
+        provider=str(args.provider),
         backfill_note=(
             f"Backfilled {datetime.now(IST).strftime('%Y-%m-%d %H:%M')} IST from the "
             "retained immutable scan page named in the evidence field; the facts are "
@@ -773,6 +782,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--storage-root")
     parser.add_argument("--ledger-root", required=True)
     parser.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default=None,
+        help=(
+            "daily provider label for the sources line; defaults to the "
+            "provider named in a supplied --command"
+        ),
+    )
+    parser.add_argument(
         "--status",
         default="unconfirmed",
         choices=("recorded", "unconfirmed"),
@@ -786,6 +804,20 @@ def main(argv: list[str] | None = None) -> int:
         help="Mark the entry as reconstructed from an existing retained page.",
     )
     args = parser.parse_args(argv)
+    if args.provider is None:
+        named: set[str] = set()
+        for command in args.command:
+            match = re.search(r"--provider(?:=|\s+)([A-Za-z0-9-]+)", command)
+            if match is not None:
+                named.add(match.group(1))
+        if len(named) != 1:
+            parser.error(
+                "--provider is required when the commands do not name exactly "
+                "one daily provider"
+            )
+        args.provider = named.pop()
+        if args.provider not in {"bharatstock", "nse-bhavcopy"}:
+            parser.error(f"unsupported provider: {args.provider}")
 
     envelope = _load(str(args.scan_json))
     if envelope is None:

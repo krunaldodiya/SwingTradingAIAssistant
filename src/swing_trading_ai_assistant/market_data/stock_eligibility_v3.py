@@ -5,12 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
+from functools import lru_cache
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Final, Protocol, cast
 from zoneinfo import ZoneInfo
 
 from swing_trading_ai_assistant.research_packet.bharatstock_v2 import (
@@ -18,8 +20,13 @@ from swing_trading_ai_assistant.research_packet.bharatstock_v2 import (
     validate_bharatstock_research_packet_v2,
 )
 
-from .bharatstock import BharatStockClient, BharatStockHistory, BharatStockInstrument
-from .bharatstock_capture import schedule_identity_v2
+from .bharatstock import (
+    BharatStockClient,
+    BharatStockError,
+    BharatStockHistory,
+    BharatStockInstrument,
+)
+from .bharatstock_capture import NSE_VOLUME_BASIS, schedule_identity_v2
 from .corporate_actions import (
     CorporateActionSnapshotV1,
     UpstoxCorporateActionsClientV1,
@@ -27,8 +34,11 @@ from .corporate_actions import (
 from .credentials import AccessToken, EnvironmentAccessTokenProvider
 from .current_stock_research_v2 import CurrentStockResearchResultV2
 from .http import UrllibHttpTransport
+from .nse_bhavcopy import NseBhavcopyProvider
+from .nse_capture import NseCaptureClient
 from .runtime_source_verifier import runtime_source_sha256
 from .schedule_evidence import (
+    MAX_SCHEDULE_BYTES,
     ExpectedSessionSchedule,
     ScheduleEvidenceStore,
     ScheduleOutcome,
@@ -59,9 +69,11 @@ _QUOTE_MAX_AGE: Final = timedelta(minutes=15)
 # A provider timestamp a fraction of a second ahead of the local retrieval clock
 # is ordinary skew, not staleness; only a materially future stamp is rejected.
 _QUOTE_MAX_FUTURE_SKEW: Final = timedelta(minutes=2)
+_AFTER_CLOSE_MAX_RETRIEVAL: Final = timedelta(hours=6)
 _HISTORY_CALENDAR_DAYS: Final = 420
 _MIN_HISTORY_SESSIONS: Final = 252
 _TURNOVER_WINDOW: Final = 20
+_NSE_RECENT_EXACT_CALENDAR_DAYS: Final = 39
 _MIN_MEDIAN_TURNOVER: Final = Decimal("10000000")
 _MIN_PRICE: Final = Decimal("20")
 _MIN_CIRCUIT_DISTANCE: Final = Decimal("0.02")
@@ -80,6 +92,9 @@ _SOURCES: Final = (
     "src/swing_trading_ai_assistant/market_data/stock_observations.py",
     "src/swing_trading_ai_assistant/market_data/storage_root_lease.py",
     "src/swing_trading_ai_assistant/market_data/upstox_full_quote_v3.py",
+    "src/swing_trading_ai_assistant/market_data/nse_capture.py",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py",
+    "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py",
 )
 _LIMITATIONS: Final = (
     "This is a bounded research-safety screen, not an order, target, position size, profitability claim or suitability assessment.",
@@ -99,6 +114,10 @@ _POLICY: Final = {
     "corporate_action_blackout_days": _ACTION_BLACKOUT_DAYS,
     "quote_maximum_age_seconds": int(_QUOTE_MAX_AGE.total_seconds()),
     "quote_maximum_future_skew_seconds": int(_QUOTE_MAX_FUTURE_SKEW.total_seconds()),
+    "after_close_quote_close_alignment_seconds": int(_QUOTE_MAX_AGE.total_seconds()),
+    "after_close_quote_maximum_retrieval_seconds": int(
+        _AFTER_CLOSE_MAX_RETRIEVAL.total_seconds()
+    ),
 }
 
 
@@ -125,17 +144,215 @@ class _AdmittedObservation:
     schedule_source: str
     schedule_source_release: str
     schedule_identity_sha256: str
+    provider: str
+
+
+def _retained_schedules(  # noqa: C901 - explicit retained-schedule boundary
+    storage_root: Path,
+) -> tuple[tuple[datetime, str, date, date, frozenset[date]], ...]:
+    """Read fully classified, digest-verified NSE schedules, oldest first."""
+    schedules: list[tuple[datetime, str, date, date, frozenset[date]]] = []
+    for path in sorted((storage_root / "calendar-schedules" / "sha256").glob("*.json")):
+        digest = path.stem
+        if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            continue
+        try:
+            if path.stat().st_size > MAX_SCHEDULE_BYTES:
+                continue
+            raw = path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != digest:
+                continue
+            payload = json.loads(raw)
+        except (OSError, ValueError):
+            continue
+        if type(payload) is not dict:
+            continue
+        value = cast(dict[str, object], payload)
+        release = value.get("source_release")
+        if (
+            type(value.get("schema_version")) is not int
+            or value["schema_version"] not in {1, 2, 3}
+            or value.get("source") != "nse-upstox-composed-calendar"
+            or type(release) is not str
+            or re.fullmatch(r"composed-calendar@v1=[0-9a-f]{64}", release) is None
+            or value.get("timezone") != "Asia/Kolkata"
+        ):
+            continue
+        try:
+            covered_from = date.fromisoformat(str(value["covered_from"]))
+            covered_to = date.fromisoformat(str(value["covered_to"]))
+            as_of = datetime.fromisoformat(str(value["as_of"]).replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (
+            as_of.tzinfo is None
+            or as_of.utcoffset() != timedelta(0)
+            or covered_from > covered_to
+        ):
+            continue
+        sessions = value.get("sessions")
+        closures = value.get("closures")
+        if type(sessions) is not list or type(closures) is not list:
+            continue
+        trade_dates: set[date] = set()
+        closed_dates: set[date] = set()
+        invalid = False
+        raw_sessions = cast(list[object], sessions)
+        raw_closures = cast(list[object], closures)
+        for raw_item, destination in (
+            (raw_sessions, trade_dates),
+            (raw_closures, closed_dates),
+        ):
+            for item in raw_item:
+                if type(item) is not dict:
+                    invalid = True
+                    break
+                try:
+                    classified = date.fromisoformat(
+                        str(cast(dict[str, object], item)["trade_date"])
+                    )
+                except (KeyError, TypeError, ValueError):
+                    invalid = True
+                    break
+                if not covered_from <= classified <= covered_to:
+                    invalid = True
+                    break
+                if destination is closed_dates:
+                    reason = cast(dict[str, object], item).get("reason")
+                    if (
+                        type(reason) is not str
+                        or not reason
+                        or reason.startswith("UNRESOLVED_")
+                    ):
+                        invalid = True
+                        break
+                destination.add(classified)
+            if invalid:
+                break
+        if invalid or trade_dates & closed_dates:
+            continue
+        # A usable schedule classifies every date in its coverage; an omitted
+        # date is not silently treated as a closure.
+        if len(trade_dates) + len(closed_dates) != (covered_to - covered_from).days + 1:
+            continue
+        schedules.append(
+            (as_of, digest, covered_from, covered_to, frozenset(trade_dates))
+        )
+    schedules.sort(key=lambda item: (item[0], item[1]))
+    return tuple(schedules)
+
+
+@lru_cache(maxsize=32)
+def _compose_expected_sessions(
+    storage_root_text: str,
+    start: date,
+    end: date,
+    require_end: bool,
+) -> tuple[date, ...]:
+    schedules = _retained_schedules(Path(storage_root_text))
+    if not schedules:
+        raise ValueError("retained NSE schedule does not cover the requested range")
+    covered: dict[date, bool] = {}
+    for _as_of, _digest, covered_from, covered_to, sessions in schedules:
+        lower = max(start, covered_from)
+        upper = min(end, covered_to)
+        if lower > upper:
+            continue
+        for ordinal in range(lower.toordinal(), upper.toordinal() + 1):
+            current = date.fromordinal(ordinal)
+            covered[current] = current in sessions
+    absent = [
+        date.fromordinal(ordinal)
+        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        if date.fromordinal(ordinal) not in covered
+    ]
+    if absent:
+        raise ValueError("retained NSE schedule does not cover the requested range")
+    ordered = tuple(sorted(session for session, open_ in covered.items() if open_))
+    if require_end and (not ordered or ordered[-1] != end):
+        raise ValueError("retained NSE schedule does not include the end session")
+    return ordered
+
+
+def nse_expected_sessions(
+    storage_root: Path,
+    start: date,
+    end: date,
+    *,
+    require_end: bool = True,
+) -> tuple[date, ...]:
+    """Compose the newest digest-verified NSE schedule revision per date."""
+    if start > end:
+        raise ValueError("invalid NSE session range")
+    return _compose_expected_sessions(str(storage_root), start, end, require_end)
+
+
+def nse_raw_session_published(storage_root: Path, session: date) -> bool:
+    """True only for a complete retained official NSE bhavcopy session."""
+    try:
+        provider = NseBhavcopyProvider(storage_root=storage_root, as_of=session)
+    except (OSError, ValueError):
+        return False
+    return provider.cached_session_published(session)
+
+
+def _validate_recent_nse_history(
+    storage_root: Path,
+    history: BharatStockHistory,
+    end: date,
+) -> None:
+    """Require every calendar-backed recent session in the NSE history.
+
+    The retained composed calendar is deliberately bounded to a short rolling
+    window. Older sessions are provider-published and only feed the 252-session
+    listing-age count; a missing older session can only fail that count closed.
+    """
+    recent_start = end - timedelta(days=_NSE_RECENT_EXACT_CALENDAR_DAYS - 1)
+    try:
+        expected = nse_expected_sessions(
+            storage_root, recent_start, end, require_end=False
+        )
+    except ValueError:
+        raise BharatStockError("HISTORY_INCOMPLETE", member_local=False) from None
+    expected_set = set(expected)
+    observed = {
+        row.session for row in history.rows if recent_start <= row.session <= end
+    }
+    if expected_set - observed:
+        raise BharatStockError("HISTORY_INCOMPLETE", member_local=False)
+    if any(
+        not nse_raw_session_published(storage_root, session)
+        for session in observed - expected_set
+    ):
+        raise BharatStockError("HISTORY_INCOMPLETE", member_local=False)
 
 
 class _LiveProviders:
     """Lazily construct the existing configured provider clients for one run."""
 
-    def __init__(self, *, clock: Callable[[], datetime]) -> None:
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], datetime],
+        storage_root: Path | None = None,
+        provider: str = "bharatstock",
+    ) -> None:
+        if provider not in {"bharatstock", "nse-bhavcopy"}:
+            raise ValueError("unsupported provider")
+        if provider == "nse-bhavcopy":
+            if storage_root is None:
+                raise ValueError("storage root required for nse-bhavcopy history")
+            if StorageRootLease.admit_existing_private_identity(storage_root) is None:
+                raise ValueError(
+                    "owner-private storage root required for nse-bhavcopy history"
+                )
         self._clock = clock
+        self._storage_root = storage_root
+        self._provider = provider
         self._token_provider: EnvironmentAccessTokenProvider | None = None
         self._quote_client: UpstoxFullQuoteV3Client | None = None
         self._actions_client: UpstoxCorporateActionsClientV1 | None = None
-        self._history_client: BharatStockClient | None = None
+        self._history_client: BharatStockClient | NseCaptureClient | None = None
 
     def _access_token(self) -> AccessToken:
         if self._token_provider is None:
@@ -152,11 +369,21 @@ class _LiveProviders:
     def get_history(
         self, instrument: BharatStockInstrument, end: date
     ) -> BharatStockHistory:
+        start = end - timedelta(days=_HISTORY_CALENDAR_DAYS - 1)
         if self._history_client is None:
-            self._history_client = BharatStockClient()
-        return self._history_client.history(
-            instrument, end - timedelta(days=_HISTORY_CALENDAR_DAYS - 1), end
-        )
+            if self._provider == "nse-bhavcopy":
+                if self._storage_root is None:
+                    raise ValueError("storage root required for nse-bhavcopy history")
+                self._history_client = NseCaptureClient(
+                    storage_root=self._storage_root,
+                    request_gate=lambda: time.sleep(0.1),
+                )
+            else:
+                self._history_client = BharatStockClient()
+        history = self._history_client.history(instrument, start, end)
+        if self._provider == "nse-bhavcopy" and self._storage_root is not None:
+            _validate_recent_nse_history(self._storage_root, history, end)
+        return history
 
     def get_corporate_actions(self, isin: str) -> CorporateActionSnapshotV1:
         if self._actions_client is None:
@@ -262,7 +489,7 @@ def _admit_observation(
         or observation.evidence_known_at != source.known_at
         or source.decision_cutoff != observation.acquisition_deadline
         or source.price_basis != packet.price_basis
-        or source.volume_basis != "SOURCE_REPORTED"
+        or source.volume_basis not in {"SOURCE_REPORTED", NSE_VOLUME_BASIS}
         or (mapping.isin, mapping.exchange, mapping.effective_symbol)
         != (member.member.isin, member.member.exchange, member.member.symbol)
         or mapping.exchange != "NSE"
@@ -286,6 +513,9 @@ def _admit_observation(
         raise ValueError("current structure evidence invalid")
     if type(mapping.instrument) is not BharatStockInstrument:
         raise ValueError("invalid current structure instrument")
+    provider = (
+        "nse-bhavcopy" if source.volume_basis == NSE_VOLUME_BASIS else "bharatstock"
+    )
     return _AdmittedObservation(
         mapping.effective_symbol,
         mapping.isin,
@@ -298,7 +528,13 @@ def _admit_observation(
         source.schedule_source,
         source.schedule_source_release,
         source.schedule_identity_sha256,
+        provider,
     )
+
+
+def _observation_provider(observation: object) -> str | None:
+    context = _admit_observation(observation)
+    return None if context is None else context.provider
 
 
 def _entry(
@@ -570,6 +806,23 @@ def _quote_integrity(
     age = quote.retrieved_at - quote.quote_timestamp
     quote_session = quote.quote_timestamp.astimezone(_IST).date()
     is_open, open_session = _is_market_session_open(schedule, quote.retrieved_at)
+    retained_session = _scheduled_session(schedule, latest_session)
+    retrieval_fresh = -_QUOTE_MAX_FUTURE_SKEW <= age <= _QUOTE_MAX_AGE
+    close_aligned = False
+    close_age: timedelta | None = None
+    if (
+        retained_session is not None
+        and not is_open
+        and quote_session == latest_session
+        and quote.retrieved_at >= retained_session.close_at
+    ):
+        close_age = quote.quote_timestamp - retained_session.close_at
+        close_aligned = (
+            -_QUOTE_MAX_AGE <= close_age <= _QUOTE_MAX_AGE
+            and quote.quote_timestamp <= quote.retrieved_at + _QUOTE_MAX_FUTURE_SKEW
+            and quote.retrieved_at - retained_session.close_at
+            <= _AFTER_CLOSE_MAX_RETRIEVAL
+        )
     details: dict[str, object] = {
         "quote_timestamp": _instant(quote.quote_timestamp),
         "quote_retrieved_at": _instant(quote.retrieved_at),
@@ -577,10 +830,14 @@ def _quote_integrity(
         "required_completed_session": latest_session.isoformat(),
         "quote_age_seconds": int(age.total_seconds()),
         "market_state": "OPEN" if is_open else "CLOSED",
+        "quote_freshness_policy": (
+            "RETRIEVAL_FRESH" if retrieval_fresh else "OFFICIAL_CLOSE_ALIGNED"
+        ),
     }
-    if age < -_QUOTE_MAX_FUTURE_SKEW or age > _QUOTE_MAX_AGE:
+    if close_age is not None:
+        details["quote_close_age_seconds"] = int(close_age.total_seconds())
+    if not retrieval_fresh and not close_aligned:
         return False, "QUOTE_TIMESTAMP_OUTSIDE_FRESHNESS_WINDOW", details
-    retained_session = _scheduled_session(schedule, latest_session)
     if retained_session is None:
         return False, "RETAINED_SCHEDULE_MISSING_COMPLETED_SESSION", details
     if quote_session < latest_session:
@@ -754,6 +1011,15 @@ def _book_failure(quote: UpstoxFullQuoteV3) -> tuple[str, str]:
     )
 
 
+def _history_label(provider: str) -> str:
+    return "official NSE bhavcopy" if provider == "nse-bhavcopy" else "BharatStock"
+
+
+def _history_code(provider: str, suffix: str) -> str:
+    prefix = "NSE_BHAVCOPY" if provider == "nse-bhavcopy" else "BHARATSTOCK"
+    return f"{prefix}_HISTORY_{suffix}"
+
+
 def _history_valid(
     value: object, context: _AdmittedObservation
 ) -> BharatStockHistory | None:
@@ -767,8 +1033,8 @@ def _history_valid(
         return None
     if (
         value.instrument != context.instrument
-        or value.request_count != 2
-        or len(value.response_sha256s) != 2
+        or not 2 <= value.request_count <= 512
+        or len(value.response_sha256s) != value.request_count
         or value.rows[-1].session != context.latest_completed_session
         or any(row.session > context.latest_completed_session for row in value.rows)
     ):
@@ -1135,8 +1401,8 @@ def _evaluate_stock_eligibility_from_admitted_record_v3(  # noqa: C901 - explici
             _entry(
                 "PROVIDER_OBSERVABLE_HISTORY",
                 "UNKNOWN",
-                "BHARATSTOCK_HISTORY_UNAVAILABLE",
-                "The bounded BharatStock completed-history request was unavailable, so no substitute history is used.",
+                _history_code(context.provider, "UNAVAILABLE"),
+                f"The bounded {_history_label(context.provider)} completed-history request was unavailable, so no substitute history is used.",
             )
         )
         return _unknown(
@@ -1154,8 +1420,8 @@ def _evaluate_stock_eligibility_from_admitted_record_v3(  # noqa: C901 - explici
             _entry(
                 "PROVIDER_OBSERVABLE_HISTORY",
                 "UNKNOWN",
-                "BHARATSTOCK_HISTORY_INSUFFICIENT_OR_MISALIGNED",
-                "The provider history did not supply at least 252 valid completed sessions ending at the retained decision session.",
+                _history_code(context.provider, "INSUFFICIENT_OR_MISALIGNED"),
+                f"The {_history_label(context.provider)} history did not supply at least 252 valid completed sessions ending at the retained decision session.",
                 None,
                 {
                     "minimum_history_sessions": _MIN_HISTORY_SESSIONS,
@@ -1184,8 +1450,8 @@ def _evaluate_stock_eligibility_from_admitted_record_v3(  # noqa: C901 - explici
         _entry(
             "PROVIDER_OBSERVABLE_HISTORY",
             "PASS",
-            "BHARATSTOCK_HISTORY_COVERS_RETAINED_SESSION",
-            "The bounded BharatStock history is identity-bound, ordered and ends at the retained completed decision session with the required number of rows.",
+            _history_code(context.provider, "COVERS_RETAINED_SESSION"),
+            f"The bounded {_history_label(context.provider)} history is identity-bound, ordered and ends at the retained completed decision session with the required number of rows.",
             history_references,
             {
                 "history_session_count": len(history.rows),
@@ -1318,16 +1584,39 @@ def _evaluate_stock_eligibility_from_admitted_record_v3(  # noqa: C901 - explici
     )
 
 
+def _live_providers(
+    *, clock: Callable[[], datetime], storage_root: Path, provider: str
+) -> _V3Providers:
+    """Build the live provider stack without changing the BharatStock test seam."""
+    if provider == "bharatstock":
+        return _LiveProviders(clock=clock)
+    if provider == "nse-bhavcopy":
+        return _LiveProviders(clock=clock, storage_root=storage_root, provider=provider)
+    raise ValueError("unsupported provider")
+
+
 def evaluate_stock_eligibility_from_record_v3(
-    storage_root: Path, observation: str
+    storage_root: Path,
+    observation: str,
+    *,
+    provider: str = "bharatstock",
+    providers: _V3Providers | None = None,
 ) -> dict[str, object]:
     """Read one retained record and run the bounded automatic V3 safety screen."""
     root, handle = _valid_request(storage_root, observation)
+    retained = read_stock_observation_v1(root, handle)
+    actual_provider = _observation_provider(retained)
+    if actual_provider is not None and actual_provider != provider:
+        raise ValueError("observation provider does not match the requested provider")
     return _evaluate_stock_eligibility_from_admitted_record_v3(
-        read_stock_observation_v1(root, handle),
+        retained,
         handle,
         storage_root=root,
-        providers=_LiveProviders(clock=_utc_now),
+        providers=(
+            _live_providers(clock=_utc_now, storage_root=root, provider=provider)
+            if providers is None
+            else providers
+        ),
         clock=_utc_now,
     )
 

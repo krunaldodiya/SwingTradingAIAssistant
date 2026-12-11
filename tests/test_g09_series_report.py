@@ -23,7 +23,10 @@ def test_series_report_aggregates_pages(
     module = _module()
     monkeypatch.setattr(module, "_select", lambda *args, **kwargs: ["a", "b"])
 
-    def page(root: Path, handle: str) -> dict[str, object]:
+    def page(
+        root: Path, handle: str, *, provider: str = "bharatstock"
+    ) -> dict[str, object]:
+        assert provider == "bharatstock"
         return {
             "handle": handle,
             "state": "COMPLETE",
@@ -57,9 +60,15 @@ def test_series_page_uses_grader_keyword(
     module = _module()
     seen: list[str] = []
 
-    def grade(root: Path, *, decision_evidence: str | None = None) -> dict[str, object]:
+    def grade(
+        root: Path,
+        *,
+        decision_evidence: str | None = None,
+        provider: str = "bharatstock",
+    ) -> dict[str, object]:
         assert root == tmp_path
         assert decision_evidence == "handle"
+        assert provider == "nse-bhavcopy"
         seen.append("called")
         return {
             "report_state": "COMPLETE",
@@ -70,7 +79,47 @@ def test_series_page_uses_grader_keyword(
         }
 
     monkeypatch.setattr(module, "grade_scan_decision_evidence_v1", grade)
-    page = module._page(tmp_path, "handle")
+    page = module._page(tmp_path, "handle", provider="nse-bhavcopy")
     assert seen == ["called"]
     assert page["state"] == "COMPLETE"
     assert page["candidate_rows"] == 1
+
+
+def test_series_report_passes_and_records_the_provider(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    module = _module()
+    seen: list[str] = []
+    monkeypatch.setattr(module, "_select", lambda *args, **kwargs: ["a"])
+
+    def page(
+        root: Path, handle: str, *, provider: str = "bharatstock"
+    ) -> dict[str, object]:
+        seen.append(provider)
+        return {
+            "handle": handle,
+            "state": "PARTIAL",
+            "candidate_rows": 0,
+            "candidate_hits": 0,
+            "missed_opportunities": 0,
+            "opportunities": 0,
+        }
+
+    monkeypatch.setattr(module, "_page", page)
+    assert (
+        module.main(
+            [
+                "--storage-root",
+                str(tmp_path),
+                "--provider",
+                "nse-bhavcopy",
+                "--output",
+                "json",
+            ]
+        )
+        == 0
+    )
+    report = json.loads(capsys.readouterr().out)
+    assert seen == ["nse-bhavcopy"]
+    assert report["selection"]["provider"] == "nse-bhavcopy"
+    assert report["series_state"] == "PENDING"

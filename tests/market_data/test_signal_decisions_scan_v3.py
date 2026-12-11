@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
+import zipfile
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -2077,3 +2079,202 @@ def test_scan_signal_decisions_v3_attaches_breadth_v2_preserving_closed_schema(
     breadth_v2 = cast(dict[str, object], regime["breadth_v2"])
     assert breadth_v2["regime_v2"] == "UNKNOWN"
     assert breadth_v2["leadership_watchlist"] == []
+
+
+def _write_nse_schedule(
+    root: Path,
+    *,
+    covered_from: date,
+    covered_to: date,
+    sessions: tuple[date, ...],
+) -> None:
+    session_dates = set(sessions)
+    closures = [
+        {
+            "reason": "COMPOSED_WEEKEND_POLICY",
+            "trade_date": date.fromordinal(ordinal).isoformat(),
+        }
+        for ordinal in range(covered_from.toordinal(), covered_to.toordinal() + 1)
+        if date.fromordinal(ordinal) not in session_dates
+    ]
+    raw = json.dumps(
+        {
+            "as_of": "2026-10-15T00:00:00Z",
+            "closures": closures,
+            "covered_from": covered_from.isoformat(),
+            "covered_to": covered_to.isoformat(),
+            "schema_version": 3,
+            "sessions": [{"trade_date": session.isoformat()} for session in sessions],
+            "source": "nse-upstox-composed-calendar",
+            "source_release": "composed-calendar@v1=" + "a" * 64,
+            "timezone": "Asia/Kolkata",
+        }
+    ).encode()
+    directory = root / "calendar-schedules" / "sha256"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{hashlib.sha256(raw).hexdigest()}.json").write_bytes(raw)
+
+
+def _write_nse_bars(root: Path, rows: list[dict[str, object]]) -> None:
+    directory = root / "adjusted_daily" / "provider=nse-bhavcopy" / "req=fixture"
+    directory.mkdir(parents=True, exist_ok=True)
+    table = pa.table(
+        {
+            "symbol": [row["symbol"] for row in rows],
+            "session": [row["session"] for row in rows],
+            "open": [100.0] * len(rows),
+            "high": [101.0] * len(rows),
+            "low": [99.0] * len(rows),
+            "close": [100.5] * len(rows),
+            "volume": [1000] * len(rows),
+        }
+    )
+    pq.write_table(table, directory / "data.parquet")
+
+
+def test_nse_store_reader_drops_a_recent_gap_series(tmp_path: Path) -> None:
+    sessions = (
+        date(2026, 10, 12),
+        date(2026, 10, 13),
+        date(2026, 10, 14),
+        date(2026, 10, 15),
+    )
+    _write_nse_schedule(
+        tmp_path,
+        covered_from=date(2026, 9, 1),
+        covered_to=date(2026, 10, 15),
+        sessions=sessions,
+    )
+    rows = [{"symbol": "AAA", "session": session} for session in sessions] + [
+        {"symbol": "BBB", "session": session}
+        for session in (sessions[0], sessions[2], sessions[3])
+    ]
+    _write_nse_bars(tmp_path, rows)
+
+    bars = scan_module._load_historical_bars_by_symbol(  # pyright: ignore[reportPrivateUsage]
+        tmp_path, ("AAA", "BBB"), provider="nse-bhavcopy"
+    )
+
+    assert set(bars["AAA"]) == set(sessions)
+    assert bars["BBB"] == {}
+
+
+def test_nse_store_reader_fails_closed_without_a_schedule(tmp_path: Path) -> None:
+    _write_nse_bars(
+        tmp_path,
+        [{"symbol": "AAA", "session": date(2026, 10, 12)}],
+    )
+
+    bars = scan_module._load_historical_bars_by_symbol(  # pyright: ignore[reportPrivateUsage]
+        tmp_path, ("AAA",), provider="nse-bhavcopy"
+    )
+
+    assert bars["AAA"] == {}
+
+
+def test_nse_store_reader_leaves_an_empty_store_empty(tmp_path: Path) -> None:
+    bars = scan_module._load_historical_bars_by_symbol(  # pyright: ignore[reportPrivateUsage]
+        tmp_path, ("AAA",), provider="nse-bhavcopy"
+    )
+
+    assert bars == {"AAA": {}}
+
+
+def test_nse_store_reader_leaves_an_empty_provider_dir_empty(tmp_path: Path) -> None:
+    (tmp_path / "adjusted_daily" / "provider=nse-bhavcopy").mkdir(parents=True)
+
+    bars = scan_module._load_historical_bars_by_symbol(  # pyright: ignore[reportPrivateUsage]
+        tmp_path, ("AAA",), provider="nse-bhavcopy"
+    )
+
+    assert bars == {"AAA": {}}
+
+
+def _write_nse_raw_session(root: Path, session: date) -> None:
+    directory = (
+        root
+        / "bhavcopy-raw"
+        / "source=nse-cm"
+        / "format=udiff"
+        / f"session={session.isoformat()}"
+    )
+    directory.mkdir(parents=True)
+    lines = [
+        "TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,"
+        "OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,TtlTradgVol,"
+        "TtlTrfVal,TtlNbOfTxsExctd",
+        f"{session},{session},CM,NSE,STK,1,INE002A01018,RELIANCE,EQ,"
+        "100,101,99,100.5,100.5,100,1000,1000000,10",
+    ]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            f"BhavCopy_NSE_CM_0_0_0_{session:%Y%m%d}_F_0000.csv",
+            "\n".join(lines) + "\n",
+        )
+    body = buffer.getvalue()
+    sha = hashlib.sha256(body).hexdigest()
+    (directory / f"{sha}.zip").write_bytes(body)
+    (directory / f"{sha}.json").write_text(
+        json.dumps(
+            {
+                "schema": "nse-bhavcopy-raw@v1",
+                "session": session.isoformat(),
+                "format": "udiff",
+                "sha256": sha,
+            }
+        )
+    )
+
+
+def test_nse_store_reader_keeps_a_published_special_session(tmp_path: Path) -> None:
+    sessions = (
+        date(2026, 10, 12),
+        date(2026, 10, 13),
+        date(2026, 10, 14),
+        date(2026, 10, 15),
+    )
+    special = date(2026, 10, 11)
+    _write_nse_schedule(
+        tmp_path,
+        covered_from=date(2026, 9, 1),
+        covered_to=date(2026, 10, 15),
+        sessions=sessions,
+    )
+    _write_nse_raw_session(tmp_path, special)
+    _write_nse_bars(
+        tmp_path,
+        [{"symbol": "AAA", "session": session} for session in (*sessions, special)],
+    )
+
+    bars = scan_module._load_historical_bars_by_symbol(  # pyright: ignore[reportPrivateUsage]
+        tmp_path, ("AAA",), provider="nse-bhavcopy"
+    )
+
+    assert set(bars["AAA"]) == {*sessions, special}
+
+
+def test_nse_store_reader_drops_an_unpublished_special_session(tmp_path: Path) -> None:
+    sessions = (
+        date(2026, 10, 12),
+        date(2026, 10, 13),
+        date(2026, 10, 14),
+        date(2026, 10, 15),
+    )
+    special = date(2026, 10, 11)
+    _write_nse_schedule(
+        tmp_path,
+        covered_from=date(2026, 9, 1),
+        covered_to=date(2026, 10, 15),
+        sessions=sessions,
+    )
+    _write_nse_bars(
+        tmp_path,
+        [{"symbol": "AAA", "session": session} for session in (*sessions, special)],
+    )
+
+    bars = scan_module._load_historical_bars_by_symbol(  # pyright: ignore[reportPrivateUsage]
+        tmp_path, ("AAA",), provider="nse-bhavcopy"
+    )
+
+    assert bars["AAA"] == {}

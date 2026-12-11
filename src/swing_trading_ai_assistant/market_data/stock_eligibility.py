@@ -14,6 +14,7 @@ from swing_trading_ai_assistant.research_packet.bharatstock_v2 import (
     validate_bharatstock_research_packet_v2,
 )
 
+from .bharatstock_capture import NSE_VOLUME_BASIS
 from .current_stock_research_v2 import CurrentStockResearchResultV2
 from .runtime_source_verifier import runtime_source_sha256
 from .stock_eligibility_runtime_identity_manifest import (
@@ -161,7 +162,7 @@ def _evaluate_stock_eligibility_from_admitted_record_v2(
         or observation.evidence_known_at != source.known_at
         or source.decision_cutoff != observation.acquisition_deadline
         or source.price_basis != packet.price_basis
-        or source.volume_basis != "SOURCE_REPORTED"
+        or source.volume_basis not in {"SOURCE_REPORTED", NSE_VOLUME_BASIS}
         or (mapping.isin, mapping.exchange, mapping.effective_symbol)
         != (member.member.isin, member.member.exchange, member.member.symbol)
         or mapping.exchange != "NSE"

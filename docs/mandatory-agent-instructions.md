@@ -276,13 +276,13 @@ candidates only, unless the owner explicitly requests another depth. Every
 applicable stage in the chosen depth must run; name any stage that did not run
 and why.
 
-Use the latest completed official session and never mix sessions. The owner's
-recorded current-day capture rule (at or after 20:00 IST; see
-`docs/notes/2026-09-22-next-sprint-and-linux-handoff.md`) governs when to attempt
-today's current-session capture; the scheduled 20:30 IST after-close run is the
-diary's current-session pass. These time rules govern capture and the automatic
-diary, not whether research may be requested or executed: an on-demand research
-pass is allowed at any time. Before the current day's session data is published,
+Use the latest completed official session and never mix sessions. The current
+capture/timer contract is the provider-neutral NSE cutover: the single scheduled
+pass starts capture at 16:45 IST and targets research by 17:30 IST (see
+`docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md` and
+`docs/workflows/automated-nifty100-scan.md`). These time rules govern capture and
+the automatic diary, not whether research may be requested or executed: an
+on-demand research pass is allowed at any time. Before the current day's session data is published,
 a pass uses the latest completed official session (live quotes inform safety
 only); state that limitation rather than refusing or deferring the request.
 Before a pass, check the owner's private research ledger;

@@ -19,7 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -29,21 +29,31 @@ from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
     read_scan_decision_evidence_completed_session_v1,
     read_scan_decision_evidence_metadata_v1,
 )
+from swing_trading_ai_assistant.market_data.stock_eligibility_v3 import (
+    nse_expected_sessions,
+    nse_raw_session_published,
+)
 
 SCHEMA = "benchmark-freshness@v1"
 STORE_NAMESPACE = "adjusted_daily"
-STORE_PROVIDER = "provider=bharatstock"
+_ADMITTED_PROVIDERS = frozenset({"bharatstock", "nse-bhavcopy"})
 
 
-def _store_last_session(storage_root: Path) -> date | None:
-    """Return the newest session present in the benchmark store."""
-    directory = storage_root / STORE_NAMESPACE / STORE_PROVIDER
+def _store_provider(provider: str) -> str:
+    if provider not in _ADMITTED_PROVIDERS:
+        raise ValueError("unsupported provider")
+    return f"provider={provider}"
+
+
+def _store_sessions(storage_root: Path, provider: str = "bharatstock") -> set[date]:
+    """Return every session present in the benchmark store."""
+    directory = storage_root / STORE_NAMESPACE / _store_provider(provider)
     if not directory.is_dir():
-        return None
+        return set()
     import pyarrow.parquet as _pyarrow_parquet  # noqa: PLC0415 - optional heavy import
 
     reader: Any = cast(Any, _pyarrow_parquet)
-    newest: date | None = None
+    sessions: set[date] = set()
     for path in sorted(directory.rglob("*.parquet")):
         try:
             table: Any = reader.read_table(path, columns=["session"])
@@ -51,9 +61,17 @@ def _store_last_session(storage_root: Path) -> date | None:
         except (OSError, ValueError):
             continue
         for value in values:
-            if isinstance(value, date) and (newest is None or value > newest):
-                newest = value
-    return newest
+            if isinstance(value, date):
+                sessions.add(value)
+    return sessions
+
+
+def _store_last_session(
+    storage_root: Path, provider: str = "bharatstock"
+) -> date | None:
+    """Return the newest session present in the benchmark store."""
+    sessions = _store_sessions(storage_root, provider)
+    return max(sessions) if sessions else None
 
 
 def _bound_session(storage_root: Path, handle: str | None = None) -> str | None:
@@ -101,13 +119,17 @@ def _bound_session(storage_root: Path, handle: str | None = None) -> str | None:
 
 
 def check(
-    *, storage_root: Path, expected: str | None, evidence_handle: str | None = None
+    *,
+    storage_root: Path,
+    expected: str | None,
+    evidence_handle: str | None = None,
+    provider: str = "bharatstock",
 ) -> dict[str, object]:
-    store_last = _store_last_session(storage_root)
+    store_last = _store_last_session(storage_root, provider)
     bound = expected or _bound_session(storage_root, evidence_handle)
     report: dict[str, object] = {
         "schema": SCHEMA,
-        "store_namespace": f"{STORE_NAMESPACE}/{STORE_PROVIDER}",
+        "store_namespace": f"{STORE_NAMESPACE}/{_store_provider(provider)}",
         "store_last_session": store_last.isoformat() if store_last else None,
         "expected_session": bound,
         "state": "UNKNOWN",
@@ -128,6 +150,29 @@ def check(
     else:
         report["state"] = "STALE"
         report["lag_sessions_approx"] = (date.fromisoformat(bound) - store_last).days
+    if provider == "nse-bhavcopy":
+        recent_start = store_last - timedelta(days=38)
+        try:
+            expected_recent = set(
+                nse_expected_sessions(
+                    storage_root, recent_start, store_last, require_end=False
+                )
+            )
+        except ValueError:
+            report["state"] = "UNKNOWN"
+            report["reason"] = "retained NSE schedule does not cover the recent window"
+            return report
+        observed_recent = {
+            session
+            for session in _store_sessions(storage_root, provider)
+            if recent_start <= session <= store_last
+        }
+        if expected_recent - observed_recent or any(
+            not nse_raw_session_published(storage_root, session)
+            for session in observed_recent - expected_recent
+        ):
+            report["state"] = "STALE"
+            report["reason"] = "recent store sessions do not match the NSE calendar"
     return report
 
 
@@ -136,6 +181,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--storage-root", required=True)
     parser.add_argument("--expected-session")
     parser.add_argument("--evidence-handle")
+    parser.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     parser.add_argument("--output", choices=("table", "json"), default="table")
     args = parser.parse_args(argv)
 
@@ -157,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         storage_root=root,
         expected=args.expected_session,
         evidence_handle=args.evidence_handle,
+        provider=args.provider,
     )
     state = report["state"]
     if args.output == "json":

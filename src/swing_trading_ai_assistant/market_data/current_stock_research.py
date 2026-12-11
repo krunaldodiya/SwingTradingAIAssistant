@@ -27,14 +27,17 @@ from .bharatstock import (
     PRICE_BASIS,
     PROVIDER_SOURCE,
     VOLUME_BASIS,
-    BharatStockClient,
     BharatStockInstrument,
 )
 from .bharatstock_capture import (
+    BHARATSTOCK_CAPTURE_PROFILE,
+    CapturePriceClient,
+    CaptureProfile,
     CaptureRequestV2,
     CaptureResultV2,
     CaptureRevisionUnavailableV2,
     CaptureRevisionV2,
+    bind_capture_request_profile,
     capture_bharatstock_v2,
     read_bharatstock_capture_revision_v2,
     schedule_identity_v2,
@@ -86,7 +89,7 @@ _MAX_RECEIPT_BYTES: Final = 8_192
 _MAX_OPERATION: Final = timedelta(minutes=30)
 _LIMITATIONS: Final = (
     "price_action_only",
-    "source_reported_bharatstock_ohlc",
+    "source_reported_daily_provider_ohlc",
     "not_trade_eligibility",
     "structure_not_claimed",
     "not_historical_point_in_time_qualification",
@@ -358,7 +361,7 @@ def research_current_stock_v1(
     clock: CurrentStockResearchClockV1 | None = None,
     calendar_transport: HttpTransport | None = None,
     snapshot_transport: HttpTransport | None = None,
-    price_client: BharatStockClient | None = None,
+    price_client: CapturePriceClient | None = None,
 ) -> CurrentStockResearchResultV1:
     """Prepare and project one stock; injected ports never select alternate providers."""
     try:
@@ -383,7 +386,7 @@ def _research_current_stock(
     clock: CurrentStockResearchClockV1 | None,
     calendar_transport: HttpTransport | None,
     snapshot_transport: HttpTransport | None,
-    price_client: BharatStockClient | None,
+    price_client: CapturePriceClient | None,
 ) -> CurrentStockResearchResultV1:
     symbol, root = _admit_input(symbol, storage_root, refresh)
     active_clock = _SystemClock() if clock is None else clock
@@ -651,12 +654,16 @@ def _prepare_capture(
     root: Path,
     lease: StorageRootLease,
     window: _Window,
-    client: BharatStockClient | None,
+    client: CapturePriceClient | None,
     *,
     refresh: bool,
     prior: CaptureRevisionV2 | None,
     request_attempt_observer: Callable[[CaptureRequestV2], None] | None = None,
 ) -> CaptureResultV2:
+    profile = getattr(client, "capture_profile", BHARATSTOCK_CAPTURE_PROFILE)
+    if type(profile) is not CaptureProfile:
+        raise ValueError("capture profile is invalid")
+    request = bind_capture_request_profile(request, profile)
     if (
         refresh
         and prior is not None

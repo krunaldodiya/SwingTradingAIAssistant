@@ -271,6 +271,8 @@ def test_entry_is_appended_once_per_handle(tmp_path: Path) -> None:
                 str(scan_path),
                 "--ledger-root",
                 str(ledger),
+                "--provider",
+                "bharatstock",
                 "--status",
                 "unconfirmed",
             ]
@@ -408,6 +410,8 @@ def test_concurrent_writers_record_one_entry(tmp_path: Path) -> None:
         str(scan_path),
         "--ledger-root",
         str(ledger),
+        "--provider",
+        "bharatstock",
         "--status",
         "recorded",
     ]
@@ -435,7 +439,16 @@ def test_writer_discards_partial_entry_on_failure(tmp_path: Path, monkeypatch) -
         raise OSError(13, "Permission denied")
 
     monkeypatch.setattr(writer.os, "chmod", fail_chmod)
-    code = writer.main(["--scan-json", str(scan_path), "--ledger-root", str(ledger)])
+    code = writer.main(
+        [
+            "--scan-json",
+            str(scan_path),
+            "--ledger-root",
+            str(ledger),
+            "--provider",
+            "bharatstock",
+        ]
+    )
     assert code == 2
     assert list((ledger / "entries" / "2026").glob("*.md")) == []
 
@@ -447,7 +460,17 @@ def test_publish_is_atomic_and_leaves_no_staging_file(tmp_path: Path) -> None:
     scan_path = tmp_path / "scan.json"
     scan_path.write_text(json.dumps(_scan_payload()))
     assert (
-        writer.main(["--scan-json", str(scan_path), "--ledger-root", str(ledger)]) == 0
+        writer.main(
+            [
+                "--scan-json",
+                str(scan_path),
+                "--ledger-root",
+                str(ledger),
+                "--provider",
+                "bharatstock",
+            ]
+        )
+        == 0
     )
     files = list((ledger / "entries" / "2026").iterdir())
     assert [path.suffix for path in files] == [".md"]
@@ -468,7 +491,17 @@ def test_staging_leftover_is_not_treated_as_a_record(tmp_path: Path) -> None:
     payload["decision_evidence_handle"] = handle
     scan_path.write_text(json.dumps(payload))
     assert (
-        writer.main(["--scan-json", str(scan_path), "--ledger-root", str(ledger)]) == 0
+        writer.main(
+            [
+                "--scan-json",
+                str(scan_path),
+                "--ledger-root",
+                str(ledger),
+                "--provider",
+                "bharatstock",
+            ]
+        )
+        == 0
     )
     published = [path for path in directory.iterdir() if path.name.endswith(".md")]
     assert len(published) == 2  # the stranded temp file plus the real entry
@@ -700,3 +733,57 @@ def test_handle_scoped_check_ignores_other_days(tmp_path: Path) -> None:
         storage_root=storage, ledger_root=ledger, since=None, handle="d" * 64
     )
     assert [row["state"] for row in by_handle] == ["OK"]
+
+
+def test_entry_labels_the_nse_daily_provider() -> None:
+    text = writer.build_entry(
+        scan_envelope=_scan_payload(),
+        analysis=None,
+        research=None,
+        lifecycle=None,
+        now=datetime(2026, 12, 10, 20, 45, tzinfo=IST),
+        status="recorded",
+        commands=["signal-decisions scan --provider nse-bhavcopy"],
+        provider="nse-bhavcopy",
+    )
+
+    assert "official NSE bhavcopy daily history" in text
+    assert "BharatStock daily history" not in text
+
+
+def test_main_requires_an_explicit_provider_without_command_evidence(
+    tmp_path: Path,
+) -> None:
+    ledger = tmp_path / "ledger"
+    (ledger / "entries" / "2026").mkdir(parents=True)
+    scan_path = tmp_path / "scan.json"
+    scan_path.write_text(json.dumps(_scan_payload()))
+
+    with pytest.raises(SystemExit) as raised:
+        writer.main(["--scan-json", str(scan_path), "--ledger-root", str(ledger)])
+
+    assert raised.value.code == 2
+
+
+def test_main_infers_the_provider_from_a_recorded_command(tmp_path: Path) -> None:
+    ledger = tmp_path / "ledger"
+    (ledger / "entries" / "2026").mkdir(parents=True)
+    scan_path = tmp_path / "scan.json"
+    scan_path.write_text(json.dumps(_scan_payload()))
+
+    assert (
+        writer.main(
+            [
+                "--scan-json",
+                str(scan_path),
+                "--ledger-root",
+                str(ledger),
+                "--command",
+                "signal-decisions scan --provider nse-bhavcopy",
+            ]
+        )
+        == 0
+    )
+    entry = next((ledger / "entries" / "2026").glob("*.md")).read_text()
+    assert "official NSE bhavcopy daily history" in entry
+    assert "BharatStock daily history" not in entry

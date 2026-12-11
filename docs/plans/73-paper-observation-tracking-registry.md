@@ -8,10 +8,11 @@ A human trader and an external AI agent harness can log confirmed `RESEARCH_CAND
 
 ```bash
 # Log new candidates from a scan and update tracking status:
-signal-decisions track --storage-root ROOT --log-scan scan_result.json --output table
+signal-decisions track --storage-root ROOT --provider nse-bhavcopy \
+  --log-scan scan_result.json --output table
 
 # Display current paper trade portfolio tracking status:
-signal-decisions track --storage-root ROOT --output table
+signal-decisions track --storage-root ROOT --provider nse-bhavcopy --output table
 ```
 
 This delivers Outcome G11 on the project roadmap: proving forward swing performance with zero real-money risk before any capital or broker integration is introduced.

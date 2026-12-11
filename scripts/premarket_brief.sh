@@ -9,6 +9,9 @@
 #   SWING_REPO, SWING_STORAGE_ROOT, SWING_DESKTOP_CONFIG_DIR,
 #   SWING_DATE_OVERRIDE (YYYY-MM-DD, for tests/dry runs), SWING_DRY_RUN=1,
 #   SWING_ENSURE_ENVIRONMENT=0 (skip the local environment/source preflight)
+#   SWING_PREMARKET_LEASE_WAIT_SECONDS, SWING_PREMARKET_LEASE_POLL_SECONDS
+#   SWING_PREMARKET_LEASE_STATE_COMMAND (lease probe: FREE or BUSY)
+#   SWING_PREMARKET_LEASE_PYTHON (interpreter for the default lease probe)
 set -u
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
@@ -20,6 +23,14 @@ umask 077
 WATCHLIST="$CONFIG/watchlist.json"
 MARKET_DATA="$REPO/.venv/bin/market-data"
 LOG="$STORE/daily-scan/desktop/premarket.log"
+LEASE_WAIT_SECONDS=${SWING_PREMARKET_LEASE_WAIT_SECONDS:-1800}
+LEASE_POLL_SECONDS=${SWING_PREMARKET_LEASE_POLL_SECONDS:-30}
+case "$LEASE_WAIT_SECONDS" in
+  '' | *[!0-9]*) LEASE_WAIT_SECONDS=1800 ;;
+esac
+case "$LEASE_POLL_SECONDS" in
+  '' | *[!0-9]*) LEASE_POLL_SECONDS=30 ;;
+esac
 
 if [ "${SWING_DRY_RUN:-0}" = "1" ]; then
   echo "WOULD_PROJECT $STAMP"
@@ -50,6 +61,83 @@ if [ -L "$STORE/daily-scan/desktop" ]; then
   exit 75
 fi
 chmod 700 "$STORE/daily-scan/desktop"
+
+# A manual or scheduled scan can hold the storage-root lease at 08:30. The
+# projection is read-only, so wait for the lease instead of losing the brief to
+# a one-shot collision. The wait is bounded and logged; after the budget the CLI
+# still runs once so the retained record names STORAGE_LEASE_BUSY explicitly.
+lease_state() {
+  if [ -n "${SWING_PREMARKET_LEASE_STATE_COMMAND:-}" ]; then
+    bash -c "$SWING_PREMARKET_LEASE_STATE_COMMAND" 2> /dev/null || echo UNKNOWN
+    return
+  fi
+  PYTHONPATH="$REPO/src${PYTHONPATH:+:$PYTHONPATH}" \
+    "${SWING_PREMARKET_LEASE_PYTHON:-python3}" - "$STORE" <<'PY'
+import os
+import sys
+from pathlib import Path
+
+try:
+    from swing_trading_ai_assistant.market_data.storage_root_lease import (
+        LeaseOutcome,
+        StorageRootLease,
+    )
+except Exception:  # noqa: BLE001 - an unavailable probe is not proof of a holder
+    print("UNKNOWN")
+    raise SystemExit(0)
+
+root = Path(sys.argv[1])
+try:
+    if not os.path.lexists(root / ".ingestion.lock"):
+        print("FREE")
+    else:
+        identity = StorageRootLease.admit_existing_private_identity(root)
+        if identity is None:
+            print("BUSY")
+        else:
+            result = StorageRootLease.try_acquire_existing_identity(root, identity)
+            if result.outcome is LeaseOutcome.ACQUIRED and result.lease is not None:
+                result.lease.close()
+                print("FREE")
+            else:
+                print("BUSY")
+except Exception:  # noqa: BLE001 - fail closed for a held or unsafe root
+    print("BUSY")
+PY
+}
+
+lease_busy() {
+  # Only an explicit FREE proves that no capture holds the root.
+  case "$(lease_state)" in
+    FREE) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+if lease_busy; then
+  echo "$(date -Is) premarket: storage-root lease busy; waiting up to ${LEASE_WAIT_SECONDS}s" \
+    >> "$LOG"
+  lease_deadline=$(( $(date +%s) + LEASE_WAIT_SECONDS ))
+  while lease_busy; do
+    now=$(date +%s)
+    if [ "$now" -ge "$lease_deadline" ]; then
+      break
+    fi
+    sleep_for=$LEASE_POLL_SECONDS
+    remaining=$(( lease_deadline - now ))
+    [ "$sleep_for" -le "$remaining" ] || sleep_for=$remaining
+    [ "$sleep_for" -gt 0 ] || sleep_for=1
+    sleep "$sleep_for"
+  done
+  if lease_busy; then
+    echo "$(date -Is) premarket: storage-root lease still busy after ${LEASE_WAIT_SECONDS}s; invoking brief for an explicit BLOCKED record" \
+      >> "$LOG"
+  else
+    echo "$(date -Is) premarket: storage-root lease free; invoking brief" \
+      >> "$LOG"
+  fi
+fi
+
 ARGS=(premarket-brief --storage-root "$STORE" --for-session "$STAMP" --output json)
 if [ -f "$WATCHLIST" ]; then
   ARGS+=(--watchlist-file "$WATCHLIST")

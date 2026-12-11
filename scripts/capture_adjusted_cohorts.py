@@ -26,10 +26,22 @@ import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
 from swing_trading_ai_assistant.market_data.historical_nifty_universe import (
     read_historic_nifty_universe,
 )
+from swing_trading_ai_assistant.market_data.stock_eligibility_v3 import (
+    nse_expected_sessions,
+    nse_raw_session_published,
+)
 
 COHORT_SIZE: Final = 100
 UNIVERSE_MEMBERS: Final = 200
-ADJUSTED_RELATIVE: Final = Path("adjusted_daily") / "provider=bharatstock"
+_ADMITTED_PROVIDERS: Final = frozenset({"bharatstock", "nse-bhavcopy"})
+
+
+def _adjusted_relative(provider: str) -> Path:
+    if provider not in _ADMITTED_PROVIDERS:
+        raise ValueError("unsupported provider")
+    return Path("adjusted_daily") / f"provider={provider}"
+
+
 SNAPSHOT_RELATIVE: Final = Path("universe_snapshots") / "nifty-universe-v3.json"
 
 
@@ -110,16 +122,18 @@ def _session_date(value: object) -> date | None:
     return None
 
 
-def retained_sessions(storage_root: Path) -> dict[str, date]:
-    """Newest retained adjusted session per composite instrument key.
+def _retained_session_sets(
+    storage_root: Path, provider: str = "bharatstock"
+) -> dict[str, set[date]]:
+    """Retained adjusted sessions per composite instrument key.
 
     The production dataset stores ``isin``, ``exchange``, and ``symbol`` as
     separate columns; the universe key is their composite. Reading only
     ``symbol`` would never match a cohort member.
     """
-    newest: dict[str, date] = {}
+    retained: dict[str, set[date]] = {}
     for path in sorted(
-        (storage_root / ADJUSTED_RELATIVE).rglob("*.parquet"),
+        (storage_root / _adjusted_relative(provider)).rglob("*.parquet"),
     ):
         try:
             table = pq.read_table(
@@ -145,11 +159,20 @@ def retained_sessions(storage_root: Path) -> dict[str, date]:
                 or session is None
             ):
                 continue
-            key = _instrument_key(isin, exchange, symbol)
-            observed = newest.get(key)
-            if observed is None or session > observed:
-                newest[key] = session
-    return newest
+            retained.setdefault(_instrument_key(isin, exchange, symbol), set()).add(
+                session
+            )
+    return retained
+
+
+def retained_sessions(
+    storage_root: Path, provider: str = "bharatstock"
+) -> dict[str, date]:
+    """Newest retained adjusted session per composite instrument key."""
+    return {
+        key: max(sessions)
+        for key, sessions in _retained_session_sets(storage_root, provider).items()
+    }
 
 
 def _cohorts(members: tuple[str, ...]) -> list[tuple[str, ...]]:
@@ -165,14 +188,59 @@ def _missing(
     return [key for key in cohort if key not in retained or retained[key] < stamp]
 
 
-def plan(storage_root: Path, stamp: date, stage_start: date) -> dict[str, object]:
+def _missing_starts(
+    missing: list[str], retained: dict[str, date], stage_start: date
+) -> dict[str, date]:
+    starts: dict[str, date] = {}
+    for key in missing:
+        observed = retained.get(key)
+        starts[key] = (
+            stage_start
+            if observed is None
+            else max(observed + timedelta(days=1), stage_start)
+        )
+    return starts
+
+
+def _nse_missing(
+    cohort: tuple[str, ...],
+    retained: dict[str, set[date]],
+    expected: tuple[date, ...],
+) -> tuple[list[str], dict[str, date]]:
+    missing: list[str] = []
+    starts: dict[str, date] = {}
+    for key in cohort:
+        sessions = retained.get(key, set())
+        absent = [session for session in expected if session not in sessions]
+        if absent:
+            missing.append(key)
+            starts[key] = absent[0]
+    return missing, starts
+
+
+def plan(
+    storage_root: Path,
+    stamp: date,
+    stage_start: date,
+    provider: str = "bharatstock",
+) -> dict[str, object]:
     if stage_start > stamp:
         raise ValueError("stage start is after the requested end")
     members = _universe_members(storage_root)
-    retained = retained_sessions(storage_root)
+    retained_sets = _retained_session_sets(storage_root, provider)
+    retained = {key: max(sessions) for key, sessions in retained_sets.items()}
+    expected: tuple[date, ...] | None = None
+    if provider == "nse-bhavcopy":
+        expected = nse_expected_sessions(
+            storage_root, stage_start, stamp, require_end=False
+        )
     cohorts: list[dict[str, object]] = []
     for index, cohort in enumerate(_cohorts(members)):
-        missing = _missing(cohort, retained, stamp)
+        if expected is None:
+            missing = _missing(cohort, retained, stamp)
+            starts = _missing_starts(missing, retained, stage_start)
+        else:
+            missing, starts = _nse_missing(cohort, retained_sets, expected)
         unretained = sum(1 for key in missing if key not in retained)
         if not missing:
             cohorts.append(
@@ -188,19 +256,8 @@ def plan(storage_root: Path, stamp: date, stage_start: date) -> dict[str, object
                 }
             )
             continue
-        oldest_missing = min(
-            missing,
-            key=lambda key: (
-                key in retained,
-                retained.get(key, date.min),
-            ),
-        )
-        oldest_newest = retained.get(oldest_missing)
-        start = (
-            stage_start
-            if oldest_newest is None
-            else max(oldest_newest + timedelta(days=1), stage_start)
-        )
+        oldest_missing = min(missing, key=lambda key: (starts[key], key))
+        start = starts[oldest_missing]
         if start > stamp:
             raise ValueError("cohort plan range is invalid")
         cohorts.append(
@@ -232,13 +289,38 @@ def plan(storage_root: Path, stamp: date, stage_start: date) -> dict[str, object
     }
 
 
-def verify(storage_root: Path, stamp: date, cohort_index: int) -> dict[str, object]:
+def verify(
+    storage_root: Path,
+    stamp: date,
+    cohort_index: int,
+    provider: str = "bharatstock",
+    start: date | None = None,
+) -> dict[str, object]:
     members = _universe_members(storage_root)
     cohorts = _cohorts(members)
     if not 0 <= cohort_index < len(cohorts):
         raise ValueError("cohort index is out of range")
-    retained = retained_sessions(storage_root)
-    missing = _missing(cohorts[cohort_index], retained, stamp)
+    retained_sets = _retained_session_sets(storage_root, provider)
+    if provider == "nse-bhavcopy":
+        if start is None or start > stamp:
+            raise ValueError("start is required for nse-bhavcopy verification")
+        expected = nse_expected_sessions(storage_root, start, stamp, require_end=False)
+        expected_set = set(expected)
+        missing = []
+        for key in cohorts[cohort_index]:
+            observed = {
+                session
+                for session in retained_sets.get(key, set())
+                if start <= session <= stamp
+            }
+            if expected_set - observed or any(
+                not nse_raw_session_published(storage_root, session)
+                for session in observed - expected_set
+            ):
+                missing.append(key)
+    else:
+        retained = {key: max(sessions) for key, sessions in retained_sets.items()}
+        missing = _missing(cohorts[cohort_index], retained, stamp)
     return {
         "index": cohort_index,
         "status": "COMPLETE" if not missing else "INCOMPLETE",
@@ -280,10 +362,21 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
             )
             command.add_argument("--json-out", type=Path)
             command.add_argument("--format", choices=("json", "tsv"), default="json")
+            command.add_argument(
+                "--provider",
+                choices=("bharatstock", "nse-bhavcopy"),
+                default="bharatstock",
+            )
         if name == "verify":
             command.add_argument("--stamp", type=date.fromisoformat, required=True)
             command.add_argument("--cohort-index", type=int, required=True)
+            command.add_argument("--start", type=date.fromisoformat)
             command.add_argument("--format", choices=("json", "tsv"), default="json")
+            command.add_argument(
+                "--provider",
+                choices=("bharatstock", "nse-bhavcopy"),
+                default="bharatstock",
+            )
     args = parser.parse_args(argv)
     root = args.storage_root
     try:
@@ -297,7 +390,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
             print(json.dumps(_snapshot_identity(root), sort_keys=True))
             return 0
         if args.command == "plan":
-            value = plan(root, args.stamp, args.stage_start)
+            value = plan(
+                root,
+                args.stamp,
+                args.stage_start,
+                getattr(args, "provider", "bharatstock"),
+            )
             if args.json_out is not None:
                 args.json_out.write_text(
                     json.dumps(value, indent=2, sort_keys=True) + "\n"
@@ -308,7 +406,13 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
                 else _tsv(value)
             )
             return 0
-        value = verify(root, args.stamp, args.cohort_index)
+        value = verify(
+            root,
+            args.stamp,
+            args.cohort_index,
+            getattr(args, "provider", "bharatstock"),
+            getattr(args, "start", None),
+        )
         if args.format == "json":
             print(json.dumps(value, sort_keys=True))
         else:

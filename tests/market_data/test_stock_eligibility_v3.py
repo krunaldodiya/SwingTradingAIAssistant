@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections.abc import Callable
@@ -19,7 +20,9 @@ import swing_trading_ai_assistant.market_data.stock_eligibility_v3 as stock_elig
 from swing_trading_ai_assistant.market_data.bharatstock import (
     BharatStockClient,
     BharatStockDailyPrice,
+    BharatStockError,
     BharatStockHistory,
+    BharatStockInstrument,
 )
 from swing_trading_ai_assistant.market_data.corporate_actions import (
     UPSTOX_CORPORATE_ACTIONS_ADAPTER_RELEASE_V1,
@@ -1119,7 +1122,14 @@ def test_v3_eligibility_enforces_exact_quote_freshness_boundary(
     source = observation.packet.source("MARKET_STRUCTURE")
     assert source is not None
     providers = _Providers(
-        _quote(source.admitted_sessions[-1], quote_age=quote_age),
+        _quote(
+            source.admitted_sessions[-1],
+            timestamp=datetime.combine(
+                source.admitted_sessions[-1], datetime.min.time(), UTC
+            )
+            + timedelta(hours=9),
+            quote_age=quote_age,
+        ),
         _history(observation),
         _actions(observation),
     )
@@ -1210,3 +1220,613 @@ def test_v3_eligibility_output_limit_accepts_exact_bound_and_rejects_one_more() 
     assert len(_canonical_bytes(at_limit)) == _MAX_RESULT_BYTES
     with pytest.raises(ValueError, match="result exceeds output limit"):
         finalize("x" * (remaining + 1))
+
+
+def _retain_schedule(
+    root: Path,
+    start: date,
+    end: date,
+    sessions: tuple[date, ...],
+) -> None:
+    directory = root / "calendar-schedules" / "sha256"
+    directory.mkdir(parents=True, exist_ok=True)
+    session_dates = set(sessions)
+    closures = [
+        {
+            "reason": "COMPOSED_WEEKEND_POLICY",
+            "trade_date": date.fromordinal(ordinal).isoformat(),
+        }
+        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        if date.fromordinal(ordinal) not in session_dates
+    ]
+    raw = json.dumps(
+        {
+            "as_of": "2026-10-23T00:00:00Z",
+            "closures": closures,
+            "covered_from": start.isoformat(),
+            "covered_to": end.isoformat(),
+            "schema_version": 3,
+            "sessions": [{"trade_date": session.isoformat()} for session in sessions],
+            "source": "nse-upstox-composed-calendar",
+            "source_release": "composed-calendar@v1=" + "a" * 64,
+            "timezone": "Asia/Kolkata",
+        }
+    ).encode()
+    (directory / f"{hashlib.sha256(raw).hexdigest()}.json").write_bytes(raw)
+
+
+def test_live_providers_use_the_nse_history_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    start = end - timedelta(days=419)
+    _retain_schedule(tmp_path, start, end, (end,))
+    seen: dict[str, object] = {}
+    calls: list[tuple[object, date, date]] = []
+
+    def history(instrument: BharatStockInstrument) -> BharatStockHistory:
+        row = BharatStockDailyPrice(
+            end,
+            Decimal("100"),
+            Decimal("102"),
+            Decimal("99"),
+            Decimal("101"),
+            1000,
+            Decimal("101"),
+            Decimal("1"),
+        )
+        return BharatStockHistory(
+            instrument,
+            (row,),
+            datetime(2026, 10, 23, tzinfo=UTC),
+            ("a" * 64, "b" * 64),
+            2,
+        )
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+        def history(
+            self,
+            instrument,  # noqa: ANN001
+            start,  # noqa: ANN001
+            end,  # noqa: ANN001
+        ):
+            calls.append((instrument, start, end))
+            return history(instrument)
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    instrument = BharatStockInstrument("INE002A01018", "NSE", "RELIANCE")
+    result = providers.get_history(instrument, end)
+
+    assert result.instrument == instrument
+    assert seen["storage_root"] == tmp_path
+    assert "sessions" not in seen
+    assert callable(seen["request_gate"])
+    assert calls[0][0] == instrument
+    assert calls[0][2] == end
+
+
+def test_live_providers_reject_nse_without_a_storage_root() -> None:
+    with pytest.raises(ValueError, match="storage root required"):
+        stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+            clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+            provider="nse-bhavcopy",
+        )
+
+
+def test_history_valid_accepts_multi_source_nse_history() -> None:
+    instrument = BharatStockInstrument("INE002A01018", "NSE", "RELIANCE")
+    end = date(2026, 12, 9)
+    rows = tuple(
+        BharatStockDailyPrice(
+            date(2026, 11, 9) + timedelta(days=index),
+            Decimal("100"),
+            Decimal("101"),
+            Decimal("99"),
+            Decimal("100.5"),
+            1000,
+            None,
+            None,
+        )
+        for index in range(31)
+    )
+    history = BharatStockHistory(
+        instrument,
+        rows,
+        datetime(2026, 12, 10, tzinfo=UTC),
+        tuple(f"{index:064x}" for index in range(1, 32)),
+        31,
+    )
+    context = stock_eligibility_v3_module._AdmittedObservation(  # pyright: ignore[reportPrivateUsage]
+        symbol="RELIANCE",
+        isin="INE002A01018",
+        instrument=instrument,
+        latest_completed_session=end,
+        mapping_identity_sha256="a" * 64,
+        structure_source_identity_sha256="b" * 64,
+        capture_revision_identity_sha256="c" * 64,
+        schedule_evidence_sha256="d" * 64,
+        schedule_source="nse-upstox-composed-calendar",
+        schedule_source_release="composed-calendar@v1=" + "e" * 64,
+        schedule_identity_sha256="f" * 64,
+        provider="nse-bhavcopy",
+    )
+
+    assert (
+        stock_eligibility_v3_module._history_valid(history, context)  # pyright: ignore[reportPrivateUsage]
+        is history
+    )
+
+
+def test_live_providers_reject_a_missing_recent_nse_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    start = end - timedelta(days=419)
+    previous = end - timedelta(days=1)
+    _retain_schedule(tmp_path, start, end, (previous, end))
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            del start, end
+            row = BharatStockDailyPrice(
+                previous,
+                Decimal("100"),
+                Decimal("102"),
+                Decimal("99"),
+                Decimal("101"),
+                1000,
+                Decimal("101"),
+                Decimal("1"),
+            )
+            return BharatStockHistory(
+                instrument,
+                (row,),
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    with pytest.raises(BharatStockError) as error:
+        providers.get_history(
+            BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
+        )
+    assert error.value.category == "HISTORY_INCOMPLETE"
+    assert error.value.member_local is False
+
+
+def test_live_providers_allow_an_older_gap_outside_the_recent_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    start = end - timedelta(days=419)
+    previous = end - timedelta(days=1)
+    older = end - timedelta(days=60)
+    _retain_schedule(tmp_path, start, end, (older, previous, end))
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            del start
+            rows = tuple(
+                BharatStockDailyPrice(
+                    session,
+                    Decimal("100"),
+                    Decimal("102"),
+                    Decimal("99"),
+                    Decimal("101"),
+                    1000,
+                    Decimal("101"),
+                    Decimal("1"),
+                )
+                for session in (previous, end)
+            )
+            return BharatStockHistory(
+                instrument,
+                rows,
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    result = providers.get_history(
+        BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
+    )
+    assert result.rows[-1].session == end
+
+
+def test_live_providers_reject_an_unknown_provider() -> None:
+    with pytest.raises(ValueError, match="unsupported provider"):
+        stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+            clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+            provider="upstox",
+        )
+
+
+def test_live_providers_require_a_recent_schedule_for_nse_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            del start
+            row = BharatStockDailyPrice(
+                end,
+                Decimal("100"),
+                Decimal("102"),
+                Decimal("99"),
+                Decimal("101"),
+                1000,
+                Decimal("101"),
+                Decimal("1"),
+            )
+            return BharatStockHistory(
+                instrument,
+                (row,),
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    with pytest.raises(BharatStockError) as error:
+        providers.get_history(
+            BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
+        )
+    assert error.value.category == "HISTORY_INCOMPLETE"
+
+
+def test_live_providers_reuse_the_bharatstock_history_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    instrument = BharatStockInstrument("INE002A01018", "NSE", "RELIANCE")
+    calls: list[object] = []
+
+    class FakeBharatClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, member, start, end):  # noqa: ANN001
+            calls.append(member)
+            row = BharatStockDailyPrice(
+                end,
+                Decimal("100"),
+                Decimal("102"),
+                Decimal("99"),
+                Decimal("101"),
+                1000,
+                Decimal("101"),
+                Decimal("1"),
+            )
+            return BharatStockHistory(
+                member,
+                (row,),
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(
+        stock_eligibility_v3_module, "BharatStockClient", FakeBharatClient
+    )
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        provider="bharatstock",
+    )
+
+    first = providers.get_history(instrument, end)
+    second = providers.get_history(instrument, end)
+
+    assert first.rows[-1].session == end
+    assert second.rows[-1].session == end
+    assert calls == [instrument, instrument]
+
+
+def test_live_providers_reuse_quote_and_action_clients(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    quote = object()
+    actions = object()
+    constructed: list[str] = []
+
+    class FakeTokenProvider:
+        def get_access_token(self) -> str:
+            return "token"
+
+    class FakeQuoteClient:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            del args, kwargs
+            constructed.append("quote")
+
+        def fetch(self, isin: str, symbol: str, token: str) -> object:
+            assert token
+            return (quote, isin, symbol)
+
+    class FakeActionsClient:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            del args, kwargs
+            constructed.append("actions")
+
+        def fetch_strict_with_access_token(self, isin: str, token: str) -> object:
+            assert token
+            return (actions, isin)
+
+    monkeypatch.setattr(
+        stock_eligibility_v3_module,
+        "EnvironmentAccessTokenProvider",
+        FakeTokenProvider,
+    )
+    monkeypatch.setattr(
+        stock_eligibility_v3_module, "UpstoxFullQuoteV3Client", FakeQuoteClient
+    )
+    monkeypatch.setattr(
+        stock_eligibility_v3_module,
+        "UpstoxCorporateActionsClientV1",
+        FakeActionsClient,
+    )
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        provider="bharatstock",
+    )
+
+    first_quote = providers.get_quote("INE002A01018", "RELIANCE")
+    second_quote = providers.get_quote("INE002A01018", "RELIANCE")
+    first_actions = providers.get_corporate_actions("INE002A01018")
+    second_actions = providers.get_corporate_actions("INE002A01018")
+
+    assert first_quote == second_quote == (quote, "INE002A01018", "RELIANCE")
+    assert first_actions == second_actions == (actions, "INE002A01018")
+    assert constructed == ["quote", "actions"]
+
+
+def test_live_providers_reject_an_extra_recent_nse_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = date(2026, 10, 23)
+    start = end - timedelta(days=419)
+    previous = end - timedelta(days=1)
+    extra = end - timedelta(days=2)
+    _retain_schedule(tmp_path, start, end, (previous, end))
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            del kwargs
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            del start
+            rows = tuple(
+                BharatStockDailyPrice(
+                    session,
+                    Decimal("100"),
+                    Decimal("102"),
+                    Decimal("99"),
+                    Decimal("101"),
+                    1000,
+                    Decimal("101"),
+                    Decimal("1"),
+                )
+                for session in (extra, previous, end)
+            )
+            return BharatStockHistory(
+                instrument,
+                rows,
+                datetime(2026, 10, 23, tzinfo=UTC),
+                ("a" * 64, "b" * 64),
+                2,
+            )
+
+    monkeypatch.setattr(stock_eligibility_v3_module, "NseCaptureClient", FakeNseClient)
+    providers = stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+        clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+        storage_root=tmp_path,
+        provider="nse-bhavcopy",
+    )
+    with pytest.raises(BharatStockError) as error:
+        providers.get_history(
+            BharatStockInstrument("INE002A01018", "NSE", "RELIANCE"), end
+        )
+    assert error.value.category == "HISTORY_INCOMPLETE"
+
+
+def test_v3_eligibility_rejects_a_provider_mismatch(tmp_path: Path) -> None:
+    observation = _structure_observation(tmp_path)
+    handle = record_stock_observation_v1(tmp_path, observation)
+
+    with pytest.raises(ValueError, match="provider does not match"):
+        stock_eligibility_v3_module.evaluate_stock_eligibility_from_record_v3(
+            tmp_path, handle, provider="nse-bhavcopy"
+        )
+
+
+def test_live_providers_require_an_owner_private_nse_root(tmp_path: Path) -> None:
+    untrusted = tmp_path / "untrusted"
+    untrusted.mkdir()
+    untrusted.chmod(0o777)
+
+    with pytest.raises(ValueError, match="owner-private"):
+        stock_eligibility_v3_module._LiveProviders(  # pyright: ignore[reportPrivateUsage]
+            clock=lambda: datetime(2026, 10, 23, tzinfo=UTC),
+            storage_root=untrusted,
+            provider="nse-bhavcopy",
+        )
+
+
+def test_v3_eligibility_accepts_an_official_close_aligned_after_close_quote(
+    tmp_path: Path,
+) -> None:
+    observation = _structure_observation(tmp_path)
+    handle = record_stock_observation_v1(tmp_path, observation)
+    source = observation.packet.source("MARKET_STRUCTURE")
+    assert source is not None
+    providers = _Providers(
+        _quote(source.admitted_sessions[-1], quote_age=timedelta(hours=2)),
+        _history(observation),
+        _actions(observation),
+    )
+
+    result = _evaluate_stock_eligibility_from_admitted_record_v3(
+        observation,
+        handle,
+        storage_root=tmp_path,
+        providers=providers,
+        clock=lambda: _NOW,
+    )
+
+    assert result["status"] == "ELIGIBLE"
+    ledger = {entry["rule_id"]: entry for entry in result["explanation_ledger"]}
+    entry = ledger["CURRENT_QUOTE_FRESHNESS_AND_INTEGRITY"]
+    assert entry["outcome"] == "PASS"
+    assert entry["derived_measurements"]["quote_freshness_policy"] == (
+        "OFFICIAL_CLOSE_ALIGNED"
+    )
+
+
+def test_v3_eligibility_rejects_a_quote_far_from_the_official_close(
+    tmp_path: Path,
+) -> None:
+    observation = _structure_observation(tmp_path)
+    handle = record_stock_observation_v1(tmp_path, observation)
+    source = observation.packet.source("MARKET_STRUCTURE")
+    assert source is not None
+    session = source.admitted_sessions[-1]
+    close = datetime.combine(session, datetime.min.time(), UTC) + timedelta(hours=10)
+    providers = _Providers(
+        _quote(
+            session,
+            timestamp=close + timedelta(minutes=20),
+            quote_age=timedelta(hours=2),
+        ),
+        _history(observation),
+        _actions(observation),
+    )
+
+    result = _evaluate_stock_eligibility_from_admitted_record_v3(
+        observation,
+        handle,
+        storage_root=tmp_path,
+        providers=providers,
+        clock=lambda: _NOW,
+    )
+
+    assert result["status"] == "UNKNOWN"
+    ledger = {entry["rule_id"]: entry for entry in result["explanation_ledger"]}
+    entry = ledger["CURRENT_QUOTE_FRESHNESS_AND_INTEGRITY"]
+    assert entry["outcome"] == "UNKNOWN"
+    assert entry["reason_code"] == "QUOTE_TIMESTAMP_OUTSIDE_FRESHNESS_WINDOW"
+    assert entry["derived_measurements"]["quote_close_age_seconds"] == 1200
+
+
+def test_v3_eligibility_rejects_a_future_dated_after_close_quote(
+    tmp_path: Path,
+) -> None:
+    observation = _structure_observation(tmp_path)
+    handle = record_stock_observation_v1(tmp_path, observation)
+    source = observation.packet.source("MARKET_STRUCTURE")
+    assert source is not None
+    session = source.admitted_sessions[-1]
+    close = datetime.combine(session, datetime.min.time(), UTC) + timedelta(hours=10)
+    providers = _Providers(
+        _quote(
+            session,
+            timestamp=close + timedelta(minutes=10),
+            quote_age=timedelta(minutes=-9),
+        ),
+        _history(observation),
+        _actions(observation),
+    )
+
+    result = _evaluate_stock_eligibility_from_admitted_record_v3(
+        observation,
+        handle,
+        storage_root=tmp_path,
+        providers=providers,
+        clock=lambda: _NOW,
+    )
+
+    assert result["status"] == "UNKNOWN"
+    ledger = {entry["rule_id"]: entry for entry in result["explanation_ledger"]}
+    assert (
+        ledger["CURRENT_QUOTE_FRESHNESS_AND_INTEGRITY"]["reason_code"]
+        == "QUOTE_TIMESTAMP_OUTSIDE_FRESHNESS_WINDOW"
+    )
+
+
+def test_v3_eligibility_rejects_an_arbitrarily_stale_after_close_quote(
+    tmp_path: Path,
+) -> None:
+    observation = _structure_observation(tmp_path)
+    handle = record_stock_observation_v1(tmp_path, observation)
+    source = observation.packet.source("MARKET_STRUCTURE")
+    assert source is not None
+    providers = _Providers(
+        _quote(source.admitted_sessions[-1], quote_age=timedelta(days=365)),
+        _history(observation),
+        _actions(observation),
+    )
+
+    result = _evaluate_stock_eligibility_from_admitted_record_v3(
+        observation,
+        handle,
+        storage_root=tmp_path,
+        providers=providers,
+        clock=lambda: _NOW,
+    )
+
+    assert result["status"] == "UNKNOWN"
+    ledger = {entry["rule_id"]: entry for entry in result["explanation_ledger"]}
+    assert (
+        ledger["CURRENT_QUOTE_FRESHNESS_AND_INTEGRITY"]["reason_code"]
+        == "QUOTE_TIMESTAMP_OUTSIDE_FRESHNESS_WINDOW"
+    )
+
+
+def test_history_reason_labels_follow_the_provider() -> None:
+    module = stock_eligibility_v3_module
+    assert (
+        module._history_code("nse-bhavcopy", "UNAVAILABLE")  # pyright: ignore[reportPrivateUsage]
+        == "NSE_BHAVCOPY_HISTORY_UNAVAILABLE"
+    )
+    assert (
+        module._history_code("bharatstock", "UNAVAILABLE")  # pyright: ignore[reportPrivateUsage]
+        == "BHARATSTOCK_HISTORY_UNAVAILABLE"
+    )
+    assert (
+        "official NSE bhavcopy" in module._history_label("nse-bhavcopy")  # pyright: ignore[reportPrivateUsage]
+    )
+    assert (
+        "BharatStock" in module._history_label("bharatstock")  # pyright: ignore[reportPrivateUsage]
+    )

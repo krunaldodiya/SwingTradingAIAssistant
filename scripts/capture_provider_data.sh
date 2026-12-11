@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Independent, incremental provider capture, run before research.
 #
-# Sub-step 1 writes the raw session cache research reads. Sub-step 2 updates the
-# adjusted-daily benchmark store per 100-member cohort. Both read only the
-# governed retained Nifty 200 snapshot and the date; neither reads the exchange
-# calendar, pair state, safety policy, or research result. Existing data is
+# The NSE path first retains the current official schedule, because the adjusted
+# planner needs an exact session list through the stamp. Sub-step 1 then writes
+# the raw session cache research reads. Sub-step 2 updates the adjusted-daily
+# benchmark store per 100-member cohort. Both read only the governed retained
+# Nifty 200 snapshot and the date; they do not read pair state, safety policy,
+# or a research result. Existing data is
 # reused: a member whose newest retained session already reaches the requested
 # end is skipped without a provider request, and an adjusted cohort is skipped
 # only when every one of its instruments already has the requested session.
@@ -22,10 +24,12 @@ PYTHON=${SWING_CAPTURE_PYTHON:-$REPO/.venv/bin/python}
 RAW=${SWING_CAPTURE_RAW_SCRIPT:-$REPO/scripts/capture_bharatstock_current.py}
 ADJUSTED_COHORTS=${SWING_CAPTURE_ADJUSTED_SCRIPT:-$REPO/scripts/capture_adjusted_cohorts.py}
 DOWNLOADER=${SWING_CAPTURE_DOWNLOADER:-$REPO/.venv/bin/equity-data-download}
-START_DAYS=${SWING_CAPTURE_START_DAYS:-45}
+START_DAYS=${SWING_CAPTURE_START_DAYS:-39}
 LOG=${SWING_LOG_DIR:-$STORE/daily-scan}
 STAMP=${SWING_DATE_OVERRIDE:-$(TZ=Asia/Kolkata date +%F)}
 UNIVERSE="$STORE/universe_snapshots/nifty-universe-v3.json"
+PROVIDER=${SWING_CAPTURE_PROVIDER:-bharatstock}
+CALENDAR=${SWING_CAPTURE_CALENDAR_SCRIPT:-$REPO/scripts/retain_current_calendar.py}
 
 STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
@@ -41,6 +45,19 @@ fi
 
 START=${SWING_CAPTURE_START:-$(date -d "$STAMP - $START_DAYS days" +%F)}
 [ -n "$START" ] || { echo "capture_invalid: invalid start date" >&2; exit 2; }
+
+# The adjusted planner needs the current session classification. The scan also
+# acquires this calendar, but it runs after capture, so a fresh day would
+# otherwise deadlock on yesterday's schedule. Retain it before any provider
+# capture; a failed preflight stops the pass instead of writing inexact data.
+if [ "$PROVIDER" = "nse-bhavcopy" ]; then
+  if ! timeout 300 "$DOPPLER" run --project "$PROJECT" --config "$CONFIG" -- \
+      "$PYTHON" "$CALENDAR" --storage-root "$STORE" --coverage-days 40 \
+      > "$LOG/calendar-$STAMP.json" 2> "$LOG/calendar-$STAMP.err"; then
+    echo "capture_invalid: current NSE calendar could not be retained; see $LOG/calendar-$STAMP.err" >&2
+    exit 3
+  fi
+fi
 
 INSTRUMENTS=$(mktemp) || exit 1
 ADJ_RESULTS=$(mktemp) || exit 1
@@ -90,6 +107,7 @@ CHECKPOINT="$LOG/capture-sessions-$STAMP.checkpoint.json"
 : > "$RAW_OUT"
 run_child "$DOPPLER" run --project "$PROJECT" --config "$CONFIG" -- \
   "$PYTHON" "$RAW" \
+  --provider "$PROVIDER" \
   --storage-root "$STORE" \
   --universe-snapshot "$UNIVERSE" \
   --start "$START" --end "$STAMP" \
@@ -124,7 +142,7 @@ ADJ_ERROR=""
 : > "$ADJ_PLAN_TSV"
 : > "$ADJ_RESULTS"
 if ! "$PYTHON" "$ADJUSTED_COHORTS" plan --storage-root "$STORE" \
-    --stamp "$STAMP" --stage-start "$START" \
+    --stamp "$STAMP" --stage-start "$START" --provider "$PROVIDER" \
     --json-out "$ADJ_PLAN_JSON" --format tsv > "$ADJ_PLAN_TSV" 2>> "$ADJ_ERR"; then
   ADJ_ERROR="ADJUSTED_PLAN_FAILED"
 fi
@@ -158,9 +176,24 @@ if [ -z "$ADJ_ERROR" ]; then
     batch_err="$LOG/capture-adjusted-$STAMP-cohort-$c_index.err"
     : > "$batch_out"
     : > "$batch_err"
+    expected_args=()
+    if [ "$PROVIDER" = "nse-bhavcopy" ]; then
+      if ! expected_output=$("$PYTHON" "$REPO/scripts/print_nse_sessions.py" \
+          --storage-root "$STORE" --start "$c_start" --end "$STAMP" \
+          2>> "$ADJ_ERR"); then
+        ADJ_ERROR="EXPECTED_SESSIONS_UNAVAILABLE"
+        printf '%s|INCOMPLETE|%s|0|%s|%s|%s|||%s|0|EXPECTED_SESSIONS_UNAVAILABLE\n' \
+          "$c_index" "$c_members" "$c_missing_count" "$c_start" "$c_oldest" \
+          "${#missing_keys[@]}" >> "$ADJ_RESULTS"
+        continue
+      fi
+      while IFS= read -r session; do
+        [ -n "$session" ] && expected_args+=(--expected-session "$session")
+      done <<< "$expected_output"
+    fi
     run_child "$DOPPLER" run --project "$PROJECT" --config "$CONFIG" -- \
-      "$DOWNLOADER" "${args[@]}" --start "$c_start" --end "$STAMP" \
-      --storage-root "$STORE" \
+      "$DOWNLOADER" "${args[@]}" --provider "$PROVIDER" "${expected_args[@]}" \
+      --start "$c_start" --end "$STAMP" --storage-root "$STORE" \
       > "$batch_out" 2> "$batch_err"
     code=$?
     cat "$batch_err" >> "$ADJ_ERR"
@@ -182,7 +215,8 @@ print(count if type(count) is int and count >= 0 else "")
 PY
 )
     verify=$("$PYTHON" "$ADJUSTED_COHORTS" verify --storage-root "$STORE" \
-      --stamp "$STAMP" --cohort-index "$c_index" --format tsv \
+      --stamp "$STAMP" --cohort-index "$c_index" --provider "$PROVIDER" \
+      --start "$c_start" --format tsv \
       2>> "$ADJ_ERR") || verify="|INCOMPLETE|0|"
     IFS='|' read -r _v_index v_status v_missing_count _v_missing <<< "$verify"
     cohort_status=COMPLETE
@@ -366,14 +400,14 @@ adj_stage_code=$?
 # --- Composite receipt ------------------------------------------------------
 RECEIPT="$LOG/capture-$STAMP.json"
 RECEIPT_STATUS=$("$PYTHON" - "$RAW_OUT" "$ADJ_STAGE" "$RECEIPT" "$STAMP" "$raw_code" \
-  "$SCRIPT_PATH" "$STARTED_AT" <<'PY'
+  "$SCRIPT_PATH" "$STARTED_AT" "$PROVIDER" <<'PY'
 import hashlib
 import json
 import sys
 import time
 
-raw_path, adj_path, receipt_path, stamp, raw_code, script_path, started_at = (
-    sys.argv[1:8]
+raw_path, adj_path, receipt_path, stamp, raw_code, script_path, started_at, provider = (
+    sys.argv[1:9]
 )
 try:
     with open(raw_path, encoding="utf-8") as handle:
@@ -419,6 +453,7 @@ adj_budget = int(adjusted.get("provider_request_budget") or 0)
 receipt = {
     "schema": "provider-capture@v3",
     "stamp": stamp,
+    "provider": provider,
     "status": "COMPLETE" if complete else "INCOMPLETE",
     "failed": failed,
     "remaining_pending": remaining,

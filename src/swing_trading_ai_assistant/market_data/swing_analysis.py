@@ -19,9 +19,10 @@ import hashlib
 import json
 import os
 import stat
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final, cast
@@ -32,6 +33,7 @@ from .bharatstock import (
     BharatStockError,
     BharatStockInstrument,
 )
+from .nse_capture import NseCaptureClient
 from .research_tier import (
     evaluate_research_tier,
     evaluate_research_tier_v2,
@@ -41,6 +43,7 @@ from .research_tier import (
 from .scan_decision_evidence import admit_retained_scan_document_v1
 from .scanner_observation_pair_state_v1 import read_scanner_pair_state_v1
 from .stock_observations import read_stock_observation_v1
+from .storage_root_lease import StorageRootLease
 
 SCHEMA: Final = "swing-analysis@v2"
 POLICY_SCHEMA: Final = "swing-analysis-policy@v1"
@@ -1302,13 +1305,47 @@ def _read_scan_bytes(path: Path) -> bytes:
         os.close(descriptor)
 
 
-def analyze_scan(scan_path: Path) -> dict[str, object]:
+def _analysis_end(scan: dict[str, object]) -> date:
+    """Bind the analysis window to the retained page, never the host-local date."""
+    timestamp = scan.get("scan_timestamp")
+    if type(timestamp) is str:
+        try:
+            parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        except ValueError:
+            parsed = None
+        if parsed is not None:
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=UTC)
+            return parsed.astimezone(UTC).date()
+    return datetime.now(UTC).date()
+
+
+def analyze_scan(
+    scan_path: Path,
+    *,
+    provider: str,
+    storage_root: Path | None = None,
+) -> dict[str, object]:
     """Read one retained scan page and analyze every candidate."""
     raw = _read_scan_bytes(scan_path)
     scan = admit_retained_scan_document_v1(raw)
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported provider")
     candidates = cast(list[dict[str, object]], scan.get("candidates") or [])
-    client = BharatStockClient()
-    end = datetime.now().date()
+    if provider == "bharatstock":
+        client: BharatStockClient | NseCaptureClient = BharatStockClient()
+    elif provider == "nse-bhavcopy":
+        if storage_root is None or not storage_root.is_absolute():
+            raise ValueError("absolute storage root required for nse-bhavcopy")
+        if StorageRootLease.admit_existing_private_identity(storage_root) is None:
+            raise ValueError("owner-private storage root required for nse-bhavcopy")
+        client = NseCaptureClient(
+            storage_root=storage_root,
+            request_gate=lambda: time.sleep(0.1),
+        )
+    else:
+        raise ValueError("unsupported provider")
+    end = _analysis_end(scan)
     start = end - timedelta(days=_LOOKBACK_DAYS)
     members: list[dict[str, object]] = []
     for candidate in candidates:
@@ -1377,6 +1414,7 @@ def analyze_scan(scan_path: Path) -> dict[str, object]:
             continue
         member.pop("analysis_identity_sha256", None)
         member["provider_history"] = {
+            "provider": provider,
             "retrieved_at": history.retrieved_at.isoformat(),
             "response_sha256s": list(history.response_sha256s),
             "request_count": history.request_count,

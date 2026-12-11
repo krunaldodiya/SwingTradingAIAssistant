@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, fields, is_dataclass, replace
 from datetime import UTC, date, datetime, timedelta
@@ -43,6 +44,7 @@ from . import capture_forward_adjusted_ohlcv as private_store
 from . import current_stock_research as legacy
 from .bharatstock import BharatStockClient
 from .bharatstock_capture import (
+    CapturePriceClient,
     CaptureRequestV2,
     CaptureResultV2,
     read_bharatstock_capture_binding_v2,
@@ -74,6 +76,7 @@ from .instrument_snapshot import (
     SnapshotInstrumentNotFoundError,
     SnapshotInstrumentUnsupportedError,
 )
+from .nse_capture import NseCaptureClient
 from .runtime_source_verifier import runtime_source_sha256
 from .schedule_evidence import ScheduleEvidenceStore, ScheduleOutcome
 from .storage_root_lease import StorageRootLeaseError
@@ -86,7 +89,7 @@ _IST: Final = ZoneInfo("Asia/Kolkata")
 _LOOKBACK_DAYS: Final = 40
 _LIMITATIONS: Final = (
     "current_research_question_readiness_only",
-    "source_reported_bharatstock_ohlc",
+    "source_reported_daily_provider_ohlc",
     "context_evidence_not_acquired_by_this_command",
     "not_trade_eligibility",
     "not_recommendation_or_scoring",
@@ -478,17 +481,27 @@ def _capture_window(
     root: Path,
     lease: legacy.StorageRootLease,
     window: legacy._Window,  # pyright: ignore[reportPrivateUsage]
-    price_client: BharatStockClient | None,
+    price_client: CapturePriceClient | None,
     *,
+    provider: str,
     refresh: bool,
     reuse_captured_terminal: bool = False,
 ) -> tuple[CaptureResultV2, CaptureRequestV2]:
     attempted: list[CaptureRequestV2] = []
     if price_client is None:
-        price_client = BharatStockClient(
-            session_cache_root=root,
-            refresh_terminal=refresh and not reuse_captured_terminal,
-        )
+        if provider == "nse-bhavcopy":
+            price_client = NseCaptureClient(
+                storage_root=root,
+                sessions=request.sessions,
+                request_gate=lambda: time.sleep(0.1),
+            )
+        elif provider == "bharatstock":
+            price_client = BharatStockClient(
+                session_cache_root=root,
+                refresh_terminal=refresh and not reuse_captured_terminal,
+            )
+        else:
+            raise ValueError("unsupported price provider")
     try:
         result = legacy._prepare_capture(  # pyright: ignore[reportPrivateUsage]
             request,
@@ -539,7 +552,8 @@ def research_current_stock_v2(
     clock: legacy.CurrentStockResearchClockV1 | None = None,
     calendar_transport: HttpTransport | None = None,
     snapshot_transport: HttpTransport | None = None,
-    price_client: BharatStockClient | None = None,
+    price_client: CapturePriceClient | None = None,
+    provider: str = "bharatstock",
     terminal_missing_diagnostic: bool = False,
     sessions_back: int = 0,
 ) -> CurrentStockResearchResultV2:
@@ -550,6 +564,8 @@ def research_current_stock_v2(
     """
     if question not in _REQUIRED:
         raise legacy.CurrentStockResearchInputError("unsupported research question")
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise legacy.CurrentStockResearchInputError("unsupported price provider")
     try:
         return _research_current_stock_v2(
             symbol,
@@ -561,6 +577,7 @@ def research_current_stock_v2(
             calendar_transport=calendar_transport,
             snapshot_transport=snapshot_transport,
             price_client=price_client,
+            provider=provider,
             sessions_back=sessions_back,
             terminal_missing_diagnostic=terminal_missing_diagnostic,
             selection_override=None,
@@ -578,7 +595,8 @@ def research_previous_completed_stock_v2(
     clock: legacy.CurrentStockResearchClockV1 | None = None,
     calendar_transport: HttpTransport | None = None,
     snapshot_transport: HttpTransport | None = None,
-    price_client: BharatStockClient | None = None,
+    price_client: CapturePriceClient | None = None,
+    provider: str = "bharatstock",
 ) -> CurrentStockResearchResultV2:
     """Acquire an independently dated prior-session packet for agent fallback.
 
@@ -589,6 +607,8 @@ def research_previous_completed_stock_v2(
     initial.canonical_json_bytes()
     if initial.symbol != symbol or initial.question != "INTEGRATED_CURRENT_RESEARCH":
         raise legacy.CurrentStockResearchInputError("prior-session request mismatch")
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise legacy.CurrentStockResearchInputError("unsupported price provider")
     try:
         return _research_current_stock_v2(
             symbol,
@@ -600,6 +620,7 @@ def research_previous_completed_stock_v2(
             calendar_transport=calendar_transport,
             snapshot_transport=snapshot_transport,
             price_client=price_client,
+            provider=provider,
             sessions_back=1,
             terminal_missing_diagnostic=False,
             selection_override=initial.data_selection_time,
@@ -617,12 +638,15 @@ def confirm_latest_completed_stock_v2(
     clock: legacy.CurrentStockResearchClockV1 | None = None,
     calendar_transport: HttpTransport | None = None,
     snapshot_transport: HttpTransport | None = None,
-    price_client: BharatStockClient | None = None,
+    price_client: CapturePriceClient | None = None,
+    provider: str = "bharatstock",
 ) -> CurrentStockResearchResultV2:
     """Recheck S after wider captures, under the original selection and deadline."""
     initial.canonical_json_bytes()
     if initial.symbol != symbol or initial.question != "INTEGRATED_CURRENT_RESEARCH":
         raise legacy.CurrentStockResearchInputError("latest confirmation mismatch")
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise legacy.CurrentStockResearchInputError("unsupported price provider")
     try:
         return _research_current_stock_v2(
             symbol,
@@ -634,6 +658,7 @@ def confirm_latest_completed_stock_v2(
             calendar_transport=calendar_transport,
             snapshot_transport=snapshot_transport,
             price_client=price_client,
+            provider=provider,
             sessions_back=0,
             terminal_missing_diagnostic=True,
             selection_override=initial.data_selection_time,
@@ -653,7 +678,8 @@ def _research_current_stock_v2(  # noqa: C901 - explicit stage boundaries are in
     clock: legacy.CurrentStockResearchClockV1 | None,
     calendar_transport: HttpTransport | None,
     snapshot_transport: HttpTransport | None,
-    price_client: BharatStockClient | None,
+    price_client: CapturePriceClient | None,
+    provider: str,
     sessions_back: int,
     terminal_missing_diagnostic: bool,
     selection_override: datetime | None,
@@ -830,6 +856,7 @@ def _research_current_stock_v2(  # noqa: C901 - explicit stage boundaries are in
                     lease,
                     window,
                     price_client,
+                    provider=provider,
                     refresh=refresh,
                     reuse_captured_terminal=reuse_captured_terminal,
                 )

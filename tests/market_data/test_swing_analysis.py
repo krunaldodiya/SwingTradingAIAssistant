@@ -9,6 +9,7 @@ from typing import cast
 import pytest
 
 from swing_trading_ai_assistant.market_data import swing_analysis as module
+from swing_trading_ai_assistant.market_data import swing_analysis_cli
 from swing_trading_ai_assistant.market_data.bharatstock import BharatStockDailyPrice
 
 
@@ -399,7 +400,7 @@ def test_analyze_scan_preserves_provider_and_identity_failures(
     )
     monkeypatch.setattr(module, "BharatStockClient", FailingClient)
 
-    report = module.analyze_scan(Path("scan.json"))
+    report = module.analyze_scan(Path("scan.json"), provider="bharatstock")
     members = report["members"]
     assert len(members) == 2
     assert members[0]["flags"] == ["PROVIDER_HISTORY_UNAVAILABLE"]
@@ -624,3 +625,121 @@ def test_weekly_alignment_recognizes_active_breakout_above_rising_20w_average() 
     assert weekly["above_twenty_week_average"] is True
     assert weekly["twenty_week_slope_up"] is True
     assert weekly["alignment"] == "ALIGNED_UP"
+
+
+def test_analyze_scan_nse_provider_constructs_the_neutral_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    class FakeNseClient:
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+    monkeypatch.setattr(module, "NseCaptureClient", FakeNseClient)
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {"candidates": [], "price_provider": "nse-bhavcopy"},
+    )
+
+    report = module.analyze_scan(
+        Path("scan.json"), provider="nse-bhavcopy", storage_root=tmp_path
+    )
+
+    assert report["members"] == []
+    assert seen["storage_root"] == tmp_path
+    assert callable(seen["request_gate"])
+
+
+def test_analyze_scan_nse_provider_requires_an_absolute_storage_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {"candidates": [], "price_provider": "nse-bhavcopy"},
+    )
+
+    with pytest.raises(ValueError, match="absolute storage root"):
+        module.analyze_scan(Path("scan.json"), provider="nse-bhavcopy")
+
+
+def test_analyze_scan_rejects_an_unknown_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {"candidates": []},
+    )
+
+    with pytest.raises(ValueError, match="unsupported provider"):
+        module.analyze_scan(Path("scan.json"), provider="upstox")
+
+
+def test_analyze_scan_nse_provider_requires_a_private_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    untrusted = tmp_path / "untrusted"
+    untrusted.mkdir()
+    untrusted.chmod(0o777)
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {"candidates": [], "price_provider": "nse-bhavcopy"},
+    )
+
+    with pytest.raises(ValueError, match="owner-private"):
+        module.analyze_scan(
+            Path("scan.json"),
+            provider="nse-bhavcopy",
+            storage_root=untrusted,
+        )
+
+
+def test_cli_swing_analysis_requires_an_explicit_provider() -> None:
+    with pytest.raises(SystemExit) as raised:
+        swing_analysis_cli.main(["--scan-json", "scan.json", "--output", "json"])
+
+    assert raised.value.code == 2
+
+
+def test_analyze_scan_binds_the_end_to_the_scan_utc_date(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    valid_candidate = {
+        "symbol": "TEST",
+        "isin": "INE000000001",
+        "exchange": "NSE",
+        "candidate_summary": {
+            "event_session": "2026-03-20",
+            "broken_high_level_inr": "175",
+        },
+        "policy_decision": {},
+    }
+    seen: list[date] = []
+
+    class FailingClient:
+        def history(self, instrument, start, end):  # noqa: ANN001
+            seen.append(end)
+            raise ValueError("provider unavailable")
+
+    monkeypatch.setattr(module, "_read_scan_bytes", lambda path: b"scan")
+    monkeypatch.setattr(
+        module,
+        "admit_retained_scan_document_v1",
+        lambda raw: {
+            "candidates": [valid_candidate],
+            "scan_timestamp": "2026-08-20T18:00:00.000000Z",
+        },
+    )
+    monkeypatch.setattr(module, "BharatStockClient", FailingClient)
+
+    module.analyze_scan(Path("scan.json"), provider="bharatstock")
+
+    assert seen == [date(2026, 8, 20)]

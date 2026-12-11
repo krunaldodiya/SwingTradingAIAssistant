@@ -14,6 +14,13 @@ The full workflow and contract links are in
 `../../docs/workflows/automated-nifty100-scan.md` and
 `../../docs/agent-usage.md`.
 
+Live daily prices use the official **NSE bhavcopy** provider. The scheduled
+16:45 IST pass captures NSE data first, then scans at 17:30; manual live scans
+must pass `--provider nse-bhavcopy`. BharatStock is retained only for rollback
+and historical evidence. The adjusted store is
+`adjusted_daily/provider=nse-bhavcopy`; raw bhavcopy is under
+`bhavcopy-raw/source=nse-cm`.
+
 ## Common commands
 
 `ROOT` is the owner's absolute private storage root. The runner uses
@@ -21,15 +28,16 @@ The full workflow and contract links are in
 
 | Task | Command |
 |---|---|
-| Nifty 200 scan (Nifty 100 priority + tier-2 fill) | `signal-decisions scan --storage-root ROOT --nifty200 --refresh --retain-decision-evidence --output json` |
-| Explicit-symbol scan (1–100 symbols) | `signal-decisions scan --storage-root ROOT --symbol A --symbol B --output json` |
-| Candidate-level swing analysis | `swing-analysis --scan-json FILE --output json` |
-| Additive research watchlist | `swing-analysis --research-tier --analysis-json FILE --output json\|table` |
-| Descriptive structural levels | `swing-analysis --levels --scan-json FILE --analysis-json FILE [--symbol SYM] --output json\|table` |
+| Nifty 200 scan (Nifty 100 priority + tier-2 fill) | `signal-decisions scan --storage-root ROOT --nifty200 --refresh --retain-decision-evidence --provider nse-bhavcopy --output json` |
+| Explicit-symbol scan (1–100 symbols) | `signal-decisions scan --storage-root ROOT --symbol A --symbol B --provider nse-bhavcopy --output json` |
+| Candidate-level swing analysis (live NSE page) | `swing-analysis --scan-json FILE --storage-root ROOT --provider nse-bhavcopy --output json` |
+| Candidate-level swing analysis (historical BharatStock page) | `swing-analysis --scan-json FILE --provider bharatstock --output json` |
+| Additive research watchlist | `swing-analysis --research-tier --analysis-json FILE --provider nse-bhavcopy --output json\|table` |
+| Descriptive structural levels | `swing-analysis --levels --scan-json FILE --analysis-json FILE --provider nse-bhavcopy [--symbol SYM] --output json\|table` |
 | Render one pass as a Markdown report | `python scripts/pass_report.py --storage-root ROOT --date YYYY-MM-DD` |
 | Gate friction (which gates bind) | `python scripts/gate_friction_report.py --storage-root ROOT --output json` |
-| Paper observation tracking | `signal-decisions track --storage-root ROOT [--log-scan FILE] --output json` |
-| Lifecycle projection | `swing-analysis --lifecycle --scan-json FILE --storage-root ROOT --analysis-json FILE --output json` |
+| Paper observation tracking | `signal-decisions track --storage-root ROOT [--log-scan FILE] --provider nse-bhavcopy --output json` |
+| Lifecycle projection | `swing-analysis --lifecycle --scan-json FILE --storage-root ROOT --provider nse-bhavcopy --analysis-json FILE --output json` |
 
 ## What the outputs mean
 

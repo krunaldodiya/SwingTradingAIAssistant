@@ -10,7 +10,7 @@ import re
 import stat
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final, cast
@@ -29,7 +29,13 @@ from .signal_decisions_scan_v3_runtime_identity_manifest import (
     SIGNAL_DECISIONS_SCAN_RUNTIME_SOURCE_SHA256_V3,
 )
 from .signal_decisions_v3 import evaluate_signal_decision_from_records_v3
-from .stock_eligibility_v3 import evaluate_stock_eligibility_from_record_v3
+from .stock_eligibility_v3 import (
+    _live_providers,  # pyright: ignore[reportPrivateUsage]
+    _V3Providers,  # pyright: ignore[reportPrivateUsage]
+    evaluate_stock_eligibility_from_record_v3,
+    nse_expected_sessions,
+    nse_raw_session_published,
+)
 from .stock_observations import (
     read_stock_observation_v1,
     record_stock_observation_v1,
@@ -48,6 +54,9 @@ _SOURCES: Final = (
     "src/swing_trading_ai_assistant/market_data/stock_observations.py",
     "src/swing_trading_ai_assistant/market_data/current_stock_research_v2.py",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py",
+    "src/swing_trading_ai_assistant/market_data/nse_capture.py",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py",
+    "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py",
 )
 _PARQUET: Any = cast(Any, _pyarrow_parquet)
 
@@ -365,26 +374,66 @@ def _read_parquet_bars_into(
         return
 
 
+_NSE_RECENT_DAYS: Final = 39
+
+
+def _drop_inexact_nse_series(
+    storage_root: Path,
+    bars_by_symbol: dict[str, dict[date, dict[str, Any]]],
+) -> None:
+    """Fail closed on an NSE adjusted series with a recent session gap."""
+    latest = [max(series) for series in bars_by_symbol.values() if series]
+    if not latest:
+        return
+    end = max(latest)
+    recent_start = end - timedelta(days=_NSE_RECENT_DAYS - 1)
+    try:
+        expected = nse_expected_sessions(
+            storage_root,
+            recent_start,
+            end,
+            require_end=False,
+        )
+    except ValueError:
+        for series in bars_by_symbol.values():
+            series.clear()
+        return
+    required = set(expected)
+    for series in bars_by_symbol.values():
+        observed = {session for session in series if recent_start <= session <= end}
+        if not series:
+            continue
+        if required - observed or any(
+            not nse_raw_session_published(storage_root, session)
+            for session in observed - required
+        ):
+            series.clear()
+
+
 def _load_historical_bars_by_symbol(
-    storage_root: Path, symbols: Iterable[str]
+    storage_root: Path, symbols: Iterable[str], *, provider: str = "bharatstock"
 ) -> dict[str, dict[date, dict[str, Any]]]:
     wanted = {symbol for symbol in symbols if symbol}
     bars_by_symbol: dict[str, dict[date, dict[str, Any]]] = {
         symbol: {} for symbol in wanted
     }
-    adjusted_dir = storage_root / "adjusted_daily" / "provider=bharatstock"
+    adjusted_dir = storage_root / "adjusted_daily" / f"provider={provider}"
     if not wanted or not adjusted_dir.exists():
         return bars_by_symbol
 
     for pq_file in sorted(adjusted_dir.rglob("*.parquet")):
         _read_parquet_bars_into(pq_file, wanted, bars_by_symbol)
+    if provider == "nse-bhavcopy":
+        _drop_inexact_nse_series(storage_root, bars_by_symbol)
     return bars_by_symbol
 
 
 def _load_historical_bars_for_symbol(
-    storage_root: Path, symbol: str
+    storage_root: Path, symbol: str, *, provider: str = "bharatstock"
 ) -> dict[date, dict[str, Any]]:
-    return _load_historical_bars_by_symbol(storage_root, (symbol,)).get(symbol, {})
+    return _load_historical_bars_by_symbol(
+        storage_root, (symbol,), provider=provider
+    ).get(symbol, {})
 
 
 def _extract_market_structure_calculation(
@@ -937,12 +986,14 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     refresh: bool,
     industry: str,
     benchmark_median_return: Decimal,
+    provider: str = "bharatstock",
     retained_handle: str | None = None,
     seeded_symbols: list[str] | None = None,
     sessions_back: int = 0,
     bound_symbols: list[str] | None = None,
     reuse_captured_terminal: bool = False,
     bars: dict[date, dict[str, Any]] | None = None,
+    providers: _V3Providers | None = None,
 ) -> tuple[dict[str, object], bool, str, str | None, str | None, str, str | None]:
     """Execute the canonical pair policy, safety eligibility, and brief generation.
 
@@ -978,6 +1029,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                 refresh=refresh,
                 sessions_back=sessions_back,
                 reuse_captured_terminal=reuse_captured_terminal,
+                provider=provider,
             )
             handle = record_stock_observation_v1(storage_root, obs_result)
     except Exception:
@@ -1021,6 +1073,8 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                 storage_root,
                 state.previous_observation_identity_sha256,
                 handle,
+                provider=provider,
+                providers=providers,
             )
         else:
             current_session = _structure_session(obs_result.packet)
@@ -1046,6 +1100,8 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                     storage_root,
                     state.previous_observation_identity_sha256,
                     state.current_observation_identity_sha256,
+                    provider=provider,
+                    providers=providers,
                 )
                 obs_result = stored
                 handle = state.current_observation_identity_sha256
@@ -1054,6 +1110,8 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
                     storage_root,
                     state.current_observation_identity_sha256,
                     handle,
+                    provider=provider,
+                    providers=providers,
                 )
                 advance_scanner_pair_state_v1(
                     storage_root,
@@ -1078,7 +1136,10 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     else:
         try:
             elig_result = evaluate_stock_eligibility_from_record_v3(
-                storage_root, handle
+                storage_root,
+                handle,
+                provider=provider,
+                providers=providers,
             )
         except Exception:
             return _unavailable_result(symbol, "OBSERVATION_OR_PROVIDER_UNAVAILABLE")
@@ -1100,7 +1161,7 @@ def _scan_stock(  # noqa: C901 - multi-family screening and anti-manipulation ga
     symbol_bars = (
         bars
         if bars is not None
-        else _load_historical_bars_for_symbol(storage_root, symbol)
+        else _load_historical_bars_for_symbol(storage_root, symbol, provider=provider)
     )
     candidate_summary: dict[str, object] | None = None
     if decision == "RESEARCH_CANDIDATE":
@@ -1294,11 +1355,15 @@ def _compute_benchmark_median_return(
     storage_root: Path,
     target_symbols: tuple[str, ...],
     bars_by_symbol: dict[str, dict[date, dict[str, Any]]] | None = None,
+    *,
+    provider: str = "bharatstock",
 ) -> Decimal:
     loaded = (
         bars_by_symbol
         if bars_by_symbol is not None
-        else _load_historical_bars_by_symbol(storage_root, target_symbols)
+        else _load_historical_bars_by_symbol(
+            storage_root, target_symbols, provider=provider
+        )
     )
     decision_session = _aligned_decision_session(loaded, target_symbols)
     ordered = {
@@ -1716,8 +1781,11 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
     evidence_rows: list[dict[str, object]] | None = None,
     warnings: list[str] | None = None,
     sessions_back: int | None = None,
+    provider: str = "bharatstock",
 ) -> dict[str, object]:
     """Scan one exact retained universe or an explicit equity list."""
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported price provider")
     if sessions_back is not None and (
         type(sessions_back) is not int or not 0 <= sessions_back <= 10
     ):
@@ -1731,6 +1799,12 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         _resolve_target_symbols(storage_root, symbols, universe)
     )
     now = datetime.now(UTC) if clock is None else clock()
+    provider_clock = clock if clock is not None else (lambda: datetime.now(UTC))
+    shared_providers = _live_providers(
+        clock=provider_clock,
+        storage_root=storage_root,
+        provider=provider,
+    )
     industry_map = _load_industry_mapping(storage_root)
     isin_by_symbol = _load_isin_by_symbol(storage_root, target_symbols)
     benchmark_symbols = (
@@ -1739,7 +1813,9 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         else target_symbols
     )
     all_bar_symbols = tuple(dict.fromkeys([*benchmark_symbols, *target_symbols]))
-    bars_by_symbol = _load_historical_bars_by_symbol(storage_root, all_bar_symbols)
+    bars_by_symbol = _load_historical_bars_by_symbol(
+        storage_root, all_bar_symbols, provider=provider
+    )
     benchmark_median, breadth_v2 = _compute_breadth_and_benchmarks_v2(
         storage_root,
         bars_by_symbol,
@@ -1774,6 +1850,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
                     refresh=True,
                     sessions_back=candidate_back,
                     reuse_captured_terminal=reuse_captured_terminal,
+                    provider=provider,
                 )
             except Exception:  # noqa: BLE001 - the per-symbol boundary reports this
                 break
@@ -1801,11 +1878,13 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
                         refresh,
                         industry_map.get(symbol, "Unknown"),
                         benchmark_median,
-                        None,
+                        provider=provider,
+                        retained_handle=None,
                         seeded_symbols=seeded_prior,
                         sessions_back=selected_back + 1,
                         reuse_captured_terminal=reuse_captured_terminal,
                         bars=bars_by_symbol.get(symbol, {}),
+                        providers=shared_providers,
                     )
                 bootstrap_pair = bool(seeded_prior)
 
@@ -1825,12 +1904,14 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
             refresh,
             ind,
             benchmark_median,
-            retained_handles.get(symbol),
-            seeded_symbols,
+            retained_handle=retained_handles.get(symbol),
+            seeded_symbols=seeded_symbols,
+            provider=provider,
             sessions_back=selected_back,
             bound_symbols=bound_symbols,
             reuse_captured_terminal=reuse_captured_terminal,
             bars=bars_by_symbol.get(symbol, {}),
+            providers=shared_providers,
         )
         trends.append(trend)
         if evidence_rows is not None:

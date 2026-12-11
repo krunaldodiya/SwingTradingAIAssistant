@@ -101,14 +101,20 @@ def _identity_columns(keys: tuple[str, ...]) -> dict[str, list[str]]:
     }
 
 
-def _adjusted(store: Path, keys: tuple[str, ...], session: str) -> None:
+def _adjusted(
+    store: Path,
+    keys: tuple[str, ...],
+    session: str,
+    *,
+    provider: str = "bharatstock",
+) -> None:
     """Write the production adjusted schema: separate identity columns."""
     import pyarrow as pa  # noqa: PLC0415 - test-only optional dependency
     import pyarrow.parquet as pq  # noqa: PLC0415
 
     identity = hashlib.sha256(",".join(keys).encode()).hexdigest()
     directory = (
-        store / "adjusted_daily" / "provider=bharatstock" / f"request={identity}"
+        store / "adjusted_daily" / f"provider={provider}" / f"request={identity}"
     )
     directory.mkdir(parents=True, exist_ok=True)
     pq.write_table(
@@ -127,6 +133,84 @@ def _adjusted(store: Path, keys: tuple[str, ...], session: str) -> None:
         ),
         directory / "data.parquet",
     )
+
+
+def _adjusted_sessions(
+    store: Path,
+    keys: tuple[str, ...],
+    sessions: tuple[str, ...],
+    *,
+    provider: str = "bharatstock",
+) -> None:
+    """Write one adjusted dataset covering several sessions per instrument."""
+    import pyarrow as pa  # noqa: PLC0415 - test-only optional dependency
+    import pyarrow.parquet as pq  # noqa: PLC0415
+
+    identity = hashlib.sha256(
+        (",".join(keys) + "|" + ",".join(sessions)).encode()
+    ).hexdigest()
+    directory = (
+        store / "adjusted_daily" / f"provider={provider}" / f"request={identity}"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    session_dates = [date.fromisoformat(session) for session in sessions]
+    row_count = len(keys) * len(session_dates)
+    identity_columns = _identity_columns(keys)
+    pq.write_table(
+        pa.table(
+            {
+                "isin": identity_columns["isin"] * len(session_dates),
+                "exchange": identity_columns["exchange"] * len(session_dates),
+                "symbol": identity_columns["symbol"] * len(session_dates),
+                "session": pa.array(
+                    [session for session in session_dates for _ in keys],
+                    type=pa.date32(),
+                ),
+                "open": [100.0] * row_count,
+                "high": [101.0] * row_count,
+                "low": [99.0] * row_count,
+                "close": [100.5] * row_count,
+                "volume": [1000] * row_count,
+            }
+        ),
+        directory / "data.parquet",
+    )
+
+
+def _retain_schedule(
+    store: Path,
+    sessions: tuple[str, ...],
+    *,
+    covered_from: str = "2026-10-01",
+    covered_to: str = "2026-11-14",
+) -> None:
+    session_dates = {date.fromisoformat(session) for session in sessions}
+    start = date.fromisoformat(covered_from)
+    end = date.fromisoformat(covered_to)
+    closures = [
+        {
+            "reason": "COMPOSED_WEEKEND_POLICY",
+            "trade_date": date.fromordinal(ordinal).isoformat(),
+        }
+        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        if date.fromordinal(ordinal) not in session_dates
+    ]
+    payload = {
+        "as_of": "2026-11-14T00:00:00Z",
+        "closures": closures,
+        "covered_from": covered_from,
+        "covered_to": covered_to,
+        "schema_version": 3,
+        "sessions": [{"trade_date": session} for session in sessions],
+        "source": "nse-upstox-composed-calendar",
+        "source_release": "composed-calendar@v1=" + "a" * 64,
+        "timezone": "Asia/Kolkata",
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    directory = store / "calendar-schedules" / "sha256"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{digest}.json").write_bytes(raw)
 
 
 def _raw_script(
@@ -671,3 +755,38 @@ def test_no_newer_noop_requires_the_raw_stage_to_see_no_stamp_session(
     adjusted = cast(dict[str, object], _receipt(tmp_path)["adjusted"])
     assert adjusted["status"] == "INCOMPLETE"
     assert adjusted["cohorts_no_newer_session"] == 0
+
+
+def test_nse_planner_detects_a_middle_session_gap(tmp_path: Path) -> None:
+    store = tmp_path / "store"
+    _governed_snapshot(store)
+    sessions = ("2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14")
+    _retain_schedule(store, sessions)
+    keys = _cohort_keys(0) + _cohort_keys(1)
+    gap_key = keys[0]
+    complete_sessions = ("2026-11-11", "2026-11-12", "2026-11-14")
+    _adjusted_sessions(store, keys, complete_sessions, provider="nse-bhavcopy")
+    present = tuple(key for key in keys if key != gap_key)
+    _adjusted_sessions(store, present, ("2026-11-13",), provider="nse-bhavcopy")
+
+    value = planner.plan(
+        store,
+        date.fromisoformat(STAMP),
+        date.fromisoformat(STAGE_START),
+        provider="nse-bhavcopy",
+    )
+
+    cohorts = cast(list[dict[str, object]], value["cohorts"])
+    assert cohorts[0]["status"] == "PENDING"
+    assert cohorts[0]["missing"] == [gap_key]
+    assert cohorts[0]["start"] == "2026-11-13"
+    assert cohorts[1]["status"] == "SKIPPED"
+    verified = planner.verify(
+        store,
+        date.fromisoformat(STAMP),
+        0,
+        provider="nse-bhavcopy",
+        start=date.fromisoformat("2026-11-13"),
+    )
+    assert verified["status"] == "INCOMPLETE"
+    assert verified["missing"] == [gap_key]

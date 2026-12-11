@@ -198,8 +198,8 @@ the authoritative contract; §4 adds exits, boundaries and prerequisites.
 | The compact agent dossier for one stock (V1–V6, optional context layers) | `market-data research-run-current --symbol SYM --storage-root ROOT --contract-version v6 [--analysis-input-file FILE] [--loss-scenario-input-file FILE] --output json` | [agent-current-research-run.md](workflows/agent-current-research-run.md) |
 | Current research plus causal candidate facts from the same observation | `market-data setup-research-current --symbol SYM --storage-root ROOT --output json` | [Plan 61](plans/61-first-use-gap-reconciliation.md) |
 | Whole-list research for an exact retained selection or an explicit list | `market-data setup-research-selection --selection-request-file FILE --selection-root DIR --storage-root ROOT --output json` (or repeated `--symbol`) | [Plan 62](plans/62-exact-selection-whole-list-research.md) |
-| Additive research watchlist over an existing swing-analysis artifact | `swing-analysis --research-tier --analysis-json FILE --output json` (or `--output table`) | [Plan 86](plans/86-additive-research-tier.md) |
-| Descriptive structural levels from an existing scan/analysis pair (not targets or advice) | `swing-analysis --levels --scan-json FILE --analysis-json FILE [--symbol SYM] --output json\|table` | [Plan 87](plans/87-research-level-evidence.md) |
+| Additive research watchlist over an existing swing-analysis artifact | `swing-analysis --research-tier --analysis-json FILE --provider nse-bhavcopy --output json` (or `--output table`) | [Plan 86](plans/86-additive-research-tier.md) |
+| Descriptive structural levels from an existing scan/analysis pair (not targets or advice) | `swing-analysis --levels --scan-json FILE --analysis-json FILE --provider nse-bhavcopy [--symbol SYM] --output json\|table` | [Plan 87](plans/87-research-level-evidence.md) |
 | Latest causal Structure break (`MATCH`/`NO_MATCH`/`UNKNOWN`) for an explicit list | `market-data setup-screen-current --symbol SYM [--symbol SYM ...] --storage-root ROOT --output json` | [causal-setup-screen.md](workflows/causal-setup-screen.md) |
 | Factual close-direction screen of an explicit 2–10 stock watchlist | `market-data watchlist-screen-current --symbol SYM --symbol SYM --close-direction UP\|DOWN\|UNCHANGED --storage-root ROOT --output json` | [watchlist-factual-screen.md](workflows/watchlist-factual-screen.md) |
 | Candidate scan plus prompt-ready briefing cards (one exact Nifty universe or explicit list) | `signal-decisions scan --storage-root ROOT (--nifty50\|--niftynext50\|--nifty100\|--nifty200) --output json [--retain-decision-evidence]` (or repeated `--symbol A --symbol B`) | [automated-nifty100-scan.md](workflows/automated-nifty100-scan.md) |
@@ -209,8 +209,8 @@ the authoritative contract; §4 adds exits, boundaries and prerequisites.
 | V3 causal decision from an earlier + later observation | `signal-decisions evaluate-v3 --previous-observation H1 --current-observation H2 --storage-root ROOT --output json` | [supported-signal-decisions.md](workflows/supported-signal-decisions.md) |
 | Revisit or compare retained observation records | `stock-observations read --observation HANDLE --storage-root ROOT --output json`; `stock-observations compare --previous H1 --current H2 --storage-root ROOT --output json` | [retained-stock-observations.md](workflows/retained-stock-observations.md) |
 | Read or aggregate retained scan decision evidence | `signal-decisions read-decision-evidence --decision-evidence HANDLE --storage-root ROOT --output json`; `signal-decisions measure-decision-evidence --storage-root ROOT --output json` | [automated-nifty100-scan.md](workflows/automated-nifty100-scan.md), [Plan 76](plans/76-source-bound-scan-decision-evidence.md) |
-| Grade one retained decision page against the frozen G09 opportunity recipe | `signal-decisions grade-decision-evidence --storage-root ROOT [--decision-evidence HANDLE] [--output json\|table]` | [automated-nifty100-scan.md](workflows/automated-nifty100-scan.md), [Plan 81](plans/81-g09-decision-opportunity-grading.md) |
-| Track paper observations from retained scans | `signal-decisions track --storage-root ROOT [--log-scan FILE] --output json` | [Plan 73](plans/73-paper-observation-tracking-registry.md) |
+| Grade one retained decision page against the frozen G09 opportunity recipe | `signal-decisions grade-decision-evidence --storage-root ROOT --provider PROVIDER [--decision-evidence HANDLE] [--output json\|table]` | [automated-nifty100-scan.md](workflows/automated-nifty100-scan.md), [Plan 81](plans/81-g09-decision-opportunity-grading.md) |
+| Track paper observations from retained scans | `signal-decisions track --storage-root ROOT --provider PROVIDER [--log-scan FILE] --output json` | [Plan 73](plans/73-paper-observation-tracking-registry.md) |
 | Completed-session volume context vs its baseline | `market-data volume-context-current --input-file FILE --storage-root ROOT --output json` | [volume-context.md](volume-context.md) |
 | Relative strength vs an explicit reference stock | `market-data relative-strength-current --input-file FILE --storage-root ROOT --output json` | [relative-strength.md](relative-strength.md) |
 | Hypothetical loss arithmetic for caller assumptions | `market-data loss-scenario --input-file FILE [--contract-version v3]` | [loss-scenario.md](workflows/loss-scenario.md) |
@@ -252,8 +252,11 @@ research packet.
 - Use for explicit question types (v2 `--question`): latest completed candle,
   price behavior, current structure, or the integrated research report.
 - Needs: an existing owner-private root. Cold or `--refresh` runs contact the
-  approved official calendar, Upstox BOD mapping and BharatStock under the
-  owner's source authorization; warm reuse revalidates retained identities.
+  approved official calendar, Upstox BOD mapping and the configured current
+  research provider. `research-current` remains the BharatStock path and has
+  no `--provider` switch; use `research-run-current --provider nse-bhavcopy`
+  for the live NSE dossier. Warm reuse revalidates retained identities, and
+  BharatStock/NSE evidence is never mixed.
 - Exits: `0` observed Price Action for the requested question; `1` structured
   unavailable/insufficient result; `2` invalid/internal.
 - Boundaries: output carries feature-local facts, source/basis labels, actual
@@ -264,7 +267,9 @@ research packet.
   adds the documented completed-session fallback; V3 event notice and V4 cohort
   comparison are owner-private; V5 adds relative-strength/volume context
   (`--analysis-input-file`); V6 adds a caller-supplied hypothetical loss
-  scenario (`--loss-scenario-input-file`).
+  scenario (`--loss-scenario-input-file`). Live capture defaults to the official
+  NSE bhavcopy path; pass `--provider nse-bhavcopy` explicitly in scripts and
+  use `--provider bharatstock` only for rollback/historical reuse.
 - Exits: `0` the dossier's required price facts are present; `1` at least one
   is missing (the JSON names it). V3–V6 context layers report their own
   readiness; for V5/V6, exit `0`/`1` still describes price availability only.
@@ -450,8 +455,9 @@ several are credential-bound and mutate retained evidence.
 |---|---|---|---|
 | `market-data download` / `coverage` / `query` | operator | persist / prove / query retained Nifty 50 scheduled-minute evidence; exits `0/2/3/4/5/130`; `download` contacts the provider, `coverage` and `query` are provider-free | [README](../README.md#downloader-v1-quickstart) |
 | `market-data probe-upstox` | operator diagnostic | validate a master-catalog instrument without writing candle data | [README](../README.md#run-the-upstox-diagnostic) |
-| `equity-data-download` | operator | configured-root structured daily OHLCV persistence | [README](../README.md#structured-daily-ohlcv-downloader) |
-| `capture-forward-adjusted-ohlcv` | operator | immutable BharatStock V2 capture evidence | [Plan 30](plans/30-capture-forward-adjusted-ohlcv-evidence-contract.md) |
+| `equity-data-download` | operator | configured-root structured daily OHLCV persistence; live NSE bhavcopy via `--provider nse-bhavcopy`, BharatStock rollback only | [README](../README.md#structured-daily-ohlcv-downloader) |
+| `scripts/capture_provider_data.sh` / `scripts/daily_after_close_scan.sh` | operator | live NSE bhavcopy raw + adjusted capture and the single 16:45 IST daily pass | [NSE PRD](prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md) |
+| `capture-forward-adjusted-ohlcv` | operator | historical immutable BharatStock V2 capture evidence (rollback/replay only) | [Plan 30](plans/30-capture-forward-adjusted-ohlcv-evidence-contract.md) |
 | `efficient-current-nifty100-adjusted-capture` | operator | official Nifty 100 BharatStock V2 capture (installed script name; internal program name `current-nifty100-bharatstock-capture`) | [Plan 33](plans/33-efficient-continuous-nifty100-capture-contract.md) |
 | `market-data historical-ohlcv-upstox-raw` / `historical-ohlcv-upstox-raw-read` | operator | complete / read one retained Upstox raw daily OHLCV revision | [Plan 28](plans/28-fixed-cohort-historical-ohlcv-revision-store-contract.md) |
 | `market-data cohort-current` / `regime-current` | agent (retained) | see §4.3 — usable by the agent, plan-level contracts | Plans 19/20 |
@@ -542,10 +548,13 @@ code disagree, the command output wins.
    `--niftynext50`, `--nifty100`, `--nifty200`); `--nifty100` scans exactly the
    Nifty 100. The nightly diary uses `--nifty200`. Historical Nifty 500 evidence
    remains preserved, but no scan path resolves Nifty 500.
-7. **Capture naming.** The installed script is
-   `efficient-current-nifty100-adjusted-capture`; its internal program name is
-   `current-nifty100-bharatstock-capture`; Plan 33 also records the retired
-   yfinance-era flow. Use the installed script and current BharatStock contract.
+7. **Capture naming.** The live daily path is
+   `scripts/daily_after_close_scan.sh`, which calls
+   `scripts/capture_provider_data.sh` with `SWING_CAPTURE_PROVIDER=nse-bhavcopy`
+   at 16:45 IST. The installed
+   `efficient-current-nifty100-adjusted-capture` / internal
+   `current-nifty100-bharatstock-capture` and Plan 33 are historical
+   BharatStock rollback paths, not the live provider.
 8. **Exit codes for the scan, tracking, capture and download families were not
    consolidated in prose before this guide**; §2.3 records them as implemented
    at this revision.

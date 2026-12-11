@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 from datetime import date
@@ -16,6 +17,37 @@ spec = importlib.util.spec_from_file_location(
 assert spec is not None and spec.loader is not None
 freshness = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(freshness)
+
+
+def _nse_schedule(
+    root: Path, *, covered_from: date, covered_to: date, sessions: set[date]
+) -> None:
+    closures = [
+        {
+            "reason": "COMPOSED_WEEKEND_POLICY",
+            "trade_date": date.fromordinal(ordinal).isoformat(),
+        }
+        for ordinal in range(covered_from.toordinal(), covered_to.toordinal() + 1)
+        if date.fromordinal(ordinal) not in sessions
+    ]
+    raw = json.dumps(
+        {
+            "as_of": "2026-10-29T00:00:00Z",
+            "closures": closures,
+            "covered_from": covered_from.isoformat(),
+            "covered_to": covered_to.isoformat(),
+            "schema_version": 3,
+            "sessions": [
+                {"trade_date": session.isoformat()} for session in sorted(sessions)
+            ],
+            "source": "nse-upstox-composed-calendar",
+            "source_release": "composed-calendar@v1=" + "a" * 64,
+            "timezone": "Asia/Kolkata",
+        }
+    ).encode()
+    directory = root / "calendar-schedules" / "sha256"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{hashlib.sha256(raw).hexdigest()}.json").write_bytes(raw)
 
 
 def _store(tmp_path: Path, sessions: list[date]) -> None:
@@ -164,3 +196,61 @@ def test_unreadable_handle_is_unknown(
 
     assert report["state"] == "UNKNOWN"
     assert report["reason"] == "bound session is unavailable"
+
+
+def test_nse_provider_reads_its_own_store(tmp_path: Path) -> None:
+    directory = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy"
+    directory.mkdir(parents=True)
+    parquet.write_table(
+        pa.table(
+            {
+                "session": [date(2026, 10, 23), date(2026, 10, 29)],
+                "symbol": ["AAA", "AAA"],
+            }
+        ),
+        directory / "part.parquet",
+    )
+
+    _nse_schedule(
+        tmp_path,
+        covered_from=date(2026, 9, 1),
+        covered_to=date(2026, 10, 29),
+        sessions={date(2026, 10, 23), date(2026, 10, 29)},
+    )
+    report = freshness.check(
+        storage_root=tmp_path,
+        expected="2026-10-29",
+        provider="nse-bhavcopy",
+    )
+
+    assert report["state"] == "FRESH"
+    assert report["store_namespace"] == "adjusted_daily/provider=nse-bhavcopy"
+
+
+def test_nse_recent_gap_is_stale_not_fresh(tmp_path: Path) -> None:
+    directory = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy"
+    directory.mkdir(parents=True)
+    parquet.write_table(
+        pa.table(
+            {
+                "session": [date(2026, 10, 29)],
+                "symbol": ["AAA"],
+            }
+        ),
+        directory / "part.parquet",
+    )
+    _nse_schedule(
+        tmp_path,
+        covered_from=date(2026, 9, 1),
+        covered_to=date(2026, 10, 29),
+        sessions={date(2026, 10, 23), date(2026, 10, 29)},
+    )
+
+    report = freshness.check(
+        storage_root=tmp_path,
+        expected="2026-10-29",
+        provider="nse-bhavcopy",
+    )
+
+    assert report["state"] == "STALE"
+    assert "do not match" in str(report["reason"])

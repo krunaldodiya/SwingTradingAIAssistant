@@ -377,3 +377,35 @@ def test_lister_redacts_unexpected_lease_failures(
     monkeypatch.setattr(evidence_module, "_lease", fail)
     with pytest.raises(ScanDecisionEvidenceUnavailable):
         list_scan_decision_evidence_handles_v1(root)
+
+
+def test_validate_scan_rejects_a_non_mapping() -> None:
+    with pytest.raises(ValueError, match="invalid scan"):
+        evidence_module._validate_scan(None, require_current_runtime=False)
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    (
+        (lambda value: value.pop("schema"), "invalid scan schema"),
+        (lambda value: value.__setitem__("extra", 1), "invalid scan schema"),
+        (
+            lambda value: value.__setitem__("runtime_code_identity_sha256", "bad"),
+            "invalid scanner runtime identity",
+        ),
+        (
+            lambda value: value.__setitem__("result_identity_sha256", "bad"),
+            "invalid scan identity",
+        ),
+        (
+            lambda value: value.__setitem__("result_identity_sha256", "0" * 64),
+            "unadmitted scan",
+        ),
+    ),
+)
+def test_validate_scan_rejects_malformed_shapes(mutate, message: str) -> None:
+    scan = _scan("swing-trade-scan@v3")
+    mutate(scan)
+
+    with pytest.raises(ValueError, match=message):
+        evidence_module._validate_scan(scan, require_current_runtime=False)

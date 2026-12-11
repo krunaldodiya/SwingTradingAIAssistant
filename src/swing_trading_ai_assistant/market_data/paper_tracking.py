@@ -89,9 +89,9 @@ def _discovery_session_from_scan(scan_result: dict[str, object]) -> str | None:
 
 def _load_existing_events(
     registry_dir: Path,
-) -> dict[tuple[str, str], dict[str, object]]:
-    """Index existing records by ``(symbol, entry_session)`` to prevent duplicates."""
-    existing: dict[tuple[str, str], dict[str, object]] = {}
+) -> dict[tuple[str, str, str], dict[str, object]]:
+    """Index records by symbol, event and price provider."""
+    existing: dict[tuple[str, str, str], dict[str, object]] = {}
     for trade_file in sorted(registry_dir.glob("*.json")):
         if len(trade_file.stem) != 64:
             continue
@@ -101,8 +101,9 @@ def _load_existing_events(
             continue
         sym = record.get("symbol")
         entry_s = record.get("entry_session")
+        provider = record.get("price_provider")
         if isinstance(sym, str) and isinstance(entry_s, str) and sym and entry_s:
-            existing.setdefault((sym, entry_s), record)
+            existing.setdefault((sym, entry_s, str(provider or "bharatstock")), record)
     return existing
 
 
@@ -179,16 +180,18 @@ def _register_entry(
     entry: dict[str, object],
     discovery_session: str | None,
     registry_dir: Path,
-    existing_by_event: dict[tuple[str, str], dict[str, object]],
+    existing_by_event: dict[tuple[str, str, str], dict[str, object]],
 ) -> dict[str, object] | None:
     symbol = str(entry["symbol"])
     isin = str(entry["isin"])
     exchange = str(entry["exchange"])
     entry_session = str(entry["entry_session"])
+    price_provider = str(entry.get("price_provider") or "bharatstock")
+    event_key = (symbol, entry_session, price_provider)
     if not symbol or not entry_session:
         return None
-    if (symbol, entry_session) in existing_by_event:
-        return existing_by_event[(symbol, entry_session)]
+    if event_key in existing_by_event:
+        return existing_by_event[event_key]
 
     entry_price = Decimal(str(entry["entry_price_raw"]))
     stop_price = Decimal(str(entry["stop_price_raw"]))
@@ -200,12 +203,14 @@ def _register_entry(
         f"{symbol}:{entry_session}:{_decimal_text(entry_price)}:"
         f"{_decimal_text(stop_price)}"
     )
+    if price_provider != "bharatstock":
+        trade_seed += f":{price_provider}"
     trade_id = hashlib.sha256(trade_seed.encode("utf-8")).hexdigest()
     trade_file = registry_dir / f"{trade_id}.json"
     if trade_file.exists():
         try:
             existing = cast(dict[str, object], json.loads(trade_file.read_text()))
-            existing_by_event[(symbol, entry_session)] = existing
+            existing_by_event[event_key] = existing
             return existing
         except (OSError, ValueError):
             pass
@@ -216,6 +221,7 @@ def _register_entry(
         "symbol": symbol,
         "isin": isin,
         "exchange": exchange,
+        "price_provider": price_provider,
         "setup_source": str(entry["setup_source"]),
         "setup_tier": str(entry.get("setup_tier") or "UNSPECIFIED"),
         "regime_actionability": str(entry.get("regime_actionability") or "UNSPECIFIED"),
@@ -240,13 +246,15 @@ def _register_entry(
     }
     record["record_identity_sha256"] = _digest(record)
     trade_file.write_bytes(_canonical_bytes(record))
-    existing_by_event[(symbol, entry_session)] = record
+    existing_by_event[event_key] = record
     return record
 
 
 def log_candidates_from_scan(
     storage_root: Path,
     scan_result: dict[str, object],
+    *,
+    provider: str = "bharatstock",
 ) -> list[dict[str, object]]:
     """Register newly identified candidates into the paper-observations-v1 registry."""
     if not storage_root.is_absolute():
@@ -260,10 +268,14 @@ def log_candidates_from_scan(
     inner = scan_result.get("scan")
     if isinstance(inner, dict):
         scan_result = cast(dict[str, object], inner)
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported price provider")
+    price_provider = provider
     discovery_session = _discovery_session_from_scan(scan_result)
     existing_by_event = _load_existing_events(registry_dir)
     logged: list[dict[str, object]] = []
     for entry in _iter_scan_entries(scan_result, discovery_session):
+        entry["price_provider"] = price_provider
         record = _register_entry(
             entry, discovery_session, registry_dir, existing_by_event
         )
@@ -278,7 +290,7 @@ _HORIZON_40D_SESSIONS: Final = 40
 
 
 def _load_retained_bars(
-    storage_root: Path, isin: str, exchange: str
+    storage_root: Path, isin: str, exchange: str, *, provider: str = "bharatstock"
 ) -> tuple[dict[date, dict[str, Any]], int]:
     """Read the bars the scan itself retained for this instrument.
 
@@ -287,6 +299,8 @@ def _load_retained_bars(
     retained per-session cache always ends at a session the scan observed.
     Returns the bars and the number of unreadable records rejected.
     """
+    if provider != "bharatstock":
+        return {}, 0
     base = (
         storage_root
         / "bharatstock-session-cache-v1"
@@ -495,9 +509,9 @@ def _evaluate_forward_trade(
 
 
 def _load_adjusted_bars_for_symbol(
-    storage_root: Path, symbol: str
+    storage_root: Path, symbol: str, *, provider: str = "bharatstock"
 ) -> dict[date, dict[str, Any]]:
-    adjusted_dir = storage_root / "adjusted_daily" / "provider=bharatstock"
+    adjusted_dir = storage_root / "adjusted_daily" / f"provider={provider}"
     bars: dict[date, dict[str, Any]] = {}
     if not symbol or not adjusted_dir.is_dir():
         return bars
@@ -526,8 +540,12 @@ def _load_adjusted_bars_for_symbol(
     return bars
 
 
-def update_paper_trades(storage_root: Path) -> list[dict[str, object]]:
+def update_paper_trades(
+    storage_root: Path, *, provider: str = "bharatstock"
+) -> list[dict[str, object]]:
     """Evaluate and update forward lifecycle status for all tracked paper trades."""
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ValueError("unsupported provider")
     registry_dir = storage_root / "paper-observations-v1"
     if not registry_dir.exists():
         return []
@@ -550,10 +568,18 @@ def update_paper_trades(storage_root: Path) -> list[dict[str, object]]:
 
         isin = str(record.get("isin") or "")
         exchange = str(record.get("exchange") or "NSE")
-        bars, unreadable = _load_retained_bars(storage_root, isin, exchange)
-        if not bars and not isin:
+        record_provider = str(record.get("price_provider") or "bharatstock")
+        if record_provider not in {"bharatstock", "nse-bhavcopy"}:
+            updated_records.append(record)
+            continue
+        bars, unreadable = _load_retained_bars(
+            storage_root, isin, exchange, provider=record_provider
+        )
+        if (not bars and not isin) or record_provider != "bharatstock":
             bars = _load_adjusted_bars_for_symbol(
-                storage_root, str(record.get("symbol") or "")
+                storage_root,
+                str(record.get("symbol") or ""),
+                provider=record_provider,
             )
         cutoff = _cutoff_session_for_record(record)
         scoped_bars = {s: b for s, b in bars.items() if s >= cutoff}
@@ -677,11 +703,19 @@ def _group_stats(
 
 
 def generate_tracking_report(
-    storage_root: Path, clock: Callable[[], datetime] | None = None
+    storage_root: Path,
+    clock: Callable[[], datetime] | None = None,
+    *,
+    provider: str = "bharatstock",
 ) -> dict[str, object]:
     """Generate aggregate performance report across all paper-tracked trades."""
     now = datetime.now(UTC) if clock is None else clock()
-    trades = update_paper_trades(storage_root)
+    all_trades = update_paper_trades(storage_root, provider=provider)
+    trades = [
+        trade
+        for trade in all_trades
+        if str(trade.get("price_provider") or "bharatstock") == provider
+    ]
 
     total = len(trades)
     active = sum(1 for t in trades if t.get("status") == "ACTIVE")
@@ -717,6 +751,7 @@ def generate_tracking_report(
         "schema": REPORT_SCHEMA,
         "report_timestamp": _instant(now),
         "storage_root_sha256": _digest(str(storage_root)),
+        "provider": provider,
         "total_tracked_trades": total,
         "active_trades_count": active,
         "invalidated_count": invalidated,

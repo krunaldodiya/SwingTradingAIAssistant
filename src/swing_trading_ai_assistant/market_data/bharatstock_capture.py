@@ -1537,7 +1537,9 @@ def _member_result(  # noqa: C901 - explicit provider and evidence boundaries
     if effect_guard is not None:
         effect_guard()
     try:
-        if getattr(client, "_session_cache_root", None) is not None:
+        if getattr(client, "_session_cache_root", None) is not None or getattr(
+            client, "supports_expected_sessions", False
+        ):
             history = client.history(
                 member,
                 request.sessions[0],

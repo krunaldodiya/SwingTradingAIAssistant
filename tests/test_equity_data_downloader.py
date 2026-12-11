@@ -5,7 +5,7 @@ import json
 import os
 import stat
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
@@ -25,6 +25,7 @@ from equity_data_downloader import (
     read_retained_yahoo_daily_ohlcv_v2,
 )
 from swing_trading_ai_assistant.market_data.bharatstock import (
+    BharatStockClient,
     BharatStockDailyPrice,
     BharatStockError,
     BharatStockHistory,
@@ -71,14 +72,22 @@ def _history(member: BharatStockInstrument) -> BharatStockHistory:
 
 
 class _Client:
+    supports_expected_sessions = True
+
     def __init__(self, failures: dict[str, BharatStockError] | None = None) -> None:
         self.calls: list[BharatStockInstrument] = []
         self.failures = {} if failures is None else failures
         self.requests_used = 0
 
     def history(
-        self, instrument: BharatStockInstrument, start: date, end: date
+        self,
+        instrument: BharatStockInstrument,
+        start: date,
+        end: date,
+        *,
+        expected_sessions: tuple[date, ...] | None = None,
     ) -> BharatStockHistory:
+        del expected_sessions
         self.calls.append(instrument)
         self.requests_used += 2
         if instrument.isin in self.failures:
@@ -806,3 +815,301 @@ def test_legacy_yahoo_parquet_stays_readable_without_relabelling(
     _download(tmp_path)
     assert old.read_bytes() == original
     assert pq.ParquetFile(old).read().equals(table, check_metadata=True)
+
+
+def test_nse_provider_writes_neutral_identity_and_reuses_without_client(
+    tmp_path: Path,
+) -> None:
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        client=_Client(),
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+    assert receipt.provider == "NSE_BHAVCOPY"
+    assert receipt.price_basis == "NSE_BHAVCOPY_SOURCE_REPORTED_OHLC"
+    assert receipt.volume_basis == "NSE_BHAVCOPY_SOURCE_REPORTED_VOLUME"
+    assert "provider=nse-bhavcopy" in receipt.destination.as_posix()
+    assert receipt.outcome == "INSERTED"
+
+    reused = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+    assert reused.outcome == "REUSED"
+    assert reused.request_identity_sha256 == receipt.request_identity_sha256
+    assert reused.row_count == receipt.row_count
+
+    bharatstock = _download(tmp_path)
+    assert bharatstock.request_identity_sha256 != receipt.request_identity_sha256
+    assert "provider=bharatstock" in bharatstock.destination.as_posix()
+
+
+def test_cli_selects_nse_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "equity_data_downloader.cli.download_daily_ohlcv",
+        lambda *args, **kwargs: download_daily_ohlcv(*args, **kwargs, client=_Client()),
+    )
+    code = cli.main(
+        [
+            "--provider",
+            "nse-bhavcopy",
+            "--instrument",
+            "INE002A01018:NSE:RELIANCE",
+            "--start",
+            _START.isoformat(),
+            "--end",
+            _END.isoformat(),
+            "--storage-root",
+            str(tmp_path),
+            "--expected-session",
+            _START.isoformat(),
+            "--expected-session",
+            _END.isoformat(),
+        ]
+    )
+    assert code == 0
+    assert list((tmp_path / "adjusted_daily" / "provider=nse-bhavcopy").iterdir())
+
+
+def test_nse_provider_constructs_the_neutral_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    class FakeNseClient:
+        requests_used = 2
+
+        def __init__(self, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+        def history(self, instrument, start, end):  # noqa: ANN001
+            gate = seen["request_gate"]
+            assert callable(gate)
+            gate()
+            return _history(instrument)
+
+    monkeypatch.setattr("equity_data_downloader.core.NseCaptureClient", FakeNseClient)
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+
+    assert seen["storage_root"] == tmp_path
+    assert receipt.provider == "NSE_BHAVCOPY"
+    assert receipt.provider_requests_used == 2
+
+
+def test_unsupported_provider_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unsupported provider"):
+        download_daily_ohlcv((_MEMBER,), _START, _END, tmp_path, provider="upstox")
+
+
+def test_nse_expected_sessions_are_enforced(tmp_path: Path) -> None:
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        client=_Client(),
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+    assert receipt.outcome == "INSERTED"
+    assert receipt.row_count == 2
+
+    partial = tmp_path / "partial"
+    partial.mkdir(mode=0o700)
+    with pytest.raises(DownloadError, match="provider history is incomplete"):
+        download_daily_ohlcv(
+            (_MEMBER,),
+            _START,
+            _END,
+            partial,
+            client=_PartialClient(),
+            provider="nse-bhavcopy",
+            expected_sessions=(_START, _END),
+        )
+
+
+class _PartialClient(_Client):
+    def history(
+        self,
+        instrument: BharatStockInstrument,
+        start: date,
+        end: date,
+        *,
+        expected_sessions: tuple[date, ...] | None = None,
+    ) -> BharatStockHistory:
+        del expected_sessions
+        history = _history(instrument)
+        return BharatStockHistory(
+            history.instrument,
+            (history.rows[0],),
+            history.retrieved_at,
+            history.response_sha256s,
+            history.request_count,
+        )
+
+
+def test_nse_reuse_rejects_a_dataset_missing_an_expected_session(
+    tmp_path: Path,
+) -> None:
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        client=_Client(),
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+    assert receipt.outcome == "INSERTED"
+    path = Path(receipt.destination)
+    _rewrite(path, lambda table: table.slice(1))
+
+    with pytest.raises(PersistenceError, match="existing dataset is invalid"):
+        download_daily_ohlcv(
+            (_MEMBER,),
+            _START,
+            _END,
+            tmp_path,
+            client=_Client(),
+            provider="nse-bhavcopy",
+            expected_sessions=(_START, _END),
+        )
+
+
+def test_nse_configuration_identity_is_provider_specific(tmp_path: Path) -> None:
+    receipt = download_daily_ohlcv(
+        (_MEMBER,),
+        _START,
+        _END,
+        tmp_path,
+        client=_Client(),
+        provider="nse-bhavcopy",
+        expected_sessions=(_START, _END),
+    )
+
+    metadata = pq.read_metadata(Path(receipt.destination)).metadata
+    assert metadata[b"configuration_identity_sha256"].decode("ascii") == (
+        core._configuration_identity(core._NSE_PROFILE)
+    )
+    assert core._configuration_identity(core._NSE_PROFILE) != (
+        core._configuration_identity(core._BHARATSTOCK_PROFILE)
+    )
+
+
+def test_new_provider_client_uses_the_bharatstock_profile(tmp_path: Path) -> None:
+    client = core._new_provider_client(tmp_path, core._BHARATSTOCK_PROFILE)
+
+    assert isinstance(client, BharatStockClient)
+
+
+def test_provider_history_identity_mismatch_fails(tmp_path: Path) -> None:
+    class _WrongInstrumentClient(_Client):
+        def history(
+            self,
+            instrument: BharatStockInstrument,
+            start: date,
+            end: date,
+            *,
+            expected_sessions: tuple[date, ...] | None = None,
+        ) -> BharatStockHistory:
+            del expected_sessions
+            return _history(_OTHER)
+
+    with pytest.raises(DownloadError, match="provider history identity is invalid"):
+        download_daily_ohlcv(
+            (_MEMBER,),
+            _START,
+            _END,
+            tmp_path,
+            client=_WrongInstrumentClient(),
+            provider="nse-bhavcopy",
+            expected_sessions=(_START, _END),
+        )
+
+
+def test_provider_session_outside_the_requested_period_fails(
+    tmp_path: Path,
+) -> None:
+    class _OutsideSessionClient(_Client):
+        def history(
+            self,
+            instrument: BharatStockInstrument,
+            start: date,
+            end: date,
+            *,
+            expected_sessions: tuple[date, ...] | None = None,
+        ) -> BharatStockHistory:
+            del expected_sessions
+            history = _history(instrument)
+            return BharatStockHistory(
+                history.instrument,
+                (
+                    BharatStockDailyPrice(
+                        _END + timedelta(days=1),
+                        Decimal(100),
+                        Decimal(104),
+                        Decimal(98),
+                        Decimal(102),
+                        1000,
+                        Decimal(51),
+                        Decimal("0.5"),
+                    ),
+                ),
+                history.retrieved_at,
+                history.response_sha256s,
+                history.request_count,
+            )
+
+    with pytest.raises(
+        DownloadError, match="provider session outside requested period"
+    ):
+        download_daily_ohlcv(
+            (_MEMBER,),
+            _START,
+            _END,
+            tmp_path,
+            client=_OutsideSessionClient(),
+            provider="bharatstock",
+        )
+
+
+def test_nse_provider_requires_exact_expected_sessions(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="expected sessions are required"):
+        download_daily_ohlcv(
+            (_MEMBER,), _START, _END, tmp_path, provider="nse-bhavcopy"
+        )
+
+
+def test_nse_exact_batch_does_not_persist_a_partial_member(tmp_path: Path) -> None:
+    client = _Client(
+        failures={_OTHER.isin: BharatStockError("EMPTY_HISTORY", member_local=True)}
+    )
+    with pytest.raises(DownloadError, match="EMPTY_HISTORY"):
+        download_daily_ohlcv(
+            (_MEMBER, _OTHER),
+            _START,
+            _END,
+            tmp_path,
+            client=client,
+            provider="nse-bhavcopy",
+            expected_sessions=(_START, _END),
+        )
+
+    assert not (tmp_path / "adjusted_daily" / "provider=nse-bhavcopy").exists()

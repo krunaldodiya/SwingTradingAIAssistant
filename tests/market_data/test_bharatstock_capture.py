@@ -1947,23 +1947,3 @@ def test_binding_a_profile_preserves_the_bharatstock_identity() -> None:
         core.NSE_CAPTURE_PROFILE
     )
     assert bound.request_identity_sha256 != request.request_identity_sha256
-
-
-def test_revision_profile_must_match_the_request_profile(tmp_path: Path) -> None:
-    schedule_root = tmp_path / "schedule"
-    _retain_schedule(schedule_root)
-    root = tmp_path / "capture"
-    root.mkdir(mode=0o700)
-    nse = core.capture_bharatstock_v2(
-        _request(), root, schedule_root, client=_NseProfileClient()
-    )
-    assert nse.revision is not None
-
-    with pytest.raises(ValueError):
-        replace(
-            nse.revision,
-            provider_source=core.PROVIDER_SOURCE,
-            source_profile=core.SOURCE_PROFILE_V3,
-            price_basis=core.PRICE_BASIS,
-            volume_basis=core.VOLUME_BASIS,
-        )

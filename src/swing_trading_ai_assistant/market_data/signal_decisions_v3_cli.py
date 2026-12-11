@@ -69,6 +69,7 @@ class _EligibilityRequest:
     version: Literal["v2", "v3"]
     storage_root: Path
     observation: str
+    provider: str = "bharatstock"
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,7 @@ class _EvaluationRequest:
     storage_root: Path
     previous_observation: str
     current_observation: str
+    provider: str = "bharatstock"
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,7 @@ class _ScanRequest:
     retain_decision_evidence: bool
     sessions_back: int | None = None
     reuse_captured_terminal: bool = False
+    provider: str = "bharatstock"
 
 
 @dataclass(frozen=True)
@@ -111,6 +114,7 @@ class _GradeDecisionEvidenceRequest:
     storage_root: Path
     decision_evidence: str | None
     output: Literal["json", "table"]
+    provider: str = "bharatstock"
 
 
 @dataclass(frozen=True)
@@ -118,6 +122,7 @@ class _TrackRequest:
     storage_root: Path
     log_scan: Path | None
     output: Literal["json", "table"]
+    provider: str = "bharatstock"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -127,11 +132,21 @@ def _parser() -> argparse.ArgumentParser:
     eligibility_v3 = commands.add_parser("check-eligibility-v3")
     eligibility_v2.add_argument("--observation", required=True)
     eligibility_v3.add_argument("--observation", required=True)
+    eligibility_v3.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     evaluate_v2 = commands.add_parser("evaluate")
     evaluate_v3 = commands.add_parser("evaluate-v3")
     for command in (evaluate_v2, evaluate_v3):
         command.add_argument("--previous-observation", required=True)
         command.add_argument("--current-observation", required=True)
+    evaluate_v3.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     scan = commands.add_parser("scan")
     scan.add_argument("--storage-root", type=Path, required=True)
     scan_group = scan.add_mutually_exclusive_group(required=True)
@@ -145,6 +160,11 @@ def _parser() -> argparse.ArgumentParser:
     scan.add_argument("--reuse-captured-terminal", action="store_true")
     scan.add_argument("--retain-decision-evidence", action="store_true")
     scan.add_argument("--sessions-back", type=int, default=None)
+    scan.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     read_evidence = commands.add_parser("read-decision-evidence")
     read_evidence.add_argument("--storage-root", type=Path, required=True)
     read_evidence.add_argument("--decision-evidence", required=True)
@@ -162,10 +182,21 @@ def _parser() -> argparse.ArgumentParser:
         "--decision-evidence", action="append", dest="decision_evidence", default=None
     )
     grade_evidence.add_argument("--output", choices=("json", "table"), default="json")
+    grade_evidence.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+    )
     track = commands.add_parser("track")
     track.add_argument("--storage-root", type=Path, required=True)
     track.add_argument("--log-scan", type=Path, default=None)
     track.add_argument("--output", choices=("json", "table"), default="table")
+    track.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        required=True,
+        help="price provider for the records this pass registers",
+    )
     for command in (eligibility_v2, eligibility_v3, evaluate_v2, evaluate_v3):
         command.add_argument("--storage-root", type=Path, required=True)
         command.add_argument("--output", choices=("json",), required=True)
@@ -191,10 +222,14 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
         observation: object = getattr(args, "observation", None)
         if type(observation) is not str or _DIGEST.fullmatch(observation) is None:
             raise ValueError("invalid handle")
+        provider = str(getattr(args, "provider", "bharatstock"))
+        if provider not in {"bharatstock", "nse-bhavcopy"}:
+            raise ValueError("unsupported provider")
         return _EligibilityRequest(
             "v3" if command == "check-eligibility-v3" else "v2",
             storage_root,
             observation,
+            provider,
         )
     if command == "scan":
         universe_flags = (
@@ -241,6 +276,7 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
             retain_decision_evidence,
             sessions_back,
             bool(getattr(args, "reuse_captured_terminal", False)),
+            str(getattr(args, "provider", "bharatstock")),
         )
     if command == "track":
         log_scan_raw: object = getattr(args, "log_scan", None)
@@ -248,10 +284,14 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
         output_format = str(getattr(args, "output", "table"))
         if output_format not in {"json", "table"}:
             raise ValueError("invalid output format")
+        provider = str(getattr(args, "provider", "bharatstock"))
+        if provider not in {"bharatstock", "nse-bhavcopy"}:
+            raise ValueError("unsupported provider")
         return _TrackRequest(
             storage_root,
             log_scan,
             cast(Literal["json", "table"], output_format),
+            provider,
         )
     if command == "read-decision-evidence":
         handle: object = getattr(args, "decision_evidence", None)
@@ -299,10 +339,14 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
         output_format = str(getattr(args, "output", "json"))
         if output_format not in {"json", "table"}:
             raise ValueError("invalid output format")
+        provider = str(getattr(args, "provider", "bharatstock"))
+        if provider not in {"bharatstock", "nse-bhavcopy"}:
+            raise ValueError("unsupported provider")
         return _GradeDecisionEvidenceRequest(
             storage_root,
             handle,
             cast(Literal["json", "table"], output_format),
+            provider,
         )
     if command not in {"evaluate", "evaluate-v3"}:
         raise ValueError("invalid command")
@@ -355,12 +399,13 @@ def _v2_result(request: _EligibilityRequest | _EvaluationRequest) -> dict[str, o
 def _v3_result(request: _EligibilityRequest | _EvaluationRequest) -> dict[str, object]:
     if isinstance(request, _EligibilityRequest):
         return evaluate_stock_eligibility_from_record_v3(
-            request.storage_root, request.observation
+            request.storage_root, request.observation, provider=request.provider
         )
     return evaluate_signal_decision_from_records_v3(
         request.storage_root,
         request.previous_observation,
         request.current_observation,
+        provider=request.provider,
     )
 
 
@@ -440,8 +485,12 @@ def _run_track(request: _TrackRequest) -> int:
             scan_data = cast(
                 dict[str, object], json.loads(request.log_scan.read_text())
             )
-            log_candidates_from_scan(request.storage_root, scan_data)
-        report = generate_tracking_report(request.storage_root)
+            log_candidates_from_scan(
+                request.storage_root, scan_data, provider=request.provider
+            )
+        report = generate_tracking_report(
+            request.storage_root, provider=request.provider
+        )
         if request.output == "table":
             sys.stdout.write(format_tracking_table(report) + "\n")
         else:
@@ -492,6 +541,7 @@ def _run_scan(request: _ScanRequest) -> int:
             evidence_rows=rows,
             warnings=warnings,
             sessions_back=request.sessions_back,
+            provider=request.provider,
         )
         if observation_layer_stopped(scan_result):
             warnings.append(
@@ -565,9 +615,17 @@ def _run_measure_decision_evidence(
 
 def _run_grade_decision_evidence(request: _GradeDecisionEvidenceRequest) -> int:
     try:
-        report = grade_scan_decision_evidence_v1(
-            request.storage_root, decision_evidence=request.decision_evidence
-        )
+        if request.provider == "bharatstock":
+            report = grade_scan_decision_evidence_v1(
+                request.storage_root,
+                decision_evidence=request.decision_evidence,
+            )
+        else:
+            report = grade_scan_decision_evidence_v1(
+                request.storage_root,
+                decision_evidence=request.decision_evidence,
+                provider=request.provider,
+            )
     except DecisionOpportunityUnavailable as error:
         _write(opportunity_unavailable_report(error.code))
         return 1

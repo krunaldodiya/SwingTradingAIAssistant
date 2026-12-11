@@ -178,13 +178,18 @@ the retained artifact.
 
 ## Timer contract
 
-- `swing-premarket.timer`: weekdays 08:30 IST, `Persistent=true`, runs
-  `swing-premarket.service`.
-- `swing-premarket.service` invokes the same fixed premarket command for the
-  current IST date with the app watchlist file; non-trading days exit 4 and are
-  recorded.
-- `scripts/install_research_schedule.sh` installs/verifies the new units and
-  keeps the existing 20:30 after-close unit.
+> **2026-12-10 update:** the 08:30 pre-market timer and the 20:00 capture head
+> start are retired and kept disabled for rollback. The single research timer
+> is `swing-daily-scan.timer` at 16:45 IST; capture is its first stage and the
+> research target is 17:30 IST. The pre-market projection remains available as
+> a manual read-only command.
+
+- `swing-premarket.timer`: retained for rollback but disabled; the manual
+  pre-market projection remains available.
+- `swing-daily-scan.timer`: daily 16:45 IST, `Persistent=true`, runs capture
+  and the after-close research pass.
+- `scripts/install_research_schedule.sh` installs/verifies the units, keeps the
+  retired timers disabled, and never enables two competing research schedules.
 - The app reads `systemctl --user` unit state, next/last trigger and the last
   exit (`ExecMainStatus`/`Result`); it never edits units. Installation requires
   a second explicit click.

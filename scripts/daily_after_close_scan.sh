@@ -8,8 +8,9 @@
 #
 # It guards weekends, intraday hours, NSE closures, and duplicate same-day pages.
 # It runs the provider capture preflight before any scan or research, waits for
-# an active 20:00 head start instead of duplicating it, and lets a complete
-# receipt let the scan reuse the captured terminal session.
+# an active capture instead of duplicating it, and lets a complete receipt let
+# the scan reuse the captured terminal session. The single timer starts at
+# 16:45 IST; the research target is 17:30 IST.
 # Environment overrides:
 #   SWING_REPO, SWING_STORAGE_ROOT, SWING_LOG_DIR, DOPPLER_BIN
 #   SWING_DOPPLER_PROJECT, SWING_DOPPLER_CONFIG (explicit Doppler scope)
@@ -36,6 +37,8 @@ DOPPLER_PROJECT_NAME=${SWING_DOPPLER_PROJECT:-swing-trading}
 DOPPLER_CONFIG_NAME=${SWING_DOPPLER_CONFIG:-dev}
 STAMP=${SWING_DATE_OVERRIDE:-$(date +%F)}
 DRY_RUN=${SWING_DRY_RUN:-0}
+SCAN_PROVIDER=${SWING_SCAN_PROVIDER:-nse-bhavcopy}
+RESEARCH_TARGET_IST=${SWING_RESEARCH_TARGET_IST:-17:30}
 # Repair a checkout-local environment that was copied or moved. Set to 0 only
 # for tests that must not touch the invoking environment.
 ENSURE_ENVIRONMENT=${SWING_ENSURE_ENVIRONMENT:-1}
@@ -48,15 +51,18 @@ run_with_secrets() {
 }
 
 dow=$(date -d "$STAMP" +%u)
-hour=$(date +%-H)
+hour=$(TZ=Asia/Kolkata date +%-H)
+minute=$(TZ=Asia/Kolkata date +%-M)
 if [ "$dow" -ge 6 ]; then
   echo "$(date -Is) skipped: weekend (NSE closed)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP weekend"
   exit 0
 fi
-if [ -z "${SWING_DATE_OVERRIDE:-}" ] && [ "$hour" -ge 8 ] && [ "$hour" -lt 20 ]; then
-  echo "$(date -Is) skipped: 08:00-19:59 IST (intraday or provider not published)" >> "$LOG/skipped.log"
-  [ "$DRY_RUN" = "1" ] && echo "SKIP intraday"
+if [ -z "${SWING_DATE_OVERRIDE:-}" ] && {
+  [ "$hour" -lt 16 ] || { [ "$hour" -eq 16 ] && [ "$minute" -lt 45 ]; };
+}; then
+  echo "$(date -Is) skipped: before the 16:45 IST after-close window" >> "$LOG/skipped.log"
+  [ "$DRY_RUN" = "1" ] && echo "SKIP before-after-close"
   exit 0
 fi
 
@@ -146,27 +152,28 @@ fi
 # Suppose the provider stops answering mid-scan. Without a deadline one stalled
 # request consumes the whole pass and systemd eventually kills the unit, leaving
 # an empty page and no record. Fail fast, name the stage, and leave no artifact.
-SCAN_TIMEOUT=${SWING_SCAN_TIMEOUT:-2400}
-SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-evidence --output json)
+SCAN_TIMEOUT=${SWING_SCAN_TIMEOUT:-3600}
+SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-evidence --output json --provider "$SCAN_PROVIDER")
 
 # Provider capture preflight, before any scan, research, or analysis. The capture
 # has its own failure domain, so a later calendar or research failure cannot
 # discard retained provider data. A complete receipt lets the scan reuse the
-# captured terminal session. An active 20:00 head start is waited for, never
-# killed or duplicated; a timed-out or failed one is resumed from its checkpoint.
+# captured terminal session. An active capture is waited for, never killed or
+# duplicated; a timed-out or failed one is resumed from its checkpoint.
 CAPTURE_RECEIPT="$LOG/capture-$STAMP.json"
 CAPTURE_COMMAND=${SWING_CAPTURE_COMMAND:-$REPO/scripts/capture_provider_data.sh}
 CAPTURE_SERVICE=${SWING_CAPTURE_SERVICE:-swing-data-capture.service}
-# The whole pass must fit swing-daily-scan.service TimeoutStartSec=5400:
-#   preflight (unit/lease wait + capture resume) 1740
+# The whole pass must fit swing-daily-scan.service TimeoutStartSec=7500:
+#   preflight (unit/lease wait + capture retry) 2700 (16:45 -> 17:30)
 #   + capture kill-after grace 30
-#   + scan 2400
+#   + scan 3600
 #   + post-scan analysis/research/ledger reserve 600
-#   = 4770, leaving 630 seconds of margin.
-# The 2026-12-01 200-member scan took about 1609 seconds; 1200 was too short.
+#   = 6930, leaving 570 seconds of margin.
+# The 2026-12-10 200-member NSE scan took about 1920 seconds on a warm cache
+# and exceeded 2400 seconds on the first cold run; 3600 covers the cold path.
 # The preflight budget is one deadline shared by the unit wait, the storage
-# lease wait, and the capture resume, so no path can exceed it.
-CAPTURE_PREFLIGHT_BUDGET=${SWING_CAPTURE_PREFLIGHT_BUDGET:-1740}
+# lease wait, and the capture retry loop, so no path can exceed it.
+CAPTURE_PREFLIGHT_BUDGET=${SWING_CAPTURE_PREFLIGHT_BUDGET:-2700}
 CAPTURE_POLL_SECONDS=${SWING_CAPTURE_POLL_SECONDS:-10}
 CAPTURE_TIMEOUT=${SWING_CAPTURE_TIMEOUT:-1200}
 CAPTURE_KILL_AFTER=${SWING_CAPTURE_KILL_AFTER:-30}
@@ -175,7 +182,7 @@ CAPTURE_LOG="$LOG/capture-preflight-$STAMP.log"
 capture_receipt_complete() {
   [ -f "$CAPTURE_RECEIPT" ] || return 1
   [ "$(
-    python3 - "$CAPTURE_RECEIPT" <<'PY'
+    python3 - "$CAPTURE_RECEIPT" "$SCAN_PROVIDER" "$STAMP" <<'PY'
 import json
 import sys
 
@@ -186,10 +193,13 @@ except (OSError, ValueError):
     value = {}
 if not isinstance(value, dict):
     value = {}
+provider, stamp = sys.argv[2], sys.argv[3]
 sessions = value.get("sessions")
 sessions = sessions if isinstance(sessions, dict) else {}
 adjusted = value.get("adjusted")
 adjusted = adjusted if isinstance(adjusted, dict) else {}
+adjusted_range = adjusted.get("range")
+adjusted_range = adjusted_range if isinstance(adjusted_range, dict) else {}
 remaining = value.get("remaining_pending")
 if not isinstance(remaining, int):
     remaining = sessions.get("remaining_pending")
@@ -199,8 +209,11 @@ except (TypeError, ValueError):
     failed = 1
 complete = (
     value.get("status") == "COMPLETE"
+    and value.get("provider") == provider
     and sessions.get("status") in {"COMPLETE", "SKIPPED"}
+    and sessions.get("latest_session") == stamp
     and adjusted.get("status") in {"COMPLETE", "SKIPPED"}
+    and adjusted_range.get("end") == stamp
     and failed == 0
     and remaining == 0
 )
@@ -324,12 +337,20 @@ if [ -z "$CAPTURE_BUSY" ]; then
 fi
 
 if [ -z "$CAPTURE_BUSY" ]; then
-  if capture_receipt_complete; then
-    CAPTURE_STATE=COMPLETE
-    echo "$(date -Is) capture preflight: receipt complete; scan reuses it" \
-      >> "$CAPTURE_LOG"
-  else
-    remaining=$(( preflight_deadline - $(date +%s) ))
+  first_attempt=1
+  while :; do
+    if capture_receipt_complete; then
+      CAPTURE_STATE=COMPLETE
+      echo "$(date -Is) capture preflight: receipt complete; scan reuses it" \
+        >> "$CAPTURE_LOG"
+      break
+    fi
+    now=$(date +%s)
+    if [ "$first_attempt" -eq 0 ] && [ "$now" -ge "$preflight_deadline" ]; then
+      break
+    fi
+    first_attempt=0
+    remaining=$(( preflight_deadline - now ))
     [ "$remaining" -gt 0 ] || remaining=1
     [ "$remaining" -le "$CAPTURE_TIMEOUT" ] || remaining=$CAPTURE_TIMEOUT
     echo "$(date -Is) capture preflight: running $CAPTURE_COMMAND (bounded ${remaining}s)" \
@@ -341,25 +362,36 @@ if [ -z "$CAPTURE_BUSY" ]; then
       >> "$CAPTURE_LOG"
     if capture_receipt_complete; then
       CAPTURE_STATE=COMPLETE
+      echo "$(date -Is) capture preflight: receipt complete after capture" \
+        >> "$CAPTURE_LOG"
+      break
     fi
-  fi
+    now=$(date +%s)
+    if [ "$now" -ge "$preflight_deadline" ]; then
+      break
+    fi
+    remaining=$(( preflight_deadline - now ))
+    sleep_for=$CAPTURE_POLL_SECONDS
+    [ "$sleep_for" -le "$remaining" ] || sleep_for=$remaining
+    [ "$sleep_for" -gt 0 ] || sleep_for=1
+    sleep "$sleep_for"
+  done
 fi
 
-if [ -n "$CAPTURE_BUSY" ]; then
-  # Capture and research must not run concurrently. A unit or a manual holder
-  # that outlasts the preflight budget means this pass cannot both finish the
-  # capture and scan inside the service deadline, so fail closed instead of
-  # scanning beside it.
-  echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$CAPTURE_BUSY" \
+if [ -n "$CAPTURE_BUSY" ] || [ "$CAPTURE_STATE" != "COMPLETE" ]; then
+  # Capture and research must not run concurrently, and research must not start
+  # from an unpublished or stale stamp. Fail closed rather than scanning with a
+  # missing terminal session or a receipt from another provider.
+  reason=${CAPTURE_BUSY:-receipt}
+  echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$reason" \
     >> "$CAPTURE_LOG"
-  echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$CAPTURE_BUSY" \
+  echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$reason" \
     >> "$LOG/scan-$STAMP.err"
   exit 75
 fi
-
-if [ "$CAPTURE_STATE" = "COMPLETE" ]; then
-  SCAN_ARGS+=(--reuse-captured-terminal)
-fi
+SCAN_ARGS+=(--reuse-captured-terminal)
+echo "$(date -Is) research_target_ist=$RESEARCH_TARGET_IST provider=$SCAN_PROVIDER" \
+  >> "$LOG/scan-$STAMP.err"
 timeout "$SCAN_TIMEOUT" "$DOPPLER" run \
   --project "$DOPPLER_PROJECT_NAME" --config "$DOPPLER_CONFIG_NAME" -- \
   "$REPO/.venv/bin/signal-decisions" scan \
@@ -417,7 +449,7 @@ value = envelope.get("decision_evidence_handle")
 print(value if isinstance(value, str) and len(value) == 64 else "")
 PY
 )
-freshness_args=(--storage-root "$STORE" --output json)
+freshness_args=(--storage-root "$STORE" --provider "$SCAN_PROVIDER" --output json)
 [ -n "$EVIDENCE_HANDLE" ] && freshness_args+=(--evidence-handle "$EVIDENCE_HANDLE")
 # Bound the stage: a cold or stalled store must never delay the pass.
 timeout 60 "$REPO/.venv/bin/python" "$REPO/scripts/check_benchmark_freshness.py" \
@@ -431,6 +463,7 @@ echo "$(date -Is) benchmark_freshness_exit=$freshness_code" >> "$LOG/scan-$STAMP
 # their recorded stop/target against retained bars. This is measurement, never
 # advice, and it must never fail or delay the pass.
 "$REPO/.venv/bin/signal-decisions" track --storage-root "$STORE" \
+  --provider "$SCAN_PROVIDER" \
   --log-scan "$PAGE" --output json \
   > "$LOG/paper-tracking-$STAMP.json" 2> "$LOG/paper-tracking-$STAMP.err"
 echo "$(date -Is) paper_tracking_exit=$?" >> "$LOG/scan-$STAMP.err"
@@ -457,7 +490,8 @@ if [ -z "$SYMBOLS" ]; then
   rm -f "$ANALYSIS" "$RESEARCH" "$LIFECYCLE"
 else
   run_with_secrets "$REPO/.venv/bin/swing-analysis" \
-    --scan-json "$PAGE" --tier-version v2 --output json \
+    --scan-json "$PAGE" --storage-root "$STORE" --provider "$SCAN_PROVIDER" \
+    --tier-version v2 --output json \
     > "$ANALYSIS" 2> "$LOG/analysis-$STAMP.err"
   echo "$(date -Is) swing_analysis_exit=$?" >> "$LOG/analysis-$STAMP.err"
 
@@ -467,14 +501,14 @@ else
   done
   # shellcheck disable=SC2086 # symbol_args is a built word list of validated symbols
   run_with_secrets "$REPO/.venv/bin/market-data" research-run-current \
-    --contract-version v2 $symbol_args \
+    --contract-version v2 --provider "$SCAN_PROVIDER" $symbol_args \
     --storage-root "$STORE" --output json \
     > "$RESEARCH" 2> "$LOG/research-$STAMP.err"
   echo "$(date -Is) research_exit=$?" >> "$LOG/research-$STAMP.err"
 
   # Read-only per-stock lifecycle projection over the retained artifacts.
   "$REPO/.venv/bin/swing-analysis" --lifecycle \
-    --scan-json "$PAGE" --storage-root "$STORE" \
+    --scan-json "$PAGE" --storage-root "$STORE" --provider "$SCAN_PROVIDER" \
     --analysis-json "$ANALYSIS" --output json \
     > "$LIFECYCLE" 2> "$LOG/lifecycle-$STAMP.err"
   echo "$(date -Is) lifecycle_exit=$?" >> "$LOG/lifecycle-$STAMP.err"
@@ -494,14 +528,14 @@ echo "$(date -Is) pass_report_exit=$?" >> "$LOG/scan-$STAMP.err"
 # an entry that already cites this page's handle.
 if [ -n "${SWING_LEDGER_ROOT:-}" ]; then
   ledger_args=(--scan-json "$PAGE" --ledger-root "$SWING_LEDGER_ROOT" \
-    --storage-root "$STORE" --status unconfirmed)
+    --storage-root "$STORE" --provider "$SCAN_PROVIDER" --status unconfirmed)
   [ -f "$ANALYSIS" ] && ledger_args+=(--analysis-json "$ANALYSIS")
   [ -f "$RESEARCH" ] && ledger_args+=(--research-json "$RESEARCH")
   [ -f "$LIFECYCLE" ] && ledger_args+=(--lifecycle-json "$LIFECYCLE")
   [ -s "$FRESHNESS" ] && ledger_args+=(--freshness-json "$FRESHNESS")
-  ledger_args+=(--command "signal-decisions scan --nifty200 --refresh --retain-decision-evidence")
-  [ -f "$ANALYSIS" ] && ledger_args+=(--command "swing-analysis --scan-json scan-$STAMP.json --tier-version v2")
-  [ -f "$RESEARCH" ] && ledger_args+=(--command "market-data research-run-current --contract-version v2")
+  ledger_args+=(--command "signal-decisions scan --nifty200 --refresh --retain-decision-evidence --provider $SCAN_PROVIDER")
+  [ -f "$ANALYSIS" ] && ledger_args+=(--command "swing-analysis --scan-json scan-$STAMP.json --provider $SCAN_PROVIDER --tier-version v2")
+  [ -f "$RESEARCH" ] && ledger_args+=(--command "market-data research-run-current --contract-version v2 --provider $SCAN_PROVIDER")
   "$REPO/.venv/bin/python" "$REPO/scripts/write_scan_ledger_entry.py" \
     "${ledger_args[@]}" > "$LOG/ledger-$STAMP.log" 2>&1
   ledger_code=$?

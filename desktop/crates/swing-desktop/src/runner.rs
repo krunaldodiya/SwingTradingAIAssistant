@@ -15,7 +15,7 @@ pub const STDOUT_LIMIT_BYTES: usize = 1024 * 1024;
 pub const STDERR_LIMIT_BYTES: usize = 256 * 1024;
 // The after-close service allows 60 minutes. Give the child five extra
 // minutes before the app terminates the process tree.
-pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(65 * 60);
+pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(110 * 60);
 
 #[derive(Debug, Error)]
 pub enum RunnerError {
@@ -168,6 +168,8 @@ pub fn plan_custom(config: &RunnerConfig, symbol: &str) -> Result<CommandPlan, R
             config.storage_root.display().to_string(),
             "--contract-version".to_string(),
             "v2".to_string(),
+            "--provider".to_string(),
+            "nse-bhavcopy".to_string(),
             "--output".to_string(),
             "json".to_string(),
         ],
@@ -396,6 +398,14 @@ fn base_environment(config: &RunnerConfig) -> Vec<(String, String)> {
     environment.push((
         "SWING_STORAGE_ROOT".to_string(),
         config.storage_root.display().to_string(),
+    ));
+    environment.push((
+        "SWING_CAPTURE_PROVIDER".to_string(),
+        "nse-bhavcopy".to_string(),
+    ));
+    environment.push((
+        "SWING_SCAN_PROVIDER".to_string(),
+        "nse-bhavcopy".to_string(),
     ));
     for name in [
         "SWING_DOPPLER_PROJECT",

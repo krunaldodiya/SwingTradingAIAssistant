@@ -67,7 +67,9 @@ def _env(
         "#!/usr/bin/env bash\n"
         'case "$*" in\n'
         '  *"is-enabled swing-data-capture.timer"*)\n'
-        f"    exit {0 if capture_enabled else 1} ;;\n"
+        "    exit 1 ;;\n"
+        '  *"is-enabled swing-premarket.timer"*)\n'
+        "    exit 1 ;;\n"
         '  *"is-enabled swing-daily-scan.timer"*)\n'
         f"    exit {0 if scan_enabled else 1} ;;\n"
         '  *"is-enabled research-ledger-sync.timer"*)\n'
@@ -102,11 +104,12 @@ def _run(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_check_accepts_a_disabled_optional_capture_timer(tmp_path: Path) -> None:
+def test_check_accepts_the_single_research_timer(tmp_path: Path) -> None:
     result = _run(_env(tmp_path, capture_enabled=False))
 
     assert result.returncode == 0, result.stderr
-    assert "optional: swing-data-capture.timer" in result.stdout
+    assert "disabled: swing-data-capture.timer" in result.stdout
+    assert "disabled: swing-premarket.timer" in result.stdout
     assert "enabled: swing-daily-scan.timer" in result.stdout
 
 

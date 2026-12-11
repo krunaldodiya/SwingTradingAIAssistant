@@ -9,9 +9,13 @@ The `signal-decisions scan` command provides a unified, 1-click scanning and res
 
 ## 1. Prerequisites and Credential Injection
 
-The tool reads required provider credentials lazily from the execution environment:
-* `BHARATSTOCK_API_KEY`: For 21-day market structure bars and 252-day history.
-* `UPSTOX_ACCESS_TOKEN`: For live quotes, circuit limits, and corporate action dates.
+The live path reads provider inputs lazily from the execution environment:
+* **NSE bhavcopy**: official public archive for daily bars; no BharatStock
+  subscription key is required for the live path.
+* `UPSTOX_ACCESS_TOKEN`: live quotes, circuit limits, corporate actions, and
+  the calendar/mapping evidence.
+* `BHARATSTOCK_API_KEY`: only for an explicit BharatStock rollback or historical
+  replay. Do not mix it with NSE evidence.
 
 We use **Doppler** to inject credentials securely without exposing secrets on the command line or saving them to disk:
 
@@ -51,7 +55,7 @@ diary pages to
 `~/SwingTradingAIAssistantData/daily-scan/`), never to an ad-hoc home folder,
 and injects credentials through an explicit Doppler project/config scope
 (`SWING_DOPPLER_PROJECT`, `SWING_DOPPLER_CONFIG`) without mutating global
-Doppler configuration. It carries an 08:00–19:59 IST skip, a weekend skip, a
+Doppler configuration. It carries a before-16:45-IST skip, a weekend skip, a
 retained-calendar NSE closure skip, and a duplicate same-day page skip so the
 diary does not capture intraday, not-yet-published, or duplicate data. After a
 successful scan with at least one candidate it also runs the deterministic
@@ -96,6 +100,7 @@ receives private storage through a bind mount.
 doppler run -- signal-decisions scan \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
   --nifty200 \
+  --provider nse-bhavcopy \
   --output table
 ```
 
@@ -109,6 +114,7 @@ doppler run -- signal-decisions scan \
   --symbol PFC \
   --symbol INFY \
   --symbol TCS \
+  --provider nse-bhavcopy \
   --output table
 ```
 
@@ -140,6 +146,7 @@ doppler run -- signal-decisions scan \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
   --symbol INFY \
   --retain-decision-evidence \
+  --provider nse-bhavcopy \
   --output json
 ```
 
@@ -186,9 +193,17 @@ recipe (owner-accepted 2026-10-19):
 ```bash
 signal-decisions grade-decision-evidence \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy \
   [--decision-evidence HANDLE] \
   [--output json|table]
 ```
+
+`--provider` binds the capture revisions used for the ten forward sessions.
+Pass `nse-bhavcopy` for live NSE pages; the default `bharatstock` remains only
+for historical BharatStock pages. The closed scan-page schema does not carry a
+provider field, so pass the same provider that produced the page; the grader
+filters the revisions to that provider and records each row's actual
+`bar_source.provider_source`.
 
 Without `--decision-evidence`, the command grades the latest retained page by
 `scan_timestamp` then handle; a second handle in one invocation is refused. It
@@ -208,6 +223,7 @@ recipe or inventing a completed window:
 ```bash
 .venv/bin/python scripts/g09_series_report.py \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy \
   --since 2026-10-24T00:00:00.000000Z \
   --dedupe-by-day \
   --output json
@@ -254,10 +270,12 @@ requested symbol still appears exactly once in `candidates` or `other_stocks`.
 A missed scheduled run is recoverable. Never say a completed session cannot be
 researched, and never present the reconstruction as an as-published record.
 
-1. **Download first.** Run `scripts/capture_provider_data.sh` for tail gaps, or
-   `scripts/backfill_bharatstock_gap.py --start/--end` for an older range. Verify
-   the target session exists for every member under
-   `bharatstock-session-cache-v1/isin=<ISIN>/exchange=NSE/session=<date>.json`.
+1. **Download first.** Run `scripts/capture_provider_data.sh` with
+   `SWING_CAPTURE_PROVIDER=nse-bhavcopy` for tail gaps, or
+   `equity-data-download --provider nse-bhavcopy --start/--end` for an older
+   range. Verify the target session exists in the NSE raw cache
+   (`bhavcopy-raw/source=nse-cm/format=udiff/session=<date>`) and the adjusted
+   store (`adjusted_daily/provider=nse-bhavcopy`).
 2. **Fill oldest → newest.** Compute `N` as the number of completed official
    sessions between the target and the newest official close at run time, then:
 
@@ -265,7 +283,7 @@ researched, and never present the reconstruction as an as-published record.
    doppler run -- signal-decisions scan \
      --storage-root /absolute/path/to/SwingTradingAIAssistantData \
      --nifty200 --refresh --sessions-back "$N" \
-     --retain-decision-evidence --output json \
+     --retain-decision-evidence --provider nse-bhavcopy --output json \
      > daily-scan/scan-<target-session>.json \
      2> daily-scan/scan-<target-session>.err
    ```
@@ -446,6 +464,8 @@ scan schema:
 ```bash
 doppler run -- swing-analysis \
   --scan-json ~/SwingTradingAIAssistantData/daily-scan/scan-YYYY-MM-DD.json \
+  --storage-root ~/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy \
   --output json
 ```
 
@@ -492,7 +512,7 @@ The strict `swing-analysis-policy@v1` outcome is unchanged. An additive
 ```bash
 swing-analysis --research-tier \
   --analysis-json "$HOME/SwingTradingAIAssistantData/daily-scan/analysis-YYYY-MM-DD.json" \
-  --output json
+  --provider nse-bhavcopy --output json
 ```
 
 - `RESEARCH_QUALIFIED` — critical and structural gates pass, all three soft gates strong.
@@ -524,7 +544,7 @@ already calculated by `swing-analysis@v2` into a standalone
 swing-analysis --levels \
   --scan-json ~/SwingTradingAIAssistantData/daily-scan/scan-YYYY-MM-DD.json \
   --analysis-json ~/SwingTradingAIAssistantData/daily-scan/analysis-YYYY-MM-DD.json \
-  --output table
+  --provider nse-bhavcopy --output table
 ```
 
 The report exposes the nearest admitted resistance/support, distances in INR
@@ -546,6 +566,7 @@ To project every scan member through the actual lifecycle, run:
 swing-analysis --lifecycle \
   --scan-json /absolute/scan.json \
   --storage-root /absolute/storage-root \
+  --provider nse-bhavcopy \
   --analysis-json /absolute/swing-analysis.json \
   --output json
 ```
@@ -595,18 +616,25 @@ rclone from `SWING_RCLONE_BIN`, then `PATH`; it does not assume
 absolute rclone path into the tracked ledger-sync unit, so a fresh install does
 not need a machine-local drop-in.
 
-The same installer also installs and enables `swing-data-capture.timer` at
-20:00 IST. The PRD treats this head start as optional. `--check` requires all
-six unit files (including both capture units) to be installed and the scan/sync
-timers to be enabled; a capture timer that is installed but disabled is reported
-as `optional:` rather than a failure, and a missing capture unit file is still a
-failure. It runs `scripts/capture_provider_data.sh`, which writes the raw session cache
-research reads and updates the adjusted benchmark store, using only the governed
-retained Nifty 200 snapshot and the date. It reads no exchange calendar, pair
-state, safety policy, or research result. The snapshot is admitted by
-`historical_nifty_universe` (schema, official source URLs, digests, counts, and
-membership consistency) before any provider effect, and its identity is recorded
-in the receipt.
+The same installer installs `swing-premarket.timer` and
+`swing-data-capture.timer` only as rollback units and keeps them disabled. The
+single research timer is `swing-daily-scan.timer` at **16:45 IST**; capture is
+the first stage of that pass and the scan/research target is **17:30 IST**.
+`--check` requires the scan, ledger-sync, and backup timers to be enabled and
+the retired pre-market and capture timers to be disabled. The capture stage runs
+`scripts/capture_provider_data.sh`, which warms the provider raw evidence and
+updates the adjusted benchmark store, using only the governed retained Nifty 200
+snapshot and the date. It reads no exchange calendar, pair state, safety policy,
+or research result. The snapshot is admitted by `historical_nifty_universe`
+(schema, official source URLs, digests, counts, and membership consistency)
+before any provider effect, and its identity is recorded in the receipt.
+
+The default provider profile is `nse-bhavcopy`: the raw stage warms the
+immutable NSE bhavcopy source cache, the adjusted stage writes
+`adjusted_daily/provider=nse-bhavcopy`, and the scan reads the same provider
+directory. Set `SWING_CAPTURE_PROVIDER=bharatstock` and
+`SWING_SCAN_PROVIDER=bharatstock` together to roll back to the legacy profile;
+the two profiles never share a request identity or a dataset directory.
 
 Capture is incremental and additive. The raw stage reads each member's newest
 retained `bharatstock-session-cache-v1` session and requests only the newer
@@ -642,7 +670,7 @@ adjusted stage is `COMPLETE` only when every cohort is `COMPLETE`, `SKIPPED`, or
 `NO_NEWER_SESSION`. Existing sessions and request stores are reused; no retained data is
 deleted, and a fully current cohort makes no provider request.
 
-The 20:30 research runner performs the same capture as its first step, before
+The 16:45 research runner performs the same capture as its first step, before
 any scan, research, or analysis, so a later calendar or research failure cannot
 discard the day's provider data. It reads the capture unit state with
 `systemctl --user show -p ActiveState --value` and treats `activating`,
@@ -659,15 +687,15 @@ the same lease for its run, so a raw-only manual capture is visible to the
 probe; the separate `scripts/backfill_bharatstock_gap.py` operator tool does not
 participate in that lease.
 
-One 1740 s preflight deadline covers the unit wait, the lease wait, and the
+One 2700 s preflight deadline covers the unit wait, the lease wait, and the
 capture resume. If the holder is still busy at the deadline, the pass fails
 closed (exit 75) and does not start the scan, because capture and research must
 not run concurrently. When the preflight instead finishes capture, the scan runs
 and reuses the receipt. The preflight capture is bounded with `timeout
 --kill-after` so a terminated capture leaves no provider child behind. The full
-pass fits `swing-daily-scan.service` (`TimeoutStartSec=5400`): preflight 1740 s
-+ capture kill-after grace 30 s + scan 2400 s + post-scan
-analysis/research/ledger reserve 600 s = 4770 s, leaving 630 s of margin. The
+pass fits `swing-daily-scan.service` (`TimeoutStartSec=7500`): preflight 2700 s
++ capture kill-after grace 30 s + scan 3600 s + post-scan
+analysis/research/ledger reserve 600 s = 5730 s, leaving 570 s of margin. The
 2026-12-01 200-member scan took about 1609 s; the earlier 1200 s budget killed
 the scheduled pass after capture had completed.
 
@@ -730,7 +758,8 @@ Backfill a missing day from its retained page without rerunning research:
 ```bash
 python scripts/write_scan_ledger_entry.py \
   --scan-json "$ROOT/scan-decision-evidence-v1/<handle>.json" \
-  --ledger-root "$LEDGER" --status recorded --backfill
+  --ledger-root "$LEDGER" --provider nse-bhavcopy \
+  --status recorded --backfill
 ```
 
 ## When every member is unavailable
@@ -779,6 +808,7 @@ screen can be measured instead of argued about:
 
 ```bash
 signal-decisions track --storage-root /absolute/path/to/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy \
   --log-scan /absolute/path/to/daily-scan/scan-YYYY-MM-DD.json --output table
 ```
 
@@ -792,13 +822,15 @@ performance claim: this is measurement only.
 | Stop | its display stop reference |
 | Target | 2R |
 | Horizon | 10 completed sessions, then `WINDOW_EXPIRED` |
-| Data source | the scan's own retained per-session bars, never `adjusted_daily` |
+| Data source | the record's explicit `price_provider`: BharatStock records use the scan's retained per-session bars; `nse-bhavcopy` records use `adjusted_daily/provider=nse-bhavcopy`. The two are never combined in one tracking report. |
 | Integrity guard | a bar whose session range leaves ±25% of the previous close is discarded as an adjusted/unadjusted splice |
 
 The data-source rule matters: entry price comes from a live quote, so evaluating
-it against an adjusted series mixes bases and produces impossible multiples. The
-guard exists because that failure was observed (a `+40R` result for a stock that
-never moved 40 risk units).
+it against an adjusted series mixes bases and produces impossible multiples. For
+NSE records the forward bars are explicitly read from the same
+`adjusted_daily/provider=nse-bhavcopy` store, and the ±25% splice guard still
+rejects an adjusted/unadjusted break. The guard exists because that failure was
+observed (a `+40R` result for a stock that never moved 40 risk units).
 
 A pass may be logged as an envelope (`{decision_evidence_handle, scan}`); the
 command accepts either that or a bare scan result.
@@ -811,10 +843,10 @@ reported the loss.
 
 Three behaviours now make that loud instead of silent:
 
-- **The scan is bounded.** `SWING_SCAN_TIMEOUT` (default `2400` seconds) wraps the
+- **The scan is bounded.** `SWING_SCAN_TIMEOUT` (default `3600` seconds) wraps the
   scan. A timeout exits `124`, logs `scan exceeded Ns; page discarded`, and fails
   the unit. The default covers the observed 1609 s 200-member pass; the service
-  deadline is 5400 s so the full preflight, scan, and post-scan stages fit.
+  deadline is 7500 s so the full preflight, scan, and post-scan stages fit.
 - **A failed scan leaves no page.** Any non-zero scan exit removes
   `scan-YYYY-MM-DD.json`, because a partial or empty page is not evidence and a
   later reader could mistake it for a no-candidate market.
@@ -898,8 +930,9 @@ The old full GPG archive procedure is retired.
 ## Benchmark freshness
 
 The scan's `benchmark_median_return_20d` and every candidate's 20-session relative
-strength are computed from `adjusted_daily/provider=bharatstock`, which a separate
-dataset refresh maintains. When that store lags the scanned session, those numbers
+strength are computed from `adjusted_daily/provider=nse-bhavcopy`, which the
+16:45 capture maintains. Use `--provider bharatstock` only for historical
+rollback comparisons. When that store lags the scanned session, those numbers
 describe an earlier market.
 
 After every scan the runner records the comparison as
@@ -907,7 +940,8 @@ After every scan the runner records the comparison as
 
 ```bash
 python scripts/check_benchmark_freshness.py \
-  --storage-root /absolute/path/to/SwingTradingAIAssistantData --output json
+  --storage-root /absolute/path/to/SwingTradingAIAssistantData \
+  --provider nse-bhavcopy --output json
 ```
 
 States are `FRESH`, `STALE`, and `UNKNOWN` (exit `0`, `3`, `4`). The runner
@@ -928,30 +962,20 @@ content hash. The first lookup parses and validates the snapshot; later lookups
 removes the repeated multi-second parse that previously dominated a 200-symbol
 run.
 
-BharatStock history is also assembled from a persisted per-session cache under
-`bharatstock-session-cache-v1`. Each record carries the session row, provider,
-price/volume basis, response digests, retrieval time, and a SHA-256 of the
-record itself. A window uses cached sessions when valid and fetches only
-genuinely missing sessions; a corrupt or mismatched record falls back to the
-provider instead of entering a decision. `--refresh` always re-fetches the
-terminal session, so corrections are still observed. Composed windows keep at
-most 64 distinct source responses; beyond that the full window is re-fetched
-and the cache is rewritten.
+NSE bhavcopy evidence is retained as raw session files under
+`bhavcopy-raw/source=nse-cm` and as adjusted datasets under
+`adjusted_daily/provider=nse-bhavcopy`. The capture pass warms the raw cache
+first; the adjusted downloader reuses those sessions when exact, and a corrupt
+or missing member fails the batch instead of silently shrinking a series.
+Recent calendar-backed sessions are exact; older provider-published sessions
+feed only the 252-session listing-age count, so an older gap can only fail that
+count closed.
 
-For a deliberate historical gap, `scripts/backfill_bharatstock_gap.py` fills only
-the requested range through the same cache path. It is sequential, sleeps
-between symbols, writes a checkpoint after each symbol, and stops immediately on
-`RATE_LIMITED` so it can be resumed. It refuses to overwrite existing records,
-skips fully covered symbols, and reports remaining gaps. Example:
-
-```bash
-doppler run -- .venv/bin/python scripts/backfill_bharatstock_gap.py \
-  --storage-root /absolute/path/to/SwingTradingAIAssistantData \
-  --universe-snapshot /absolute/path/to/universe_snapshots/nifty-universe-v3.json \
-  --start 2026-08-01 --end 2026-09-21 \
-  --checkpoint /absolute/path/to/backfill-checkpoint.json \
-  --delay 2.0
-```
+For a deliberate historical gap, use the NSE capture/download path for the
+target range and verify the target session is present. The installed
+`efficient-current-nifty100-adjusted-capture` and
+`scripts/backfill_bharatstock_gap.py` are historical BharatStock rollback tools,
+not the live path.
 
 This is a data-acquisition tool, not a scan or research decision. It does not
 reconstruct as-published point-in-time history across corporate actions.

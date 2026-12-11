@@ -122,10 +122,12 @@ def test_scan_builds_nifty200_command(tmp_path: Path) -> None:
         "--nifty200",
         "--refresh",
         "--retain-decision-evidence",
+        "--provider",
+        "nse-bhavcopy",
         "--output",
         "json",
     ]
-    assert payload["timeout"] == 300
+    assert payload["timeout"] == 2400
 
 
 def test_swing_analysis_requires_absolute_scan_file(tmp_path: Path) -> None:
@@ -249,3 +251,108 @@ def test_run_rejects_subprocess_timeout(monkeypatch) -> None:
     monkeypatch.setattr(subprocess, "run", fake_run)
     with pytest.raises(ToolError, match="timed out"):
         _run(["echo"], 1)
+
+
+def test_scan_forwards_an_explicit_bharatstock_provider(tmp_path: Path) -> None:
+    result = call_tool(
+        "scan",
+        {
+            "storage_root": str(tmp_path),
+            "symbols": ["RELIANCE"],
+            "provider": "bharatstock",
+        },
+        runner=_ok_runner,
+    )
+
+    assert result["isError"] is False
+    payload = json.loads(result["content"][0]["text"])
+    command = payload["command"]
+    assert command[command.index("--provider") + 1] == "bharatstock"
+
+
+def test_research_run_current_forwards_the_live_provider(tmp_path: Path) -> None:
+    result = call_tool(
+        "research_run_current",
+        {"symbol": "RELIANCE", "storage_root": str(tmp_path)},
+        runner=_ok_runner,
+    )
+
+    assert result["isError"] is False
+    payload = json.loads(result["content"][0]["text"])
+    command = payload["command"]
+    assert command[command.index("--provider") + 1] == "nse-bhavcopy"
+    assert payload["timeout"] == 600
+
+
+def test_research_run_current_rejects_an_unknown_provider(tmp_path: Path) -> None:
+    result = call_tool(
+        "research_run_current",
+        {
+            "symbol": "RELIANCE",
+            "storage_root": str(tmp_path),
+            "provider": "upstox",
+        },
+        runner=_ok_runner,
+    )
+
+    assert result["isError"] is True
+    assert "unsupported provider" in result["content"][0]["text"]
+
+
+def test_swing_analysis_forwards_the_historical_provider(tmp_path: Path) -> None:
+    scan = tmp_path / "scan.json"
+    scan.write_text("{}")
+    result = call_tool(
+        "swing_analysis",
+        {"scan_json": str(scan), "provider": "bharatstock"},
+        runner=_ok_runner,
+    )
+
+    assert result["isError"] is False
+    payload = json.loads(result["content"][0]["text"])
+    assert payload["command"] == [
+        "swing-analysis",
+        "--scan-json",
+        str(scan),
+        "--provider",
+        "bharatstock",
+        "--output",
+        "json",
+    ]
+
+
+def test_swing_analysis_forwards_nse_provider_and_storage_root(
+    tmp_path: Path,
+) -> None:
+    scan = tmp_path / "scan.json"
+    scan.write_text("{}")
+    result = call_tool(
+        "swing_analysis",
+        {
+            "scan_json": str(scan),
+            "storage_root": str(tmp_path),
+            "provider": "nse-bhavcopy",
+        },
+        runner=_ok_runner,
+    )
+
+    assert result["isError"] is False
+    payload = json.loads(result["content"][0]["text"])
+    command = payload["command"]
+    assert command[command.index("--provider") + 1] == "nse-bhavcopy"
+    assert command[command.index("--storage-root") + 1] == str(tmp_path)
+
+
+def test_swing_analysis_nse_provider_requires_a_storage_root(
+    tmp_path: Path,
+) -> None:
+    scan = tmp_path / "scan.json"
+    scan.write_text("{}")
+    result = call_tool(
+        "swing_analysis",
+        {"scan_json": str(scan), "provider": "nse-bhavcopy"},
+        runner=_ok_runner,
+    )
+
+    assert result["isError"] is True
+    assert "storage_root" in result["content"][0]["text"]

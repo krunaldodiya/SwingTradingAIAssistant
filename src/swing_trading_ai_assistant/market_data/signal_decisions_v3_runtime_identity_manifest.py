@@ -3,8 +3,8 @@
 from typing import Final
 
 SIGNAL_DECISIONS_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
-    "src/swing_trading_ai_assistant/market_data/signal_decisions_v3.py": "f86a2167283ea3ba4bc1bd93ba7cdff0fd4fc98e80c4805c2f0fb17fbb826969",
-    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "2df675f6829cae8109e8419e0d7a441ed2aa4b3aa1cce6d142c647cc4deeaf25",
+    "src/swing_trading_ai_assistant/market_data/signal_decisions_v3.py": "7633109181c30fddbba64996c898274a855d0218798ec2f909fffabe30d99fcb",
+    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "92c1f7b5e57e3d9cd4d52dbfdcc79ac7d57ff92078624d895bb8abe8928c481d",
     "src/swing_trading_ai_assistant/market_data/stock_observations.py": "dde64fa0447083acbdbffac15965ee4067879b96e377c5d6f98a706e2f15525d",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
     "src/swing_trading_ai_assistant/research_comparison/setup_evidence_v4.py": "8061763e5695c9ba60c6b374f3679d39552b1af8a201e7543e142645df9fc389",
@@ -12,4 +12,7 @@ SIGNAL_DECISIONS_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/research_comparison/setup_observation_comparison.py": "69f95c6479e4cfabdee66e788292f07c3ad33ebfa015727ceafe99de009b7070",
     "src/swing_trading_ai_assistant/research_packet/bharatstock.py": "52ca60d15ed3f5d7fcff5205f2b995d19db96749efe658699b53f6496d3d5236",
     "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "e279d7ec9fea52b30b758ed234c2584ce27510a98d9f881a9ede1104acdc4598",
+    "src/swing_trading_ai_assistant/market_data/nse_capture.py": "3f0081b931a1822e1ec26b8a090f2e0ae052c9670a05ec2628b511aa4c3a7a14",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "38558a6feb02c243c18b8d431c43d1d7183fe1218db67444a4b2e1943c694999",
+    "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py": "a3ad0a7dddf55e34d2a37337183d5c9f1b0c925be1ab087d34bf9b332db71925",
 }

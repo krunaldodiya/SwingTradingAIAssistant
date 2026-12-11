@@ -192,3 +192,29 @@ def test_nse_client_constructs_provider_with_request_gate(
     assert seen["storage_root"] == tmp_path
     assert seen["sessions"] == (_SESSION,)
     assert callable(seen["request_gate"])
+
+
+def test_nse_client_fails_closed_on_inexact_expected_sessions(
+    tmp_path: Path,
+) -> None:
+    client = _client(tmp_path, _Provider())
+    with pytest.raises(BharatStockError) as error:
+        client.history(
+            _INSTRUMENT,
+            date(2026, 12, 8),
+            _SESSION,
+            expected_sessions=(date(2026, 12, 8), _SESSION),
+        )
+    assert error.value.category == "HISTORY_INCOMPLETE"
+    assert error.value.member_local is False
+
+    unordered = _client(tmp_path, _Provider())
+    with pytest.raises(BharatStockError) as error:
+        unordered.history(
+            _INSTRUMENT,
+            _SESSION,
+            _SESSION,
+            expected_sessions=(_SESSION, _SESSION),
+        )
+    assert error.value.category == "HISTORY_INCOMPLETE"
+    assert error.value.member_local is False

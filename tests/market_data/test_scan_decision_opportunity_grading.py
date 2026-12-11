@@ -19,6 +19,7 @@ import pytest
 import swing_trading_ai_assistant.market_data.scan_decision_opportunity_grading as grading
 import swing_trading_ai_assistant.market_data.signal_decisions_v3_cli as cli
 from swing_trading_ai_assistant.market_data.bharatstock import (
+    PROVIDER_SOURCE,
     BharatStockDailyPrice,
     BharatStockHistory,
     BharatStockInstrument,
@@ -506,6 +507,46 @@ def test_revision_choice_prefers_coverage_then_earliest_observation() -> None:
     )
     chosen = grading._choose_revision([late, early, tie], "INDHOTEL", DECISION, WINDOW)
     assert chosen is tie
+
+
+def test_revision_choice_filters_by_provider_source() -> None:
+    bharatstock = grading._RevisionCandidate(
+        identity="c" * 64,
+        symbol="INDHOTEL",
+        observed_at=_at(WINDOW[0]),
+        request_sessions=frozenset({DECISION, *WINDOW}),
+        row_sessions=frozenset({DECISION, *WINDOW}),
+        provider_source=PROVIDER_SOURCE,
+    )
+    nse = grading._RevisionCandidate(
+        identity="d" * 64,
+        symbol="INDHOTEL",
+        observed_at=_at(WINDOW[0]),
+        request_sessions=frozenset({DECISION, *WINDOW}),
+        row_sessions=frozenset({DECISION, *WINDOW}),
+        provider_source="nse-bhavcopy-cm@v1",
+    )
+
+    assert (
+        grading._choose_revision(
+            [nse, bharatstock],
+            "INDHOTEL",
+            DECISION,
+            WINDOW,
+            provider_source=PROVIDER_SOURCE,
+        )
+        is bharatstock
+    )
+    assert (
+        grading._choose_revision(
+            [nse, bharatstock],
+            "INDHOTEL",
+            DECISION,
+            WINDOW,
+            provider_source="nse-bhavcopy-cm@v1",
+        )
+        is nse
+    )
 
 
 def test_latest_page_selection_uses_timestamp_then_handle(
@@ -1807,3 +1848,72 @@ def test_table_sanitizes_control_characters() -> None:
     stub["rows"][0]["symbol"] = "BAD\nSYMBOL"
     text = grading.format_opportunity_report_table(stub)
     assert "BAD?SYMBOL" in text
+
+
+def test_grade_rejects_an_unknown_provider() -> None:
+    with pytest.raises(ValueError, match="unsupported provider"):
+        grading.grade_scan_decision_evidence_v1(
+            STORE, decision_evidence=HANDLE, provider="upstox"
+        )
+
+
+def test_cli_grade_passes_the_selected_provider(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seen: list[str] = []
+
+    def stub(
+        root: Path,
+        *,
+        decision_evidence: str | None = None,
+        provider: str = "bharatstock",
+    ) -> dict[str, object]:
+        assert root == STORE
+        assert decision_evidence == HANDLE
+        seen.append(provider)
+        return _report_stub()
+
+    monkeypatch.setattr(cli, "grade_scan_decision_evidence_v1", stub)
+    result = cli.main(
+        [
+            "grade-decision-evidence",
+            "--storage-root",
+            str(STORE),
+            "--decision-evidence",
+            HANDLE,
+            "--provider",
+            "nse-bhavcopy",
+        ]
+    )
+    assert result == 0
+    assert seen == ["nse-bhavcopy"]
+    assert json.loads(capsys.readouterr().out)["report_state"] == "COMPLETE"
+
+
+def test_row_record_exposes_the_revision_provider_source() -> None:
+    bars = grading._SymbolBars(
+        identity="c" * 64,
+        observed_at="2026-10-19T15:00:00.000000Z",
+        price_basis="NSE_BHAVCOPY_SOURCE_REPORTED_OHLC",
+        basis="SOURCE_REPORTED",
+        provider_source="nse-bhavcopy-cm@v1",
+        decision=grading._Bar(
+            high=Decimal("110"),
+            close=Decimal("105"),
+            raw_close=Decimal("105"),
+        ),
+        window={},
+    )
+    row = grading._row_record(
+        {
+            "symbol": "INDHOTEL",
+            "decision": "RESEARCH_CANDIDATE",
+            "safety_status": "ELIGIBLE",
+            "observation_handle": "a" * 64,
+        },
+        DECISION,
+        WINDOW,
+        bars,
+        None,
+    )
+    assert row["bar_source"]["provider_source"] == "nse-bhavcopy-cm@v1"

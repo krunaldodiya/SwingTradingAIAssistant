@@ -36,7 +36,13 @@ def _instrument(value: str) -> BharatStockInstrument:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="equity-data-download",
-        epilog="New acquisition uses BHARATSTOCK_API_KEY; exact retained reads need no key.",
+        epilog="New acquisition uses NSE bhavcopy or BHARATSTOCK_API_KEY; exact retained reads need no key.",
+    )
+    parser.add_argument(
+        "--provider",
+        choices=("bharatstock", "nse-bhavcopy"),
+        default="bharatstock",
+        help="daily OHLCV provider profile (default: bharatstock)",
     )
     parser.add_argument(
         "--instrument",
@@ -53,6 +59,16 @@ def _parser() -> argparse.ArgumentParser:
         default=default_storage_root(),
         help="single structured-data root",
     )
+    parser.add_argument(
+        "--expected-session",
+        action="append",
+        type=_date,
+        default=None,
+        help=(
+            "exact expected session; repeat in order "
+            "(required for nse-bhavcopy exactness)"
+        ),
+    )
     return parser
 
 
@@ -64,6 +80,12 @@ def main(argv: list[str] | None = None) -> int:
             arguments.start,
             arguments.end,
             arguments.storage_root,
+            provider=arguments.provider,
+            expected_sessions=(
+                None
+                if arguments.expected_session is None
+                else tuple(arguments.expected_session)
+            ),
         )
     except ValueError as error:
         sys.stderr.write(f"invalid request: {error}\n")

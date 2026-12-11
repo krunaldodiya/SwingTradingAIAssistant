@@ -16,7 +16,8 @@ from typing import Any, Final, cast
 
 MAX_OUTPUT_BYTES: Final = 1_048_576
 DEFAULT_TIMEOUT_SECONDS: Final = 120
-SCAN_TIMEOUT_SECONDS: Final = 300
+# A live Nifty 200 NSE scan took about 1,465 seconds; 300 seconds cut it off.
+SCAN_TIMEOUT_SECONDS: Final = 2400
 
 Json = dict[str, Any]
 
@@ -39,6 +40,13 @@ def _optional_text(arguments: Mapping[str, Any], key: str) -> str | None:
     if not isinstance(value, str) or not value.strip():
         raise ToolError(f"invalid argument: {key}")
     return value.strip()
+
+
+def _provider(arguments: Mapping[str, Any]) -> str:
+    value = _optional_text(arguments, "provider") or "nse-bhavcopy"
+    if value not in {"bharatstock", "nse-bhavcopy"}:
+        raise ToolError("unsupported provider")
+    return value
 
 
 def _optional_bool(arguments: Mapping[str, Any], key: str) -> bool:
@@ -145,6 +153,8 @@ def _research_run_current(arguments: Mapping[str, Any]) -> list[str]:
         _storage_root(arguments),
         "--contract-version",
         contract,
+        "--provider",
+        _provider(arguments),
         "--output",
         "json",
     ]
@@ -170,18 +180,27 @@ def _scan(arguments: Mapping[str, Any]) -> list[str]:
         command.append("--refresh")
     if _optional_bool(arguments, "retain_decision_evidence"):
         command.append("--retain-decision-evidence")
-    command.extend(["--output", "json"])
+    command.extend(["--provider", _provider(arguments), "--output", "json"])
     return command
 
 
 def _swing_analysis(arguments: Mapping[str, Any]) -> list[str]:
-    return [
+    provider = _optional_text(arguments, "provider") or "nse-bhavcopy"
+    if provider not in {"bharatstock", "nse-bhavcopy"}:
+        raise ToolError("unsupported provider")
+    command = [
         "swing-analysis",
         "--scan-json",
         _absolute_file(arguments, "scan_json"),
-        "--output",
-        _output_format(arguments, allow_table=False),
+        "--provider",
+        provider,
     ]
+    if provider == "nse-bhavcopy" or arguments.get("storage_root") is not None:
+        if provider == "nse-bhavcopy" and arguments.get("storage_root") is None:
+            raise ToolError("storage_root is required for nse-bhavcopy swing analysis")
+        command.extend(["--storage-root", _storage_root(arguments)])
+    command.extend(["--output", _output_format(arguments, allow_table=False)])
+    return command
 
 
 def _research_tier(arguments: Mapping[str, Any]) -> list[str]:
@@ -258,11 +277,34 @@ _ANALYSIS_JSON: Final = {
 }
 _OUTPUT: Final = {"type": "string", "enum": ["json", "table"], "default": "json"}
 _REFRESH: Final = {"type": "boolean", "default": False}
+_SWING_PROVIDER: Final = {
+    "type": "string",
+    "enum": ["bharatstock", "nse-bhavcopy"],
+    "default": "nse-bhavcopy",
+    "description": (
+        "History provider for the retained scan page. The live default is "
+        "nse-bhavcopy and requires storage_root; pass bharatstock only for a "
+        "historical BharatStock page."
+    ),
+}
+_PROVIDER: Final = {
+    "type": "string",
+    "enum": ["bharatstock", "nse-bhavcopy"],
+    "default": "nse-bhavcopy",
+    "description": (
+        "Daily price provider. NSE bhavcopy is the live default; BharatStock "
+        "is retained for historical rollback only."
+    ),
+}
 
 _TOOLS: Final = (
     ToolSpec(
         name="research_current",
-        description="Current completed-session research for one NSE stock.",
+        description=(
+            "BharatStock current completed-session research for one NSE stock; "
+            "use research_run_current with provider nse-bhavcopy for the live "
+            "NSE dossier."
+        ),
         input_schema=_schema(
             ["symbol", "storage_root"],
             {
@@ -296,9 +338,11 @@ _TOOLS: Final = (
                     "enum": ["v1", "v2", "v3", "v4", "v5", "v6"],
                     "default": "v6",
                 },
+                "provider": _PROVIDER,
             },
         ),
         builder=_research_run_current,
+        timeout_seconds=600,
     ),
     ToolSpec(
         name="scan",
@@ -319,6 +363,7 @@ _TOOLS: Final = (
                 },
                 "refresh": _REFRESH,
                 "retain_decision_evidence": {"type": "boolean", "default": False},
+                "provider": _PROVIDER,
             },
         ),
         builder=_scan,
@@ -329,7 +374,12 @@ _TOOLS: Final = (
         description="Candidate-level swing analysis over a retained scan page.",
         input_schema=_schema(
             ["scan_json"],
-            {"scan_json": _SCAN_JSON, "output": {"type": "string", "enum": ["json"]}},
+            {
+                "scan_json": _SCAN_JSON,
+                "storage_root": _STORAGE_ROOT,
+                "provider": _SWING_PROVIDER,
+                "output": {"type": "string", "enum": ["json"]},
+            },
         ),
         builder=_swing_analysis,
     ),
