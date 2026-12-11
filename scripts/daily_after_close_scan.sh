@@ -521,8 +521,12 @@ fi
 # Deterministic pass report. Written after analysis, dossiers and lifecycle so it
 # renders this pass, not the previous one. Facts only, never advice, and it must
 # never fail the pass.
+heat_args=()
+if [ -n "${SWING_PORTFOLIO_HEAT_JSON:-}" ]; then
+  heat_args+=(--portfolio-heat-json "$SWING_PORTFOLIO_HEAT_JSON")
+fi
 "$REPO/.venv/bin/python" "$REPO/scripts/pass_report.py" \
-  --storage-root "$STORE" --artifacts-dir "$LOG" --date "$STAMP" \
+  --storage-root "$STORE" --artifacts-dir "$LOG" --date "$STAMP" "${heat_args[@]}" \
   > "$LOG/report-$STAMP.md" 2> "$LOG/report-$STAMP.err"
 echo "$(date -Is) pass_report_exit=$?" >> "$LOG/scan-$STAMP.err"
 

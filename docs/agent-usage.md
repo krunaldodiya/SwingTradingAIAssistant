@@ -219,6 +219,7 @@ the authoritative contract; §4 adds exits, boundaries and prerequisites.
 | Inspect fixed owner-staged NSE safety evidence | `stock-safety-evidence inspect --storage-root ROOT --observation HANDLE --output json` | [owner-staged-nse-safety-evidence.md](workflows/owner-staged-nse-safety-evidence.md) |
 | Live read-only broker portfolio review | `portfolio accounts add --storage-root ROOT --broker angel-one --account-id ID --display-name NAME --credential-prefix PREFIX`; `portfolio accounts list --storage-root ROOT`; `portfolio accounts verify --storage-root ROOT --account ID`; `portfolio review --storage-root ROOT --account ID --output json` | [Plan 84](plans/84-live-broker-portfolio-accounts.md) |
 | Live read-only broker records | `portfolio holdings`, `positions`, `orders`, `trades`, `gtt` each with `--storage-root ROOT --account ID --output json`; `portfolio snapshot --storage-root ROOT --account ID --output json` | [Plan 85](plans/85-read-only-broker-records.md) |
+| Live portfolio heat & GTT audit | `portfolio heat --storage-root ROOT --account ID [--cash-inr INR \| --account-equity-inr INR] --output json`; offline consumers `pass_report --portfolio-heat-json FILE` and `market-data premarket-brief --portfolio-heat-json FILE` | [Plan 91](plans/91-live-portfolio-heat-gtt-audit.md) |
 | View past retained research in a desktop window | `desktop/crates/swing-desktop` (read-only; no CLI invocation in Phase 1) | [desktop-app.md](workflows/desktop-app.md), [Plan 89](plans/89-desktop-research-browser.md) |
 
 **Desktop app.** The Rust + GPUI desktop app is a read-only presentation layer
@@ -242,6 +243,19 @@ broker's reported status and timestamp text; only the common field names and
 read-only: only the login and five record endpoints are allowlisted. Do not run
 two live commands against the same account concurrently; some brokers
 invalidate an earlier session when a new login occurs.
+
+**Portfolio heat.** `portfolio heat` performs exactly one read-only login and
+fetches only holdings + GTT rules. It classifies each holding's stop coverage
+(`PROTECTED`, `PARTIALLY_PROTECTED_GTT`, `UNPROTECTED_NO_GTT`,
+`UNPROTECTED_UNKNOWN_GTT`; target-only GTTs never count as protection), reports
+protected ₹ heat against an explicit equity basis (`TOTAL_EQUITY` when cash or
+account equity is supplied, otherwise `HOLDINGS_VALUE_BASIS` with
+`CASH_UNAVAILABLE`), live sector counts, held-symbol event alerts, shock
+scenarios, and evidence freshness. Daily scan/pass-report paths never call the
+broker: they consume an optional pre-captured `--portfolio-heat-json` artifact
+(absent/unreadable ⇒ report unaffected) and label artifact age. Sizing output
+is decision support only, with distinct `v3_causal_stop_inr` / `eval_stop_inr`
+labels; it is not a recommendation or an order.
 
 ## 4. Capability reference
 

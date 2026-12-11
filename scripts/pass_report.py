@@ -18,7 +18,8 @@ import argparse
 import json
 import re
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import cast
 
@@ -29,6 +30,13 @@ from swing_trading_ai_assistant.market_data.research_tier import (
 from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
     ScanDecisionEvidenceUnavailable,
     read_scan_decision_evidence_completed_session_v1,
+)
+from swing_trading_ai_assistant.market_data.signal_decisions_scan_v3 import (
+    _load_historical_bars_by_symbol,
+)
+from swing_trading_ai_assistant.portfolio.heat import (
+    compute_candidate_sizing,
+    load_heat_artifact,
 )
 
 Json = dict[str, object]
@@ -410,8 +418,295 @@ def _candidate_rows(analysis: Json | None, scan: Json) -> list[Json]:
     return rows
 
 
+def _dec(value: object) -> Decimal | None:
+    try:
+        parsed = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+    return parsed if parsed.is_finite() else None
+
+
+def _norm_heat_symbol(symbol: str) -> str:
+    text = symbol.strip().upper()
+    return text[:-3] if text.endswith("-EQ") else text
+
+
+def _median_turnover_20(bars: object, as_of: date | None) -> Decimal | None:
+    if not isinstance(bars, dict):
+        return None
+    values: list[Decimal] = []
+    for day in sorted(bars):
+        if as_of is not None and isinstance(day, date) and day > as_of:
+            continue
+        bar = bars[day]
+        if not isinstance(bar, dict):
+            continue
+        close = _dec(bar.get("close"))
+        volume = _dec(bar.get("volume"))
+        if close is not None and volume is not None and volume > 0:
+            values.append(close * volume)
+    if len(values) < 20:
+        return None
+    values = sorted(values[-20:])
+    middle = len(values) // 2
+    if len(values) % 2:
+        return values[middle]
+    return (values[middle - 1] + values[middle]) / Decimal("2")
+
+
+def _pearson(xs: list[float], ys: list[float]) -> float | None:
+    if len(xs) < 20 or len(xs) != len(ys):
+        return None
+    mean_x = sum(xs) / len(xs)
+    mean_y = sum(ys) / len(ys)
+    num = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True))
+    den_x = sum((x - mean_x) ** 2 for x in xs)
+    den_y = sum((y - mean_y) ** 2 for y in ys)
+    if den_x <= 0 or den_y <= 0:
+        return None
+    return num / (den_x * den_y) ** 0.5
+
+
+def _max_corr_vs_held(
+    symbol: str,
+    held: list[str],
+    bars_by_symbol: dict[str, object],
+    as_of: date | None,
+) -> float | None:
+    def closes(sym: str) -> dict[object, float]:
+        raw = bars_by_symbol.get(sym)
+        if not isinstance(raw, dict):
+            return {}
+        out: dict[object, float] = {}
+        for day, bar in raw.items():
+            if as_of is not None and isinstance(day, date) and day > as_of:
+                continue
+            close = _dec(_mapping(bar).get("close"))
+            if close is not None and close > 0:
+                out[day] = float(close)
+        return out
+
+    target = closes(symbol)
+    best: float | None = None
+    for held_symbol in held:
+        if _norm_heat_symbol(held_symbol) == _norm_heat_symbol(symbol):
+            continue
+        other = closes(held_symbol)
+        common = sorted(set(target) & set(other))[-61:]
+        if len(common) < 21:
+            continue
+        xs = [
+            target[common[i]] / target[common[i - 1]] - 1 for i in range(1, len(common))
+        ]
+        ys = [
+            other[common[i]] / other[common[i - 1]] - 1 for i in range(1, len(common))
+        ]
+        corr = _pearson(xs, ys)
+        if corr is not None and (best is None or corr > best):
+            best = corr
+    return round(best, 4) if best is not None else None
+
+
+def _money2(value: Decimal | None) -> float | None:
+    return float(value.quantize(Decimal("0.01"))) if value is not None else None
+
+
+def _parity_eval_stop(
+    bars: object, entry: Decimal, atr: Decimal | None, as_of: date | None
+) -> Decimal | None:
+    """Walkforward-parity stop: max(min low of last 10 sessions, entry-2.5*ATR)."""
+    if atr is None or as_of is None or not isinstance(bars, dict):
+        return None
+    sessions = [
+        day for day in sorted(bars) if not isinstance(day, date) or day <= as_of
+    ]
+    if any(not isinstance(day, date) for day in sessions):
+        return None
+    if len(sessions) < 10:
+        return None
+    lows: list[Decimal] = []
+    for day in sessions[-10:]:
+        bar = bars[day]
+        low = _dec(_mapping(bar).get("low")) if isinstance(bar, dict) else None
+        if low is None:
+            return None
+        lows.append(low)
+    return max(min(lows), entry - Decimal("2.5") * atr)
+
+
+def _attach_sizing(
+    rows: list[Json],
+    members_by_symbol: dict[str, Json],
+    heat: Json,
+    storage_root: Path,
+    scan: Json,
+    session_date: date | None,
+    risk_pct: float,
+    stop_basis: str,
+) -> None:
+    summary = _mapping(heat.get("summary"))
+    basis = _dec(summary.get("account_equity_inr")) or _dec(
+        summary.get("holdings_value_inr")
+    )
+    if basis is None or basis <= 0:
+        return
+    risk_budget = basis * Decimal(str(risk_pct)) / Decimal("100")
+    remaining_cash = _dec(summary.get("remaining_deployable_cash_inr"))
+    held = [
+        _norm_heat_symbol(str(r.get("symbol")))
+        for r in _rows(heat.get("holdings"))
+        if _text(r.get("symbol"))
+    ]
+    actionable = [r for r in rows if r.get("outcome") in ("WATCH", "QUALIFIED")]
+    if not actionable:
+        return
+    provider = _text(scan.get("price_provider")) or "bharatstock"
+    bars_by_symbol: dict[str, object] = {}
+    try:
+        bars_by_symbol = _load_historical_bars_by_symbol(
+            storage_root,
+            {str(r.get("symbol")) for r in actionable} | set(held),
+            provider=provider,
+        )
+    except Exception:
+        bars_by_symbol = {}
+    sector_counts = _mapping(heat.get("sector_counts"))
+    for row in actionable:
+        entry = _dec(row.get("price"))
+        symbol = str(row.get("symbol") or "")
+        if entry is None or entry <= 0:
+            row["sizing"] = {
+                "status": "ENTRY_UNAVAILABLE",
+                "shares": 0,
+                "labels": ["ENTRY_UNAVAILABLE"],
+            }
+            continue
+        member = members_by_symbol.get(symbol, {})
+        atr = _dec(member.get("atr20"))
+        eval_stop = _parity_eval_stop(
+            bars_by_symbol.get(symbol), entry, atr, session_date
+        )
+        v3_stop = _dec(row.get("stop"))
+        stop = v3_stop if stop_basis == "v3_causal_stop_inr" else eval_stop
+        if stop is None:
+            row["sizing"] = {
+                "status": "STOP_UNAVAILABLE",
+                "shares": 0,
+                "labels": ["STOP_UNAVAILABLE"],
+                "stop_basis": stop_basis,
+                "stop_inr": None,
+                "eval_stop_inr": _money2(eval_stop),
+                "v3_causal_stop_inr": _money2(v3_stop),
+            }
+            continue
+        if (
+            stop_basis == "eval_stop_inr"
+            and eval_stop is not None
+            and entry > 0
+            and (entry - eval_stop) / entry > Decimal("0.15")
+        ):
+            row["sizing"] = {
+                "status": "BLOCKED_RISK_DISTANCE",
+                "shares": 0,
+                "deployed_inr": 0.0,
+                "risk_inr": 0.0,
+                "risk_pct": None,
+                "cap_binding": "NONE",
+                "labels": ["STOP_RISK_EXCEEDS_15PCT"],
+                "stop_basis": stop_basis,
+                "stop_inr": _money2(eval_stop),
+                "eval_stop_inr": _money2(eval_stop),
+                "v3_causal_stop_inr": _money2(v3_stop),
+                "sector_headroom_ok": None,
+                "max_corr_vs_held": None,
+            }
+            continue
+        sizing = compute_candidate_sizing(
+            entry_inr=entry,
+            stop_inr=stop,
+            risk_budget_inr=risk_budget,
+            remaining_cash_inr=remaining_cash,
+            adv20_turnover_inr=_median_turnover_20(
+                bars_by_symbol.get(symbol), session_date
+            ),
+            risk_basis_inr=basis,
+        )
+        sizing["stop_basis"] = stop_basis
+        sizing["eval_stop_inr"] = _money2(eval_stop)
+        sizing["v3_causal_stop_inr"] = _money2(v3_stop)
+        industry = _text(row.get("industry"))
+        if industry is None:
+            sizing["sector_headroom_ok"] = None
+        else:
+            sector_count = sector_counts.get(industry, 0)
+            sizing["sector_headroom_ok"] = (
+                sector_count < 2 if isinstance(sector_count, int) else None
+            )
+        corr = _max_corr_vs_held(symbol, held, bars_by_symbol, session_date)
+        sizing["max_corr_vs_held"] = corr
+        if corr is None:
+            sizing["labels"] = [
+                *cast(list[object], sizing["labels"]),
+                "CORRELATION_UNAVAILABLE",
+            ]
+        row["sizing"] = sizing
+
+
+def _heat_context(
+    heat: Json,
+    rows: list[Json],
+    members_by_symbol: dict[str, Json],
+    storage_root: Path,
+    scan: Json,
+    session_date: date | None,
+    risk_pct: float,
+    stop_basis: str,
+) -> Json:
+    if heat.get("schema") != "portfolio-heat@v1":
+        return {
+            "status": "UNAVAILABLE",
+            "warning": _text(heat.get("warning")) or "HEAT_ARTIFACT_INVALID",
+        }
+    _attach_sizing(
+        rows,
+        members_by_symbol,
+        heat,
+        storage_root,
+        scan,
+        session_date,
+        risk_pct,
+        stop_basis,
+    )
+    retrieved = _text(heat.get("retrieved_at"))
+    age_seconds: int | None = None
+    if retrieved:
+        try:
+            moment = datetime.fromisoformat(retrieved.replace("Z", "+00:00"))
+            if moment.tzinfo is not None:
+                age_seconds = max(0, int((datetime.now(UTC) - moment).total_seconds()))
+        except ValueError:
+            age_seconds = None
+    unprotected = [
+        str(r.get("symbol"))
+        for r in _rows(heat.get("holdings"))
+        if r.get("coverage_status") not in (None, "PROTECTED")
+    ]
+    return {
+        "status": "OK",
+        "retrieved_at": retrieved,
+        "age_seconds": age_seconds,
+        "summary": _mapping(heat.get("summary")),
+        "unprotected_symbols": unprotected,
+    }
+
+
 def build_report(
-    storage_root: Path, day: str | None, artifacts_dir: Path | None = None
+    storage_root: Path,
+    day: str | None,
+    artifacts_dir: Path | None = None,
+    portfolio_heat: Json | None = None,
+    risk_pct: float = 1.0,
+    sizing_stop_basis: str = "eval_stop_inr",
 ) -> Json | None:
     directory = artifacts_dir or storage_root / "daily-scan"
     session = day or _latest_session(directory)
@@ -436,7 +731,29 @@ def build_report(
     regime = _mapping(scan.get("market_regime"))
     breadth_v2 = _mapping(regime.get("breadth_v2"))
     leadership_watchlist = _rows(breadth_v2.get("leadership_watchlist"))
-    return {
+    rows = _candidate_rows(analysis, scan)
+    heat_context: Json | None = None
+    if portfolio_heat is not None:
+        members_by_symbol = {
+            str(m.get("symbol")): _mapping(m)
+            for m in _rows((analysis or {}).get("members"))
+            if _text(m.get("symbol"))
+        }
+        try:
+            session_date = date.fromisoformat(completed or session)
+        except ValueError:
+            session_date = None
+        heat_context = _heat_context(
+            portfolio_heat,
+            rows,
+            members_by_symbol,
+            storage_root,
+            scan,
+            session_date,
+            risk_pct,
+            sizing_stop_basis,
+        )
+    report: Json = {
         "run_label": session,
         "session": completed or "unestablished",
         "handle": handle,
@@ -451,7 +768,7 @@ def build_report(
         "breadth_v2": breadth_v2 or None,
         "leadership_watchlist": leadership_watchlist,
         "outcomes": _mapping((analysis or {}).get("policy")).get("outcome_counts"),
-        "rows": _candidate_rows(analysis, scan),
+        "rows": rows,
         "research_rows": _research_rows(analysis),
         "research_rows_v2": _research_rows_v2(analysis),
         "paper_tracking": _paper_tracking_summary(directory, session),
@@ -474,6 +791,9 @@ def build_report(
             "expected": _text((freshness or {}).get("expected_session")),
         },
     }
+    if heat_context is not None:
+        report["portfolio_heat"] = heat_context
+    return report
 
 
 def _admits_market_facts(report: Json) -> bool:
@@ -621,6 +941,59 @@ def _render_paper_tracking_lines(paper: Json) -> list[str]:
     return lines
 
 
+def _render_portfolio_heat_lines(report: Json) -> list[str]:
+    raw = report.get("portfolio_heat")
+    if not isinstance(raw, dict):
+        return []
+    heat = _mapping(raw)
+    if heat.get("status") != "OK":
+        return [
+            "",
+            "## Portfolio heat (pre-captured)",
+            "",
+            f"- Heat artifact unavailable: `{heat.get('warning') or 'unknown'}`. Sizing omitted.",
+        ]
+    summary = _mapping(heat.get("summary"))
+    unprotected = [
+        str(item) for item in cast(list[object], heat.get("unprotected_symbols") or [])
+    ]
+    age_value = heat.get("age_seconds")
+    age_text = f"{age_value}s" if isinstance(age_value, int) else "unknown"
+    lines = [
+        "",
+        "## Portfolio heat (pre-captured)",
+        "",
+        f"- Retrieved {heat.get('retrieved_at') or '—'} (age {age_text}); "
+        f"protected heat INR {summary.get('protected_heat_inr')} ({summary.get('protected_heat_pct')}% of {summary.get('equity_basis')}); "
+        f"unprotected notional INR {summary.get('unprotected_notional_inr')}; cash {summary.get('cash_state') or '—'}.",
+        f"- Unprotected/partial/unknown symbols: {', '.join(unprotected) or 'none'}.",
+        "- Sizing below (when present) is cash-delivery decision support from this "
+        "read-only heat artifact and retained bars; it is not a recommendation or an order.",
+    ]
+    sized = [
+        row for row in _rows(report.get("rows")) if isinstance(row.get("sizing"), dict)
+    ]
+    if sized:
+        lines.extend(
+            [
+                "",
+                "| Symbol | Shares | Deployed INR | Risk INR | Cap | Stop INR | Stop basis | Sector ok | Max corr vs held | Labels |",
+                "|---|---:|---:|---:|---|---:|---|---|---:|---|",
+            ]
+        )
+        for row in sized:
+            sizing = _mapping(row.get("sizing"))
+            labels = ", ".join(
+                str(v) for v in cast(list[object], sizing.get("labels") or [])
+            )
+            lines.append(
+                f"| {row.get('symbol')} | {sizing.get('shares')} | {sizing.get('deployed_inr')} | "
+                f"{sizing.get('risk_inr')} | {sizing.get('cap_binding')} | {sizing.get('stop_inr')} | {sizing.get('stop_basis') or '—'} | "
+                f"{sizing.get('sector_headroom_ok')} | {sizing.get('max_corr_vs_held')} | {labels} |"
+            )
+    return lines
+
+
 def render(report: Json) -> str:
     breadth = _mapping(report.get("breadth"))
     freshness = _mapping(report.get("freshness"))
@@ -748,6 +1121,7 @@ def render(report: Json) -> str:
     lines.extend(_render_leadership_lines(_rows(report.get("leadership_watchlist"))))
     lines.extend(_render_paper_tracking_lines(_mapping(report.get("paper_tracking"))))
 
+    lines.extend(_render_portfolio_heat_lines(report))
     lines.extend(["", "## Market breadth", ""])
     if breadth.get("present"):
         change = breadth.get("change")
@@ -793,6 +1167,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--date")
     parser.add_argument("--artifacts-dir")
     parser.add_argument("--output", choices=("markdown", "json"), default="markdown")
+    parser.add_argument("--portfolio-heat-json")
+    parser.add_argument("--risk-pct", type=float, default=1.0)
+    parser.add_argument(
+        "--sizing-stop-basis",
+        choices=("eval_stop_inr", "v3_causal_stop_inr"),
+        default="eval_stop_inr",
+    )
     args = parser.parse_args(argv)
 
     root = Path(args.storage_root)
@@ -808,8 +1189,24 @@ def main(argv: list[str] | None = None) -> int:
             print("pass_report_invalid: date must be YYYY-MM-DD", file=sys.stderr)
             return 2
 
+    if not (0 < args.risk_pct <= 100):
+        print("pass_report_invalid: risk pct must be in (0, 100]", file=sys.stderr)
+        return 2
+    heat_payload: Json | None = None
+    if args.portfolio_heat_json:
+        loaded, warning = load_heat_artifact(Path(args.portfolio_heat_json))
+        heat_payload = (
+            loaded
+            if loaded is not None
+            else {"status": "UNAVAILABLE", "warning": warning}
+        )
     report = build_report(
-        root, args.date, Path(args.artifacts_dir) if args.artifacts_dir else None
+        root,
+        args.date,
+        Path(args.artifacts_dir) if args.artifacts_dir else None,
+        portfolio_heat=heat_payload,
+        risk_pct=args.risk_pct,
+        sizing_stop_basis=args.sizing_stop_basis,
     )
     if report is None:
         print("pass_report_unavailable: no scan page for that date", file=sys.stderr)

@@ -28,6 +28,7 @@ from swing_trading_ai_assistant.market_regime.current_supplied_cohort import (
     current_supplied_cohort_market_regime_runtime_code_identity_v1,
     evaluate_current_supplied_cohort_market_regime_v1,
 )
+from swing_trading_ai_assistant.portfolio.heat import load_heat_artifact
 from swing_trading_ai_assistant.relative_strength import (
     relative_strength_request_from_json,
     research_current_relative_strength,
@@ -694,6 +695,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         metavar="ABSOLUTE_DESKTOP_WATCHLIST_JSON",
     )
+    premarket.add_argument(
+        "--portfolio-heat-json",
+        type=Path,
+        default=None,
+        metavar="PORTFOLIO_HEAT_JSON",
+    )
     premarket.add_argument("--output", choices=("json",), required=True)
     agent_run = commands.add_parser(
         "research-run-current",
@@ -859,6 +866,36 @@ def main(  # noqa: C901 - command dispatch remains explicit.
         return 2
 
 
+def _heat_summary_arg(args: argparse.Namespace) -> dict[str, object] | None:
+    if not getattr(args, "portfolio_heat_json", None):
+        return None
+    loaded, warning = load_heat_artifact(args.portfolio_heat_json)
+    if loaded is None:
+        return {"status": "UNAVAILABLE", "warning": warning}
+    unprotected: list[str] = []
+    alerted: list[str] = []
+    holdings = loaded.get("holdings")
+    rows = cast(list[object], holdings) if isinstance(holdings, list) else []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        row = cast(dict[str, object], item)
+        symbol = row.get("symbol")
+        if not isinstance(symbol, str):
+            continue
+        if row.get("coverage_status") != "PROTECTED":
+            unprotected.append(symbol)
+        if row.get("event_notice_alert") is True:
+            alerted.append(symbol)
+    return {
+        "status": "OK",
+        "retrieved_at": loaded.get("retrieved_at"),
+        "summary": loaded.get("summary"),
+        "unprotected_symbols": unprotected,
+        "event_alert_symbols": alerted,
+    }
+
+
 def _run_premarket_brief_command(args: argparse.Namespace) -> int:
     if args.output != "json":
         raise PremarketInvalidRequest("premarket output must be json")
@@ -866,12 +903,14 @@ def _run_premarket_brief_command(args: argparse.Namespace) -> int:
     if not storage_root.is_absolute():
         raise PremarketInvalidRequest("storage root must be absolute")
     generated_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    heat_arg = _heat_summary_arg(args)
     try:
         payload, _path = write_premarket_brief(
             storage_root,
             args.for_session,
             watchlist_file=args.watchlist_file,
             generated_at=generated_at,
+            portfolio_heat=heat_arg,
         )
     except PremarketBlocked as blocked:
         sys.stdout.write(

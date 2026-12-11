@@ -7,9 +7,16 @@ import json
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import NoReturn, cast
+from zoneinfo import ZoneInfo
 
+from ..historical_evaluation.portfolio_risk import load_sector_map
+from ..market_data.premarket_brief import (
+    _corporate_actions,  # pyright: ignore[reportPrivateUsage]
+    _event_notices,  # pyright: ignore[reportPrivateUsage]
+)
 from .accounts import (
     AccountRecord,
     add_account,
@@ -21,6 +28,7 @@ from .accounts import (
 from .angel_one import review_payload
 from .brokers import BrokerConnector, open_connector
 from .errors import PortfolioError
+from .heat import build_heat_payload, latest_freshness
 from .payloads import (
     STATUS_OK,
     STATUS_UNAVAILABLE,
@@ -241,6 +249,63 @@ def _emit_review(payload: dict[str, object], output: str) -> int:
         )
     )
     limitations = _objects(payload["limitations"], "review limitations are invalid")
+    if limitations:
+        print("Limitations: " + ", ".join(str(item) for item in limitations))
+    return 0
+
+
+def _emit_heat(payload: dict[str, object], output: str) -> int:
+    if output == "json":
+        print(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
+        return 0
+    summary = _mapping(payload["summary"], "heat summary is invalid")
+    print(
+        f"Account {payload.get('account_id')} ({payload.get('broker')}) "
+        f"at {payload.get('retrieved_at')}"
+    )
+    print(
+        "Holdings {value} | Basis {basis} | Protected heat {heat} ({pct}%) | "
+        "Unprotected {unprotected} | Cash {cash}".format(
+            value=_money(summary.get("holdings_value_inr")),
+            basis=summary.get("equity_basis"),
+            heat=_money(summary.get("protected_heat_inr")),
+            pct=_percent(summary.get("protected_heat_pct")),
+            unprotected=_money(summary.get("unprotected_notional_inr")),
+            cash=summary.get("cash_state"),
+        )
+    )
+    rows = _objects(payload["holdings"], "heat holdings are invalid")
+    table_rows: list[tuple[str, str, str, str, str, str, str]] = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        row = cast("dict[str, object]", item)
+        table_rows.append(
+            (
+                str(row["symbol"]),
+                _quantity(row["held_quantity"]),
+                str(row.get("industry") or "INDUSTRY_UNAVAILABLE"),
+                str(row["coverage_status"]),
+                _money(row.get("protective_stop_inr")),
+                _money(row.get("open_risk_inr")),
+                _money(row.get("unprotected_notional_inr")),
+            )
+        )
+    print(
+        _table(
+            ("Symbol", "Qty", "Industry", "Coverage", "Stop", "OpenRisk", "Unprot"),
+            table_rows,
+            right=_RIGHT,
+        )
+    )
+    for shock in _objects(payload.get("shocks"), "heat shocks are invalid"):
+        if isinstance(shock, dict):
+            shock_map = cast("dict[str, object]", shock)
+            print(
+                f"Shock {shock_map.get('scenario')}: {_money(shock_map.get('impact_inr'))} "
+                f"({_percent(shock_map.get('impact_pct_of_basis'))})"
+            )
+    limitations = _objects(payload["limitations"], "heat limitations are invalid")
     if limitations:
         print("Limitations: " + ", ".join(str(item) for item in limitations))
     return 0
@@ -502,6 +567,13 @@ def _build_parser() -> argparse.ArgumentParser:
     review.add_argument("--account", required=True)
     review.add_argument("--output", choices=("json", "table"), default="table")
 
+    heat = commands.add_parser("heat", help="audit live holdings heat and GTT stops")
+    heat.add_argument("--storage-root", type=Path, required=True)
+    heat.add_argument("--account", required=True)
+    heat.add_argument("--cash-inr", type=Decimal, default=None)
+    heat.add_argument("--account-equity-inr", type=Decimal, default=None)
+    heat.add_argument("--output", choices=("json", "table"), default="table")
+
     record_commands = {
         "holdings": "fetch live holdings records",
         "positions": "fetch live position records",
@@ -524,6 +596,64 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _heat_event_sets(
+    storage_root: Path,
+) -> tuple[frozenset[str], frozenset[str], bool]:
+    try:
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        corporate = _corporate_actions(storage_root, today)
+        notices = _event_notices(storage_root, today)
+    except Exception:
+        return frozenset(), frozenset(), False
+    isins: set[str] = set()
+    symbols: set[str] = set()
+    for event in _objects(corporate.get("events"), "corporate events are invalid"):
+        if isinstance(event, dict):
+            event_map = cast("dict[str, object]", event)
+            if isinstance(event_map.get("isin"), str):
+                isins.add(str(event_map["isin"]))
+    for notice in _objects(notices.get("notices"), "event notices are invalid"):
+        if not isinstance(notice, dict):
+            continue
+        notice_map = cast("dict[str, object]", notice)
+        if isinstance(notice_map.get("symbol"), str):
+            symbols.add(str(notice_map["symbol"]))
+        if isinstance(notice_map.get("isin"), str):
+            isins.add(str(notice_map["isin"]))
+    return frozenset(isins), frozenset(symbols), True
+
+
+def _run_heat(args: argparse.Namespace) -> int:
+    if (args.cash_inr is not None and args.cash_inr < 0) or (
+        args.account_equity_inr is not None and args.account_equity_inr < 0
+    ):
+        raise PortfolioError(
+            "INVALID_ARGUMENT", "cash and equity overrides must be non-negative"
+        )
+    account, client = _open_client(args.storage_root, args.account)
+    if Section.GTT not in client.capabilities:
+        raise PortfolioError("SECTION_UNSUPPORTED", "broker does not support GTT rules")
+    retrieved_at = _now()
+    holdings = client.holdings()
+    gtt = client.gtt_rules()
+    event_isins, event_symbols, event_ok = _heat_event_sets(args.storage_root)
+    payload = build_heat_payload(
+        holdings,
+        gtt,
+        sector_map=load_sector_map(args.storage_root),
+        event_isins=event_isins,
+        event_symbols=event_symbols,
+        freshness=latest_freshness(args.storage_root),
+        cash_inr=args.cash_inr,
+        account_equity_inr=args.account_equity_inr,
+        event_context_available=event_ok,
+        retrieved_at=retrieved_at,
+    )
+    payload["account_id"] = account.account_id
+    payload["broker"] = account.broker
+    return _emit_heat(payload, args.output)
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "accounts":
         if args.account_command == "add":
@@ -544,6 +674,8 @@ def _dispatch(args: argparse.Namespace) -> int:
                 verify_account(args.storage_root, account_id=args.account),
                 args.output,
             )
+    if args.command == "heat":
+        return _run_heat(args)
     if args.command == "review":
         account, client = _open_client(args.storage_root, args.account)
         snapshot = client.holdings()

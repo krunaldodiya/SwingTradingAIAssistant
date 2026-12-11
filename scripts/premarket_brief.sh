@@ -142,6 +142,9 @@ ARGS=(premarket-brief --storage-root "$STORE" --for-session "$STAMP" --output js
 if [ -f "$WATCHLIST" ]; then
   ARGS+=(--watchlist-file "$WATCHLIST")
 fi
+if [ -n "${SWING_PORTFOLIO_HEAT_JSON:-}" ]; then
+  ARGS+=(--portfolio-heat-json "$SWING_PORTFOLIO_HEAT_JSON")
+fi
 
 "$MARKET_DATA" "${ARGS[@]}" >> "$LOG" 2>&1
 code=$?
