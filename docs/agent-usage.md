@@ -232,6 +232,8 @@ implemented there and are shown as explicit gaps. See
 
 **Staged paper test.** `staged-paper-update` maintains baseline/staged/dynamic paper books over retained bars (fake money, no orders), lease-guarded and idempotent per session. The pass bar (Plan 94 §3.5) is frozen before forward data accumulates; status stays `IN_PROGRESS` until its minimums are met.
 
+**Swing segment boundary (price-only).** Swing scan, signal policy, swing analysis, pass report sizing, premarket brief, paper tracking, and staged paper consume price-derived inputs only (bars, benchmark closes, universe snapshots, structure observations, corporate-action calendar facts, broker positions). Fundamentals live only in the future long-term segment (`docs/prd/2026-12-11-long-term-investment-segment-prd.md`) and must never enter swing gates, scoring, or sizing — enforced by `tests/market_data/test_swing_price_only_decoupling.py` (Plan 95).
+
 **Descriptive structural levels.** `swing-analysis --levels` is a read-only
 projection of existing support/resistance, ATR and stop facts. It returns
 `research-levels@v1` with `not_a_target: true`; it is not a target,

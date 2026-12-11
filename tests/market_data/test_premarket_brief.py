@@ -230,7 +230,7 @@ def test_generated_projection_copies_prior_facts_and_watchlist(tmp_path: Path) -
         ("POLICYBZR", "DOWN"),
     ]
     families = {item["family"] for item in payload["unavailable_families"]}
-    assert families == {"GLOBAL_MARKETS", "FII_DII", "NEWS_SENTIMENT", "FUNDAMENTALS"}
+    assert families == {"GLOBAL_MARKETS", "FII_DII", "NEWS_SENTIMENT"}
 
 
 def test_non_trading_day_is_skipped_and_exit_four(

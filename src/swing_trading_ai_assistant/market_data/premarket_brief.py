@@ -67,16 +67,11 @@ UNAVAILABLE_FAMILIES: Final = (
         "status": "NOT_IMPLEMENTED",
         "reason": "No admitted news-sentiment model exists; event notices are not sentiment.",
     },
-    {
-        "family": "FUNDAMENTALS",
-        "status": "NOT_IMPLEMENTED",
-        "reason": "Fundamentals remain governed by a separate future analytics contract.",
-    },
 )
 
 _LIMITATIONS: Final[tuple[str, ...]] = (
     "Pre-market is a projection of retained completed-session facts, not a live quote, pre-open price, or prediction.",
-    "Global markets, FII/DII, news sentiment and fundamentals are not implemented and are not inferred.",
+    "Global markets, FII/DII and news sentiment are not implemented and are not inferred.",
     "Watchlist direction is the latest two retained adjusted-daily closes strictly before the selected day.",
     "The projection does not compute new indicators, rankings, targets, advice, or position sizes.",
 )
