@@ -1873,6 +1873,8 @@ def test_cli_grade_passes_the_selected_provider(
     assert result == 0
     assert seen == ["nse-bhavcopy"]
     assert json.loads(capsys.readouterr().out)["report_state"] == "COMPLETE"
+
+
 def test_row_record_exposes_the_revision_provider_source() -> None:
     bars = grading._SymbolBars(
         identity="c" * 64,
