@@ -27,10 +27,13 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     _collect_strategy_trades_with_counts,
     _compute_daily_cross_section,
     _curve_metrics,
+    _industry_percentiles,
     _load_adjusted_daily_bars,
     _membership_basis,
     _monte_carlo_block,
     _over_filtered_low_n,
+    _resolve_exit,
+    _vcp_stage2_vol_signal,
     _window_exit_trades,
     format_walkforward_table,
     load_retained_one_minute_bars,
@@ -209,6 +212,8 @@ def test_run_walkforward_evaluation_end_to_end_and_cli(tmp_path: Path) -> None:
         "leadership_20d_ext15",
         "vcp_tight_20d",
         "leadership_60d_ext15",
+        "vcp_stage2_vol",
+        "leadership_20d_staged",
     }
     overall_lead = cast(dict[str, object], strategies["leadership_20d_bo"]["overall"])
     assert cast(int, overall_lead["trades"]) >= 1
@@ -1094,3 +1099,278 @@ def test_simulate_portfolio_monte_carlo_block_present() -> None:
     trades = [_portfolio_trade("A", entry=day, exit_=date(2026, 1, 9), net_r=1.0)]
     off = simulate_portfolio(trades, risk_per_trade_pct=1.0)
     assert cast(dict[str, object], off["monte_carlo"])["status"] == "NOT_RUN"
+
+
+def _dated_bars(days: int, close_fn, overrides=None):  # type: ignore[no-untyped-def]
+    bars = []
+    for i in range(days):
+        close = close_fn(i)
+        bars.append(
+            DailyBar(
+                session=date(2025, 1, 1) + timedelta(days=i),
+                open=round(close - 0.1, 4),
+                high=round(close + 0.5, 4),
+                low=round(close - 0.5, 4),
+                close=round(close, 4),
+                volume=3_000_000,
+            )
+        )
+    for idx, (open_, high, low, close, volume) in (overrides or {}).items():
+        bars[idx] = DailyBar(
+            session=bars[idx].session,
+            open=open_,
+            high=high,
+            low=low,
+            close=close,
+            volume=volume,
+        )
+    return bars
+
+
+def test_stage2_signal_and_boundaries() -> None:
+    bars = _dated_bars(270, lambda i: 100.0 + i * 0.2)
+    for i in range(254, 259):
+        bars[i] = DailyBar(
+            session=bars[i].session,
+            open=bars[i].open,
+            high=bars[i].high,
+            low=bars[i].low,
+            close=bars[i].close,
+            volume=2_000_000,
+        )
+    bars[259] = DailyBar(
+        session=bars[259].session,
+        open=152.5,
+        high=153.9,
+        low=151.9,
+        close=153.4,
+        volume=9_000_000,
+    )
+    series = prepare_symbol_series(bars)
+    assert _vcp_stage2_vol_signal(series, 259, -100.0, -100.0) is True
+    assert _vcp_stage2_vol_signal(series, 250, -100.0, -100.0) is False
+    bars[259] = DailyBar(
+        session=bars[259].session,
+        open=152.5,
+        high=153.9,
+        low=151.9,
+        close=153.4,
+        volume=3_500_000,
+    )
+    assert (
+        _vcp_stage2_vol_signal(prepare_symbol_series(bars), 259, -100.0, -100.0)
+        is False
+    )
+    down = _dated_bars(270, lambda i: 200.0 - i * 0.2)
+    for i in range(254, 259):
+        down[i] = DailyBar(
+            session=down[i].session,
+            open=down[i].open,
+            high=down[i].high,
+            low=down[i].low,
+            close=down[i].close,
+            volume=2_000_000,
+        )
+    down[259] = DailyBar(
+        session=down[259].session,
+        open=150.0,
+        high=161.0,
+        low=149.0,
+        close=160.0,
+        volume=9_000_000,
+    )
+    assert (
+        _vcp_stage2_vol_signal(prepare_symbol_series(down), 259, -100.0, -100.0)
+        is False
+    )
+
+
+def test_sector_percentile_helper() -> None:
+    series_map = {
+        "TOP": prepare_symbol_series(_dated_bars(132, lambda i: 100.0 + i * 1.0)),
+        "MID": prepare_symbol_series(_dated_bars(132, lambda i: 100.0 + i * 0.2)),
+        "BOT": prepare_symbol_series(_dated_bars(132, lambda i: 100.0 - i * 0.5)),
+    }
+    pct = _industry_percentiles(
+        series_map, {"TOP": "Tech", "MID": "Finance", "BOT": "Energy"}, 131
+    )
+    assert pct == {"Tech": 100.0, "Finance": 50.0, "Energy": 0.0}
+
+
+def test_sector_gate_collect_drops_mid() -> None:
+    def _jump(slope: float, final_close: float, final_volume: int):
+        bars = _dated_bars(132, lambda i: 100.0 + i * slope)
+        bars[129] = DailyBar(
+            session=bars[129].session,
+            open=final_close - 12.0,
+            high=final_close + 1.0,
+            low=final_close - 13.0,
+            close=final_close,
+            volume=final_volume,
+        )
+        return prepare_symbol_series(bars)
+
+    series_map = {
+        "TOP": _jump(0.8, 210.0, 9_000_000),
+        "MID": _jump(0.2, 130.0, 9_000_000),
+        "WEAK1": _jump(-0.3, 60.0, 3_000_000),
+        "WEAK2": _jump(-0.5, 40.0, 3_000_000),
+        "WEAK3": _jump(-0.5, 20.0, 3_000_000),
+    }
+    cross = _compute_daily_cross_section(series_map)
+    trades, counts = _collect_strategy_trades_with_counts(
+        "leadership_20d_bo",
+        series_map,
+        cross,
+        cost_bps=25.0,
+        target_r=3.0,
+        max_hold=40,
+        sector_map={
+            "TOP": "Tech",
+            "MID": "Finance",
+            "WEAK1": "Energy",
+            "WEAK2": "Metal",
+            "WEAK3": "Infra",
+        },
+        require_top_sector_pct=20.0,
+    )
+    assert {t.symbol for t in trades} == {"TOP"}
+    assert counts["after_sector_leadership"] == 1
+    assert counts["simulated_trades"] >= 2
+
+
+def test_breakeven_ratchet_causal() -> None:
+    def bar(i: int, open_: float, high: float, low: float, close: float):
+        return DailyBar(
+            session=date(2026, 1, 1) + timedelta(days=i),
+            open=open_,
+            high=high,
+            low=low,
+            close=close,
+            volume=1000,
+        )
+
+    bars = [
+        bar(0, 100.0, 101.0, 99.0, 100.0),
+        bar(1, 100.0, 101.0, 99.0, 100.0),
+        bar(2, 100.0, 108.0, 99.0, 107.0),
+        bar(3, 107.0, 108.0, 100.1, 107.0),
+        bar(4, 107.0, 108.0, 106.0, 107.0),
+    ]
+    resolved = _resolve_exit(
+        "AAA",
+        bars,
+        1,
+        100.0,
+        95.0,
+        130.0,
+        10,
+        risk=5.0,
+        breakeven_price=100.25,
+        breakeven_arm_price=107.5,
+    )
+    assert resolved is not None
+    assert (
+        resolved[0] == 3 and resolved[2] == "BREAKEVEN_STOP" and resolved[1] == 100.25
+    )
+    bars[2] = bar(2, 100.0, 108.0, 94.0, 96.0)
+    resolved2 = _resolve_exit(
+        "AAA",
+        bars,
+        1,
+        100.0,
+        95.0,
+        130.0,
+        10,
+        risk=5.0,
+        breakeven_price=100.25,
+        breakeven_arm_price=107.5,
+    )
+    assert resolved2 is not None and resolved2[2] == "STOP" and resolved2[1] == 95.0
+    bars[2] = bar(2, 100.0, 108.0, 99.0, 107.0)
+    resolved3 = _resolve_exit("AAA", bars, 1, 100.0, 95.0, 130.0, 10, risk=5.0)
+    assert resolved3 is not None and resolved3[2] == "TIME_STOP"
+
+
+def _staged_universe(post_bbb):
+    bbb_bars = _dated_bars(146, lambda i: 100.0 + i * 0.2)
+    bbb_bars[129] = DailyBar(
+        session=bbb_bars[129].session,
+        open=118.0,
+        high=131.0,
+        low=117.0,
+        close=130.0,
+        volume=9_000_000,
+    )
+    for offset, (open_, high, low, close, vol) in enumerate(post_bbb):
+        idx = 130 + offset
+        bbb_bars[idx] = DailyBar(
+            session=bbb_bars[idx].session,
+            open=open_,
+            high=high,
+            low=low,
+            close=close,
+            volume=vol,
+        )
+    aaa_bars = _dated_bars(146, lambda i: 100.0 + i * 0.2)
+    aaa_bars[129] = DailyBar(
+        session=aaa_bars[129].session,
+        open=118.0,
+        high=125.0,
+        low=117.0,
+        close=124.0,
+        volume=3_000_000,
+    )
+    fallers = {
+        sym: prepare_symbol_series(_dated_bars(146, lambda i: 130.0 - i * 0.3))
+        for sym in ("CCC", "DDD", "EEE")
+    }
+    series_map = {
+        "BBB": prepare_symbol_series(bbb_bars),
+        "AAA": prepare_symbol_series(aaa_bars),
+        **fallers,
+    }
+    return series_map, bbb_bars
+
+
+def test_staged_lifecycle_confirms_and_enters_next_open() -> None:
+    post = [
+        (126.0, 127.0, 124.0, 125.0, 3_000_000),
+        (125.0, 129.0, 124.0, 128.0, 3_000_000),
+    ]
+    post += [(128.0, 129.0, 127.0, 128.0, 3_000_000)] * 14
+    series_map, bbb_bars = _staged_universe(post)
+    cross = _compute_daily_cross_section(series_map)
+    trades, counts = _collect_strategy_trades_with_counts(
+        "leadership_20d_staged",
+        series_map,
+        cross,
+        cost_bps=25.0,
+        target_r=3.0,
+        max_hold=40,
+    )
+    assert [t.symbol for t in trades] == ["BBB"]
+    assert trades[0].entry_session == bbb_bars[132].session
+    assert counts["staged_candidates"] >= 1
+    assert counts["staged_watch_touched"] >= 1
+    assert counts["staged_investable"] == 1
+
+
+def test_staged_lifecycle_expiry_without_confirmation() -> None:
+    post = [(126.0, 127.0, 124.0, 125.0, 3_000_000)]
+    post += [(125.0, 126.0, 124.0, 125.0, 3_000_000)] * 9
+    post += [(125.0, 129.0, 124.0, 128.0, 3_000_000)]
+    post += [(128.0, 129.0, 127.0, 128.0, 3_000_000)] * 5
+    series_map, _bbb = _staged_universe(post)
+    cross = _compute_daily_cross_section(series_map)
+    trades, counts = _collect_strategy_trades_with_counts(
+        "leadership_20d_staged",
+        series_map,
+        cross,
+        cost_bps=25.0,
+        target_r=3.0,
+        max_hold=40,
+    )
+    assert trades == []
+    assert counts["staged_investable"] == 0
+    assert counts["staged_watch_touched"] >= 1
