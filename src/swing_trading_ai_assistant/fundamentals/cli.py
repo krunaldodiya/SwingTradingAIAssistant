@@ -13,6 +13,7 @@ from swing_trading_ai_assistant.market_data.http import (
     UrllibHttpTransport,
 )
 
+from .directory import CompanyRecord, list_companies
 from .fetch import LIST_PERIODS, FundamentalsFetchError, fetch_symbol
 
 
@@ -35,7 +36,40 @@ def _build_parser() -> argparse.ArgumentParser:
         default=8,
         help="Latest distinct periods per kind to fetch XBRL for (default 8)",
     )
+    companies = subparsers.add_parser(
+        "companies", help="List official company symbols you can pass to fetch"
+    )
+    companies.add_argument(
+        "--filter",
+        default=None,
+        help="Case-insensitive text matched against symbol and company name",
+    )
+    companies.add_argument(
+        "--all-series",
+        action="store_true",
+        help="Include non-EQ series (default: main EQ segment only)",
+    )
     return parser
+
+
+def _print_companies_table(records: tuple[CompanyRecord, ...]) -> None:
+    headers = ("SYMBOL", "NAME", "SERIES", "ISIN")
+    rows = [(r.symbol, r.name, r.series, r.isin) for r in records]
+    widths = [
+        max([len(header), *(len(row[col]) for row in rows)]) if rows else len(header)
+        for col, header in enumerate(headers)
+    ]
+
+    def render(cells: tuple[str, ...]) -> str:
+        return "  ".join(
+            cell.ljust(width) for cell, width in zip(cells, widths, strict=True)
+        )
+
+    print(render(headers))
+    print(render(tuple("─" * w for w in widths)))
+    for row in rows:
+        print(render(row))
+    print(f"{len(rows)} companies")
 
 
 def main(
@@ -43,6 +77,18 @@ def main(
 ) -> int:
     """Run the fundamentals CLI. Exit 0 clean, 3 typed/item failures."""
     args = _build_parser().parse_args(list(argv) if argv is not None else None)
+    if args.command == "companies":
+        try:
+            records = list_companies(
+                transport if transport is not None else UrllibHttpTransport(),
+                filter_text=str(args.filter) if args.filter else None,
+                series=None if args.all_series else "EQ",
+            )
+        except FundamentalsFetchError as exc:
+            sys.stderr.write(f"{exc.code}\n")
+            return 3
+        _print_companies_table(records)
+        return 0
     periods = tuple(p.strip() for p in str(args.periods).split(",") if p.strip())
     try:
         report = fetch_symbol(
