@@ -15,6 +15,7 @@ from swing_trading_ai_assistant.market_data.http import (
 
 from .directory import CompanyRecord, list_companies
 from .fetch import LIST_PERIODS, FundamentalsFetchError, fetch_symbol
+from .store import load_symbol
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -49,6 +50,17 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Include non-EQ series (default: main EQ segment only)",
     )
+    load = subparsers.add_parser(
+        "load", help="Parse retained fetch payloads into the PIT store"
+    )
+    load.add_argument("--symbol", default=None, help="Single symbol to load")
+    load.add_argument(
+        "--all",
+        action="store_true",
+        help="Load every symbol directory found in --in-dir",
+    )
+    load.add_argument("--in-dir", required=True, help="Fetch output directory")
+    load.add_argument("--out-root", required=True, help="Parsed store root directory")
     return parser
 
 
@@ -89,6 +101,47 @@ def main(
             return 3
         _print_companies_table(records)
         return 0
+    if args.command == "load":
+        in_dir = Path(str(args.in_dir))
+        out_root = Path(str(args.out_root))
+        if args.all:
+            symbols = (
+                sorted(p.name for p in in_dir.iterdir() if p.is_dir())
+                if in_dir.is_dir()
+                else []
+            )
+        elif args.symbol:
+            symbols = [str(args.symbol)]
+        else:
+            sys.stderr.write("INVALID_ARGUMENT\n")
+            return 3
+        summaries: list[dict[str, object]] = []
+        failed_total = 0
+        for sym in symbols:
+            try:
+                loaded = load_symbol(in_dir, out_root, sym)
+            except FundamentalsFetchError as exc:
+                summaries.append({"symbol": sym.upper(), "error": exc.code})
+                failed_total += 1
+                continue
+            failed_total += len(loaded.filings_failed)
+            summaries.append(
+                {
+                    "symbol": loaded.symbol,
+                    "filings_processed": loaded.filings_processed,
+                    "failed": len(loaded.filings_failed),
+                    "failures": [
+                        {"seq": seq, "error_code": code}
+                        for seq, code in loaded.filings_failed
+                    ],
+                    "rows_by_basis": loaded.rows_by_basis,
+                }
+            )
+        payload: dict[str, object] = (
+            {"symbols": summaries} if args.all else (summaries[0] if summaries else {})
+        )
+        print(json.dumps(payload, sort_keys=True))
+        return 3 if failed_total else 0
     periods = tuple(p.strip() for p in str(args.periods).split(",") if p.strip())
     try:
         report = fetch_symbol(
