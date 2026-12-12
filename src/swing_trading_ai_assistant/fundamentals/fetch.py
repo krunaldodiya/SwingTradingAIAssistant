@@ -178,8 +178,10 @@ def fetch_symbol(
 
     sym_dir = out_dir / normalized
     items: list[FetchItem] = []
+    total_records = 0
     for period in periods:
         body, records = _fetch_list_records(normalized, period, transport)
+        total_records += len(records)
         digest = _sha256(body)
         list_relative = f"{normalized}/lists/{period}-{digest[:12]}.json"
         status, _ = _store_bytes(
@@ -191,6 +193,10 @@ def fetch_symbol(
             _fetch_xbrl_item(record, normalized, sym_dir, transport)
             for record in _select_records(records, max_periods)
         )
+
+    if total_records == 0:
+        # Wrong/short symbol (e.g. a group name): never report silent success.
+        raise FundamentalsFetchError("NO_RECORDS_FOUND")
 
     manifest = {
         "symbol": normalized,

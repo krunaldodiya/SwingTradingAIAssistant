@@ -304,3 +304,45 @@ def test_cli_typed_failure_exit_code_and_token(
     captured = capsys.readouterr()
     assert code == 3
     assert "LIST_FETCH_FAILED" in captured.err
+
+
+def test_no_records_found_when_all_lists_empty(tmp_path: Path) -> None:
+    responses = {
+        _list_url("ADANI", "Quarterly"): HttpResponse(status_code=200, body=b"[]"),
+        _list_url("ADANI", "Annual"): HttpResponse(status_code=200, body=b"[]"),
+    }
+    transport = FakeTransport(responses)
+
+    with pytest.raises(FundamentalsFetchError) as excinfo:
+        fetch_symbol("ADANI", tmp_path, transport=transport)
+
+    assert excinfo.value.code == "NO_RECORDS_FOUND"
+    assert not any("xbrl" in u for u in transport.requested)
+
+
+def test_partial_empty_period_still_proceeds(tmp_path: Path) -> None:
+    transport = _happy_transport()
+    transport.responses[_list_url("TATASTEEL", "Quarterly")] = HttpResponse(
+        status_code=200, body=b"[]"
+    )
+
+    report = fetch_symbol("TATASTEEL", tmp_path, transport=transport, max_periods=1)
+
+    assert any(i.kind == "xbrl" and i.status == "stored" for i in report.items)
+
+
+def test_cli_no_records_found_exit3(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    responses = {
+        _list_url("ADANI", "Quarterly"): HttpResponse(status_code=200, body=b"[]"),
+        _list_url("ADANI", "Annual"): HttpResponse(status_code=200, body=b"[]"),
+    }
+    code = cli.main(
+        ["fetch", "--symbol", "ADANI", "--out-dir", str(tmp_path)],
+        transport=FakeTransport(responses),
+    )
+
+    captured = capsys.readouterr()
+    assert code == 3
+    assert "NO_RECORDS_FOUND" in captured.err
