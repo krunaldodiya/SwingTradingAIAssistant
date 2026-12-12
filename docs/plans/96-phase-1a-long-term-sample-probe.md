@@ -1,7 +1,8 @@
 # Plan 96: Phase 1A Long-Term Sample Probe — 10-Company Filing Shapes
 
-Status: **PROPOSED 2026-12-12 — awaiting owner approval. No probe execution
-before approval.** Tracking Issue:
+Status: **APPROVED 2026-12-12 by owner; probe executed 2026-12-12 —
+findings recorded below (§ Probe execution findings).** Store implementation
+still gated on owner sign-off of these findings. Tracking Issue:
 [#534](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/534).
 Base: `main` @ `869bbb8`. Risk tier: **R3** (data-foundation contracts;
 dual independent review still applied to implementation slices).
@@ -161,3 +162,123 @@ For every sample, evidence (not assumption) for:
 3. Web-layer consumption only after a versioned engine contract exists
    (this repo’s OpenSpec change `high-upside-candidate-screen` stays gated
    behind Phases 2/3A/4).
+
+## Probe execution findings (2026-12-12)
+
+Method (evidence, not assumption): official NSE endpoints only, engine
+User-Agent identification, raw bytes retained in the cache evidence area
+with a sha256 manifest (194 fetches: 18 list payloads + 176 XBRL attempts,
+1 HTTP 404 — see dead-link note). No production code was written.
+
+### Endpoint behaviour discovered
+
+- `GET www.nseindia.com/api/corporates-financial-results?index=equities&symbol=<SYM>&period=Quarterly|Annual`
+  is the per-company list endpoint. **`symbol=` is required** — the
+  commonly documented `sym=` parameter is silently ignored and returns a
+  market-wide list (~3,816 records for one quarter). Probe acquisition must
+  use `symbol=` and must assert returned symbols match the requested symbol
+  (fail-closed).
+- Each list record carries: `symbol`, `isin`, `companyName`, `fromDate`,
+  `toDate`, `financialYear`, `relatingTo` (First/Second/Third/Fourth
+  Quarter or Annual), `consolidated` (`Consolidated` / `Non-Consolidated`),
+  `audited` (`Audited` / `Un-Audited`), `bank` flag (`N` / `B` bank / `F`
+  finance in the market-wide sample), `broadCastDate`
+  (`DD-Mon-YYYY HH:MM:SS`, the announcement timestamp), `filingDate`,
+  `exchdisstime`, `seqNumber`, and `xbrl` (raw XBRL URL on
+  `nsearchives.nseindia.in`).
+- XBRL payloads fetch successfully from the archives host with the engine
+  User-Agent. Taxonomy is `in-bse-fin` (2020-03-31) for all samples checked.
+
+### Sample inventory (acquired)
+
+| Symbol | Quarterly records | Annual records | XBRL selected | Notes |
+|---|---|---|---|---|
+| TATASTEEL | 156 | 42 | 22 | both bases every period |
+| ASIANPAINT | 164 | 41 | 22 | both bases every period |
+| DABUR | 168 | 42 | 22 | both bases every period |
+| HDFCBANK | 103 | 34 | 22 | `bank=B` on all records |
+| BAJFINANCE | 110 | 30 | 22 | NBFC; cadence tags like non-financial |
+| HDFCLIFE | **0** | **0** | 0 | absent from results endpoint — see gap below |
+| RELIANCE | 130 | 39 | 22 | both bases every period |
+| SUNPHARMA | 163 | 37 | 22 | same-day revision pair — see below |
+| PGHH | 84 | 21 | 21 (+1 dead link) | non-March FY — see below |
+
+Selection per company: latest 8 quarterly periods × 2 bases + latest
+Second-Quarter consolidated + latest 3 annual periods × 2 bases.
+List depth is long (quarterly lists reach back ~20 years, both bases).
+
+### Cadence verdict (XBRL tag evidence, consolidated latest per type)
+
+Non-BFSI samples checked (TATASTEEL, ASIANPAINT, DABUR, BAJFINANCE*, RELIANCE, SUNPHARMA):
+
+- **Q1 & Q3:** profit-and-loss tags only (`RevenueFromOperations`, EPS,
+  segment assets/liabilities). No cash-flow statement tags, no
+  balance-sheet totals. Matches Reg 33 (P&L only).
+- **Q2 (half-year):** P&L **plus** cash-flow tags (`CashFlowsFromUsedInOperatingActivities`)
+  **plus** balance-sheet tags (`EquityAndLiabilities`, `Assets`, `Borrowings*`)
+  in 6/6 checked samples.
+- **Q4 & Annual:** P&L + cash flow + balance sheet, `Audited` — 6/6.
+
+**H1 cash-flow verdict: PRESENT (provisional pass).** Half-yearly cash-flow
+XBRL exists and is tag-detectable in every non-bank sample checked, so
+`TTM CFO = FY_prev − H1_prev + H1_curr` is not ruled out. Remaining store-
+slice work (not probe scope): verify XBRL contexts/durations prove the Q2
+cash-flow values are 6-month cumulative (not quarter-only), per sample.
+
+\* BAJFINANCE shows the same coarse tag cadence; its field *semantics*
+(loan book as operations) still require the separate BFSI contract (PRD §4).
+
+### BFSI differences found
+
+- **HDFCBANK (bank):** no `RevenueFromOperations` tag in any checked period;
+  cash-flow tags present even in Q1/Q3 (bank format differs fundamentally);
+  balance-sheet totals use different tags than non-financial samples.
+  Confirms: banks must never share non-financial screens (`NOT_APPLICABLE_BFSI`).
+- **HDFCLIFE (insurer): GAP.** Zero records on the financial-results
+  endpoint (both periods). Its results are submitted via the announcements
+  stream as PDF attachments (e.g. Board-Meeting-Outcome PDFs on
+  `nsearchives`, confirmed Oct/Jul/Apr 2026 examples via
+  `corporate-announcements?symbol=HDFCLIFE`). Insurance acquisition is a
+  **different shape** (announcements + PDF/XBRL-insurer taxonomy) and needs
+  its own mini-probe decision in the store slice — not silently swapped out.
+
+### Non-March fiscal year (PGHH, sample #9 as executed)
+
+Procter & Gamble Hygiene (PGHH) was used instead of a December-FY issuer:
+its annual periods are **Jul–Jun** (e.g. 01-Jul-2023 → 30-Jun-2024), with a
+transitional stub `01-Jul-2024 → 31-Mar-2025` when its year-end moved to
+March. Lesson frozen: key everything by exact `fromDate`/`toDate` +
+`financialYear` as published — never assume 31 March. (A December-FY
+issuer remains unprobed; the Jul–Mar transitional stub already proves the alignment
+machinery needed.)
+
+### Restatement / revision evidence (sample #10 as executed)
+
+- **SUNPHARMA same-day revision pair:** quarter 01-Apr-2024 → 30-Jun-2024,
+  Consolidated filed twice on 02-Aug-2024 — seq 1178622 at 17:31:22 and
+  seq 1178777 at 18:23:01, identical `params`. Two distinct XBRL payloads
+  for one period/basis: the store must version by (`seqNumber`,
+  `broadCastDate`) and never overwrite.
+- Older duplicate period keys (2015–16) appear in most quarterly lists
+  (Ind-AS-transition era comparative restatements); same versioning rule.
+
+### Basis and timestamp notes
+
+- Both bases present for every acquired period/sample; record field is
+  `consolidated` (`Consolidated` / `Non-Consolidated` = standalone).
+  Store slice must still enforce no-mixing (`BASIS_MISMATCH`).
+- `broadCastDate` format `DD-Mon-YYYY HH:MM:SS` (exchange local time);
+  `filingDate` (minute precision) and `exchdisstime` also present. Store
+  slice freezes timezone + parsing; usability rule = `broadCastDate`.
+- One dead XBRL link: PGHH Non-Consolidated 01-Jul-2018 → 30-Jun-2019
+  returned HTTP 404. Acquisition must record per-file failures (typed
+  unavailable), never fabricate a payload.
+
+### Sign-off gate
+
+Owner sign-off on these findings is required before the Phase 1A store
+slice is planned (PIT store + corporate actions, tests-first, recorded-
+shape fixtures from this probe, zero live network in tests). Open items
+carried into that slice: H1 duration-context verification, insurer
+acquisition path decision, Dec-FY issuer coverage, `symbol=` fail-closed
+assertion, dead-link handling.
