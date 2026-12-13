@@ -1351,3 +1351,10 @@ def test_unknown_lease_state_retries_until_it_clears(tmp_path: Path) -> None:
         in (log / "capture-preflight-2026-10-23.log").read_text()
     )
     assert len(_capture_calls(root)) == 1
+
+
+def test_runner_forwards_scan_provider_to_pass_report(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    script_text = script.read_text()
+    block = script_text.split("pass_report.py", 1)[1].split("pass_report_exit", 1)[0]
+    assert '--provider "$SCAN_PROVIDER"' in block

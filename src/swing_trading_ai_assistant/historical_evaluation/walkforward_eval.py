@@ -20,6 +20,11 @@ import pyarrow.parquet as _pyarrow_parquet  # pyright: ignore[reportMissingImpor
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 from .membership import MembershipEvidence, load_membership_evidence
 from .portfolio_risk import (
+    DEFAULT_DD_THROTTLE_1_PCT,
+    DEFAULT_DD_THROTTLE_2_PCT,
+    DEFAULT_MAX_CORRELATION,
+    DEFAULT_MAX_HEAT_PCT,
+    DEFAULT_MAX_SECTOR_POSITIONS,
     EventBlackoutEvidence,
     RiskPolicy,
     RiskRejection,
@@ -93,6 +98,59 @@ STRATEGY_DESCRIPTIONS: Final[dict[str, str]] = {
 }
 
 _RANKING_KEYS: Final = ("rs_score", "fifo", "low_extension", "tight_contraction")
+_WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
+    "default": {
+        "target_r": DEFAULT_TARGET_R,
+        "max_hold": DEFAULT_MAX_HOLD_SESSIONS,
+        "trail_ema": None,
+        "breakeven_at_r": None,
+        "ranking": "rs_score",
+        "max_slots": None,
+        "risk_per_trade": 1.0,
+        "max_sector_positions": DEFAULT_MAX_SECTOR_POSITIONS,
+        "max_correlation": DEFAULT_MAX_CORRELATION,
+        "max_heat_pct": DEFAULT_MAX_HEAT_PCT,
+        "risk_scaling": "fixed",
+        "dd_throttle_1": DEFAULT_DD_THROTTLE_1_PCT,
+        "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
+        "bull_trend_regime": False,
+        "allow_bull_trend": False,
+    },
+    "swing-growth": {
+        "target_r": 0.0,
+        "max_hold": 35,
+        "trail_ema": 20,
+        "breakeven_at_r": 1.0,
+        "ranking": "low_extension",
+        "max_slots": 6,
+        "risk_per_trade": 2.0,
+        "max_sector_positions": 3,
+        "max_correlation": None,
+        "max_heat_pct": 15.0,
+        "risk_scaling": "fixed",
+        "dd_throttle_1": DEFAULT_DD_THROTTLE_1_PCT,
+        "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
+        "bull_trend_regime": True,
+        "allow_bull_trend": True,
+    },
+    "swing-growth-dynamic": {
+        "target_r": 0.0,
+        "max_hold": 35,
+        "trail_ema": 20,
+        "breakeven_at_r": 1.0,
+        "ranking": "low_extension",
+        "max_slots": 6,
+        "risk_per_trade": 2.0,
+        "max_sector_positions": 3,
+        "max_correlation": None,
+        "max_heat_pct": 15.0,
+        "risk_scaling": "dynamic",
+        "dd_throttle_1": 10.0,
+        "dd_throttle_2": 20.0,
+        "bull_trend_regime": True,
+        "allow_bull_trend": True,
+    },
+}
 _PROVIDER_IDS: Final = ("bharatstock", "nse-bhavcopy", "upstox")
 _ADJUSTMENT_BASIS: Final = {
     "bharatstock": "PROVIDER_REPORTED",
@@ -751,6 +809,22 @@ def _regime_label_for_date(
     return "WEAK_OR_DETERIORATING", False
 
 
+def _regime_for_bar(
+    date_idx: int,
+    all_dates: Sequence[date],
+    pct20_by_date: dict[date, float],
+    pct50_by_date: dict[date, float],
+    bm20: float | None,
+    *,
+    bull_trend_regime: bool = False,
+) -> tuple[str, bool]:
+    if bull_trend_regime:
+        if bm20 is not None and bm20 > 0:
+            return "BULL_TREND_POSITIVE", True
+        return "WEAK_OR_DETERIORATING", False
+    return _regime_label_for_date(date_idx, all_dates, pct20_by_date, pct50_by_date)
+
+
 def _resolve_intrabar(
     bars: Sequence[IntradayBar], stop: float, target: float
 ) -> tuple[float, str, datetime] | None:
@@ -1365,6 +1439,7 @@ def _admit_candidate(
     policy: RiskPolicy | None,
     event_evidence: EventBlackoutEvidence | None,
     max_slots: int,
+    active_heat_pct: float | None = None,
 ) -> tuple[str, RiskRejection | None]:
     """Return (outcome, rejection): outcome is 'admitted', 'rejected', or 'skipped'."""
     if policy is not None:
@@ -1380,6 +1455,7 @@ def _admit_candidate(
             event_evidence=event_evidence,
             extension_atr=candidate.extension_atr,
             contraction_ratio_5d=candidate.contraction_ratio_5d,
+            active_heat_pct=active_heat_pct,
         )
         if rejection is not None:
             return "rejected", rejection
@@ -1547,6 +1623,7 @@ def _run_portfolio_days(
                 else 1.0
             )
             effective_pct = risk_pct * regime_scale * dd_scale
+            active_heat = sum(pos_frac * 100.0 for _, _, pos_frac in active)
             outcome, rejection = _admit_candidate(
                 candidate,
                 day=day,
@@ -1557,6 +1634,7 @@ def _run_portfolio_days(
                 policy=policy,
                 event_evidence=event_evidence,
                 max_slots=max_slots,
+                active_heat_pct=active_heat,
             )
             if rejection is not None:
                 rejections.append(rejection)
@@ -1843,6 +1921,7 @@ def simulate_portfolio(
                 "require_healthy_regime": risk_policy.require_healthy_regime,
                 "allow_unfiltered": risk_policy.allow_unfiltered,
                 "allow_extended_breadth": risk_policy.allow_extended_breadth,
+                "allow_bull_trend": risk_policy.allow_bull_trend,
                 "max_sector_positions": risk_policy.max_sector_positions,
                 "max_correlation": risk_policy.max_correlation,
                 "correlation_lookback": risk_policy.correlation_lookback,
@@ -1951,6 +2030,8 @@ def _staged_confirmation(
     all_dates: Sequence[date],
     pct20_by_date: dict[date, float],
     pct50_by_date: dict[date, float],
+    bm20_by_date: dict[date, float] | None = None,
+    bull_trend_regime: bool = False,
 ) -> tuple[int | None, str | None, bool]:
     """Scan the watch window; return (confirm_idx, confirm_label, touched)."""
     touched = False
@@ -1969,8 +2050,13 @@ def _staged_confirmation(
         gj = date_to_global_idx.get(bar_j.session)
         if gj is None:
             continue
-        label_j, healthy_j = _regime_label_for_date(
-            gj, all_dates, pct20_by_date, pct50_by_date
+        label_j, healthy_j = _regime_for_bar(
+            gj,
+            all_dates,
+            pct20_by_date,
+            pct50_by_date,
+            None if bm20_by_date is None else bm20_by_date.get(bar_j.session),
+            bull_trend_regime=bull_trend_regime,
         )
         if not healthy_j:
             continue
@@ -2028,6 +2114,7 @@ def _collect_staged_trades(
     require_top_sector_pct: float | None = None,
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
+    bull_trend_regime: bool = False,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
     """Staged lifecycle variant (Plan 93 §3.5): candidate → watch → investable."""
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
@@ -2047,11 +2134,13 @@ def _collect_staged_trades(
                 continue
             bm20 = bm20_by_date.get(bar.session)
             bm60 = bm60_by_date.get(bar.session)
-            regime_label, healthy = _regime_label_for_date(
+            regime_label, healthy = _regime_for_bar(
                 date_to_global_idx[bar.session],
                 all_dates,
                 pct20_by_date,
                 pct50_by_date,
+                bm20,
+                bull_trend_regime=bull_trend_regime,
             )
             if (
                 not healthy
@@ -2071,6 +2160,8 @@ def _collect_staged_trades(
                 all_dates=all_dates,
                 pct20_by_date=pct20_by_date,
                 pct50_by_date=pct50_by_date,
+                bm20_by_date=bm20_by_date,
+                bull_trend_regime=bull_trend_regime,
             )
             if touched:
                 touched_count += 1
@@ -2172,6 +2263,7 @@ def _collect_strategy_trades_with_counts(
     require_top_sector_pct: float | None = None,
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
+    bull_trend_regime: bool = False,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
     if strategy_name == "leadership_20d_staged":
         return _collect_staged_trades(
@@ -2191,6 +2283,7 @@ def _collect_strategy_trades_with_counts(
             require_top_sector_pct=require_top_sector_pct,
             breakeven_at_r=breakeven_at_r,
             min_atr_pct=min_atr_pct,
+            bull_trend_regime=bull_trend_regime,
         )
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
     date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
@@ -2209,11 +2302,16 @@ def _collect_strategy_trades_with_counts(
             if not _in_collect_window(bar, sym, start_date, end_date, membership):
                 continue
             g_idx = date_to_global_idx[bar.session]
-            regime_label, healthy_regime = _regime_label_for_date(
-                g_idx, all_dates, pct20_by_date, pct50_by_date
-            )
             bm20 = bm20_by_date.get(bar.session)
             bm60 = bm60_by_date.get(bar.session)
+            regime_label, healthy_regime = _regime_for_bar(
+                g_idx,
+                all_dates,
+                pct20_by_date,
+                pct50_by_date,
+                bm20,
+                bull_trend_regime=bull_trend_regime,
+            )
             warmup_excluded += _stage2_warmup_increment(strategy_name, idx)
             if strategy_name == "vcp_stage2_vol" and _stage2_insufficient_history(
                 sym_series, idx, bm20, bm60
@@ -2295,6 +2393,7 @@ def _collect_strategy_trades(
     require_top_sector_pct: float | None = None,
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
+    bull_trend_regime: bool = False,
 ) -> list[SimulatedTrade]:
     trades, _counts = _collect_strategy_trades_with_counts(
         strategy_name,
@@ -2314,6 +2413,7 @@ def _collect_strategy_trades(
         require_top_sector_pct=require_top_sector_pct,
         breakeven_at_r=breakeven_at_r,
         min_atr_pct=min_atr_pct,
+        bull_trend_regime=bull_trend_regime,
     )
     return trades
 
@@ -2353,6 +2453,7 @@ def _evaluate_strategy(
     require_top_sector_pct: float | None = None,
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
+    bull_trend_regime: bool = False,
 ) -> dict[str, object]:
     intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
@@ -2373,6 +2474,7 @@ def _evaluate_strategy(
         require_top_sector_pct=require_top_sector_pct,
         breakeven_at_r=breakeven_at_r,
         min_atr_pct=min_atr_pct,
+        bull_trend_regime=bull_trend_regime,
     )
     trades = _window_exit_trades(
         trades,
@@ -2465,6 +2567,9 @@ def collect_strategy_trades(
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
     membership: MembershipEvidence | None = None,
+    breakeven_at_r: float | None = None,
+    min_atr_pct: float | None = None,
+    bull_trend_regime: bool = False,
 ) -> list[SimulatedTrade]:
     """Public alias for strategy trade collection."""
     return _collect_strategy_trades(
@@ -2475,12 +2580,26 @@ def collect_strategy_trades(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        slippage_bps=slippage_bps,
         start_date=start_date,
         end_date=end_date,
         intraday_resolver=intraday_resolver,
         intrabar_stats=intrabar_stats,
         membership=membership,
+        breakeven_at_r=breakeven_at_r,
+        min_atr_pct=min_atr_pct,
+        bull_trend_regime=bull_trend_regime,
     )
+
+
+WALKFORWARD_PROFILES = _WALKFORWARD_PROFILES
+PROVIDER_IDS = _PROVIDER_IDS
+RANKING_KEYS = _RANKING_KEYS
+order_portfolio_trades = _order_portfolio_trades
+close_lookup = _close_lookup
+entry_context = _entry_context
+mtm_value = _mtm_value
+window_exit_trades = _window_exit_trades
 
 
 def _validate_walkforward_options(  # noqa: C901 - explicit option validation
@@ -2505,6 +2624,8 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     breakeven_at_r: float | None = None,
     require_top_sector_pct: float | None = None,
     min_atr_pct: float | None = None,
+    bull_trend_regime: bool = False,
+    profile: str | None = None,
 ) -> None:
     if not storage_root.is_absolute():
         raise ValueError("storage_root must be absolute")
@@ -2546,6 +2667,10 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         type(min_atr_pct) is bool or not math.isfinite(min_atr_pct) or min_atr_pct < 0
     ):
         raise ValueError("min_atr_pct must be finite and non-negative")
+    if type(bull_trend_regime) is not bool:
+        raise ValueError("bull_trend_regime must be boolean")
+    if profile is not None and profile not in _WALKFORWARD_PROFILES:
+        raise ValueError(f"unsupported profile: {profile}")
     unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
     if unknown:
         raise ValueError(f"unsupported strategies: {unknown}")
@@ -2577,6 +2702,9 @@ def _execution_assumptions(
     ranking_key: str,
     intraday_tiebreak_1m: bool,
     window_semantics: str,
+    breakeven_at_r: float | None = None,
+    bull_trend_regime: bool = False,
+    profile: str | None = None,
 ) -> dict[str, object]:
     assumptions: dict[str, object] = {
         "entry_fill": "next_session_open",
@@ -2589,7 +2717,12 @@ def _execution_assumptions(
         "window_semantics": window_semantics,
         "splice_guard_max_daily_move": _MAX_SINGLE_DAY_MOVE,
         "intraday_tiebreak_1m": intraday_tiebreak_1m,
+        "bull_trend_regime": bull_trend_regime,
     }
+    if profile is not None:
+        assumptions["profile"] = profile
+    if breakeven_at_r is not None:
+        assumptions["breakeven_at_r"] = breakeven_at_r
     if trail_ema is not None:
         assumptions["trail_ema_sessions"] = trail_ema
         assumptions["trail_activation_r"] = 1.0
@@ -2628,6 +2761,8 @@ def run_walkforward_evaluation(
     breakeven_at_r: float | None = None,
     require_top_sector_pct: float | None = None,
     min_atr_pct: float | None = None,
+    bull_trend_regime: bool = False,
+    profile: str | None = None,
 ) -> dict[str, object]:
     """Run deterministic zero-look-ahead, cost-aware walk-forward evaluation."""
     _validate_walkforward_options(
@@ -2651,6 +2786,8 @@ def run_walkforward_evaluation(
         breakeven_at_r=breakeven_at_r,
         require_top_sector_pct=require_top_sector_pct,
         min_atr_pct=min_atr_pct,
+        bull_trend_regime=bull_trend_regime,
+        profile=profile,
     )
 
     wanted_symbols, universe_scope = _resolve_eval_symbols(storage_root, symbols)
@@ -2729,6 +2866,7 @@ def run_walkforward_evaluation(
             require_top_sector_pct=require_top_sector_pct,
             breakeven_at_r=breakeven_at_r,
             min_atr_pct=min_atr_pct,
+            bull_trend_regime=bull_trend_regime,
         )
         if max_slots is not None:
             trades, collect_counts = _collect_strategy_trades_with_counts(
@@ -2748,6 +2886,7 @@ def run_walkforward_evaluation(
                 require_top_sector_pct=require_top_sector_pct,
                 breakeven_at_r=breakeven_at_r,
                 min_atr_pct=min_atr_pct,
+                bull_trend_regime=bull_trend_regime,
             )
             trades = _window_exit_trades(
                 trades,
@@ -2854,6 +2993,9 @@ def run_walkforward_evaluation(
         window_semantics=(
             "MARK_TO_MARKET_AT_END_DATE" if end_date is not None else "FULL_TRADE"
         ),
+        breakeven_at_r=breakeven_at_r,
+        bull_trend_regime=bull_trend_regime,
+        profile=profile,
     )
     if sector_map is not None:
         assumptions["industry_grouping"] = (
@@ -2865,10 +3007,12 @@ def run_walkforward_evaluation(
             "require_healthy_regime": risk_policy.require_healthy_regime,
             "allow_unfiltered": risk_policy.allow_unfiltered,
             "allow_extended_breadth": risk_policy.allow_extended_breadth,
+            "allow_bull_trend": risk_policy.allow_bull_trend,
             "max_sector_positions": risk_policy.max_sector_positions,
             "max_correlation": risk_policy.max_correlation,
             "correlation_lookback": risk_policy.correlation_lookback,
             "max_heat_pct": risk_policy.max_heat_pct,
+            "risk_scaling": risk_policy.risk_scaling,
             "earnings_blackout_enabled": risk_policy.earnings_blackout_enabled,
             "earnings_blackout_sessions": risk_policy.earnings_blackout_sessions,
             "event_evidence_available": (
@@ -3028,11 +3172,15 @@ def format_walkforward_table(report: dict[str, object]) -> str:
     return "\n".join(lines)
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entrypoint for zero-look-ahead walk-forward evaluation."""
+def _build_cli_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--storage-root", required=True)
     parser.add_argument("--provider", choices=_PROVIDER_IDS, default="bharatstock")
+    parser.add_argument(
+        "--profile",
+        choices=tuple(_WALKFORWARD_PROFILES.keys()),
+        default="default",
+    )
     parser.add_argument("--start-date")
     parser.add_argument("--end-date")
     parser.add_argument("--capital-inr", type=float, default=1_000_000.0)
@@ -3040,8 +3188,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--split-date", default=DEFAULT_SPLIT_DATE.isoformat())
     parser.add_argument("--cost-bps", type=float, default=DEFAULT_COST_BPS)
     parser.add_argument("--slippage-bps", type=float, default=0.0)
-    parser.add_argument("--target-r", type=float, default=DEFAULT_TARGET_R)
-    parser.add_argument("--max-hold", type=int, default=DEFAULT_MAX_HOLD_SESSIONS)
+    parser.add_argument("--target-r", type=float, default=None)
+    parser.add_argument("--max-hold", type=int, default=None)
     parser.add_argument(
         "--trail-ema",
         "--trailing-ema",
@@ -3050,19 +3198,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
     )
     parser.add_argument("--max-slots", type=int, default=None)
-    parser.add_argument("--risk-per-trade", type=float, default=1.0)
-    parser.add_argument("--ranking", choices=_RANKING_KEYS, default="rs_score")
-    parser.add_argument("--max-sector-positions", type=int, default=2)
-    parser.add_argument("--max-correlation", type=float, default=0.85)
+    parser.add_argument("--risk-per-trade", type=float, default=None)
+    parser.add_argument("--ranking", choices=_RANKING_KEYS, default=None)
+    parser.add_argument("--max-sector-positions", type=int, default=None)
+    parser.add_argument("--max-correlation", type=float, default=None)
     parser.add_argument("--correlation-lookback", type=int, default=60)
-    parser.add_argument("--max-heat-pct", type=float, default=20.0)
+    parser.add_argument("--max-heat-pct", type=float, default=None)
     parser.add_argument("--earnings-blackout", action="store_true")
     parser.add_argument("--allow-unfiltered", action="store_true")
     parser.add_argument("--allow-extended-breadth", action="store_true")
+    parser.add_argument("--bull-trend-regime", action="store_true")
     parser.add_argument("--disable-risk-controls", action="store_true")
-    parser.add_argument("--risk-scaling", choices=("fixed", "dynamic"), default="fixed")
-    parser.add_argument("--dd-throttle-1", type=float, default=5.0)
-    parser.add_argument("--dd-throttle-2", type=float, default=10.0)
+    parser.add_argument("--risk-scaling", choices=("fixed", "dynamic"), default=None)
+    parser.add_argument("--dd-throttle-1", type=float, default=None)
+    parser.add_argument("--dd-throttle-2", type=float, default=None)
     parser.add_argument("--monte-carlo-runs", type=int, default=0)
     parser.add_argument("--mc-seed", type=int, default=42)
     parser.add_argument("--rf-annual-pct", type=float, default=6.5)
@@ -3071,7 +3220,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--breakeven-at-r", type=float, default=None)
     parser.add_argument("--min-atr-pct", type=float, default=None)
     parser.add_argument("--output", choices=("table", "json"), default="table")
-    args = parser.parse_args(list(argv) if argv is not None else None)
+    return parser
+
+
+def _resolve_cli_option(
+    args: argparse.Namespace, key: str, profile_cfg: dict[str, object]
+) -> Any:
+    val = getattr(args, key)
+    return profile_cfg[key] if val is None else val
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entrypoint for zero-look-ahead walk-forward evaluation."""
+    args = _build_cli_parser().parse_args(list(argv) if argv is not None else None)
+    profile_name = str(args.profile)
+    cfg = _WALKFORWARD_PROFILES[profile_name]
+    bull_trend = bool(args.bull_trend_regime) or bool(cfg["bull_trend_regime"])
+    allow_bull = bool(args.bull_trend_regime) or bool(cfg["allow_bull_trend"])
     risk_policy = (
         None
         if args.disable_risk_controls
@@ -3079,14 +3244,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             require_healthy_regime=True,
             allow_unfiltered=args.allow_unfiltered,
             allow_extended_breadth=args.allow_extended_breadth,
-            max_sector_positions=args.max_sector_positions,
-            max_correlation=args.max_correlation,
+            allow_bull_trend=allow_bull,
+            max_sector_positions=cast(
+                int | None, _resolve_cli_option(args, "max_sector_positions", cfg)
+            ),
+            max_correlation=cast(
+                float | None, _resolve_cli_option(args, "max_correlation", cfg)
+            ),
             correlation_lookback=args.correlation_lookback,
-            max_heat_pct=args.max_heat_pct,
+            max_heat_pct=cast(
+                float | None, _resolve_cli_option(args, "max_heat_pct", cfg)
+            ),
             earnings_blackout_enabled=args.earnings_blackout,
-            risk_scaling=args.risk_scaling,
-            dd_throttle_1_pct=args.dd_throttle_1,
-            dd_throttle_2_pct=args.dd_throttle_2,
+            risk_scaling=_resolve_cli_option(args, "risk_scaling", cfg),
+            dd_throttle_1_pct=float(_resolve_cli_option(args, "dd_throttle_1", cfg)),
+            dd_throttle_2_pct=float(_resolve_cli_option(args, "dd_throttle_2", cfg)),
         )
     )
     report = run_walkforward_evaluation(
@@ -3095,12 +3267,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         split_date=date.fromisoformat(args.split_date),
         cost_bps=args.cost_bps,
         slippage_bps=args.slippage_bps,
-        target_r=args.target_r,
-        max_hold=args.max_hold,
-        trail_ema=args.trail_ema,
-        max_slots=args.max_slots,
-        risk_per_trade_pct=args.risk_per_trade,
-        ranking_key=args.ranking,
+        target_r=float(_resolve_cli_option(args, "target_r", cfg)),
+        max_hold=int(_resolve_cli_option(args, "max_hold", cfg)),
+        trail_ema=cast(int | None, _resolve_cli_option(args, "trail_ema", cfg)),
+        max_slots=cast(int | None, _resolve_cli_option(args, "max_slots", cfg)),
+        risk_per_trade_pct=float(_resolve_cli_option(args, "risk_per_trade", cfg)),
+        ranking_key=str(_resolve_cli_option(args, "ranking", cfg)),
         capital_inr=args.capital_inr,
         start_date=(
             None if args.start_date is None else date.fromisoformat(args.start_date)
@@ -3111,9 +3283,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         mc_seed=args.mc_seed,
         rf_annual_pct=args.rf_annual_pct,
         min_trades_per_year_warn=args.min_trades_per_year_warn,
-        breakeven_at_r=args.breakeven_at_r,
+        breakeven_at_r=cast(
+            float | None, _resolve_cli_option(args, "breakeven_at_r", cfg)
+        ),
         require_top_sector_pct=args.require_top_sector_pct,
         min_atr_pct=args.min_atr_pct,
+        bull_trend_regime=bull_trend,
+        profile=None if profile_name == "default" else profile_name,
         risk_policy=risk_policy,
     )
     if args.output == "json":

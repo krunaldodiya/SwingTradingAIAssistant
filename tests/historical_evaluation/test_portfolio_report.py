@@ -8,6 +8,7 @@ from typing import Any
 
 import pyarrow as pa  # pyright: ignore[reportMissingImports]
 import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
+import pytest
 
 from swing_trading_ai_assistant.historical_evaluation import portfolio_report as report
 from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
@@ -258,3 +259,90 @@ def test_generate_report_library_end_to_end(tmp_path: Path) -> None:
     assert (output / "2026-01" / "data" / "portfolio.json").read_text().find(
         "start_equity"
     ) >= 0
+
+
+def test_portfolio_report_supports_swing_growth_profile_and_dynamic_mtm(
+    tmp_path: Path,
+) -> None:
+    start = date(2026, 1, 1)
+    rows: list[dict[str, object]] = []
+    for i in range(170):
+        d = start + timedelta(days=i)
+        close = 100.0 + i * 0.3
+        if i == 130:
+            close = 180.0
+        elif 131 <= i <= 145:
+            close = 185.0 + (i - 130) * 1.2
+        rows.append(
+            {
+                "symbol": "LEAD",
+                "session": d,
+                "open": close - 1.0,
+                "high": close + 0.5,
+                "low": close - 4.0,
+                "close": close,
+                "volume": 8_000_000 if i == 130 else 4_000_000,
+            }
+        )
+        rows.append(
+            {
+                "symbol": "FLAT",
+                "session": d,
+                "open": 200.0,
+                "high": 202.0,
+                "low": 198.0,
+                "close": 200.0,
+                "volume": 3_000_000,
+            }
+        )
+        mid = 100.0 + i * 0.1
+        rows.append(
+            {
+                "symbol": "MID",
+                "session": d,
+                "open": mid - 0.5,
+                "high": mid + 1.0,
+                "low": mid - 1.0,
+                "close": mid,
+                "volume": 3_000_000,
+            }
+        )
+    _write_bars(tmp_path, rows)
+    rc = report.main(
+        [
+            "--storage-root",
+            str(tmp_path),
+            "--output-dir",
+            str(tmp_path / "growth_reports"),
+            "--start-year",
+            "2026",
+            "--end-year",
+            "2026",
+            "--end-date",
+            "2026-06-30",
+            "--slippage-bps",
+            "10",
+            "--profile",
+            "swing-growth-dynamic",
+        ]
+    )
+    assert rc == 0
+    readme = (tmp_path / "growth_reports" / "README.md").read_text()
+    assert "swing-growth-dynamic" in readme
+    assert (tmp_path / "growth_reports" / "2026-06" / "monthly-summary.md").is_file()
+    summary_text = (
+        tmp_path / "growth_reports" / "2026-06" / "monthly-summary.md"
+    ).read_text()
+    assert "Actual 6-slot portfolio" in summary_text
+
+    # Invalid options fail closed before removing existing files under output_dir
+    existing_dir = tmp_path / "growth_reports" / "2026-06"
+    with pytest.raises(ValueError, match="trail_ema"):
+        report.generate_report_library(
+            tmp_path,
+            start_year=2026,
+            end_year=2026,
+            output_dir=tmp_path / "growth_reports",
+            trail_ema=1,
+        )
+    assert existing_dir.is_dir()

@@ -796,3 +796,36 @@ def test_exchange_mismatch_rule_does_not_match():
     row = _row(payload)
     assert row["coverage_status"] == "UNPROTECTED_NO_GTT"
     assert row["gtt_classification"] == "NONE"
+
+
+def test_multiple_protective_gtt_tranches_compute_weighted_risk():
+    payload = _payload(
+        _holdings(_holding(quantity="100", avg="96.00", last="100.00")),
+        _gtt_snapshot(
+            _gtt("1", qty="40", trigger="95.00"),
+            _gtt("2", qty="60", trigger="90.00"),
+        ),
+    )
+    row = _row(payload)
+    assert row["coverage_status"] == "PROTECTED"
+    assert row["covered_qty"] == 100.0
+    assert row["uncovered_qty"] == 0.0
+    assert row["protective_stop_inr"] == 92.0  # (40*95 + 60*90)/100
+    assert row["open_risk_inr"] == 800.0  # 40*(100-95) + 60*(100-90)
+    assert row["entry_risk_inr"] == 400.0  # 40*(96-95) + 60*(96-90)
+
+
+def test_multiple_protective_gtt_tranches_cap_overcoverage_by_closest_stops():
+    payload = _payload(
+        _holdings(_holding(quantity="100", avg="94.00", last="100.00")),
+        _gtt_snapshot(
+            _gtt("1", qty="60", trigger="95.00"),
+            _gtt("2", qty="60", trigger="90.00"),
+        ),
+    )
+    row = _row(payload)
+    assert row["coverage_status"] == "PROTECTED"
+    assert row["covered_qty"] == 100.0
+    assert row["uncovered_qty"] == 0.0
+    assert row["open_risk_inr"] == 700.0  # 60*(100-95) + 40*(100-90)
+    assert row["entry_risk_inr"] == 160.0  # 60*max(0,94-95) + 40*(94-90)

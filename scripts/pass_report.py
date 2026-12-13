@@ -538,6 +538,165 @@ def _parity_eval_stop(
     return max(min(lows), entry - Decimal("2.5") * atr)
 
 
+_PROVIDER_IDS = ("bharatstock", "nse-bhavcopy", "upstox")
+
+
+def _resolve_provider(
+    storage_root: Path, scan: Json, explicit: str | None = None
+) -> str:
+    if explicit is not None:
+        if explicit not in _PROVIDER_IDS:
+            raise ValueError(f"unsupported provider: {explicit}")
+        return explicit
+    from_scan = _text(scan.get("price_provider"))
+    if from_scan is not None:
+        if from_scan not in _PROVIDER_IDS:
+            raise ValueError(f"unsupported provider: {from_scan}")
+        return from_scan
+    adjusted = storage_root / "adjusted_daily"
+    if (adjusted / "provider=bharatstock").exists():
+        return "bharatstock"
+    if (adjusted / "provider=nse-bhavcopy").exists():
+        return "nse-bhavcopy"
+    if (adjusted / "provider=upstox").exists():
+        return "upstox"
+    return "bharatstock"
+
+
+def _apply_admission_gates(
+    sizing: Json,
+    *,
+    industry: str | None,
+    sector_counts: Json,
+    corr: float | None,
+    max_sector: int = 2,
+    max_corr: float = 0.85,
+) -> None:
+    if industry is None:
+        sector_headroom_ok: bool | None = None
+    else:
+        sector_count = sector_counts.get(industry, 0)
+        sector_headroom_ok = (
+            sector_count < max_sector if type(sector_count) is int else None
+        )
+    labels = list(cast(list[object], sizing.get("labels") or []))
+    if corr is None:
+        labels.append("CORRELATION_UNAVAILABLE")
+    blocked = False
+    if sector_headroom_ok is False:
+        labels.append("SECTOR_CAP_REACHED")
+        blocked = True
+    if corr is not None and corr >= max_corr:
+        labels.append("CORRELATION_CAP_REACHED")
+        blocked = True
+    sizing["sector_headroom_ok"] = sector_headroom_ok
+    sizing["max_corr_vs_held"] = corr
+    sizing["labels"] = labels
+    if blocked:
+        sizing["admission_status"] = "BLOCKED"
+        sizing["shares"] = 0
+        sizing["deployed_inr"] = 0.0
+        sizing["risk_inr"] = 0.0
+        sizing["risk_pct"] = 0.0
+    else:
+        sizing["admission_status"] = "ADMITTED"
+
+
+def _load_sizing_bars(
+    storage_root: Path,
+    symbols: set[str],
+    provider_name: str,
+) -> dict[str, object]:
+    if not symbols:
+        return {}
+    if provider_name not in _PROVIDER_IDS:
+        raise ValueError(f"unsupported provider: {provider_name}")
+    try:
+        return _load_historical_bars_by_symbol(
+            storage_root, symbols, provider=provider_name
+        )
+    except OSError:
+        return {}
+
+
+def _size_leadership_watchlist(
+    leadership_watchlist: list[Json],
+    *,
+    bars_by_symbol: dict[str, object],
+    held: list[str],
+    sector_counts: Json,
+    risk_budget: Decimal,
+    remaining_cash: Decimal | None,
+    basis: Decimal,
+    session_date: date | None,
+) -> list[Json]:
+    sized: list[Json] = []
+    for item in leadership_watchlist:
+        symbol = _text(item.get("symbol")) or ""
+        entry = _dec(item.get("current_price_inr"))
+        stop = _dec(item.get("atr_bounded_stop_inr"))
+        if (
+            not symbol
+            or entry is None
+            or entry <= 0
+            or stop is None
+            or stop <= 0
+            or stop >= entry
+        ):
+            continue
+        if (entry - stop) / entry > Decimal("0.15"):
+            sized.append(
+                {
+                    "rank": item.get("rank"),
+                    "symbol": symbol,
+                    "setup_tier": item.get("setup_tier"),
+                    "regime_actionability": item.get("regime_actionability"),
+                    "status": "BLOCKED_RISK_DISTANCE",
+                    "admission_status": "BLOCKED",
+                    "entry_inr": _money2(entry),
+                    "stop_inr": _money2(stop),
+                    "shares": 0,
+                    "deployed_inr": 0.0,
+                    "risk_inr": 0.0,
+                    "risk_pct": None,
+                    "cap_binding": "NONE",
+                    "labels": ["STOP_RISK_EXCEEDS_15PCT"],
+                    "sector_headroom_ok": None,
+                    "max_corr_vs_held": None,
+                }
+            )
+            continue
+        sizing = compute_candidate_sizing(
+            entry_inr=entry,
+            stop_inr=stop,
+            risk_budget_inr=risk_budget,
+            remaining_cash_inr=remaining_cash,
+            adv20_turnover_inr=_median_turnover_20(
+                bars_by_symbol.get(symbol), session_date
+            ),
+            risk_basis_inr=basis,
+        )
+        corr = _max_corr_vs_held(symbol, held, bars_by_symbol, session_date)
+        _apply_admission_gates(
+            sizing,
+            industry=_text(item.get("industry")),
+            sector_counts=sector_counts,
+            corr=corr,
+        )
+        sized.append(
+            {
+                "rank": item.get("rank"),
+                "symbol": symbol,
+                "setup_tier": item.get("setup_tier"),
+                "regime_actionability": item.get("regime_actionability"),
+                "entry_inr": _money2(entry),
+                "stop_inr": _money2(stop),
+                **sizing,
+            }
+        )
+    return sized
+
+
 def _attach_sizing(
     rows: list[Json],
     members_by_symbol: dict[str, Json],
@@ -547,13 +706,16 @@ def _attach_sizing(
     session_date: date | None,
     risk_pct: float,
     stop_basis: str,
-) -> None:
+    *,
+    provider: str | None = None,
+    leadership_watchlist: list[Json] | None = None,
+) -> list[Json]:
     summary = _mapping(heat.get("summary"))
     basis = _dec(summary.get("account_equity_inr")) or _dec(
         summary.get("holdings_value_inr")
     )
     if basis is None or basis <= 0:
-        return
+        return []
     risk_budget = basis * Decimal(str(risk_pct)) / Decimal("100")
     remaining_cash = _dec(summary.get("remaining_deployable_cash_inr"))
     held = [
@@ -562,18 +724,14 @@ def _attach_sizing(
         if _text(r.get("symbol"))
     ]
     actionable = [r for r in rows if r.get("outcome") in ("WATCH", "QUALIFIED")]
-    if not actionable:
-        return
-    provider = _text(scan.get("price_provider")) or "bharatstock"
-    bars_by_symbol: dict[str, object] = {}
-    try:
-        bars_by_symbol = _load_historical_bars_by_symbol(
-            storage_root,
-            {str(r.get("symbol")) for r in actionable} | set(held),
-            provider=provider,
-        )
-    except Exception:
-        bars_by_symbol = {}
+    lead_rows = leadership_watchlist or []
+    symbols_needed = (
+        {str(r.get("symbol")) for r in actionable if _text(r.get("symbol"))}
+        | {str(r.get("symbol")) for r in lead_rows if _text(r.get("symbol"))}
+        | (set(held) if (actionable or lead_rows) else set())
+    )
+    provider_name = _resolve_provider(storage_root, scan, provider)
+    bars_by_symbol = _load_sizing_bars(storage_root, symbols_needed, provider_name)
     sector_counts = _mapping(heat.get("sector_counts"))
     for row in actionable:
         entry = _dec(row.get("price"))
@@ -581,6 +739,7 @@ def _attach_sizing(
         if entry is None or entry <= 0:
             row["sizing"] = {
                 "status": "ENTRY_UNAVAILABLE",
+                "admission_status": "BLOCKED",
                 "shares": 0,
                 "labels": ["ENTRY_UNAVAILABLE"],
             }
@@ -595,6 +754,7 @@ def _attach_sizing(
         if stop is None:
             row["sizing"] = {
                 "status": "STOP_UNAVAILABLE",
+                "admission_status": "BLOCKED",
                 "shares": 0,
                 "labels": ["STOP_UNAVAILABLE"],
                 "stop_basis": stop_basis,
@@ -611,6 +771,7 @@ def _attach_sizing(
         ):
             row["sizing"] = {
                 "status": "BLOCKED_RISK_DISTANCE",
+                "admission_status": "BLOCKED",
                 "shares": 0,
                 "deployed_inr": 0.0,
                 "risk_inr": 0.0,
@@ -638,22 +799,24 @@ def _attach_sizing(
         sizing["stop_basis"] = stop_basis
         sizing["eval_stop_inr"] = _money2(eval_stop)
         sizing["v3_causal_stop_inr"] = _money2(v3_stop)
-        industry = _text(row.get("industry"))
-        if industry is None:
-            sizing["sector_headroom_ok"] = None
-        else:
-            sector_count = sector_counts.get(industry, 0)
-            sizing["sector_headroom_ok"] = (
-                sector_count < 2 if isinstance(sector_count, int) else None
-            )
         corr = _max_corr_vs_held(symbol, held, bars_by_symbol, session_date)
-        sizing["max_corr_vs_held"] = corr
-        if corr is None:
-            sizing["labels"] = [
-                *cast(list[object], sizing["labels"]),
-                "CORRELATION_UNAVAILABLE",
-            ]
+        _apply_admission_gates(
+            sizing,
+            industry=_text(row.get("industry")),
+            sector_counts=sector_counts,
+            corr=corr,
+        )
         row["sizing"] = sizing
+    return _size_leadership_watchlist(
+        lead_rows,
+        bars_by_symbol=bars_by_symbol,
+        held=held,
+        sector_counts=sector_counts,
+        risk_budget=risk_budget,
+        remaining_cash=remaining_cash,
+        basis=basis,
+        session_date=session_date,
+    )
 
 
 def _heat_context(
@@ -665,13 +828,19 @@ def _heat_context(
     session_date: date | None,
     risk_pct: float,
     stop_basis: str,
-) -> Json:
+    *,
+    provider: str | None = None,
+    leadership_watchlist: list[Json] | None = None,
+) -> tuple[Json, list[Json] | None]:
     if heat.get("schema") != "portfolio-heat@v1":
-        return {
-            "status": "UNAVAILABLE",
-            "warning": _text(heat.get("warning")) or "HEAT_ARTIFACT_INVALID",
-        }
-    _attach_sizing(
+        return (
+            {
+                "status": "UNAVAILABLE",
+                "warning": _text(heat.get("warning")) or "HEAT_ARTIFACT_INVALID",
+            },
+            None,
+        )
+    lead_sizing = _attach_sizing(
         rows,
         members_by_symbol,
         heat,
@@ -680,6 +849,8 @@ def _heat_context(
         session_date,
         risk_pct,
         stop_basis,
+        provider=provider,
+        leadership_watchlist=leadership_watchlist,
     )
     retrieved = _text(heat.get("retrieved_at"))
     age_seconds: int | None = None
@@ -695,13 +866,16 @@ def _heat_context(
         for r in _rows(heat.get("holdings"))
         if r.get("coverage_status") not in (None, "PROTECTED")
     ]
-    return {
-        "status": "OK",
-        "retrieved_at": retrieved,
-        "age_seconds": age_seconds,
-        "summary": _mapping(heat.get("summary")),
-        "unprotected_symbols": unprotected,
-    }
+    return (
+        {
+            "status": "OK",
+            "retrieved_at": retrieved,
+            "age_seconds": age_seconds,
+            "summary": _mapping(heat.get("summary")),
+            "unprotected_symbols": unprotected,
+        },
+        lead_sizing,
+    )
 
 
 def _historical_watch_qualified(
@@ -814,7 +988,10 @@ def build_report(
     risk_pct: float = 1.0,
     sizing_stop_basis: str = "eval_stop_inr",
     min_trades_per_year_warn: int = 12,
+    provider: str | None = None,
 ) -> Json | None:
+    if provider is not None and provider not in _PROVIDER_IDS:
+        raise ValueError(f"unsupported provider: {provider}")
     directory = artifacts_dir or storage_root / "daily-scan"
     session = day or _latest_session(directory)
     if session is None:
@@ -840,6 +1017,7 @@ def build_report(
     leadership_watchlist = _rows(breadth_v2.get("leadership_watchlist"))
     rows = _candidate_rows(analysis, scan)
     heat_context: Json | None = None
+    lead_sizing: list[Json] | None = None
     if portfolio_heat is not None:
         members_by_symbol = {
             str(m.get("symbol")): _mapping(m)
@@ -850,7 +1028,7 @@ def build_report(
             session_date = date.fromisoformat(completed or session)
         except ValueError:
             session_date = None
-        heat_context = _heat_context(
+        heat_context, lead_sizing = _heat_context(
             portfolio_heat,
             rows,
             members_by_symbol,
@@ -859,6 +1037,8 @@ def build_report(
             session_date,
             risk_pct,
             sizing_stop_basis,
+            provider=provider,
+            leadership_watchlist=leadership_watchlist,
         )
     report: Json = {
         "run_label": session,
@@ -874,6 +1054,7 @@ def build_report(
         "downtrend": _text(regime.get("downtrend_percent")),
         "breadth_v2": breadth_v2 or None,
         "leadership_watchlist": leadership_watchlist,
+        **({"leadership_sizing": lead_sizing} if lead_sizing is not None else {}),
         "outcomes": _mapping((analysis or {}).get("policy")).get("outcome_counts"),
         "rows": rows,
         "funnel": _live_funnel(
@@ -1156,6 +1337,26 @@ def _render_portfolio_heat_lines(report: Json) -> list[str]:
                 f"{sizing.get('risk_inr')} | {sizing.get('cap_binding')} | {sizing.get('stop_inr')} | {sizing.get('stop_basis') or '—'} | "
                 f"{sizing.get('sector_headroom_ok')} | {sizing.get('max_corr_vs_held')} | {labels} |"
             )
+    lead_sized = _rows(report.get("leadership_sizing"))
+    if lead_sized:
+        lines.extend(
+            [
+                "",
+                "### Leadership sizing (pre-captured heat)",
+                "",
+                "| Rank | Symbol | Admission | Shares | Deployed INR | Risk INR | Cap | Stop INR | Max corr vs held | Labels |",
+                "|---:|---|---|---:|---:|---:|---|---:|---:|---|",
+            ]
+        )
+        for item in lead_sized:
+            labels = ", ".join(
+                str(v) for v in cast(list[object], item.get("labels") or [])
+            )
+            lines.append(
+                f"| {item.get('rank') or '—'} | {item.get('symbol')} | {item.get('admission_status') or '—'} | "
+                f"{item.get('shares')} | {item.get('deployed_inr')} | {item.get('risk_inr')} | "
+                f"{item.get('cap_binding')} | {item.get('stop_inr')} | {item.get('max_corr_vs_held')} | {labels} |"
+            )
     return lines
 
 
@@ -1377,6 +1578,7 @@ def main(argv: list[str] | None = None) -> int:
         default="eval_stop_inr",
     )
     parser.add_argument("--min-trades-per-year-warn", type=int, default=12)
+    parser.add_argument("--provider", choices=_PROVIDER_IDS)
     args = parser.parse_args(argv)
 
     root = Path(args.storage_root)
@@ -1417,6 +1619,7 @@ def main(argv: list[str] | None = None) -> int:
         risk_pct=args.risk_pct,
         sizing_stop_basis=args.sizing_stop_basis,
         min_trades_per_year_warn=args.min_trades_per_year_warn,
+        provider=args.provider,
     )
     if report is None:
         print("pass_report_unavailable: no scan page for that date", file=sys.stderr)

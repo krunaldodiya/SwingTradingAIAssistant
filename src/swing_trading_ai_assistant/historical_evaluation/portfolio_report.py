@@ -18,12 +18,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 from . import walkforward_eval as wf
 from .membership import load_membership_evidence
 from .portfolio_risk import (
+    DEFAULT_DD_THROTTLE_1_PCT,
+    DEFAULT_DD_THROTTLE_2_PCT,
     EventBlackoutEvidence,
     RiskPolicy,
     RiskRejection,
@@ -31,7 +33,9 @@ from .portfolio_risk import (
     check_entry,
     load_event_blackout_evidence,
     load_sector_map,
+    regime_risk_scale,
     rejection_counts,
+    tight_base_eligible,
 )
 
 REPORT_SCHEMA: Final = "swing-walkforward-month-report@v1"
@@ -114,12 +118,11 @@ def portfolio_sizing(
     risk_pct: float,
     max_slots: int,
     starting_capital: float,
+    ranking_key: str = "rs_score",
 ) -> dict[wf.SimulatedTrade, TradeSizing]:
     """Reconstruct entry equity and position size for every selected trade."""
     risk = risk_pct / 100.0
-    ordered = sorted(
-        trades, key=lambda trade: (trade.entry_session, -trade.rs_score, trade.symbol)
-    )
+    ordered = wf.order_portfolio_trades(trades, ranking_key)
     by_day: dict[date, list[wf.SimulatedTrade]] = defaultdict(list)
     for trade in ordered:
         by_day[trade.entry_session].append(trade)
@@ -173,11 +176,14 @@ def _mark_net_r(trade: wf.SimulatedTrade, close: float) -> float:
     return (close - trade.entry_price) / risk - cost_r
 
 
-def taken_trades(trades: Sequence[wf.SimulatedTrade]) -> set[wf.SimulatedTrade]:
-    """Return the deterministic 10-slot selection set for a signal cohort."""
-    ordered = sorted(
-        trades, key=lambda trade: (trade.entry_session, -trade.rs_score, trade.symbol)
-    )
+def taken_trades(
+    trades: Sequence[wf.SimulatedTrade],
+    *,
+    max_slots: int = DEFAULT_MAX_SLOTS,
+    ranking_key: str = "rs_score",
+) -> set[wf.SimulatedTrade]:
+    """Return the deterministic slot-capped selection set for a signal cohort."""
+    ordered = wf.order_portfolio_trades(trades, ranking_key)
     by_day: dict[date, list[wf.SimulatedTrade]] = defaultdict(list)
     for trade in ordered:
         by_day[trade.entry_session].append(trade)
@@ -191,12 +197,35 @@ def taken_trades(trades: Sequence[wf.SimulatedTrade]) -> set[wf.SimulatedTrade]:
         # A slot vacated today was occupied at today's open.
         active = [trade for trade in active if trade.exit_session >= day]
         for trade in by_day.get(day, []):
-            if len(active) >= DEFAULT_MAX_SLOTS:
+            if len(active) >= max_slots:
                 continue
             active.append(trade)
             taken.add(trade)
         active = [trade for trade in active if trade.exit_session > day]
     return taken
+
+
+def _release_calendar_positions(
+    active: list[tuple[wf.SimulatedTrade, float, float]],
+    *,
+    equity: float,
+    peak: float,
+    exited_before: date,
+    inclusive: bool,
+) -> tuple[list[tuple[wf.SimulatedTrade, float, float]], float, float]:
+    still: list[tuple[wf.SimulatedTrade, float, float]] = []
+    for trade, entry_equity, pos_frac in active:
+        exited = (
+            trade.exit_session <= exited_before
+            if inclusive
+            else trade.exit_session < exited_before
+        )
+        if exited:
+            equity += entry_equity * pos_frac * trade.net_r
+            peak = max(peak, equity)
+        else:
+            still.append((trade, entry_equity, pos_frac))
+    return still, equity, peak
 
 
 def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
@@ -212,26 +241,35 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     sectors: dict[str, str] | None = None,
     returns: dict[str, dict[date, float]] | None = None,
     event_evidence: EventBlackoutEvidence | None = None,
+    ranking_key: str = "rs_score",
 ) -> tuple[list[MonthEquity], float, int, list[RiskRejection]]:
     """Simulate one year and return month-end marked-to-market equity."""
     risk = risk_pct / 100.0
-    ordered = sorted(
-        trades, key=lambda trade: (trade.entry_session, -trade.rs_score, trade.symbol)
-    )
+    dynamic = risk_policy is not None and risk_policy.risk_scaling == "dynamic"
+    mtm_mode = dynamic and bool(closes)
+    close_on = wf.close_lookup(closes if mtm_mode else None)
+    ordered = wf.order_portfolio_trades(trades, ranking_key)
     by_day: dict[date, list[wf.SimulatedTrade]] = defaultdict(list)
     for trade in ordered:
         by_day[trade.entry_session].append(trade)
-    days = sorted(
-        day
-        for day in {trade.entry_session for trade in trades}
-        | {trade.exit_session for trade in trades}
-        if day <= end_date
-    )
+    trade_days = {trade.entry_session for trade in trades} | {
+        trade.exit_session for trade in trades
+    }
+    if mtm_mode:
+        trade_days |= {
+            session
+            for series in closes.values()
+            for session in series
+            if session.year == year
+        }
+    days = sorted(day for day in trade_days if day <= end_date)
     by_month: dict[str, list[date]] = defaultdict(list)
     for day in days:
         by_month[f"{day.year}-{day.month:02d}"].append(day)
-    active: list[tuple[wf.SimulatedTrade, float]] = []
+    active: list[tuple[wf.SimulatedTrade, float, float]] = []
     equity = 1.0
+    peak = 1.0
+    peak_mtm = 1.0
     last_snapshot = 1.0
     taken = 0
     rejections: list[RiskRejection] = []
@@ -245,40 +283,64 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
         month_start = last_snapshot
         month_days = by_month.get(month, [])
         for day in month_days:
-            still: list[tuple[wf.SimulatedTrade, float]] = []
-            for trade, entry_equity in active:
-                if trade.exit_session < day:
-                    equity += entry_equity * risk * trade.net_r
-                else:
-                    still.append((trade, entry_equity))
-            active = still
+            active, equity, peak = _release_calendar_positions(
+                active, equity=equity, peak=peak, exited_before=day, inclusive=False
+            )
+            entry_base, dd_scale = wf.entry_context(
+                mtm_mode=mtm_mode,
+                active=active,
+                equity=equity,
+                peak=peak,
+                peak_mtm=peak_mtm,
+                close_on=close_on,
+                day=day,
+                dynamic=dynamic,
+                policy=risk_policy,
+            )
             for trade in by_day.get(day, []):
+                tight = tight_base_eligible(
+                    trade.extension_atr, trade.contraction_ratio_5d
+                )
+                regime_scale = (
+                    regime_risk_scale(
+                        risk_policy, trade.regime_label, tight_base_eligible=tight
+                    )
+                    if risk_policy is not None and dynamic
+                    else 1.0
+                )
+                effective_pct = risk_pct * regime_scale * dd_scale
+                active_heat = sum(pos_frac * 100.0 for _, _, pos_frac in active)
                 if risk_policy is not None:
                     rejection = check_entry(
                         symbol=trade.symbol,
                         regime_label=trade.regime_label,
                         entry_session=day,
-                        active_symbols=[position.symbol for position, _ in active],
+                        active_symbols=[position.symbol for position, _, _ in active],
                         sectors=sectors or {},
                         returns=returns or {},
-                        risk_pct=risk_pct,
+                        risk_pct=effective_pct,
                         policy=risk_policy,
                         event_evidence=event_evidence,
+                        extension_atr=trade.extension_atr,
+                        contraction_ratio_5d=trade.contraction_ratio_5d,
+                        active_heat_pct=active_heat,
                     )
                     if rejection is not None:
                         rejections.append(rejection)
                         continue
-                if len(active) >= max_slots:
+                if len(active) >= max_slots or effective_pct <= 0:
                     continue
-                active.append((trade, equity))
+                pos_frac = effective_pct / 100.0 if dynamic else risk
+                active.append((trade, entry_base if dynamic else equity, pos_frac))
                 taken += 1
-            still = []
-            for trade, entry_equity in active:
-                if trade.exit_session <= day:
-                    equity += entry_equity * risk * trade.net_r
-                else:
-                    still.append((trade, entry_equity))
-            active = still
+            active, equity, peak = _release_calendar_positions(
+                active, equity=equity, peak=peak, exited_before=day, inclusive=True
+            )
+            if mtm_mode:
+                peak_mtm = max(
+                    peak_mtm,
+                    wf.mtm_value(active, equity, close_on, day, strict_before=False),
+                )
         month_number = int(month[-2:])
         calendar_end = min(
             end_date,
@@ -293,13 +355,13 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
         if mark_sessions:
             mark_day = max(mark_sessions)
             unrealized = 0.0
-            for trade, entry_equity in active:
+            for trade, entry_equity, pos_frac in active:
                 series = closes.get(trade.symbol, {})
                 eligible = [session for session in series if session <= mark_day]
                 if not eligible:
                     continue
                 unrealized += (
-                    entry_equity * risk * _mark_net_r(trade, series[max(eligible)])
+                    entry_equity * pos_frac * _mark_net_r(trade, series[max(eligible)])
                 )
             last_snapshot = equity + unrealized
         rows.append(
@@ -350,13 +412,14 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
     sizing_by_risk: dict[str, dict[str, dict[wf.SimulatedTrade, TradeSizing]]],
     identity: dict[str, tuple[str, str]],
     rejections_by_risk: dict[str, dict[str, list[RiskRejection]]],
+    max_slots: int = DEFAULT_MAX_SLOTS,
 ) -> None:
     (folder / "signals").mkdir(mode=0o700, parents=True, exist_ok=True)
     (folder / "data").mkdir(mode=0o700, parents=True, exist_ok=True)
     summary = [
         f"# {month} Monthly Portfolio Summary",
         "",
-        "Actual 10-slot portfolio, compounded, month-end marked to market.",
+        f"Actual {max_slots}-slot portfolio, compounded, month-end marked to market.",
         "",
     ]
     for risk_label, strategies in monthly_by_risk.items():
@@ -543,6 +606,53 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
         path.chmod(0o700 if path.is_dir() else 0o600)
 
 
+def _validate_report_options(
+    *,
+    start_year: int,
+    end_year: int,
+    provider: str,
+    capital_inr: float,
+    max_slots: int,
+    target_r: float,
+    max_hold: int,
+    trail_ema: int | None,
+    breakeven_at_r: float | None,
+    min_atr_pct: float | None,
+    ranking_key: str,
+    bull_trend_regime: bool,
+    slippage_bps: float,
+) -> None:
+    if start_year > end_year:
+        raise ValueError("start_year must be on or before end_year")
+    if provider not in wf.PROVIDER_IDS:
+        raise ValueError(f"unsupported provider: {provider}")
+    if ranking_key not in wf.RANKING_KEYS:
+        raise ValueError(f"unsupported ranking key: {ranking_key}")
+    if type(bull_trend_regime) is not bool:
+        raise ValueError("bull_trend_regime must be bool")
+    if max_slots < 1 or max_hold < 1:
+        raise ValueError("max_slots and max_hold must be >= 1")
+    if trail_ema is not None and trail_ema < 2:
+        raise ValueError("trail_ema must be >= 2")
+    bounds: tuple[tuple[str, float | None, bool], ...] = (
+        ("capital_inr", capital_inr, True),
+        ("target_r", target_r, False),
+        ("breakeven_at_r", breakeven_at_r, True),
+        ("min_atr_pct", min_atr_pct, False),
+        ("slippage_bps", slippage_bps, False),
+    )
+    for label, val, strict in bounds:
+        if val is None:
+            continue
+        if (
+            isinstance(val, bool)
+            or not math.isfinite(val)
+            or (val <= 0 if strict else val < 0)
+        ):
+            op = ">" if strict else ">="
+            raise ValueError(f"{label} must be finite and {op} 0")
+
+
 def generate_report_library(  # noqa: C901 - multi-year orchestration
     storage_root: Path,
     *,
@@ -556,14 +666,35 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     target_r: float = DEFAULT_TARGET_R,
     max_hold: int = DEFAULT_MAX_HOLD,
     risk_policy: RiskPolicy | None = None,
+    trail_ema: int | None = None,
+    breakeven_at_r: float | None = None,
+    min_atr_pct: float | None = None,
+    ranking_key: str = "rs_score",
+    bull_trend_regime: bool = False,
+    slippage_bps: float = 0.0,
+    profile_name: str = "default",
 ) -> Path:
     """Generate one folder per month for the requested year range."""
-    if start_year > end_year:
-        raise ValueError("start_year must be on or before end_year")
+    _validate_report_options(
+        start_year=start_year,
+        end_year=end_year,
+        provider=provider,
+        capital_inr=capital_inr,
+        max_slots=max_slots,
+        target_r=target_r,
+        max_hold=max_hold,
+        trail_ema=trail_ema,
+        breakeven_at_r=breakeven_at_r,
+        min_atr_pct=min_atr_pct,
+        ranking_key=ranking_key,
+        bull_trend_regime=bull_trend_regime,
+        slippage_bps=slippage_bps,
+    )
     wanted, _ = wf.resolve_evaluation_symbols(storage_root, None)
     bars = wf.load_provider_daily_bars(storage_root, wanted, provider=provider)
+    ema_windows = (trail_ema,) if trail_ema is not None else ()
     series = {
-        symbol: wf.prepare_symbol_series(values)
+        symbol: wf.prepare_symbol_series(values, ema_windows=ema_windows)
         for symbol, values in bars.items()
         if len(values) >= 65
     }
@@ -601,8 +732,9 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     index = [
         "# Swing Walk-Forward Report Library — Month Folders",
         "",
-        "Every folder uses actual 10-slot portfolio equity (marked to market at month end).",
+        f"Every folder uses actual {max_slots}-slot portfolio equity (marked to market at month end).",
         "",
+        f"- Profile: `{profile_name}`",
         f"- Membership basis: `{membership.basis}`",
         f"- Membership quality: `{membership.quality or 'UNSPECIFIED'}`",
         f"- Membership snapshots: {len(membership.snapshots)}",
@@ -623,12 +755,26 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 cost_bps=wf.DEFAULT_COST_BPS,
                 target_r=target_r,
                 max_hold=max_hold,
+                trail_ema=trail_ema,
+                slippage_bps=slippage_bps,
                 start_date=year_start,
                 end_date=year_end,
                 membership=membership,
+                breakeven_at_r=breakeven_at_r,
+                min_atr_pct=min_atr_pct,
+                bull_trend_regime=bull_trend_regime,
+            )
+            trades = wf.window_exit_trades(
+                trades,
+                series,
+                end_date=year_end,
+                cost_bps=wf.DEFAULT_COST_BPS,
+                slippage_bps=slippage_bps,
             )
             strategy_trades[name] = trades
-            selected[name] = taken_trades(trades)
+            selected[name] = taken_trades(
+                trades, max_slots=max_slots, ranking_key=ranking_key
+            )
         monthly_by_risk: dict[str, dict[str, list[MonthEquity]]] = {
             "1": {},
             "2": {},
@@ -655,6 +801,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     sectors=sectors,
                     returns=returns,
                     event_evidence=event_evidence,
+                    ranking_key=ranking_key,
                 )
                 monthly_by_risk[risk_label][name] = rows
                 rejections_by_risk[risk_label][name] = rejections
@@ -663,6 +810,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     risk_pct=risk_pct,
                     max_slots=max_slots,
                     starting_capital=capital_inr,
+                    ranking_key=ranking_key,
                 )
         months = (
             [f"{year}-{month}" for month in _MONTHS[: year_end.month]]
@@ -680,6 +828,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 sizing_by_risk=sizing_by_risk,
                 identity=identity,
                 rejections_by_risk=rejections_by_risk,
+                max_slots=max_slots,
             )
             index.append(f"- [{month}]({month}/README.md)")
     (output_dir / "README.md").write_text("\n".join(index) + "\n")
@@ -687,38 +836,108 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     return output_dir
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def _resolve_option(explicit: object, profile_value: object) -> object:
+    return profile_value if explicit is None else explicit
+
+
+def _build_report_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--storage-root", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--start-year", type=int, required=True)
     parser.add_argument("--end-year", type=int, required=True)
     parser.add_argument("--end-date", type=date.fromisoformat)
-    parser.add_argument("--provider", default="bharatstock")
+    parser.add_argument("--provider", choices=wf.PROVIDER_IDS, default="bharatstock")
+    parser.add_argument(
+        "--profile",
+        choices=tuple(wf.WALKFORWARD_PROFILES.keys()),
+        default="default",
+    )
     parser.add_argument("--capital-inr", type=float, default=DEFAULT_CAPITAL_INR)
-    parser.add_argument("--max-slots", type=int, default=DEFAULT_MAX_SLOTS)
-    parser.add_argument("--target-r", type=float, default=DEFAULT_TARGET_R)
-    parser.add_argument("--max-hold", type=int, default=DEFAULT_MAX_HOLD)
-    parser.add_argument("--max-sector-positions", type=int, default=2)
-    parser.add_argument("--max-correlation", type=float, default=0.85)
+    parser.add_argument("--max-slots", type=int, default=None)
+    parser.add_argument("--target-r", type=float, default=None)
+    parser.add_argument("--max-hold", type=int, default=None)
+    parser.add_argument("--trail-ema", type=int, default=None)
+    parser.add_argument("--slippage-bps", type=float, default=0.0)
+    parser.add_argument("--breakeven-at-r", type=float, default=None)
+    parser.add_argument("--min-atr-pct", type=float, default=None)
+    parser.add_argument("--ranking", choices=wf.RANKING_KEYS, default=None)
+    parser.add_argument("--bull-trend-regime", action="store_true", default=None)
+    parser.add_argument("--allow-bull-trend", action="store_true", default=None)
+    parser.add_argument("--allow-extended-breadth", action="store_true", default=None)
+    parser.add_argument("--max-sector-positions", type=int, default=None)
+    parser.add_argument("--max-correlation", type=float, default=None)
     parser.add_argument("--correlation-lookback", type=int, default=60)
-    parser.add_argument("--max-heat-pct", type=float, default=20.0)
+    parser.add_argument("--max-heat-pct", type=float, default=None)
+    parser.add_argument("--risk-scaling", choices=("fixed", "dynamic"), default=None)
+    parser.add_argument("--dd-throttle-1", type=float, default=None)
+    parser.add_argument("--dd-throttle-2", type=float, default=None)
     parser.add_argument("--earnings-blackout", action="store_true")
     parser.add_argument("--allow-unfiltered", action="store_true")
     parser.add_argument("--disable-risk-controls", action="store_true")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _build_report_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
     if not args.storage_root.is_absolute() or not args.output_dir.is_absolute():
         parser.error("storage root and output directory must be absolute")
+    cfg = wf.WALKFORWARD_PROFILES[args.profile]
+    # Keep default baseline exact when running default profile with no overrides
+    if args.profile == "default":
+        default_overrides = {
+            "target_r": DEFAULT_TARGET_R,
+            "max_hold": DEFAULT_MAX_HOLD,
+            "max_slots": DEFAULT_MAX_SLOTS,
+            "max_sector_positions": 2,
+            "max_correlation": 0.85,
+            "max_heat_pct": 20.0,
+            "dd_throttle_1": DEFAULT_DD_THROTTLE_1_PCT,
+            "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
+        }
+        cfg = {**cfg, **default_overrides}
+    max_slots = int(str(_resolve_option(args.max_slots, cfg["max_slots"])))
+    target_r = float(str(_resolve_option(args.target_r, cfg["target_r"])))
+    max_hold = int(str(_resolve_option(args.max_hold, cfg["max_hold"])))
+    trail_ema_raw = _resolve_option(args.trail_ema, cfg["trail_ema"])
+    trail_ema = int(str(trail_ema_raw)) if trail_ema_raw is not None else None
+    be_raw = _resolve_option(args.breakeven_at_r, cfg["breakeven_at_r"])
+    breakeven_at_r = float(str(be_raw)) if be_raw is not None else None
+    ranking = str(_resolve_option(args.ranking, cfg["ranking"]))
+    bull_trend = bool(_resolve_option(args.bull_trend_regime, cfg["bull_trend_regime"]))
+    allow_bull = (
+        bool(_resolve_option(args.allow_bull_trend, cfg["allow_bull_trend"]))
+        or bull_trend
+    )
+    max_sec = _resolve_option(args.max_sector_positions, cfg["max_sector_positions"])
+    max_corr = _resolve_option(args.max_correlation, cfg["max_correlation"])
+    max_heat = _resolve_option(args.max_heat_pct, cfg["max_heat_pct"])
+    risk_scaling_str = str(_resolve_option(args.risk_scaling, cfg["risk_scaling"]))
+    risk_scaling: Literal["fixed", "dynamic"] = (
+        "dynamic" if risk_scaling_str == "dynamic" else "fixed"
+    )
+    dd1 = _resolve_option(args.dd_throttle_1, cfg["dd_throttle_1"])
+    dd2 = _resolve_option(args.dd_throttle_2, cfg["dd_throttle_2"])
     risk_policy = (
         None
         if args.disable_risk_controls
         else RiskPolicy(
             require_healthy_regime=True,
             allow_unfiltered=args.allow_unfiltered,
-            max_sector_positions=args.max_sector_positions,
-            max_correlation=args.max_correlation,
+            allow_extended_breadth=bool(args.allow_extended_breadth),
+            allow_bull_trend=allow_bull,
+            max_sector_positions=int(str(max_sec)) if max_sec is not None else None,
+            max_correlation=float(str(max_corr)) if max_corr is not None else None,
             correlation_lookback=args.correlation_lookback,
-            max_heat_pct=args.max_heat_pct,
+            max_heat_pct=float(str(max_heat)) if max_heat is not None else None,
+            risk_scaling=risk_scaling,
+            dd_throttle_1_pct=(
+                float(str(dd1)) if dd1 is not None else DEFAULT_DD_THROTTLE_1_PCT
+            ),
+            dd_throttle_2_pct=(
+                float(str(dd2)) if dd2 is not None else DEFAULT_DD_THROTTLE_2_PCT
+            ),
             earnings_blackout_enabled=args.earnings_blackout,
         )
     )
@@ -731,10 +950,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             provider=args.provider,
             end_date=args.end_date,
             capital_inr=args.capital_inr,
-            max_slots=args.max_slots,
-            target_r=args.target_r,
-            max_hold=args.max_hold,
+            max_slots=max_slots,
+            target_r=target_r,
+            max_hold=max_hold,
             risk_policy=risk_policy,
+            trail_ema=trail_ema,
+            breakeven_at_r=breakeven_at_r,
+            min_atr_pct=args.min_atr_pct,
+            ranking_key=ranking,
+            bull_trend_regime=bull_trend,
+            slippage_bps=args.slippage_bps,
+            profile_name=args.profile,
         )
     )
     return 0

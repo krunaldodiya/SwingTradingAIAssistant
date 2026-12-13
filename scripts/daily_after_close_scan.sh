@@ -534,7 +534,8 @@ fi
 echo "$(date -Is) staged_paper_exit=$?" >> "$LOG/scan-$STAMP.err"
 
 "$REPO/.venv/bin/python" "$REPO/scripts/pass_report.py" \
-  --storage-root "$STORE" --artifacts-dir "$LOG" --date "$STAMP" "${heat_args[@]}" \
+  --storage-root "$STORE" --artifacts-dir "$LOG" --date "$STAMP" \
+  --provider "$SCAN_PROVIDER" "${heat_args[@]}" \
   > "$LOG/report-$STAMP.md" 2> "$LOG/report-$STAMP.err"
 echo "$(date -Is) pass_report_exit=$?" >> "$LOG/scan-$STAMP.err"
 
