@@ -536,3 +536,21 @@ def test_research_tier_v2_cli_and_table(
     out = capsys.readouterr().out
     assert "UNIONBANK" in out
     assert TIER_RESEARCH_QUALIFIED in out
+
+
+def test_zero_quantized_risk_range_does_not_fall_back_to_unavailable() -> None:
+    member = _unionbank()
+    member["levels"]["risk_range_units"] = "0.00"  # type: ignore[index]
+    member["levels"]["effective_risk_range"] = "0.00"  # type: ignore[index]
+    member["levels"].pop("risk_atr", None)  # type: ignore[attr-defined]
+    member["levels"].pop("effective_risk_atr", None)  # type: ignore[attr-defined]
+    v1_tier = evaluate_research_tier(member)
+    v2_tier = evaluate_research_tier_v2(member)
+    assert v1_tier["tier"] == TIER_RESEARCH_WATCH
+    v1_gate = {g["id"]: g for g in v1_tier["hard_gates"]}  # type: ignore[index]
+    assert v1_gate["RISK_WITHIN_3_5_RANGE"]["status"] == "PASS"
+    assert v1_gate["RISK_WITHIN_3_5_RANGE"]["observed"] == "0.00"
+    assert v2_tier["tier"] == TIER_NOT_QUALIFIED
+    v2_gate = {g["id"]: g for g in v2_tier["hard_gates"]}  # type: ignore[index]
+    assert v2_gate["EFFECTIVE_RISK_WITHIN_3_0_RANGE"]["status"] == "PASS"
+    assert v2_gate["EFFECTIVE_RISK_WITHIN_3_0_RANGE"]["observed"] == "0.00"

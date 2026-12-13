@@ -59,6 +59,7 @@ _LEGACY_GATE_ALIASES = {
     "RANGE20_AVAILABLE": "ATR_AVAILABLE",
     "EXTENSION_WITHIN_2_RANGE": "EXTENSION_WITHIN_2_ATR",
 }
+_CANONICAL_GATE_ALIASES = {v: k for k, v in _LEGACY_GATE_ALIASES.items()}
 _GATE_DISPLAY = {
     "PASS": "PASS",
     "FAIL": "FAIL",
@@ -758,7 +759,9 @@ def _attach_sizing(
             }
             continue
         member = members_by_symbol.get(symbol, {})
-        range20 = _dec(member.get("range20")) or _dec(member.get("atr20"))
+        range20 = _dec(member.get("range20"))
+        if range20 is None:
+            range20 = _dec(member.get("atr20"))
         eval_stop = _parity_eval_stop(
             bars_by_symbol.get(symbol), entry, range20, session_date
         )
@@ -933,7 +936,12 @@ def _live_funnel(
     if has_analysis:
         for member in _rows(_mapping(analysis).get("members")):
             for gate in _rows(_mapping(member.get("policy")).get("gates")):
-                gate_id = _text(gate.get("id"))
+                raw_gate_id = _text(gate.get("id"))
+                gate_id = (
+                    _CANONICAL_GATE_ALIASES.get(raw_gate_id, raw_gate_id)
+                    if raw_gate_id is not None
+                    else None
+                )
                 if gate_id in per_gate and gate.get("status") == "PASS":
                     current = per_gate[gate_id]
                     per_gate[gate_id] = (current or 0) + 1
@@ -1136,11 +1144,17 @@ def gate_bullet(row: Json) -> str | None:
     return f"- `{row['symbol']}`: " + "; ".join(parts) + "."
 
 
+def _gate_status_token(statuses: Json, gate_id: str) -> str:
+    raw = statuses.get(gate_id)
+    if raw is None and gate_id in _LEGACY_GATE_ALIASES:
+        raw = statuses.get(_LEGACY_GATE_ALIASES[gate_id])
+    return _GATE_DISPLAY.get(str(raw or ""), "—")
+
+
 def _gate_cells(row: Json) -> str:
     statuses = _mapping(row.get("gate_status"))
     return " | ".join(
-        f"`{_GATE_DISPLAY.get(str(statuses.get(gate_id) or statuses.get(_LEGACY_GATE_ALIASES.get(gate_id, '')) or ''), '—')}`"
-        for gate_id in _POLICY_GATE_IDS
+        f"`{_gate_status_token(statuses, gate_id)}`" for gate_id in _POLICY_GATE_IDS
     )
 
 

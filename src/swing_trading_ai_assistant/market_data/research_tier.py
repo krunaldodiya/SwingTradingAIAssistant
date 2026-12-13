@@ -111,6 +111,30 @@ def _decimal(value: object) -> Decimal | None:
     return number
 
 
+def _first_decimal(mapping: Mapping[str, object], *keys: str) -> Decimal | None:
+    """Return the first finite non-None Decimal found across candidate keys."""
+    for key in keys:
+        value = _decimal(mapping.get(key))
+        if value is not None:
+            return value
+    return None
+
+
+def _lookup_gate(gates: Mapping[str, Json], gate_id: str) -> Json | None:
+    gate = gates.get(gate_id)
+    if gate is not None:
+        return gate
+    legacy_id = _LEGACY_POLICY_GATE_ALIASES.get(gate_id)
+    return gates.get(legacy_id) if legacy_id is not None else None
+
+
+def _weekly_above_mid(weekly: Mapping[str, object]) -> bool:
+    raw = weekly.get("above_prior_four_week_mid")
+    if isinstance(raw, bool):
+        return raw
+    return weekly.get("above_twenty_week_average") is True
+
+
 def _gate_map(member: Mapping[str, object]) -> dict[str, Json]:
     policy = _mapping(member.get("policy"))
     return {
@@ -125,9 +149,7 @@ def _policy_gate_rows(member: Mapping[str, object]) -> list[Json]:
     gates = _gate_map(member)
     rows: list[Json] = []
     for gate_id in POLICY_GATE_IDS:
-        gate = gates.get(gate_id) or gates.get(
-            _LEGACY_POLICY_GATE_ALIASES.get(gate_id, "")
-        )
+        gate = _lookup_gate(gates, gate_id)
         rows.append(
             {
                 "id": gate_id,
@@ -164,9 +186,7 @@ def _hard_gates(member: Mapping[str, object]) -> list[Json]:
         ("STRUCTURAL", _STRUCTURAL_POLICY_GATES),
     ):
         for gate_id, requirement in definitions:
-            gate = gates.get(gate_id) or gates.get(
-                _LEGACY_POLICY_GATE_ALIASES.get(gate_id, "")
-            )
+            gate = _lookup_gate(gates, gate_id)
             status = _text(gate.get("status")) if gate else "UNAVAILABLE"
             observed = gate.get("observed") if gate else None
             result.append(
@@ -180,9 +200,7 @@ def _hard_gates(member: Mapping[str, object]) -> list[Json]:
                     kind,
                 )
             )
-    risk_range = _decimal(levels.get("risk_range_units")) or _decimal(
-        levels.get("risk_atr")
-    )
+    risk_range = _first_decimal(levels, "risk_range_units", "risk_atr")
     if risk_range is None:
         risk_status = "UNAVAILABLE"
         risk_observed: object = None
@@ -261,10 +279,7 @@ def _volume_soft(member: Mapping[str, object], flags: list[str]) -> Json:
 def _weekly_soft(member: Mapping[str, object], flags: list[str]) -> Json:
     weekly = _mapping(member.get("weekly"))
     trend = _text(weekly.get("trend"))
-    above = (
-        weekly.get("above_prior_four_week_mid") is True
-        or weekly.get("above_twenty_week_average") is True
-    )
+    above = _weekly_above_mid(weekly)
     if trend is None:
         strength = "UNAVAILABLE"
     elif trend == "UPTREND":
@@ -413,9 +428,7 @@ def _hard_gates_v2(member: Mapping[str, object]) -> list[Json]:
         ("STRUCTURAL", _STRUCTURAL_POLICY_GATES),
     ):
         for gate_id, requirement in definitions:
-            gate = gates.get(gate_id) or gates.get(
-                _LEGACY_POLICY_GATE_ALIASES.get(gate_id, "")
-            )
+            gate = _lookup_gate(gates, gate_id)
             status = _text(gate.get("status")) if gate else "UNAVAILABLE"
             observed = gate.get("observed") if gate else None
             result.append(
@@ -429,11 +442,12 @@ def _hard_gates_v2(member: Mapping[str, object]) -> list[Json]:
                     kind,
                 )
             )
-    eff_risk = (
-        _decimal(levels.get("effective_risk_range"))
-        or _decimal(levels.get("risk_range_units"))
-        or _decimal(levels.get("effective_risk_atr"))
-        or _decimal(levels.get("risk_atr"))
+    eff_risk = _first_decimal(
+        levels,
+        "effective_risk_range",
+        "risk_range_units",
+        "effective_risk_atr",
+        "risk_atr",
     )
     if eff_risk is None:
         r_status = "UNAVAILABLE"
@@ -460,10 +474,7 @@ def _weekly_alignment_soft(member: Mapping[str, object], flags: list[str]) -> Js
     weekly = _mapping(member.get("weekly"))
     alignment = _text(weekly.get("alignment"))
     trend = _text(weekly.get("trend"))
-    above = (
-        weekly.get("above_prior_four_week_mid") is True
-        or weekly.get("above_twenty_week_average") is True
-    )
+    above = _weekly_above_mid(weekly)
     if alignment is None and trend is None:
         strength = "UNAVAILABLE"
     elif alignment == "ALIGNED_UP" or trend == "UPTREND":

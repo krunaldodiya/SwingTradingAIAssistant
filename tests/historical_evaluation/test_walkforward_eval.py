@@ -2236,10 +2236,21 @@ def test_pure_pa_smc_20d_and_swing_hl_trailing_exit(tmp_path: Path) -> None:
         _latest_confirmed_swing_low(bars_lead, start_idx=130, up_to_idx=137)
         == bars_lead[136].low
     )
+    assert (
+        _latest_confirmed_swing_low(bars_lead, start_idx=120, up_to_idx=137)
+        >= bars_lead[136].low
+    )
 
     with pytest.raises(ValueError, match="trail_mode"):
         run_walkforward_evaluation(
             tmp_path,
             strategies=("pure_pa_smc_20d",),
             trail_mode="invalid_mode",
+        )
+    with pytest.raises(ValueError, match="cannot both be specified"):
+        run_walkforward_evaluation(
+            tmp_path,
+            strategies=("pure_pa_smc_20d",),
+            trail_ema=20,
+            trail_mode="swing_hl",
         )

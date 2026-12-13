@@ -612,10 +612,12 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
 
 
 def _validate_trail_options(trail_ema: int | None, trail_mode: str | None) -> None:
-    if trail_ema is not None and trail_ema < 2:
-        raise ValueError("trail_ema must be >= 2")
+    if trail_ema is not None and (type(trail_ema) is not int or trail_ema < 2):
+        raise ValueError("trail_ema must be an integer >= 2")
     if trail_mode is not None and trail_mode not in wf.TRAIL_MODES:
         raise ValueError(f"unsupported trail_mode: {trail_mode}")
+    if trail_ema is not None and trail_mode is not None:
+        raise ValueError("trail_ema and trail_mode cannot both be specified")
 
 
 def _validate_report_options(

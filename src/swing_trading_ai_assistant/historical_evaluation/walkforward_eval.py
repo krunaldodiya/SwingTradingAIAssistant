@@ -2793,6 +2793,8 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         raise ValueError("trail_ema must be an integer >= 2")
     if trail_mode is not None and trail_mode not in _TRAIL_MODES:
         raise ValueError(f"unsupported trail_mode: {trail_mode}")
+    if trail_ema is not None and trail_mode is not None:
+        raise ValueError("trail_ema and trail_mode cannot both be specified")
     if max_slots is not None:
         _validate_portfolio_inputs(max_slots, risk_per_trade_pct, ranking_key)
     elif ranking_key not in _RANKING_KEYS:
