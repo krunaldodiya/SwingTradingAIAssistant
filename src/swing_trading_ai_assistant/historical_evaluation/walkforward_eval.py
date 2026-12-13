@@ -2053,7 +2053,11 @@ def _collect_staged_trades(
                 pct20_by_date,
                 pct50_by_date,
             )
-            if not healthy or not _leadership_20d_signal(sym_series, idx, bm20, bm60):
+            if (
+                not healthy
+                or not _leadership_20d_signal(sym_series, idx, bm20, bm60)
+                or not _passes_min_atr_pct(sym_series, idx, min_atr_pct)
+            ):
                 continue
             candidates += 1
             broken_high = max(b.high for b in bars[idx - 20 : idx])
@@ -2186,6 +2190,7 @@ def _collect_strategy_trades_with_counts(
             sector_map=sector_map,
             require_top_sector_pct=require_top_sector_pct,
             breakeven_at_r=breakeven_at_r,
+            min_atr_pct=min_atr_pct,
         )
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
     date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
@@ -2537,7 +2542,9 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         math.isfinite(require_top_sector_pct) and 0 < require_top_sector_pct <= 100
     ):
         raise ValueError("require_top_sector_pct must be in (0, 100]")
-    if min_atr_pct is not None and (not math.isfinite(min_atr_pct) or min_atr_pct < 0):
+    if min_atr_pct is not None and (
+        type(min_atr_pct) is bool or not math.isfinite(min_atr_pct) or min_atr_pct < 0
+    ):
         raise ValueError("min_atr_pct must be finite and non-negative")
     unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
     if unknown:

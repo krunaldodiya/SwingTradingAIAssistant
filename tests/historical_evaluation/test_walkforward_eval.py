@@ -1851,11 +1851,12 @@ def test_bm20_near_high_strategies_and_min_atr_pct(tmp_path: Path) -> None:
     filtered = run_walkforward_evaluation(
         tmp_path,
         split_date=start + timedelta(days=200),
-        strategies=("leadership_20d_bm20",),
+        strategies=("leadership_20d_bm20", "leadership_20d_staged"),
         min_atr_pct=10.0,
     )
     filtered_strats = cast(dict[str, dict[str, Any]], filtered["strategies"])
     assert filtered_strats["leadership_20d_bm20"]["overall"]["trades"] == 0
+    assert filtered_strats["leadership_20d_staged"]["overall"]["trades"] == 0
 
     assert _parse_adjustment_factor(None) == 1.0
     assert _parse_adjustment_factor(True) == 1.0
@@ -1870,6 +1871,13 @@ def test_bm20_near_high_strategies_and_min_atr_pct(tmp_path: Path) -> None:
             split_date=start + timedelta(days=200),
             strategies=("leadership_20d_bm20",),
             min_atr_pct=-0.5,
+        )
+    with pytest.raises(ValueError, match="min_atr_pct"):
+        run_walkforward_evaluation(
+            tmp_path,
+            split_date=start + timedelta(days=200),
+            strategies=("leadership_20d_bm20",),
+            min_atr_pct=cast(Any, True),
         )
     assert (
         main(
