@@ -2026,13 +2026,16 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
     assert "trail_ema_sessions" not in assump
     assert list(payload["strategies"].keys()) == ["pure_pa_smc_20d"]
     assert assump["target_r"] == 0.0
-    assert assump["max_hold_sessions"] == 35
-    assert assump["breakeven_at_r"] == 1.0
+    assert assump["max_hold_sessions"] == 25
+    assert "breakeven_at_r" not in assump
     assert assump["portfolio_ranking_key"] == "low_extension"
     assert assump["portfolio_max_slots"] == 6
     assert assump["portfolio_risk_per_trade_pct"] == 2.0
     assert assump["risk_policy"]["allow_bull_trend"] is True
     assert assump["risk_policy"]["risk_scaling"] == "dynamic"
+    assert assump["risk_policy"]["enforce_cash_cap"] is True
+    assert assump["risk_policy"]["max_position_pct"] == 25.0
+    assert assump["risk_policy"]["min_stop_pct"] == 1.0
 
 
 def test_simulate_portfolio_tracks_scaled_active_heat_under_dynamic_scaling() -> None:

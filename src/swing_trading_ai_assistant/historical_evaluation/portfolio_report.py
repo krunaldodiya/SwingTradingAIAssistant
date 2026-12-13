@@ -30,12 +30,15 @@ from .portfolio_risk import (
     RiskPolicy,
     RiskRejection,
     build_return_series,
+    cap_cash_equity_risk,
     check_entry,
+    deployed_notional_at_cost,
     load_event_blackout_evidence,
     load_sector_map,
     regime_risk_scale,
     rejection_counts,
     tight_base_eligible,
+    trade_stop_pct,
 )
 
 REPORT_SCHEMA: Final = "swing-walkforward-month-report@v1"
@@ -117,6 +120,47 @@ def _exit_time_label(trade: wf.SimulatedTrade) -> str:
     return f"{trade.exit_session} INTRADAY_UNKNOWN"
 
 
+def _validated_risk_fraction(risk_pct: float) -> float:
+    if isinstance(risk_pct, bool) or not math.isfinite(risk_pct) or risk_pct <= 0:
+        raise ValueError("risk_pct must be finite and positive")
+    return risk_pct / 100.0
+
+
+def _cash_capped_risk_frac(
+    trade: wf.SimulatedTrade,
+    active: Sequence[tuple[wf.SimulatedTrade, float, float]],
+    *,
+    entry_base: float,
+    equity: float,
+    desired_risk_frac: float,
+    risk_policy: RiskPolicy | None,
+) -> tuple[float, str | None]:
+    if risk_policy is None:
+        return desired_risk_frac, None
+    stop_pct = trade_stop_pct(trade.entry_price, trade.stop_price)
+    if risk_policy.min_stop_pct is not None and (
+        stop_pct is None or stop_pct < risk_policy.min_stop_pct
+    ):
+        return 0.0, "MIN_STOP_TOO_TIGHT"
+    if not risk_policy.enforce_cash_cap and risk_policy.max_position_pct is None:
+        return desired_risk_frac, None
+    active_cost = sum(
+        deployed_notional_at_cost(eb, pf, p.entry_price, p.stop_price)
+        for p, eb, pf in active
+    )
+    pos_frac, _, cash_reason = cap_cash_equity_risk(
+        entry_base=entry_base,
+        equity=equity,
+        desired_risk_frac=desired_risk_frac,
+        entry_price=trade.entry_price,
+        stop_price=trade.stop_price,
+        active_deployed_cost=active_cost,
+        enforce_cash_cap=risk_policy.enforce_cash_cap,
+        max_position_pct=risk_policy.max_position_pct,
+    )
+    return pos_frac, cash_reason
+
+
 def portfolio_sizing(
     trades: Sequence[wf.SimulatedTrade],
     *,
@@ -124,9 +168,10 @@ def portfolio_sizing(
     max_slots: int,
     starting_capital: float,
     ranking_key: str = "rs_score",
+    risk_policy: RiskPolicy | None = None,
 ) -> dict[wf.SimulatedTrade, TradeSizing]:
     """Reconstruct entry equity and position size for every selected trade."""
-    risk = risk_pct / 100.0
+    risk = _validated_risk_fraction(risk_pct)
     ordered = wf.order_portfolio_trades(trades, ranking_key)
     by_day: dict[date, list[wf.SimulatedTrade]] = defaultdict(list)
     for trade in ordered:
@@ -135,22 +180,32 @@ def portfolio_sizing(
         {trade.entry_session for trade in trades}
         | {trade.exit_session for trade in trades}
     )
-    active: list[tuple[wf.SimulatedTrade, float]] = []
+    active: list[tuple[wf.SimulatedTrade, float, float]] = []
     equity = 1.0
     sizing: dict[wf.SimulatedTrade, TradeSizing] = {}
     for day in days:
-        still: list[tuple[wf.SimulatedTrade, float]] = []
-        for trade, entry_equity in active:
+        still: list[tuple[wf.SimulatedTrade, float, float]] = []
+        for trade, entry_equity, pos_frac in active:
             if trade.exit_session < day:
-                equity += entry_equity * risk * trade.net_r
+                equity += entry_equity * pos_frac * trade.net_r
             else:
-                still.append((trade, entry_equity))
+                still.append((trade, entry_equity, pos_frac))
         active = still
         for trade in by_day.get(day, []):
             if len(active) >= max_slots:
                 continue
+            pos_frac, cash_reason = _cash_capped_risk_frac(
+                trade,
+                active,
+                entry_base=equity,
+                equity=equity,
+                desired_risk_frac=risk,
+                risk_policy=risk_policy,
+            )
+            if cash_reason is not None:
+                continue
             risk_per_share = trade.entry_price - trade.stop_price
-            risk_amount = equity * starting_capital * risk
+            risk_amount = equity * starting_capital * pos_frac
             quantity = (
                 max(0, math.floor(risk_amount / risk_per_share))
                 if risk_per_share > 0
@@ -162,13 +217,13 @@ def portfolio_sizing(
                 capital_deployed=quantity * trade.entry_price,
                 risk_amount=risk_amount,
             )
-            active.append((trade, equity))
+            active.append((trade, equity, pos_frac))
         still = []
-        for trade, entry_equity in active:
+        for trade, entry_equity, pos_frac in active:
             if trade.exit_session <= day:
-                equity += entry_equity * risk * trade.net_r
+                equity += entry_equity * pos_frac * trade.net_r
             else:
-                still.append((trade, entry_equity))
+                still.append((trade, entry_equity, pos_frac))
         active = still
     return sizing
 
@@ -249,7 +304,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     ranking_key: str = "rs_score",
 ) -> tuple[list[MonthEquity], float, int, list[RiskRejection]]:
     """Simulate one year and return month-end marked-to-market equity."""
-    risk = risk_pct / 100.0
+    risk = _validated_risk_fraction(risk_pct)
     dynamic = risk_policy is not None and risk_policy.risk_scaling == "dynamic"
     mtm_mode = dynamic and bool(closes)
     close_on = wf.close_lookup(closes if mtm_mode else None)
@@ -329,6 +384,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
                         extension_atr=trade.extension_atr,
                         contraction_ratio_5d=trade.contraction_ratio_5d,
                         active_heat_pct=active_heat,
+                        stop_pct=trade_stop_pct(trade.entry_price, trade.stop_price),
                     )
                     if rejection is not None:
                         rejections.append(rejection)
@@ -336,7 +392,19 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
                 if len(active) >= max_slots or effective_pct <= 0:
                     continue
                 pos_frac = effective_pct / 100.0 if dynamic else risk
-                active.append((trade, entry_base if dynamic else equity, pos_frac))
+                pos_base = entry_base if dynamic else equity
+                pos_frac, cash_reason = _cash_capped_risk_frac(
+                    trade,
+                    active,
+                    entry_base=pos_base,
+                    equity=equity,
+                    desired_risk_frac=pos_frac,
+                    risk_policy=risk_policy,
+                )
+                if cash_reason is not None:
+                    rejections.append(RiskRejection(cash_reason, trade.symbol))
+                    continue
+                active.append((trade, pos_base, pos_frac))
                 taken += 1
             active, equity, peak = _release_calendar_positions(
                 active, equity=equity, peak=peak, exited_before=day, inclusive=True
@@ -828,6 +896,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     max_slots=max_slots,
                     starting_capital=capital_inr,
                     ranking_key=ranking_key,
+                    risk_policy=risk_policy,
                 )
         months = (
             [f"{year}-{month}" for month in _MONTHS[: year_end.month]]
@@ -887,6 +956,9 @@ def _build_report_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-correlation", type=float, default=None)
     parser.add_argument("--correlation-lookback", type=int, default=60)
     parser.add_argument("--max-heat-pct", type=float, default=None)
+    parser.add_argument("--enforce-cash-cap", action="store_true", default=None)
+    parser.add_argument("--max-position-pct", type=float, default=None)
+    parser.add_argument("--min-stop-pct", type=float, default=None)
     parser.add_argument("--risk-scaling", choices=("fixed", "dynamic"), default=None)
     parser.add_argument("--dd-throttle-1", type=float, default=None)
     parser.add_argument("--dd-throttle-2", type=float, default=None)
@@ -939,6 +1011,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     dd1 = _resolve_option(args.dd_throttle_1, cfg["dd_throttle_1"])
     dd2 = _resolve_option(args.dd_throttle_2, cfg["dd_throttle_2"])
+    cash_cap = bool(_resolve_option(args.enforce_cash_cap, cfg["enforce_cash_cap"]))
+    max_pos = _resolve_option(args.max_position_pct, cfg["max_position_pct"])
+    min_stop = _resolve_option(args.min_stop_pct, cfg["min_stop_pct"])
     risk_policy = (
         None
         if args.disable_risk_controls
@@ -958,6 +1033,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             dd_throttle_2_pct=(
                 float(str(dd2)) if dd2 is not None else DEFAULT_DD_THROTTLE_2_PCT
             ),
+            enforce_cash_cap=cash_cap,
+            max_position_pct=(float(str(max_pos)) if max_pos is not None else None),
+            min_stop_pct=(float(str(min_stop)) if min_stop is not None else None),
             earnings_blackout_enabled=args.earnings_blackout,
         )
     )

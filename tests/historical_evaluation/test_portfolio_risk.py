@@ -14,7 +14,9 @@ from swing_trading_ai_assistant.historical_evaluation.portfolio_risk import (
     EventBlackoutEvidence,
     RiskPolicy,
     build_return_series,
+    cap_cash_equity_risk,
     check_entry,
+    deployed_notional_at_cost,
     load_event_blackout_evidence,
     normalize_regime_label,
     regime_risk_scale,
@@ -577,3 +579,144 @@ def test_check_entry_uses_explicit_active_heat_pct() -> None:
                 policy=policy,
                 active_heat_pct=bad_heat,
             )
+
+
+def test_cash_cap_position_cap_and_min_stop_guard() -> None:
+    with pytest.raises(ValueError, match="enforce_cash_cap"):
+        RiskPolicy(enforce_cash_cap=cast(Any, "yes"))
+    with pytest.raises(ValueError, match="max_position_pct"):
+        RiskPolicy(max_position_pct=0.0)
+    with pytest.raises(ValueError, match="min_stop_pct"):
+        RiskPolicy(min_stop_pct=15.0)
+
+    policy = RiskPolicy(
+        allow_unfiltered=True,
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=None,
+        enforce_cash_cap=True,
+        max_position_pct=25.0,
+        min_stop_pct=1.0,
+    )
+    # Gap-down stop < 1% (0.20%) rejected cleanly by MIN_STOP_TOO_TIGHT
+    tight_gap = SimulatedTrade(
+        symbol="TIGHT",
+        signal_session=date(2026, 1, 2),
+        entry_session=date(2026, 1, 5),
+        exit_session=date(2026, 1, 10),
+        entry_price=1000.0,
+        stop_price=998.0,
+        target_price=0.0,
+        exit_price=1050.0,
+        exit_reason="TIME_STOP",
+        gross_r=25.0,
+        net_r=25.0,
+        regime_label="BULL_TREND_POSITIVE",
+        rs_score=1.0,
+    )
+    # 2% stop trade with 2% risk would normally deploy 100% cash; 25% max_position_pct caps it to 0.5% risk
+    capped_pos = SimulatedTrade(
+        symbol="CAP1",
+        signal_session=date(2026, 1, 2),
+        entry_session=date(2026, 1, 5),
+        exit_session=date(2026, 1, 10),
+        entry_price=100.0,
+        stop_price=98.0,
+        target_price=0.0,
+        exit_price=102.0,
+        exit_reason="TARGET",
+        gross_r=1.0,
+        net_r=1.0,
+        regime_label="BULL_TREND_POSITIVE",
+        rs_score=1.0,
+    )
+    res = simulate_portfolio(
+        [tight_gap, capped_pos],
+        max_slots=6,
+        risk_per_trade_pct=2.0,
+        risk_policy=policy,
+    )
+    assert res["trades_taken"] == 1
+    assert res["compounded_return_pct"] == pytest.approx(0.5)
+    assert res["risk_rejections"]["MIN_STOP_TOO_TIGHT"] == 1
+
+    # 5 concurrent 25%-capped trades: 5th triggers CASH_CAP after 4 * 25% = 100% cash is deployed
+    full_book = [
+        SimulatedTrade(
+            symbol=f"S{i}",
+            signal_session=date(2026, 1, 2),
+            entry_session=date(2026, 1, 5),
+            exit_session=date(2026, 1, 10),
+            entry_price=100.0,
+            stop_price=98.0,
+            target_price=0.0,
+            exit_price=102.0,
+            exit_reason="TARGET",
+            gross_r=1.0,
+            net_r=1.0,
+            regime_label="BULL_TREND_POSITIVE",
+            rs_score=float(10 - i),
+        )
+        for i in range(5)
+    ]
+    cash_res = simulate_portfolio(
+        full_book,
+        max_slots=6,
+        risk_per_trade_pct=2.0,
+        risk_policy=policy,
+    )
+    assert cash_res["trades_taken"] == 4
+    assert cash_res["risk_rejections"]["CASH_CAP"] == 1
+    assert cash_res["compounded_return_pct"] == pytest.approx(2.0)
+
+    # Non-finite and bool edge cases fail closed in direct helper calls
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        assert deployed_notional_at_cost(bad, 0.02, 100.0, 95.0) == 0.0
+        assert deployed_notional_at_cost(1.0, bad, 100.0, 95.0) == 0.0
+        rf, cost, reason = cap_cash_equity_risk(
+            entry_base=bad,
+            equity=1.0,
+            desired_risk_frac=0.02,
+            entry_price=100.0,
+            stop_price=95.0,
+            active_deployed_cost=0.0,
+            enforce_cash_cap=True,
+            max_position_pct=25.0,
+        )
+        assert (rf, cost, reason) == (0.0, 0.0, "CASH_CAP")
+        rf2, cost2, reason2 = cap_cash_equity_risk(
+            entry_base=1.0,
+            equity=bad,
+            desired_risk_frac=0.02,
+            entry_price=100.0,
+            stop_price=95.0,
+            active_deployed_cost=0.0,
+            enforce_cash_cap=False,
+            max_position_pct=25.0,
+        )
+        assert (rf2, cost2, reason2) == (0.0, 0.0, "CASH_CAP")
+    rf3, cost3, reason3 = cap_cash_equity_risk(
+        entry_base=1.0,
+        equity=1.0,
+        desired_risk_frac=0.02,
+        entry_price=100.0,
+        stop_price=95.0,
+        active_deployed_cost=float("-inf"),
+        enforce_cash_cap=True,
+        max_position_pct=25.0,
+    )
+    assert (rf3, cost3, reason3) == (0.0, 0.0, "CASH_CAP")
+
+    # Small position cap (< 2%) with enforce_cash_cap=False is not misattributed as CASH_CAP
+    small_rf, small_cost, small_reason = cap_cash_equity_risk(
+        entry_base=1.0,
+        equity=1.0,
+        desired_risk_frac=0.02,
+        entry_price=100.0,
+        stop_price=95.0,
+        active_deployed_cost=0.0,
+        enforce_cash_cap=False,
+        max_position_pct=1.0,
+    )
+    assert small_reason is None and small_cost == pytest.approx(0.01)
+    assert small_rf == pytest.approx(0.0005)
