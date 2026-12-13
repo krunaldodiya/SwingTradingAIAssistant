@@ -286,6 +286,11 @@ def test_event_factor_classification() -> None:
     assert _event_factor("Extra-Ordinary General Meting") is None
     # Official 2022 hyphen variant is a real bonus (AJANTPHARM).
     assert _event_factor("Bonus- 1:2") == Decimal(2) / Decimal(3)
+    # Official 2020 subjects with upstream spellings/hyphens (EMBASSY/SHREEPUSHK/NESTLEIND/NTPC).
+    assert _event_factor(" Distribution - Rs 6.10 Per Unit") is None
+    assert _event_factor(" Int Div-Rs 0.5 Per Sh") is None
+    assert _event_factor(" Interim Dividned - Rs 135 Per Share") is None
+    assert _event_factor(" Buy-Back") is None
     with pytest.raises(DailyProviderError) as error:
         _event_factor("Unexplained reorganisation")
     assert error.value.code == "CORPORATE_ACTION_EVENT_INVALID"

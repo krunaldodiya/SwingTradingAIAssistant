@@ -71,7 +71,10 @@ _SPLIT = re.compile(
 _NON_PRICE_MARKERS: Final = (
     "dividend",
     "divdend",
+    "dividned",
     "div - rs",
+    "int div",
+    "distribution",
     "interest",
     "meeting",
     "meting",
@@ -83,6 +86,7 @@ _NON_PRICE_MARKERS: Final = (
     "merger",
     "buyback",
     "buy back",
+    "buy-back",
     "scheme",
     "offer",
     "redemption",
