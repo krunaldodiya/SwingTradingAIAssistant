@@ -11,6 +11,7 @@ import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
 import pytest
 
 from swing_trading_ai_assistant.historical_evaluation import portfolio_report as report
+from swing_trading_ai_assistant.historical_evaluation.portfolio_risk import RiskPolicy
 from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     SimulatedTrade,
 )
@@ -363,3 +364,53 @@ def test_portfolio_report_supports_swing_growth_profile_and_dynamic_mtm(
             trail_mode="swing_hl",
         )
     assert existing_dir.is_dir()
+
+
+def test_portfolio_sizing_enforces_cash_cap_and_min_stop() -> None:
+    t_cap = SimulatedTrade(
+        symbol="CAP",
+        signal_session=date(2026, 1, 2),
+        entry_session=date(2026, 1, 5),
+        exit_session=date(2026, 1, 10),
+        entry_price=100.0,
+        stop_price=98.0,
+        target_price=0.0,
+        exit_price=102.0,
+        exit_reason="TARGET",
+        gross_r=1.0,
+        net_r=1.0,
+        regime_label="BULL_TREND_POSITIVE",
+        rs_score=1.0,
+    )
+    t_gap = SimulatedTrade(
+        symbol="GAP",
+        signal_session=date(2026, 1, 2),
+        entry_session=date(2026, 1, 5),
+        exit_session=date(2026, 1, 10),
+        entry_price=1000.0,
+        stop_price=998.0,
+        target_price=0.0,
+        exit_price=1010.0,
+        exit_reason="TIME_STOP",
+        gross_r=5.0,
+        net_r=5.0,
+        regime_label="BULL_TREND_POSITIVE",
+        rs_score=1.0,
+    )
+    sized = report.portfolio_sizing(
+        [t_cap, t_gap],
+        risk_pct=2.0,
+        max_slots=6,
+        starting_capital=1_000_000.0,
+        risk_policy=RiskPolicy(
+            allow_unfiltered=True,
+            max_sector_positions=None,
+            max_correlation=None,
+            max_heat_pct=None,
+            enforce_cash_cap=True,
+            max_position_pct=25.0,
+            min_stop_pct=1.0,
+        ),
+    )
+    assert t_gap not in sized
+    assert sized[t_cap].capital_deployed <= 250_000.0

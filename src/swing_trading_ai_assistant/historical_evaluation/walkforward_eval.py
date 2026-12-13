@@ -29,12 +29,15 @@ from .portfolio_risk import (
     RiskPolicy,
     RiskRejection,
     build_return_series,
+    cap_cash_equity_risk,
     check_entry,
+    deployed_notional_at_cost,
     load_event_blackout_evidence,
     load_sector_map,
     regime_risk_scale,
     rejection_counts,
     tight_base_eligible,
+    trade_stop_pct,
 )
 
 WALKFORWARD_EVAL_SCHEMA: Final = "swing-walkforward-evaluation@v1"
@@ -123,14 +126,17 @@ _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
         "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
         "bull_trend_regime": False,
         "allow_bull_trend": False,
+        "enforce_cash_cap": False,
+        "max_position_pct": None,
+        "min_stop_pct": None,
     },
     "swing-growth": {
         "target_r": 0.0,
-        "max_hold": 35,
+        "max_hold": 25,
         "trail_ema": None,
         "trail_mode": "swing_hl",
         "strategies": ("pure_pa_smc_20d",),
-        "breakeven_at_r": 1.0,
+        "breakeven_at_r": None,
         "ranking": "low_extension",
         "max_slots": 6,
         "risk_per_trade": 2.0,
@@ -142,14 +148,17 @@ _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
         "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
         "bull_trend_regime": True,
         "allow_bull_trend": True,
+        "enforce_cash_cap": True,
+        "max_position_pct": 25.0,
+        "min_stop_pct": 1.0,
     },
     "swing-growth-dynamic": {
         "target_r": 0.0,
-        "max_hold": 35,
+        "max_hold": 25,
         "trail_ema": None,
         "trail_mode": "swing_hl",
         "strategies": ("pure_pa_smc_20d",),
-        "breakeven_at_r": 1.0,
+        "breakeven_at_r": None,
         "ranking": "low_extension",
         "max_slots": 6,
         "risk_per_trade": 2.0,
@@ -161,6 +170,9 @@ _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
         "dd_throttle_2": 20.0,
         "bull_trend_regime": True,
         "allow_bull_trend": True,
+        "enforce_cash_cap": True,
+        "max_position_pct": 25.0,
+        "min_stop_pct": 1.0,
     },
 }
 _PROVIDER_IDS: Final = ("bharatstock", "nse-bhavcopy", "upstox")
@@ -1575,6 +1587,7 @@ def _admit_candidate(
             extension_atr=candidate.extension_atr,
             contraction_ratio_5d=candidate.contraction_ratio_5d,
             active_heat_pct=active_heat_pct,
+            stop_pct=trade_stop_pct(candidate.entry_price, candidate.stop_price),
         )
         if rejection is not None:
             return "rejected", rejection
@@ -1758,11 +1771,33 @@ def _run_portfolio_days(
             if rejection is not None:
                 rejections.append(rejection)
                 continue
-            funnel_after_policy += 1
             if outcome == "skipped":
+                funnel_after_policy += 1
                 skipped += 1
                 continue
-            active.append((candidate, entry_base, effective_pct / 100.0))
+            actual_risk_frac = effective_pct / 100.0
+            if policy is not None and (
+                policy.enforce_cash_cap or policy.max_position_pct is not None
+            ):
+                active_cost = sum(
+                    deployed_notional_at_cost(eb, rf, p.entry_price, p.stop_price)
+                    for p, eb, rf in active
+                )
+                actual_risk_frac, _, cash_reason = cap_cash_equity_risk(
+                    entry_base=entry_base,
+                    equity=equity,
+                    desired_risk_frac=actual_risk_frac,
+                    entry_price=candidate.entry_price,
+                    stop_price=candidate.stop_price,
+                    active_deployed_cost=active_cost,
+                    enforce_cash_cap=policy.enforce_cash_cap,
+                    max_position_pct=policy.max_position_pct,
+                )
+                if cash_reason is not None:
+                    rejections.append(RiskRejection(cash_reason, candidate.symbol))
+                    continue
+            funnel_after_policy += 1
+            active.append((candidate, entry_base, actual_risk_frac))
             taken.append(candidate)
             max_concurrent = max(max_concurrent, len(active))
         active, equity, peak, max_drawdown = _release_positions(
@@ -2048,6 +2083,9 @@ def simulate_portfolio(
                 "risk_scaling": risk_policy.risk_scaling,
                 "dd_throttle_1_pct": risk_policy.dd_throttle_1_pct,
                 "dd_throttle_2_pct": risk_policy.dd_throttle_2_pct,
+                "enforce_cash_cap": risk_policy.enforce_cash_cap,
+                "max_position_pct": risk_policy.max_position_pct,
+                "min_stop_pct": risk_policy.min_stop_pct,
             }
         ),
     }
@@ -3184,6 +3222,9 @@ def run_walkforward_evaluation(
             "correlation_lookback": risk_policy.correlation_lookback,
             "max_heat_pct": risk_policy.max_heat_pct,
             "risk_scaling": risk_policy.risk_scaling,
+            "enforce_cash_cap": risk_policy.enforce_cash_cap,
+            "max_position_pct": risk_policy.max_position_pct,
+            "min_stop_pct": risk_policy.min_stop_pct,
             "earnings_blackout_enabled": risk_policy.earnings_blackout_enabled,
             "earnings_blackout_sessions": risk_policy.earnings_blackout_sessions,
             "event_evidence_available": (
@@ -3377,6 +3418,9 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-correlation", type=float, default=None)
     parser.add_argument("--correlation-lookback", type=int, default=60)
     parser.add_argument("--max-heat-pct", type=float, default=None)
+    parser.add_argument("--enforce-cash-cap", action="store_true", default=None)
+    parser.add_argument("--max-position-pct", type=float, default=None)
+    parser.add_argument("--min-stop-pct", type=float, default=None)
     parser.add_argument("--earnings-blackout", action="store_true")
     parser.add_argument("--allow-unfiltered", action="store_true")
     parser.add_argument("--allow-extended-breadth", action="store_true")
@@ -3432,6 +3476,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             risk_scaling=_resolve_cli_option(args, "risk_scaling", cfg),
             dd_throttle_1_pct=float(_resolve_cli_option(args, "dd_throttle_1", cfg)),
             dd_throttle_2_pct=float(_resolve_cli_option(args, "dd_throttle_2", cfg)),
+            enforce_cash_cap=bool(_resolve_cli_option(args, "enforce_cash_cap", cfg)),
+            max_position_pct=cast(
+                float | None, _resolve_cli_option(args, "max_position_pct", cfg)
+            ),
+            min_stop_pct=cast(
+                float | None, _resolve_cli_option(args, "min_stop_pct", cfg)
+            ),
         )
     )
     cfg_strategies = cfg.get("strategies")

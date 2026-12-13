@@ -54,6 +54,9 @@ class RiskPolicy:
     risk_scaling: Literal["fixed", "dynamic"] = "fixed"
     dd_throttle_1_pct: float = DEFAULT_DD_THROTTLE_1_PCT
     dd_throttle_2_pct: float = DEFAULT_DD_THROTTLE_2_PCT
+    enforce_cash_cap: bool = False
+    max_position_pct: float | None = None
+    min_stop_pct: float | None = None
 
     def __post_init__(self) -> None:
         for flag in (
@@ -62,6 +65,7 @@ class RiskPolicy:
             "allow_extended_breadth",
             "allow_bull_trend",
             "earnings_blackout_enabled",
+            "enforce_cash_cap",
         ):
             if type(getattr(self, flag)) is not bool:
                 raise ValueError(f"{flag} must be boolean")
@@ -90,6 +94,18 @@ class RiskPolicy:
         _validate_scaling(
             self.risk_scaling, self.dd_throttle_1_pct, self.dd_throttle_2_pct
         )
+        if self.max_position_pct is not None and (
+            isinstance(self.max_position_pct, bool)
+            or not math.isfinite(self.max_position_pct)
+            or not 0 < self.max_position_pct <= 100
+        ):
+            raise ValueError("max_position_pct must be in (0, 100] or None")
+        if self.min_stop_pct is not None and (
+            isinstance(self.min_stop_pct, bool)
+            or not math.isfinite(self.min_stop_pct)
+            or not 0 < self.min_stop_pct < 15.0
+        ):
+            raise ValueError("min_stop_pct must be in (0, 15) or None")
 
 
 @dataclass(frozen=True, slots=True)
@@ -304,6 +320,87 @@ def tight_base_eligible(
     )
 
 
+def trade_stop_pct(entry_price: float, stop_price: float) -> float | None:
+    """Stop distance as percentage of entry price, or None when invalid."""
+    if (
+        not math.isfinite(entry_price)
+        or not math.isfinite(stop_price)
+        or entry_price <= 0
+    ):
+        return None
+    risk = entry_price - stop_price
+    if risk <= 0:
+        return None
+    return (risk / entry_price) * 100.0
+
+
+def deployed_notional_at_cost(
+    entry_equity: float, risk_frac: float, entry_price: float, stop_price: float
+) -> float:
+    """Normalized capital deployed at entry for an active position."""
+    stop_pct = trade_stop_pct(entry_price, stop_price)
+    if stop_pct is None or stop_pct <= 0 or risk_frac <= 0 or entry_equity <= 0:
+        return 0.0
+    return entry_equity * risk_frac / (stop_pct / 100.0)
+
+
+def cap_cash_equity_risk(
+    *,
+    entry_base: float,
+    equity: float,
+    desired_risk_frac: float,
+    entry_price: float,
+    stop_price: float,
+    active_deployed_cost: float,
+    enforce_cash_cap: bool,
+    max_position_pct: float | None,
+) -> tuple[float, float, str | None]:
+    """Cap position sizing to available cash and max single-position notional.
+
+    Returns ``(actual_risk_frac, capped_notional_cost, rejection_reason)``.
+    """
+    if not enforce_cash_cap and max_position_pct is None:
+        cost = deployed_notional_at_cost(
+            entry_base, desired_risk_frac, entry_price, stop_price
+        )
+        return desired_risk_frac, cost, None
+    stop_pct = trade_stop_pct(entry_price, stop_price)
+    if stop_pct is None or stop_pct <= 0 or desired_risk_frac <= 0 or entry_base <= 0:
+        return 0.0, 0.0, "CASH_CAP"
+    stop_frac = stop_pct / 100.0
+    capped_cost = entry_base * (desired_risk_frac / stop_frac)
+    reason = "CASH_CAP"
+    if max_position_pct is not None:
+        pos_cap = entry_base * (max_position_pct / 100.0)
+        if pos_cap < capped_cost:
+            capped_cost = pos_cap
+    if enforce_cash_cap:
+        avail_cash = max(0.0, equity - active_deployed_cost)
+        capped_cost = min(capped_cost, avail_cash)
+    if equity <= 0 or capped_cost < equity * 0.02:
+        return 0.0, 0.0, reason
+    return (capped_cost / entry_base) * stop_frac, capped_cost, None
+
+
+def _check_min_stop_guard(
+    policy: RiskPolicy, stop_pct: float | None
+) -> RiskRejection | None:
+    if policy.min_stop_pct is None:
+        return None
+    if (
+        stop_pct is None
+        or not math.isfinite(stop_pct)
+        or stop_pct < policy.min_stop_pct
+    ):
+        detail = (
+            "stop distance unavailable"
+            if stop_pct is None or not math.isfinite(stop_pct)
+            else f"stop {stop_pct:.2f}% below {policy.min_stop_pct:.2f}%"
+        )
+        return RiskRejection("MIN_STOP_TOO_TIGHT", detail)
+    return None
+
+
 def check_entry(  # noqa: C901 - explicit risk precedence
     *,
     symbol: str,
@@ -318,8 +415,12 @@ def check_entry(  # noqa: C901 - explicit risk precedence
     extension_atr: float | None = None,
     contraction_ratio_5d: float | None = None,
     active_heat_pct: float | None = None,
+    stop_pct: float | None = None,
 ) -> RiskRejection | None:
     """Evaluate one candidate against the portfolio risk policy."""
+    min_stop_rejection = _check_min_stop_guard(policy, stop_pct)
+    if min_stop_rejection is not None:
+        return min_stop_rejection
     label = normalize_regime_label(regime_label)
     if (
         policy.require_healthy_regime
