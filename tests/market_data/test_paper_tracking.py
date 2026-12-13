@@ -828,3 +828,45 @@ def test_cli_track_requires_an_explicit_provider(tmp_path: Path) -> None:
     code = cli_main(["track", "--storage-root", str(tmp_path), "--output", "json"])
 
     assert code == 2
+
+
+def test_load_adjusted_bars_for_symbol_applies_source_adjustment_factor(
+    tmp_path: Path,
+) -> None:
+    directory = tmp_path / "adjusted_daily" / "provider=nse-bhavcopy" / "req=sample"
+    directory.mkdir(parents=True, exist_ok=True)
+    pq.write_table(
+        pa.table(
+            {
+                "symbol": ["TATASTEEL", "TATASTEEL", "OTHER"],
+                "session": [date(2026, 10, 12), date(2026, 10, 13), date(2026, 10, 12)],
+                "high": [1050.0, 105.0, 50.0],
+                "low": [980.0, 99.0, 48.0],
+                "close": [1020.0, 103.0, 49.0],
+                "source_adjustment_factor": ["0.1", "bad", None],
+            }
+        ),
+        directory / "data.parquet",
+    )
+    pq.write_table(
+        pa.table(
+            {
+                "symbol": ["OTHER"],
+                "session": [date(2026, 10, 12)],
+                "high": [50.0],
+                "low": [48.0],
+                "close": [49.0],
+                "source_adjustment_factor": ["-1"],
+            }
+        ),
+        directory / "other.parquet",
+    )
+    bars = _load_adjusted_bars_for_symbol(
+        tmp_path, "TATASTEEL", provider="nse-bhavcopy"
+    )
+    bar = bars[date(2026, 10, 12)]
+    assert bar["high"] == Decimal("105.0")
+    assert bar["low"] == Decimal("98.0")
+    assert bar["close"] == Decimal("102.0")
+    assert bars[date(2026, 10, 13)]["close"] == Decimal("103.0")
+    assert _load_adjusted_bars_for_symbol(tmp_path / "missing", "TATASTEEL") == {}

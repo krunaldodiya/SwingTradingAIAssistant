@@ -2278,3 +2278,79 @@ def test_nse_store_reader_drops_an_unpublished_special_session(tmp_path: Path) -
     )
 
     assert bars["AAA"] == {}
+
+
+def test_read_parquet_bars_applies_source_adjustment_factor(tmp_path: Path) -> None:
+    d1, d2 = date(2026, 2, 2), date(2026, 2, 3)
+    pq_path = (
+        tmp_path
+        / "adjusted_daily"
+        / "provider=bharatstock"
+        / "year=2026"
+        / "part.parquet"
+    )
+    pq_path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(
+        pa.table(
+            {
+                "symbol": ["ALPHA", "ALPHA", "ALPHA"],
+                "session": [d1, d2, d2 + timedelta(days=1)],
+                "open": [1000.0, 102.0, 103.0],
+                "high": [1050.0, 106.0, 107.0],
+                "low": [980.0, 100.0, 101.0],
+                "close": [1020.0, 104.0, 105.0],
+                "volume": [100_000, 1_000_000, 900_000],
+                "source_adjustment_factor": ["0.1", "1", "bad"],
+            }
+        ),
+        pq_path,
+    )
+    loaded = scan_module._load_historical_bars_by_symbol(tmp_path, ("ALPHA",))
+    assert loaded["ALPHA"][d1]["open"] == Decimal("100.0")
+    assert loaded["ALPHA"][d1]["close"] == Decimal("102.0")
+    assert loaded["ALPHA"][d1]["volume"] == 1_000_000
+    assert loaded["ALPHA"][d2]["close"] == Decimal("104.0")
+    assert loaded["ALPHA"][d2]["volume"] == 1_000_000
+    assert scan_module._parse_decimal_adjustment_factor(None) == Decimal("1")
+    assert scan_module._parse_decimal_adjustment_factor(True) == Decimal("1")
+    assert scan_module._parse_decimal_adjustment_factor("-2") == Decimal("1")
+
+
+def test_breadth_v2_exposes_cohort_trend_positive_and_trend_actionable(
+    tmp_path: Path,
+) -> None:
+    seq = _leadership_sequence(Decimal("103.5"), Decimal("104"))
+    bars_by_symbol: dict[str, dict[date, dict[str, object]]] = {
+        "LEAD": {
+            cast(date, bar["session"]): {
+                key: value for key, value in bar.items() if key != "session"
+            }
+            for bar in seq
+        }
+    }
+    for peer_idx in range(3):
+        bars_by_symbol[f"BULL_{peer_idx}"] = {
+            date(2026, 1, 1) + timedelta(days=i): {
+                "open": Decimal(str(round(100 + i * 0.02, 2))),
+                "high": Decimal(str(round(101 + i * 0.02, 2))),
+                "low": Decimal(str(round(99 + i * 0.02, 2))),
+                "close": Decimal(str(round(100 + i * 0.02, 2))),
+                "volume": 5_000_000,
+            }
+            for i in range(125)
+        }
+    targets = tuple(bars_by_symbol)
+    _, breadth = scan_module._compute_breadth_and_benchmarks_v2(
+        tmp_path,
+        bars_by_symbol,
+        targets,
+        targets,
+        frozenset({"LEAD"}),
+        "NIFTY_200",
+        dict.fromkeys(targets, "Industrials"),
+    )
+    assert breadth["regime_v2"] == "EXTENDED_FROTHY"
+    assert breadth["cohort_trend_positive"] is True
+    watchlist = cast(list[dict[str, object]], breadth["leadership_watchlist"])
+    assert watchlist[0]["regime_actionability"] == "FROTHY_CAUTION"
+    assert watchlist[0]["trend_actionable"] is True

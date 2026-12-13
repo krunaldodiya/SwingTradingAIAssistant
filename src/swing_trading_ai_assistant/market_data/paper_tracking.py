@@ -511,6 +511,16 @@ def _evaluate_forward_trade(
     return updated
 
 
+def _parse_adjustment_factor(raw: object) -> Decimal:
+    if raw is None or isinstance(raw, bool):
+        return Decimal("1")
+    try:
+        value = Decimal(str(raw))
+    except InvalidOperation:
+        return Decimal("1")
+    return value if value.is_finite() and value > 0 else Decimal("1")
+
+
 def _load_adjusted_bars_for_symbol(
     storage_root: Path, symbol: str, *, provider: str = "bharatstock"
 ) -> dict[date, dict[str, Any]]:
@@ -528,17 +538,23 @@ def _load_adjusted_bars_for_symbol(
             highs = table["high"].to_pylist()
             lows = table["low"].to_pylist()
             closes = table["close"].to_pylist()
+            factors = (
+                table["source_adjustment_factor"].to_pylist()
+                if "source_adjustment_factor" in table.column_names
+                else [None] * len(syms)
+            )
         except (OSError, ValueError):
             continue
-        for row_sym, sess, hi, lo, cl in zip(
-            syms, sessions, highs, lows, closes, strict=False
+        for row_sym, sess, hi, lo, cl, raw_fac in zip(
+            syms, sessions, highs, lows, closes, factors, strict=False
         ):
             if row_sym != symbol or not isinstance(sess, date):
                 continue
+            factor = _parse_adjustment_factor(raw_fac)
             bars[sess] = {
-                "high": Decimal(str(hi)),
-                "low": Decimal(str(lo)),
-                "close": Decimal(str(cl)),
+                "high": Decimal(str(hi)) * factor,
+                "low": Decimal(str(lo)) * factor,
+                "close": Decimal(str(cl)) * factor,
             }
     return bars
 

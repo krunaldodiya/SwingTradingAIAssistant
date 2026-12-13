@@ -410,3 +410,33 @@ def test_regime_risk_scale_values() -> None:
         == 0.0
     )
     assert regime_risk_scale(dynamic, "UNKNOWN", tight_base_eligible=True) == 0.0
+
+
+def test_allow_extended_breadth_admits_caution_but_blocks_weak() -> None:
+    policy = RiskPolicy(
+        allow_extended_breadth=True,
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=None,
+    )
+    common = {
+        "symbol": "A",
+        "entry_session": date(2026, 1, 5),
+        "active_symbols": [],
+        "sectors": {},
+        "returns": {},
+        "risk_pct": 1.0,
+        "policy": policy,
+    }
+    assert check_entry(regime_label="EXTENDED_HIGH_BREADTH", **common) is None
+    assert check_entry(regime_label="EXTENDED_FROTHY", **common) is None
+    assert (
+        check_entry(regime_label="WEAK_OR_DETERIORATING", **common).reason
+        == "REGIME_BLOCKED"
+    )
+    assert (
+        regime_risk_scale(policy, "EXTENDED_HIGH_BREADTH", tight_base_eligible=False)
+        == 1.0
+    )
+    with pytest.raises(ValueError, match="allow_extended_breadth"):
+        RiskPolicy(allow_extended_breadth=cast(Any, "yes"))

@@ -43,6 +43,7 @@ class RiskPolicy:
 
     require_healthy_regime: bool = True
     allow_unfiltered: bool = False
+    allow_extended_breadth: bool = False
     max_sector_positions: int | None = DEFAULT_MAX_SECTOR_POSITIONS
     max_correlation: float | None = DEFAULT_MAX_CORRELATION
     correlation_lookback: int = DEFAULT_CORRELATION_LOOKBACK
@@ -58,6 +59,8 @@ class RiskPolicy:
             raise ValueError("require_healthy_regime must be boolean")
         if type(self.allow_unfiltered) is not bool:
             raise ValueError("allow_unfiltered must be boolean")
+        if type(self.allow_extended_breadth) is not bool:
+            raise ValueError("allow_extended_breadth must be boolean")
         if self.max_sector_positions is not None and (
             type(self.max_sector_positions) is not int or self.max_sector_positions < 1
         ):
@@ -271,6 +274,8 @@ def regime_risk_scale(
     label = normalize_regime_label(regime_label)
     if label == "HEALTHY_RECOVERY_THRUST":
         return 1.0
+    if label == "EXTENDED_HIGH_BREADTH" and policy.allow_extended_breadth:
+        return 1.0
     if (
         label == "EXTENDED_HIGH_BREADTH"
         and policy.risk_scaling == "dynamic"
@@ -312,7 +317,9 @@ def check_entry(  # noqa: C901 - explicit risk precedence
         and not policy.allow_unfiltered
         and label != "HEALTHY_RECOVERY_THRUST"
     ):
-        if (
+        if label == "EXTENDED_HIGH_BREADTH" and policy.allow_extended_breadth:
+            pass  # extended bull breadth explicitly admitted at full scale
+        elif (
             label == "EXTENDED_HIGH_BREADTH"
             and policy.risk_scaling == "dynamic"
             and tight_base_eligible(extension_atr, contraction_ratio_5d)
