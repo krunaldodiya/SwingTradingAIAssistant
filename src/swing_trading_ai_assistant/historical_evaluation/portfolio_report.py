@@ -120,6 +120,12 @@ def _exit_time_label(trade: wf.SimulatedTrade) -> str:
     return f"{trade.exit_session} INTRADAY_UNKNOWN"
 
 
+def _validated_risk_fraction(risk_pct: float) -> float:
+    if isinstance(risk_pct, bool) or not math.isfinite(risk_pct) or risk_pct <= 0:
+        raise ValueError("risk_pct must be finite and positive")
+    return risk_pct / 100.0
+
+
 def _cash_capped_risk_frac(
     trade: wf.SimulatedTrade,
     active: Sequence[tuple[wf.SimulatedTrade, float, float]],
@@ -165,7 +171,7 @@ def portfolio_sizing(
     risk_policy: RiskPolicy | None = None,
 ) -> dict[wf.SimulatedTrade, TradeSizing]:
     """Reconstruct entry equity and position size for every selected trade."""
-    risk = risk_pct / 100.0
+    risk = _validated_risk_fraction(risk_pct)
     ordered = wf.order_portfolio_trades(trades, ranking_key)
     by_day: dict[date, list[wf.SimulatedTrade]] = defaultdict(list)
     for trade in ordered:
@@ -298,7 +304,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     ranking_key: str = "rs_score",
 ) -> tuple[list[MonthEquity], float, int, list[RiskRejection]]:
     """Simulate one year and return month-end marked-to-market equity."""
-    risk = risk_pct / 100.0
+    risk = _validated_risk_fraction(risk_pct)
     dynamic = risk_policy is not None and risk_policy.risk_scaling == "dynamic"
     mtm_mode = dynamic and bool(closes)
     close_on = wf.close_lookup(closes if mtm_mode else None)

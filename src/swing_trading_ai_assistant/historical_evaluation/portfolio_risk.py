@@ -320,28 +320,37 @@ def tight_base_eligible(
     )
 
 
+def _finite(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _finite_positive(value: object) -> bool:
+    return _finite(value) and cast(float, value) > 0
+
+
 def trade_stop_pct(entry_price: float, stop_price: float) -> float | None:
     """Stop distance as percentage of entry price, or None when invalid."""
-    if (
-        not math.isfinite(entry_price)
-        or not math.isfinite(stop_price)
-        or entry_price <= 0
-    ):
+    if not _finite_positive(entry_price) or not _finite(stop_price):
         return None
     risk = entry_price - stop_price
-    if risk <= 0:
-        return None
-    return (risk / entry_price) * 100.0
+    return (risk / entry_price) * 100.0 if risk > 0 else None
 
 
 def deployed_notional_at_cost(
     entry_equity: float, risk_frac: float, entry_price: float, stop_price: float
 ) -> float:
     """Normalized capital deployed at entry for an active position."""
-    stop_pct = trade_stop_pct(entry_price, stop_price)
-    if stop_pct is None or stop_pct <= 0 or risk_frac <= 0 or entry_equity <= 0:
+    if not _finite_positive(entry_equity) or not _finite_positive(risk_frac):
         return 0.0
-    return entry_equity * risk_frac / (stop_pct / 100.0)
+    stop_pct = trade_stop_pct(entry_price, stop_price)
+    if stop_pct is None:
+        return 0.0
+    result = entry_equity * risk_frac / (stop_pct / 100.0)
+    return result if math.isfinite(result) else 0.0
 
 
 def cap_cash_equity_risk(
@@ -359,27 +368,42 @@ def cap_cash_equity_risk(
 
     Returns ``(actual_risk_frac, capped_notional_cost, rejection_reason)``.
     """
-    if not enforce_cash_cap and max_position_pct is None:
-        cost = deployed_notional_at_cost(
-            entry_base, desired_risk_frac, entry_price, stop_price
-        )
-        return desired_risk_frac, cost, None
     stop_pct = trade_stop_pct(entry_price, stop_price)
-    if stop_pct is None or stop_pct <= 0 or desired_risk_frac <= 0 or entry_base <= 0:
+    if (
+        stop_pct is None
+        or not _finite(active_deployed_cost)
+        or not all(_finite_positive(x) for x in (entry_base, equity, desired_risk_frac))
+    ):
         return 0.0, 0.0, "CASH_CAP"
+    if not enforce_cash_cap and max_position_pct is None:
+        return (
+            desired_risk_frac,
+            deployed_notional_at_cost(
+                entry_base, desired_risk_frac, entry_price, stop_price
+            ),
+            None,
+        )
     stop_frac = stop_pct / 100.0
     capped_cost = entry_base * (desired_risk_frac / stop_frac)
-    reason = "CASH_CAP"
     if max_position_pct is not None:
-        pos_cap = entry_base * (max_position_pct / 100.0)
-        if pos_cap < capped_cost:
-            capped_cost = pos_cap
+        if not _finite_positive(max_position_pct) or max_position_pct > 100:
+            return 0.0, 0.0, "CASH_CAP"
+        capped_cost = min(capped_cost, entry_base * (max_position_pct / 100.0))
     if enforce_cash_cap:
         avail_cash = max(0.0, equity - active_deployed_cost)
         capped_cost = min(capped_cost, avail_cash)
-    if equity <= 0 or capped_cost < equity * 0.02:
-        return 0.0, 0.0, reason
-    return (capped_cost / entry_base) * stop_frac, capped_cost, None
+        if capped_cost <= 0 or (
+            avail_cash <= capped_cost and capped_cost < equity * 0.02
+        ):
+            return 0.0, 0.0, "CASH_CAP"
+    if capped_cost <= 0 or not math.isfinite(capped_cost):
+        return 0.0, 0.0, "CASH_CAP"
+    actual_rf = (capped_cost / entry_base) * stop_frac
+    return (
+        (actual_rf, capped_cost, None)
+        if math.isfinite(actual_rf)
+        else (0.0, 0.0, "CASH_CAP")
+    )
 
 
 def _check_min_stop_guard(
