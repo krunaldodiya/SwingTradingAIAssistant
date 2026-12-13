@@ -35,6 +35,7 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     _membership_basis,
     _monte_carlo_block,
     _over_filtered_low_n,
+    _parse_adjustment_factor,
     _resolve_exit,
     _sector_tag_and_gate,
     _staged_confirmation,
@@ -219,6 +220,9 @@ def test_run_walkforward_evaluation_end_to_end_and_cli(tmp_path: Path) -> None:
         "leadership_60d_ext15",
         "vcp_stage2_vol",
         "leadership_20d_staged",
+        "leadership_20d_bm20",
+        "vcp_tight_bm20",
+        "vcp_near_high_20d",
     }
     overall_lead = cast(dict[str, object], strategies["leadership_20d_bo"]["overall"])
     assert cast(int, overall_lead["trades"]) >= 1
@@ -1644,3 +1648,240 @@ def test_grouping_limitation_assumption(tmp_path: Path) -> None:
     assumptions = cast(dict[str, object], report["execution_assumptions"])
     grouping = assumptions.get("industry_grouping")
     assert isinstance(grouping, str) and grouping.startswith("CURRENT_SNAPSHOT")
+
+
+def test_load_adjusted_daily_bars_applies_source_adjustment_factor(
+    tmp_path: Path,
+) -> None:
+    d1, d2 = date(2026, 1, 1), date(2026, 1, 2)
+    pq_path = (
+        tmp_path
+        / "adjusted_daily"
+        / "provider=nse-bhavcopy"
+        / "year=2026"
+        / "part.parquet"
+    )
+    pq_path.parent.mkdir(parents=True, exist_ok=True)
+    _PQ.write_table(
+        _PA.Table.from_pylist(
+            [
+                {
+                    "symbol": "TATASTEEL",
+                    "session": d1,
+                    "open": 1000.0,
+                    "high": 1050.0,
+                    "low": 980.0,
+                    "close": 1020.0,
+                    "volume": 100_000,
+                    "source_adjustment_factor": "0.1",
+                },
+                {
+                    "symbol": "TATASTEEL",
+                    "session": d2,
+                    "open": 102.0,
+                    "high": 106.0,
+                    "low": 100.0,
+                    "close": 104.0,
+                    "volume": 1_000_000,
+                    "source_adjustment_factor": "1",
+                },
+                {
+                    "symbol": "BADFAC",
+                    "session": d1,
+                    "open": 50.0,
+                    "high": 55.0,
+                    "low": 49.0,
+                    "close": 52.0,
+                    "volume": 10_000,
+                    "source_adjustment_factor": "bad",
+                },
+            ]
+        ),
+        pq_path,
+    )
+    loaded = _load_adjusted_daily_bars(tmp_path, provider="nse-bhavcopy")
+    bar1, bar2 = loaded["TATASTEEL"]
+    assert math.isclose(bar1.open, 100.0)
+    assert math.isclose(bar1.high, 105.0)
+    assert math.isclose(bar1.low, 98.0)
+    assert math.isclose(bar1.close, 102.0)
+    assert bar1.volume == 1_000_000
+    assert math.isclose(bar2.close, 104.0)
+    assert loaded["BADFAC"][0].close == 52.0
+
+
+def test_ranking_low_extension_and_tight_contraction() -> None:
+    d_sig = date(2026, 2, 2)
+    d_ent = date(2026, 2, 3)
+    d_ex = date(2026, 2, 10)
+    ext_high = SimulatedTrade(
+        symbol="EXTHI",
+        signal_session=d_sig,
+        entry_session=d_ent,
+        exit_session=d_ex,
+        entry_price=100.0,
+        stop_price=95.0,
+        target_price=110.0,
+        exit_price=105.0,
+        exit_reason="TARGET",
+        gross_r=1.0,
+        net_r=1.0,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        rs_score=50.0,
+        extension_atr=1.4,
+        contraction_ratio_5d=0.85,
+    )
+    ext_low = SimulatedTrade(
+        symbol="EXTLO",
+        signal_session=d_sig,
+        entry_session=d_ent,
+        exit_session=d_ex,
+        entry_price=100.0,
+        stop_price=95.0,
+        target_price=110.0,
+        exit_price=110.0,
+        exit_reason="TARGET",
+        gross_r=2.0,
+        net_r=2.0,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        rs_score=10.0,
+        extension_atr=0.2,
+        contraction_ratio_5d=0.95,
+    )
+    ext_none = SimulatedTrade(
+        symbol="EXTNO",
+        signal_session=d_sig,
+        entry_session=d_ent,
+        exit_session=d_ex,
+        entry_price=100.0,
+        stop_price=95.0,
+        target_price=110.0,
+        exit_price=95.0,
+        exit_reason="STOP",
+        gross_r=-1.0,
+        net_r=-1.0,
+        regime_label="HEALTHY_RECOVERY_THRUST",
+        rs_score=99.0,
+        extension_atr=None,
+        contraction_ratio_5d=0.60,
+    )
+    low_ext_port = simulate_portfolio(
+        [ext_high, ext_low, ext_none],
+        max_slots=1,
+        ranking_key="low_extension",
+        risk_policy=None,
+    )
+    assert low_ext_port["total_net_r"] == 2.0
+
+    tight_port = simulate_portfolio(
+        [ext_high, ext_low, ext_none],
+        max_slots=1,
+        ranking_key="tight_contraction",
+        risk_policy=None,
+    )
+    assert tight_port["total_net_r"] == -1.0
+
+
+def test_bm20_near_high_strategies_and_min_atr_pct(tmp_path: Path) -> None:
+    start = date(2026, 1, 1)
+    rows: list[dict[str, object]] = []
+    # Build 260 sessions: LEAD breaks out cleanly near 52w high with tight 5d contraction,
+    # cohort median bm20 > 0, and breadth > 55% (EXTENDED_HIGH_BREADTH where legacy filtered blocks).
+    for i in range(265):
+        d = start + timedelta(days=i)
+        lead_close = 100.0 + i * 0.35
+        lead_low = lead_close - 2.0
+        lead_high = lead_close + 2.0
+        if 248 <= i <= 252:
+            lead_close = 186.0
+            lead_low = 185.6
+            lead_high = 186.4
+        if i == 253:
+            lead_close = 189.2
+            lead_low = 185.8
+            lead_high = 189.5
+        elif i > 253:
+            lead_close = 189.2 + (i - 253) * 1.2
+            lead_low = lead_close - 1.5
+            lead_high = lead_close + 1.5
+        rows.append(
+            {
+                "symbol": "LEAD",
+                "session": d,
+                "open": lead_close - 1.0,
+                "high": lead_high,
+                "low": lead_low,
+                "close": lead_close,
+                "volume": 3_000_000,
+            }
+        )
+        for peer, slope in (("PEER1", 0.15), ("PEER2", 0.12)):
+            c = 100.0 + i * slope
+            rows.append(
+                {
+                    "symbol": peer,
+                    "session": d,
+                    "open": c - 0.5,
+                    "high": c + 1.0,
+                    "low": c - 1.0,
+                    "close": c,
+                    "volume": 3_000_000,
+                }
+            )
+    _write_parquet_bars(tmp_path, rows)
+    report = run_walkforward_evaluation(
+        tmp_path,
+        split_date=start + timedelta(days=200),
+        strategies=(
+            "leadership_20d_bo_filtered",
+            "leadership_20d_bm20",
+            "vcp_tight_bm20",
+            "vcp_near_high_20d",
+        ),
+        trail_ema=20,
+        target_r=0.0,
+        max_hold=15,
+    )
+    strategies = cast(dict[str, dict[str, Any]], report["strategies"])
+    assert strategies["leadership_20d_bo_filtered"]["overall"]["trades"] == 0
+    assert strategies["leadership_20d_bm20"]["overall"]["trades"] >= 1
+    assert strategies["vcp_tight_bm20"]["overall"]["trades"] >= 1
+    assert strategies["vcp_near_high_20d"]["overall"]["trades"] >= 1
+
+    filtered = run_walkforward_evaluation(
+        tmp_path,
+        split_date=start + timedelta(days=200),
+        strategies=("leadership_20d_bm20",),
+        min_atr_pct=10.0,
+    )
+    filtered_strats = cast(dict[str, dict[str, Any]], filtered["strategies"])
+    assert filtered_strats["leadership_20d_bm20"]["overall"]["trades"] == 0
+
+    assert _parse_adjustment_factor(None) == 1.0
+    assert _parse_adjustment_factor(True) == 1.0
+    assert _parse_adjustment_factor("bad") == 1.0
+    assert _parse_adjustment_factor("-2") == 1.0
+    assert _parse_adjustment_factor("inf") == 1.0
+    assert _load_adjusted_daily_bars(tmp_path / "missing") == {}
+    assert set(_load_adjusted_daily_bars(tmp_path, symbols={"LEAD"})) == {"LEAD"}
+    with pytest.raises(ValueError, match="min_atr_pct"):
+        run_walkforward_evaluation(
+            tmp_path,
+            split_date=start + timedelta(days=200),
+            strategies=("leadership_20d_bm20",),
+            min_atr_pct=-0.5,
+        )
+    assert (
+        main(
+            [
+                "--storage-root",
+                str(tmp_path),
+                "--allow-extended-breadth",
+                "--min-atr-pct",
+                "1.0",
+                "--output",
+                "table",
+            ]
+        )
+        == 0
+    )

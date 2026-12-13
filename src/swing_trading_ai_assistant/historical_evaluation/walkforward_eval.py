@@ -78,9 +78,21 @@ STRATEGY_DESCRIPTIONS: Final[dict[str, str]] = {
         "entry only after a retest touch and close back above the broken high within "
         "10 sessions (confirmation-session safety/demand/regime predicates frozen in Plan 93)."
     ),
+    "leadership_20d_bm20": (
+        "Leadership 20D breakout (extension <= 1.5 ATR) gated by positive cohort "
+        "20D median return (bm20 > 0) instead of the <55% breadth ceiling."
+    ),
+    "vcp_tight_bm20": (
+        "Leadership 20D breakout (extension <= 1.5 ATR, 5D contraction <= 0.95 ATR20) "
+        "gated by positive cohort 20D median return (bm20 > 0)."
+    ),
+    "vcp_near_high_20d": (
+        "Leadership 20D breakout (extension <= 1.5 ATR, 5D contraction <= 0.85 ATR20) "
+        "within 20% of the 252-session high; fail-closed below 252 bars."
+    ),
 }
 
-_RANKING_KEYS: Final = ("rs_score", "fifo")
+_RANKING_KEYS: Final = ("rs_score", "fifo", "low_extension", "tight_contraction")
 _PROVIDER_IDS: Final = ("bharatstock", "nse-bhavcopy", "upstox")
 _ADJUSTMENT_BASIS: Final = {
     "bharatstock": "PROVIDER_REPORTED",
@@ -173,6 +185,35 @@ def _retrieved_at(pq_file: Path) -> str:
     return "" if raw is None else raw.decode("ascii", errors="ignore")
 
 
+def _parse_adjustment_factor(raw: object) -> float:
+    if raw is None or isinstance(raw, bool):
+        return 1.0
+    try:
+        value = float(str(raw))
+    except ValueError:
+        return 1.0
+    return value if math.isfinite(value) and value > 0 else 1.0
+
+
+def _read_parquet_rows(pq_file: Path) -> list[tuple[Any, ...]]:
+    table: Any = _PARQUET.read_table(pq_file)
+    syms = table["symbol"].to_pylist()
+    sessions = table["session"].to_pylist()
+    opens = table["open"].to_pylist()
+    highs = table["high"].to_pylist()
+    lows = table["low"].to_pylist()
+    closes = table["close"].to_pylist()
+    vols = table["volume"].to_pylist()
+    factors = (
+        table["source_adjustment_factor"].to_pylist()
+        if "source_adjustment_factor" in table.column_names
+        else [None] * len(syms)
+    )
+    return list(
+        zip(syms, sessions, opens, highs, lows, closes, vols, factors, strict=False)
+    )
+
+
 def _load_adjusted_daily_bars(
     storage_root: Path,
     symbols: set[str] | None = None,
@@ -189,31 +230,23 @@ def _load_adjusted_daily_bars(
     )
     for pq_file in files:
         try:
-            table: Any = _PARQUET.read_table(pq_file)
-            syms = table["symbol"].to_pylist()
-            sessions = table["session"].to_pylist()
-            opens = table["open"].to_pylist()
-            highs = table["high"].to_pylist()
-            lows = table["low"].to_pylist()
-            closes = table["close"].to_pylist()
-            vols = table["volume"].to_pylist()
+            rows = _read_parquet_rows(pq_file)
         except (OSError, ValueError):
             continue
-        for sym, sess, op, hi, lo, cl, vol in zip(
-            syms, sessions, opens, highs, lows, closes, vols, strict=False
-        ):
+        for sym, sess, op, hi, lo, cl, vol, raw_factor in rows:
             if not isinstance(sym, str) or not isinstance(sess, date):
                 continue
             if symbols is not None and sym not in symbols:
                 continue
+            factor = _parse_adjustment_factor(raw_factor)
             # Newest-retrieved exact provider data wins for duplicate keys.
             by_symbol.setdefault(sym, {})[sess] = DailyBar(
                 session=sess,
-                open=float(op),
-                high=float(hi),
-                low=float(lo),
-                close=float(cl),
-                volume=int(vol),
+                open=float(op) * factor,
+                high=float(hi) * factor,
+                low=float(lo) * factor,
+                close=float(cl) * factor,
+                volume=int(round(int(vol) / factor)),
             )
     return {
         sym: [bars_map[d] for d in sorted(bars_map)]
@@ -609,6 +642,37 @@ def _stage2_insufficient_history(
     return idx < 251 and _vcp_tight_20d_signal(sym_series, idx, bm20, bm60)
 
 
+def _vcp_tight_bm20_signal(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+) -> bool:
+    if bm20 is None or bm20 <= 0:
+        return False
+    if not _leadership_breakout_signal(sym_series, idx, bm20, bm60, horizon=20):
+        return False
+    contraction = _contraction_ratio_5d(sym_series, idx)
+    return contraction is not None and contraction <= 0.95
+
+
+def _vcp_near_high_20d_signal(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+) -> bool:
+    if idx < 251:
+        return False
+    if not _leadership_breakout_signal(sym_series, idx, bm20, bm60, horizon=20):
+        return False
+    contraction = _contraction_ratio_5d(sym_series, idx)
+    if contraction is None or contraction > 0.85:
+        return False
+    high_252 = max(bar.high for bar in sym_series.bars[idx - 251 : idx + 1])
+    return sym_series.bars[idx].close >= 0.80 * high_252
+
+
 def _vcp_stage2_vol_signal(
     sym_series: SymbolSeries, idx: int, bm20: float | None, bm60: float | None
 ) -> bool:
@@ -980,6 +1044,28 @@ def _order_portfolio_trades(
 ) -> list[SimulatedTrade]:
     if ranking_key == "rs_score":
         return sorted(trades, key=lambda t: (t.entry_session, -t.rs_score, t.symbol))
+    if ranking_key == "low_extension":
+        return sorted(
+            trades,
+            key=lambda t: (
+                t.entry_session,
+                t.extension_atr is None,
+                t.extension_atr if t.extension_atr is not None else 0.0,
+                -t.rs_score,
+                t.symbol,
+            ),
+        )
+    if ranking_key == "tight_contraction":
+        return sorted(
+            trades,
+            key=lambda t: (
+                t.entry_session,
+                t.contraction_ratio_5d is None,
+                t.contraction_ratio_5d if t.contraction_ratio_5d is not None else 0.0,
+                -t.rs_score,
+                t.symbol,
+            ),
+        )
     return sorted(trades, key=lambda t: (t.entry_session, t.symbol))
 
 
@@ -1756,6 +1842,7 @@ def simulate_portfolio(
             else {
                 "require_healthy_regime": risk_policy.require_healthy_regime,
                 "allow_unfiltered": risk_policy.allow_unfiltered,
+                "allow_extended_breadth": risk_policy.allow_extended_breadth,
                 "max_sector_positions": risk_policy.max_sector_positions,
                 "max_correlation": risk_policy.max_correlation,
                 "correlation_lookback": risk_policy.correlation_lookback,
@@ -1768,6 +1855,19 @@ def simulate_portfolio(
     }
 
 
+def _leadership_20d_bm20_signal(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+) -> bool:
+    return (
+        bm20 is not None
+        and bm20 > 0
+        and _leadership_breakout_signal(sym_series, idx, bm20, bm60, horizon=20)
+    )
+
+
 def _strategy_triggered(
     strategy_name: str,
     sym_series: SymbolSeries,
@@ -1776,27 +1876,41 @@ def _strategy_triggered(
     bm60: float | None,
     healthy_regime: bool,
 ) -> bool:
-    if strategy_name == "legacy_21d_bos":
-        return _legacy_21d_bos_signal(sym_series, idx)
-    if strategy_name == "leadership_20d_bo":
-        return _leadership_20d_signal(sym_series, idx, bm20, bm60)
-    if strategy_name == "leadership_20d_bo_filtered":
-        return healthy_regime and _leadership_20d_signal(sym_series, idx, bm20, bm60)
-    if strategy_name == "leadership_20d_ext15":
-        return healthy_regime and _leadership_breakout_signal(
+    unfiltered_dispatch: dict[str, Callable[[], bool]] = {
+        "legacy_21d_bos": lambda: _legacy_21d_bos_signal(sym_series, idx),
+        "leadership_20d_bo": lambda: _leadership_20d_signal(
+            sym_series, idx, bm20, bm60
+        ),
+        "leadership_20d_bm20": lambda: _leadership_20d_bm20_signal(
+            sym_series, idx, bm20, bm60
+        ),
+        "vcp_tight_bm20": lambda: _vcp_tight_bm20_signal(sym_series, idx, bm20, bm60),
+        "vcp_near_high_20d": lambda: _vcp_near_high_20d_signal(
+            sym_series, idx, bm20, bm60
+        ),
+    }
+    if strategy_name in unfiltered_dispatch:
+        return unfiltered_dispatch[strategy_name]()
+    if not healthy_regime:
+        return False
+    healthy_dispatch: dict[str, Callable[[], bool]] = {
+        "leadership_20d_bo_filtered": lambda: _leadership_20d_signal(
+            sym_series, idx, bm20, bm60
+        ),
+        "leadership_20d_ext15": lambda: _leadership_breakout_signal(
             sym_series, idx, bm20, bm60, horizon=20
-        )
-    if strategy_name == "vcp_tight_20d":
-        return healthy_regime and _vcp_tight_20d_signal(sym_series, idx, bm20, bm60)
-    if strategy_name == "leadership_60d_ext15":
-        return healthy_regime and _leadership_breakout_signal(
+        ),
+        "vcp_tight_20d": lambda: _vcp_tight_20d_signal(sym_series, idx, bm20, bm60),
+        "leadership_60d_ext15": lambda: _leadership_breakout_signal(
             sym_series, idx, bm20, bm60, horizon=60
-        )
-    if strategy_name == "vcp_stage2_vol":
-        return healthy_regime and _vcp_stage2_vol_signal(sym_series, idx, bm20, bm60)
-    if strategy_name == "leadership_20d_staged":
-        return healthy_regime and _leadership_20d_signal(sym_series, idx, bm20, bm60)
-    return False
+        ),
+        "vcp_stage2_vol": lambda: _vcp_stage2_vol_signal(sym_series, idx, bm20, bm60),
+        "leadership_20d_staged": lambda: _leadership_20d_signal(
+            sym_series, idx, bm20, bm60
+        ),
+    }
+    fn = healthy_dispatch.get(strategy_name)
+    return fn() if fn is not None else False
 
 
 def _sector_tag_and_gate(
@@ -1913,6 +2027,7 @@ def _collect_staged_trades(
     sector_map: dict[str, str] | None = None,
     require_top_sector_pct: float | None = None,
     breakeven_at_r: float | None = None,
+    min_atr_pct: float | None = None,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
     """Staged lifecycle variant (Plan 93 §3.5): candidate → watch → investable."""
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
@@ -2052,6 +2167,7 @@ def _collect_strategy_trades_with_counts(
     sector_map: dict[str, str] | None = None,
     require_top_sector_pct: float | None = None,
     breakeven_at_r: float | None = None,
+    min_atr_pct: float | None = None,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
     if strategy_name == "leadership_20d_staged":
         return _collect_staged_trades(
@@ -2100,7 +2216,7 @@ def _collect_strategy_trades_with_counts(
                 insufficient_history += 1
             if not _strategy_triggered(
                 strategy_name, sym_series, idx, bm20, bm60, healthy_regime
-            ):
+            ) or not _passes_min_atr_pct(sym_series, idx, min_atr_pct):
                 continue
             raw_breakouts += 1
             rs_score = _signal_rs_score(sym_series, idx, bm20, bm60)
@@ -2173,6 +2289,7 @@ def _collect_strategy_trades(
     sector_map: dict[str, str] | None = None,
     require_top_sector_pct: float | None = None,
     breakeven_at_r: float | None = None,
+    min_atr_pct: float | None = None,
 ) -> list[SimulatedTrade]:
     trades, _counts = _collect_strategy_trades_with_counts(
         strategy_name,
@@ -2191,8 +2308,19 @@ def _collect_strategy_trades(
         sector_map=sector_map,
         require_top_sector_pct=require_top_sector_pct,
         breakeven_at_r=breakeven_at_r,
+        min_atr_pct=min_atr_pct,
     )
     return trades
+
+
+def _passes_min_atr_pct(
+    sym_series: SymbolSeries, idx: int, min_atr_pct: float | None
+) -> bool:
+    if min_atr_pct is None:
+        return True
+    atr = _series_value(sym_series.atr20, idx)
+    close = sym_series.bars[idx].close
+    return atr is not None and close > 0 and (atr / close * 100.0) >= min_atr_pct
 
 
 def _evaluate_strategy(
@@ -2219,6 +2347,7 @@ def _evaluate_strategy(
     sector_map: dict[str, str] | None = None,
     require_top_sector_pct: float | None = None,
     breakeven_at_r: float | None = None,
+    min_atr_pct: float | None = None,
 ) -> dict[str, object]:
     intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
@@ -2238,6 +2367,7 @@ def _evaluate_strategy(
         sector_map=sector_map,
         require_top_sector_pct=require_top_sector_pct,
         breakeven_at_r=breakeven_at_r,
+        min_atr_pct=min_atr_pct,
     )
     trades = _window_exit_trades(
         trades,
@@ -2369,6 +2499,7 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     min_trades_per_year_warn: int = 12,
     breakeven_at_r: float | None = None,
     require_top_sector_pct: float | None = None,
+    min_atr_pct: float | None = None,
 ) -> None:
     if not storage_root.is_absolute():
         raise ValueError("storage_root must be absolute")
@@ -2406,6 +2537,8 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         math.isfinite(require_top_sector_pct) and 0 < require_top_sector_pct <= 100
     ):
         raise ValueError("require_top_sector_pct must be in (0, 100]")
+    if min_atr_pct is not None and (not math.isfinite(min_atr_pct) or min_atr_pct < 0):
+        raise ValueError("min_atr_pct must be finite and non-negative")
     unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
     if unknown:
         raise ValueError(f"unsupported strategies: {unknown}")
@@ -2487,6 +2620,7 @@ def run_walkforward_evaluation(
     min_trades_per_year_warn: int = 12,
     breakeven_at_r: float | None = None,
     require_top_sector_pct: float | None = None,
+    min_atr_pct: float | None = None,
 ) -> dict[str, object]:
     """Run deterministic zero-look-ahead, cost-aware walk-forward evaluation."""
     _validate_walkforward_options(
@@ -2509,6 +2643,7 @@ def run_walkforward_evaluation(
         min_trades_per_year_warn=min_trades_per_year_warn,
         breakeven_at_r=breakeven_at_r,
         require_top_sector_pct=require_top_sector_pct,
+        min_atr_pct=min_atr_pct,
     )
 
     wanted_symbols, universe_scope = _resolve_eval_symbols(storage_root, symbols)
@@ -2586,6 +2721,7 @@ def run_walkforward_evaluation(
             sector_map=sector_map,
             require_top_sector_pct=require_top_sector_pct,
             breakeven_at_r=breakeven_at_r,
+            min_atr_pct=min_atr_pct,
         )
         if max_slots is not None:
             trades, collect_counts = _collect_strategy_trades_with_counts(
@@ -2604,6 +2740,7 @@ def run_walkforward_evaluation(
                 sector_map=sector_map,
                 require_top_sector_pct=require_top_sector_pct,
                 breakeven_at_r=breakeven_at_r,
+                min_atr_pct=min_atr_pct,
             )
             trades = _window_exit_trades(
                 trades,
@@ -2720,6 +2857,7 @@ def run_walkforward_evaluation(
         assumptions["risk_policy"] = {
             "require_healthy_regime": risk_policy.require_healthy_regime,
             "allow_unfiltered": risk_policy.allow_unfiltered,
+            "allow_extended_breadth": risk_policy.allow_extended_breadth,
             "max_sector_positions": risk_policy.max_sector_positions,
             "max_correlation": risk_policy.max_correlation,
             "correlation_lookback": risk_policy.correlation_lookback,
@@ -2913,6 +3051,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--max-heat-pct", type=float, default=20.0)
     parser.add_argument("--earnings-blackout", action="store_true")
     parser.add_argument("--allow-unfiltered", action="store_true")
+    parser.add_argument("--allow-extended-breadth", action="store_true")
     parser.add_argument("--disable-risk-controls", action="store_true")
     parser.add_argument("--risk-scaling", choices=("fixed", "dynamic"), default="fixed")
     parser.add_argument("--dd-throttle-1", type=float, default=5.0)
@@ -2923,6 +3062,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--min-trades-per-year-warn", type=int, default=12)
     parser.add_argument("--require-top-sector-pct", type=float, default=None)
     parser.add_argument("--breakeven-at-r", type=float, default=None)
+    parser.add_argument("--min-atr-pct", type=float, default=None)
     parser.add_argument("--output", choices=("table", "json"), default="table")
     args = parser.parse_args(list(argv) if argv is not None else None)
     risk_policy = (
@@ -2931,6 +3071,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         else RiskPolicy(
             require_healthy_regime=True,
             allow_unfiltered=args.allow_unfiltered,
+            allow_extended_breadth=args.allow_extended_breadth,
             max_sector_positions=args.max_sector_positions,
             max_correlation=args.max_correlation,
             correlation_lookback=args.correlation_lookback,
@@ -2965,6 +3106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         min_trades_per_year_warn=args.min_trades_per_year_warn,
         breakeven_at_r=args.breakeven_at_r,
         require_top_sector_pct=args.require_top_sector_pct,
+        min_atr_pct=args.min_atr_pct,
         risk_policy=risk_policy,
     )
     if args.output == "json":

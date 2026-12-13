@@ -11,7 +11,7 @@ import stat
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -335,6 +335,16 @@ def _load_isin_by_symbol(storage_root: Path, symbols: Sequence[str]) -> dict[str
     return mapping
 
 
+def _parse_decimal_adjustment_factor(raw: object) -> Decimal:
+    if raw is None or isinstance(raw, bool):
+        return Decimal("1")
+    try:
+        value = Decimal(str(raw))
+    except InvalidOperation:
+        return Decimal("1")
+    return value if value.is_finite() and value > 0 else Decimal("1")
+
+
 def _read_parquet_bars_into(
     pq_file: Path,
     wanted: set[str],
@@ -351,7 +361,21 @@ def _read_parquet_bars_into(
         lows = table["low"].to_pylist()
         closes = table["close"].to_pylist()
         volumes = table["volume"].to_pylist()
-        for s, row_symbol, bar_open, bar_high, bar_low, bar_close, bar_vol in zip(
+        factors = (
+            table["source_adjustment_factor"].to_pylist()
+            if "source_adjustment_factor" in table.column_names
+            else [None] * len(symbols_col)
+        )
+        for (
+            s,
+            row_symbol,
+            bar_open,
+            bar_high,
+            bar_low,
+            bar_close,
+            bar_vol,
+            raw_fac,
+        ) in zip(
             sessions,
             symbols_col,
             opens,
@@ -359,16 +383,18 @@ def _read_parquet_bars_into(
             lows,
             closes,
             volumes,
+            factors,
             strict=False,
         ):
             if row_symbol not in wanted or not isinstance(s, date):
                 continue
+            factor = _parse_decimal_adjustment_factor(raw_fac)
             out[row_symbol][s] = {
-                "open": Decimal(str(bar_open)),
-                "high": Decimal(str(bar_high)),
-                "low": Decimal(str(bar_low)),
-                "close": Decimal(str(bar_close)),
-                "volume": int(bar_vol),
+                "open": Decimal(str(bar_open)) * factor,
+                "high": Decimal(str(bar_high)) * factor,
+                "low": Decimal(str(bar_low)) * factor,
+                "close": Decimal(str(bar_close)) * factor,
+                "volume": int((Decimal(int(bar_vol)) / factor).to_integral_value()),
             }
     except (OSError, ValueError):
         return
@@ -1635,6 +1661,7 @@ def _evaluate_leadership_candidate(
         "regime_actionability": _regime_actionability(
             regime_v2, pct_above_sma50, delta_5d_above_sma20
         ),
+        "trend_actionable": (bm20 > 0 and extension_atr <= _MAX_BREAKOUT_EXTENSION_ATR),
     }
     excess_group = 0 if extension_atr <= _MAX_BREAKOUT_EXTENSION_ATR else 1
     return (excess_group, -score, -clv, 0 if is_priority else 1, symbol), entry
@@ -1713,6 +1740,7 @@ def _compute_breadth_and_benchmarks_v2(
         "decision_session": decision_session.isoformat() if decision_session else None,
         "cohort_size": n50,
         "regime_v2": regime_v2,
+        "cohort_trend_positive": bm20 > 0,
         "benchmark_median_return_20d": f"{bm20:+.2f}%",
         "benchmark_median_return_60d": f"{bm60:+.2f}%",
         "pct_above_sma20": _format_optional_pct(pct20),
