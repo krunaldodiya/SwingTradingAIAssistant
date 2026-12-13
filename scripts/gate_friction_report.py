@@ -38,7 +38,11 @@ ANALYSIS_SCHEMA = "swing-analysis@v2"
 POLICY_SCHEMA = "swing-analysis-policy@v1"
 NUMERIC_GATES = {
     "VOLUME_EXPANSION": ("observed", "multiple of prior 20-session average"),
-    "EXTENSION_WITHIN_2_ATR": ("observed", "ATR above the broken high"),
+    "EXTENSION_WITHIN_2_RANGE": (
+        "observed",
+        "range20 units above the broken high",
+    ),
+    "EXTENSION_WITHIN_2_ATR": ("observed", "range/ATR units above the broken high"),
     "CANDLE_BODY_QUALITY": ("body_percent", "bullish body percent of range"),
 }
 CAVEAT = (

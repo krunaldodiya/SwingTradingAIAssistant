@@ -24,8 +24,8 @@ TIER_RESEARCH_WATCH = "RESEARCH_WATCH"
 TIER_NOT_QUALIFIED = "NOT_QUALIFIED"
 TIER_INSUFFICIENT = "INSUFFICIENT"
 
-_RISK_MAX_ATR = Decimal("3.50")
-_EFFECTIVE_RISK_MAX_ATR = Decimal("3.00")
+_RISK_MAX_RANGE = Decimal("3.50")
+_EFFECTIVE_RISK_MAX_RANGE = Decimal("3.00")
 _VOLUME_STRONG = Decimal("1.50")
 _VOLUME_MODERATE = Decimal("1.00")
 _VOLUME_BALANCED_LOW = Decimal("0.80")
@@ -44,10 +44,14 @@ _MAX_ABS_DECIMAL = Decimal("1e18")
 _MIN_ABS_DECIMAL = Decimal("1e-18")
 
 _CRITICAL_POLICY_GATES = (
-    ("ATR_AVAILABLE", "atr20 present"),
-    ("EXTENSION_WITHIN_2_ATR", "<=2.00 ATR"),
+    ("RANGE20_AVAILABLE", "range20 present"),
+    ("EXTENSION_WITHIN_2_RANGE", "<=2.00 range20"),
     ("RISK_POSITIVE", "close above structural stop"),
 )
+_LEGACY_POLICY_GATE_ALIASES = {
+    "RANGE20_AVAILABLE": "ATR_AVAILABLE",
+    "EXTENSION_WITHIN_2_RANGE": "EXTENSION_WITHIN_2_ATR",
+}
 _STRUCTURAL_POLICY_GATES = (
     ("RETEST_CONFIRMED", "state != BELOW_LEVEL"),
     ("DEMAND_ZONE_VALID", "zone available and close >= zone low"),
@@ -56,13 +60,13 @@ _STRUCTURAL_POLICY_GATES = (
 # Canonical strict policy gate order, used only to display the already-computed
 # `swing-analysis-policy@v1` facts. It never re-evaluates or changes the policy.
 POLICY_GATE_IDS = (
-    "ATR_AVAILABLE",
+    "RANGE20_AVAILABLE",
     "VOLUME_EXPANSION",
     "CANDLE_BODY_QUALITY",
     "RETEST_CONFIRMED",
     "WEEKLY_TREND_UP",
     "DEMAND_ZONE_VALID",
-    "EXTENSION_WITHIN_2_ATR",
+    "EXTENSION_WITHIN_2_RANGE",
     "RISK_POSITIVE",
 )
 
@@ -121,7 +125,9 @@ def _policy_gate_rows(member: Mapping[str, object]) -> list[Json]:
     gates = _gate_map(member)
     rows: list[Json] = []
     for gate_id in POLICY_GATE_IDS:
-        gate = gates.get(gate_id)
+        gate = gates.get(gate_id) or gates.get(
+            _LEGACY_POLICY_GATE_ALIASES.get(gate_id, "")
+        )
         rows.append(
             {
                 "id": gate_id,
@@ -158,7 +164,9 @@ def _hard_gates(member: Mapping[str, object]) -> list[Json]:
         ("STRUCTURAL", _STRUCTURAL_POLICY_GATES),
     ):
         for gate_id, requirement in definitions:
-            gate = gates.get(gate_id)
+            gate = gates.get(gate_id) or gates.get(
+                _LEGACY_POLICY_GATE_ALIASES.get(gate_id, "")
+            )
             status = _text(gate.get("status")) if gate else "UNAVAILABLE"
             observed = gate.get("observed") if gate else None
             result.append(
@@ -172,22 +180,24 @@ def _hard_gates(member: Mapping[str, object]) -> list[Json]:
                     kind,
                 )
             )
-    risk_atr = _decimal(levels.get("risk_atr"))
-    if risk_atr is None:
+    risk_range = _decimal(levels.get("risk_range_units")) or _decimal(
+        levels.get("risk_atr")
+    )
+    if risk_range is None:
         risk_status = "UNAVAILABLE"
         risk_observed: object = None
-    elif risk_atr <= _RISK_MAX_ATR:
+    elif risk_range <= _RISK_MAX_RANGE:
         risk_status = "PASS"
-        risk_observed = str(risk_atr.quantize(Decimal("0.01")))
+        risk_observed = str(risk_range.quantize(Decimal("0.01")))
     else:
         risk_status = "FAIL"
-        risk_observed = str(risk_atr.quantize(Decimal("0.01")))
+        risk_observed = str(risk_range.quantize(Decimal("0.01")))
     result.append(
         _hard_gate(
-            "RISK_WITHIN_3_5_ATR",
+            "RISK_WITHIN_3_5_RANGE",
             risk_status,
             risk_observed,
-            "<=3.50 ATR",
+            "<=3.50 range20",
             "CRITICAL",
         )
     )
@@ -251,7 +261,10 @@ def _volume_soft(member: Mapping[str, object], flags: list[str]) -> Json:
 def _weekly_soft(member: Mapping[str, object], flags: list[str]) -> Json:
     weekly = _mapping(member.get("weekly"))
     trend = _text(weekly.get("trend"))
-    above = weekly.get("above_twenty_week_average") is True
+    above = (
+        weekly.get("above_prior_four_week_mid") is True
+        or weekly.get("above_twenty_week_average") is True
+    )
     if trend is None:
         strength = "UNAVAILABLE"
     elif trend == "UPTREND":
@@ -264,7 +277,7 @@ def _weekly_soft(member: Mapping[str, object], flags: list[str]) -> Json:
         "WEEKLY_TREND_UP",
         strength,
         trend,
-        "UPTREND strong; RANGE above 20-week average moderate",
+        "UPTREND strong; RANGE above prior 4-week midpoint moderate",
         flags,
     )
 
@@ -400,7 +413,9 @@ def _hard_gates_v2(member: Mapping[str, object]) -> list[Json]:
         ("STRUCTURAL", _STRUCTURAL_POLICY_GATES),
     ):
         for gate_id, requirement in definitions:
-            gate = gates.get(gate_id)
+            gate = gates.get(gate_id) or gates.get(
+                _LEGACY_POLICY_GATE_ALIASES.get(gate_id, "")
+            )
             status = _text(gate.get("status")) if gate else "UNAVAILABLE"
             observed = gate.get("observed") if gate else None
             result.append(
@@ -414,13 +429,16 @@ def _hard_gates_v2(member: Mapping[str, object]) -> list[Json]:
                     kind,
                 )
             )
-    eff_risk = _decimal(levels.get("effective_risk_atr")) or _decimal(
-        levels.get("risk_atr")
+    eff_risk = (
+        _decimal(levels.get("effective_risk_range"))
+        or _decimal(levels.get("risk_range_units"))
+        or _decimal(levels.get("effective_risk_atr"))
+        or _decimal(levels.get("risk_atr"))
     )
     if eff_risk is None:
         r_status = "UNAVAILABLE"
         r_obs: object = None
-    elif eff_risk <= _EFFECTIVE_RISK_MAX_ATR:
+    elif eff_risk <= _EFFECTIVE_RISK_MAX_RANGE:
         r_status = "PASS"
         r_obs = str(eff_risk.quantize(Decimal("0.01")))
     else:
@@ -428,10 +446,10 @@ def _hard_gates_v2(member: Mapping[str, object]) -> list[Json]:
         r_obs = str(eff_risk.quantize(Decimal("0.01")))
     result.append(
         _hard_gate(
-            "EFFECTIVE_RISK_WITHIN_3_0_ATR",
+            "EFFECTIVE_RISK_WITHIN_3_0_RANGE",
             r_status,
             r_obs,
-            "<=3.00 ATR (ATR-bounded)",
+            "<=3.00 range20 (range-bounded)",
             "CRITICAL",
         )
     )
@@ -442,7 +460,10 @@ def _weekly_alignment_soft(member: Mapping[str, object], flags: list[str]) -> Js
     weekly = _mapping(member.get("weekly"))
     alignment = _text(weekly.get("alignment"))
     trend = _text(weekly.get("trend"))
-    above = weekly.get("above_twenty_week_average") is True
+    above = (
+        weekly.get("above_prior_four_week_mid") is True
+        or weekly.get("above_twenty_week_average") is True
+    )
     if alignment is None and trend is None:
         strength = "UNAVAILABLE"
     elif alignment == "ALIGNED_UP" or trend == "UPTREND":
@@ -455,7 +476,7 @@ def _weekly_alignment_soft(member: Mapping[str, object], flags: list[str]) -> Js
         "WEEKLY_ALIGNMENT",
         strength,
         alignment or trend,
-        "ALIGNED_UP (above rising 20W avg) strong; above 20W avg moderate",
+        "ALIGNED_UP (weekly HH/HL uptrend) strong; above 4-week midpoint moderate",
         flags,
     )
 
@@ -778,7 +799,7 @@ def render_research_tier_table(report: Mapping[str, object]) -> str:
         [
             "",
             "Strict policy gates (swing-analysis-policy@v1 facts; displayed, not re-evaluated):",
-            "Symbol        Outcome         ATR   VOL   CANDLE RETEST WEEKLY DEMAND EXT   RISK",
+            "Symbol        Outcome         RNG   VOL   CANDLE RETEST WEEKLY DEMAND EXT   RISK",
             "------------  --------------  ----  ----  ------ ------ ------ ------ ----  ----",
         ]
     )

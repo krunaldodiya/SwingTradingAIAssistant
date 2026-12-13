@@ -107,7 +107,12 @@ def _exit_time_label(trade: wf.SimulatedTrade) -> str:
         return trade.exit_timestamp_ist.strftime("%Y-%m-%d %H:%M IST")
     if trade.exit_reason in {"GAP_STOP", "GAP_TARGET"}:
         return f"{trade.exit_session} 09:15 IST"
-    if trade.exit_reason in {"TIME_STOP", "WINDOW_END", "TRAIL_EMA_STOP"}:
+    if trade.exit_reason in {
+        "TIME_STOP",
+        "WINDOW_END",
+        "TRAIL_EMA_STOP",
+        "TRAIL_SWING_HL",
+    } or trade.exit_reason.startswith("TRAIL_LOW"):
         return f"{trade.exit_session} 15:30 IST"
     return f"{trade.exit_session} INTRADAY_UNKNOWN"
 
@@ -606,6 +611,13 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
         path.chmod(0o700 if path.is_dir() else 0o600)
 
 
+def _validate_trail_options(trail_ema: int | None, trail_mode: str | None) -> None:
+    if trail_ema is not None and trail_ema < 2:
+        raise ValueError("trail_ema must be >= 2")
+    if trail_mode is not None and trail_mode not in wf.TRAIL_MODES:
+        raise ValueError(f"unsupported trail_mode: {trail_mode}")
+
+
 def _validate_report_options(
     *,
     start_year: int,
@@ -616,6 +628,7 @@ def _validate_report_options(
     target_r: float,
     max_hold: int,
     trail_ema: int | None,
+    trail_mode: str | None = None,
     breakeven_at_r: float | None,
     min_atr_pct: float | None,
     ranking_key: str,
@@ -632,8 +645,7 @@ def _validate_report_options(
         raise ValueError("bull_trend_regime must be bool")
     if max_slots < 1 or max_hold < 1:
         raise ValueError("max_slots and max_hold must be >= 1")
-    if trail_ema is not None and trail_ema < 2:
-        raise ValueError("trail_ema must be >= 2")
+    _validate_trail_options(trail_ema, trail_mode)
     bounds: tuple[tuple[str, float | None, bool], ...] = (
         ("capital_inr", capital_inr, True),
         ("target_r", target_r, False),
@@ -667,6 +679,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     max_hold: int = DEFAULT_MAX_HOLD,
     risk_policy: RiskPolicy | None = None,
     trail_ema: int | None = None,
+    trail_mode: str | None = None,
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
     ranking_key: str = "rs_score",
@@ -684,6 +697,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        trail_mode=trail_mode,
         breakeven_at_r=breakeven_at_r,
         min_atr_pct=min_atr_pct,
         ranking_key=ranking_key,
@@ -692,7 +706,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     )
     wanted, _ = wf.resolve_evaluation_symbols(storage_root, None)
     bars = wf.load_provider_daily_bars(storage_root, wanted, provider=provider)
-    ema_windows = (trail_ema,) if trail_ema is not None else ()
+    ema_windows = (trail_ema,) if trail_mode is None and trail_ema is not None else ()
     series = {
         symbol: wf.prepare_symbol_series(values, ema_windows=ema_windows)
         for symbol, values in bars.items()
@@ -756,6 +770,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 target_r=target_r,
                 max_hold=max_hold,
                 trail_ema=trail_ema,
+                trail_mode=trail_mode,
                 slippage_bps=slippage_bps,
                 start_date=year_start,
                 end_date=year_end,
@@ -858,6 +873,7 @@ def _build_report_parser() -> argparse.ArgumentParser:
     parser.add_argument("--target-r", type=float, default=None)
     parser.add_argument("--max-hold", type=int, default=None)
     parser.add_argument("--trail-ema", type=int, default=None)
+    parser.add_argument("--trail-mode", choices=wf.TRAIL_MODES, default=None)
     parser.add_argument("--slippage-bps", type=float, default=0.0)
     parser.add_argument("--breakeven-at-r", type=float, default=None)
     parser.add_argument("--min-atr-pct", type=float, default=None)
@@ -902,6 +918,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     max_hold = int(str(_resolve_option(args.max_hold, cfg["max_hold"])))
     trail_ema_raw = _resolve_option(args.trail_ema, cfg["trail_ema"])
     trail_ema = int(str(trail_ema_raw)) if trail_ema_raw is not None else None
+    trail_mode_raw = _resolve_option(args.trail_mode, cfg.get("trail_mode"))
+    trail_mode = str(trail_mode_raw) if trail_mode_raw is not None else None
     be_raw = _resolve_option(args.breakeven_at_r, cfg["breakeven_at_r"])
     breakeven_at_r = float(str(be_raw)) if be_raw is not None else None
     ranking = str(_resolve_option(args.ranking, cfg["ranking"]))
@@ -955,6 +973,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_hold=max_hold,
             risk_policy=risk_policy,
             trail_ema=trail_ema,
+            trail_mode=trail_mode,
             breakeven_at_r=breakeven_at_r,
             min_atr_pct=args.min_atr_pct,
             ranking_key=ranking,

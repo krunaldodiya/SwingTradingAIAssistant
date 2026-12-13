@@ -1399,15 +1399,14 @@ def _compute_benchmark_median_return(
     return _median_horizon_return_from_ordered(ordered, target_symbols, 20)
 
 
-def _sma_above_flag(
-    closes: Sequence[Decimal], window: int, offset: int = 0
+def _positive_horizon_flag(
+    closes: Sequence[Decimal], horizon: int, offset: int = 0
 ) -> bool | None:
-    if len(closes) < window + offset:
+    """True when the completed close exceeds the close ``horizon`` sessions earlier."""
+    if len(closes) < horizon + 1 + offset:
         return None
     end = len(closes) - offset
-    win = closes[end - window : end]
-    avg = sum(win) / Decimal(window)
-    return closes[end - 1] > avg
+    return closes[end - 1] > closes[end - 1 - horizon]
 
 
 def _pct_true(flags: Sequence[bool | None]) -> tuple[Decimal | None, int]:
@@ -1421,24 +1420,24 @@ def _pct_true(flags: Sequence[bool | None]) -> tuple[Decimal | None, int]:
 
 
 def _classify_breadth_regime_v2(
-    pct50: Decimal | None,
-    pct20: Decimal | None,
+    pct_pos60: Decimal | None,
+    pct_pos20: Decimal | None,
     d20: Decimal | None,
-    d50: Decimal | None,
+    d60: Decimal | None,
 ) -> str:
-    if pct50 is None or pct20 is None:
+    if pct_pos60 is None or pct_pos20 is None:
         return "UNKNOWN"
-    if pct50 < Decimal("25.0") and d20 is not None and d20 <= Decimal("0"):
+    if pct_pos60 < Decimal("25.0") and d20 is not None and d20 <= Decimal("0"):
         return "BEAR_WASHOUT"
-    if pct50 < Decimal("55.0") and d20 is not None and d20 >= Decimal("5.0"):
+    if pct_pos60 < Decimal("55.0") and d20 is not None and d20 >= Decimal("5.0"):
         return "RECOVERY_THRUST"
-    if pct50 >= Decimal("65.0"):
+    if pct_pos60 >= Decimal("65.0"):
         return "EXTENDED_FROTHY"
     if (
         d20 is not None
-        and d50 is not None
+        and d60 is not None
         and d20 <= Decimal("-5.0")
-        and d50 <= Decimal("-3.0")
+        and d60 <= Decimal("-3.0")
     ):
         return "DETERIORATING"
     return "NEUTRAL_ROTATION"
@@ -1455,39 +1454,34 @@ def _has_implausible_jump(seq: Sequence[dict[str, Any]]) -> bool:
     return False
 
 
-def _mean_atr20(seq: Sequence[dict[str, Any]]) -> Decimal | None:
-    if len(seq) < 21:
+def _median_candle_range20(seq: Sequence[dict[str, Any]]) -> Decimal | None:
+    """20-session median high-low candle range (pure price action, no ATR)."""
+    if len(seq) < 20:
         return None
-    trs: list[Decimal] = []
-    for idx in range(len(seq) - 20, len(seq)):
-        cur = seq[idx]
-        prev_close: Decimal = seq[idx - 1]["close"]
-        high: Decimal = cur["high"]
-        low: Decimal = cur["low"]
-        trs.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
-    return sum(trs) / Decimal(len(trs))
+    ranges = sorted(bar["high"] - bar["low"] for bar in seq[-20:])
+    return ranges[len(ranges) // 2]
 
 
 _TIGHT_CONTRACTION_RATIO: Final = Decimal("0.90")
-_MAX_BREAKOUT_EXTENSION_ATR: Final = Decimal("1.50")
+_MAX_BREAKOUT_EXTENSION_RANGE: Final = Decimal("2.00")
 
 
 def _regime_actionability(
     regime_v2: str,
-    pct_above_sma50: Decimal | None,
-    delta_5d_above_sma20: Decimal | None,
+    pct_positive_60d: Decimal | None,
+    delta_5d_positive_20d: Decimal | None,
 ) -> str:
-    """Classify discovery actionability from the measured breadth regime.
+    """Classify discovery actionability from pure price-action breadth.
 
     Fail closed: only a measured recovery thrust is actionable; frothy breadth
     is caution, and every other or unmeasured regime is blocked.
     """
     if (
         regime_v2 == "RECOVERY_THRUST"
-        and pct_above_sma50 is not None
-        and pct_above_sma50 < Decimal("55.0")
-        and delta_5d_above_sma20 is not None
-        and delta_5d_above_sma20 >= Decimal("0")
+        and pct_positive_60d is not None
+        and pct_positive_60d < Decimal("55.0")
+        and delta_5d_positive_20d is not None
+        and delta_5d_positive_20d >= Decimal("0")
     ):
         return "ACTIONABLE_RECOVERY_THRUST"
     if regime_v2 == "EXTENDED_FROTHY":
@@ -1496,10 +1490,10 @@ def _regime_actionability(
 
 
 def _contraction_ratio_5d(
-    seq: Sequence[dict[str, Any]], atr20: Decimal
+    seq: Sequence[dict[str, Any]], range20: Decimal
 ) -> Decimal | None:
-    """Mean prior-five-session high-low range divided by ATR20."""
-    if len(seq) < 6 or atr20 <= 0:
+    """Mean prior-five-session high-low range divided by 20D median candle range."""
+    if len(seq) < 6 or range20 <= 0:
         return None
     prior_five = seq[-6:-1]
     if len(prior_five) != 5:
@@ -1507,7 +1501,7 @@ def _contraction_ratio_5d(
     mean_range = sum(
         (bar["high"] - bar["low"] for bar in prior_five), Decimal("0")
     ) / Decimal(len(prior_five))
-    return (mean_range / atr20).quantize(Decimal("0.01"))
+    return (mean_range / range20).quantize(Decimal("0.01"))
 
 
 def _leadership_base_breakout(
@@ -1555,8 +1549,8 @@ def _leadership_relative_quality(
     *,
     bm20: Decimal,
     bm60: Decimal,
-) -> tuple[Decimal, Decimal, Decimal, Decimal] | None:
-    """Return excess 20D/60D returns, CLV, and ATR20 when all are admissible."""
+) -> tuple[Decimal, Decimal, Decimal, Decimal, Decimal] | None:
+    """Return excess 20D/60D returns, CLV, RVOL20, and 20D median candle range."""
     c20: Decimal = seq[-21]["close"]
     c60: Decimal = seq[-61]["close"]
     if c20 <= 0 or c60 <= 0:
@@ -1571,10 +1565,14 @@ def _leadership_relative_quality(
     clv = ((cur_close - cur["low"]) / rng).quantize(Decimal("0.01"))
     if clv < Decimal("0.60"):
         return None
-    atr20 = _mean_atr20(seq)
-    if atr20 is None or atr20 <= 0:
+    avg_vol = sum(Decimal(int(b["volume"])) for b in seq[-21:-1]) / Decimal("20")
+    if avg_vol <= 0:
         return None
-    return ex20, ex60, clv, atr20
+    rvol = (Decimal(int(cur["volume"])) / avg_vol).quantize(Decimal("0.01"))
+    range20 = _median_candle_range20(seq)
+    if range20 is None or range20 <= 0:
+        return None
+    return ex20, ex60, clv, range20, rvol
 
 
 def _evaluate_leadership_candidate(
@@ -1587,8 +1585,8 @@ def _evaluate_leadership_candidate(
     universe_type: str,
     industry: str,
     regime_v2: str = "UNKNOWN",
-    pct_above_sma50: Decimal | None = None,
-    delta_5d_above_sma20: Decimal | None = None,
+    pct_positive_60d: Decimal | None = None,
+    delta_5d_positive_20d: Decimal | None = None,
     isin: str = "",
 ) -> tuple[tuple[int, Decimal, Decimal, int, str], dict[str, object]] | None:
     base = _leadership_base_breakout(seq)
@@ -1606,19 +1604,21 @@ def _evaluate_leadership_candidate(
     quality = _leadership_relative_quality(seq, cur, cur_close, bm20=bm20, bm60=bm60)
     if quality is None:
         return None
-    ex20, ex60, clv, atr20 = quality
+    ex20, ex60, clv, range20, rvol = quality
     # A standalone 60D breakout is measured from the 60D high it actually
     # clears; measuring it against the older 20D high would mislabel a valid
     # tight 60D base as an extended breakout.
     extension_baseline = prior_20_high if fresh_20d else prior_60_high
-    extension_atr = ((cur_close - extension_baseline) / atr20).quantize(Decimal("0.01"))
-    contraction_ratio = _contraction_ratio_5d(seq, atr20)
+    extension_range = ((cur_close - extension_baseline) / range20).quantize(
+        Decimal("0.01")
+    )
+    contraction_ratio = _contraction_ratio_5d(seq, range20)
     horizons: list[str] = []
     if fresh_20d:
         horizons.append("20D")
     if fresh_60d:
         horizons.append("60D")
-    if extension_atr > _MAX_BREAKOUT_EXTENSION_ATR:
+    if extension_range > _MAX_BREAKOUT_EXTENSION_RANGE:
         setup_tier = "EXTENDED_BREAKOUT"
     elif (
         contraction_ratio is not None and contraction_ratio <= _TIGHT_CONTRACTION_RATIO
@@ -1626,7 +1626,10 @@ def _evaluate_leadership_candidate(
         setup_tier = "TIGHT_BASE_LEADER"
     else:
         setup_tier = "STANDARD_LEADER"
-    atr_stop = (cur_close - Decimal("2.5") * atr20).quantize(Decimal("0.05"))
+    structural_low_10d = min(b["low"] for b in seq[-10:])
+    range_stop = max(structural_low_10d, cur_close - Decimal("2.5") * range20).quantize(
+        Decimal("0.05")
+    )
     tier = (
         "NIFTY_100"
         if is_priority and universe_type == "NIFTY_200"
@@ -1644,13 +1647,14 @@ def _evaluate_leadership_candidate(
         "current_price_inr": _decimal_text(cur_close),
         "prior_20d_high_inr": _decimal_text(prior_20_high),
         "prior_60d_high_inr": _decimal_text(prior_60_high),
-        "atr20_inr": str(atr20.quantize(Decimal("0.01"))),
-        "atr_bounded_stop_inr": _decimal_text(atr_stop),
+        "range20_inr": str(range20.quantize(Decimal("0.01"))),
+        "range_bounded_stop_inr": _decimal_text(range_stop),
         "close_location_value": str(clv),
+        "volume_ratio_20d": str(rvol),
         "excess_return_20d": f"{ex20:+.2f}%",
         "excess_return_60d": f"{ex60:+.2f}%",
         "performance_score": f"{score:+.2f}%",
-        "extension_atr": f"{extension_atr:.2f}",
+        "extension_range_units": f"{extension_range:.2f}",
         "contraction_ratio_5d": (
             f"{contraction_ratio:.2f}"
             if contraction_ratio is not None
@@ -1659,11 +1663,15 @@ def _evaluate_leadership_candidate(
         "breakout_horizons": horizons,
         "setup_tier": setup_tier,
         "regime_actionability": _regime_actionability(
-            regime_v2, pct_above_sma50, delta_5d_above_sma20
+            regime_v2, pct_positive_60d, delta_5d_positive_20d
         ),
-        "trend_actionable": (bm20 > 0 and extension_atr <= _MAX_BREAKOUT_EXTENSION_ATR),
+        "trend_actionable": (
+            bm20 > 0
+            and extension_range <= _MAX_BREAKOUT_EXTENSION_RANGE
+            and rvol >= Decimal("1.20")
+        ),
     }
-    excess_group = 0 if extension_atr <= _MAX_BREAKOUT_EXTENSION_ATR else 1
+    excess_group = 0 if extension_range <= _MAX_BREAKOUT_EXTENSION_RANGE else 1
     return (excess_group, -score, -clv, 0 if is_priority else 1, symbol), entry
 
 
@@ -1698,22 +1706,22 @@ def _compute_breadth_and_benchmarks_v2(
     closes_by_sym = [
         [bar["close"] for bar in ordered[sym]] for sym in target_symbols if ordered[sym]
     ]
-    pct20, _ = _pct_true([_sma_above_flag(c, 20, 0) for c in closes_by_sym])
-    pct20_5d, _ = _pct_true([_sma_above_flag(c, 20, 5) for c in closes_by_sym])
-    pct50, n50 = _pct_true([_sma_above_flag(c, 50, 0) for c in closes_by_sym])
-    pct50_5d, _ = _pct_true([_sma_above_flag(c, 50, 5) for c in closes_by_sym])
-    pct100, _ = _pct_true([_sma_above_flag(c, 100, 0) for c in closes_by_sym])
+    pct20, _ = _pct_true([_positive_horizon_flag(c, 20, 0) for c in closes_by_sym])
+    pct20_5d, _ = _pct_true([_positive_horizon_flag(c, 20, 5) for c in closes_by_sym])
+    pct60, n60 = _pct_true([_positive_horizon_flag(c, 60, 0) for c in closes_by_sym])
+    pct60_5d, _ = _pct_true([_positive_horizon_flag(c, 60, 5) for c in closes_by_sym])
+    pct100, _ = _pct_true([_positive_horizon_flag(c, 100, 0) for c in closes_by_sym])
     d20 = (
         (pct20 - pct20_5d).quantize(Decimal("0.1"))
         if pct20 is not None and pct20_5d is not None
         else None
     )
-    d50 = (
-        (pct50 - pct50_5d).quantize(Decimal("0.1"))
-        if pct50 is not None and pct50_5d is not None
+    d60 = (
+        (pct60 - pct60_5d).quantize(Decimal("0.1"))
+        if pct60 is not None and pct60_5d is not None
         else None
     )
-    regime_v2 = _classify_breadth_regime_v2(pct50, pct20, d20, d50)
+    regime_v2 = _classify_breadth_regime_v2(pct60, pct20, d20, d60)
 
     resolved_isins = isin_by_symbol or {}
     ranked: list[tuple[tuple[int, Decimal, Decimal, int, str], dict[str, object]]] = []
@@ -1727,8 +1735,8 @@ def _compute_breadth_and_benchmarks_v2(
             universe_type=universe_type,
             industry=industry_map.get(symbol, "Unknown"),
             regime_v2=regime_v2,
-            pct_above_sma50=pct50,
-            delta_5d_above_sma20=d20,
+            pct_positive_60d=pct60,
+            delta_5d_positive_20d=d20,
             isin=resolved_isins.get(symbol, ""),
         )
         if candidate is not None:
@@ -1738,16 +1746,16 @@ def _compute_breadth_and_benchmarks_v2(
 
     breadth_v2: dict[str, object] = {
         "decision_session": decision_session.isoformat() if decision_session else None,
-        "cohort_size": n50,
+        "cohort_size": n60,
         "regime_v2": regime_v2,
         "cohort_trend_positive": bm20 > 0,
         "benchmark_median_return_20d": f"{bm20:+.2f}%",
         "benchmark_median_return_60d": f"{bm60:+.2f}%",
-        "pct_above_sma20": _format_optional_pct(pct20),
-        "pct_above_sma50": _format_optional_pct(pct50),
-        "pct_above_sma100": _format_optional_pct(pct100),
-        "delta_5d_above_sma20": _format_optional_pct(d20, signed=True),
-        "delta_5d_above_sma50": _format_optional_pct(d50, signed=True),
+        "pct_positive_20d": _format_optional_pct(pct20),
+        "pct_positive_60d": _format_optional_pct(pct60),
+        "pct_positive_100d": _format_optional_pct(pct100),
+        "delta_5d_positive_20d": _format_optional_pct(d20, signed=True),
+        "delta_5d_positive_60d": _format_optional_pct(d60, signed=True),
         "leadership_watchlist_count": len(watchlist),
         "leadership_watchlist": watchlist,
     }

@@ -304,7 +304,7 @@ def test_report_includes_strict_policy_gate_matrix(tmp_path: Path) -> None:
 
     assert "### Strict policy gates (facts; not advice)" in text
     assert (
-        "| Symbol | Outcome | ATR | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |"
+        "| Symbol | Outcome | RNG | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |"
         in text
     )
     assert (
@@ -415,8 +415,8 @@ def test_report_renders_breadth_v2_tier_v2_watchlist_and_paper_tracking(
     assert "### Research tier v2 (calibrated causal context)" in text
     assert "## Provisional leadership watchlist (20D high BO)" in text
     assert "| Rank | Symbol | Tier | Setup Tier | Perf Score |" in text
-    assert "Ext (ATR)" in text
-    assert "5D Range/ATR" in text
+    assert "Ext (Rng)" in text
+    assert "5D Range/Rng20" in text
     assert "Regime Actionability" in text
     assert "`TIGHT_BASE_LEADER`" in text
     assert "`ACTIONABLE_RECOVERY_THRUST`" in text

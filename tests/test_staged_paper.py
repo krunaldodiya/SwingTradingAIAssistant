@@ -49,14 +49,14 @@ def _bars(
 def _regime(
     dates: Any,
     *,
-    pct50: float = 40.0,
+    pct60: float = 40.0,
     delta20: float = 0.0,
     label: str = "RECOVERY_THRUST",
 ) -> dict[date, dict[str, Any]]:
     return {
         d: {
-            "pct_above_sma50": pct50,
-            "delta_5d_above_sma20": delta20,
+            "pct_positive_60d": pct60,
+            "delta_5d_positive_20d": delta20,
             "regime_v2": label,
         }
         for d in dates
@@ -239,8 +239,8 @@ def test_dynamic_scale_half_for_frothy_tight_entry(tmp_path: Path) -> None:
     )
     regime = _regime(bars)
     regime[_day(13)] = {
-        "pct_above_sma50": 75.0,
-        "delta_5d_above_sma20": 2.0,
+        "pct_positive_60d": 75.0,
+        "delta_5d_positive_20d": 2.0,
         "regime_v2": "EXTENDED_FROTHY",
     }
     sp.update_staged_paper(

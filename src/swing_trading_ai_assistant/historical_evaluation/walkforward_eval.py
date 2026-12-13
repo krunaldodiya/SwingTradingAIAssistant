@@ -95,14 +95,22 @@ STRATEGY_DESCRIPTIONS: Final[dict[str, str]] = {
         "Leadership 20D breakout (extension <= 1.5 ATR, 5D contraction <= 0.85 ATR20) "
         "within 20% of the 252-session high; fail-closed below 252 bars."
     ),
+    "pure_pa_smc_20d": (
+        "Indicator-free pure PA/SMC 20D BOS breakout with dual RS20>0 & RS60>0, "
+        "CLV >= 0.60, RVOL >= 1.2x, extension <= 2.0x 20D median candle range, "
+        "intact demand-zone base, and 2.5x median-range bounded 10D swing-low stop."
+    ),
 }
 
 _RANKING_KEYS: Final = ("rs_score", "fifo", "low_extension", "tight_contraction")
+_TRAIL_MODES: Final = ("swing_hl", "low12", "low15", "low20")
 _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
     "default": {
         "target_r": DEFAULT_TARGET_R,
         "max_hold": DEFAULT_MAX_HOLD_SESSIONS,
         "trail_ema": None,
+        "trail_mode": None,
+        "strategies": None,
         "breakeven_at_r": None,
         "ranking": "rs_score",
         "max_slots": None,
@@ -119,7 +127,9 @@ _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
     "swing-growth": {
         "target_r": 0.0,
         "max_hold": 35,
-        "trail_ema": 20,
+        "trail_ema": None,
+        "trail_mode": "swing_hl",
+        "strategies": ("pure_pa_smc_20d",),
         "breakeven_at_r": 1.0,
         "ranking": "low_extension",
         "max_slots": 6,
@@ -136,7 +146,9 @@ _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
     "swing-growth-dynamic": {
         "target_r": 0.0,
         "max_hold": 35,
-        "trail_ema": 20,
+        "trail_ema": None,
+        "trail_mode": "swing_hl",
+        "strategies": ("pure_pa_smc_20d",),
         "breakeven_at_r": 1.0,
         "ranking": "low_extension",
         "max_slots": 6,
@@ -230,6 +242,7 @@ class SymbolSeries:
     emas: dict[int, tuple[float | None, ...]]
     sma150: tuple[float | None, ...] = ()
     sma200: tuple[float | None, ...] = ()
+    med_range20: tuple[float | None, ...] = ()
 
 
 def _retrieved_at(pq_file: Path) -> str:
@@ -459,6 +472,32 @@ def _rolling_atr20(bars: Sequence[DailyBar]) -> tuple[float | None, ...]:
     return tuple(out)
 
 
+def _rolling_median_range20(bars: Sequence[DailyBar]) -> tuple[float | None, ...]:
+    """20-session median high-low candle range (pure price action volatility)."""
+    n = len(bars)
+    out: list[float | None] = [None] * n
+    for idx in range(20, n):
+        ranges = sorted(
+            bars[pos].high - bars[pos].low for pos in range(idx - 19, idx + 1)
+        )
+        out[idx] = ranges[len(ranges) // 2]
+    return tuple(out)
+
+
+def _latest_confirmed_swing_low(
+    bars: Sequence[DailyBar], *, start_idx: int, up_to_idx: int
+) -> float | None:
+    """Highest causal 1-left/1-right confirmed Higher Low at or before up_to_idx."""
+    lo_bound = max(1, start_idx)
+    hi_bound = min(len(bars) - 2, up_to_idx - 1)
+    highest: float | None = None
+    for p in range(lo_bound, hi_bound + 1):
+        low = bars[p].low
+        if low < bars[p - 1].low and low < bars[p + 1].low:
+            highest = low if highest is None else max(highest, low)
+    return highest
+
+
 def prepare_symbol_series(
     bars: Sequence[DailyBar], *, ema_windows: Sequence[int] = ()
 ) -> SymbolSeries:
@@ -473,6 +512,7 @@ def prepare_symbol_series(
         sma50=_rolling_sma(closes, 50),
         sma150=_rolling_sma(closes, 150),
         sma200=_rolling_sma(closes, 200),
+        med_range20=_rolling_median_range20(bars),
         emas={window: _rolling_ema(closes, window) for window in set(ema_windows)},
     )
 
@@ -731,6 +771,51 @@ def _vcp_near_high_20d_signal(
     return sym_series.bars[idx].close >= 0.80 * high_252
 
 
+def _demand_zone_floor_ok(bars: Sequence[DailyBar], idx: int) -> bool:
+    """True when close holds at or above the origin bearish candle or 5D base low."""
+    origin_low = next(
+        (
+            bars[back].low
+            for back in range(idx - 1, max(-1, idx - 6), -1)
+            if bars[back].close < bars[back].open
+        ),
+        None,
+    )
+    if origin_low is None:
+        origin_low = min(b.low for b in bars[max(0, idx - 5) : idx])
+    return bars[idx].close >= origin_low
+
+
+def _pure_pa_smc_20d_signal(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+) -> bool:
+    """Pure Price Action + SMC + Volume + RS 20D BOS breakout (zero technical indicators)."""
+    bars = sym_series.bars
+    if not _passes_common_safety(bars, idx) or bm20 is None or bm60 is None or idx < 61:
+        return False
+    cur = bars[idx]
+    prior_high = max(b.high for b in bars[idx - 20 : idx])
+    if not (cur.close > prior_high and bars[idx - 1].close <= prior_high):
+        return False
+    r20 = sym_series.ret20[idx]
+    r60 = sym_series.ret60[idx]
+    if r20 is None or r60 is None or r20 <= bm20 or r60 <= bm60:
+        return False
+    rng = cur.high - cur.low
+    if rng <= 0 or ((cur.close - cur.low) / rng) < 0.60:
+        return False
+    avg_vol = sum(b.volume for b in bars[idx - 20 : idx]) / 20.0
+    if avg_vol <= 0 or (cur.volume / avg_vol) < 1.20:
+        return False
+    med_rng = _series_value(sym_series.med_range20, idx)
+    if med_rng is None or med_rng <= 0 or ((cur.close - prior_high) / med_rng) > 2.0:
+        return False
+    return _demand_zone_floor_ok(bars, idx)
+
+
 def _vcp_stage2_vol_signal(
     sym_series: SymbolSeries, idx: int, bm20: float | None, bm60: float | None
 ) -> bool:
@@ -846,7 +931,9 @@ def _resolve_exit(  # noqa: C901 - explicit exit precedence
     max_hold: int,
     *,
     risk: float,
+    signal_idx: int | None = None,
     trail_ema: Sequence[float | None] | None = None,
+    trail_mode: str | None = None,
     intraday_resolver: IntradayResolver | None = None,
     intrabar_stats: IntrabarStats | None = None,
     breakeven_price: float | None = None,
@@ -856,12 +943,13 @@ def _resolve_exit(  # noqa: C901 - explicit exit precedence
 
     Gap opens fill at the open on every holding session. Stop wins over target
     on an ambiguous daily bar unless retained 1m bars resolve the ordering.
-    The EMA trail arms only after the bar has traded at +1R.
+    Trailing stops arm only after the bar has traded at +1R.
     """
     end_idx = min(len(bars) - 1, entry_idx + max_hold - 1)
     trail_armed = False
     trail_arm_price = entry + risk
     eff_stop = stop
+    pivot_start = max(2, (signal_idx if signal_idx is not None else entry_idx - 1) - 10)
     for k in range(entry_idx, end_idx + 1):
         prev_c = bars[k - 1].close
         cur = bars[k]
@@ -898,12 +986,31 @@ def _resolve_exit(  # noqa: C901 - explicit exit precedence
             return k, eff_stop, reason, "1D_CONSERVATIVE", None
         if target is not None and cur.high >= target:
             return k, target, "TARGET", "1D_CONSERVATIVE", None
-        if trail_ema is not None:
+        if trail_mode is not None or trail_ema is not None:
             if not trail_armed and cur.high >= trail_arm_price:
                 trail_armed = True
-            ema_value = trail_ema[k] if k < len(trail_ema) else None
-            if trail_armed and ema_value is not None and cur.close < ema_value:
-                return k, cur.close, "TRAIL_EMA_STOP", "1D_CONSERVATIVE", None
+            if trail_armed and trail_mode is not None:
+                if trail_mode == "swing_hl":
+                    swing_low = _latest_confirmed_swing_low(
+                        bars, start_idx=pivot_start, up_to_idx=k
+                    )
+                    if swing_low is not None and cur.close < swing_low:
+                        return k, cur.close, "TRAIL_SWING_HL", "1D_CONSERVATIVE", None
+                elif trail_mode in {"low12", "low15", "low20"}:
+                    win = int(trail_mode[3:])
+                    low_win = min(b.low for b in bars[max(0, k - win) : k])
+                    if cur.close < low_win:
+                        return (
+                            k,
+                            cur.close,
+                            f"TRAIL_{trail_mode.upper()}",
+                            "1D_CONSERVATIVE",
+                            None,
+                        )
+            elif trail_armed and trail_ema is not None:
+                ema_value = trail_ema[k] if k < len(trail_ema) else None
+                if ema_value is not None and cur.close < ema_value:
+                    return k, cur.close, "TRAIL_EMA_STOP", "1D_CONSERVATIVE", None
         if (
             breakeven_price is not None
             and breakeven_arm_price is not None
@@ -924,6 +1031,8 @@ def simulate_trade(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    trail_mode: str | None = None,
+    use_candle_range_stop: bool = False,
     slippage_bps: float = 0.0,
     rs_score: float = 0.0,
     extension_atr: float | None = None,
@@ -933,8 +1042,12 @@ def simulate_trade(
     intrabar_stats: IntrabarStats | None = None,
 ) -> SimulatedTrade | None:
     bars = sym_series.bars
-    atr = sym_series.atr20[signal_idx]
-    if atr is None or atr <= 0 or signal_idx + 1 >= len(bars):
+    vol_unit = (
+        _series_value(sym_series.med_range20, signal_idx)
+        if use_candle_range_stop
+        else sym_series.atr20[signal_idx]
+    )
+    if vol_unit is None or vol_unit <= 0 or signal_idx + 1 >= len(bars):
         return None
     entry_idx = signal_idx + 1
     entry_bar = bars[entry_idx]
@@ -942,13 +1055,17 @@ def simulate_trade(
     if entry_price <= 0:
         return None
     structural_stop = min(b.low for b in bars[max(0, signal_idx - 9) : signal_idx + 1])
-    atr_cap_stop = entry_price - DEFAULT_MAX_STOP_ATR * atr
-    stop_price = max(structural_stop, atr_cap_stop)
+    range_cap_stop = entry_price - DEFAULT_MAX_STOP_ATR * vol_unit
+    stop_price = max(structural_stop, range_cap_stop)
     risk = entry_price - stop_price
     if risk <= 0 or (risk / entry_price) > 0.15:
         return None
     target_price = entry_price + target_r * risk if target_r > 0 else None
-    ema_series = sym_series.emas.get(trail_ema) if trail_ema is not None else None
+    ema_series = (
+        sym_series.emas.get(trail_ema)
+        if trail_mode is None and trail_ema is not None
+        else None
+    )
     breakeven_price = (
         entry_price * (1.0 + (cost_bps + slippage_bps) / 10_000.0)
         if breakeven_at_r is not None
@@ -966,7 +1083,9 @@ def simulate_trade(
         target_price,
         max_hold,
         risk=risk,
+        signal_idx=signal_idx,
         trail_ema=ema_series,
+        trail_mode=trail_mode,
         intraday_resolver=intraday_resolver,
         intrabar_stats=intrabar_stats,
         breakeven_price=breakeven_price,
@@ -1987,6 +2106,7 @@ def _strategy_triggered(
         "leadership_20d_staged": lambda: _leadership_20d_signal(
             sym_series, idx, bm20, bm60
         ),
+        "pure_pa_smc_20d": lambda: _pure_pa_smc_20d_signal(sym_series, idx, bm20, bm60),
     }
     fn = healthy_dispatch.get(strategy_name)
     return fn() if fn is not None else False
@@ -2232,6 +2352,20 @@ def _tight_measures(
 ) -> tuple[float | None, float | None]:
     if strategy_name == "legacy_21d_bos":
         return None, None
+    if strategy_name == "pure_pa_smc_20d":
+        bars = sym_series.bars
+        med_rng = _series_value(sym_series.med_range20, idx)
+        if idx < 20 or med_rng is None or med_rng <= 0:
+            return None, None
+        prior_high = max(b.high for b in bars[idx - 20 : idx])
+        ext = (bars[idx].close - prior_high) / med_rng
+        prior_five = bars[idx - 5 : idx]
+        contraction = (
+            sum(b.high - b.low for b in prior_five) / 5.0 / med_rng
+            if len(prior_five) == 5
+            else None
+        )
+        return ext, contraction
     return (
         _breakout_extension_atr(sym_series, idx, horizon=20),
         _contraction_ratio_5d(sym_series, idx),
@@ -2253,6 +2387,7 @@ def _collect_strategy_trades_with_counts(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    trail_mode: str | None = None,
     slippage_bps: float = 0.0,
     start_date: date | None = None,
     end_date: date | None = None,
@@ -2293,6 +2428,7 @@ def _collect_strategy_trades_with_counts(
     warmup_excluded = 0
     simulated_count = 0
     sector_cache: dict[date, dict[str, float | None]] = {}
+    use_candle_range = strategy_name == "pure_pa_smc_20d"
 
     for sym, sym_series in series_map.items():
         cooldown_until = -1
@@ -2335,6 +2471,8 @@ def _collect_strategy_trades_with_counts(
                 target_r=target_r,
                 max_hold=max_hold,
                 trail_ema=trail_ema,
+                trail_mode=trail_mode,
+                use_candle_range_stop=use_candle_range,
                 slippage_bps=slippage_bps,
                 rs_score=rs_score,
                 extension_atr=extension_atr,
@@ -2383,6 +2521,7 @@ def _collect_strategy_trades(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    trail_mode: str | None = None,
     slippage_bps: float = 0.0,
     start_date: date | None = None,
     end_date: date | None = None,
@@ -2403,6 +2542,7 @@ def _collect_strategy_trades(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        trail_mode=trail_mode,
         slippage_bps=slippage_bps,
         start_date=start_date,
         end_date=end_date,
@@ -2444,6 +2584,7 @@ def _evaluate_strategy(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    trail_mode: str | None = None,
     slippage_bps: float = 0.0,
     start_date: date | None = None,
     end_date: date | None = None,
@@ -2464,6 +2605,7 @@ def _evaluate_strategy(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        trail_mode=trail_mode,
         slippage_bps=slippage_bps,
         start_date=start_date,
         end_date=end_date,
@@ -2561,6 +2703,7 @@ def collect_strategy_trades(
     target_r: float,
     max_hold: int,
     trail_ema: int | None = None,
+    trail_mode: str | None = None,
     slippage_bps: float = 0.0,
     start_date: date | None = None,
     end_date: date | None = None,
@@ -2580,6 +2723,7 @@ def collect_strategy_trades(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        trail_mode=trail_mode,
         slippage_bps=slippage_bps,
         start_date=start_date,
         end_date=end_date,
@@ -2595,6 +2739,7 @@ def collect_strategy_trades(
 WALKFORWARD_PROFILES = _WALKFORWARD_PROFILES
 PROVIDER_IDS = _PROVIDER_IDS
 RANKING_KEYS = _RANKING_KEYS
+TRAIL_MODES = _TRAIL_MODES
 order_portfolio_trades = _order_portfolio_trades
 close_lookup = _close_lookup
 entry_context = _entry_context
@@ -2626,6 +2771,7 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     profile: str | None = None,
+    trail_mode: str | None = None,
 ) -> None:
     if not storage_root.is_absolute():
         raise ValueError("storage_root must be absolute")
@@ -2645,6 +2791,8 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         raise ValueError("max_hold must be a positive integer")
     if trail_ema is not None and (type(trail_ema) is not int or trail_ema < 2):
         raise ValueError("trail_ema must be an integer >= 2")
+    if trail_mode is not None and trail_mode not in _TRAIL_MODES:
+        raise ValueError(f"unsupported trail_mode: {trail_mode}")
     if max_slots is not None:
         _validate_portfolio_inputs(max_slots, risk_per_trade_pct, ranking_key)
     elif ranking_key not in _RANKING_KEYS:
@@ -2705,11 +2853,18 @@ def _execution_assumptions(
     breakeven_at_r: float | None = None,
     bull_trend_regime: bool = False,
     profile: str | None = None,
+    trail_mode: str | None = None,
+    strategies: Sequence[str] = (),
 ) -> dict[str, object]:
+    stop_cap_key = (
+        "stop_cap_candle_range20"
+        if tuple(strategies) == ("pure_pa_smc_20d",)
+        else "stop_cap_atr20"
+    )
     assumptions: dict[str, object] = {
         "entry_fill": "next_session_open",
         "intrabar_tie_break": "stop_before_target",
-        "stop_cap_atr20": DEFAULT_MAX_STOP_ATR,
+        stop_cap_key: DEFAULT_MAX_STOP_ATR,
         "target_r": target_r,
         "max_hold_sessions": max_hold,
         "round_trip_cost_bps": cost_bps,
@@ -2723,7 +2878,15 @@ def _execution_assumptions(
         assumptions["profile"] = profile
     if breakeven_at_r is not None:
         assumptions["breakeven_at_r"] = breakeven_at_r
-    if trail_ema is not None:
+    if trail_mode is not None:
+        assumptions["trail_mode"] = trail_mode
+        assumptions["trail_activation_r"] = 1.0
+        assumptions["trail_same_bar_trigger"] = (
+            "CLOSE_BELOW_CONFIRMED_SWING_LOW"
+            if trail_mode == "swing_hl"
+            else f"CLOSE_BELOW_{trail_mode.upper()}"
+        )
+    elif trail_ema is not None:
         assumptions["trail_ema_sessions"] = trail_ema
         assumptions["trail_activation_r"] = 1.0
         assumptions["trail_same_bar_trigger"] = "CLOSE_BELOW_EMA_SAME_SESSION"
@@ -2763,6 +2926,7 @@ def run_walkforward_evaluation(
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     profile: str | None = None,
+    trail_mode: str | None = None,
 ) -> dict[str, object]:
     """Run deterministic zero-look-ahead, cost-aware walk-forward evaluation."""
     _validate_walkforward_options(
@@ -2772,6 +2936,7 @@ def run_walkforward_evaluation(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        trail_mode=trail_mode,
         slippage_bps=slippage_bps,
         max_slots=max_slots,
         risk_per_trade_pct=risk_per_trade_pct,
@@ -2794,7 +2959,7 @@ def run_walkforward_evaluation(
     bars_by_sym = _load_adjusted_daily_bars(
         storage_root, wanted_symbols, provider=provider
     )
-    ema_windows = (trail_ema,) if trail_ema is not None else ()
+    ema_windows = (trail_ema,) if trail_mode is None and trail_ema is not None else ()
     series_map = {
         sym: prepare_symbol_series(bars, ema_windows=ema_windows)
         for sym, bars in bars_by_sym.items()
@@ -2857,6 +3022,7 @@ def run_walkforward_evaluation(
             target_r=target_r,
             max_hold=max_hold,
             trail_ema=trail_ema,
+            trail_mode=trail_mode,
             slippage_bps=slippage_bps,
             start_date=start_date,
             end_date=end_date,
@@ -2877,6 +3043,7 @@ def run_walkforward_evaluation(
                 target_r=target_r,
                 max_hold=max_hold,
                 trail_ema=trail_ema,
+                trail_mode=trail_mode,
                 slippage_bps=slippage_bps,
                 start_date=start_date,
                 end_date=end_date,
@@ -2986,6 +3153,7 @@ def run_walkforward_evaluation(
         target_r=target_r,
         max_hold=max_hold,
         trail_ema=trail_ema,
+        trail_mode=trail_mode,
         max_slots=max_slots,
         risk_per_trade_pct=risk_per_trade_pct,
         ranking_key=ranking_key,
@@ -2996,6 +3164,7 @@ def run_walkforward_evaluation(
         breakeven_at_r=breakeven_at_r,
         bull_trend_regime=bull_trend_regime,
         profile=profile,
+        strategies=strategies,
     )
     if sector_map is not None:
         assumptions["industry_grouping"] = (
@@ -3197,6 +3366,8 @@ def _build_cli_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
     )
+    parser.add_argument("--trail-mode", choices=_TRAIL_MODES, default=None)
+    parser.add_argument("--strategies", nargs="+", default=None)
     parser.add_argument("--max-slots", type=int, default=None)
     parser.add_argument("--risk-per-trade", type=float, default=None)
     parser.add_argument("--ranking", choices=_RANKING_KEYS, default=None)
@@ -3261,6 +3432,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             dd_throttle_2_pct=float(_resolve_cli_option(args, "dd_throttle_2", cfg)),
         )
     )
+    cfg_strategies = cfg.get("strategies")
+    strategies_arg = (
+        tuple(args.strategies)
+        if args.strategies is not None
+        else (
+            tuple(cast(Sequence[str], cfg_strategies))
+            if cfg_strategies is not None
+            else tuple(STRATEGY_DESCRIPTIONS.keys())
+        )
+    )
     report = run_walkforward_evaluation(
         Path(args.storage_root).resolve(),
         provider=args.provider,
@@ -3270,6 +3451,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         target_r=float(_resolve_cli_option(args, "target_r", cfg)),
         max_hold=int(_resolve_cli_option(args, "max_hold", cfg)),
         trail_ema=cast(int | None, _resolve_cli_option(args, "trail_ema", cfg)),
+        trail_mode=cast(str | None, _resolve_cli_option(args, "trail_mode", cfg)),
         max_slots=cast(int | None, _resolve_cli_option(args, "max_slots", cfg)),
         risk_per_trade_pct=float(_resolve_cli_option(args, "risk_per_trade", cfg)),
         ranking_key=str(_resolve_cli_option(args, "ranking", cfg)),
@@ -3279,6 +3461,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ),
         end_date=None if args.end_date is None else date.fromisoformat(args.end_date),
         intraday_tiebreak_1m=args.intraday_tiebreak_1m,
+        strategies=strategies_arg,
         monte_carlo_runs=args.monte_carlo_runs,
         mc_seed=args.mc_seed,
         rf_annual_pct=args.rf_annual_pct,
