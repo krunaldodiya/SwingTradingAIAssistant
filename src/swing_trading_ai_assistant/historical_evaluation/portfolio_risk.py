@@ -259,12 +259,8 @@ def normalize_regime_label(regime_label: str | None) -> str:
         "HEALTHY_RECOVERY",
     }:
         return "HEALTHY_RECOVERY_THRUST"
-    if text in {"BULL_TREND_POSITIVE", "BULL_TREND"}:
-        return "BULL_TREND_POSITIVE"
     if text in {"EXTENDED_HIGH_BREADTH", "EXTENDED_FROTHY", "FROTHY_CAUTION"}:
         return "EXTENDED_HIGH_BREADTH"
-    if text in {"BULL_TREND_POSITIVE", "BULL_TREND"}:
-        return "BULL_TREND_POSITIVE"
     if text in {
         "WEAK_OR_DETERIORATING",
         "BEAR_WASHOUT",
@@ -376,13 +372,19 @@ def check_entry(  # noqa: C901 - explicit risk precedence
                 "SECTOR_CAP", f"{sector} already has {count} position(s)"
             )
     if policy.max_heat_pct is not None:
+        if active_heat_pct is not None and (
+            isinstance(active_heat_pct, bool)
+            or not math.isfinite(active_heat_pct)
+            or active_heat_pct < 0
+        ):
+            raise ValueError("active_heat_pct must be finite and >= 0")
         current_heat = (
             len(active_symbols) * risk_pct
             if active_heat_pct is None
             else active_heat_pct
         )
         heat_after = current_heat + risk_pct
-        if heat_after > policy.max_heat_pct:
+        if heat_after > policy.max_heat_pct + 1e-12:
             return RiskRejection(
                 "HEAT_CAP",
                 f"heat {heat_after:.2f}% exceeds {policy.max_heat_pct:.2f}%",

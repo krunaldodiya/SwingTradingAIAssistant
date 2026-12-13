@@ -2593,6 +2593,7 @@ def collect_strategy_trades(
 
 
 WALKFORWARD_PROFILES = _WALKFORWARD_PROFILES
+PROVIDER_IDS = _PROVIDER_IDS
 RANKING_KEYS = _RANKING_KEYS
 order_portfolio_trades = _order_portfolio_trades
 close_lookup = _close_lookup

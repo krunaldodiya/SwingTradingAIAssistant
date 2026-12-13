@@ -8,6 +8,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from swing_trading_ai_assistant.portfolio.heat import build_heat_payload
 from swing_trading_ai_assistant.portfolio.records import (
     GttRecord,
@@ -630,3 +632,19 @@ def test_pass_report_provider_autodetect_admission_and_leadership_sizing(
     no_heat = report.build_report(tmp_path, "2026-12-09")
     assert no_heat is not None
     assert "leadership_sizing" not in no_heat
+
+    # Invalid provider / traversal attempts must fail closed
+    with pytest.raises(ValueError, match="unsupported provider"):
+        report.build_report(tmp_path, "2026-12-09", provider="../outside")
+    with pytest.raises(SystemExit) as cli_exc:
+        report.main(
+            [
+                "--storage-root",
+                str(tmp_path),
+                "--date",
+                "2026-12-09",
+                "--provider",
+                "../outside",
+            ]
+        )
+    assert cli_exc.value.code == 2

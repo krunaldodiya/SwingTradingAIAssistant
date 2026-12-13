@@ -542,3 +542,38 @@ def test_check_entry_uses_explicit_active_heat_pct() -> None:
     )
     assert rejected is not None
     assert rejected.reason == "HEAT_CAP"
+    # Non-dyadic ULP boundary (e.g. sum(0.9/100 * 100 for 9) + 0.9 == 9.000000000000002)
+    ulp_heat = sum((0.9 / 100.0) * 100.0 for _ in range(9))
+    assert (
+        check_entry(
+            symbol="CCC",
+            regime_label="HEALTHY_BULL_THRUST",
+            entry_session=date(2026, 1, 5),
+            active_symbols=[f"S{i}" for i in range(9)],
+            sectors={},
+            returns={},
+            risk_pct=0.9,
+            policy=RiskPolicy(
+                require_healthy_regime=False,
+                allow_unfiltered=True,
+                max_sector_positions=None,
+                max_correlation=None,
+                max_heat_pct=9.0,
+            ),
+            active_heat_pct=ulp_heat,
+        )
+        is None
+    )
+    for bad_heat in (-1.0, float("nan"), cast(Any, True)):
+        with pytest.raises(ValueError, match="active_heat_pct"):
+            check_entry(
+                symbol="CCC",
+                regime_label="HEALTHY_BULL_THRUST",
+                entry_session=date(2026, 1, 5),
+                active_symbols=["AAA"],
+                sectors={},
+                returns={},
+                risk_pct=1.0,
+                policy=policy,
+                active_heat_pct=bad_heat,
+            )

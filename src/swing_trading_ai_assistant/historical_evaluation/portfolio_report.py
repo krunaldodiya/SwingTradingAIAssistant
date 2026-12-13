@@ -118,12 +118,11 @@ def portfolio_sizing(
     risk_pct: float,
     max_slots: int,
     starting_capital: float,
+    ranking_key: str = "rs_score",
 ) -> dict[wf.SimulatedTrade, TradeSizing]:
     """Reconstruct entry equity and position size for every selected trade."""
     risk = risk_pct / 100.0
-    ordered = sorted(
-        trades, key=lambda trade: (trade.entry_session, -trade.rs_score, trade.symbol)
-    )
+    ordered = wf.order_portfolio_trades(trades, ranking_key)
     by_day: dict[date, list[wf.SimulatedTrade]] = defaultdict(list)
     for trade in ordered:
         by_day[trade.entry_session].append(trade)
@@ -177,11 +176,14 @@ def _mark_net_r(trade: wf.SimulatedTrade, close: float) -> float:
     return (close - trade.entry_price) / risk - cost_r
 
 
-def taken_trades(trades: Sequence[wf.SimulatedTrade]) -> set[wf.SimulatedTrade]:
-    """Return the deterministic 10-slot selection set for a signal cohort."""
-    ordered = sorted(
-        trades, key=lambda trade: (trade.entry_session, -trade.rs_score, trade.symbol)
-    )
+def taken_trades(
+    trades: Sequence[wf.SimulatedTrade],
+    *,
+    max_slots: int = DEFAULT_MAX_SLOTS,
+    ranking_key: str = "rs_score",
+) -> set[wf.SimulatedTrade]:
+    """Return the deterministic slot-capped selection set for a signal cohort."""
+    ordered = wf.order_portfolio_trades(trades, ranking_key)
     by_day: dict[date, list[wf.SimulatedTrade]] = defaultdict(list)
     for trade in ordered:
         by_day[trade.entry_session].append(trade)
@@ -195,7 +197,7 @@ def taken_trades(trades: Sequence[wf.SimulatedTrade]) -> set[wf.SimulatedTrade]:
         # A slot vacated today was occupied at today's open.
         active = [trade for trade in active if trade.exit_session >= day]
         for trade in by_day.get(day, []):
-            if len(active) >= DEFAULT_MAX_SLOTS:
+            if len(active) >= max_slots:
                 continue
             active.append(trade)
             taken.add(trade)
@@ -410,13 +412,14 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
     sizing_by_risk: dict[str, dict[str, dict[wf.SimulatedTrade, TradeSizing]]],
     identity: dict[str, tuple[str, str]],
     rejections_by_risk: dict[str, dict[str, list[RiskRejection]]],
+    max_slots: int = DEFAULT_MAX_SLOTS,
 ) -> None:
     (folder / "signals").mkdir(mode=0o700, parents=True, exist_ok=True)
     (folder / "data").mkdir(mode=0o700, parents=True, exist_ok=True)
     summary = [
         f"# {month} Monthly Portfolio Summary",
         "",
-        "Actual 10-slot portfolio, compounded, month-end marked to market.",
+        f"Actual {max_slots}-slot portfolio, compounded, month-end marked to market.",
         "",
     ]
     for risk_label, strategies in monthly_by_risk.items():
@@ -603,6 +606,53 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
         path.chmod(0o700 if path.is_dir() else 0o600)
 
 
+def _validate_report_options(
+    *,
+    start_year: int,
+    end_year: int,
+    provider: str,
+    capital_inr: float,
+    max_slots: int,
+    target_r: float,
+    max_hold: int,
+    trail_ema: int | None,
+    breakeven_at_r: float | None,
+    min_atr_pct: float | None,
+    ranking_key: str,
+    bull_trend_regime: bool,
+    slippage_bps: float,
+) -> None:
+    if start_year > end_year:
+        raise ValueError("start_year must be on or before end_year")
+    if provider not in wf.PROVIDER_IDS:
+        raise ValueError(f"unsupported provider: {provider}")
+    if ranking_key not in wf.RANKING_KEYS:
+        raise ValueError(f"unsupported ranking key: {ranking_key}")
+    if type(bull_trend_regime) is not bool:
+        raise ValueError("bull_trend_regime must be bool")
+    if max_slots < 1 or max_hold < 1:
+        raise ValueError("max_slots and max_hold must be >= 1")
+    if trail_ema is not None and trail_ema < 2:
+        raise ValueError("trail_ema must be >= 2")
+    bounds: tuple[tuple[str, float | None, bool], ...] = (
+        ("capital_inr", capital_inr, True),
+        ("target_r", target_r, False),
+        ("breakeven_at_r", breakeven_at_r, True),
+        ("min_atr_pct", min_atr_pct, False),
+        ("slippage_bps", slippage_bps, False),
+    )
+    for label, val, strict in bounds:
+        if val is None:
+            continue
+        if (
+            isinstance(val, bool)
+            or not math.isfinite(val)
+            or (val <= 0 if strict else val < 0)
+        ):
+            op = ">" if strict else ">="
+            raise ValueError(f"{label} must be finite and {op} 0")
+
+
 def generate_report_library(  # noqa: C901 - multi-year orchestration
     storage_root: Path,
     *,
@@ -625,10 +675,21 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     profile_name: str = "default",
 ) -> Path:
     """Generate one folder per month for the requested year range."""
-    if start_year > end_year:
-        raise ValueError("start_year must be on or before end_year")
-    if ranking_key not in wf.RANKING_KEYS:
-        raise ValueError(f"unsupported ranking key: {ranking_key}")
+    _validate_report_options(
+        start_year=start_year,
+        end_year=end_year,
+        provider=provider,
+        capital_inr=capital_inr,
+        max_slots=max_slots,
+        target_r=target_r,
+        max_hold=max_hold,
+        trail_ema=trail_ema,
+        breakeven_at_r=breakeven_at_r,
+        min_atr_pct=min_atr_pct,
+        ranking_key=ranking_key,
+        bull_trend_regime=bull_trend_regime,
+        slippage_bps=slippage_bps,
+    )
     wanted, _ = wf.resolve_evaluation_symbols(storage_root, None)
     bars = wf.load_provider_daily_bars(storage_root, wanted, provider=provider)
     ema_windows = (trail_ema,) if trail_ema is not None else ()
@@ -711,7 +772,9 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 slippage_bps=slippage_bps,
             )
             strategy_trades[name] = trades
-            selected[name] = taken_trades(trades)
+            selected[name] = taken_trades(
+                trades, max_slots=max_slots, ranking_key=ranking_key
+            )
         monthly_by_risk: dict[str, dict[str, list[MonthEquity]]] = {
             "1": {},
             "2": {},
@@ -747,6 +810,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     risk_pct=risk_pct,
                     max_slots=max_slots,
                     starting_capital=capital_inr,
+                    ranking_key=ranking_key,
                 )
         months = (
             [f"{year}-{month}" for month in _MONTHS[: year_end.month]]
@@ -764,6 +828,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 sizing_by_risk=sizing_by_risk,
                 identity=identity,
                 rejections_by_risk=rejections_by_risk,
+                max_slots=max_slots,
             )
             index.append(f"- [{month}]({month}/README.md)")
     (output_dir / "README.md").write_text("\n".join(index) + "\n")
@@ -782,7 +847,7 @@ def _build_report_parser() -> argparse.ArgumentParser:
     parser.add_argument("--start-year", type=int, required=True)
     parser.add_argument("--end-year", type=int, required=True)
     parser.add_argument("--end-date", type=date.fromisoformat)
-    parser.add_argument("--provider", default="bharatstock")
+    parser.add_argument("--provider", choices=wf.PROVIDER_IDS, default="bharatstock")
     parser.add_argument(
         "--profile",
         choices=tuple(wf.WALKFORWARD_PROFILES.keys()),
@@ -841,7 +906,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     breakeven_at_r = float(str(be_raw)) if be_raw is not None else None
     ranking = str(_resolve_option(args.ranking, cfg["ranking"]))
     bull_trend = bool(_resolve_option(args.bull_trend_regime, cfg["bull_trend_regime"]))
-    allow_bull = bool(_resolve_option(args.allow_bull_trend, cfg["allow_bull_trend"]))
+    allow_bull = (
+        bool(_resolve_option(args.allow_bull_trend, cfg["allow_bull_trend"]))
+        or bull_trend
+    )
     max_sec = _resolve_option(args.max_sector_positions, cfg["max_sector_positions"])
     max_corr = _resolve_option(args.max_correlation, cfg["max_correlation"])
     max_heat = _resolve_option(args.max_heat_pct, cfg["max_heat_pct"])

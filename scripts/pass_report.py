@@ -538,19 +538,28 @@ def _parity_eval_stop(
     return max(min(lows), entry - Decimal("2.5") * atr)
 
 
+_PROVIDER_IDS = ("bharatstock", "nse-bhavcopy", "upstox")
+
+
 def _resolve_provider(
     storage_root: Path, scan: Json, explicit: str | None = None
 ) -> str:
-    if explicit:
+    if explicit is not None:
+        if explicit not in _PROVIDER_IDS:
+            raise ValueError(f"unsupported provider: {explicit}")
         return explicit
     from_scan = _text(scan.get("price_provider"))
-    if from_scan:
+    if from_scan is not None:
+        if from_scan not in _PROVIDER_IDS:
+            raise ValueError(f"unsupported provider: {from_scan}")
         return from_scan
     adjusted = storage_root / "adjusted_daily"
-    if (adjusted / "provider=nse-bhavcopy").exists() and not (
-        adjusted / "provider=bharatstock"
-    ).exists():
+    if (adjusted / "provider=bharatstock").exists():
+        return "bharatstock"
+    if (adjusted / "provider=nse-bhavcopy").exists():
         return "nse-bhavcopy"
+    if (adjusted / "provider=upstox").exists():
+        return "upstox"
     return "bharatstock"
 
 
@@ -568,7 +577,7 @@ def _apply_admission_gates(
     else:
         sector_count = sector_counts.get(industry, 0)
         sector_headroom_ok = (
-            sector_count < max_sector if isinstance(sector_count, int) else None
+            sector_count < max_sector if type(sector_count) is int else None
         )
     labels = list(cast(list[object], sizing.get("labels") or []))
     if corr is None:
@@ -600,11 +609,13 @@ def _load_sizing_bars(
 ) -> dict[str, object]:
     if not symbols:
         return {}
+    if provider_name not in _PROVIDER_IDS:
+        raise ValueError(f"unsupported provider: {provider_name}")
     try:
         return _load_historical_bars_by_symbol(
             storage_root, symbols, provider=provider_name
         )
-    except Exception:
+    except OSError:
         return {}
 
 
@@ -624,7 +635,36 @@ def _size_leadership_watchlist(
         symbol = _text(item.get("symbol")) or ""
         entry = _dec(item.get("current_price_inr"))
         stop = _dec(item.get("atr_bounded_stop_inr"))
-        if not symbol or entry is None or entry <= 0 or stop is None or stop >= entry:
+        if (
+            not symbol
+            or entry is None
+            or entry <= 0
+            or stop is None
+            or stop <= 0
+            or stop >= entry
+        ):
+            continue
+        if (entry - stop) / entry > Decimal("0.15"):
+            sized.append(
+                {
+                    "rank": item.get("rank"),
+                    "symbol": symbol,
+                    "setup_tier": item.get("setup_tier"),
+                    "regime_actionability": item.get("regime_actionability"),
+                    "status": "BLOCKED_RISK_DISTANCE",
+                    "admission_status": "BLOCKED",
+                    "entry_inr": _money2(entry),
+                    "stop_inr": _money2(stop),
+                    "shares": 0,
+                    "deployed_inr": 0.0,
+                    "risk_inr": 0.0,
+                    "risk_pct": None,
+                    "cap_binding": "NONE",
+                    "labels": ["STOP_RISK_EXCEEDS_15PCT"],
+                    "sector_headroom_ok": None,
+                    "max_corr_vs_held": None,
+                }
+            )
             continue
         sizing = compute_candidate_sizing(
             entry_inr=entry,
@@ -950,6 +990,8 @@ def build_report(
     min_trades_per_year_warn: int = 12,
     provider: str | None = None,
 ) -> Json | None:
+    if provider is not None and provider not in _PROVIDER_IDS:
+        raise ValueError(f"unsupported provider: {provider}")
     directory = artifacts_dir or storage_root / "daily-scan"
     session = day or _latest_session(directory)
     if session is None:
@@ -1536,7 +1578,7 @@ def main(argv: list[str] | None = None) -> int:
         default="eval_stop_inr",
     )
     parser.add_argument("--min-trades-per-year-warn", type=int, default=12)
-    parser.add_argument("--provider")
+    parser.add_argument("--provider", choices=_PROVIDER_IDS)
     args = parser.parse_args(argv)
 
     root = Path(args.storage_root)

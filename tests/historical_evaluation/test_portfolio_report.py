@@ -8,6 +8,7 @@ from typing import Any
 
 import pyarrow as pa  # pyright: ignore[reportMissingImports]
 import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
+import pytest
 
 from swing_trading_ai_assistant.historical_evaluation import portfolio_report as report
 from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
@@ -329,3 +330,19 @@ def test_portfolio_report_supports_swing_growth_profile_and_dynamic_mtm(
     readme = (tmp_path / "growth_reports" / "README.md").read_text()
     assert "swing-growth-dynamic" in readme
     assert (tmp_path / "growth_reports" / "2026-06" / "monthly-summary.md").is_file()
+    summary_text = (
+        tmp_path / "growth_reports" / "2026-06" / "monthly-summary.md"
+    ).read_text()
+    assert "Actual 6-slot portfolio" in summary_text
+
+    # Invalid options fail closed before removing existing files under output_dir
+    existing_dir = tmp_path / "growth_reports" / "2026-06"
+    with pytest.raises(ValueError, match="trail_ema"):
+        report.generate_report_library(
+            tmp_path,
+            start_year=2026,
+            end_year=2026,
+            output_dir=tmp_path / "growth_reports",
+            trail_ema=1,
+        )
+    assert existing_dir.is_dir()
