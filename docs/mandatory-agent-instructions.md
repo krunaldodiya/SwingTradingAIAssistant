@@ -436,6 +436,28 @@ copy, adapt, recommend, or use those repositories' implementations, concepts,
 thresholds, trading claims, or test results as design inputs or validation
 oracles for this project.
 
+**Owner amendment (2026-12-11) — SMC/ICT scope clarification.** The withdrawal
+above bars *external repositories* — consulting, copying, or adapting their
+implementations, concepts, thresholds, trading claims, or test results. It is
+not a ban on SMC/ICT *concepts* as such. Owner direction: SMC/ICT is included
+and permitted where it helps results, accuracy, or profit; there is no hard
+rule against it. Only concepts irrelevant to daily cash-equity swing trading
+are excluded. A concept from the Price Action / Liquidity-SMC / ICT families
+may be adopted only when all of these hold: (a) relevance — it bears directly
+on daily swing decisions over admitted bars; (b) independent derivation —
+restated in first-principles project terms with project-owned thresholds,
+nothing copied from any repository; (c) deterministic measurability —
+computable from admitted daily bars with no discretionary drawing and no
+look-ahead; and (d) validation — concept screening plus tests-first and IS/OOS
+or paper-forward evidence under the STRICT ADOPTION RULE before any default
+or live use. Concepts failing relevance or measurability (for example
+intraday timing constructs or discretionary liquidity narratives with no
+deterministic daily-bar definition) remain excluded. In-sample backtest
+improvement alone never promotes a concept live. Context: `pure_pa_smc_20d`
+(PR #549) is the first adopted instance under this clarification; its
+swing-growth profile remains subject to forward paper-test evidence before
+any live promotion.
+
 Derive each necessary research calculation independently from the approved
 product question, explicit mathematical definitions, admitted market evidence,
 and causal/time/price-integrity requirements. Specify the rules first, implement
