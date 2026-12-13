@@ -324,7 +324,7 @@ def _research_tier_lines(tier: Json | None) -> list[str]:
         (
             _text(gate.get("observed"))
             for gate in _rows(tier.get("hard_gates"))
-            if gate.get("id") == "RISK_WITHIN_3_5_ATR"
+            if gate.get("id") in {"RISK_WITHIN_3_5_RANGE", "RISK_WITHIN_3_5_ATR"}
         ),
         None,
     )
@@ -333,7 +333,7 @@ def _research_tier_lines(tier: Json | None) -> list[str]:
         f"- Research tier `{_text(tier.get('tier'))}`; volume "
         f"`{soft.get('VOLUME_EXPANSION') or '—'}`, weekly "
         f"`{soft.get('WEEKLY_TREND_UP') or '—'}`, candle "
-        f"`{soft.get('CANDLE_BODY_QUALITY') or '—'}`; risk `{risk or '—'}` ATR; "
+        f"`{soft.get('CANDLE_BODY_QUALITY') or '—'}`; risk `{risk or '—'}` range20; "
         f"flags: {flags}."
     ]
 

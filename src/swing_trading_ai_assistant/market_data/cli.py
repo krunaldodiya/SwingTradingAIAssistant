@@ -955,6 +955,20 @@ def _read_json_mapping(path: Path) -> dict[str, Any] | None:
     return cast(dict[str, Any], raw) if isinstance(raw, dict) else None
 
 
+def _staged_paper_regime_entry(breadth_map: dict[str, Any]) -> dict[str, Any]:
+    pct_60d = breadth_map.get("pct_positive_60d")
+    if pct_60d is None:
+        pct_60d = breadth_map.get("pct_above_sma50")
+    delta_5d = breadth_map.get("delta_5d_positive_20d")
+    if delta_5d is None:
+        delta_5d = breadth_map.get("delta_5d_above_sma20")
+    return {
+        "pct_positive_60d": pct_60d,
+        "delta_5d_positive_20d": delta_5d,
+        "regime_v2": breadth_map.get("regime_v2"),
+    }
+
+
 def _run_staged_paper_update_command(args: argparse.Namespace) -> int:
     storage_root: Path = args.storage_root
     if not storage_root.is_absolute():
@@ -1009,12 +1023,9 @@ def _run_staged_paper_update_command(args: argparse.Namespace) -> int:
                 )
                 breadth_raw = regime_map.get("breadth_v2")
                 if isinstance(breadth_raw, dict):
-                    breadth_map = cast(dict[str, Any], breadth_raw)
-                    regime_by_date[day] = {
-                        "pct_above_sma50": breadth_map.get("pct_above_sma50"),
-                        "delta_5d_above_sma20": breadth_map.get("delta_5d_above_sma20"),
-                        "regime_v2": breadth_map.get("regime_v2"),
-                    }
+                    regime_by_date[day] = _staged_paper_regime_entry(
+                        cast(dict[str, Any], breadth_raw)
+                    )
             result = update_staged_paper(
                 storage_root,
                 session,

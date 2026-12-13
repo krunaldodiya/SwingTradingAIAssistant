@@ -195,11 +195,16 @@ def build_report(*, storage_root: Path, sessions: int, since: date | None) -> Js
             b2_snapshot: Json = {
                 "session": day,
                 "regime_v2": _text(b2.get("regime_v2")),
-                "pct_above_sma20": _text(b2.get("pct_above_sma20")),
-                "pct_above_sma50": _text(b2.get("pct_above_sma50")),
-                "pct_above_sma100": _text(b2.get("pct_above_sma100")),
-                "delta_5d_above_sma20": _text(b2.get("delta_5d_above_sma20")),
-                "delta_5d_above_sma50": _text(b2.get("delta_5d_above_sma50")),
+                "pct_positive_20d": _text(b2.get("pct_positive_20d"))
+                or _text(b2.get("pct_above_sma20")),
+                "pct_positive_60d": _text(b2.get("pct_positive_60d"))
+                or _text(b2.get("pct_above_sma50")),
+                "pct_positive_100d": _text(b2.get("pct_positive_100d"))
+                or _text(b2.get("pct_above_sma100")),
+                "delta_5d_positive_20d": _text(b2.get("delta_5d_positive_20d"))
+                or _text(b2.get("delta_5d_above_sma20")),
+                "delta_5d_positive_60d": _text(b2.get("delta_5d_positive_60d"))
+                or _text(b2.get("delta_5d_above_sma50")),
             }
             row["breadth_v2"] = b2_snapshot
             latest_breadth_v2 = b2_snapshot
@@ -305,8 +310,8 @@ def _render(report: Json) -> int:
     if latest_v2:
         print(
             f"  breadth_v2 ({latest_v2.get('session')}): {latest_v2.get('regime_v2')}, "
-            f">20D {latest_v2.get('pct_above_sma20')} ({latest_v2.get('delta_5d_above_sma20')}), "
-            f">50D {latest_v2.get('pct_above_sma50')}"
+            f">20D {latest_v2.get('pct_positive_20d')} ({latest_v2.get('delta_5d_positive_20d')}), "
+            f">60D {latest_v2.get('pct_positive_60d')}"
         )
     print(f"caveat: {report['caveat']}")
     return 0

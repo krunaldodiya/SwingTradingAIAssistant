@@ -51,10 +51,10 @@ def _bars(count: int = 80) -> list[BharatStockDailyPrice]:
     return rows
 
 
-def test_atr_and_volume_are_deterministic() -> None:
+def test_range20_and_volume_are_deterministic() -> None:
     rows = _bars()
     bars = module._bars(rows[-21:])  # pyright: ignore[reportPrivateUsage]
-    assert module._atr(bars) == Decimal("5")  # pyright: ignore[reportPrivateUsage]
+    assert module._median_range20(bars) == Decimal("5")  # pyright: ignore[reportPrivateUsage]
     volume = module._volume(bars, 20)  # pyright: ignore[reportPrivateUsage]
     assert volume["prior_sessions"] == 20
     assert volume["ratio"] is not None
@@ -155,7 +155,7 @@ def test_analyze_member_flags_and_identity() -> None:
     member = module._analyze_member(  # pyright: ignore[reportPrivateUsage]
         "TEST", "INE000000001", "NSE", rows, candidate
     )
-    assert member["atr20"] is not None
+    assert member["range20"] is not None
     assert member["levels"]["structural_stop"] == "160"
     assert member["levels"]["structural_stop_source"] == "POLICY_STRUCTURAL"
     assert "analysis_identity_sha256" in member
@@ -308,7 +308,7 @@ def test_policy_demand_and_extension_fail() -> None:
     assert "DEMAND_ZONE_VALID" in demand["failed_gates"]
     extension = _policy(extension_atr=Decimal("2.5"))
     assert extension["outcome"] == "NOT_QUALIFIED"
-    assert extension["failed_gates"] == ["EXTENSION_WITHIN_2_ATR"]
+    assert extension["failed_gates"] == ["EXTENSION_WITHIN_2_RANGE"]
     risk = _policy(risk_atr=Decimal("-1"))
     assert risk["outcome"] == "NOT_QUALIFIED"
     assert risk["failed_gates"] == ["RISK_POSITIVE"]
@@ -337,13 +337,13 @@ def test_policy_candle_body_quality_fails() -> None:
     assert policy["failed_gates"] == ["CANDLE_BODY_QUALITY"]
 
 
-def test_policy_missing_atr_is_insufficient() -> None:
+def test_policy_missing_range20_is_insufficient() -> None:
     policy = _policy(atr=None, extension_atr=None, ratio=None)
     assert policy["outcome"] == "INSUFFICIENT"
     assert policy["unavailable_gates"] == [
-        "ATR_AVAILABLE",
+        "RANGE20_AVAILABLE",
         "VOLUME_EXPANSION",
-        "EXTENSION_WITHIN_2_ATR",
+        "EXTENSION_WITHIN_2_RANGE",
     ]
 
 
@@ -593,17 +593,17 @@ def test_radius_one_pivots_do_not_read_radius_two_offsets() -> None:
 def test_effective_risk_bounds_wide_structural_stop_and_computes_headroom() -> None:
     eff = module._effective_risk_and_headroom(  # pyright: ignore[reportPrivateUsage]
         close=Decimal("1000.00"),
-        stop=Decimal("800.00"),  # 200 INR = 10 ATR away
-        atr=Decimal("20.00"),
+        stop=Decimal("800.00"),  # 200 INR = 10 range20 away
+        range20=Decimal("20.00"),
         nearest_resistance={"price": "1100.00"},
     )
-    assert eff["atr_bounded_stop"] == "950.00"  # 1000 - 2.5*20
+    assert eff["range_bounded_stop"] == "950.00"  # 1000 - 2.5*20
     assert eff["effective_risk_per_share"] == "50.00"
-    assert eff["effective_risk_atr"] == "2.50"
+    assert eff["effective_risk_range"] == "2.50"
     assert eff["reward_to_resistance"] == "2.00"
 
 
-def test_weekly_alignment_recognizes_active_breakout_above_rising_20w_average() -> None:
+def test_weekly_alignment_recognizes_active_breakout_above_prior_4w_midpoint() -> None:
     rows = []
     start = date(2026, 1, 5)
     # 25 weeks: gentle dip then strong breakout on latest bar (no right pivot yet)
@@ -622,8 +622,8 @@ def test_weekly_alignment_recognizes_active_breakout_above_rising_20w_average() 
             )
         )
     weekly = module._weekly(module._bars(rows))  # pyright: ignore[reportPrivateUsage]
-    assert weekly["above_twenty_week_average"] is True
-    assert weekly["twenty_week_slope_up"] is True
+    assert weekly["above_prior_four_week_mid"] is True
+    assert weekly["higher_weekly_close"] is True
     assert weekly["alignment"] == "ALIGNED_UP"
 
 

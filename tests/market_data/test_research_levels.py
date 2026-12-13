@@ -129,10 +129,10 @@ def test_available_levels_are_exact_and_not_targets() -> None:
     assert member["current_price_inr"] == "100.00"
     assert member["nearest_resistance"]["price_inr"] == "112.00"  # type: ignore[index]
     assert member["nearest_resistance"]["distance_inr"] == "12.00"  # type: ignore[index]
-    assert member["nearest_resistance"]["distance_atr"] == "1.20"  # type: ignore[index]
+    assert member["nearest_resistance"]["distance_range"] == "1.20"  # type: ignore[index]
     assert member["nearest_support"]["price_inr"] == "95.00"  # type: ignore[index]
     assert member["nearest_support"]["distance_inr"] == "5.00"  # type: ignore[index]
-    assert member["nearest_support"]["distance_atr"] == "0.50"  # type: ignore[index]
+    assert member["nearest_support"]["distance_range"] == "0.50"  # type: ignore[index]
     assert member["not_a_target"] is True
     assert len(cast(list[object], member["resistance_levels"])) == 2
     assert len(cast(list[object], member["support_levels"])) == 1
@@ -152,7 +152,7 @@ def test_one_sided_levels_are_partial() -> None:
     assert "NO_RESISTANCE_ABOVE_CLOSE" in cast(list[str], result["limitations"])
 
 
-def test_missing_atr_is_partial_and_distances_are_null() -> None:
+def test_missing_range20_is_partial_and_distances_are_null() -> None:
     member = _member()
     member["atr20"] = None
     levels = cast(dict[str, object], member["levels"])
@@ -161,8 +161,8 @@ def test_missing_atr_is_partial_and_distances_are_null() -> None:
     report = module.build_research_levels_report(_analysis(member), _scan())
     result = cast(dict[str, object], report["members"][0])  # type: ignore[index]
     assert result["status"] == "PARTIAL"
-    assert "ATR_UNAVAILABLE" in cast(list[str], result["limitations"])
-    assert result["nearest_resistance"]["distance_atr"] is None  # type: ignore[index]
+    assert "RANGE20_UNAVAILABLE" in cast(list[str], result["limitations"])
+    assert result["nearest_resistance"]["distance_range"] is None  # type: ignore[index]
 
 
 def test_no_levels_is_unavailable() -> None:
@@ -223,13 +223,13 @@ def test_publication_gate_accepts_not_a_target_disclaimer() -> None:
     assert member["not_a_target"] is True
 
 
-def test_nearest_distance_atr_reuses_analysis_value() -> None:
+def test_nearest_distance_range_reuses_analysis_value() -> None:
     member = _member()
     levels = cast(dict[str, object], member["levels"])
-    levels["resistance_distance_atr"] = "9.99"
+    levels["resistance_distance_range"] = "9.99"
     report = module.build_research_levels_report(_analysis(member), _scan())
     result = cast(dict[str, object], report["members"][0])  # type: ignore[index]
-    assert result["nearest_resistance"]["distance_atr"] == "9.99"  # type: ignore[index]
+    assert result["nearest_resistance"]["distance_range"] == "9.99"  # type: ignore[index]
 
 
 def test_report_is_deterministic() -> None:

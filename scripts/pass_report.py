@@ -46,15 +46,20 @@ from swing_trading_ai_assistant.portfolio.heat import (
 Json = dict[str, object]
 
 _POLICY_GATE_IDS = (
-    "ATR_AVAILABLE",
+    "RANGE20_AVAILABLE",
     "VOLUME_EXPANSION",
     "CANDLE_BODY_QUALITY",
     "RETEST_CONFIRMED",
     "WEEKLY_TREND_UP",
     "DEMAND_ZONE_VALID",
-    "EXTENSION_WITHIN_2_ATR",
+    "EXTENSION_WITHIN_2_RANGE",
     "RISK_POSITIVE",
 )
+_LEGACY_GATE_ALIASES = {
+    "RANGE20_AVAILABLE": "ATR_AVAILABLE",
+    "EXTENSION_WITHIN_2_RANGE": "EXTENSION_WITHIN_2_ATR",
+}
+_CANONICAL_GATE_ALIASES = {v: k for k, v in _LEGACY_GATE_ALIASES.items()}
 _GATE_DISPLAY = {
     "PASS": "PASS",
     "FAIL": "FAIL",
@@ -177,7 +182,7 @@ def _research_rows(analysis: Json | None) -> list[Json]:
             (
                 _text(_mapping(gate).get("observed"))
                 for gate in _rows(tier.get("hard_gates"))
-                if gate.get("id") == "RISK_WITHIN_3_5_ATR"
+                if gate.get("id") in {"RISK_WITHIN_3_5_RANGE", "RISK_WITHIN_3_5_ATR"}
             ),
             None,
         )
@@ -220,8 +225,12 @@ def _research_rows(analysis: Json | None) -> list[Json]:
                 "broken_high": broken_high,
                 "vs_level_pct": vs_level_pct,
                 "stop": stop,
-                "support_distance_atr": _text(levels.get("support_distance_atr")),
-                "resistance_distance_atr": _text(levels.get("resistance_distance_atr")),
+                "support_distance_range": _text(levels.get("support_distance_range"))
+                or _text(levels.get("support_distance_atr")),
+                "resistance_distance_range": _text(
+                    levels.get("resistance_distance_range")
+                )
+                or _text(levels.get("resistance_distance_atr")),
                 "nearest_resistance": _text(nearest_resistance.get("price")),
                 "flags": ", ".join(str(flag) for flag in _sequence(tier.get("flags"))),
             }
@@ -249,8 +258,11 @@ def _research_rows_v2(analysis: Json | None) -> list[Json]:
         if label not in {"RESEARCH_QUALIFIED", "RESEARCH_WATCH"}:
             continue
         levels = _mapping(member.get("levels"))
-        eff_risk_atr = _text(levels.get("effective_risk_atr")) or _text(
-            levels.get("risk_atr")
+        eff_risk_range = (
+            _text(levels.get("effective_risk_range"))
+            or _text(levels.get("risk_range_units"))
+            or _text(levels.get("effective_risk_atr"))
+            or _text(levels.get("risk_atr"))
         )
         rows.append(
             {
@@ -261,7 +273,7 @@ def _research_rows_v2(analysis: Json | None) -> list[Json]:
                 "volume": _soft_strength(tier2, "VOLUME_BALANCE"),
                 "rs": _soft_strength(tier2, "LEADERSHIP_RS"),
                 "headroom": _soft_strength(tier2, "RESISTANCE_HEADROOM"),
-                "effective_risk_atr": eff_risk_atr,
+                "effective_risk_range": eff_risk_range,
                 "weak_count": len(_sequence(tier2.get("weak_soft_gates"))),
                 "flags": ", ".join(str(flag) for flag in _sequence(tier2.get("flags"))),
             }
@@ -516,10 +528,10 @@ def _money2(value: Decimal | None) -> float | None:
 
 
 def _parity_eval_stop(
-    bars: object, entry: Decimal, atr: Decimal | None, as_of: date | None
+    bars: object, entry: Decimal, range20: Decimal | None, as_of: date | None
 ) -> Decimal | None:
-    """Walkforward-parity stop: max(min low of last 10 sessions, entry-2.5*ATR)."""
-    if atr is None or as_of is None or not isinstance(bars, dict):
+    """Walkforward-parity stop: max(min low of last 10 sessions, entry-2.5*range20)."""
+    if range20 is None or as_of is None or not isinstance(bars, dict):
         return None
     sessions = [
         day for day in sorted(bars) if not isinstance(day, date) or day <= as_of
@@ -535,7 +547,7 @@ def _parity_eval_stop(
         if low is None:
             return None
         lows.append(low)
-    return max(min(lows), entry - Decimal("2.5") * atr)
+    return max(min(lows), entry - Decimal("2.5") * range20)
 
 
 _PROVIDER_IDS = ("bharatstock", "nse-bhavcopy", "upstox")
@@ -634,7 +646,9 @@ def _size_leadership_watchlist(
     for item in leadership_watchlist:
         symbol = _text(item.get("symbol")) or ""
         entry = _dec(item.get("current_price_inr"))
-        stop = _dec(item.get("atr_bounded_stop_inr"))
+        stop = _dec(item.get("range_bounded_stop_inr")) or _dec(
+            item.get("atr_bounded_stop_inr")
+        )
         if (
             not symbol
             or entry is None
@@ -745,9 +759,11 @@ def _attach_sizing(
             }
             continue
         member = members_by_symbol.get(symbol, {})
-        atr = _dec(member.get("atr20"))
+        range20 = _dec(member.get("range20"))
+        if range20 is None:
+            range20 = _dec(member.get("atr20"))
         eval_stop = _parity_eval_stop(
-            bars_by_symbol.get(symbol), entry, atr, session_date
+            bars_by_symbol.get(symbol), entry, range20, session_date
         )
         v3_stop = _dec(row.get("stop"))
         stop = v3_stop if stop_basis == "v3_causal_stop_inr" else eval_stop
@@ -920,7 +936,12 @@ def _live_funnel(
     if has_analysis:
         for member in _rows(_mapping(analysis).get("members")):
             for gate in _rows(_mapping(member.get("policy")).get("gates")):
-                gate_id = _text(gate.get("id"))
+                raw_gate_id = _text(gate.get("id"))
+                gate_id = (
+                    _CANONICAL_GATE_ALIASES.get(raw_gate_id, raw_gate_id)
+                    if raw_gate_id is not None
+                    else None
+                )
                 if gate_id in per_gate and gate.get("status") == "PASS":
                     current = per_gate[gate_id]
                     per_gate[gate_id] = (current or 0) + 1
@@ -1123,11 +1144,17 @@ def gate_bullet(row: Json) -> str | None:
     return f"- `{row['symbol']}`: " + "; ".join(parts) + "."
 
 
+def _gate_status_token(statuses: Json, gate_id: str) -> str:
+    raw = statuses.get(gate_id)
+    if raw is None and gate_id in _LEGACY_GATE_ALIASES:
+        raw = statuses.get(_LEGACY_GATE_ALIASES[gate_id])
+    return _GATE_DISPLAY.get(str(raw or ""), "—")
+
+
 def _gate_cells(row: Json) -> str:
     statuses = _mapping(row.get("gate_status"))
     return " | ".join(
-        f"`{_GATE_DISPLAY.get(str(statuses.get(gate_id) or ''), '—')}`"
-        for gate_id in _POLICY_GATE_IDS
+        f"`{_gate_status_token(statuses, gate_id)}`" for gate_id in _POLICY_GATE_IDS
     )
 
 
@@ -1152,12 +1179,18 @@ def _render_breadth_v2_lines(report: Json) -> list[str]:
     breadth_v2 = _mapping(report.get("breadth_v2"))
     if not breadth_v2:
         return []
+    p20 = breadth_v2.get("pct_positive_20d") or breadth_v2.get("pct_above_sma20")
+    d20 = breadth_v2.get("delta_5d_positive_20d") or breadth_v2.get(
+        "delta_5d_above_sma20"
+    )
+    p60 = breadth_v2.get("pct_positive_60d") or breadth_v2.get("pct_above_sma50")
+    p100 = breadth_v2.get("pct_positive_100d") or breadth_v2.get("pct_above_sma100")
     return [
         f"- Breadth v2: `{breadth_v2.get('regime_v2')}` "
-        f"(>20D SMA {breadth_v2.get('pct_above_sma20') or '—'} "
-        f"[{breadth_v2.get('delta_5d_above_sma20') or '—'}], "
-        f">50D SMA {breadth_v2.get('pct_above_sma50') or '—'}, "
-        f">100D SMA {breadth_v2.get('pct_above_sma100') or '—'}; "
+        f"(>20D PA {p20 or '—'} "
+        f"[{d20 or '—'}], "
+        f">60D PA {p60 or '—'}, "
+        f">100D PA {p100 or '—'}; "
         f"20D bm {breadth_v2.get('benchmark_median_return_20d') or '—'}, "
         f"60D bm {breadth_v2.get('benchmark_median_return_60d') or '—'})"
     ]
@@ -1170,14 +1203,14 @@ def _render_research_v2_lines(rows: list[Json]) -> list[str]:
         "",
         "### Research tier v2 (calibrated causal context)",
         "",
-        "| Symbol | Tier | Weekly | Candle | Volume | RS | Headroom | Eff Risk ATR | Flags |",
+        "| Symbol | Tier | Weekly | Candle | Volume | RS | Headroom | Eff Risk Rng | Flags |",
         "|---|---|---|---|---|---|---|---:|---|",
     ]
     lines.extend(
         f"| {row.get('symbol') or '—'} | `{row.get('tier')}` | "
         f"{row.get('weekly') or '—'} | {row.get('candle') or '—'} | "
         f"{row.get('volume') or '—'} | {row.get('rs') or '—'} | "
-        f"{row.get('headroom') or '—'} | {row.get('effective_risk_atr') or '—'} | "
+        f"{row.get('headroom') or '—'} | {row.get('effective_risk_range') or row.get('effective_risk_atr') or '—'} | "
         f"{row.get('flags') or '—'} |"
         for row in rows
     )
@@ -1195,16 +1228,16 @@ def _render_leadership_lines(rows: list[Json]) -> list[str]:
         "tight/standard non-extended bases first, then by performance; not a frozen "
         "`swing-trade-brief` decision or trading advice.",
         "",
-        "| Rank | Symbol | Tier | Setup Tier | Perf Score | Price | Prior 20D High | ATR Stop (2.5x) | CLV | RS20 | RS60 | Ext (ATR) | 5D Range/ATR | Horizons | Regime Actionability |",
+        "| Rank | Symbol | Tier | Setup Tier | Perf Score | Price | Prior 20D High | Range Stop (2.5x) | CLV | RS20 | RS60 | Ext (Rng) | 5D Range/Rng20 | Horizons | Regime Actionability |",
         "|---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|",
     ]
     lines.extend(
         f"| {row.get('rank') or idx} | {row.get('symbol') or '—'} | `{row.get('universe_tier') or '—'}` | "
         f"`{row.get('setup_tier') or '—'}` | "
         f"{row.get('performance_score') or '—'} | {row.get('current_price_inr') or '—'} | "
-        f"{row.get('prior_20d_high_inr') or '—'} | {row.get('atr_bounded_stop_inr') or '—'} | "
+        f"{row.get('prior_20d_high_inr') or '—'} | {row.get('range_bounded_stop_inr') or row.get('atr_bounded_stop_inr') or '—'} | "
         f"{row.get('close_location_value') or '—'} | {row.get('excess_return_20d') or '—'} | "
-        f"{row.get('excess_return_60d') or '—'} | {row.get('extension_atr') or '—'} | "
+        f"{row.get('excess_return_60d') or '—'} | {row.get('extension_range_units') or row.get('extension_atr') or '—'} | "
         f"{row.get('contraction_ratio_5d') or '—'} | "
         f"{', '.join(str(h) for h in row.get('breakout_horizons') or []) or '—'} | "
         f"`{row.get('regime_actionability') or '—'}` |"
@@ -1459,7 +1492,7 @@ def render(report: Json) -> str:
                 "",
                 "Displayed from `swing-analysis-policy@v1`; no gate is re-evaluated here.",
                 "",
-                "| Symbol | Outcome | ATR | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |",
+                "| Symbol | Outcome | RNG | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |",
                 "|---|---|---|---|---|---|---|---|---|---|",
             ]
         )
@@ -1488,7 +1521,7 @@ def render(report: Json) -> str:
                 "Provisional watch tier only; not a strict finalist or a recommendation.",
                 "The strict policy gate matrix above lists PASS/FAIL/PENDING/UNAVAILABLE for every candidate, including these watchlist symbols.",
                 "",
-                "| Symbol | Tier | Volume | Weekly | Candle | Risk ATR | Flags |",
+                "| Symbol | Tier | Volume | Weekly | Candle | Risk Rng | Flags |",
                 "|---|---|---|---|---|---:|---|",
             ]
         )
@@ -1506,16 +1539,16 @@ def render(report: Json) -> str:
                 "",
                 "Progress is copied from retained analysis; no watchlist-entry price or position is tracked, and it is not P&L or a performance claim.",
                 "",
-                "| Symbol | Last | Vs level | Stop | Stop ATR | Retest | Age | Res ATR |",
+                "| Symbol | Last | Vs level | Stop | Stop Rng | Retest | Age | Res Rng |",
                 "|---|---:|---:|---:|---:|---|---:|---:|",
             ]
         )
         lines.extend(
             f"| {row.get('symbol') or '—'} | {row.get('last_close') or '—'} | "
             f"{row.get('vs_level_pct') or '—'} | {row.get('stop') or '—'} | "
-            f"{row.get('support_distance_atr') or '—'} | "
+            f"{row.get('support_distance_range') or row.get('support_distance_atr') or '—'} | "
             f"{row.get('retest_state') or '—'} | {row.get('age_sessions') if row.get('age_sessions') is not None else '—'} | "
-            f"{row.get('resistance_distance_atr') or '—'} |"
+            f"{row.get('resistance_distance_range') or row.get('resistance_distance_atr') or '—'} |"
             for row in research_rows
         )
     lines.extend(_render_research_v2_lines(_rows(report.get("research_rows_v2"))))

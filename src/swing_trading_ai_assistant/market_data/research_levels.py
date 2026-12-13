@@ -137,7 +137,7 @@ def _nearest_level(
     *,
     side: str,
     current: Decimal | None,
-    distance_atr: str | None,
+    distance_range: str | None,
 ) -> Json | None:
     """Add display distances to one already-computed nearest cluster."""
     if current is None:
@@ -152,7 +152,7 @@ def _nearest_level(
     if distance <= 0:
         return None
     level["distance_inr"] = _decimal_text(distance)
-    level["distance_atr"] = _text(distance_atr)
+    level["distance_range"] = _text(distance_range)
     return level
 
 
@@ -197,29 +197,36 @@ def _member_document(  # noqa: C901 - explicit projection of bounded facts
         raise ValueError("analysis member is missing a symbol")
     levels = _mapping(member.get("levels"))
     current = _candidate_price(candidates, symbol)
-    atr = _decimal(member.get("atr20"))
-    if atr is not None and atr <= 0:
-        atr = None
+    range20_raw = _text(member.get("range20")) or _text(member.get("atr20"))
+    range20 = _decimal(range20_raw)
+    if range20 is not None and range20 <= 0:
+        range20 = None
     resistance = _levels_side(levels.get("resistance"))
     support = _levels_side(levels.get("support"))
     nearest_resistance = _nearest_level(
         _mapping(levels.get("nearest_resistance")),
         side="RESISTANCE",
         current=current,
-        distance_atr=_text(levels.get("resistance_distance_atr")),
+        distance_range=(
+            _text(levels.get("resistance_distance_range"))
+            or _text(levels.get("resistance_distance_atr"))
+        ),
     )
     nearest_support = _nearest_level(
         _mapping(levels.get("nearest_support")),
         side="SUPPORT",
         current=current,
-        distance_atr=_text(levels.get("support_distance_atr")),
+        distance_range=(
+            _text(levels.get("support_distance_range"))
+            or _text(levels.get("support_distance_atr"))
+        ),
     )
 
     limitations: list[str] = []
     if current is None:
         limitations.append("CURRENT_PRICE_UNAVAILABLE")
-    if atr is None:
-        limitations.append("ATR_UNAVAILABLE")
+    if range20 is None:
+        limitations.append("RANGE20_UNAVAILABLE")
     if current is not None and nearest_resistance is None:
         limitations.append("NO_RESISTANCE_ABOVE_CLOSE")
     if current is not None and nearest_support is None:
@@ -229,7 +236,7 @@ def _member_document(  # noqa: C901 - explicit projection of bounded facts
 
     if current is None or (nearest_resistance is None and nearest_support is None):
         status = "UNAVAILABLE"
-    elif atr is None or nearest_resistance is None or nearest_support is None:
+    elif range20 is None or nearest_resistance is None or nearest_support is None:
         status = "PARTIAL"
     else:
         status = "AVAILABLE"
@@ -243,14 +250,17 @@ def _member_document(  # noqa: C901 - explicit projection of bounded facts
         "exchange": _text(member.get("exchange")),
         "as_of_session": _text(member.get("latest_session")),
         "current_price_inr": _decimal_text(current),
-        "atr20": _text(member.get("atr20")),
-        "atr_percent": _text(member.get("atr_percent")),
+        "range20": range20_raw,
+        "range_percent": _text(member.get("range_percent"))
+        or _text(member.get("atr_percent")),
         "broken_high_inr": _text(levels.get("broken_high")),
         "structural_stop_inr": _text(levels.get("structural_stop")),
         "structural_stop_source": _text(levels.get("structural_stop_source")),
         "risk_per_share_inr": _text(levels.get("risk_per_share")),
-        "risk_atr": _text(levels.get("risk_atr")),
-        "extension_atr": _text(levels.get("extension_atr")),
+        "risk_range_units": _text(levels.get("risk_range_units"))
+        or _text(levels.get("risk_atr")),
+        "extension_range_units": _text(levels.get("extension_range_units"))
+        or _text(levels.get("extension_atr")),
         "nearest_resistance": nearest_resistance,
         "nearest_support": nearest_support,
         "resistance_levels": resistance,
@@ -339,7 +349,7 @@ def render_research_levels_table(report: Mapping[str, object]) -> str:
     lines = [
         "DESCRIPTIVE STRUCTURAL LEVELS — not targets, forecasts or advice.",
         "",
-        "Symbol        Status      Price      ATR        Stop       Risk       Nearest R   R ATR   Nearest S   S ATR   Limitations",
+        "Symbol        Status      Price      Range20    Stop       Risk       Nearest R   R Rng   Nearest S   S Rng   Limitations",
         "------------  ----------  ---------  ---------  ---------  ---------  ----------  ------  ----------  ------  ------------------------------",
     ]
     for item in _sequence(report.get("members")):
@@ -353,13 +363,13 @@ def render_research_levels_table(report: Mapping[str, object]) -> str:
             f"{str(member.get('symbol') or '-'):12}  "
             f"{str(member.get('status') or '-'):10}  "
             f"{str(member.get('current_price_inr') or '-'):9}  "
-            f"{str(member.get('atr20') or '-'):9}  "
+            f"{str(member.get('range20') or '-'):9}  "
             f"{str(member.get('structural_stop_inr') or '-'):9}  "
             f"{str(member.get('risk_per_share_inr') or '-'):9}  "
             f"{str(resistance.get('price_inr') or '-'):10}  "
-            f"{str(resistance.get('distance_atr') or '-'):6}  "
+            f"{str(resistance.get('distance_range') or '-'):6}  "
             f"{str(support.get('price_inr') or '-'):10}  "
-            f"{str(support.get('distance_atr') or '-'):6}  "
+            f"{str(support.get('distance_range') or '-'):6}  "
             f"{limitations or '-'}"
         )
     return "\n".join(lines)

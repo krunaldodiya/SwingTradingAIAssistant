@@ -31,6 +31,7 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     _curve_metrics,
     _dd_scale_value,
     _industry_percentiles,
+    _latest_confirmed_swing_low,
     _load_adjusted_daily_bars,
     _membership_basis,
     _monte_carlo_block,
@@ -41,6 +42,7 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     _staged_confirmation,
     _vcp_stage2_vol_signal,
     _window_exit_trades,
+    collect_strategy_trades,
     format_walkforward_table,
     load_retained_one_minute_bars,
     main,
@@ -223,6 +225,7 @@ def test_run_walkforward_evaluation_end_to_end_and_cli(tmp_path: Path) -> None:
         "leadership_20d_bm20",
         "vcp_tight_bm20",
         "vcp_near_high_20d",
+        "pure_pa_smc_20d",
     }
     overall_lead = cast(dict[str, object], strategies["leadership_20d_bo"]["overall"])
     assert cast(int, overall_lead["trades"]) >= 1
@@ -2018,7 +2021,10 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
     assump = payload["execution_assumptions"]
     assert assump["profile"] == "swing-growth-dynamic"
     assert assump["bull_trend_regime"] is True
-    assert assump["trail_ema_sessions"] == 20
+    assert assump["trail_mode"] == "swing_hl"
+    assert assump["trail_same_bar_trigger"] == "CLOSE_BELOW_CONFIRMED_SWING_LOW"
+    assert "trail_ema_sessions" not in assump
+    assert list(payload["strategies"].keys()) == ["pure_pa_smc_20d"]
     assert assump["target_r"] == 0.0
     assert assump["max_hold_sessions"] == 35
     assert assump["breakeven_at_r"] == 1.0
@@ -2113,3 +2119,138 @@ def test_simulate_portfolio_tracks_scaled_active_heat_under_dynamic_scaling() ->
     )
     assert res_admit["trades_taken"] == 3
     assert "HEAT_CAP" not in cast(dict[str, int], res_admit["risk_rejections"])
+
+
+def test_pure_pa_smc_20d_and_swing_hl_trailing_exit(tmp_path: Path) -> None:
+    start = date(2026, 1, 1)
+    rows: list[dict[str, object]] = []
+    # Build 160 sessions: LEAD rallies with a confirmed higher low then breaks a 1L/1R swing low
+    for i in range(160):
+        d = start + timedelta(days=i)
+        if i < 125:
+            # Uptrend followed by pullback base well below prior high 125.5
+            c_lead = 100.0 + (i * 0.25 if i < 100 else (25.0 - (i - 100) * 0.05))
+            vol_lead = 3_000_000
+        elif i <= 129:
+            # Tight flat base just below 125.5
+            c_lead = 123.5 + (i % 2) * 0.3
+            vol_lead = 2_500_000
+        elif i == 130:
+            # Clean 20D BOS breakout on volume >= 1.2x, CLV >= 0.60, low extension
+            c_lead = 126.2
+            vol_lead = 5_000_000
+        elif i <= 140:
+            # Climb above +1R so trail_mode=swing_hl arms; carve a clean 2L/2R swing low at i=136
+            offsets = {
+                131: 127.0,
+                132: 129.0,
+                133: 132.0,
+                134: 135.0,
+                135: 133.5,
+                136: 131.0,  # 1L/1R swing low! low = 128.8
+                137: 134.0,
+                138: 137.0,
+                139: 135.0,
+                140: 128.0,  # closes below 128.8 -> TRAIL_SWING_HL!
+            }
+            c_lead = offsets[i]
+            vol_lead = 3_500_000
+        else:
+            c_lead = 129.0
+            vol_lead = 3_000_000
+        lo_lead = c_lead - (2.2 if i == 136 else 1.0)
+        hi_lead = c_lead + 0.5
+        rows.append(
+            {
+                "symbol": "LEAD",
+                "session": d,
+                "open": c_lead - 0.6,
+                "high": hi_lead,
+                "low": lo_lead,
+                "close": c_lead,
+                "volume": vol_lead,
+            }
+        )
+        mid_close = 100.0 + i * 0.08
+        rows.append(
+            {
+                "symbol": "MID",
+                "session": d,
+                "open": mid_close - 0.3,
+                "high": mid_close + 0.5,
+                "low": mid_close - 0.5,
+                "close": mid_close,
+                "volume": 3_000_000,
+            }
+        )
+        rows.append(
+            {
+                "symbol": "LAG",
+                "session": d,
+                "open": 150.0,
+                "high": 151.0,
+                "low": 149.0,
+                "close": 150.0,
+                "volume": 3_000_000,
+            }
+        )
+    _write_parquet_bars(tmp_path, rows)
+
+    res_hl = run_walkforward_evaluation(
+        tmp_path,
+        split_date=start + timedelta(days=100),
+        strategies=("pure_pa_smc_20d",),
+        target_r=0.0,
+        max_hold=35,
+        trail_mode="swing_hl",
+        breakeven_at_r=1.0,
+        bull_trend_regime=True,
+    )
+    bars_lead = _load_adjusted_daily_bars(tmp_path, {"LEAD"}, provider="bharatstock")[
+        "LEAD"
+    ]
+    series_lead = prepare_symbol_series(bars_lead)
+    trades_hl = collect_strategy_trades(
+        "pure_pa_smc_20d",
+        {"LEAD": series_lead},
+        (
+            tuple(b.session for b in bars_lead),
+            {b.session: 1.0 for b in bars_lead},
+            {b.session: 1.0 for b in bars_lead},
+            {b.session: 50.0 for b in bars_lead},
+            {b.session: 50.0 for b in bars_lead},
+        ),
+        cost_bps=25.0,
+        target_r=0.0,
+        max_hold=35,
+        trail_mode="swing_hl",
+        breakeven_at_r=1.0,
+        bull_trend_regime=True,
+    )
+    assert res_hl["schema"] == "swing-walkforward-evaluation@v1"
+    assert len(trades_hl) >= 1
+    assert trades_hl[0].exit_reason == "TRAIL_SWING_HL"
+
+    assert _latest_confirmed_swing_low(bars_lead, start_idx=130, up_to_idx=136) is None
+    assert (
+        _latest_confirmed_swing_low(bars_lead, start_idx=130, up_to_idx=137)
+        == bars_lead[136].low
+    )
+    assert (
+        _latest_confirmed_swing_low(bars_lead, start_idx=120, up_to_idx=137)
+        >= bars_lead[136].low
+    )
+
+    with pytest.raises(ValueError, match="trail_mode"):
+        run_walkforward_evaluation(
+            tmp_path,
+            strategies=("pure_pa_smc_20d",),
+            trail_mode="invalid_mode",
+        )
+    with pytest.raises(ValueError, match="cannot both be specified"):
+        run_walkforward_evaluation(
+            tmp_path,
+            strategies=("pure_pa_smc_20d",),
+            trail_ema=20,
+            trail_mode="swing_hl",
+        )

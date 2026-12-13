@@ -276,11 +276,11 @@ def test_breadth_v2_snapshot_is_surfaced_when_present(
     assert isinstance(regime, dict)
     regime["breadth_v2"] = {
         "regime_v2": "RECOVERY_THRUST",
-        "pct_above_sma20": "54.0%",
-        "pct_above_sma50": "42.0%",
-        "pct_above_sma100": "38.0%",
-        "delta_5d_above_sma20": "+7.5%",
-        "delta_5d_above_sma50": "+3.0%",
+        "pct_positive_20d": "54.0%",
+        "pct_positive_60d": "42.0%",
+        "pct_positive_100d": "38.0%",
+        "delta_5d_positive_20d": "+7.5%",
+        "delta_5d_positive_60d": "+3.0%",
     }
     retained_pages["2026-10-29"] = page
     assert breadth.main(["--storage-root", str(tmp_path), "--output", "table"]) == 0

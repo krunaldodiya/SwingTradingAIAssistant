@@ -176,7 +176,7 @@ def test_bse_is_research_watch() -> None:
 def test_bhartiartl_fails_the_risk_ceiling() -> None:
     result = evaluate_research_tier(_bhartiartl())
     assert result["tier"] == TIER_NOT_QUALIFIED
-    assert "RISK_WITHIN_3_5_ATR_FAIL" in result["flags"]
+    assert "RISK_WITHIN_3_5_RANGE_FAIL" in result["flags"]
 
 
 def test_all_strong_is_research_qualified() -> None:
@@ -411,7 +411,7 @@ def test_report_includes_all_strict_policy_gates() -> None:
         risk_atr="2.00",
     )
     member["policy"]["gates"] = [
-        _gate("ATR_AVAILABLE", "PASS", "10.00"),
+        _gate("RANGE20_AVAILABLE", "PASS", "10.00"),
         _gate("VOLUME_EXPANSION", "PASS", "2.00"),
         _gate(
             "CANDLE_BODY_QUALITY",
@@ -421,7 +421,7 @@ def test_report_includes_all_strict_policy_gates() -> None:
         _gate("RETEST_CONFIRMED", "PENDING", "NO_RETEST"),
         _gate("WEEKLY_TREND_UP", "FAIL", "DOWNTREND"),
         _gate("DEMAND_ZONE_VALID", "PASS", {}),
-        _gate("EXTENSION_WITHIN_2_ATR", "FAIL", "2.50"),
+        _gate("EXTENSION_WITHIN_2_RANGE", "FAIL", "2.50"),
         _gate("RISK_POSITIVE", "PASS", "2.00"),
     ]
     report = build_research_tier_report({"members": [member]})
@@ -430,7 +430,7 @@ def test_report_includes_all_strict_policy_gates() -> None:
     statuses = {gate["id"]: gate["status"] for gate in gates}
     assert statuses["RETEST_CONFIRMED"] == "PENDING"
     assert statuses["WEEKLY_TREND_UP"] == "FAIL"
-    assert statuses["EXTENSION_WITHIN_2_ATR"] == "FAIL"
+    assert statuses["EXTENSION_WITHIN_2_RANGE"] == "FAIL"
     table = render_research_tier_table(report)
     assert "Strict policy gates" in table
     assert "GATES" in table
@@ -536,3 +536,21 @@ def test_research_tier_v2_cli_and_table(
     out = capsys.readouterr().out
     assert "UNIONBANK" in out
     assert TIER_RESEARCH_QUALIFIED in out
+
+
+def test_zero_quantized_risk_range_does_not_fall_back_to_unavailable() -> None:
+    member = _unionbank()
+    member["levels"]["risk_range_units"] = "0.00"  # type: ignore[index]
+    member["levels"]["effective_risk_range"] = "0.00"  # type: ignore[index]
+    member["levels"].pop("risk_atr", None)  # type: ignore[attr-defined]
+    member["levels"].pop("effective_risk_atr", None)  # type: ignore[attr-defined]
+    v1_tier = evaluate_research_tier(member)
+    v2_tier = evaluate_research_tier_v2(member)
+    assert v1_tier["tier"] == TIER_RESEARCH_WATCH
+    v1_gate = {g["id"]: g for g in v1_tier["hard_gates"]}  # type: ignore[index]
+    assert v1_gate["RISK_WITHIN_3_5_RANGE"]["status"] == "PASS"
+    assert v1_gate["RISK_WITHIN_3_5_RANGE"]["observed"] == "0.00"
+    assert v2_tier["tier"] == TIER_NOT_QUALIFIED
+    v2_gate = {g["id"]: g for g in v2_tier["hard_gates"]}  # type: ignore[index]
+    assert v2_gate["EFFECTIVE_RISK_WITHIN_3_0_RANGE"]["status"] == "PASS"
+    assert v2_gate["EFFECTIVE_RISK_WITHIN_3_0_RANGE"]["observed"] == "0.00"

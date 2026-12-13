@@ -304,7 +304,7 @@ def test_report_includes_strict_policy_gate_matrix(tmp_path: Path) -> None:
 
     assert "### Strict policy gates (facts; not advice)" in text
     assert (
-        "| Symbol | Outcome | ATR | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |"
+        "| Symbol | Outcome | RNG | VOL | CANDLE | RETEST | WEEKLY | DEMAND | EXT | RISK |"
         in text
     )
     assert (
@@ -415,8 +415,8 @@ def test_report_renders_breadth_v2_tier_v2_watchlist_and_paper_tracking(
     assert "### Research tier v2 (calibrated causal context)" in text
     assert "## Provisional leadership watchlist (20D high BO)" in text
     assert "| Rank | Symbol | Tier | Setup Tier | Perf Score |" in text
-    assert "Ext (ATR)" in text
-    assert "5D Range/ATR" in text
+    assert "Ext (Rng)" in text
+    assert "5D Range/Rng20" in text
     assert "Regime Actionability" in text
     assert "`TIGHT_BASE_LEADER`" in text
     assert "`ACTIONABLE_RECOVERY_THRUST`" in text
@@ -424,3 +424,24 @@ def test_report_renders_breadth_v2_tier_v2_watchlist_and_paper_tracking(
     assert "LEAD1" in text
     assert "## Paper tracking summary" in text
     assert "avg net R +0.45R" in text
+
+
+def test_pass_report_maps_legacy_atr_gates_in_funnel(tmp_path: Path) -> None:
+    directory = _fixture(tmp_path)
+    analysis = _analysis()
+    members = analysis["members"]
+    assert isinstance(members, list)
+    member = members[0]
+    assert isinstance(member, dict)
+    policy = member["policy"]
+    assert isinstance(policy, dict)
+    policy["gates"] = [
+        {"id": "ATR_AVAILABLE", "status": "PASS"},
+        {"id": "EXTENSION_WITHIN_2_ATR", "status": "PASS"},
+    ]
+    _write(directory, "analysis-2026-11-04.json", analysis)
+    data = report.build_report(directory, "2026-11-04")
+    assert data is not None
+    per_gate = data["funnel"]["per_gate_pass_counts"]  # type: ignore[index]
+    assert per_gate["RANGE20_AVAILABLE"] == 1
+    assert per_gate["EXTENSION_WITHIN_2_RANGE"] == 1

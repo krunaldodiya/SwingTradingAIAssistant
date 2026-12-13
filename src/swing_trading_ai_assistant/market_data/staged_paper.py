@@ -82,9 +82,19 @@ def _regime_entry(raw: object) -> dict[str, Any] | None:
     if not isinstance(raw, Mapping):
         return None
     mapping = cast(Mapping[str, Any], raw)
+    pct_pos = _regime_number(
+        mapping.get("pct_positive_60d")
+        if mapping.get("pct_positive_60d") is not None
+        else mapping.get("pct_above_sma50")
+    )
+    delta20 = _regime_number(
+        mapping.get("delta_5d_positive_20d")
+        if mapping.get("delta_5d_positive_20d") is not None
+        else mapping.get("delta_5d_above_sma20")
+    )
     return {
-        "pct50": _regime_number(mapping.get("pct_above_sma50")),
-        "delta20": _regime_number(mapping.get("delta_5d_above_sma20")),
+        "pct50": pct_pos,
+        "delta20": delta20,
         "label": str(mapping.get("regime_v2") or ""),
     }
 
@@ -133,21 +143,14 @@ def _safety_ok(bar_list: list[Mapping[str, Any]], idx: int) -> bool:
     return True
 
 
-def _atr20(bar_list: list[Mapping[str, Any]], idx: int) -> float:
-    """Mean true range over the last 20 bars ending at idx (float mirror of sim ATR20)."""
-    start = max(1, idx - 19)
-    if idx == 0:
-        return _bar_float(bar_list[0], "high") - _bar_float(bar_list[0], "low")
-    true_ranges: list[float] = []
-    for pos in range(start, idx + 1):
-        bar = bar_list[pos]
-        prev_close = _bar_float(bar_list[pos - 1], "close")
-        high = _bar_float(bar, "high")
-        low = _bar_float(bar, "low")
-        true_ranges.append(
-            max(high - low, abs(high - prev_close), abs(low - prev_close))
-        )
-    return statistics.fmean(true_ranges) if true_ranges else 0.0
+def _median_range20(bar_list: list[Mapping[str, Any]], idx: int) -> float:
+    """20-session median high-low candle range (pure price action, no ATR)."""
+    start = max(0, idx - 19)
+    ranges = [
+        _bar_float(bar_list[pos], "high") - _bar_float(bar_list[pos], "low")
+        for pos in range(start, idx + 1)
+    ]
+    return float(statistics.median(ranges)) if ranges else 0.0
 
 
 def _dynamic_scale(
@@ -163,18 +166,20 @@ def _dynamic_scale(
         return 1.0
     if entry_regime.get("label") != "EXTENDED_FROTHY":
         return 0.0
-    atr = _atr20(bar_list, confirm_idx)
-    if atr <= 0:
+    range20 = _median_range20(bar_list, confirm_idx)
+    if range20 <= 0:
         return 0.0
-    extension = (_bar_float(bar_list[confirm_idx], "close") - float(broken_high)) / atr
+    extension = (
+        _bar_float(bar_list[confirm_idx], "close") - float(broken_high)
+    ) / range20
     window = bar_list[max(0, confirm_idx - 4) : confirm_idx + 1]
     contraction = (
         statistics.fmean(
             _bar_float(bar, "high") - _bar_float(bar, "low") for bar in window
         )
-        / atr
+        / range20
     )
-    return 0.5 if extension <= 1.5 and contraction <= 0.90 else 0.0
+    return 0.5 if extension <= 2.0 and contraction <= 0.90 else 0.0
 
 
 def _outcome(

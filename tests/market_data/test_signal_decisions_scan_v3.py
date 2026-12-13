@@ -1920,8 +1920,8 @@ def test_leadership_candidate_tags_extension_contraction_and_regime() -> None:
         universe_type="NIFTY_200",
         industry="Industrials",
         regime_v2="RECOVERY_THRUST",
-        pct_above_sma50=Decimal("44.0"),
-        delta_5d_above_sma20=Decimal("8.0"),
+        pct_positive_60d=Decimal("44.0"),
+        delta_5d_positive_20d=Decimal("8.0"),
         isin="INE002A01018",
     )
     assert candidate is not None
@@ -1930,8 +1930,11 @@ def test_leadership_candidate_tags_extension_contraction_and_regime() -> None:
     assert entry["regime_actionability"] == "ACTIONABLE_RECOVERY_THRUST"
     assert entry["isin"] == "INE002A01018"
     assert entry["breakout_horizons"] == ["20D", "60D"]
-    assert Decimal(str(entry["extension_atr"])) <= Decimal("1.50")
+    assert Decimal(str(entry["extension_range_units"])) <= Decimal("2.00")
     assert Decimal(str(entry["contraction_ratio_5d"])) <= Decimal("0.90")
+    assert Decimal(str(entry["volume_ratio_20d"])) >= Decimal("1.20")
+    assert "range20_inr" in entry
+    assert "range_bounded_stop_inr" in entry
 
     extended = scan_module._evaluate_leadership_candidate(
         "SPIKE",
@@ -1942,8 +1945,8 @@ def test_leadership_candidate_tags_extension_contraction_and_regime() -> None:
         universe_type="NIFTY_200",
         industry="Metals",
         regime_v2="EXTENDED_FROTHY",
-        pct_above_sma50=Decimal("70.0"),
-        delta_5d_above_sma20=Decimal("1.0"),
+        pct_positive_60d=Decimal("70.0"),
+        delta_5d_positive_20d=Decimal("1.0"),
     )
     assert extended is not None
     extended_key, extended_entry = extended
@@ -1994,14 +1997,14 @@ def test_leadership_candidate_accepts_standalone_60d_breakout() -> None:
         universe_type="NIFTY_200",
         industry="Industrials",
         regime_v2="RECOVERY_THRUST",
-        pct_above_sma50=Decimal("44.0"),
-        delta_5d_above_sma20=Decimal("8.0"),
+        pct_positive_60d=Decimal("44.0"),
+        delta_5d_positive_20d=Decimal("8.0"),
     )
     assert candidate is not None
     _, entry = candidate
     assert entry["breakout_horizons"] == ["60D"]
     # Extension must be measured from the 60D high, not the older 20D high.
-    assert Decimal(str(entry["extension_atr"])) <= Decimal("1.50")
+    assert Decimal(str(entry["extension_range_units"])) <= Decimal("2.00")
     assert entry["setup_tier"] != "EXTENDED_BREAKOUT"
 
 

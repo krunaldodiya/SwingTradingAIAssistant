@@ -345,4 +345,21 @@ def test_portfolio_report_supports_swing_growth_profile_and_dynamic_mtm(
             output_dir=tmp_path / "growth_reports",
             trail_ema=1,
         )
+    with pytest.raises(ValueError, match="trail_mode"):
+        report.generate_report_library(
+            tmp_path,
+            start_year=2026,
+            end_year=2026,
+            output_dir=tmp_path / "growth_reports",
+            trail_mode="bad_mode",
+        )
+    with pytest.raises(ValueError, match="cannot both be specified"):
+        report.generate_report_library(
+            tmp_path,
+            start_year=2026,
+            end_year=2026,
+            output_dir=tmp_path / "growth_reports",
+            trail_ema=20,
+            trail_mode="swing_hl",
+        )
     assert existing_dir.is_dir()

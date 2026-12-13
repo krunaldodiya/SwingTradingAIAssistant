@@ -1,13 +1,13 @@
 """Candidate-level swing analysis over retained scan results.
 
 This module deliberately does NOT change the scan decision policy or schema. It
-adds the missing price-action/SMC facts as an analysis artifact:
+adds pure price-action/SMC/volume facts as an analysis artifact:
 
-- ATR20 volatility context
+- 20-session median candle range (`range20`) volatility context (zero ATR)
 - event-session volume versus the prior 20-session average
 - completed-bar retest state
 - multi-swing support/resistance clusters over up to 252 sessions
-- weekly trend context
+- weekly swing structure context (zero moving-average indicators)
 - a real demand/order-block zone (last bearish candle before the impulse)
 
 Every member carries the provider history identity and an analysis identity.
@@ -51,10 +51,10 @@ _MAX_SESSIONS: Final = 252
 _LOOKBACK_DAYS: Final = 420
 _PIVOT_RADIUS: Final = 2
 _WEEKLY_PIVOT_RADIUS: Final = 1
-_ATR_PERIOD: Final = 20
+_RANGE_PERIOD: Final = 20
 _MIN_HISTORY: Final = 60
 _VOLUME_MIN_RATIO: Final = Decimal("1.5")
-_EXTENSION_MAX_ATR: Final = Decimal("2")
+_EXTENSION_MAX_RANGE: Final = Decimal("2")
 _CANDLE_BODY_MIN_PERCENT: Final = Decimal("60")
 
 
@@ -75,21 +75,19 @@ def _bars(rows: Sequence[BharatStockDailyPrice]) -> tuple[AnalysisBar, ...]:
     )
 
 
-def _atr(rows: Sequence[AnalysisBar], period: int = _ATR_PERIOD) -> Decimal | None:
-    if len(rows) < period + 1:
+def _median_range20(
+    rows: Sequence[AnalysisBar], period: int = _RANGE_PERIOD
+) -> Decimal | None:
+    """20-session median high-low candle range (pure price action, no ATR)."""
+    if len(rows) < period:
         return None
-    values: list[Decimal] = []
-    for index in range(len(rows) - period, len(rows)):
-        previous = rows[index - 1].close
-        current = rows[index]
-        values.append(
-            max(
-                current.high - current.low,
-                abs(current.high - previous),
-                abs(current.low - previous),
-            )
-        )
-    return sum(values, Decimal(0)) / Decimal(period)
+    ranges = sorted(row.high - row.low for row in rows[-period:])
+    middle = len(ranges) // 2
+    return (
+        ranges[middle]
+        if len(ranges) % 2
+        else (ranges[middle - 1] + ranges[middle]) / Decimal(2)
+    )
 
 
 def _pivots(
@@ -201,36 +199,33 @@ def _weekly(rows: Sequence[AnalysisBar]) -> dict[str, object]:
             trend = "DOWNTREND"
         else:
             trend = "RANGE_OR_TRANSITION"
-    average = sum((item.close for item in weekly[-20:]), Decimal(0)) / Decimal(
-        min(20, len(weekly))
+    prior_4w = weekly[-5:-1] if len(weekly) >= 5 else weekly[:-1]
+    four_week_mid = (
+        (max(item.high for item in prior_4w) + min(item.low for item in prior_4w))
+        / Decimal(2)
+        if prior_4w
+        else weekly[-1].close
     )
-    prior_window = weekly[-21:-1] if len(weekly) >= 21 else weekly[:-1]
-    prior_average = (
-        sum((item.close for item in prior_window), Decimal(0))
-        / Decimal(len(prior_window))
-        if prior_window
-        else average
-    )
-    above_20w = weekly[-1].close > average
-    slope_up = average > prior_average
+    above_mid = weekly[-1].close > four_week_mid
+    higher_close = len(weekly) >= 2 and weekly[-1].close > weekly[-2].close
     prior_week_low = weekly[-2].low if len(weekly) >= 2 else weekly[-1].low
-    if above_20w and (
-        slope_up or trend == "UPTREND" or weekly[-1].close > prior_week_low
+    if trend == "UPTREND" or (
+        above_mid and (higher_close or weekly[-1].close > prior_week_low)
     ):
         alignment = "ALIGNED_UP"
-    elif not above_20w and (trend == "DOWNTREND" or not slope_up):
+    elif not above_mid and (trend == "DOWNTREND" or not higher_close):
         alignment = "WEAK"
     else:
         alignment = "TRANSITION"
     return {
         "trend": trend,
         "alignment": alignment,
-        "twenty_week_slope_up": slope_up,
+        "higher_weekly_close": higher_close,
         "weeks": len(weekly),
         "sessions": len(rows),
         "last_week_close": str(weekly[-1].close),
-        "twenty_week_average": str(average),
-        "above_twenty_week_average": above_20w,
+        "prior_four_week_mid": str(four_week_mid.quantize(Decimal("0.01"))),
+        "above_prior_four_week_mid": above_mid,
     }
 
 
@@ -348,12 +343,12 @@ def _gate(
     }
 
 
-def _atr_gate(atr: Decimal | None) -> dict[str, object]:
+def _range20_gate(range20: Decimal | None) -> dict[str, object]:
     return _gate(
-        "ATR_AVAILABLE",
-        "PASS" if atr is not None else "UNAVAILABLE",
-        str(atr.quantize(Decimal("0.01"))) if atr is not None else None,
-        "atr20 present",
+        "RANGE20_AVAILABLE",
+        "PASS" if range20 is not None and range20 > 0 else "UNAVAILABLE",
+        str(range20.quantize(Decimal("0.01"))) if range20 is not None else None,
+        "range20 present",
     )
 
 
@@ -411,20 +406,20 @@ def _demand_gate(demand: dict[str, object], close: Decimal) -> dict[str, object]
     )
 
 
-def _extension_gate(extension_atr: Decimal | None) -> dict[str, object]:
-    if extension_atr is None:
+def _extension_gate(extension_range: Decimal | None) -> dict[str, object]:
+    if extension_range is None:
         status = "UNAVAILABLE"
-    elif extension_atr <= _EXTENSION_MAX_ATR:
+    elif extension_range <= _EXTENSION_MAX_RANGE:
         status = "PASS"
     else:
         status = "FAIL"
     return _gate(
-        "EXTENSION_WITHIN_2_ATR",
+        "EXTENSION_WITHIN_2_RANGE",
         status,
-        str(extension_atr.quantize(Decimal("0.01")))
-        if extension_atr is not None
+        str(extension_range.quantize(Decimal("0.01")))
+        if extension_range is not None
         else None,
-        "<=2.00 ATR above broken high",
+        "<=2.00 range20 above broken high",
     )
 
 
@@ -467,25 +462,25 @@ def _risk_gate(risk_atr: Decimal | None) -> dict[str, object]:
 
 
 def _research_policy(
-    atr: Decimal | None,
+    range20: Decimal | None,
     volume: dict[str, object],
     retest: dict[str, object],
     weekly: dict[str, object],
     demand: dict[str, object],
     close: Decimal,
-    extension_atr: Decimal | None,
-    risk_atr: Decimal | None,
+    extension_range: Decimal | None,
+    risk_range: Decimal | None,
     candle: AnalysisBar,
 ) -> dict[str, object]:
     gates: list[dict[str, object]] = [
-        _atr_gate(atr),
+        _range20_gate(range20),
         _volume_gate(volume),
         _candle_gate(candle),
         _retest_gate(retest),
         _weekly_gate(weekly),
         _demand_gate(demand, close),
-        _extension_gate(extension_atr),
-        _risk_gate(risk_atr),
+        _extension_gate(extension_range),
+        _risk_gate(risk_range),
     ]
     failed = [str(gate["id"]) for gate in gates if gate["status"] == "FAIL"]
     pending = [str(gate["id"]) for gate in gates if gate["status"] == "PENDING"]
@@ -953,7 +948,7 @@ def _candidate_inputs(
     return event_session, broken_high, display_stop, stop, stop_source
 
 
-_ATR_STOP_MULTIPLIER: Final = Decimal("2.50")
+_RANGE_STOP_MULTIPLIER: Final = Decimal("2.50")
 
 
 def _candle_metrics(candle: AnalysisBar) -> dict[str, object]:
@@ -978,17 +973,19 @@ def _candle_metrics(candle: AnalysisBar) -> dict[str, object]:
 def _effective_risk_and_headroom(
     close: Decimal,
     stop: Decimal | None,
-    atr: Decimal | None,
+    range20: Decimal | None,
     nearest_resistance: dict[str, object] | None,
 ) -> dict[str, str | None]:
-    atr_stop: Decimal | None = None
-    if atr is not None and atr > 0:
-        cap_stop = close - (atr * _ATR_STOP_MULTIPLIER)
-        atr_stop = max(stop, cap_stop) if stop is not None else cap_stop
+    range_stop: Decimal | None = None
+    if range20 is not None and range20 > 0:
+        cap_stop = close - (range20 * _RANGE_STOP_MULTIPLIER)
+        range_stop = max(stop, cap_stop) if stop is not None else cap_stop
     elif stop is not None:
-        atr_stop = stop
-    eff_risk = close - atr_stop if atr_stop is not None else None
-    eff_risk_atr = eff_risk / atr if eff_risk is not None and atr and atr > 0 else None
+        range_stop = stop
+    eff_risk = close - range_stop if range_stop is not None else None
+    eff_risk_range = (
+        eff_risk / range20 if eff_risk is not None and range20 and range20 > 0 else None
+    )
     rtr: Decimal | None = None
     if (
         nearest_resistance is not None
@@ -1000,14 +997,14 @@ def _effective_risk_and_headroom(
         if res_price > close:
             rtr = (res_price - close) / eff_risk
     return {
-        "atr_bounded_stop": str(atr_stop.quantize(Decimal("0.01")))
-        if atr_stop is not None
+        "range_bounded_stop": str(range_stop.quantize(Decimal("0.01")))
+        if range_stop is not None
         else None,
         "effective_risk_per_share": str(eff_risk.quantize(Decimal("0.01")))
         if eff_risk is not None
         else None,
-        "effective_risk_atr": str(eff_risk_atr.quantize(Decimal("0.01")))
-        if eff_risk_atr is not None
+        "effective_risk_range": str(eff_risk_range.quantize(Decimal("0.01")))
+        if eff_risk_range is not None
         else None,
         "reward_to_resistance": str(rtr.quantize(Decimal("0.01")))
         if rtr is not None
@@ -1144,12 +1141,12 @@ def _analyze_member(
             requirement="event session in retained window",
             sessions=len(bars),
         )
-    atr = _atr(bars)
+    range20 = _median_range20(bars)
     current = bars[-1]
     volume = _volume(bars, event_index)
     retest = _retest(bars, event_index, broken_high)
     pivots = _pivots(bars, _PIVOT_RADIUS)
-    tolerance = (atr or Decimal("0")) * Decimal("0.5")
+    tolerance = current.close * Decimal("0.01")
     clusters = _clusters(pivots, bars, tolerance)
     resistance = [
         cluster
@@ -1170,24 +1167,28 @@ def _analyze_member(
     weekly = _weekly(bars)
     demand = _demand_zone(bars, event_index)
     extension = current.close - broken_high
-    extension_atr = extension / atr if atr else None
+    extension_range = extension / range20 if range20 and range20 > 0 else None
     risk_per_share = current.close - Decimal(str(stop)) if stop is not None else None
-    risk_atr = risk_per_share / atr if risk_per_share is not None and atr else None
-    atr_percent = atr / current.close * 100 if atr and current.close else None
-    nearest_resistance = resistance[0] if resistance else None
-    nearest_support = support[0] if support else None
-    resistance_distance_atr = (
-        (Decimal(str(nearest_resistance["price"])) - current.close) / atr
-        if nearest_resistance is not None and atr
+    risk_range = (
+        risk_per_share / range20
+        if risk_per_share is not None and range20 and range20 > 0
         else None
     )
-    support_distance_atr = (
-        (current.close - Decimal(str(nearest_support["price"]))) / atr
-        if nearest_support is not None and atr
+    range_percent = range20 / current.close * 100 if range20 and current.close else None
+    nearest_resistance = resistance[0] if resistance else None
+    nearest_support = support[0] if support else None
+    resistance_distance_range = (
+        (Decimal(str(nearest_resistance["price"])) - current.close) / range20
+        if nearest_resistance is not None and range20 and range20 > 0
+        else None
+    )
+    support_distance_range = (
+        (current.close - Decimal(str(nearest_support["price"]))) / range20
+        if nearest_support is not None and range20 and range20 > 0
         else None
     )
     eff_risk_fields = _effective_risk_and_headroom(
-        current.close, stop, atr, nearest_resistance
+        current.close, stop, range20, nearest_resistance
     )
     rs_context = _member_relative_strength(bars, candidate, scan_context)
     breadth_context = (
@@ -1217,8 +1218,8 @@ def _analyze_member(
         flags.append("WEEKLY_TREND_NOT_UP")
     if demand.get("tested_after_event") is True:
         flags.append("DEMAND_ZONE_TESTED")
-    if extension_atr is not None and extension_atr > _EXTENSION_MAX_ATR:
-        flags.append("EXTENSION_ABOVE_2_ATR")
+    if extension_range is not None and extension_range > _EXTENSION_MAX_RANGE:
+        flags.append("EXTENSION_ABOVE_2_RANGE")
     member: dict[str, object] = {
         "symbol": symbol,
         "isin": isin,
@@ -1230,9 +1231,9 @@ def _analyze_member(
             "first_session": bars[0].session.isoformat(),
             "last_session": bars[-1].session.isoformat(),
         },
-        "atr20": str(atr.quantize(Decimal("0.01"))) if atr else None,
-        "atr_percent": str(atr_percent.quantize(Decimal("0.01")))
-        if atr_percent is not None
+        "range20": str(range20.quantize(Decimal("0.01"))) if range20 else None,
+        "range_percent": str(range_percent.quantize(Decimal("0.01")))
+        if range_percent is not None
         else None,
         "volume": volume,
         "retest": retest,
@@ -1241,26 +1242,28 @@ def _analyze_member(
             "structural_stop": str(stop) if stop is not None else None,
             "structural_stop_source": stop_source,
             "display_stop": str(display_stop) if display_stop is not None else None,
-            "extension_atr": str(extension_atr.quantize(Decimal("0.01")))
-            if extension_atr is not None
+            "extension_range_units": str(extension_range.quantize(Decimal("0.01")))
+            if extension_range is not None
             else None,
             "risk_per_share": str(risk_per_share.quantize(Decimal("0.01")))
             if risk_per_share is not None
             else None,
-            "risk_atr": str(risk_atr.quantize(Decimal("0.01")))
-            if risk_atr is not None
+            "risk_range_units": str(risk_range.quantize(Decimal("0.01")))
+            if risk_range is not None
             else None,
             "resistance": resistance,
             "support": support,
             "nearest_resistance": nearest_resistance,
             "nearest_support": nearest_support,
-            "resistance_distance_atr": str(
-                resistance_distance_atr.quantize(Decimal("0.01"))
+            "resistance_distance_range": str(
+                resistance_distance_range.quantize(Decimal("0.01"))
             )
-            if resistance_distance_atr is not None
+            if resistance_distance_range is not None
             else None,
-            "support_distance_atr": str(support_distance_atr.quantize(Decimal("0.01")))
-            if support_distance_atr is not None
+            "support_distance_range": str(
+                support_distance_range.quantize(Decimal("0.01"))
+            )
+            if support_distance_range is not None
             else None,
             **eff_risk_fields,
         },
@@ -1273,14 +1276,14 @@ def _analyze_member(
         "flags": flags,
     }
     member["policy"] = _research_policy(
-        atr,
+        range20,
         volume,
         retest,
         weekly,
         demand,
         current.close,
-        extension_atr,
-        risk_atr,
+        extension_range,
+        risk_range,
         bars[event_index],
     )
     member["research_tier"] = evaluate_research_tier(member)
