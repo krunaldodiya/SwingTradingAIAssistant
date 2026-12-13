@@ -44,6 +44,7 @@ class RiskPolicy:
     require_healthy_regime: bool = True
     allow_unfiltered: bool = False
     allow_extended_breadth: bool = False
+    allow_bull_trend: bool = False
     max_sector_positions: int | None = DEFAULT_MAX_SECTOR_POSITIONS
     max_correlation: float | None = DEFAULT_MAX_CORRELATION
     correlation_lookback: int = DEFAULT_CORRELATION_LOOKBACK
@@ -55,12 +56,15 @@ class RiskPolicy:
     dd_throttle_2_pct: float = DEFAULT_DD_THROTTLE_2_PCT
 
     def __post_init__(self) -> None:
-        if type(self.require_healthy_regime) is not bool:
-            raise ValueError("require_healthy_regime must be boolean")
-        if type(self.allow_unfiltered) is not bool:
-            raise ValueError("allow_unfiltered must be boolean")
-        if type(self.allow_extended_breadth) is not bool:
-            raise ValueError("allow_extended_breadth must be boolean")
+        for flag in (
+            "require_healthy_regime",
+            "allow_unfiltered",
+            "allow_extended_breadth",
+            "allow_bull_trend",
+            "earnings_blackout_enabled",
+        ):
+            if type(getattr(self, flag)) is not bool:
+                raise ValueError(f"{flag} must be boolean")
         if self.max_sector_positions is not None and (
             type(self.max_sector_positions) is not int or self.max_sector_positions < 1
         ):
@@ -78,8 +82,6 @@ class RiskPolicy:
             math.isnan(self.max_heat_pct) or not 0 < self.max_heat_pct <= 100
         ):
             raise ValueError("max_heat_pct must be in (0, 100] or None")
-        if type(self.earnings_blackout_enabled) is not bool:
-            raise ValueError("earnings_blackout_enabled must be boolean")
         if (
             type(self.earnings_blackout_sessions) is not int
             or not 1 <= self.earnings_blackout_sessions <= 30
@@ -248,6 +250,8 @@ def load_event_blackout_evidence(
 def normalize_regime_label(regime_label: str | None) -> str:
     """Map live-scan and evaluator regime labels to one canonical vocabulary."""
     text = (regime_label or "").strip().upper()
+    if text in {"BULL_TREND_POSITIVE", "BULL_TREND"}:
+        return "BULL_TREND_POSITIVE"
     if text in {
         "HEALTHY_RECOVERY_THRUST",
         "RECOVERY_THRUST",
@@ -255,8 +259,12 @@ def normalize_regime_label(regime_label: str | None) -> str:
         "HEALTHY_RECOVERY",
     }:
         return "HEALTHY_RECOVERY_THRUST"
+    if text in {"BULL_TREND_POSITIVE", "BULL_TREND"}:
+        return "BULL_TREND_POSITIVE"
     if text in {"EXTENDED_HIGH_BREADTH", "EXTENDED_FROTHY", "FROTHY_CAUTION"}:
         return "EXTENDED_HIGH_BREADTH"
+    if text in {"BULL_TREND_POSITIVE", "BULL_TREND"}:
+        return "BULL_TREND_POSITIVE"
     if text in {
         "WEAK_OR_DETERIORATING",
         "BEAR_WASHOUT",
@@ -271,8 +279,12 @@ def regime_risk_scale(
     policy: RiskPolicy, regime_label: str, *, tight_base_eligible: bool
 ) -> float:
     """Regime multiplier for effective risk (drawdown scaling applied downstream)."""
+    if policy.allow_unfiltered or not policy.require_healthy_regime:
+        return 1.0
     label = normalize_regime_label(regime_label)
     if label == "HEALTHY_RECOVERY_THRUST":
+        return 1.0
+    if label == "BULL_TREND_POSITIVE" and policy.allow_bull_trend:
         return 1.0
     if label == "EXTENDED_HIGH_BREADTH" and policy.allow_extended_breadth:
         return 1.0
@@ -309,6 +321,7 @@ def check_entry(  # noqa: C901 - explicit risk precedence
     event_evidence: EventBlackoutEvidence | None = None,
     extension_atr: float | None = None,
     contraction_ratio_5d: float | None = None,
+    active_heat_pct: float | None = None,
 ) -> RiskRejection | None:
     """Evaluate one candidate against the portfolio risk policy."""
     label = normalize_regime_label(regime_label)
@@ -317,7 +330,9 @@ def check_entry(  # noqa: C901 - explicit risk precedence
         and not policy.allow_unfiltered
         and label != "HEALTHY_RECOVERY_THRUST"
     ):
-        if label == "EXTENDED_HIGH_BREADTH" and policy.allow_extended_breadth:
+        if label == "BULL_TREND_POSITIVE" and policy.allow_bull_trend:
+            pass  # bull trend regime explicitly admitted at full scale
+        elif label == "EXTENDED_HIGH_BREADTH" and policy.allow_extended_breadth:
             pass  # extended bull breadth explicitly admitted at full scale
         elif (
             label == "EXTENDED_HIGH_BREADTH"
@@ -361,7 +376,12 @@ def check_entry(  # noqa: C901 - explicit risk precedence
                 "SECTOR_CAP", f"{sector} already has {count} position(s)"
             )
     if policy.max_heat_pct is not None:
-        heat_after = (len(active_symbols) + 1) * risk_pct
+        current_heat = (
+            len(active_symbols) * risk_pct
+            if active_heat_pct is None
+            else active_heat_pct
+        )
+        heat_after = current_heat + risk_pct
         if heat_after > policy.max_heat_pct:
             return RiskRejection(
                 "HEAT_CAP",

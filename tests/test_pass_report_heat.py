@@ -556,3 +556,77 @@ def test_staged_paper_section_rendered_when_scoreboard_present(tmp_path: Path):
     built_stale = report.build_report(tmp_path, day)
     assert built_stale is not None
     assert "stale: scoreboard session 2025-12-31" in report.render(built_stale)
+
+
+def test_pass_report_provider_autodetect_admission_and_leadership_sizing(
+    tmp_path: Path, monkeypatch
+):
+    _artifacts(tmp_path)
+    # Create nse-bhavcopy store directory (no bharatstock dir) and omit scan price_provider
+    (tmp_path / "adjusted_daily" / "provider=nse-bhavcopy").mkdir(parents=True)
+    scan_path = tmp_path / "daily-scan" / "scan-2026-12-09.json"
+    page = json.loads(scan_path.read_text())
+    page["scan"].pop("price_provider", None)
+    page["scan"]["market_regime"]["breadth_v2"] = {
+        "regime_v2": "BULL_TREND_POSITIVE",
+        "leadership_watchlist": [
+            {
+                "rank": 1,
+                "symbol": "LEAD1",
+                "universe_tier": "NIFTY_100",
+                "performance_score": "+20.0%",
+                "current_price_inr": "100",
+                "prior_20d_high_inr": "96",
+                "atr_bounded_stop_inr": "92",
+                "setup_tier": "TIGHT_BASE_LEADER",
+                "regime_actionability": "ACTIONABLE_BULL_TREND",
+            }
+        ],
+    }
+    scan_path.write_text(json.dumps(page))
+
+    seen_providers: list[str] = []
+
+    def _fake_load(root, symbols, provider):
+        seen_providers.append(provider)
+        return {
+            "AAA": _bars(last10_low="92"),
+            "LEAD1": _bars(last10_low="92"),
+        }
+
+    monkeypatch.setattr(report, "_load_historical_bars_by_symbol", _fake_load)
+    built = report.build_report(
+        tmp_path, "2026-12-09", portfolio_heat=_heat_payload(), risk_pct=1.0
+    )
+    assert built is not None
+    assert seen_providers == ["nse-bhavcopy"]
+    sizing = built["rows"][0]["sizing"]
+    assert sizing["admission_status"] == "ADMITTED"
+    assert sizing["shares"] == 25
+    lead_sizing = built["leadership_sizing"]
+    assert len(lead_sizing) == 1
+    assert lead_sizing[0]["symbol"] == "LEAD1"
+    assert lead_sizing[0]["shares"] > 0
+    assert lead_sizing[0]["admission_status"] == "ADMITTED"
+    assert "Leadership sizing" in report.render(built)
+
+    # Now make sector count == 2 for AAA's sector -> BLOCKED and shares == 0
+    heat_sector_full = _heat_payload()
+    heat_sector_full["sector_counts"] = {"Financial Services": 2}
+    blocked_report = report.build_report(
+        tmp_path,
+        "2026-12-09",
+        portfolio_heat=heat_sector_full,
+        risk_pct=1.0,
+        provider="nse-bhavcopy",
+    )
+    assert blocked_report is not None
+    blocked_sizing = blocked_report["rows"][0]["sizing"]
+    assert blocked_sizing["admission_status"] == "BLOCKED"
+    assert blocked_sizing["shares"] == 0
+    assert "SECTOR_CAP_REACHED" in blocked_sizing["labels"]
+
+    # Without portfolio_heat, leadership_sizing must stay absent so contract is unchanged
+    no_heat = report.build_report(tmp_path, "2026-12-09")
+    assert no_heat is not None
+    assert "leadership_sizing" not in no_heat

@@ -440,3 +440,105 @@ def test_allow_extended_breadth_admits_caution_but_blocks_weak() -> None:
     )
     with pytest.raises(ValueError, match="allow_extended_breadth"):
         RiskPolicy(allow_extended_breadth=cast(Any, "yes"))
+
+
+def test_regime_risk_scale_respects_allow_unfiltered_and_bull_trend() -> None:
+    unfiltered_dyn = RiskPolicy(allow_unfiltered=True, risk_scaling="dynamic")
+    no_regime_dyn = RiskPolicy(require_healthy_regime=False, risk_scaling="dynamic")
+    for pol in (unfiltered_dyn, no_regime_dyn):
+        assert (
+            regime_risk_scale(pol, "WEAK_OR_DETERIORATING", tight_base_eligible=False)
+            == 1.0
+        )
+        assert regime_risk_scale(pol, "UNKNOWN", tight_base_eligible=False) == 1.0
+        assert (
+            regime_risk_scale(pol, "EXTENDED_HIGH_BREADTH", tight_base_eligible=False)
+            == 1.0
+        )
+
+    assert (
+        regime_risk_scale(
+            RiskPolicy(risk_scaling="dynamic"),
+            "BULL_TREND_POSITIVE",
+            tight_base_eligible=True,
+        )
+        == 0.0
+    )
+    bull_pol = RiskPolicy(
+        allow_bull_trend=True,
+        risk_scaling="dynamic",
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=None,
+    )
+    assert (
+        check_entry(
+            symbol="A",
+            regime_label="BULL_TREND_POSITIVE",
+            entry_session=date(2026, 1, 5),
+            active_symbols=[],
+            sectors={},
+            returns={},
+            risk_pct=1.0,
+            policy=bull_pol,
+        )
+        is None
+    )
+    assert (
+        check_entry(
+            symbol="A",
+            regime_label="WEAK_OR_DETERIORATING",
+            entry_session=date(2026, 1, 5),
+            active_symbols=[],
+            sectors={},
+            returns={},
+            risk_pct=1.0,
+            policy=bull_pol,
+        ).reason
+        == "REGIME_BLOCKED"
+    )
+    assert (
+        regime_risk_scale(bull_pol, "BULL_TREND_POSITIVE", tight_base_eligible=False)
+        == 1.0
+    )
+    with pytest.raises(ValueError, match="allow_bull_trend"):
+        RiskPolicy(allow_bull_trend=cast(Any, "yes"))
+
+
+def test_check_entry_uses_explicit_active_heat_pct() -> None:
+    policy = RiskPolicy(
+        require_healthy_regime=False,
+        allow_unfiltered=True,
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=5.0,
+    )
+    # Two open positions each sized at 1.0% (total 2.0%) + 2.0% candidate = 4.0% <= 5.0%
+    # (Without active_heat_pct, len(active)*2.0 + 2.0 = 6.0 would falsely block.)
+    assert (
+        check_entry(
+            symbol="CCC",
+            regime_label="HEALTHY_BULL_THRUST",
+            entry_session=date(2026, 1, 5),
+            active_symbols=["AAA", "BBB"],
+            sectors={},
+            returns={},
+            risk_pct=2.0,
+            policy=policy,
+            active_heat_pct=2.0,
+        )
+        is None
+    )
+    rejected = check_entry(
+        symbol="CCC",
+        regime_label="HEALTHY_BULL_THRUST",
+        entry_session=date(2026, 1, 5),
+        active_symbols=["AAA"],
+        sectors={},
+        returns={},
+        risk_pct=1.0,
+        policy=policy,
+        active_heat_pct=4.5,
+    )
+    assert rejected is not None
+    assert rejected.reason == "HEAT_CAP"

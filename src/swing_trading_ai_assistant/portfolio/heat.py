@@ -162,6 +162,29 @@ def _coverage_labels(
     return coverage, classification
 
 
+def _allocate_stop_tranches(
+    held: Decimal, operative: list[tuple[str, Decimal, Decimal]]
+) -> tuple[tuple[tuple[Decimal, Decimal], ...], Decimal, Decimal | None]:
+    operative.sort(key=lambda item: (-item[1], item[0]))
+    tranches: list[tuple[Decimal, Decimal]] = []
+    remaining = held
+    for _, trigger, qty in operative:
+        if remaining <= 0:
+            break
+        alloc = min(remaining, qty)
+        if alloc > 0:
+            tranches.append((trigger, alloc))
+            remaining -= alloc
+    covered = sum((qty for _, qty in tranches), Decimal("0"))
+    if len(tranches) == 1:
+        stop: Decimal | None = tranches[0][0]
+    elif covered > 0:
+        stop = sum((trigger * qty for trigger, qty in tranches), Decimal("0")) / covered
+    else:
+        stop = None
+    return tuple(tranches), covered, stop
+
+
 def _classify(holding: HoldingRow, rules: list[GttRecord]) -> dict[str, object]:
     """Coverage classification for one holding against matched SELL rules."""
     held = holding.quantity + holding.t1_quantity
@@ -180,8 +203,7 @@ def _classify(holding: HoldingRow, rules: list[GttRecord]) -> dict[str, object]:
             non_protective = True
         elif kind == "UNKNOWN":
             unknown = True
-    operative.sort(key=lambda item: item[0])
-    covered = min(held, sum((qty for _, _, qty in operative), Decimal("0")))
+    tranches, covered, stop = _allocate_stop_tranches(held, operative)
     coverage, classification = _coverage_labels(
         held=held,
         covered=covered,
@@ -190,12 +212,12 @@ def _classify(holding: HoldingRow, rules: list[GttRecord]) -> dict[str, object]:
         non_protective=non_protective,
         has_operative=bool(operative),
     )
-    stop = operative[0][1] if operative and covered > 0 else None
     return {
         "held_qty": held,
         "covered_qty": covered,
         "uncovered_qty": max(Decimal("0"), held - covered),
         "stop": stop,
+        "tranches": tranches,
         "coverage_status": coverage,
         "gtt_classification": classification,
     }
@@ -247,15 +269,20 @@ def build_heat_payload(
         sector_sums[sector_key] = (
             sector_sums.get(sector_key, Decimal("0")) + current_value
         )
-        open_risk = (
-            max(Decimal("0"), (holding.last_price - stop) * covered)
-            if stop is not None
-            else Decimal("0")
+        tranches = cast("tuple[tuple[Decimal, Decimal], ...]", info["tranches"])
+        open_risk = sum(
+            (
+                max(Decimal("0"), (holding.last_price - t_stop) * t_qty)
+                for t_stop, t_qty in tranches
+            ),
+            Decimal("0"),
         )
-        entry_risk = (
-            max(Decimal("0"), (holding.average_price - stop) * covered)
-            if stop is not None
-            else Decimal("0")
+        entry_risk = sum(
+            (
+                max(Decimal("0"), (holding.average_price - t_stop) * t_qty)
+                for t_stop, t_qty in tranches
+            ),
+            Decimal("0"),
         )
         uncovered_notional = uncovered * holding.last_price
         protected_heat += open_risk

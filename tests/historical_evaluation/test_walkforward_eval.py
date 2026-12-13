@@ -1893,3 +1893,223 @@ def test_bm20_near_high_strategies_and_min_atr_pct(tmp_path: Path) -> None:
         )
         == 0
     )
+
+
+def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    start = date(2026, 1, 1)
+    rows: list[dict[str, object]] = []
+    # 140 days: PEER1/PEER2 have bm20 > 0 while short-term 5-day breadth drops before breakout
+    # (simulating healthy uptrend pullback classified as WEAK_OR_DETERIORATING under legacy rule).
+    for i in range(155):
+        d = start + timedelta(days=i)
+        if i < 128:
+            c_lead = 100.0 + i * 0.25
+        elif i <= 134:
+            c_lead = 131.5
+        elif i == 135:
+            c_lead = 135.0
+        else:
+            c_lead = 135.0 + (i - 135) * 0.9
+        rows.append(
+            {
+                "symbol": "LEAD",
+                "session": d,
+                "open": c_lead - 0.5,
+                "high": c_lead + 0.3,
+                "low": c_lead - 1.5,
+                "close": c_lead,
+                "volume": 3_000_000,
+            }
+        )
+        for peer_idx in range(3):
+            if i < 131:
+                cp = 100.0 + i * 0.18
+            elif 131 <= i <= 135:
+                cp = 123.5 - (i - 130) * 0.45
+            else:
+                cp = 121.3 + (i - 135) * 0.30
+            rows.append(
+                {
+                    "symbol": f"PEER{peer_idx}",
+                    "session": d,
+                    "open": cp - 0.2,
+                    "high": cp + 0.4,
+                    "low": cp - 0.4,
+                    "close": cp,
+                    "volume": 3_000_000,
+                }
+            )
+    _write_parquet_bars(tmp_path, rows)
+
+    legacy = run_walkforward_evaluation(
+        tmp_path,
+        split_date=start + timedelta(days=100),
+        strategies=("leadership_20d_bo_filtered",),
+    )
+    bull = run_walkforward_evaluation(
+        tmp_path,
+        split_date=start + timedelta(days=100),
+        strategies=("leadership_20d_bo_filtered",),
+        bull_trend_regime=True,
+        trail_ema=20,
+        target_r=0.0,
+        max_hold=15,
+        max_slots=6,
+        risk_per_trade_pct=2.0,
+        risk_policy=RiskPolicy(
+            allow_bull_trend=True,
+            max_sector_positions=None,
+            max_correlation=None,
+            max_heat_pct=None,
+            risk_scaling="dynamic",
+        ),
+    )
+    bull_strat = cast(dict[str, dict[str, Any]], bull["strategies"])[
+        "leadership_20d_bo_filtered"
+    ]
+    assert (
+        cast(dict[str, dict[str, Any]], legacy["strategies"])[
+            "leadership_20d_bo_filtered"
+        ]["overall"]["trades"]
+        == 0
+    )
+    assert bull_strat["overall"]["trades"] >= 1
+    assert bull_strat["portfolio"]["trades_taken"] >= 1
+    assert bull_strat["portfolio"]["net_pnl_inr"] != 0.0
+
+    # Dynamic allow_unfiltered must size at 1.0x instead of 0.0x on WEAK_OR_DETERIORATING
+    dyn_unfilt = run_walkforward_evaluation(
+        tmp_path,
+        split_date=start + timedelta(days=100),
+        strategies=("leadership_20d_bm20",),
+        max_slots=6,
+        risk_per_trade_pct=2.0,
+        risk_policy=RiskPolicy(
+            allow_unfiltered=True,
+            max_sector_positions=None,
+            max_correlation=None,
+            max_heat_pct=None,
+            risk_scaling="dynamic",
+        ),
+    )
+    dyn_port = cast(dict[str, dict[str, Any]], dyn_unfilt["strategies"])[
+        "leadership_20d_bm20"
+    ]["portfolio"]
+    assert dyn_port["trades_taken"] >= 1
+    assert dyn_port["net_pnl_inr"] != 0.0
+
+    capsys.readouterr()
+    assert (
+        main(
+            [
+                "--storage-root",
+                str(tmp_path),
+                "--profile",
+                "swing-growth-dynamic",
+                "--output",
+                "json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assump = payload["execution_assumptions"]
+    assert assump["profile"] == "swing-growth-dynamic"
+    assert assump["bull_trend_regime"] is True
+    assert assump["trail_ema_sessions"] == 20
+    assert assump["target_r"] == 0.0
+    assert assump["max_hold_sessions"] == 35
+    assert assump["breakeven_at_r"] == 1.0
+    assert assump["portfolio_ranking_key"] == "low_extension"
+    assert assump["portfolio_max_slots"] == 6
+    assert assump["portfolio_risk_per_trade_pct"] == 2.0
+    assert assump["risk_policy"]["allow_bull_trend"] is True
+    assert assump["risk_policy"]["risk_scaling"] == "dynamic"
+
+
+def test_simulate_portfolio_tracks_scaled_active_heat_under_dynamic_scaling() -> None:
+    def _mk(
+        symbol: str,
+        entry_day: date,
+        regime: str,
+        *,
+        ext: float | None = None,
+        c5: float | None = None,
+        rs: float = 10.0,
+    ) -> SimulatedTrade:
+        return SimulatedTrade(
+            symbol=symbol,
+            signal_session=entry_day - timedelta(days=1),
+            entry_session=entry_day,
+            exit_session=date(2026, 1, 20),
+            entry_price=100.0,
+            stop_price=95.0,
+            target_price=110.0,
+            exit_price=105.0,
+            exit_reason="TARGET_HIT",
+            gross_r=1.0,
+            net_r=1.0,
+            rs_score=rs,
+            extension_atr=ext,
+            contraction_ratio_5d=c5,
+            regime_label=regime,
+        )
+
+    # Case 1 (underestimation guard): AAA enters at 4.0% on HEALTHY; BBB at 2.0%
+    # under EXTENDED_HIGH_BREADTH gives 4+2=6.0% > 5.0% cap (naive len*2+2=4%).
+    policy_cap5 = RiskPolicy(
+        require_healthy_regime=True,
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=5.0,
+        risk_scaling="dynamic",
+    )
+    res_block = simulate_portfolio(
+        [
+            _mk("AAA", date(2026, 1, 5), "HEALTHY_RECOVERY_THRUST"),
+            _mk("BBB", date(2026, 1, 6), "EXTENDED_HIGH_BREADTH", ext=1.0, c5=0.5),
+        ],
+        max_slots=6,
+        risk_per_trade_pct=4.0,
+        risk_policy=policy_cap5,
+    )
+    assert res_block["trades_taken"] == 1
+    assert cast(dict[str, int], res_block["risk_rejections"]).get("HEAT_CAP", 0) == 1
+
+    # Case 2 (overestimation guard): AAA & BBB enter at 2.0% each (total 4.0% heat);
+    # CCC arrives at 4.0% under 8.5% cap -> 4+4=8.0% <= 8.5% (naive 3*4=12%).
+    policy_cap85 = RiskPolicy(
+        require_healthy_regime=True,
+        max_sector_positions=None,
+        max_correlation=None,
+        max_heat_pct=8.5,
+        risk_scaling="dynamic",
+    )
+    res_admit = simulate_portfolio(
+        [
+            _mk(
+                "AAA",
+                date(2026, 1, 5),
+                "EXTENDED_HIGH_BREADTH",
+                ext=1.0,
+                c5=0.5,
+                rs=10.0,
+            ),
+            _mk(
+                "BBB",
+                date(2026, 1, 5),
+                "EXTENDED_HIGH_BREADTH",
+                ext=1.0,
+                c5=0.5,
+                rs=9.0,
+            ),
+            _mk("CCC", date(2026, 1, 6), "HEALTHY_RECOVERY_THRUST", rs=8.0),
+        ],
+        max_slots=6,
+        risk_per_trade_pct=4.0,
+        risk_policy=policy_cap85,
+    )
+    assert res_admit["trades_taken"] == 3
+    assert "HEAT_CAP" not in cast(dict[str, int], res_admit["risk_rejections"])
