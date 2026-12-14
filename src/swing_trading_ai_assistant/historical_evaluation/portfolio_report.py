@@ -288,6 +288,23 @@ def _release_calendar_positions(
     return still, equity, peak
 
 
+def _month_names(
+    first_year: int, last_year: int, end_date: date | None
+) -> tuple[str, ...]:
+    bound = (
+        date(last_year, 12, 31)
+        if end_date is None
+        else min(date(last_year, 12, 31), end_date)
+    )
+    if bound < date(first_year, 1, 1):
+        return ()
+    return tuple(
+        f"{yr}-{month}"
+        for yr in range(first_year, bound.year + 1)
+        for month in (_MONTHS[: bound.month] if yr == bound.year else _MONTHS)
+    )
+
+
 def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     trades: Sequence[wf.SimulatedTrade],
     closes: dict[str, dict[date, float]],
@@ -306,8 +323,17 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
 ) -> tuple[list[MonthEquity], float, int, list[RiskRejection]]:
     """Simulate one year or continuous multi-year range at month-end MTM."""
     first_year = year if start_year is None else start_year
+    if (
+        type(first_year) is not int
+        or type(year) is not int
+        or not 1 <= first_year <= 9999
+        or not 1 <= year <= 9999
+    ):
+        raise ValueError("start_year and year must be valid calendar years")
     if first_year > year:
         raise ValueError("start_year must be on or before year")
+    if end_date < date(first_year, 1, 1):
+        raise ValueError("end_date must be on or after start_year")
     risk = _validated_risk_fraction(risk_pct)
     dynamic = risk_policy is not None and risk_policy.risk_scaling == "dynamic"
     mtm_mode = dynamic and bool(closes)
@@ -338,15 +364,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     taken = 0
     rejections: list[RiskRejection] = []
     rows: list[MonthEquity] = []
-    month_names = tuple(
-        f"{yr}-{month}"
-        for yr in range(first_year, year + 1)
-        for month in (
-            _MONTHS[: end_date.month]
-            if end_date.year == yr and end_date.month != 12
-            else _MONTHS
-        )
-    )
+    month_names = _month_names(first_year, year, end_date)
     for month in month_names:
         month_start = last_snapshot
         month_days = by_month.get(month, [])
@@ -495,6 +513,7 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
     identity: dict[str, tuple[str, str]],
     rejections_by_risk: dict[str, dict[str, list[RiskRejection]]],
     max_slots: int = DEFAULT_MAX_SLOTS,
+    continuous: bool = False,
 ) -> None:
     (folder / "signals").mkdir(mode=0o700, parents=True, exist_ok=True)
     (folder / "data").mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -526,8 +545,11 @@ def _write_month_folder(  # noqa: C901 - multi-file report writer
             if rejections
         ]
         if rejection_lines:
+            scope_label = "full window" if continuous else "full year"
             summary += (
-                ["Risk-control rejections (full year):", ""] + rejection_lines + [""]
+                [f"Risk-control rejections ({scope_label}):", ""]
+                + rejection_lines
+                + [""]
             )
     (folder / "monthly-summary.md").write_text("\n".join(summary) + "\n")
 
@@ -697,10 +719,24 @@ def _validate_trail_options(trail_ema: int | None, trail_mode: str | None) -> No
         raise ValueError("trail_ema and trail_mode cannot both be specified")
 
 
-def _validate_report_options(
+def _validate_risk_tiers(risk_tiers: Sequence[tuple[str, float]]) -> None:
+    if not risk_tiers:
+        raise ValueError("risk_tiers must be non-empty")
+    seen: set[str] = set()
+    for label, risk_pct in risk_tiers:
+        if not label.strip():
+            raise ValueError("risk_tier label must be non-empty")
+        if label in seen:
+            raise ValueError(f"duplicate risk_tier label: {label}")
+        seen.add(label)
+        _validated_risk_fraction(risk_pct)
+
+
+def _validate_report_options(  # noqa: C901 - explicit option validation
     *,
     start_year: int,
     end_year: int,
+    end_date: date | None = None,
     provider: str,
     capital_inr: float,
     max_slots: int,
@@ -713,18 +749,32 @@ def _validate_report_options(
     ranking_key: str,
     bull_trend_regime: bool,
     slippage_bps: float,
+    risk_tiers: Sequence[tuple[str, float]] = (("1", 1.0), ("2", 2.0)),
+    continuous: bool = False,
 ) -> None:
+    if (
+        type(start_year) is not int
+        or type(end_year) is not int
+        or not 1 <= start_year <= 9999
+        or not 1 <= end_year <= 9999
+    ):
+        raise ValueError("start_year and end_year must be valid calendar years")
     if start_year > end_year:
         raise ValueError("start_year must be on or before end_year")
+    if end_date is not None and end_date < date(start_year, 1, 1):
+        raise ValueError("end_date must be on or after start_year")
     if provider not in wf.PROVIDER_IDS:
         raise ValueError(f"unsupported provider: {provider}")
     if ranking_key not in wf.RANKING_KEYS:
         raise ValueError(f"unsupported ranking key: {ranking_key}")
     if type(bull_trend_regime) is not bool:
         raise ValueError("bull_trend_regime must be bool")
+    if type(continuous) is not bool:
+        raise ValueError("continuous must be bool")
     if max_slots < 1 or max_hold < 1:
         raise ValueError("max_slots and max_hold must be >= 1")
     _validate_trail_options(trail_ema, trail_mode)
+    _validate_risk_tiers(risk_tiers)
     bounds: tuple[tuple[str, float | None, bool], ...] = (
         ("capital_inr", capital_inr, True),
         ("target_r", target_r, False),
@@ -772,6 +822,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     _validate_report_options(
         start_year=start_year,
         end_year=end_year,
+        end_date=end_date,
         provider=provider,
         capital_inr=capital_inr,
         max_slots=max_slots,
@@ -784,6 +835,8 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         ranking_key=ranking_key,
         bull_trend_regime=bull_trend_regime,
         slippage_bps=slippage_bps,
+        risk_tiers=risk_tiers,
+        continuous=continuous,
     )
     wanted, _ = wf.resolve_evaluation_symbols(storage_root, None)
     bars = wf.load_provider_daily_bars(storage_root, wanted, provider=provider)
@@ -835,15 +888,16 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         f"- Membership snapshots: {len(membership.snapshots)}",
         "",
     ]
+    last_year = end_year if end_date is None else min(end_year, end_date.year)
     windows = (
-        [(start_year, end_year)]
+        [(start_year, last_year)]
         if continuous
-        else [(yr, yr) for yr in range(start_year, end_year + 1)]
+        else [(yr, yr) for yr in range(start_year, last_year + 1)]
     )
     for win_start_year, win_end_year in windows:
         year_start = date(win_start_year, 1, 1)
         year_end = date(win_end_year, 12, 31)
-        if end_date is not None and win_end_year == end_year:
+        if end_date is not None and win_end_year == last_year:
             year_end = min(year_end, end_date)
         strategy_trades: dict[str, list[wf.SimulatedTrade]] = {}
         selected: dict[str, set[wf.SimulatedTrade]] = {}
@@ -912,15 +966,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     ranking_key=ranking_key,
                     risk_policy=risk_policy,
                 )
-        months = [
-            f"{yr}-{month}"
-            for yr in range(win_start_year, win_end_year + 1)
-            for month in (
-                _MONTHS[: year_end.month]
-                if year_end.year == yr and year_end.month != 12
-                else _MONTHS
-            )
-        ]
+        months = _month_names(win_start_year, win_end_year, year_end)
         for month in months:
             _write_month_folder(
                 output_dir / month,
@@ -933,6 +979,7 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 identity=identity,
                 rejections_by_risk=rejections_by_risk,
                 max_slots=max_slots,
+                continuous=continuous,
             )
             index.append(f"- [{month}]({month}/README.md)")
     (output_dir / "README.md").write_text("\n".join(index) + "\n")

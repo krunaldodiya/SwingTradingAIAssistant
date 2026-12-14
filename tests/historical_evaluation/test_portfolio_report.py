@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -400,6 +401,192 @@ def test_portfolio_report_supports_swing_growth_profile_and_dynamic_mtm(
             end_date=date(2026, 6, 30),
             risk_pct=1.0,
         )
+    with pytest.raises(ValueError, match="end_date"):
+        report.simulate_calendar_portfolio(
+            [],
+            {},
+            start_year=2026,
+            year=2026,
+            end_date=date(2025, 12, 31),
+            risk_pct=1.0,
+        )
+    with pytest.raises(ValueError, match="calendar years"):
+        report.simulate_calendar_portfolio(
+            [],
+            {},
+            start_year=True,  # type: ignore[arg-type]
+            year=2026,
+            end_date=date(2026, 6, 30),
+            risk_pct=1.0,
+        )
+
+    # Validation failures for risk_tiers / continuous / end_date preserve output_dir
+    v2_existing = tmp_path / "growth_v2_reports" / "2026-06"
+    for kwargs in (
+        {"risk_tiers": ()},
+        {"risk_tiers": ((" ", 1.0),)},
+        {"risk_tiers": (("1", 1.0), ("1", 1.5))},
+        {"risk_tiers": (("1", 0.0),)},
+        {"continuous": 1},
+        {"end_date": date(2025, 12, 31)},
+    ):
+        with pytest.raises(ValueError):
+            report.generate_report_library(
+                tmp_path,
+                start_year=2026,
+                end_year=2026,
+                output_dir=tmp_path / "growth_v2_reports",
+                **kwargs,  # type: ignore[arg-type]
+            )
+    assert v2_existing.is_dir()
+
+    rc_v2_3r = report.main(
+        [
+            "--storage-root",
+            str(tmp_path),
+            "--output-dir",
+            str(tmp_path / "growth_v2_3r_reports"),
+            "--start-year",
+            "2026",
+            "--end-year",
+            "2026",
+            "--end-date",
+            "2026-06-30",
+            "--profile",
+            "swing-growth-v2-3r",
+            "--continuous",
+        ]
+    )
+    assert rc_v2_3r == 0
+    assert (
+        "swing-growth-v2-3r"
+        in (tmp_path / "growth_v2_3r_reports" / "README.md").read_text()
+    )
+
+
+def test_continuous_multiyear_preserves_open_trade_and_equity_across_year_end(
+    tmp_path: Path,
+) -> None:
+    cross_trade = _trade(
+        "CARRY",
+        signal=date(2025, 12, 29),
+        entry=date(2025, 12, 30),
+        exit_=date(2026, 1, 15),
+        entry_price=100.0,
+        stop=90.0,
+        net_r=2.0,
+    )
+    closes = {
+        "CARRY": {
+            date(2025, 12, 31): 105.0,
+            date(2026, 1, 15): 120.0,
+            date(2026, 1, 30): 120.0,
+        }
+    }
+    rows, ending, taken, _rejections = report.simulate_calendar_portfolio(
+        [cross_trade],
+        closes,
+        start_year=2025,
+        year=2026,
+        end_date=date(2026, 1, 31),
+        risk_pct=1.5,
+    )
+    assert taken == 1
+    assert [r.month for r in rows][-2:] == ["2025-12", "2026-01"]
+    dec_row, jan_row = rows[-2], rows[-1]
+    assert dec_row.end_equity > dec_row.start_equity
+    assert jan_row.start_equity == dec_row.end_equity
+    assert jan_row.end_equity == pytest.approx(ending, rel=1e-6)
+    assert jan_row.end_equity > jan_row.start_equity
+
+    # Earlier end_date must not emit post-end_date months
+    bounded_rows, _, _, _ = report.simulate_calendar_portfolio(
+        [cross_trade],
+        closes,
+        start_year=2025,
+        year=2027,
+        end_date=date(2026, 1, 31),
+        risk_pct=1.5,
+    )
+    assert [r.month for r in bounded_rows][-1] == "2026-01"
+    assert all(not r.month.startswith("2027-") for r in bounded_rows)
+
+    # Multi-year continuous report library keeps Dec-Jan trade intact (no Dec 31 WINDOW_END)
+    start = date(2025, 7, 1)
+    bar_rows: list[dict[str, object]] = []
+    for i in range(210):
+        d = start + timedelta(days=i)
+        if d.weekday() >= 5:
+            continue
+        close = 100.0 + i * 0.2
+        if d == date(2025, 12, 29):
+            close = 160.0
+        elif d > date(2025, 12, 29):
+            close = 165.0 + (d - date(2025, 12, 29)).days * 0.5
+        bar_rows.append(
+            {
+                "symbol": "CARRY",
+                "session": d,
+                "open": close - 0.5,
+                "high": close + 1.0,
+                "low": close - 2.0,
+                "close": close,
+                "volume": 8_000_000 if d == date(2025, 12, 29) else 4_000_000,
+            }
+        )
+        bar_rows.append(
+            {
+                "symbol": "FLAT",
+                "session": d,
+                "open": 200.0,
+                "high": 202.0,
+                "low": 198.0,
+                "close": 200.0,
+                "volume": 3_000_000,
+            }
+        )
+        mid = 100.0 + i * 0.05
+        bar_rows.append(
+            {
+                "symbol": "MID",
+                "session": d,
+                "open": mid - 0.5,
+                "high": mid + 1.0,
+                "low": mid - 1.0,
+                "close": mid,
+                "volume": 3_000_000,
+            }
+        )
+    _write_bars(tmp_path, bar_rows)
+    out = report.generate_report_library(
+        tmp_path,
+        start_year=2025,
+        end_year=2026,
+        output_dir=tmp_path / "cont_reports",
+        end_date=date(2026, 2, 28),
+        continuous=True,
+        risk_tiers=(("1.5", 1.5),),
+        risk_policy=RiskPolicy(max_sector_positions=None, max_correlation=None),
+    )
+    dec_sig = json.loads((out / "2025-12" / "data" / "signals.json").read_text())
+    dec_carry = [
+        s
+        for s in dec_sig["signals"]["leadership_20d_bo"]
+        if s["symbol"] == "CARRY" and s["signal_session"] == "2025-12-29"
+    ]
+    assert dec_carry
+    assert dec_carry[0]["exit_reason"] != "WINDOW_END"
+    assert dec_carry[0]["exit_session"] > "2025-12-31"
+    dec_pf = json.loads((out / "2025-12" / "data" / "portfolio.json").read_text())
+    jan_pf = json.loads((out / "2026-01" / "data" / "portfolio.json").read_text())
+    assert (
+        jan_pf["1.5"]["leadership_20d_bo"][0]["start_equity"]
+        == dec_pf["1.5"]["leadership_20d_bo"][0]["end_equity"]
+    )
+    assert (
+        "Risk-control rejections (full window):"
+        in (out / "2026-01" / "monthly-summary.md").read_text()
+    )
 
 
 def test_portfolio_sizing_enforces_cash_cap_and_min_stop() -> None:
