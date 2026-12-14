@@ -2357,3 +2357,181 @@ def test_breadth_v2_exposes_cohort_trend_positive_and_trend_actionable(
     watchlist = cast(list[dict[str, object]], breadth["leadership_watchlist"])
     assert watchlist[0]["regime_actionability"] == "FROTHY_CAUTION"
     assert watchlist[0]["trend_actionable"] is True
+
+
+def test_leadership_candidate_surfaces_stage2_pullback_reclaim_and_rejects_failures() -> (
+    None
+):
+    start = date(2026, 1, 1)
+
+    def _pb_seq(
+        *,
+        final_open: Decimal = Decimal("116.5"),
+        final_high: Decimal = Decimal("122.0"),
+        final_low: Decimal = Decimal("116.0"),
+        final_close: Decimal = Decimal("121.0"),
+        final_volume: int = 6_000_000,
+        tight_pullback: bool = False,
+    ) -> list[dict[str, object]]:
+        seq: list[dict[str, object]] = []
+        for idx in range(125):
+            day = start + timedelta(days=idx)
+            if idx < 109:
+                row = {
+                    "open": Decimal("100"),
+                    "high": Decimal("102"),
+                    "low": Decimal("99"),
+                    "close": Decimal("100"),
+                    "volume": 3_500_000,
+                }
+            elif idx <= (112 if tight_pullback else 115):
+                row = {
+                    "open": Decimal("117"),
+                    "high": Decimal("124"),
+                    "low": Decimal("116"),
+                    "close": Decimal("122"),
+                    "volume": 4_000_000,
+                }
+            elif idx < 123:
+                row = (
+                    {
+                        "open": Decimal("117.5"),
+                        "high": Decimal("118.0"),
+                        "low": Decimal("116.5"),
+                        "close": Decimal("117.0"),
+                        "volume": 3_000_000,
+                    }
+                    if tight_pullback
+                    else {
+                        "open": Decimal("119"),
+                        "high": Decimal("121"),
+                        "low": Decimal("116"),
+                        "close": Decimal("117.5"),
+                        "volume": 3_000_000,
+                    }
+                )
+            elif idx == 123:
+                row = (
+                    {
+                        "open": Decimal("117.5"),
+                        "high": Decimal("118.0"),
+                        "low": Decimal("116.0"),
+                        "close": Decimal("116.5"),
+                        "volume": 3_000_000,
+                    }
+                    if tight_pullback
+                    else {
+                        "open": Decimal("119"),
+                        "high": Decimal("119.5"),
+                        "low": Decimal("115"),
+                        "close": Decimal("116"),
+                        "volume": 3_000_000,
+                    }
+                )
+            else:
+                row = {
+                    "open": final_open,
+                    "high": final_high,
+                    "low": final_low,
+                    "close": final_close,
+                    "volume": final_volume,
+                }
+            seq.append({**row, "session": day})
+        return seq
+
+    candidate = scan_module._evaluate_leadership_candidate(
+        "PBLDR",
+        _pb_seq(),
+        bm20=Decimal("2.0"),
+        bm60=Decimal("2.0"),
+        is_priority=True,
+        universe_type="NIFTY_200",
+        industry="Industrials",
+        regime_v2="RECOVERY_THRUST",
+        pct_positive_60d=Decimal("44.0"),
+        delta_5d_positive_20d=Decimal("5.0"),
+        isin="INE002A01018",
+    )
+    assert candidate is not None
+    key, entry = candidate
+    assert key[0] == 0
+    assert entry["setup_tier"] == "PULLBACK_RECLAIM_LEADER"
+    assert entry["breakout_horizons"] == ["PB_RECLAIM"]
+    assert entry["trend_actionable"] is True
+    assert Decimal(str(entry["volume_ratio_20d"])) >= Decimal("1.20")
+
+    # Rejects low RS (< 15%), weak candle body (< 0.55), and low RVOL (< 1.2x).
+    assert (
+        scan_module._evaluate_leadership_candidate(
+            "PBLDR",
+            _pb_seq(),
+            bm20=Decimal("15.0"),
+            bm60=Decimal("15.0"),
+            is_priority=True,
+            universe_type="NIFTY_200",
+            industry="Industrials",
+        )
+        is None
+    )
+    assert (
+        scan_module._evaluate_leadership_candidate(
+            "PBLDR",
+            _pb_seq(final_open=Decimal("119.5")),
+            bm20=Decimal("2.0"),
+            bm60=Decimal("2.0"),
+            is_priority=True,
+            universe_type="NIFTY_200",
+            industry="Industrials",
+        )
+        is None
+    )
+    assert (
+        scan_module._evaluate_leadership_candidate(
+            "PBLDR",
+            _pb_seq(final_volume=1_000_000),
+            bm20=Decimal("2.0"),
+            bm60=Decimal("2.0"),
+            is_priority=True,
+            universe_type="NIFTY_200",
+            industry="Industrials",
+        )
+        is None
+    )
+
+    # Over-extended single-bar reclaim (> 2.00 range units above prev high) is demoted, not actionable.
+    extended = scan_module._evaluate_leadership_candidate(
+        "PBLDR",
+        _pb_seq(
+            final_open=Decimal("118.2"),
+            final_high=Decimal("124.0"),
+            final_low=Decimal("117.5"),
+            final_close=Decimal("123.5"),
+            tight_pullback=True,
+        ),
+        bm20=Decimal("2.0"),
+        bm60=Decimal("2.0"),
+        is_priority=True,
+        universe_type="NIFTY_200",
+        industry="Industrials",
+        regime_v2="RECOVERY_THRUST",
+        pct_positive_60d=Decimal("44.0"),
+        delta_5d_positive_20d=Decimal("5.0"),
+    )
+    assert extended is not None
+    ext_key, ext_entry = extended
+    assert ext_key[0] == 1
+    assert ext_entry["setup_tier"] == "EXTENDED_BREAKOUT"
+    assert ext_entry["trend_actionable"] is False
+
+    # Exact minimum-history boundary (120 bars) admits valid pullback reclaim cleanly.
+    min_hist = scan_module._evaluate_leadership_candidate(
+        "PBLDR",
+        _pb_seq()[5:],
+        bm20=Decimal("2.0"),
+        bm60=Decimal("2.0"),
+        is_priority=True,
+        universe_type="NIFTY_200",
+        industry="Industrials",
+    )
+    assert min_hist is not None
+    assert min_hist[1]["setup_tier"] == "PULLBACK_RECLAIM_LEADER"

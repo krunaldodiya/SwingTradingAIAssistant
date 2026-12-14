@@ -1224,7 +1224,7 @@ def _render_leadership_lines(rows: list[Json]) -> list[str]:
         "",
         "## Provisional leadership watchlist (20D high BO)",
         "",
-        f"Showing all {len(rows)} qualifying 20D leadership breakout(s) (`PROVISIONAL_RESEARCH`), "
+        f"Showing all {len(rows)} qualifying 20D/60D leadership breakout and pullback-reclaim setup(s) (`PROVISIONAL_RESEARCH`), "
         "tight/standard non-extended bases first, then by performance; not a frozen "
         "`swing-trade-brief` decision or trading advice.",
         "",

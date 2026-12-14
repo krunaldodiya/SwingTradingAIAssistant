@@ -103,7 +103,14 @@ STRATEGY_DESCRIPTIONS: Final[dict[str, str]] = {
         "CLV >= 0.60, RVOL >= 1.2x, extension <= 2.0x 20D median candle range, "
         "intact demand-zone base, and 2.5x median-range bounded 10D swing-low stop."
     ),
+    "pure_pa_smc_20d_pb": (
+        "Indicator-free pure PA/SMC 20D BOS plus Stage-2 leader pullback reclaim "
+        "(RS20+RS60 >= +15%, within 10% of 252D high, intact 20D demand floor, "
+        "body >= 0.55, CLV >= 0.65, RVOL >= 1.2x)."
+    ),
 }
+
+_PURE_PA_STRATEGIES: Final = frozenset({"pure_pa_smc_20d", "pure_pa_smc_20d_pb"})
 
 _RANKING_KEYS: Final = ("rs_score", "fifo", "low_extension", "tight_contraction")
 _TRAIL_MODES: Final = ("swing_hl", "low12", "low15", "low20")
@@ -216,6 +223,50 @@ _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
         "allow_bull_trend": True,
         "enforce_cash_cap": True,
         "max_position_pct": 20.0,
+        "min_stop_pct": 1.0,
+    },
+    "swing-growth-v3": {
+        "target_r": 3.0,
+        "max_hold": 35,
+        "trail_ema": None,
+        "trail_mode": "low15",
+        "strategies": ("pure_pa_smc_20d_pb",),
+        "breakeven_at_r": None,
+        "ranking": "low_extension",
+        "max_slots": 8,
+        "risk_per_trade": 1.5,
+        "max_sector_positions": 3,
+        "max_correlation": None,
+        "max_heat_pct": 15.0,
+        "risk_scaling": "fixed",
+        "dd_throttle_1": DEFAULT_DD_THROTTLE_1_PCT,
+        "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
+        "bull_trend_regime": True,
+        "allow_bull_trend": True,
+        "enforce_cash_cap": True,
+        "max_position_pct": 20.0,
+        "min_stop_pct": 1.0,
+    },
+    "swing-growth-v3-active": {
+        "target_r": 3.0,
+        "max_hold": 35,
+        "trail_ema": None,
+        "trail_mode": "low15",
+        "strategies": ("pure_pa_smc_20d_pb",),
+        "breakeven_at_r": None,
+        "ranking": "low_extension",
+        "max_slots": 12,
+        "risk_per_trade": 1.25,
+        "max_sector_positions": 4,
+        "max_correlation": None,
+        "max_heat_pct": 18.0,
+        "risk_scaling": "fixed",
+        "dd_throttle_1": DEFAULT_DD_THROTTLE_1_PCT,
+        "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
+        "bull_trend_regime": True,
+        "allow_bull_trend": True,
+        "enforce_cash_cap": True,
+        "max_position_pct": 15.0,
         "min_stop_pct": 1.0,
     },
 }
@@ -870,6 +921,85 @@ def _pure_pa_smc_20d_signal(
     if med_rng is None or med_rng <= 0 or ((cur.close - prior_high) / med_rng) > 2.0:
         return False
     return _demand_zone_floor_ok(bars, idx)
+
+
+def _stage2_leader_rs_and_high_ok(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float,
+    bm60: float,
+) -> bool:
+    """Return True when dual RS >= +15% and close is within 10% of 252-bar high."""
+    r20 = sym_series.ret20[idx]
+    r60 = sym_series.ret60[idx]
+    if r20 is None or r60 is None or r20 <= bm20 or r60 <= bm60:
+        return False
+    if (r20 - bm20) + (r60 - bm60) < 15.0:
+        return False
+    high_252 = max(b.high for b in sym_series.bars[max(0, idx - 252) : idx + 1])
+    return sym_series.bars[idx].close >= 0.90 * high_252
+
+
+def _pullback_hl_structure_ok(bars: Sequence[DailyBar], idx: int) -> bool:
+    """Return True when a recent 20D BOS sits in an intact HL pullback zone."""
+    if max(b.high for b in bars[idx - 15 : idx - 2]) <= max(
+        b.high for b in bars[idx - 35 : idx - 15]
+    ):
+        return False
+    if min(b.low for b in bars[idx - 5 : idx]) < min(
+        b.low for b in bars[idx - 20 : idx]
+    ):
+        return False
+    return bars[idx].close <= max(b.high for b in bars[idx - 20 : idx])
+
+
+def _stage2_leader_pullback_reclaim(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+) -> bool:
+    """Indicator-free Stage-2 leader HL pullback reclaim after a recent 20D BOS."""
+    bars = sym_series.bars
+    if not _passes_common_safety(bars, idx) or bm20 is None or bm60 is None:
+        return False
+    cur = bars[idx]
+    rng = cur.high - cur.low
+    if (
+        rng <= 0
+        or (cur.close - cur.open) / rng < 0.55
+        or (cur.close - cur.low) / rng < 0.65
+    ):
+        return False
+    if cur.close <= bars[idx - 1].high:
+        return False
+    if not _stage2_leader_rs_and_high_ok(sym_series, idx, bm20, bm60):
+        return False
+    if not _pullback_hl_structure_ok(bars, idx):
+        return False
+    avg_vol = sum(b.volume for b in bars[idx - 20 : idx]) / 20.0
+    med_rng = _series_value(sym_series.med_range20, idx)
+    if (
+        avg_vol <= 0
+        or (cur.volume / avg_vol) < 1.20
+        or med_rng is None
+        or med_rng <= 0
+        or ((cur.close - bars[idx - 1].high) / med_rng) > 2.0
+    ):
+        return False
+    return _demand_zone_floor_ok(bars, idx)
+
+
+def _pure_pa_smc_20d_pb_signal(
+    sym_series: SymbolSeries,
+    idx: int,
+    bm20: float | None,
+    bm60: float | None,
+) -> bool:
+    """Combined pure PA/SMC 20D BOS and Stage-2 leader pullback reclaim detector."""
+    return _pure_pa_smc_20d_signal(
+        sym_series, idx, bm20, bm60
+    ) or _stage2_leader_pullback_reclaim(sym_series, idx, bm20, bm60)
 
 
 def _vcp_stage2_vol_signal(
@@ -2189,6 +2319,9 @@ def _strategy_triggered(
             sym_series, idx, bm20, bm60
         ),
         "pure_pa_smc_20d": lambda: _pure_pa_smc_20d_signal(sym_series, idx, bm20, bm60),
+        "pure_pa_smc_20d_pb": lambda: _pure_pa_smc_20d_pb_signal(
+            sym_series, idx, bm20, bm60
+        ),
     }
     fn = healthy_dispatch.get(strategy_name)
     return fn() if fn is not None else False
@@ -2434,12 +2567,14 @@ def _tight_measures(
 ) -> tuple[float | None, float | None]:
     if strategy_name == "legacy_21d_bos":
         return None, None
-    if strategy_name == "pure_pa_smc_20d":
+    if strategy_name in _PURE_PA_STRATEGIES:
         bars = sym_series.bars
         med_rng = _series_value(sym_series.med_range20, idx)
         if idx < 20 or med_rng is None or med_rng <= 0:
             return None, None
         prior_high = max(b.high for b in bars[idx - 20 : idx])
+        # Pullback reclaims sit at/below prior 20D high (ext <= 0, capped at <= 2.0x
+        # above prev.high), giving them non-chasing priority over extended 20D breakouts.
         ext = (bars[idx].close - prior_high) / med_rng
         prior_five = bars[idx - 5 : idx]
         contraction = (
@@ -2510,7 +2645,7 @@ def _collect_strategy_trades_with_counts(
     warmup_excluded = 0
     simulated_count = 0
     sector_cache: dict[date, dict[str, float | None]] = {}
-    use_candle_range = strategy_name == "pure_pa_smc_20d"
+    use_candle_range = strategy_name in _PURE_PA_STRATEGIES
 
     for sym, sym_series in series_map.items():
         cooldown_until = -1
@@ -2942,7 +3077,7 @@ def _execution_assumptions(
 ) -> dict[str, object]:
     stop_cap_key = (
         "stop_cap_candle_range20"
-        if tuple(strategies) == ("pure_pa_smc_20d",)
+        if strategies and all(name in _PURE_PA_STRATEGIES for name in strategies)
         else "stop_cap_atr20"
     )
     assumptions: dict[str, object] = {
