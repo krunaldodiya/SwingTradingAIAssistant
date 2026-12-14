@@ -2332,48 +2332,51 @@ def test_pure_pa_smc_20d_and_swing_hl_trailing_exit(tmp_path: Path) -> None:
         )
 
 
-def test_pure_pa_smc_20d_pb_pullback_reclaim_positive_and_negative_gates() -> None:
+def _build_pullback_test_bars(
+    *,
+    final_open: float = 116.5,
+    final_high: float = 122.0,
+    final_low: float = 116.0,
+    final_close: float = 121.0,
+    final_volume: int = 6_000_000,
+    tight_pullback: bool = False,
+) -> list[DailyBar]:
     start = date(2026, 1, 1)
-
-    def _build_bars(
-        *,
-        final_open: float = 116.5,
-        final_high: float = 122.0,
-        final_low: float = 116.0,
-        final_close: float = 121.0,
-        final_volume: int = 6_000_000,
-    ) -> list[DailyBar]:
-        bars: list[DailyBar] = []
-        for idx in range(126):
-            day = start + timedelta(days=idx)
-            if idx < 108:
-                bars.append(DailyBar(day, 100.0, 102.0, 99.0, 100.0, 3_500_000))
-            elif idx == 108:
-                bars.append(DailyBar(day, 101.0, 107.0, 100.0, 106.0, 4_000_000))
-            elif idx == 109:
-                bars.append(DailyBar(day, 106.0, 114.0, 105.0, 113.0, 4_000_000))
-            elif idx <= 115:
-                bars.append(DailyBar(day, 115.0, 124.0, 114.0, 122.0, 4_000_000))
-            elif idx < 123:
-                bars.append(DailyBar(day, 119.0, 121.0, 116.0, 117.5, 3_000_000))
-            elif idx == 123:
-                bars.append(DailyBar(day, 119.0, 119.5, 115.0, 116.0, 3_000_000))
-            elif idx == 124:
-                bars.append(
-                    DailyBar(
-                        day,
-                        final_open,
-                        final_high,
-                        final_low,
-                        final_close,
-                        final_volume,
-                    )
+    bo_end = 112 if tight_pullback else 115
+    pb_bar = (
+        (117.5, 118.0, 116.5, 117.0) if tight_pullback else (119.0, 121.0, 116.0, 117.5)
+    )
+    prev_bar = (
+        (117.5, 118.0, 116.0, 116.5) if tight_pullback else (119.0, 119.5, 115.0, 116.0)
+    )
+    bars: list[DailyBar] = []
+    for idx in range(126):
+        day = start + timedelta(days=idx)
+        if idx < 108:
+            bars.append(DailyBar(day, 100.0, 102.0, 99.0, 100.0, 3_500_000))
+        elif idx == 108:
+            bars.append(DailyBar(day, 101.0, 107.0, 100.0, 106.0, 4_000_000))
+        elif idx == 109:
+            bars.append(DailyBar(day, 106.0, 114.0, 105.0, 113.0, 4_000_000))
+        elif idx <= bo_end:
+            bars.append(DailyBar(day, 115.0, 124.0, 114.0, 122.0, 4_000_000))
+        elif idx < 123:
+            bars.append(DailyBar(day, *pb_bar, 3_000_000))
+        elif idx == 123:
+            bars.append(DailyBar(day, *prev_bar, 3_000_000))
+        elif idx == 124:
+            bars.append(
+                DailyBar(
+                    day, final_open, final_high, final_low, final_close, final_volume
                 )
-            else:
-                bars.append(DailyBar(day, 121.5, 126.0, 120.5, 125.0, 4_000_000))
-        return bars
+            )
+        else:
+            bars.append(DailyBar(day, 121.5, 126.0, 120.5, 125.0, 4_000_000))
+    return bars
 
-    good_series = prepare_symbol_series(_build_bars())
+
+def test_pure_pa_smc_20d_pb_pullback_reclaim_positive_and_negative_gates() -> None:
+    good_series = prepare_symbol_series(_build_pullback_test_bars())
     assert _stage2_leader_pullback_reclaim(good_series, 124, bm20=2.0, bm60=2.0) is True
     assert _pure_pa_smc_20d_pb_signal(good_series, 124, bm20=2.0, bm60=2.0) is True
 
@@ -2382,10 +2385,34 @@ def test_pure_pa_smc_20d_pb_pullback_reclaim_positive_and_negative_gates() -> No
         _stage2_leader_pullback_reclaim(good_series, 124, bm20=15.0, bm60=15.0) is False
     )
     weak_body = prepare_symbol_series(
-        _build_bars(
+        _build_pullback_test_bars(
             final_open=119.5, final_high=122.0, final_low=116.0, final_close=121.0
         )
     )
     assert _stage2_leader_pullback_reclaim(weak_body, 124, bm20=2.0, bm60=2.0) is False
-    low_vol = prepare_symbol_series(_build_bars(final_volume=1_000_000))
+    low_vol = prepare_symbol_series(_build_pullback_test_bars(final_volume=1_000_000))
     assert _stage2_leader_pullback_reclaim(low_vol, 124, bm20=2.0, bm60=2.0) is False
+
+    # Rejects over-extended single-day reclaim spike (> 2.0x 20D median range above prev high).
+    extended_reclaim = prepare_symbol_series(
+        _build_pullback_test_bars(
+            final_open=118.2,
+            final_high=124.0,
+            final_low=117.5,
+            final_close=123.5,
+            tight_pullback=True,
+        )
+    )
+    assert (
+        _stage2_leader_pullback_reclaim(extended_reclaim, 124, bm20=2.0, bm60=2.0)
+        is False
+    )
+
+    # Exact minimum-history boundary: 120 sessions at idx=119 with 1 next entry bar at 120.
+    short_bars = _build_pullback_test_bars()
+    short_bars = short_bars[5:]
+    assert len(short_bars) == 121
+    short_series = prepare_symbol_series(short_bars)
+    assert (
+        _stage2_leader_pullback_reclaim(short_series, 119, bm20=2.0, bm60=2.0) is True
+    )

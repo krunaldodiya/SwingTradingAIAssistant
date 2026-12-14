@@ -2371,6 +2371,7 @@ def test_leadership_candidate_surfaces_stage2_pullback_reclaim_and_rejects_failu
         final_low: Decimal = Decimal("116.0"),
         final_close: Decimal = Decimal("121.0"),
         final_volume: int = 6_000_000,
+        tight_pullback: bool = False,
     ) -> list[dict[str, object]]:
         seq: list[dict[str, object]] = []
         for idx in range(125):
@@ -2383,7 +2384,7 @@ def test_leadership_candidate_surfaces_stage2_pullback_reclaim_and_rejects_failu
                     "close": Decimal("100"),
                     "volume": 3_500_000,
                 }
-            elif idx <= 115:
+            elif idx <= (112 if tight_pullback else 115):
                 row = {
                     "open": Decimal("117"),
                     "high": Decimal("124"),
@@ -2392,21 +2393,41 @@ def test_leadership_candidate_surfaces_stage2_pullback_reclaim_and_rejects_failu
                     "volume": 4_000_000,
                 }
             elif idx < 123:
-                row = {
-                    "open": Decimal("119"),
-                    "high": Decimal("121"),
-                    "low": Decimal("116"),
-                    "close": Decimal("117.5"),
-                    "volume": 3_000_000,
-                }
+                row = (
+                    {
+                        "open": Decimal("117.5"),
+                        "high": Decimal("118.0"),
+                        "low": Decimal("116.5"),
+                        "close": Decimal("117.0"),
+                        "volume": 3_000_000,
+                    }
+                    if tight_pullback
+                    else {
+                        "open": Decimal("119"),
+                        "high": Decimal("121"),
+                        "low": Decimal("116"),
+                        "close": Decimal("117.5"),
+                        "volume": 3_000_000,
+                    }
+                )
             elif idx == 123:
-                row = {
-                    "open": Decimal("119"),
-                    "high": Decimal("119.5"),
-                    "low": Decimal("115"),
-                    "close": Decimal("116"),
-                    "volume": 3_000_000,
-                }
+                row = (
+                    {
+                        "open": Decimal("117.5"),
+                        "high": Decimal("118.0"),
+                        "low": Decimal("116.0"),
+                        "close": Decimal("116.5"),
+                        "volume": 3_000_000,
+                    }
+                    if tight_pullback
+                    else {
+                        "open": Decimal("119"),
+                        "high": Decimal("119.5"),
+                        "low": Decimal("115"),
+                        "close": Decimal("116"),
+                        "volume": 3_000_000,
+                    }
+                )
             else:
                 row = {
                     "open": final_open,
@@ -2476,3 +2497,41 @@ def test_leadership_candidate_surfaces_stage2_pullback_reclaim_and_rejects_failu
         )
         is None
     )
+
+    # Over-extended single-bar reclaim (> 2.00 range units above prev high) is demoted, not actionable.
+    extended = scan_module._evaluate_leadership_candidate(
+        "PBLDR",
+        _pb_seq(
+            final_open=Decimal("118.2"),
+            final_high=Decimal("124.0"),
+            final_low=Decimal("117.5"),
+            final_close=Decimal("123.5"),
+            tight_pullback=True,
+        ),
+        bm20=Decimal("2.0"),
+        bm60=Decimal("2.0"),
+        is_priority=True,
+        universe_type="NIFTY_200",
+        industry="Industrials",
+        regime_v2="RECOVERY_THRUST",
+        pct_positive_60d=Decimal("44.0"),
+        delta_5d_positive_20d=Decimal("5.0"),
+    )
+    assert extended is not None
+    ext_key, ext_entry = extended
+    assert ext_key[0] == 1
+    assert ext_entry["setup_tier"] == "EXTENDED_BREAKOUT"
+    assert ext_entry["trend_actionable"] is False
+
+    # Exact minimum-history boundary (120 bars) admits valid pullback reclaim cleanly.
+    min_hist = scan_module._evaluate_leadership_candidate(
+        "PBLDR",
+        _pb_seq()[5:],
+        bm20=Decimal("2.0"),
+        bm60=Decimal("2.0"),
+        is_priority=True,
+        universe_type="NIFTY_200",
+        industry="Industrials",
+    )
+    assert min_hist is not None
+    assert min_hist[1]["setup_tier"] == "PULLBACK_RECLAIM_LEADER"

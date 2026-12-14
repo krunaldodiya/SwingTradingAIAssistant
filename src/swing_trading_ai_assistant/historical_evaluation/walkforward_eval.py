@@ -940,6 +940,19 @@ def _stage2_leader_rs_and_high_ok(
     return sym_series.bars[idx].close >= 0.90 * high_252
 
 
+def _pullback_hl_structure_ok(bars: Sequence[DailyBar], idx: int) -> bool:
+    """Return True when a recent 20D BOS sits in an intact HL pullback zone."""
+    if max(b.high for b in bars[idx - 15 : idx - 2]) <= max(
+        b.high for b in bars[idx - 35 : idx - 15]
+    ):
+        return False
+    if min(b.low for b in bars[idx - 5 : idx]) < min(
+        b.low for b in bars[idx - 20 : idx]
+    ):
+        return False
+    return bars[idx].close <= max(b.high for b in bars[idx - 20 : idx])
+
+
 def _stage2_leader_pullback_reclaim(
     sym_series: SymbolSeries,
     idx: int,
@@ -948,7 +961,7 @@ def _stage2_leader_pullback_reclaim(
 ) -> bool:
     """Indicator-free Stage-2 leader HL pullback reclaim after a recent 20D BOS."""
     bars = sym_series.bars
-    if not _passes_common_safety(bars, idx) or bm20 is None or bm60 is None or idx < 70:
+    if not _passes_common_safety(bars, idx) or bm20 is None or bm60 is None:
         return False
     cur = bars[idx]
     rng = cur.high - cur.low
@@ -962,18 +975,17 @@ def _stage2_leader_pullback_reclaim(
         return False
     if not _stage2_leader_rs_and_high_ok(sym_series, idx, bm20, bm60):
         return False
-    if max(b.high for b in bars[idx - 15 : idx - 2]) <= max(
-        b.high for b in bars[idx - 35 : idx - 15]
-    ):
-        return False
-    if min(b.low for b in bars[idx - 5 : idx]) < min(
-        b.low for b in bars[idx - 20 : idx]
-    ):
-        return False
-    if cur.close > max(b.high for b in bars[idx - 20 : idx]):
+    if not _pullback_hl_structure_ok(bars, idx):
         return False
     avg_vol = sum(b.volume for b in bars[idx - 20 : idx]) / 20.0
-    if avg_vol <= 0 or (cur.volume / avg_vol) < 1.20:
+    med_rng = _series_value(sym_series.med_range20, idx)
+    if (
+        avg_vol <= 0
+        or (cur.volume / avg_vol) < 1.20
+        or med_rng is None
+        or med_rng <= 0
+        or ((cur.close - bars[idx - 1].high) / med_rng) > 2.0
+    ):
         return False
     return _demand_zone_floor_ok(bars, idx)
 
@@ -2561,6 +2573,8 @@ def _tight_measures(
         if idx < 20 or med_rng is None or med_rng <= 0:
             return None, None
         prior_high = max(b.high for b in bars[idx - 20 : idx])
+        # Pullback reclaims sit at/below prior 20D high (ext <= 0, capped at <= 2.0x
+        # above prev.high), giving them non-chasing priority over extended 20D breakouts.
         ext = (bars[idx].close - prior_high) / med_rng
         prior_five = bars[idx - 5 : idx]
         contraction = (
