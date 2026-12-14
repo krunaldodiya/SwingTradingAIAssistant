@@ -31,10 +31,14 @@ doppler run -- signal-decisions scan [OPTIONS]
 
 Choose exactly one universe per run: `--nifty50` (50), `--niftynext50` (50),
 `--nifty100` (100), or `--nifty200` (200). `--nifty100` scans exactly the
-current official Nifty 100. The nightly diary uses `--nifty200`, which keeps
-Nifty 100 priority and the conditional N200-ex-N100 tier-2 fill; Nifty 50,
-Nifty Next 50, and Nifty 100 scans are exact with no cross-universe gap fill.
-Nifty 500 is retired as a runtime scan universe.
+current official Nifty 100. The nightly diary uses `--nifty200` and evaluates
+each member once, tagging the Nifty 100 subset. It retains and ranks all
+validated candidates, including Nifty 200-only candidates; there is no fixed
+candidate slot ceiling or minimum Nifty 100 candidate threshold. The
+`priority_validated_candidate_count` and `tier2_fallback_triggered` fields are
+informational telemetry only. Nifty 50, Nifty Next 50, and Nifty 100 scans are
+exact with no cross-universe gap fill. Nifty 500 is retired as a runtime scan
+universe.
 
 **Candidate carry.** A confirmed upward `BOS` remains a research candidate for
 one through five completed sessions while the event is unchanged, no later DOWN
@@ -417,20 +421,20 @@ Briefing Card JSON:
 
 ---
 
-## 6. Portfolio Discovery Protocol: Two-Tier 5–10 Stock Basket Hierarchy
+## 6. Candidate retention and ordering
 
-The AI assistant and CLI operator must adhere to the following canonical portfolio rules:
+The scan is a research screen, not a portfolio constructor. It retains every
+member that satisfies the candidate policy; it does not choose a 5–10 stock
+basket or drop candidates to fit a slot count. Rows are ordered by the current
+ranking calculation so the owner can review stronger candidates first. A rank
+is not an instruction to buy, size, or allocate a position.
 
-1. **Target Portfolio Size:** The swing trading basket contains between **5 to 10 stocks**.
-2. **Priority #1 — Nifty 100 Large Caps:** The basket first admits every validated
-   Nifty 100 candidate, up to all 10 basket slots.
-3. **One-Pass Current Nifty 200 Scan:** The scanner evaluates each current official
-   Nifty 200 member once, tags the Nifty 100 subset, and never repeats provider or
-   data work for that subset.
-4. **Tier 2 Basket Fill (Nifty 200 Ex-Nifty 100):** Only when fewer than five
-   validated Nifty 100 candidates exist, validated Nifty 200-only candidates fill
-   the remaining slots toward the 5–10 target. They never displace a validated
-   Nifty 100 candidate.
+For Nifty 200, the scan resolves one exact membership, evaluates each member
+once, and tags whether it belongs to Nifty 100. It keeps qualifying candidates
+from both tiers. The `priority_validated_candidate_count` and
+`tier2_fallback_triggered` fields describe cohort state only; the five-candidate
+telemetry threshold does not gate inclusion. Nifty 50, Nifty Next 50, and
+Nifty 100 scans remain exact universe scans with no cross-universe fill.
 
 ---
 
@@ -579,10 +583,11 @@ The artifact schema is `swing-lifecycle@v1`. Each member carries ordered stages:
 The command is read-only: it reads the retained scan and pair-state
 observations, makes no provider call, and mutates no state. A safety or data
 stop is recorded as terminal; later stages are `NOT_EVALUATED` and are not
-fabricated. Candidate analysis is attached only for policy candidates in the
-scan's selected candidate list; qualified candidates retained in `other_stocks`
-because of basket capacity are `NOT_APPLICABLE` / `NOT_REACHED`. Omitting
-`--analysis-json` leaves selected candidates at `NOT_EVALUATED`.
+fabricated. Candidate analysis is attached only to policy candidates from the
+scan's candidate list. The `BASKET` stage is a legacy stage name for the
+candidate-analysis outcome in this projection; it does not allocate positions
+or impose a fixed scan slot limit. Omitting `--analysis-json` leaves candidate
+analysis stages at `NOT_EVALUATED`.
 
 When `--analysis-json` is supplied, the report is bound to the exact scan result
 identity, its report identity is recomputed and recorded, and its candidate
