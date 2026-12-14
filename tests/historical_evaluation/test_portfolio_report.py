@@ -365,6 +365,42 @@ def test_portfolio_report_supports_swing_growth_profile_and_dynamic_mtm(
         )
     assert existing_dir.is_dir()
 
+    rc_v2 = report.main(
+        [
+            "--storage-root",
+            str(tmp_path),
+            "--output-dir",
+            str(tmp_path / "growth_v2_reports"),
+            "--start-year",
+            "2026",
+            "--end-year",
+            "2026",
+            "--end-date",
+            "2026-06-30",
+            "--profile",
+            "swing-growth-v2",
+            "--continuous",
+        ]
+    )
+    assert rc_v2 == 0
+    v2_readme = (tmp_path / "growth_v2_reports" / "README.md").read_text()
+    assert "swing-growth-v2" in v2_readme
+    v2_summary = (
+        tmp_path / "growth_v2_reports" / "2026-06" / "monthly-summary.md"
+    ).read_text()
+    assert "Actual 8-slot portfolio" in v2_summary
+    assert "## 1.5% risk per trade" in v2_summary
+
+    with pytest.raises(ValueError, match="start_year"):
+        report.simulate_calendar_portfolio(
+            [],
+            {},
+            start_year=2027,
+            year=2026,
+            end_date=date(2026, 6, 30),
+            risk_pct=1.0,
+        )
+
 
 def test_portfolio_sizing_enforces_cash_cap_and_min_stop() -> None:
     t_cap = SimulatedTrade(

@@ -2037,6 +2037,42 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
     assert assump["risk_policy"]["max_position_pct"] == 25.0
     assert assump["risk_policy"]["min_stop_pct"] == 1.0
 
+    for profile_name, expected_target in (
+        ("swing-growth-v2", 4.0),
+        ("swing-growth-v2-3r", 3.0),
+    ):
+        capsys.readouterr()
+        assert (
+            main(
+                [
+                    "--storage-root",
+                    str(tmp_path),
+                    "--profile",
+                    profile_name,
+                    "--output",
+                    "json",
+                ]
+            )
+            == 0
+        )
+        v2_payload = json.loads(capsys.readouterr().out)
+        v2_assump = v2_payload["execution_assumptions"]
+        assert v2_assump["profile"] == profile_name
+        assert v2_assump["bull_trend_regime"] is True
+        assert v2_assump["trail_mode"] == "low20"
+        assert v2_assump["trail_same_bar_trigger"] == "CLOSE_BELOW_LOW20"
+        assert list(v2_payload["strategies"].keys()) == ["pure_pa_smc_20d"]
+        assert v2_assump["target_r"] == expected_target
+        assert v2_assump["max_hold_sessions"] == 35
+        assert v2_assump["portfolio_ranking_key"] == "low_extension"
+        assert v2_assump["portfolio_max_slots"] == 8
+        assert v2_assump["portfolio_risk_per_trade_pct"] == 1.5
+        assert v2_assump["risk_policy"]["allow_bull_trend"] is True
+        assert v2_assump["risk_policy"]["risk_scaling"] == "fixed"
+        assert v2_assump["risk_policy"]["enforce_cash_cap"] is True
+        assert v2_assump["risk_policy"]["max_position_pct"] == 20.0
+        assert v2_assump["risk_policy"]["min_stop_pct"] == 1.0
+
 
 def test_simulate_portfolio_tracks_scaled_active_heat_under_dynamic_scaling() -> None:
     def _mk(

@@ -302,8 +302,12 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     returns: dict[str, dict[date, float]] | None = None,
     event_evidence: EventBlackoutEvidence | None = None,
     ranking_key: str = "rs_score",
+    start_year: int | None = None,
 ) -> tuple[list[MonthEquity], float, int, list[RiskRejection]]:
-    """Simulate one year and return month-end marked-to-market equity."""
+    """Simulate one year or continuous multi-year range at month-end MTM."""
+    first_year = year if start_year is None else start_year
+    if first_year > year:
+        raise ValueError("start_year must be on or before year")
     risk = _validated_risk_fraction(risk_pct)
     dynamic = risk_policy is not None and risk_policy.risk_scaling == "dynamic"
     mtm_mode = dynamic and bool(closes)
@@ -320,7 +324,7 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
             session
             for series in closes.values()
             for session in series
-            if session.year == year
+            if first_year <= session.year <= year
         }
     days = sorted(day for day in trade_days if day <= end_date)
     by_month: dict[str, list[date]] = defaultdict(list)
@@ -334,10 +338,14 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
     taken = 0
     rejections: list[RiskRejection] = []
     rows: list[MonthEquity] = []
-    month_names = (
-        tuple(f"{year}-{month}" for month in _MONTHS[: end_date.month])
-        if end_date.year == year and end_date.month != 12
-        else tuple(f"{year}-{month}" for month in _MONTHS)
+    month_names = tuple(
+        f"{yr}-{month}"
+        for yr in range(first_year, year + 1)
+        for month in (
+            _MONTHS[: end_date.month]
+            if end_date.year == yr and end_date.month != 12
+            else _MONTHS
+        )
     )
     for month in month_names:
         month_start = last_snapshot
@@ -414,10 +422,11 @@ def simulate_calendar_portfolio(  # noqa: C901 - explicit month/day accounting
                     peak_mtm,
                     wf.mtm_value(active, equity, close_on, day, strict_before=False),
                 )
+        month_year = int(month[:4])
         month_number = int(month[-2:])
         calendar_end = min(
             end_date,
-            date(year, month_number, monthrange(year, month_number)[1]),
+            date(month_year, month_number, monthrange(month_year, month_number)[1]),
         )
         mark_sessions = [
             session
@@ -756,6 +765,8 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     bull_trend_regime: bool = False,
     slippage_bps: float = 0.0,
     profile_name: str = "default",
+    risk_tiers: Sequence[tuple[str, float]] = (("1", 1.0), ("2", 2.0)),
+    continuous: bool = False,
 ) -> Path:
     """Generate one folder per month for the requested year range."""
     _validate_report_options(
@@ -824,10 +835,15 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         f"- Membership snapshots: {len(membership.snapshots)}",
         "",
     ]
-    for year in range(start_year, end_year + 1):
-        year_start = date(year, 1, 1)
-        year_end = date(year, 12, 31)
-        if end_date is not None and year == end_year:
+    windows = (
+        [(start_year, end_year)]
+        if continuous
+        else [(yr, yr) for yr in range(start_year, end_year + 1)]
+    )
+    for win_start_year, win_end_year in windows:
+        year_start = date(win_start_year, 1, 1)
+        year_end = date(win_end_year, 12, 31)
+        if end_date is not None and win_end_year == end_year:
             year_end = min(year_end, end_date)
         strategy_trades: dict[str, list[wf.SimulatedTrade]] = {}
         selected: dict[str, set[wf.SimulatedTrade]] = {}
@@ -861,23 +877,21 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                 trades, max_slots=max_slots, ranking_key=ranking_key
             )
         monthly_by_risk: dict[str, dict[str, list[MonthEquity]]] = {
-            "1": {},
-            "2": {},
+            label: {} for label, _ in risk_tiers
         }
         sizing_by_risk: dict[str, dict[str, dict[wf.SimulatedTrade, TradeSizing]]] = {
-            "1": {},
-            "2": {},
+            label: {} for label, _ in risk_tiers
         }
         rejections_by_risk: dict[str, dict[str, list[RiskRejection]]] = {
-            "1": {},
-            "2": {},
+            label: {} for label, _ in risk_tiers
         }
-        for risk_label, risk_pct in (("1", 1.0), ("2", 2.0)):
+        for risk_label, risk_pct in risk_tiers:
             for name, trades in strategy_trades.items():
                 rows, _, _, rejections = simulate_calendar_portfolio(
                     trades,
                     closes,
-                    year=year,
+                    start_year=win_start_year,
+                    year=win_end_year,
                     end_date=year_end,
                     risk_pct=risk_pct,
                     max_slots=max_slots,
@@ -898,16 +912,20 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
                     ranking_key=ranking_key,
                     risk_policy=risk_policy,
                 )
-        months = (
-            [f"{year}-{month}" for month in _MONTHS[: year_end.month]]
-            if year_end.year == year and year_end.month != 12
-            else [f"{year}-{month}" for month in _MONTHS]
-        )
+        months = [
+            f"{yr}-{month}"
+            for yr in range(win_start_year, win_end_year + 1)
+            for month in (
+                _MONTHS[: year_end.month]
+                if year_end.year == yr and year_end.month != 12
+                else _MONTHS
+            )
+        ]
         for month in months:
             _write_month_folder(
                 output_dir / month,
                 month,
-                year=year,
+                year=int(month[:4]),
                 strategy_trades=strategy_trades,
                 selected_by_strategy=selected,
                 monthly_by_risk=monthly_by_risk,
@@ -965,6 +983,7 @@ def _build_report_parser() -> argparse.ArgumentParser:
     parser.add_argument("--earnings-blackout", action="store_true")
     parser.add_argument("--allow-unfiltered", action="store_true")
     parser.add_argument("--disable-risk-controls", action="store_true")
+    parser.add_argument("--continuous", action="store_true")
     return parser
 
 
@@ -1039,6 +1058,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             earnings_blackout_enabled=args.earnings_blackout,
         )
     )
+    profile_risk = float(str(cfg["risk_per_trade"]))
+    risk_tiers: list[tuple[str, float]] = [("1", 1.0)]
+    if profile_risk not in (1.0, 2.0):
+        risk_tiers.append((f"{profile_risk:g}", profile_risk))
+    risk_tiers.append(("2", 2.0))
     print(
         generate_report_library(
             args.storage_root,
@@ -1060,6 +1084,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             bull_trend_regime=bull_trend,
             slippage_bps=args.slippage_bps,
             profile_name=args.profile,
+            risk_tiers=risk_tiers,
+            continuous=args.continuous,
         )
     )
     return 0
