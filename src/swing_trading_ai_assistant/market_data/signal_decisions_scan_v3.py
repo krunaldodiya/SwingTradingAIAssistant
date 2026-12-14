@@ -1504,17 +1504,10 @@ def _contraction_ratio_5d(
     return (mean_range / range20).quantize(Decimal("0.01"))
 
 
-def _leadership_base_breakout(
+def _leadership_universe_screen(
     seq: Sequence[dict[str, Any]],
-) -> (
-    tuple[dict[str, Any], dict[str, Any], Decimal, Decimal, Decimal, bool, bool] | None
-):
-    """Apply the shared 120-bar, price, turnover, and fresh-breakout screen.
-
-    A candidate may be a fresh 20-session breakout, a fresh 60-session breakout
-    (a leader that cleared its 20-session high earlier but only now clears the
-    60-session high), or both.
-    """
+) -> tuple[dict[str, Any], dict[str, Any], Decimal, Decimal, Decimal] | None:
+    """Apply the shared 120-bar, price, turnover, and prior-high screen."""
     if len(seq) < 120 or _has_implausible_jump(seq[-22:]):
         return None
     cur = seq[-1]
@@ -1527,19 +1520,81 @@ def _leadership_base_breakout(
         return None
     prior_20_high = max(b["high"] for b in seq[-21:-1])
     prior_60_high = max(b["high"] for b in seq[-61:-1])
-    fresh_20d = cur_close > prior_20_high and prev["close"] <= prior_20_high
-    fresh_60d = cur_close > prior_60_high and prev["close"] <= prior_60_high
-    if not (fresh_20d or fresh_60d):
-        return None
-    return (
-        cur,
-        prev,
-        cur_close,
-        prior_20_high,
-        prior_60_high,
-        fresh_20d,
-        fresh_60d,
+    return cur, prev, cur_close, prior_20_high, prior_60_high
+
+
+def _leadership_horizons_and_tier(
+    *,
+    fresh_20d: bool,
+    fresh_60d: bool,
+    is_pullback: bool,
+    extension_range: Decimal,
+    contraction_ratio: Decimal | None,
+) -> tuple[list[str], str]:
+    """Classify horizons and setup tier for a provisional leadership candidate."""
+    if is_pullback:
+        return ["PB_RECLAIM"], (
+            "EXTENDED_BREAKOUT"
+            if extension_range > _MAX_BREAKOUT_EXTENSION_RANGE
+            else "PULLBACK_RECLAIM_LEADER"
+        )
+    horizons: list[str] = []
+    if fresh_20d:
+        horizons.append("20D")
+    if fresh_60d:
+        horizons.append("60D")
+    if extension_range > _MAX_BREAKOUT_EXTENSION_RANGE:
+        return horizons, "EXTENDED_BREAKOUT"
+    if contraction_ratio is not None and contraction_ratio <= _TIGHT_CONTRACTION_RATIO:
+        return horizons, "TIGHT_BASE_LEADER"
+    return horizons, "STANDARD_LEADER"
+
+
+def _leadership_demand_zone_ok(
+    seq: Sequence[dict[str, Any]], cur_close: Decimal
+) -> bool:
+    """True when close holds at or above the origin bearish candle or 5D base low."""
+    origin_low = next(
+        (bar["low"] for bar in reversed(seq[-6:-1]) if bar["close"] < bar["open"]),
+        None,
     )
+    if origin_low is None:
+        origin_low = min(bar["low"] for bar in seq[-6:-1])
+    return cur_close >= origin_low
+
+
+def _leadership_pullback_reclaim(
+    seq: Sequence[dict[str, Any]],
+    *,
+    cur: dict[str, Any],
+    prev: dict[str, Any],
+    cur_close: Decimal,
+    prior_20_high: Decimal,
+    ex20: Decimal,
+    ex60: Decimal,
+    clv: Decimal,
+    rvol: Decimal,
+) -> bool:
+    """Detect an indicator-free Stage-2 leader HL pullback reclaim below 20D high."""
+    rng: Decimal = cur["high"] - cur["low"]
+    if rng <= 0 or clv < Decimal("0.65"):
+        return False
+    if (cur_close - cur["open"]) / rng < Decimal("0.55") or rvol < Decimal("1.20"):
+        return False
+    if cur_close <= prev["high"] or cur_close > prior_20_high:
+        return False
+    if ex20 + ex60 < Decimal("15.00"):
+        return False
+    high_252 = max(bar["high"] for bar in seq[-253:])
+    if cur_close < Decimal("0.90") * high_252:
+        return False
+    if max(bar["high"] for bar in seq[-16:-3]) <= max(
+        bar["high"] for bar in seq[-36:-16]
+    ):
+        return False
+    if min(bar["low"] for bar in seq[-6:-1]) < min(bar["low"] for bar in seq[-21:-1]):
+        return False
+    return _leadership_demand_zone_ok(seq, cur_close)
 
 
 def _leadership_relative_quality(
@@ -1589,43 +1644,45 @@ def _evaluate_leadership_candidate(
     delta_5d_positive_20d: Decimal | None = None,
     isin: str = "",
 ) -> tuple[tuple[int, Decimal, Decimal, int, str], dict[str, object]] | None:
-    base = _leadership_base_breakout(seq)
-    if base is None:
+    screened = _leadership_universe_screen(seq)
+    if screened is None:
         return None
-    (
-        cur,
-        _prev,
-        cur_close,
-        prior_20_high,
-        prior_60_high,
-        fresh_20d,
-        fresh_60d,
-    ) = base
+    cur, prev, cur_close, prior_20_high, prior_60_high = screened
     quality = _leadership_relative_quality(seq, cur, cur_close, bm20=bm20, bm60=bm60)
     if quality is None:
         return None
     ex20, ex60, clv, range20, rvol = quality
-    # A standalone 60D breakout is measured from the 60D high it actually
-    # clears; measuring it against the older 20D high would mislabel a valid
-    # tight 60D base as an extended breakout.
-    extension_baseline = prior_20_high if fresh_20d else prior_60_high
+    fresh_20d = cur_close > prior_20_high and prev["close"] <= prior_20_high
+    fresh_60d = cur_close > prior_60_high and prev["close"] <= prior_60_high
+    is_pullback = False
+    if not (fresh_20d or fresh_60d):
+        is_pullback = _leadership_pullback_reclaim(
+            seq,
+            cur=cur,
+            prev=prev,
+            cur_close=cur_close,
+            prior_20_high=prior_20_high,
+            ex20=ex20,
+            ex60=ex60,
+            clv=clv,
+            rvol=rvol,
+        )
+        if not is_pullback:
+            return None
+    extension_baseline = (
+        prev["high"] if is_pullback else (prior_20_high if fresh_20d else prior_60_high)
+    )
     extension_range = ((cur_close - extension_baseline) / range20).quantize(
         Decimal("0.01")
     )
     contraction_ratio = _contraction_ratio_5d(seq, range20)
-    horizons: list[str] = []
-    if fresh_20d:
-        horizons.append("20D")
-    if fresh_60d:
-        horizons.append("60D")
-    if extension_range > _MAX_BREAKOUT_EXTENSION_RANGE:
-        setup_tier = "EXTENDED_BREAKOUT"
-    elif (
-        contraction_ratio is not None and contraction_ratio <= _TIGHT_CONTRACTION_RATIO
-    ):
-        setup_tier = "TIGHT_BASE_LEADER"
-    else:
-        setup_tier = "STANDARD_LEADER"
+    horizons, setup_tier = _leadership_horizons_and_tier(
+        fresh_20d=fresh_20d,
+        fresh_60d=fresh_60d,
+        is_pullback=is_pullback,
+        extension_range=extension_range,
+        contraction_ratio=contraction_ratio,
+    )
     structural_low_10d = min(b["low"] for b in seq[-10:])
     range_stop = max(structural_low_10d, cur_close - Decimal("2.5") * range20).quantize(
         Decimal("0.05")

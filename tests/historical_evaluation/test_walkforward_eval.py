@@ -37,8 +37,10 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     _monte_carlo_block,
     _over_filtered_low_n,
     _parse_adjustment_factor,
+    _pure_pa_smc_20d_pb_signal,
     _resolve_exit,
     _sector_tag_and_gate,
+    _stage2_leader_pullback_reclaim,
     _staged_confirmation,
     _vcp_stage2_vol_signal,
     _window_exit_trades,
@@ -226,6 +228,7 @@ def test_run_walkforward_evaluation_end_to_end_and_cli(tmp_path: Path) -> None:
         "vcp_tight_bm20",
         "vcp_near_high_20d",
         "pure_pa_smc_20d",
+        "pure_pa_smc_20d_pb",
     }
     overall_lead = cast(dict[str, object], strategies["leadership_20d_bo"]["overall"])
     assert cast(int, overall_lead["trades"]) >= 1
@@ -2073,6 +2076,40 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
         assert v2_assump["risk_policy"]["max_position_pct"] == 20.0
         assert v2_assump["risk_policy"]["min_stop_pct"] == 1.0
 
+    for profile_name, expected_slots, expected_risk, expected_cap, expected_heat in (
+        ("swing-growth-v3", 8, 1.5, 20.0, 15.0),
+        ("swing-growth-v3-active", 12, 1.25, 15.0, 18.0),
+    ):
+        capsys.readouterr()
+        assert (
+            main(
+                [
+                    "--storage-root",
+                    str(tmp_path),
+                    "--profile",
+                    profile_name,
+                    "--output",
+                    "json",
+                ]
+            )
+            == 0
+        )
+        v3_payload = json.loads(capsys.readouterr().out)
+        v3_assump = v3_payload["execution_assumptions"]
+        assert v3_assump["profile"] == profile_name
+        assert v3_assump["bull_trend_regime"] is True
+        assert v3_assump["trail_mode"] == "low15"
+        assert v3_assump["trail_same_bar_trigger"] == "CLOSE_BELOW_LOW15"
+        assert list(v3_payload["strategies"].keys()) == ["pure_pa_smc_20d_pb"]
+        assert v3_assump["target_r"] == 3.0
+        assert v3_assump["max_hold_sessions"] == 35
+        assert v3_assump["stop_cap_candle_range20"] == 2.5
+        assert v3_assump["portfolio_max_slots"] == expected_slots
+        assert v3_assump["portfolio_risk_per_trade_pct"] == expected_risk
+        assert v3_assump["risk_policy"]["max_position_pct"] == expected_cap
+        assert v3_assump["risk_policy"]["max_heat_pct"] == expected_heat
+        assert v3_assump["risk_policy"]["min_stop_pct"] == 1.0
+
 
 def test_simulate_portfolio_tracks_scaled_active_heat_under_dynamic_scaling() -> None:
     def _mk(
@@ -2293,3 +2330,62 @@ def test_pure_pa_smc_20d_and_swing_hl_trailing_exit(tmp_path: Path) -> None:
             trail_ema=20,
             trail_mode="swing_hl",
         )
+
+
+def test_pure_pa_smc_20d_pb_pullback_reclaim_positive_and_negative_gates() -> None:
+    start = date(2026, 1, 1)
+
+    def _build_bars(
+        *,
+        final_open: float = 116.5,
+        final_high: float = 122.0,
+        final_low: float = 116.0,
+        final_close: float = 121.0,
+        final_volume: int = 6_000_000,
+    ) -> list[DailyBar]:
+        bars: list[DailyBar] = []
+        for idx in range(126):
+            day = start + timedelta(days=idx)
+            if idx < 108:
+                bars.append(DailyBar(day, 100.0, 102.0, 99.0, 100.0, 3_500_000))
+            elif idx == 108:
+                bars.append(DailyBar(day, 101.0, 107.0, 100.0, 106.0, 4_000_000))
+            elif idx == 109:
+                bars.append(DailyBar(day, 106.0, 114.0, 105.0, 113.0, 4_000_000))
+            elif idx <= 115:
+                bars.append(DailyBar(day, 115.0, 124.0, 114.0, 122.0, 4_000_000))
+            elif idx < 123:
+                bars.append(DailyBar(day, 119.0, 121.0, 116.0, 117.5, 3_000_000))
+            elif idx == 123:
+                bars.append(DailyBar(day, 119.0, 119.5, 115.0, 116.0, 3_000_000))
+            elif idx == 124:
+                bars.append(
+                    DailyBar(
+                        day,
+                        final_open,
+                        final_high,
+                        final_low,
+                        final_close,
+                        final_volume,
+                    )
+                )
+            else:
+                bars.append(DailyBar(day, 121.5, 126.0, 120.5, 125.0, 4_000_000))
+        return bars
+
+    good_series = prepare_symbol_series(_build_bars())
+    assert _stage2_leader_pullback_reclaim(good_series, 124, bm20=2.0, bm60=2.0) is True
+    assert _pure_pa_smc_20d_pb_signal(good_series, 124, bm20=2.0, bm60=2.0) is True
+
+    # Negative controls: weak RS (< 15% combined), weak body (< 0.55), low RVOL (< 1.2x).
+    assert (
+        _stage2_leader_pullback_reclaim(good_series, 124, bm20=15.0, bm60=15.0) is False
+    )
+    weak_body = prepare_symbol_series(
+        _build_bars(
+            final_open=119.5, final_high=122.0, final_low=116.0, final_close=121.0
+        )
+    )
+    assert _stage2_leader_pullback_reclaim(weak_body, 124, bm20=2.0, bm60=2.0) is False
+    low_vol = prepare_symbol_series(_build_bars(final_volume=1_000_000))
+    assert _stage2_leader_pullback_reclaim(low_vol, 124, bm20=2.0, bm60=2.0) is False
