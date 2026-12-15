@@ -292,6 +292,30 @@ _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
         "max_position_pct": 20.0,
         "min_stop_pct": 1.0,
     },
+    "swing-growth-v5": {
+        "target_r": 3.0,
+        "max_hold": 35,
+        "trail_ema": None,
+        "trail_mode": "low15",
+        "strategies": ("pure_pa_smc_20d_pb",),
+        "breakeven_at_r": None,
+        "ranking": "low_extension",
+        "max_slots": 8,
+        "risk_per_trade": 1.5,
+        "max_sector_positions": 3,
+        "max_correlation": None,
+        "max_heat_pct": 15.0,
+        "risk_scaling": "fixed",
+        "dd_throttle_1": DEFAULT_DD_THROTTLE_1_PCT,
+        "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
+        "bull_trend_regime": True,
+        "allow_bull_trend": True,
+        "bear_sitout_regime": True,
+        "bear_sitout_slope_regime": True,
+        "enforce_cash_cap": True,
+        "max_position_pct": 20.0,
+        "min_stop_pct": 1.0,
+    },
 }
 _PROVIDER_IDS: Final = ("bharatstock", "nse-bhavcopy", "upstox")
 _ADJUSTMENT_BASIS: Final = {
@@ -1112,11 +1136,21 @@ def _regime_for_bar(
     *,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> tuple[str, bool]:
     if bear_sitout_regime:
         pct50 = pct50_by_date.get(all_dates[date_idx])
         if pct50 is not None and pct50 < 50.0:
-            return "WEAK_OR_DETERIORATING", False
+            sit_out = True
+            if bear_sitout_slope_regime:
+                if date_idx < 20:
+                    sit_out = False
+                else:
+                    pct50_prev = pct50_by_date.get(all_dates[date_idx - 20])
+                    if pct50_prev is not None and pct50 >= pct50_prev:
+                        sit_out = False
+            if sit_out:
+                return "WEAK_OR_DETERIORATING", False
     if bull_trend_regime:
         if bm20 is not None and bm20 > 0:
             return "BULL_TREND_POSITIVE", True
@@ -2396,6 +2430,7 @@ def _staged_confirmation(
     bm20_by_date: dict[date, float] | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> tuple[int | None, str | None, bool]:
     """Scan the watch window; return (confirm_idx, confirm_label, touched)."""
     touched = False
@@ -2422,6 +2457,7 @@ def _staged_confirmation(
             None if bm20_by_date is None else bm20_by_date.get(bar_j.session),
             bull_trend_regime=bull_trend_regime,
             bear_sitout_regime=bear_sitout_regime,
+            bear_sitout_slope_regime=bear_sitout_slope_regime,
         )
         if not healthy_j:
             continue
@@ -2481,6 +2517,7 @@ def _collect_staged_trades(
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
     """Staged lifecycle variant (Plan 93 §3.5): candidate → watch → investable."""
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
@@ -2508,6 +2545,7 @@ def _collect_staged_trades(
                 bm20,
                 bull_trend_regime=bull_trend_regime,
                 bear_sitout_regime=bear_sitout_regime,
+                bear_sitout_slope_regime=bear_sitout_slope_regime,
             )
             if (
                 not healthy
@@ -2530,6 +2568,7 @@ def _collect_staged_trades(
                 bm20_by_date=bm20_by_date,
                 bull_trend_regime=bull_trend_regime,
                 bear_sitout_regime=bear_sitout_regime,
+                bear_sitout_slope_regime=bear_sitout_slope_regime,
             )
             if touched:
                 touched_count += 1
@@ -2650,6 +2689,7 @@ def _collect_strategy_trades_with_counts(
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
     if strategy_name == "leadership_20d_staged":
         return _collect_staged_trades(
@@ -2671,6 +2711,7 @@ def _collect_strategy_trades_with_counts(
             min_atr_pct=min_atr_pct,
             bull_trend_regime=bull_trend_regime,
             bear_sitout_regime=bear_sitout_regime,
+            bear_sitout_slope_regime=bear_sitout_slope_regime,
         )
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
     date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
@@ -2700,6 +2741,7 @@ def _collect_strategy_trades_with_counts(
                 bm20,
                 bull_trend_regime=bull_trend_regime,
                 bear_sitout_regime=bear_sitout_regime,
+                bear_sitout_slope_regime=bear_sitout_slope_regime,
             )
             warmup_excluded += _stage2_warmup_increment(strategy_name, idx)
             if strategy_name == "vcp_stage2_vol" and _stage2_insufficient_history(
@@ -2787,6 +2829,7 @@ def _collect_strategy_trades(
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> list[SimulatedTrade]:
     trades, _counts = _collect_strategy_trades_with_counts(
         strategy_name,
@@ -2809,6 +2852,7 @@ def _collect_strategy_trades(
         min_atr_pct=min_atr_pct,
         bull_trend_regime=bull_trend_regime,
         bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
     )
     return trades
 
@@ -2851,6 +2895,7 @@ def _evaluate_strategy(
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> dict[str, object]:
     intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
@@ -2874,6 +2919,7 @@ def _evaluate_strategy(
         min_atr_pct=min_atr_pct,
         bull_trend_regime=bull_trend_regime,
         bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
     )
     trades = _window_exit_trades(
         trades,
@@ -2971,6 +3017,7 @@ def collect_strategy_trades(
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> list[SimulatedTrade]:
     """Public alias for strategy trade collection."""
     return _collect_strategy_trades(
@@ -2992,6 +3039,7 @@ def collect_strategy_trades(
         min_atr_pct=min_atr_pct,
         bull_trend_regime=bull_trend_regime,
         bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
     )
 
 
@@ -3030,6 +3078,7 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
     profile: str | None = None,
     trail_mode: str | None = None,
 ) -> None:
@@ -3081,6 +3130,8 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         raise ValueError("bull_trend_regime must be boolean")
     if type(bear_sitout_regime) is not bool:
         raise ValueError("bear_sitout_regime must be boolean")
+    if type(bear_sitout_slope_regime) is not bool:
+        raise ValueError("bear_sitout_slope_regime must be boolean")
     if profile is not None and profile not in _WALKFORWARD_PROFILES:
         raise ValueError(f"unsupported profile: {profile}")
     unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
@@ -3117,6 +3168,7 @@ def _execution_assumptions(
     breakeven_at_r: float | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
     profile: str | None = None,
     trail_mode: str | None = None,
     strategies: Sequence[str] = (),
@@ -3139,6 +3191,7 @@ def _execution_assumptions(
         "intraday_tiebreak_1m": intraday_tiebreak_1m,
         "bull_trend_regime": bull_trend_regime,
         "bear_sitout_regime": bear_sitout_regime,
+        "bear_sitout_slope_regime": bear_sitout_slope_regime,
     }
     if profile is not None:
         assumptions["profile"] = profile
@@ -3192,6 +3245,7 @@ def run_walkforward_evaluation(
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
     profile: str | None = None,
     trail_mode: str | None = None,
 ) -> dict[str, object]:
@@ -3220,6 +3274,7 @@ def run_walkforward_evaluation(
         min_atr_pct=min_atr_pct,
         bull_trend_regime=bull_trend_regime,
         bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
         profile=profile,
     )
 
@@ -3302,6 +3357,7 @@ def run_walkforward_evaluation(
             min_atr_pct=min_atr_pct,
             bull_trend_regime=bull_trend_regime,
             bear_sitout_regime=bear_sitout_regime,
+            bear_sitout_slope_regime=bear_sitout_slope_regime,
         )
         if max_slots is not None:
             trades, collect_counts = _collect_strategy_trades_with_counts(
@@ -3324,6 +3380,7 @@ def run_walkforward_evaluation(
                 min_atr_pct=min_atr_pct,
                 bull_trend_regime=bull_trend_regime,
                 bear_sitout_regime=bear_sitout_regime,
+                bear_sitout_slope_regime=bear_sitout_slope_regime,
             )
             trades = _window_exit_trades(
                 trades,
@@ -3434,6 +3491,7 @@ def run_walkforward_evaluation(
         breakeven_at_r=breakeven_at_r,
         bull_trend_regime=bull_trend_regime,
         bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
         profile=profile,
         strategies=strategies,
     )
@@ -3657,6 +3715,7 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     parser.add_argument("--allow-extended-breadth", action="store_true")
     parser.add_argument("--bull-trend-regime", action="store_true")
     parser.add_argument("--bear-sitout-regime", action="store_true")
+    parser.add_argument("--bear-sitout-slope-regime", action="store_true")
     parser.add_argument("--disable-risk-controls", action="store_true")
     parser.add_argument("--risk-scaling", choices=("fixed", "dynamic"), default=None)
     parser.add_argument("--dd-throttle-1", type=float, default=None)
@@ -3687,6 +3746,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     bull_trend = bool(args.bull_trend_regime) or bool(cfg["bull_trend_regime"])
     bear_sitout = bool(args.bear_sitout_regime) or bool(
         cfg.get("bear_sitout_regime", False)
+    )
+    bear_sitout_slope = bool(args.bear_sitout_slope_regime) or bool(
+        cfg.get("bear_sitout_slope_regime", False)
     )
     allow_bull = bool(args.bull_trend_regime) or bool(cfg["allow_bull_trend"])
     risk_policy = (
@@ -3761,6 +3823,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         min_atr_pct=args.min_atr_pct,
         bull_trend_regime=bull_trend,
         bear_sitout_regime=bear_sitout,
+        bear_sitout_slope_regime=bear_sitout_slope,
         profile=None if profile_name == "default" else profile_name,
         risk_policy=risk_policy,
     )
