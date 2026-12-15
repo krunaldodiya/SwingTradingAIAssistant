@@ -38,6 +38,7 @@ from swing_trading_ai_assistant.historical_evaluation.walkforward_eval import (
     _over_filtered_low_n,
     _parse_adjustment_factor,
     _pure_pa_smc_20d_pb_signal,
+    _regime_for_bar,
     _resolve_exit,
     _sector_tag_and_gate,
     _stage2_leader_pullback_reclaim,
@@ -2079,6 +2080,7 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
     for profile_name, expected_slots, expected_risk, expected_cap, expected_heat in (
         ("swing-growth-v3", 8, 1.5, 20.0, 15.0),
         ("swing-growth-v3-active", 12, 1.25, 15.0, 18.0),
+        ("swing-growth-v4", 8, 1.5, 20.0, 15.0),
     ):
         capsys.readouterr()
         assert (
@@ -2098,6 +2100,7 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
         v3_assump = v3_payload["execution_assumptions"]
         assert v3_assump["profile"] == profile_name
         assert v3_assump["bull_trend_regime"] is True
+        assert v3_assump["bear_sitout_regime"] is (profile_name == "swing-growth-v4")
         assert v3_assump["trail_mode"] == "low15"
         assert v3_assump["trail_same_bar_trigger"] == "CLOSE_BELOW_LOW15"
         assert list(v3_payload["strategies"].keys()) == ["pure_pa_smc_20d_pb"]
@@ -2109,6 +2112,62 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
         assert v3_assump["risk_policy"]["max_position_pct"] == expected_cap
         assert v3_assump["risk_policy"]["max_heat_pct"] == expected_heat
         assert v3_assump["risk_policy"]["min_stop_pct"] == 1.0
+
+
+def test_regime_for_bar_bear_sitout_matrix() -> None:
+    start = date(2026, 1, 1)
+    all_dates = [start + timedelta(days=i) for i in range(60)]
+    idx = 30
+    target = all_dates[idx]
+
+    def _label(
+        *,
+        bm20: float | None,
+        pct50: float,
+        bull: bool,
+        sitout: bool,
+    ) -> tuple[str, bool]:
+        pct20_by_date = dict.fromkeys(all_dates, 40.0)
+        pct50_by_date = dict.fromkeys(all_dates, 60.0)
+        pct50_by_date[target] = pct50
+        return _regime_for_bar(
+            idx,
+            all_dates,
+            pct20_by_date,
+            pct50_by_date,
+            bm20,
+            bull_trend_regime=bull,
+            bear_sitout_regime=sitout,
+        )
+
+    # Sit-out fires on breadth majority alone, even with bull on and bm20 positive.
+    assert _label(bm20=1.0, pct50=40.0, bull=True, sitout=True) == (
+        "WEAK_OR_DETERIORATING",
+        False,
+    )
+    assert _label(bm20=-1.0, pct50=40.0, bull=True, sitout=True) == (
+        "WEAK_OR_DETERIORATING",
+        False,
+    )
+    # Majority above 50DMA: bull branch unchanged.
+    assert _label(bm20=1.0, pct50=60.0, bull=True, sitout=True) == (
+        "BULL_TREND_POSITIVE",
+        True,
+    )
+    # Sit-out precedes the legacy breadth label too (bull off).
+    assert _label(bm20=None, pct50=40.0, bull=False, sitout=True) == (
+        "WEAK_OR_DETERIORATING",
+        False,
+    )
+    # Flag off: identical legacy/bull behaviour.
+    assert _label(bm20=1.0, pct50=40.0, bull=True, sitout=False) == (
+        "BULL_TREND_POSITIVE",
+        True,
+    )
+    assert _label(bm20=-1.0, pct50=40.0, bull=False, sitout=False) == (
+        "HEALTHY_RECOVERY_THRUST",
+        True,
+    )
 
 
 def test_simulate_portfolio_tracks_scaled_active_heat_under_dynamic_scaling() -> None:
