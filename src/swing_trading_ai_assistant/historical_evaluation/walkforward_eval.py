@@ -1147,7 +1147,11 @@ def _regime_for_bar(
                     sit_out = False
                 else:
                     pct50_prev = pct50_by_date.get(all_dates[date_idx - 20])
-                    if pct50_prev is not None and pct50 >= pct50_prev:
+                    if (
+                        pct50_prev is None
+                        or not math.isfinite(pct50_prev)
+                        or pct50 >= pct50_prev
+                    ):
                         sit_out = False
             if sit_out:
                 return "WEAK_OR_DETERIORATING", False

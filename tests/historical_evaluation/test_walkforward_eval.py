@@ -2208,6 +2208,33 @@ def test_regime_for_bar_bear_sitout_matrix() -> None:
         bear_sitout_regime=True,
         bear_sitout_slope_regime=True,
     ) == ("BULL_TREND_POSITIVE", True)
+    # Missing or non-finite prior breadth: no sit-out (legacy/bull preserved).
+    missing_prev = dict.fromkeys(all_dates, 60.0)
+    missing_prev[target] = 40.0
+    del missing_prev[all_dates[idx - 20]]
+    assert _regime_for_bar(
+        idx,
+        all_dates,
+        dict.fromkeys(all_dates, 40.0),
+        missing_prev,
+        1.0,
+        bull_trend_regime=True,
+        bear_sitout_regime=True,
+        bear_sitout_slope_regime=True,
+    ) == ("BULL_TREND_POSITIVE", True)
+    nan_prev = dict.fromkeys(all_dates, 60.0)
+    nan_prev[target] = 40.0
+    nan_prev[all_dates[idx - 20]] = float("nan")
+    assert _regime_for_bar(
+        idx,
+        all_dates,
+        dict.fromkeys(all_dates, 40.0),
+        nan_prev,
+        1.0,
+        bull_trend_regime=True,
+        bear_sitout_regime=True,
+        bear_sitout_slope_regime=True,
+    ) == ("BULL_TREND_POSITIVE", True)
 
 
 def test_simulate_portfolio_tracks_scaled_active_heat_under_dynamic_scaling() -> None:
