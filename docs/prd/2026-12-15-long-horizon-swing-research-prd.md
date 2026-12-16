@@ -704,3 +704,9 @@ Predeclare one restriction to the existing daily supplemental-entry policy. On o
 The isolated Rank-first morning projection must check retained NSE notices alongside Upstox snapshots for the confirmed opening session. Use the earlier of the observation time and one microsecond before the opening. Match a notice by ticker or ISIN, retain matching source digests and show only one veto per symbol even if both sources match. Missing notices cannot prove complete coverage. Preserve the sealed evening assessment and keep the overlay separate. No live order or paper fill is implied.
 
 [Handoff regression](../../research/rotation_challenger/test_practical_gates.py) passed in the 80-test paper gate suite. A simulated NSE notice under a different ticker with the same ISIN qualified one second before the opening. The opening-time notice was excluded. A genuine next-session handoff remains unverified.
+
+### 16 December 2026 IST · Paper summary
+
+The isolated evening and morning research commands now return a paper summary alongside the original assessment when present. Keep the original signal and entry status distinct from the effective preview status. Suppress hypothetical shares and modeled cost on a veto, unresolved calendar, unverified account or missing scheduled allocation. Never reallocate blocked cash to another candidate in the morning. The summary references the sealed assessment and makes no reservations.
+
+The 82 focused paper tests passed. A read-only projection of the saved 16 December assessment reproduced ten ranked signals, ₹10 lakh verified initial paper cash, no scheduled review and zero preview additions. No next session was verified at the evening cutoff. This is a historical check of the summary only.

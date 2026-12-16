@@ -11587,6 +11587,63 @@ def retain_current_paper_entry_assessment(root, directory, day):
     return report
 
 
+def paper_entry_summary(report, vetoes=()):
+    """Read-only projection. A veto never funds a substitute or changes the original."""
+    capacity = report["portfolio_capacity"]
+    cash = capacity["sleeve_cash_inr"]
+    verified = (
+        capacity["status"] == "VERIFIED_FRESH_INCEPTION_CASH" and cash is not None
+    )
+    preview = report["scheduled_sleeve_preview"] or {}
+    plan = {row["symbol"]: row for row in preview.get("additions", [])}
+    rows = []
+    for item in report["signal_candidates"]:
+        name = item["symbol"]
+        reasons = list(item["reasons"])
+        if name in vetoes:
+            reasons.append("MORNING_ACTION_VETO")
+        if (
+            not report["next_session"]
+            and "NEXT_SESSION_CALENDAR_UNVERIFIED" not in reasons
+        ):
+            reasons.append("NEXT_SESSION_CALENDAR_UNVERIFIED")
+        if not verified:
+            reasons.append("UNVERIFIED_CAPACITY")
+        if report["review_status"] != "SIMULATED_REBALANCE_PREVIEW":
+            reasons.append(report["review_status"])
+        if item["signal"] != "QUALIFIED" or item["next_open_entry"] != "QUALIFIED":
+            reasons.append("ENTRY_NOT_QUALIFIED")
+        if not reasons and name not in plan:
+            reasons.append("NO_MODELED_ALLOCATION")
+        addition = None if reasons else plan[name]
+        rows.append(
+            {
+                "rank": item["rank"],
+                "symbol": name,
+                "signal": item["signal"],
+                "next_open_entry": item["next_open_entry"],
+                "status": "PREVIEW_ONLY" if addition else "NO_PAPER_ENTRY",
+                "hypothetical_shares": addition["shares"] if addition else None,
+                "preview_cost_limit_inr": addition["maximum_reserved_inr"]
+                if addition
+                else None,
+                "reasons": reasons,
+            }
+        )
+    return {
+        "research_only": True,
+        "assessment_digest": report["digest"],
+        "session": report["session"],
+        "evening_next_session": report["next_session"],
+        "review_status": report["review_status"],
+        "cash_before_inr": sum(cash.values()) if verified else None,
+        "reservation_state": report["daily_reservation_state"],
+        "ranked": len(rows),
+        "preview_count": sum(row["status"] == "PREVIEW_ONLY" for row in rows),
+        "candidates": rows,
+    }
+
+
 def paper_daily_entry_morning(root, for_day, retained):
     directory = root / "paper-observations-v1" / "rank-first"
     calendar = verified_paper_schedules(root)
@@ -11632,7 +11689,7 @@ def paper_daily_entry_morning(root, for_day, retained):
         ]
         for item in report["signal_candidates"]
     }
-    return {
+    result = {
         "status": "REUSED_SEALED_ENTRY_ASSESSMENT",
         "for_session": str(following),
         "action_check_cutoff": cutoff.isoformat(),
@@ -11647,6 +11704,8 @@ def paper_daily_entry_morning(root, for_day, retained):
         "decision": watch,
         "assessment": report,
     }
+    result["paper_summary"] = paper_entry_summary(report, result["action_vetoes"])
+    return result
 
 
 def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evidence and explicit horizon states
@@ -16761,6 +16820,7 @@ if __name__ == "__main__":
                 ):
                     follow = paper_daily_entry_morning(root, day, candidate)
                     projection["entry_assessment"] = follow["assessment"]
+                    projection["paper_summary"] = follow["paper_summary"]
                     projection["morning_action_check"] = {
                         key: follow[key]
                         for key in (
@@ -16789,7 +16849,11 @@ if __name__ == "__main__":
                     if assessment is not None:
                         print(
                             json.dumps(
-                                {"decision": row, "entry_assessment": assessment},
+                                {
+                                    "decision": row,
+                                    "entry_assessment": assessment,
+                                    "paper_summary": paper_entry_summary(assessment),
+                                },
                                 indent=2,
                             )
                         )

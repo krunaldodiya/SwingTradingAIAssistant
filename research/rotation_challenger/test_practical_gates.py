@@ -2415,7 +2415,21 @@ def test_daily_entry_morning_reuses_exact_sealed_off_review_assessment(
         "review_status": "NO_SCHEDULED_REBALANCE",
         "scheduled_sleeve_preview": None,
         "universe": watch["universe"],
-        "signal_candidates": [{"symbol": "A", "isin": "INE002A01018", "rank": 1}],
+        "signal_candidates": [
+            {
+                "symbol": "A",
+                "isin": "INE002A01018",
+                "rank": 1,
+                "signal": "QUALIFIED",
+                "next_open_entry": "INSUFFICIENT_EVIDENCE",
+                "reasons": ["NEXT_SESSION_CALENDAR_UNVERIFIED"],
+            }
+        ],
+        "portfolio_capacity": {
+            "status": "NO_VERIFIED_INCEPTION",
+            "sleeve_cash_inr": None,
+        },
+        "daily_reservation_state": "NO_ACCOUNT_RESERVATION",
     }
     original = {**report, "digest": r.paper_digest(report)}
     path = tmp_path / "entry.json"
@@ -2741,3 +2755,45 @@ def test_bear_daily_additions_use_decision_close_only_and_leave_native_reviews_u
     assert events["reservations"][0]["review"] == str(days[1])
     assert events["reservations"][0]["opening"] == str(days[2])
     assert state["pending"][1] == {"A": (2, 103.0)}
+
+
+def test_paper_summary_never_substitutes_for_vetoed_addition():
+    report = {
+        "session": "2026-01-05",
+        "next_session": "2026-01-06",
+        "digest": "a" * 64,
+        "review_status": "SIMULATED_REBALANCE_PREVIEW",
+        "daily_reservation_state": "NO_ACCOUNT_RESERVATION",
+        "portfolio_capacity": {
+            "status": "VERIFIED_FRESH_INCEPTION_CASH",
+            "sleeve_cash_inr": {"0": 10000},
+        },
+        "scheduled_sleeve_preview": {
+            "additions": [{"symbol": "A", "shares": 10, "maximum_reserved_inr": 1000}]
+        },
+        "signal_candidates": [
+            {
+                "symbol": name,
+                "rank": i,
+                "signal": "QUALIFIED",
+                "next_open_entry": "QUALIFIED",
+                "reasons": [],
+            }
+            for i, name in enumerate(("A", "B"), 1)
+        ],
+    }
+    original = json.dumps(report)
+    evening = r.paper_entry_summary(report)
+    assert (
+        evening["preview_count"] == 1
+        and evening["candidates"][0]["hypothetical_shares"] == 10
+    )
+    morning = r.paper_entry_summary(report, ["A"])
+    assert morning["preview_count"] == 0 and morning["cash_before_inr"] == 10000
+    assert morning["candidates"][0]["reasons"] == ["MORNING_ACTION_VETO"]
+    assert morning["candidates"][1]["reasons"] == ["NO_MODELED_ALLOCATION"]
+    assert all(row["hypothetical_shares"] is None for row in morning["candidates"])
+    assert original == json.dumps(report)
+    report["portfolio_capacity"]["status"] = "PAPER_STATE_CHECKPOINT_REQUIRED"
+    missing = r.paper_entry_summary(report)
+    assert missing["cash_before_inr"] is None and missing["preview_count"] == 0
