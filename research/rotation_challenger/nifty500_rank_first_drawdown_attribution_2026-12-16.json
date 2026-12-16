@@ -1,0 +1,2910 @@
+{
+  "results": [
+    {
+      "bps": 25,
+      "cagr": 14.15491281278638,
+      "closed_round_trips": 802,
+      "dd": -24.54074017932797,
+      "drawdown": {
+        "booked_held_action_legs": [],
+        "buys_with_other_sleeve_already_holding": [
+          [
+            "2024-07-23",
+            "HUDCO",
+            "5",
+            1,
+            70642.8,
+            88.3035
+          ],
+          [
+            "2024-07-23",
+            "JWL",
+            "5",
+            3,
+            70599.3,
+            88.249125
+          ],
+          [
+            "2024-07-23",
+            "IFCI",
+            "5",
+            3,
+            42300.72,
+            52.8759
+          ],
+          [
+            "2024-07-30",
+            "HUDCO",
+            "10",
+            2,
+            101124.0,
+            126.405
+          ],
+          [
+            "2024-07-30",
+            "SOBHA",
+            "10",
+            2,
+            94068.0,
+            117.58500000000001
+          ],
+          [
+            "2024-07-30",
+            "IFCI",
+            "10",
+            3,
+            100497.0,
+            125.62125
+          ],
+          [
+            "2024-08-06",
+            "GRSE",
+            "15",
+            1,
+            68386.0,
+            85.4825
+          ],
+          [
+            "2024-08-06",
+            "HUDCO",
+            "15",
+            3,
+            70469.6,
+            88.087
+          ],
+          [
+            "2024-08-06",
+            "RVNL",
+            "15",
+            1,
+            69886.40000000001,
+            87.35800000000002
+          ],
+          [
+            "2024-08-06",
+            "AEGISLOG",
+            "15",
+            1,
+            68521.59999999999,
+            85.65199999999999
+          ],
+          [
+            "2024-08-13",
+            "RVNL",
+            "0",
+            2,
+            106451.1,
+            133.063875
+          ],
+          [
+            "2024-08-13",
+            "GRSE",
+            "0",
+            2,
+            105560.0,
+            131.95
+          ],
+          [
+            "2024-08-13",
+            "SOBHA",
+            "0",
+            2,
+            29336.9,
+            36.671125
+          ],
+          [
+            "2024-08-13",
+            "SOLARINDS",
+            "0",
+            1,
+            103300.0,
+            129.125
+          ],
+          [
+            "2024-08-13",
+            "ARE&M",
+            "0",
+            1,
+            101663.1,
+            127.07887500000001
+          ],
+          [
+            "2024-08-21",
+            "RVNL",
+            "5",
+            3,
+            67200.0,
+            84.0
+          ],
+          [
+            "2024-08-21",
+            "GRSE",
+            "5",
+            3,
+            66120.0,
+            82.65
+          ],
+          [
+            "2024-08-21",
+            "ARE&M",
+            "5",
+            2,
+            67852.4,
+            84.8155
+          ],
+          [
+            "2024-08-21",
+            "AEGISLOG",
+            "5",
+            2,
+            68392.0,
+            85.49
+          ],
+          [
+            "2024-08-28",
+            "GRSE",
+            "10",
+            3,
+            19676.8,
+            24.596
+          ],
+          [
+            "2024-08-28",
+            "PRESTIGE",
+            "10",
+            1,
+            96227.59999999999,
+            120.2845
+          ],
+          [
+            "2024-08-28",
+            "AEGISLOG",
+            "10",
+            2,
+            91784.54999999999,
+            114.73068749999999
+          ],
+          [
+            "2024-08-28",
+            "ARE&M",
+            "10",
+            3,
+            95766.95,
+            119.7086875
+          ],
+          [
+            "2024-08-28",
+            "INDUSTOWER",
+            "10",
+            1,
+            8840.0,
+            11.05
+          ],
+          [
+            "2024-09-04",
+            "RVNL",
+            "15",
+            3,
+            62192.0,
+            77.74
+          ],
+          [
+            "2024-09-04",
+            "HUDCO",
+            "15",
+            3,
+            71554.0,
+            89.4425
+          ],
+          [
+            "2024-09-04",
+            "GRSE",
+            "15",
+            3,
+            76800.0,
+            96.0
+          ],
+          [
+            "2024-09-04",
+            "ARE&M",
+            "15",
+            3,
+            68954.0,
+            86.1925
+          ],
+          [
+            "2024-09-04",
+            "PRESTIGE",
+            "15",
+            2,
+            126383.55,
+            157.97943750000002
+          ],
+          [
+            "2024-09-11",
+            "HUDCO",
+            "0",
+            3,
+            46291.7,
+            57.864625
+          ],
+          [
+            "2024-09-11",
+            "NEULANDLAB",
+            "0",
+            1,
+            87390.8,
+            109.2385
+          ],
+          [
+            "2024-09-18",
+            "INOXWIND",
+            "5",
+            1,
+            67230.0,
+            84.03750000000001
+          ],
+          [
+            "2024-09-18",
+            "TRENT",
+            "5",
+            1,
+            59480.0,
+            74.35000000000001
+          ],
+          [
+            "2024-09-18",
+            "NEULANDLAB",
+            "5",
+            2,
+            12998.8,
+            16.2485
+          ],
+          [
+            "2024-09-18",
+            "HUDCO",
+            "5",
+            3,
+            2688.4,
+            3.3605
+          ],
+          [
+            "2024-09-25",
+            "INOXWIND",
+            "10",
+            2,
+            95104.8,
+            118.881
+          ],
+          [
+            "2024-09-25",
+            "TRENT",
+            "10",
+            2,
+            91419.0,
+            114.27375
+          ],
+          [
+            "2024-09-25",
+            "NEULANDLAB",
+            "10",
+            3,
+            91139.65000000001,
+            113.92456250000001
+          ],
+          [
+            "2024-10-03",
+            "INOXWIND",
+            "15",
+            3,
+            127880.0,
+            159.85
+          ],
+          [
+            "2024-10-03",
+            "TRENT",
+            "15",
+            3,
+            128681.5,
+            160.851875
+          ],
+          [
+            "2024-10-03",
+            "MOTILALOFS",
+            "15",
+            1,
+            31387.850000000002,
+            39.234812500000004
+          ],
+          [
+            "2024-10-10",
+            "TRENT",
+            "0",
+            3,
+            32800.0,
+            41.0
+          ],
+          [
+            "2024-10-10",
+            "GODFRYPHLP",
+            "0",
+            1,
+            42624.0,
+            53.28
+          ],
+          [
+            "2024-10-10",
+            "IFCI",
+            "0",
+            1,
+            48627.9,
+            60.784875
+          ],
+          [
+            "2024-10-17",
+            "GODFRYPHLP",
+            "5",
+            2,
+            63909.0,
+            79.88625
+          ],
+          [
+            "2024-10-17",
+            "GRAVITA",
+            "5",
+            1,
+            64613.9,
+            80.767375
+          ],
+          [
+            "2024-10-17",
+            "NEULANDLAB",
+            "5",
+            3,
+            32499.9,
+            40.624875
+          ],
+          [
+            "2024-10-17",
+            "OFSS",
+            "5",
+            1,
+            57949.75,
+            72.43718750000001
+          ],
+          [
+            "2024-10-17",
+            "IFCI",
+            "5",
+            2,
+            40114.0,
+            50.1425
+          ],
+          [
+            "2024-10-24",
+            "GODFRYPHLP",
+            "10",
+            3,
+            41030.7,
+            51.288374999999995
+          ],
+          [
+            "2024-10-24",
+            "ANANTRAJ",
+            "10",
+            1,
+            45672.0,
+            57.09
+          ],
+          [
+            "2024-10-24",
+            "GRAVITA",
+            "10",
+            2,
+            45150.0,
+            56.4375
+          ],
+          [
+            "2024-10-24",
+            "PCBL",
+            "10",
+            1,
+            45337.049999999996,
+            56.6713125
+          ],
+          [
+            "2024-10-24",
+            "OFSS",
+            "10",
+            2,
+            45112.0,
+            56.39
+          ],
+          [
+            "2024-10-31",
+            "PCBL",
+            "15",
+            2,
+            65550.0,
+            81.9375
+          ],
+          [
+            "2024-10-31",
+            "ANANTRAJ",
+            "15",
+            2,
+            65330.0,
+            81.66250000000001
+          ],
+          [
+            "2024-10-31",
+            "GRAVITA",
+            "15",
+            3,
+            64025.6,
+            80.032
+          ],
+          [
+            "2024-10-31",
+            "DIXON",
+            "15",
+            1,
+            57000.0,
+            71.25
+          ],
+          [
+            "2024-10-31",
+            "OFSS",
+            "15",
+            3,
+            56335.0,
+            70.41875
+          ],
+          [
+            "2024-11-07",
+            "DIXON",
+            "0",
+            2,
+            47242.8,
+            59.05350000000001
+          ],
+          [
+            "2024-11-14",
+            "ANANTRAJ",
+            "5",
+            3,
+            29664.800000000003,
+            37.081
+          ],
+          [
+            "2024-11-14",
+            "MOTILALOFS",
+            "5",
+            1,
+            29704.95,
+            37.1311875
+          ],
+          [
+            "2024-11-14",
+            "DIXON",
+            "5",
+            3,
+            29450.2,
+            36.81275
+          ],
+          [
+            "2024-12-02",
+            "NEULANDLAB",
+            "15",
+            3,
+            50215.049999999996,
+            62.768812499999996
+          ],
+          [
+            "2024-12-02",
+            "POWERINDIA",
+            "15",
+            1,
+            59900.0,
+            74.875
+          ],
+          [
+            "2024-12-02",
+            "INE373A01013",
+            "15",
+            1,
+            59132.5,
+            73.915625
+          ],
+          [
+            "2024-12-09",
+            "GODFRYPHLP",
+            "0",
+            3,
+            61545.55,
+            76.9319375
+          ],
+          [
+            "2024-12-09",
+            "NEULANDLAB",
+            "0",
+            3,
+            17300.0,
+            21.625
+          ],
+          [
+            "2024-12-09",
+            "MOTILALOFS",
+            "0",
+            2,
+            97600.0,
+            122.0
+          ],
+          [
+            "2024-12-09",
+            "ANANTRAJ",
+            "0",
+            3,
+            49031.4,
+            61.28925
+          ],
+          [
+            "2024-12-09",
+            "INE373A01013",
+            "0",
+            2,
+            95622.45000000001,
+            119.52806250000002
+          ],
+          [
+            "2024-12-09",
+            "POWERINDIA",
+            "0",
+            2,
+            96880.4,
+            121.1005
+          ],
+          [
+            "2024-12-09",
+            "DEEPAKFERT",
+            "0",
+            1,
+            76055.0,
+            95.06875000000001
+          ],
+          [
+            "2024-12-16",
+            "NEULANDLAB",
+            "5",
+            3,
+            30420.0,
+            38.025
+          ],
+          [
+            "2024-12-16",
+            "GODFRYPHLP",
+            "5",
+            3,
+            36696.0,
+            45.87
+          ],
+          [
+            "2024-12-16",
+            "MOTILALOFS",
+            "5",
+            2,
+            28849.199999999997,
+            36.061499999999995
+          ],
+          [
+            "2024-12-16",
+            "OFSS",
+            "5",
+            3,
+            36900.75,
+            46.1259375
+          ],
+          [
+            "2024-12-16",
+            "ANANTRAJ",
+            "5",
+            3,
+            28099.65,
+            35.1245625
+          ],
+          [
+            "2024-12-16",
+            "DEEPAKFERT",
+            "5",
+            2,
+            61242.1,
+            76.552625
+          ],
+          [
+            "2024-12-16",
+            "FSL",
+            "5",
+            1,
+            62084.0,
+            77.605
+          ],
+          [
+            "2024-12-16",
+            "DIXON",
+            "5",
+            1,
+            18212.0,
+            22.765
+          ],
+          [
+            "2024-12-23",
+            "MOTILALOFS",
+            "10",
+            3,
+            45570.0,
+            56.9625
+          ],
+          [
+            "2024-12-23",
+            "DEEPAKFERT",
+            "10",
+            3,
+            44224.05,
+            55.28006250000001
+          ],
+          [
+            "2024-12-23",
+            "BSE",
+            "10",
+            1,
+            44800.0,
+            56.0
+          ],
+          [
+            "2024-12-23",
+            "FSL",
+            "10",
+            2,
+            46720.0,
+            58.4
+          ],
+          [
+            "2024-12-31",
+            "DIXON",
+            "15",
+            2,
+            54000.0,
+            67.5
+          ],
+          [
+            "2024-12-31",
+            "KAYNES",
+            "15",
+            1,
+            64557.0,
+            80.69625
+          ],
+          [
+            "2024-12-31",
+            "BSE",
+            "15",
+            2,
+            63696.0,
+            79.62
+          ],
+          [
+            "2024-12-31",
+            "DOMS",
+            "15",
+            1,
+            62640.0,
+            78.3
+          ],
+          [
+            "2025-01-07",
+            "BSE",
+            "0",
+            3,
+            45810.0,
+            57.2625
+          ],
+          [
+            "2025-01-07",
+            "DIXON",
+            "0",
+            3,
+            36284.2,
+            45.35525
+          ],
+          [
+            "2025-01-07",
+            "CARTRADE",
+            "0",
+            1,
+            47103.0,
+            58.878750000000004
+          ],
+          [
+            "2025-01-07",
+            "GRAVITA",
+            "0",
+            1,
+            46355.4,
+            57.944250000000004
+          ],
+          [
+            "2025-01-14",
+            "BSE",
+            "5",
+            3,
+            21100.0,
+            26.375
+          ],
+          [
+            "2025-01-14",
+            "JYOTICNC",
+            "5",
+            1,
+            27966.0,
+            34.9575
+          ],
+          [
+            "2025-01-14",
+            "CARTRADE",
+            "5",
+            2,
+            27264.05,
+            34.0800625
+          ],
+          [
+            "2025-01-14",
+            "GRAVITA",
+            "5",
+            2,
+            26728.0,
+            33.410000000000004
+          ],
+          [
+            "2025-01-14",
+            "DOMS",
+            "5",
+            2,
+            20960.0,
+            26.2
+          ],
+          [
+            "2025-01-21",
+            "CARTRADE",
+            "10",
+            3,
+            44812.5,
+            56.015625
+          ],
+          [
+            "2025-01-21",
+            "GRAVITA",
+            "10",
+            3,
+            44780.0,
+            55.975
+          ],
+          [
+            "2025-01-28",
+            "ANANTRAJ",
+            "15",
+            3,
+            55000.4,
+            68.7505
+          ],
+          [
+            "2025-01-28",
+            "PPLPHARMA",
+            "15",
+            1,
+            61367.95,
+            76.7099375
+          ],
+          [
+            "2025-02-03",
+            "PAYTM",
+            "0",
+            1,
+            44040.0,
+            55.050000000000004
+          ],
+          [
+            "2025-02-03",
+            "LLOYDSME",
+            "0",
+            1,
+            43272.0,
+            54.09
+          ],
+          [
+            "2025-02-10",
+            "LLOYDSME",
+            "5",
+            2,
+            26862.0,
+            33.5775
+          ],
+          [
+            "2025-02-10",
+            "ZENTEC",
+            "5",
+            1,
+            26260.0,
+            32.825
+          ],
+          [
+            "2025-02-10",
+            "PAYTM",
+            "5",
+            2,
+            27574.0,
+            34.4675
+          ],
+          [
+            "2025-02-17",
+            "LLOYDSME",
+            "10",
+            3,
+            39516.75,
+            49.3959375
+          ],
+          [
+            "2025-02-17",
+            "PAYTM",
+            "10",
+            3,
+            39710.0,
+            49.6375
+          ],
+          [
+            "2025-02-24",
+            "FSL",
+            "15",
+            1,
+            58240.0,
+            72.8
+          ],
+          [
+            "2025-02-24",
+            "RADICO",
+            "15",
+            1,
+            58716.0,
+            73.395
+          ],
+          [
+            "2025-02-24",
+            "DIVISLAB",
+            "15",
+            1,
+            56804.0,
+            71.005
+          ]
+        ],
+        "by_industry": {
+          "Automobile and Auto Components": {
+            "gross_price_and_trade_pnl_inr": -50486.8,
+            "liquidation_reserve_change_inr": -1.1368683772161603e-13,
+            "net_pnl_inr": -51432.17262500001,
+            "paid_fill_fees_inr": 945.372625
+          },
+          "Capital Goods": {
+            "gross_price_and_trade_pnl_inr": -269481.11,
+            "liquidation_reserve_change_inr": 467.1970625,
+            "net_pnl_inr": -272664.6272375,
+            "paid_fill_fees_inr": 3650.7142999999996
+          },
+          "Chemicals": {
+            "gross_price_and_trade_pnl_inr": -74112.50000000003,
+            "liquidation_reserve_change_inr": -191.3278125000001,
+            "net_pnl_inr": -75448.14762500004,
+            "paid_fill_fees_inr": 1144.3198125000001
+          },
+          "Construction": {
+            "gross_price_and_trade_pnl_inr": -101318.84000000005,
+            "liquidation_reserve_change_inr": 413.9927250000001,
+            "net_pnl_inr": -101956.51520000005,
+            "paid_fill_fees_inr": 1051.6679250000002
+          },
+          "Consumer Durables": {
+            "gross_price_and_trade_pnl_inr": -2692.0499999999884,
+            "liquidation_reserve_change_inr": -140.51750000000007,
+            "net_pnl_inr": -3541.7079374999885,
+            "paid_fill_fees_inr": 709.1404375
+          },
+          "Consumer Services": {
+            "gross_price_and_trade_pnl_inr": 16692.79999999999,
+            "liquidation_reserve_change_inr": -228.51606249999995,
+            "net_pnl_inr": 14826.607124999988,
+            "paid_fill_fees_inr": 1637.6768125
+          },
+          "Fast Moving Consumer Goods": {
+            "gross_price_and_trade_pnl_inr": -90060.5,
+            "liquidation_reserve_change_inr": -144.96281250000015,
+            "net_pnl_inr": -91444.380125,
+            "paid_fill_fees_inr": 1238.9173125
+          },
+          "Financial Services": {
+            "gross_price_and_trade_pnl_inr": -261945.5300000002,
+            "liquidation_reserve_change_inr": 459.0570624999998,
+            "net_pnl_inr": -264763.2021375002,
+            "paid_fill_fees_inr": 3276.7292
+          },
+          "Healthcare": {
+            "gross_price_and_trade_pnl_inr": -49347.84999999998,
+            "liquidation_reserve_change_inr": -333.97643750000015,
+            "net_pnl_inr": -51187.94368749998,
+            "paid_fill_fees_inr": 1506.1172499999998
+          },
+          "Information Technology": {
+            "gross_price_and_trade_pnl_inr": -27188.399999999987,
+            "liquidation_reserve_change_inr": 1.4921397450962104e-13,
+            "net_pnl_inr": -27954.201374999986,
+            "paid_fill_fees_inr": 765.801375
+          },
+          "Metals & Mining": {
+            "gross_price_and_trade_pnl_inr": -68894.95000000001,
+            "liquidation_reserve_change_inr": -18.277624999999972,
+            "net_pnl_inr": -70249.08156250001,
+            "paid_fill_fees_inr": 1335.8539374999998
+          },
+          "Oil Gas & Consumable Fuels": {
+            "gross_price_and_trade_pnl_inr": 4595.900000000038,
+            "liquidation_reserve_change_inr": -4.263256414560601e-14,
+            "net_pnl_inr": 4002.8435000000377,
+            "paid_fill_fees_inr": 593.0565
+          },
+          "Power": {
+            "gross_price_and_trade_pnl_inr": -21103.70000000001,
+            "liquidation_reserve_change_inr": 427.31617500000004,
+            "net_pnl_inr": -21077.32037500001,
+            "paid_fill_fees_inr": 400.93655
+          },
+          "Realty": {
+            "gross_price_and_trade_pnl_inr": -32407.099999999948,
+            "liquidation_reserve_change_inr": 309.0065,
+            "net_pnl_inr": -34206.90687499994,
+            "paid_fill_fees_inr": 2108.8133749999997
+          },
+          "Services": {
+            "gross_price_and_trade_pnl_inr": -817.8000000000175,
+            "liquidation_reserve_change_inr": -120.59424999999995,
+            "net_pnl_inr": -1334.6645000000174,
+            "paid_fill_fees_inr": 396.27025000000003
+          },
+          "Telecommunication": {
+            "gross_price_and_trade_pnl_inr": -2733.5,
+            "liquidation_reserve_change_inr": 0.719374999999961,
+            "net_pnl_inr": -3187.646875,
+            "paid_fill_fees_inr": 454.86625000000004
+          },
+          "Unclassified": {
+            "gross_price_and_trade_pnl_inr": -6956.100000000006,
+            "liquidation_reserve_change_inr": 2.842170943040401e-14,
+            "net_pnl_inr": -7432.997500000006,
+            "paid_fill_fees_inr": 476.89750000000004
+          }
+        },
+        "by_issuer": {
+          "AEGISLOG": {
+            "gross_price_and_trade_pnl_inr": 4595.900000000038,
+            "liquidation_reserve_change_inr": -4.263256414560601e-14,
+            "net_pnl_inr": 4002.8435000000377,
+            "paid_fill_fees_inr": 593.0565
+          },
+          "ANANTRAJ": {
+            "gross_price_and_trade_pnl_inr": -15388.399999999994,
+            "liquidation_reserve_change_inr": -49.53300000000005,
+            "net_pnl_inr": -16172.060124999993,
+            "paid_fill_fees_inr": 734.127125
+          },
+          "ARE&M": {
+            "gross_price_and_trade_pnl_inr": -50486.8,
+            "liquidation_reserve_change_inr": -1.1368683772161603e-13,
+            "net_pnl_inr": -51432.17262500001,
+            "paid_fill_fees_inr": 945.372625
+          },
+          "BHEL": {
+            "gross_price_and_trade_pnl_inr": -4342.799999999988,
+            "liquidation_reserve_change_inr": 93.95925,
+            "net_pnl_inr": -4337.371499999988,
+            "paid_fill_fees_inr": 88.53075000000001
+          },
+          "BSE": {
+            "gross_price_and_trade_pnl_inr": -32839.70000000001,
+            "liquidation_reserve_change_inr": -185.2766249999999,
+            "net_pnl_inr": -33251.30287500001,
+            "paid_fill_fees_inr": 226.32625000000002
+          },
+          "CAPLIPOINT": {
+            "gross_price_and_trade_pnl_inr": -6027.0,
+            "liquidation_reserve_change_inr": -45.228750000000005,
+            "net_pnl_inr": -6124.99125,
+            "paid_fill_fees_inr": 52.7625
+          },
+          "CARTRADE": {
+            "gross_price_and_trade_pnl_inr": -206.70000000001164,
+            "liquidation_reserve_change_inr": -228.5160625,
+            "net_pnl_inr": -663.9905000000116,
+            "paid_fill_fees_inr": 228.7744375
+          },
+          "DEEPAKFERT": {
+            "gross_price_and_trade_pnl_inr": -71515.25000000003,
+            "liquidation_reserve_change_inr": -191.32781250000002,
+            "net_pnl_inr": -72040.87468750004,
+            "paid_fill_fees_inr": 334.29687500000006
+          },
+          "DIVISLAB": {
+            "gross_price_and_trade_pnl_inr": -3152.0,
+            "liquidation_reserve_change_inr": -110.80500000000002,
+            "net_pnl_inr": -3377.5499999999997,
+            "paid_fill_fees_inr": 114.745
+          },
+          "DIXON": {
+            "gross_price_and_trade_pnl_inr": -2692.0499999999884,
+            "liquidation_reserve_change_inr": -140.51750000000007,
+            "net_pnl_inr": -3541.7079374999885,
+            "paid_fill_fees_inr": 709.1404375
+          },
+          "DOMS": {
+            "gross_price_and_trade_pnl_inr": -14689.599999999995,
+            "liquidation_reserve_change_inr": -23.62350000000005,
+            "net_pnl_inr": -14990.919999999995,
+            "paid_fill_fees_inr": 277.6965
+          },
+          "ETERNAL": {
+            "gross_price_and_trade_pnl_inr": 14013.75,
+            "liquidation_reserve_change_inr": -5.684341886080802e-14,
+            "net_pnl_inr": 13657.0584375,
+            "paid_fill_fees_inr": 356.69156250000003
+          },
+          "FSL": {
+            "gross_price_and_trade_pnl_inr": -817.8000000000175,
+            "liquidation_reserve_change_inr": -120.59424999999995,
+            "net_pnl_inr": -1334.6645000000174,
+            "paid_fill_fees_inr": 396.27025000000003
+          },
+          "GODFRYPHLP": {
+            "gross_price_and_trade_pnl_inr": -75621.85,
+            "liquidation_reserve_change_inr": -9.947598300641403e-14,
+            "net_pnl_inr": -76462.0451875,
+            "paid_fill_fees_inr": 840.1951874999999
+          },
+          "GRAVITA": {
+            "gross_price_and_trade_pnl_inr": -31632.65000000001,
+            "liquidation_reserve_change_inr": 2.1316282072803006e-14,
+            "net_pnl_inr": -32596.693937500007,
+            "paid_fill_fees_inr": 964.0439374999999
+          },
+          "GRSE": {
+            "gross_price_and_trade_pnl_inr": -73124.64999999997,
+            "liquidation_reserve_change_inr": 1.4210854715202004e-14,
+            "net_pnl_inr": -74129.04831249996,
+            "paid_fill_fees_inr": 1004.3983125
+          },
+          "HINDCOPPER": {
+            "gross_price_and_trade_pnl_inr": -4692.0,
+            "liquidation_reserve_change_inr": 152.536,
+            "net_pnl_inr": -4686.135,
+            "paid_fill_fees_inr": 146.671
+          },
+          "HINDZINC": {
+            "gross_price_and_trade_pnl_inr": -230.45000000000073,
+            "liquidation_reserve_change_inr": -1.7763568394002505e-15,
+            "net_pnl_inr": -244.35056250000073,
+            "paid_fill_fees_inr": 13.900562500000001
+          },
+          "HUDCO": {
+            "gross_price_and_trade_pnl_inr": -115070.52000000005,
+            "liquidation_reserve_change_inr": 92.3312499999998,
+            "net_pnl_inr": -115833.60810000004,
+            "paid_fill_fees_inr": 855.4193499999999
+          },
+          "IFCI": {
+            "gross_price_and_trade_pnl_inr": -23569.860000000015,
+            "liquidation_reserve_change_inr": 317.82456249999996,
+            "net_pnl_inr": -24120.198475000012,
+            "paid_fill_fees_inr": 868.1630375
+          },
+          "INDUSTOWER": {
+            "gross_price_and_trade_pnl_inr": -1057.0,
+            "liquidation_reserve_change_inr": -1.0658141036401503e-14,
+            "net_pnl_inr": -1247.43125,
+            "paid_fill_fees_inr": 190.43125
+          },
+          "INE373A01013": {
+            "gross_price_and_trade_pnl_inr": -6956.100000000006,
+            "liquidation_reserve_change_inr": 2.842170943040401e-14,
+            "net_pnl_inr": -7432.997500000006,
+            "paid_fill_fees_inr": 476.89750000000004
+          },
+          "INOXWIND": {
+            "gross_price_and_trade_pnl_inr": -63742.75999999999,
+            "liquidation_reserve_change_inr": -6.394884621840902e-14,
+            "net_pnl_inr": -64644.376049999984,
+            "paid_fill_fees_inr": 901.6160500000002
+          },
+          "IRFC": {
+            "gross_price_and_trade_pnl_inr": -38893.40000000002,
+            "liquidation_reserve_change_inr": 439.4000000000001,
+            "net_pnl_inr": -38844.78325000002,
+            "paid_fill_fees_inr": 390.78325
+          },
+          "JWL": {
+            "gross_price_and_trade_pnl_inr": -65377.90000000008,
+            "liquidation_reserve_change_inr": 426.5865000000001,
+            "net_pnl_inr": -65472.67587500008,
+            "paid_fill_fees_inr": 521.3623749999999
+          },
+          "JYOTICNC": {
+            "gross_price_and_trade_pnl_inr": -13644.899999999998,
+            "liquidation_reserve_change_inr": 2.1316282072803006e-14,
+            "net_pnl_inr": -13817.196374999998,
+            "paid_fill_fees_inr": 172.296375
+          },
+          "KAYNES": {
+            "gross_price_and_trade_pnl_inr": -46248.150000000016,
+            "liquidation_reserve_change_inr": -3.552713678800501e-14,
+            "net_pnl_inr": -46462.114312500016,
+            "paid_fill_fees_inr": 213.96431249999998
+          },
+          "KFINTECH": {
+            "gross_price_and_trade_pnl_inr": -11430.400000000001,
+            "liquidation_reserve_change_inr": 0.0,
+            "net_pnl_inr": -11528.1645,
+            "paid_fill_fees_inr": 97.7645
+          },
+          "KIRLOSBROS": {
+            "gross_price_and_trade_pnl_inr": -10080.0,
+            "liquidation_reserve_change_inr": 2.842170943040401e-14,
+            "net_pnl_inr": -10243.275,
+            "paid_fill_fees_inr": 163.275
+          },
+          "LLOYDSME": {
+            "gross_price_and_trade_pnl_inr": -32339.850000000006,
+            "liquidation_reserve_change_inr": -170.813625,
+            "net_pnl_inr": -32721.902062500005,
+            "paid_fill_fees_inr": 211.23843749999997
+          },
+          "MOTILALOFS": {
+            "gross_price_and_trade_pnl_inr": -32550.35000000002,
+            "liquidation_reserve_change_inr": -3.552713678800501e-15,
+            "net_pnl_inr": -33173.91156250002,
+            "paid_fill_fees_inr": 623.5615624999999
+          },
+          "NBCC": {
+            "gross_price_and_trade_pnl_inr": -4907.039999999979,
+            "liquidation_reserve_change_inr": 235.58272499999998,
+            "net_pnl_inr": -4900.9061999999785,
+            "paid_fill_fees_inr": 229.44892499999997
+          },
+          "NEULANDLAB": {
+            "gross_price_and_trade_pnl_inr": -8140.100000000002,
+            "liquidation_reserve_change_inr": -39.32737500000012,
+            "net_pnl_inr": -9253.085375000002,
+            "paid_fill_fees_inr": 1073.658
+          },
+          "OFSS": {
+            "gross_price_and_trade_pnl_inr": -27188.399999999987,
+            "liquidation_reserve_change_inr": 1.4921397450962104e-13,
+            "net_pnl_inr": -27954.201374999986,
+            "paid_fill_fees_inr": 765.801375
+          },
+          "PAYTM": {
+            "gross_price_and_trade_pnl_inr": -7591.299999999988,
+            "liquidation_reserve_change_inr": -205.22212499999998,
+            "net_pnl_inr": -8011.233374999989,
+            "paid_fill_fees_inr": 214.71125
+          },
+          "PCBL": {
+            "gross_price_and_trade_pnl_inr": -9770.549999999988,
+            "liquidation_reserve_change_inr": -4.263256414560601e-14,
+            "net_pnl_inr": -10157.35631249999,
+            "paid_fill_fees_inr": 386.8063125
+          },
+          "POLYMED": {
+            "gross_price_and_trade_pnl_inr": -6578.0999999999985,
+            "liquidation_reserve_change_inr": -46.01925,
+            "net_pnl_inr": -6678.3611249999985,
+            "paid_fill_fees_inr": 54.241875
+          },
+          "POWERINDIA": {
+            "gross_price_and_trade_pnl_inr": 35286.100000000006,
+            "liquidation_reserve_change_inr": 0.0,
+            "net_pnl_inr": 34789.435125,
+            "paid_fill_fees_inr": 496.664875
+          },
+          "PPLPHARMA": {
+            "gross_price_and_trade_pnl_inr": -20417.84999999999,
+            "liquidation_reserve_change_inr": -64.61656249999997,
+            "net_pnl_inr": -20658.905937499992,
+            "paid_fill_fees_inr": 176.43937499999998
+          },
+          "PRESTIGE": {
+            "gross_price_and_trade_pnl_inr": 10091.85000000005,
+            "liquidation_reserve_change_inr": 1.1368683772161603e-13,
+            "net_pnl_inr": 9350.327312500049,
+            "paid_fill_fees_inr": 741.5226875
+          },
+          "RADICO": {
+            "gross_price_and_trade_pnl_inr": 250.9499999999971,
+            "liquidation_reserve_change_inr": -121.3393125,
+            "net_pnl_inr": 8.585062499997093,
+            "paid_fill_fees_inr": 121.02562499999999
+          },
+          "RAILTEL": {
+            "gross_price_and_trade_pnl_inr": -1676.5,
+            "liquidation_reserve_change_inr": 0.7193749999999717,
+            "net_pnl_inr": -1940.215625,
+            "paid_fill_fees_inr": 264.435
+          },
+          "RVNL": {
+            "gross_price_and_trade_pnl_inr": -96411.80000000005,
+            "liquidation_reserve_change_inr": 178.41000000000014,
+            "net_pnl_inr": -97055.60900000004,
+            "paid_fill_fees_inr": 822.219
+          },
+          "SJVN": {
+            "gross_price_and_trade_pnl_inr": -21103.70000000001,
+            "liquidation_reserve_change_inr": 427.31617500000004,
+            "net_pnl_inr": -21077.32037500001,
+            "paid_fill_fees_inr": 400.93655
+          },
+          "SOBHA": {
+            "gross_price_and_trade_pnl_inr": -27110.54999999996,
+            "liquidation_reserve_change_inr": 358.5395,
+            "net_pnl_inr": -27385.17406249996,
+            "paid_fill_fees_inr": 633.1635624999999
+          },
+          "SOLARINDS": {
+            "gross_price_and_trade_pnl_inr": 7173.299999999988,
+            "liquidation_reserve_change_inr": -5.684341886080802e-14,
+            "net_pnl_inr": 6750.083374999988,
+            "paid_fill_fees_inr": 423.216625
+          },
+          "TRENT": {
+            "gross_price_and_trade_pnl_inr": 2885.75,
+            "liquidation_reserve_change_inr": 1.1368683772161603e-13,
+            "net_pnl_inr": 1833.5391875,
+            "paid_fill_fees_inr": 1052.2108125
+          },
+          "VIJAYA": {
+            "gross_price_and_trade_pnl_inr": -5032.799999999999,
+            "liquidation_reserve_change_inr": -27.979500000000005,
+            "net_pnl_inr": -5095.049999999999,
+            "paid_fill_fees_inr": 34.2705
+          },
+          "ZENTEC": {
+            "gross_price_and_trade_pnl_inr": -28206.050000000003,
+            "liquidation_reserve_change_inr": -53.3486875,
+            "net_pnl_inr": -28348.004937500005,
+            "paid_fill_fees_inr": 88.60625
+          }
+        },
+        "by_prior_close_sleeve_overlap_inr": {
+          "other": -137080.51228749985,
+          "prior_close_multiple_sleeves": -921971.5527249984
+        },
+        "by_vintage": {
+          "held_at_peak": {
+            "gross_price_and_trade_pnl_inr": -214623.35999999987,
+            "liquidation_reserve_change_inr": 2723.2053375000005,
+            "net_pnl_inr": -214355.08079999988,
+            "paid_fill_fees_inr": 2454.9261374999996
+          },
+          "later_buy_other_issuer": {
+            "gross_price_and_trade_pnl_inr": -635101.9599999997,
+            "liquidation_reserve_change_inr": -1824.0889375000002,
+            "net_pnl_inr": -653398.0675499998,
+            "paid_fill_fees_inr": 16472.0186125
+          },
+          "later_buy_peak_issuer": {
+            "gross_price_and_trade_pnl_inr": -188532.71000000008,
+            "liquidation_reserve_change_inr": -1.9184653865522705e-13,
+            "net_pnl_inr": -191298.91666250007,
+            "paid_fill_fees_inr": 2766.2066625
+          }
+        },
+        "max_drawdown_pct": 24.54074017932797,
+        "nav_change_inr": -1059052.0650124997,
+        "peak": "2024-07-15",
+        "peak_exposure": {
+          "BHEL": {
+            "gross_inr": 75167.4,
+            "industry": "Capital Goods",
+            "sleeves": [
+              "5"
+            ]
+          },
+          "HINDCOPPER": {
+            "gross_inr": 122028.8,
+            "industry": "Metals & Mining",
+            "sleeves": [
+              "10",
+              "5"
+            ]
+          },
+          "HUDCO": {
+            "gross_inr": 73865.0,
+            "industry": "Financial Services",
+            "sleeves": [
+              "0"
+            ]
+          },
+          "IFCI": {
+            "gross_inr": 254259.65000000002,
+            "industry": "Financial Services",
+            "sleeves": [
+              "0",
+              "10",
+              "15",
+              "5"
+            ]
+          },
+          "IRFC": {
+            "gross_inr": 351520.0,
+            "industry": "Financial Services",
+            "sleeves": [
+              "10",
+              "15",
+              "5"
+            ]
+          },
+          "JWL": {
+            "gross_inr": 341269.20000000007,
+            "industry": "Capital Goods",
+            "sleeves": [
+              "0",
+              "10",
+              "15"
+            ]
+          },
+          "NBCC": {
+            "gross_inr": 188466.18,
+            "industry": "Construction",
+            "sleeves": [
+              "0",
+              "5"
+            ]
+          },
+          "RAILTEL": {
+            "gross_inr": 575.5,
+            "industry": "Telecommunication",
+            "sleeves": [
+              "5"
+            ]
+          },
+          "RVNL": {
+            "gross_inr": 142728.0,
+            "industry": "Construction",
+            "sleeves": [
+              "10"
+            ]
+          },
+          "SJVN": {
+            "gross_inr": 341852.94,
+            "industry": "Power",
+            "sleeves": [
+              "10",
+              "15",
+              "5"
+            ]
+          },
+          "SOBHA": {
+            "gross_inr": 286831.6,
+            "industry": "Realty",
+            "sleeves": [
+              "0",
+              "10",
+              "15",
+              "5"
+            ]
+          }
+        },
+        "peak_nav_inr": 4315485.422500003,
+        "peak_to_recovery_sessions": 478,
+        "recovery": "2026-06-19",
+        "trough": "2025-03-03",
+        "trough_nav_inr": 3256433.3574875034,
+        "trough_to_recovery_sessions": 319,
+        "verified_be_mark_legs": []
+      },
+      "ending_nav_inr": 4866976.867900005,
+      "fees_inr": 237894.28922500016,
+      "new_entries": 815,
+      "sessions": 2961,
+      "turnover_inr": 190315431.38000008,
+      "win_rate_pct": 52.61845386533666
+    },
+    {
+      "bps": 50,
+      "cagr": 13.118339245958644,
+      "closed_round_trips": 808,
+      "dd": -25.219475355752397,
+      "drawdown": {
+        "booked_held_action_legs": [],
+        "buys_with_other_sleeve_already_holding": [
+          [
+            "2024-07-23",
+            "HUDCO",
+            "5",
+            1,
+            64755.9,
+            161.88975000000002
+          ],
+          [
+            "2024-07-23",
+            "JWL",
+            "5",
+            3,
+            64122.3,
+            160.30575000000002
+          ],
+          [
+            "2024-07-23",
+            "IFCI",
+            "5",
+            3,
+            39638.94,
+            99.09735
+          ],
+          [
+            "2024-07-30",
+            "HUDCO",
+            "10",
+            2,
+            94446.0,
+            236.115
+          ],
+          [
+            "2024-07-30",
+            "SOBHA",
+            "10",
+            2,
+            86832.0,
+            217.08
+          ],
+          [
+            "2024-07-30",
+            "IFCI",
+            "10",
+            3,
+            93658.20000000001,
+            234.14550000000003
+          ],
+          [
+            "2024-08-06",
+            "GRSE",
+            "15",
+            1,
+            61768.0,
+            154.42000000000002
+          ],
+          [
+            "2024-08-06",
+            "HUDCO",
+            "15",
+            3,
+            64497.600000000006,
+            161.24400000000003
+          ],
+          [
+            "2024-08-06",
+            "RVNL",
+            "15",
+            1,
+            64250.4,
+            160.626
+          ],
+          [
+            "2024-08-06",
+            "AEGISLOG",
+            "15",
+            1,
+            63307.99999999999,
+            158.26999999999998
+          ],
+          [
+            "2024-08-13",
+            "RVNL",
+            "0",
+            2,
+            98307.3,
+            245.76825000000002
+          ],
+          [
+            "2024-08-13",
+            "GRSE",
+            "0",
+            2,
+            97440.0,
+            243.6
+          ],
+          [
+            "2024-08-13",
+            "SOBHA",
+            "0",
+            2,
+            25885.5,
+            64.71375
+          ],
+          [
+            "2024-08-13",
+            "SOLARINDS",
+            "0",
+            1,
+            92970.0,
+            232.425
+          ],
+          [
+            "2024-08-13",
+            "ARE&M",
+            "0",
+            1,
+            98435.7,
+            246.08925
+          ],
+          [
+            "2024-08-21",
+            "RVNL",
+            "5",
+            3,
+            61600.0,
+            154.0
+          ],
+          [
+            "2024-08-21",
+            "GRSE",
+            "5",
+            3,
+            60900.0,
+            152.25
+          ],
+          [
+            "2024-08-21",
+            "ARE&M",
+            "5",
+            2,
+            61684.0,
+            154.21
+          ],
+          [
+            "2024-08-21",
+            "AEGISLOG",
+            "5",
+            2,
+            62624.0,
+            156.56
+          ],
+          [
+            "2024-08-28",
+            "GRSE",
+            "10",
+            3,
+            17888.0,
+            44.72
+          ],
+          [
+            "2024-08-28",
+            "PRESTIGE",
+            "10",
+            1,
+            91072.54999999999,
+            227.68137499999997
+          ],
+          [
+            "2024-08-28",
+            "AEGISLOG",
+            "10",
+            2,
+            85716.15,
+            214.29037499999998
+          ],
+          [
+            "2024-08-28",
+            "ARE&M",
+            "10",
+            3,
+            89487.15000000001,
+            223.71787500000002
+          ],
+          [
+            "2024-08-28",
+            "INDUSTOWER",
+            "10",
+            1,
+            1326.0,
+            3.315
+          ],
+          [
+            "2024-09-04",
+            "RVNL",
+            "15",
+            3,
+            56810.0,
+            142.025
+          ],
+          [
+            "2024-09-04",
+            "HUDCO",
+            "15",
+            3,
+            65367.0,
+            163.4175
+          ],
+          [
+            "2024-09-04",
+            "GRSE",
+            "15",
+            3,
+            71040.0,
+            177.6
+          ],
+          [
+            "2024-09-04",
+            "ARE&M",
+            "15",
+            3,
+            62958.0,
+            157.395
+          ],
+          [
+            "2024-09-04",
+            "PRESTIGE",
+            "15",
+            2,
+            115703.25,
+            289.258125
+          ],
+          [
+            "2024-09-11",
+            "INOXWIND",
+            "0",
+            1,
+            94284.0,
+            235.71
+          ],
+          [
+            "2024-09-11",
+            "HUDCO",
+            "0",
+            3,
+            43239.5,
+            108.09875
+          ],
+          [
+            "2024-09-11",
+            "NEULANDLAB",
+            "0",
+            1,
+            74906.4,
+            187.266
+          ],
+          [
+            "2024-09-11",
+            "PRESTIGE",
+            "0",
+            3,
+            3660.0,
+            9.15
+          ],
+          [
+            "2024-09-18",
+            "INOXWIND",
+            "5",
+            2,
+            61503.0,
+            153.7575
+          ],
+          [
+            "2024-09-18",
+            "TRENT",
+            "5",
+            1,
+            59480.0,
+            148.70000000000002
+          ],
+          [
+            "2024-09-18",
+            "MOTILALOFS",
+            "5",
+            1,
+            780.0,
+            1.95
+          ],
+          [
+            "2024-09-25",
+            "INOXWIND",
+            "10",
+            3,
+            88563.2,
+            221.408
+          ],
+          [
+            "2024-09-25",
+            "TRENT",
+            "10",
+            2,
+            83800.75,
+            209.501875
+          ],
+          [
+            "2024-09-25",
+            "NEULANDLAB",
+            "10",
+            2,
+            78119.70000000001,
+            195.29925000000003
+          ],
+          [
+            "2024-09-25",
+            "MOTILALOFS",
+            "10",
+            2,
+            38795.0,
+            96.9875
+          ],
+          [
+            "2024-10-03",
+            "INOXWIND",
+            "15",
+            3,
+            116380.0,
+            290.95
+          ],
+          [
+            "2024-10-03",
+            "TRENT",
+            "15",
+            3,
+            113542.5,
+            283.85625
+          ],
+          [
+            "2024-10-03",
+            "MOTILALOFS",
+            "15",
+            2,
+            35767.55,
+            89.41887500000001
+          ],
+          [
+            "2024-10-10",
+            "TRENT",
+            "0",
+            3,
+            32800.0,
+            82.0
+          ],
+          [
+            "2024-10-10",
+            "GODFRYPHLP",
+            "0",
+            1,
+            42624.0,
+            106.56
+          ],
+          [
+            "2024-10-10",
+            "GRAVITA",
+            "0",
+            1,
+            43740.9,
+            109.35225000000001
+          ],
+          [
+            "2024-10-10",
+            "IFCI",
+            "0",
+            1,
+            44793.9,
+            111.98475
+          ],
+          [
+            "2024-10-17",
+            "GODFRYPHLP",
+            "5",
+            2,
+            56808.0,
+            142.02
+          ],
+          [
+            "2024-10-17",
+            "GRAVITA",
+            "5",
+            1,
+            49703.0,
+            124.25750000000001
+          ],
+          [
+            "2024-10-17",
+            "NEULANDLAB",
+            "5",
+            3,
+            48749.850000000006,
+            121.87462500000002
+          ],
+          [
+            "2024-10-17",
+            "OFSS",
+            "5",
+            1,
+            57949.75,
+            144.87437500000001
+          ],
+          [
+            "2024-10-17",
+            "IFCI",
+            "5",
+            2,
+            23622.0,
+            59.055
+          ],
+          [
+            "2024-10-24",
+            "GODFRYPHLP",
+            "10",
+            3,
+            41030.7,
+            102.57674999999999
+          ],
+          [
+            "2024-10-24",
+            "ANANTRAJ",
+            "10",
+            1,
+            42212.0,
+            105.53
+          ],
+          [
+            "2024-10-24",
+            "GRAVITA",
+            "10",
+            2,
+            40850.0,
+            102.125
+          ],
+          [
+            "2024-10-24",
+            "PCBL",
+            "10",
+            1,
+            42589.35,
+            106.473375
+          ],
+          [
+            "2024-10-24",
+            "OFSS",
+            "10",
+            2,
+            33834.0,
+            84.58500000000001
+          ],
+          [
+            "2024-10-31",
+            "PCBL",
+            "15",
+            2,
+            59869.0,
+            149.6725
+          ],
+          [
+            "2024-10-31",
+            "ANANTRAJ",
+            "15",
+            2,
+            59770.0,
+            149.425
+          ],
+          [
+            "2024-10-31",
+            "GRAVITA",
+            "15",
+            3,
+            58023.2,
+            145.058
+          ],
+          [
+            "2024-10-31",
+            "DIXON",
+            "15",
+            1,
+            57000.0,
+            142.5
+          ],
+          [
+            "2024-10-31",
+            "OFSS",
+            "15",
+            3,
+            56335.0,
+            140.8375
+          ],
+          [
+            "2024-11-07",
+            "DIXON",
+            "0",
+            2,
+            31495.2,
+            78.738
+          ],
+          [
+            "2024-11-14",
+            "ANANTRAJ",
+            "5",
+            3,
+            26968.0,
+            67.42
+          ],
+          [
+            "2024-11-14",
+            "MOTILALOFS",
+            "5",
+            1,
+            27004.5,
+            67.51125
+          ],
+          [
+            "2024-11-14",
+            "DIXON",
+            "5",
+            3,
+            14725.1,
+            36.81275
+          ],
+          [
+            "2024-12-02",
+            "NEULANDLAB",
+            "15",
+            3,
+            50215.049999999996,
+            125.53762499999999
+          ],
+          [
+            "2024-12-02",
+            "POWERINDIA",
+            "15",
+            1,
+            47920.0,
+            119.8
+          ],
+          [
+            "2024-12-02",
+            "INE373A01013",
+            "15",
+            1,
+            53219.25,
+            133.048125
+          ],
+          [
+            "2024-12-09",
+            "GODFRYPHLP",
+            "0",
+            3,
+            50355.450000000004,
+            125.88862500000002
+          ],
+          [
+            "2024-12-09",
+            "NEULANDLAB",
+            "0",
+            3,
+            34600.0,
+            86.5
+          ],
+          [
+            "2024-12-09",
+            "MOTILALOFS",
+            "0",
+            2,
+            88816.0,
+            222.04
+          ],
+          [
+            "2024-12-09",
+            "ANANTRAJ",
+            "0",
+            3,
+            44574.0,
+            111.435
+          ],
+          [
+            "2024-12-09",
+            "INE373A01013",
+            "0",
+            2,
+            84372.75,
+            210.931875
+          ],
+          [
+            "2024-12-09",
+            "POWERINDIA",
+            "0",
+            2,
+            84770.34999999999,
+            211.925875
+          ],
+          [
+            "2024-12-09",
+            "DEEPAKFERT",
+            "0",
+            1,
+            86100.0,
+            215.25
+          ],
+          [
+            "2024-12-16",
+            "NEULANDLAB",
+            "5",
+            3,
+            30420.0,
+            76.05
+          ],
+          [
+            "2024-12-16",
+            "GODFRYPHLP",
+            "5",
+            3,
+            30580.0,
+            76.45
+          ],
+          [
+            "2024-12-16",
+            "MOTILALOFS",
+            "5",
+            2,
+            25864.8,
+            64.662
+          ],
+          [
+            "2024-12-16",
+            "OFSS",
+            "5",
+            3,
+            24600.5,
+            61.50125
+          ],
+          [
+            "2024-12-16",
+            "ANANTRAJ",
+            "5",
+            3,
+            25061.850000000002,
+            62.65462500000001
+          ],
+          [
+            "2024-12-16",
+            "DEEPAKFERT",
+            "5",
+            2,
+            54585.35,
+            136.46337499999998
+          ],
+          [
+            "2024-12-16",
+            "DIXON",
+            "5",
+            1,
+            36424.0,
+            91.06
+          ],
+          [
+            "2024-12-23",
+            "MOTILALOFS",
+            "10",
+            3,
+            42780.0,
+            106.95
+          ],
+          [
+            "2024-12-23",
+            "DEEPAKFERT",
+            "10",
+            3,
+            41956.15,
+            104.890375
+          ],
+          [
+            "2024-12-23",
+            "BSE",
+            "10",
+            1,
+            39200.0,
+            98.0
+          ],
+          [
+            "2024-12-23",
+            "FSL",
+            "10",
+            1,
+            43435.0,
+            108.5875
+          ],
+          [
+            "2024-12-31",
+            "DIXON",
+            "15",
+            2,
+            54000.0,
+            135.0
+          ],
+          [
+            "2024-12-31",
+            "KAYNES",
+            "15",
+            1,
+            57384.0,
+            143.46
+          ],
+          [
+            "2024-12-31",
+            "BSE",
+            "15",
+            2,
+            58388.0,
+            145.97
+          ],
+          [
+            "2024-12-31",
+            "DOMS",
+            "15",
+            1,
+            57420.0,
+            143.55
+          ],
+          [
+            "2025-01-07",
+            "BSE",
+            "0",
+            3,
+            40720.0,
+            101.8
+          ],
+          [
+            "2025-01-07",
+            "DIXON",
+            "0",
+            3,
+            36284.2,
+            90.7105
+          ],
+          [
+            "2025-01-07",
+            "CARTRADE",
+            "0",
+            1,
+            42392.7,
+            105.98174999999999
+          ],
+          [
+            "2025-01-07",
+            "GRAVITA",
+            "0",
+            1,
+            41940.6,
+            104.8515
+          ],
+          [
+            "2025-01-14",
+            "BSE",
+            "5",
+            3,
+            10550.0,
+            26.375
+          ],
+          [
+            "2025-01-14",
+            "JYOTICNC",
+            "5",
+            1,
+            24470.25,
+            61.175625000000004
+          ],
+          [
+            "2025-01-14",
+            "CARTRADE",
+            "5",
+            2,
+            24394.15,
+            60.985375000000005
+          ],
+          [
+            "2025-01-14",
+            "GRAVITA",
+            "5",
+            2,
+            24672.0,
+            61.68
+          ],
+          [
+            "2025-01-14",
+            "DOMS",
+            "5",
+            2,
+            23580.0,
+            58.95
+          ],
+          [
+            "2025-01-21",
+            "CARTRADE",
+            "10",
+            3,
+            41825.0,
+            104.5625
+          ],
+          [
+            "2025-01-21",
+            "GRAVITA",
+            "10",
+            3,
+            42541.0,
+            106.3525
+          ],
+          [
+            "2025-01-28",
+            "ANANTRAJ",
+            "15",
+            3,
+            49560.799999999996,
+            123.90199999999999
+          ],
+          [
+            "2025-01-28",
+            "PPLPHARMA",
+            "15",
+            1,
+            55706.7,
+            139.26675
+          ],
+          [
+            "2025-02-03",
+            "PAYTM",
+            "0",
+            1,
+            40370.0,
+            100.925
+          ],
+          [
+            "2025-02-03",
+            "LLOYDSME",
+            "0",
+            1,
+            39666.0,
+            99.165
+          ],
+          [
+            "2025-02-10",
+            "LLOYDSME",
+            "5",
+            2,
+            24420.0,
+            61.050000000000004
+          ],
+          [
+            "2025-02-10",
+            "ZENTEC",
+            "5",
+            1,
+            24618.75,
+            61.546875
+          ],
+          [
+            "2025-02-10",
+            "PAYTM",
+            "5",
+            2,
+            25141.0,
+            62.8525
+          ],
+          [
+            "2025-02-17",
+            "LLOYDSME",
+            "10",
+            3,
+            37258.65,
+            93.146625
+          ],
+          [
+            "2025-02-17",
+            "PAYTM",
+            "10",
+            3,
+            37544.0,
+            93.86
+          ],
+          [
+            "2025-02-24",
+            "FSL",
+            "15",
+            1,
+            53144.0,
+            132.86
+          ],
+          [
+            "2025-02-24",
+            "RADICO",
+            "15",
+            1,
+            52425.0,
+            131.0625
+          ],
+          [
+            "2025-02-24",
+            "DIVISLAB",
+            "15",
+            1,
+            51123.6,
+            127.809
+          ]
+        ],
+        "by_industry": {
+          "Automobile and Auto Components": {
+            "gross_price_and_trade_pnl_inr": -47216.40000000001,
+            "liquidation_reserve_change_inr": 2.842170943040401e-14,
+            "net_pnl_inr": -48976.22725000001,
+            "paid_fill_fees_inr": 1759.82725
+          },
+          "Capital Goods": {
+            "gross_price_and_trade_pnl_inr": -246979.6,
+            "liquidation_reserve_change_inr": 864.393625,
+            "net_pnl_inr": -252743.43225,
+            "paid_fill_fees_inr": 6628.225875
+          },
+          "Chemicals": {
+            "gross_price_and_trade_pnl_inr": -67752.20000000001,
+            "liquidation_reserve_change_inr": -322.3583750000003,
+            "net_pnl_inr": -70296.38900000001,
+            "paid_fill_fees_inr": 2221.830625
+          },
+          "Construction": {
+            "gross_price_and_trade_pnl_inr": -93489.78000000006,
+            "liquidation_reserve_change_inr": 760.3093000000006,
+            "net_pnl_inr": -94660.89405000006,
+            "paid_fill_fees_inr": 1931.42335
+          },
+          "Consumer Durables": {
+            "gross_price_and_trade_pnl_inr": -9397.200000000026,
+            "liquidation_reserve_change_inr": -281.0349999999999,
+            "net_pnl_inr": -10965.108750000027,
+            "paid_fill_fees_inr": 1286.87375
+          },
+          "Consumer Services": {
+            "gross_price_and_trade_pnl_inr": 15438.399999999965,
+            "liquidation_reserve_change_inr": -415.4837499999997,
+            "net_pnl_inr": 11992.592999999964,
+            "paid_fill_fees_inr": 3030.3232500000004
+          },
+          "Fast Moving Consumer Goods": {
+            "gross_price_and_trade_pnl_inr": -83253.00000000003,
+            "liquidation_reserve_change_inr": -275.17800000000005,
+            "net_pnl_inr": -85780.01325000003,
+            "paid_fill_fees_inr": 2251.83525
+          },
+          "Financial Services": {
+            "gross_price_and_trade_pnl_inr": -238135.58999999997,
+            "liquidation_reserve_change_inr": 852.9487750000004,
+            "net_pnl_inr": -243317.28622499996,
+            "paid_fill_fees_inr": 6034.645
+          },
+          "Healthcare": {
+            "gross_price_and_trade_pnl_inr": -55700.79999999996,
+            "liquidation_reserve_change_inr": -618.6756249999996,
+            "net_pnl_inr": -59148.61649999995,
+            "paid_fill_fees_inr": 2829.140874999999
+          },
+          "Information Technology": {
+            "gross_price_and_trade_pnl_inr": -21641.849999999977,
+            "liquidation_reserve_change_inr": 4.263256414560601e-14,
+            "net_pnl_inr": -23010.758624999977,
+            "paid_fill_fees_inr": 1368.908625
+          },
+          "Metals & Mining": {
+            "gross_price_and_trade_pnl_inr": -63818.34999999999,
+            "liquidation_reserve_change_inr": -33.56099999999992,
+            "net_pnl_inr": -66292.41312499999,
+            "paid_fill_fees_inr": 2440.502125
+          },
+          "Oil Gas & Consumable Fuels": {
+            "gross_price_and_trade_pnl_inr": 4332.450000000012,
+            "liquidation_reserve_change_inr": -1.1368683772161603e-13,
+            "net_pnl_inr": 3236.6931250000116,
+            "paid_fill_fees_inr": 1095.756875
+          },
+          "Power": {
+            "gross_price_and_trade_pnl_inr": -19404.360000000044,
+            "liquidation_reserve_change_inr": 788.5069500000001,
+            "net_pnl_inr": -19355.849100000047,
+            "paid_fill_fees_inr": 739.99605
+          },
+          "Realty": {
+            "gross_price_and_trade_pnl_inr": -29515.449999999983,
+            "liquidation_reserve_change_inr": 575.1251249999997,
+            "net_pnl_inr": -32839.60112499999,
+            "paid_fill_fees_inr": 3899.27625
+          },
+          "Services": {
+            "gross_price_and_trade_pnl_inr": -679.6999999999825,
+            "liquidation_reserve_change_inr": -222.70325000000005,
+            "net_pnl_inr": -1627.8699999999826,
+            "paid_fill_fees_inr": 725.46675
+          },
+          "Telecommunication": {
+            "gross_price_and_trade_pnl_inr": -1855.5,
+            "liquidation_reserve_change_inr": -2.042810365310288e-14,
+            "net_pnl_inr": -2659.2337500000003,
+            "paid_fill_fees_inr": 803.7337500000001
+          },
+          "Unclassified": {
+            "gross_price_and_trade_pnl_inr": -6083.149999999994,
+            "liquidation_reserve_change_inr": 2.842170943040401e-14,
+            "net_pnl_inr": -6953.312624999994,
+            "paid_fill_fees_inr": 870.1626249999999
+          }
+        },
+        "by_issuer": {
+          "AEGISLOG": {
+            "gross_price_and_trade_pnl_inr": 4332.450000000012,
+            "liquidation_reserve_change_inr": -1.1368683772161603e-13,
+            "net_pnl_inr": 3236.6931250000116,
+            "paid_fill_fees_inr": 1095.756875
+          },
+          "ANANTRAJ": {
+            "gross_price_and_trade_pnl_inr": -13938.900000000001,
+            "liquidation_reserve_change_inr": -90.0600000000003,
+            "net_pnl_inr": -15367.986,
+            "paid_fill_fees_inr": 1339.026
+          },
+          "ARE&M": {
+            "gross_price_and_trade_pnl_inr": -47216.40000000001,
+            "liquidation_reserve_change_inr": 2.842170943040401e-14,
+            "net_pnl_inr": -48976.22725000001,
+            "paid_fill_fees_inr": 1759.82725
+          },
+          "BHEL": {
+            "gross_price_and_trade_pnl_inr": -3985.599999999984,
+            "liquidation_reserve_change_inr": 172.46199999999996,
+            "net_pnl_inr": -3975.6359999999836,
+            "paid_fill_fees_inr": 162.498
+          },
+          "BSE": {
+            "gross_price_and_trade_pnl_inr": -29384.500000000015,
+            "liquidation_reserve_change_inr": -326.95875000000007,
+            "net_pnl_inr": -30111.878750000014,
+            "paid_fill_fees_inr": 400.42
+          },
+          "CAPLIPOINT": {
+            "gross_price_and_trade_pnl_inr": -5453.0,
+            "liquidation_reserve_change_inr": -81.8425,
+            "net_pnl_inr": -5630.3175,
+            "paid_fill_fees_inr": 95.47500000000001
+          },
+          "CARTRADE": {
+            "gross_price_and_trade_pnl_inr": -178.35000000003492,
+            "liquidation_reserve_change_inr": -415.4837499999997,
+            "net_pnl_inr": -1009.7633750000346,
+            "paid_fill_fees_inr": 415.929625
+          },
+          "DEEPAKFERT": {
+            "gross_price_and_trade_pnl_inr": -65357.25000000003,
+            "liquidation_reserve_change_inr": -322.3583750000003,
+            "net_pnl_inr": -66395.19487500003,
+            "paid_fill_fees_inr": 715.5865
+          },
+          "DIVISLAB": {
+            "gross_price_and_trade_pnl_inr": -3011.850000000006,
+            "liquidation_reserve_change_inr": -207.75937500000003,
+            "net_pnl_inr": -3434.8983750000057,
+            "paid_fill_fees_inr": 215.289
+          },
+          "DIXON": {
+            "gross_price_and_trade_pnl_inr": -9442.400000000023,
+            "liquidation_reserve_change_inr": -281.0349999999999,
+            "net_pnl_inr": -11006.536500000024,
+            "paid_fill_fees_inr": 1283.1015
+          },
+          "DOMS": {
+            "gross_price_and_trade_pnl_inr": -13959.799999999996,
+            "liquidation_reserve_change_inr": -53.152875000000044,
+            "net_pnl_inr": -14537.429249999996,
+            "paid_fill_fees_inr": 524.4763750000001
+          },
+          "ETERNAL": {
+            "gross_price_and_trade_pnl_inr": 12801.75,
+            "liquidation_reserve_change_inr": 5.684341886080802e-14,
+            "net_pnl_inr": 12150.064875,
+            "paid_fill_fees_inr": 651.685125
+          },
+          "FSL": {
+            "gross_price_and_trade_pnl_inr": -679.6999999999825,
+            "liquidation_reserve_change_inr": -222.70325000000005,
+            "net_pnl_inr": -1627.8699999999826,
+            "paid_fill_fees_inr": 725.46675
+          },
+          "GODFRYPHLP": {
+            "gross_price_and_trade_pnl_inr": -69579.25000000003,
+            "liquidation_reserve_change_inr": -1.4210854715202004e-14,
+            "net_pnl_inr": -71085.29887500002,
+            "paid_fill_fees_inr": 1506.0488750000002
+          },
+          "GRAVITA": {
+            "gross_price_and_trade_pnl_inr": -29616.65,
+            "liquidation_reserve_change_inr": 0.0,
+            "net_pnl_inr": -31375.376375,
+            "paid_fill_fees_inr": 1758.7263750000002
+          },
+          "GRSE": {
+            "gross_price_and_trade_pnl_inr": -67371.5,
+            "liquidation_reserve_change_inr": 1.1368683772161603e-13,
+            "net_pnl_inr": -69221.64125,
+            "paid_fill_fees_inr": 1850.14125
+          },
+          "HINDCOPPER": {
+            "gross_price_and_trade_pnl_inr": -4325.300000000003,
+            "liquidation_reserve_change_inr": 281.03100000000006,
+            "net_pnl_inr": -4314.486750000003,
+            "paid_fill_fees_inr": 270.21775
+          },
+          "HINDZINC": {
+            "gross_price_and_trade_pnl_inr": -188.55000000000018,
+            "liquidation_reserve_change_inr": -1.7763568394002505e-15,
+            "net_pnl_inr": -211.29637500000018,
+            "paid_fill_fees_inr": 22.746375
+          },
+          "HUDCO": {
+            "gross_price_and_trade_pnl_inr": -105755.76999999999,
+            "liquidation_reserve_change_inr": 167.8750000000002,
+            "net_pnl_inr": -107152.91057499999,
+            "paid_fill_fees_inr": 1565.0155750000001
+          },
+          "IFCI": {
+            "gross_price_and_trade_pnl_inr": -21333.810000000027,
+            "liquidation_reserve_change_inr": 579.6681250000003,
+            "net_pnl_inr": -22289.992425000026,
+            "paid_fill_fees_inr": 1535.85055
+          },
+          "INDUSTOWER": {
+            "gross_price_and_trade_pnl_inr": -340.5,
+            "liquidation_reserve_change_inr": -2.042810365310288e-14,
+            "net_pnl_inr": -657.66625,
+            "paid_fill_fees_inr": 317.16625
+          },
+          "INE373A01013": {
+            "gross_price_and_trade_pnl_inr": -6083.149999999994,
+            "liquidation_reserve_change_inr": 2.842170943040401e-14,
+            "net_pnl_inr": -6953.312624999994,
+            "paid_fill_fees_inr": 870.1626249999999
+          },
+          "INOXWIND": {
+            "gross_price_and_trade_pnl_inr": -58677.550000000025,
+            "liquidation_reserve_change_inr": -8.526512829121202e-14,
+            "net_pnl_inr": -60335.60662500002,
+            "paid_fill_fees_inr": 1658.056625
+          },
+          "IRFC": {
+            "gross_price_and_trade_pnl_inr": -35802.76000000001,
+            "liquidation_reserve_change_inr": 810.1184000000001,
+            "net_pnl_inr": -35713.25310000001,
+            "paid_fill_fees_inr": 720.6115
+          },
+          "JWL": {
+            "gross_price_and_trade_pnl_inr": -60134.850000000064,
+            "liquidation_reserve_change_inr": 788.2194999999999,
+            "net_pnl_inr": -60305.124375000065,
+            "paid_fill_fees_inr": 958.4938750000001
+          },
+          "JYOTICNC": {
+            "gross_price_and_trade_pnl_inr": -12441.3,
+            "liquidation_reserve_change_inr": 4.973799150320701e-14,
+            "net_pnl_inr": -12750.947999999999,
+            "paid_fill_fees_inr": 309.648
+          },
+          "KALYANKJIL": {
+            "gross_price_and_trade_pnl_inr": 45.19999999999993,
+            "liquidation_reserve_change_inr": -6.661338147750939e-16,
+            "net_pnl_inr": 41.42774999999993,
+            "paid_fill_fees_inr": 3.7722499999999997
+          },
+          "KAYNES": {
+            "gross_price_and_trade_pnl_inr": -39972.9,
+            "liquidation_reserve_change_inr": 7.105427357601002e-14,
+            "net_pnl_inr": -40343.85775,
+            "paid_fill_fees_inr": 370.95775
+          },
+          "KFINTECH": {
+            "gross_price_and_trade_pnl_inr": -10828.8,
+            "liquidation_reserve_change_inr": 0.0,
+            "net_pnl_inr": -11014.037999999999,
+            "paid_fill_fees_inr": 185.238
+          },
+          "KIRLOSBROS": {
+            "gross_price_and_trade_pnl_inr": -9216.0,
+            "liquidation_reserve_change_inr": -2.842170943040401e-14,
+            "net_pnl_inr": -9514.56,
+            "paid_fill_fees_inr": 298.56
+          },
+          "LLOYDSME": {
+            "gross_price_and_trade_pnl_inr": -29687.849999999977,
+            "liquidation_reserve_change_inr": -314.592,
+            "net_pnl_inr": -30391.253624999976,
+            "paid_fill_fees_inr": 388.81162500000005
+          },
+          "MOTILALOFS": {
+            "gross_price_and_trade_pnl_inr": -28126.550000000003,
+            "liquidation_reserve_change_inr": -3.126388037344441e-13,
+            "net_pnl_inr": -29359.046875000004,
+            "paid_fill_fees_inr": 1232.4968750000003
+          },
+          "NBCC": {
+            "gross_price_and_trade_pnl_inr": -4442.780000000028,
+            "liquidation_reserve_change_inr": 426.96430000000015,
+            "net_pnl_inr": -4431.673050000028,
+            "paid_fill_fees_inr": 415.85735
+          },
+          "NEULANDLAB": {
+            "gross_price_and_trade_pnl_inr": -17996.849999999944,
+            "liquidation_reserve_change_inr": -78.65474999999974,
+            "net_pnl_inr": -20109.762874999946,
+            "paid_fill_fees_inr": 2034.2581249999998
+          },
+          "OFSS": {
+            "gross_price_and_trade_pnl_inr": -21641.849999999977,
+            "liquidation_reserve_change_inr": 4.263256414560601e-14,
+            "net_pnl_inr": -23010.758624999977,
+            "paid_fill_fees_inr": 1368.908625
+          },
+          "PAYTM": {
+            "gross_price_and_trade_pnl_inr": -6903.399999999994,
+            "liquidation_reserve_change_inr": -377.754,
+            "net_pnl_inr": -7676.166499999994,
+            "paid_fill_fees_inr": 395.01250000000005
+          },
+          "PCBL": {
+            "gross_price_and_trade_pnl_inr": -9070.249999999985,
+            "liquidation_reserve_change_inr": -1.4210854715202004e-14,
+            "net_pnl_inr": -9782.955874999985,
+            "paid_fill_fees_inr": 712.705875
+          },
+          "POLYMED": {
+            "gross_price_and_trade_pnl_inr": -5847.200000000001,
+            "liquidation_reserve_change_inr": -81.81199999999997,
+            "net_pnl_inr": -6025.442000000001,
+            "paid_fill_fees_inr": 96.43
+          },
+          "POWERINDIA": {
+            "gross_price_and_trade_pnl_inr": 30193.700000000026,
+            "liquidation_reserve_change_inr": 5.684341886080802e-14,
+            "net_pnl_inr": 29333.551500000027,
+            "paid_fill_fees_inr": 860.1485
+          },
+          "PPLPHARMA": {
+            "gross_price_and_trade_pnl_inr": -18778.5,
+            "liquidation_reserve_change_inr": -117.31124999999994,
+            "net_pnl_inr": -19220.670749999997,
+            "paid_fill_fees_inr": 324.8595
+          },
+          "PRESTIGE": {
+            "gross_price_and_trade_pnl_inr": 9567.200000000012,
+            "liquidation_reserve_change_inr": 5.684341886080802e-14,
+            "net_pnl_inr": 8172.863000000012,
+            "paid_fill_fees_inr": 1394.337
+          },
+          "RADICO": {
+            "gross_price_and_trade_pnl_inr": 286.04999999998836,
+            "liquidation_reserve_change_inr": -222.025125,
+            "net_pnl_inr": -157.28512500001165,
+            "paid_fill_fees_inr": 221.31
+          },
+          "RAILTEL": {
+            "gross_price_and_trade_pnl_inr": -1515.0,
+            "liquidation_reserve_change_inr": 0.0,
+            "net_pnl_inr": -2001.5675,
+            "paid_fill_fees_inr": 486.56750000000005
+          },
+          "RVNL": {
+            "gross_price_and_trade_pnl_inr": -89047.00000000003,
+            "liquidation_reserve_change_inr": 333.34500000000037,
+            "net_pnl_inr": -90229.22100000003,
+            "paid_fill_fees_inr": 1515.566
+          },
+          "SJVN": {
+            "gross_price_and_trade_pnl_inr": -19404.360000000044,
+            "liquidation_reserve_change_inr": 788.5069500000001,
+            "net_pnl_inr": -19355.849100000047,
+            "paid_fill_fees_inr": 739.99605
+          },
+          "SOBHA": {
+            "gross_price_and_trade_pnl_inr": -25143.75,
+            "liquidation_reserve_change_inr": 665.1851249999999,
+            "net_pnl_inr": -25644.478125,
+            "paid_fill_fees_inr": 1165.91325
+          },
+          "SOLARINDS": {
+            "gross_price_and_trade_pnl_inr": 6675.299999999988,
+            "liquidation_reserve_change_inr": 2.842170943040401e-14,
+            "net_pnl_inr": 5881.761749999989,
+            "paid_fill_fees_inr": 793.53825
+          },
+          "TRENT": {
+            "gross_price_and_trade_pnl_inr": 2815.0,
+            "liquidation_reserve_change_inr": -5.684341886080802e-14,
+            "net_pnl_inr": 852.2914999999998,
+            "paid_fill_fees_inr": 1962.7085000000002
+          },
+          "VIJAYA": {
+            "gross_price_and_trade_pnl_inr": -4613.399999999998,
+            "liquidation_reserve_change_inr": -51.29575,
+            "net_pnl_inr": -4727.524999999998,
+            "paid_fill_fees_inr": 62.829249999999995
+          },
+          "ZENTEC": {
+            "gross_price_and_trade_pnl_inr": -25373.6,
+            "liquidation_reserve_change_inr": -96.28787500000003,
+            "net_pnl_inr": -25629.60975,
+            "paid_fill_fees_inr": 159.721875
+          }
+        },
+        "by_prior_close_sleeve_overlap_inr": {
+          "other": -147100.43479999987,
+          "prior_close_multiple_sleeves": -856297.2847000002
+        },
+        "by_vintage": {
+          "held_at_peak": {
+            "gross_price_and_trade_pnl_inr": -197881.0600000003,
+            "liquidation_reserve_change_inr": 5013.375400000001,
+            "net_pnl_inr": -197386.3573500003,
+            "paid_fill_fees_inr": 4518.67275
+          },
+          "later_buy_other_issuer": {
+            "gross_price_and_trade_pnl_inr": -595776.0999999999,
+            "liquidation_reserve_change_inr": -3341.0866250000004,
+            "net_pnl_inr": -629985.0949999999,
+            "paid_fill_fees_inr": 30867.908375
+          },
+          "later_buy_peak_issuer": {
+            "gross_price_and_trade_pnl_inr": -171494.92,
+            "liquidation_reserve_change_inr": 5.471179065352771e-13,
+            "net_pnl_inr": -176026.26715,
+            "paid_fill_fees_inr": 4531.34715
+          }
+        },
+        "max_drawdown_pct": 25.219475355752397,
+        "nav_change_inr": -1003397.7194999987,
+        "peak": "2024-07-15",
+        "peak_exposure": {
+          "BHEL": {
+            "gross_inr": 68984.79999999999,
+            "industry": "Capital Goods",
+            "sleeves": [
+              "5"
+            ]
+          },
+          "HINDCOPPER": {
+            "gross_inr": 112412.40000000001,
+            "industry": "Metals & Mining",
+            "sleeves": [
+              "10",
+              "5"
+            ]
+          },
+          "HUDCO": {
+            "gross_inr": 67150.0,
+            "industry": "Financial Services",
+            "sleeves": [
+              "0"
+            ]
+          },
+          "IFCI": {
+            "gross_inr": 231867.25,
+            "industry": "Financial Services",
+            "sleeves": [
+              "0",
+              "10",
+              "15",
+              "5"
+            ]
+          },
+          "IRFC": {
+            "gross_inr": 324047.36,
+            "industry": "Financial Services",
+            "sleeves": [
+              "10",
+              "15",
+              "5"
+            ]
+          },
+          "JWL": {
+            "gross_inr": 315287.80000000005,
+            "industry": "Capital Goods",
+            "sleeves": [
+              "0",
+              "10",
+              "15"
+            ]
+          },
+          "NBCC": {
+            "gross_inr": 170785.72000000003,
+            "industry": "Construction",
+            "sleeves": [
+              "0",
+              "5"
+            ]
+          },
+          "RVNL": {
+            "gross_inr": 133338.0,
+            "industry": "Construction",
+            "sleeves": [
+              "10"
+            ]
+          },
+          "SJVN": {
+            "gross_inr": 315402.78,
+            "industry": "Power",
+            "sleeves": [
+              "10",
+              "15",
+              "5"
+            ]
+          },
+          "SOBHA": {
+            "gross_inr": 266074.05,
+            "industry": "Realty",
+            "sleeves": [
+              "0",
+              "10",
+              "15",
+              "5"
+            ]
+          }
+        },
+        "peak_nav_inr": 3978662.1464000056,
+        "peak_to_recovery_sessions": 491,
+        "recovery": "2026-07-09",
+        "trough": "2025-03-03",
+        "trough_nav_inr": 2975264.426900007,
+        "trough_to_recovery_sessions": 332,
+        "verified_be_mark_legs": []
+      },
+      "ending_nav_inr": 4364199.873325009,
+      "fees_inr": 445473.31605000026,
+      "new_entries": 821,
+      "sessions": 2961,
+      "turnover_inr": 178189326.41999996,
+      "win_rate_pct": 51.98019801980198
+    }
+  ],
+  "source_sha256": {
+    "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json": "e071fcaa17403d2a8915e5514a203b52b5a62a4c46705f1853addd8153117e28",
+    "nifty500_daily_fresh_entries_2026-12-16.json": "bc7c560cf0ecc98402e97b1afed113623b72db6c790e9ec20be4991eb181fbe5",
+    "nifty500_fixed_chronology_freeze_eq_scale_3566596b3555f3e7.json": "fd29009ee5b64cffc5571815a1b9c3767924eefc86ea85f68020391fd0cf0611",
+    "portfolio_research.py": "9dd9e1a963fb25317d757f7322ac5a27304606d67a345c7afd7936c912ca3661",
+    "universe_sources.json": "4dfa6d3eaf6994f2c2459ac8a474ced1717685049432c72bcd69fb249dbf9f6a"
+  },
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ]
+}

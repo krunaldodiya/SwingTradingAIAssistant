@@ -2197,6 +2197,172 @@ def marked_loss_attribution(  # noqa: C901 - independently reconcile marked P&L
     }
 
 
+def drawdown_vintages(  # noqa: C901 - sleeve-level units, verified custody and cash reconciliation
+    panel, curve, fills, actions, transfers, marks, verified_marks, bps
+):
+    """Mark peak inventory and later buys separately, using FIFO within each sleeve."""
+    data, _, industries, _, days = panel
+    peak, trough = worst_drawdown_indexes(curve)
+    fee_rate = bps / 20000
+    transitions = {
+        old: new for changes in transfers.values() for old, new in changes.items()
+    }
+
+    def issuer(symbol):
+        while symbol in transitions:
+            symbol = transitions[symbol]
+        return symbol
+
+    books = defaultdict(dict)
+    byday = defaultdict(list)
+    for fill in fills:
+        byday[fill[0]].append(fill)
+    previous, prior_sleeves, peak_values, peak_sleeves = {}, {}, {}, {}
+    flows = defaultdict(Counter)
+    overlap_pnl = Counter()
+    duplicate_fills, corporate_actions, be_marks = [], [], []
+    for i, day in enumerate(days[:trough], start=1):
+        today = defaultdict(Counter)
+        for sleeve, book in books.items():
+            for symbol, multiplier in actions.get(day, {}).items():
+                if symbol in book:
+                    book[symbol] = [quantity * multiplier for quantity in book[symbol]]
+                    if i > peak:
+                        corporate_actions.append(
+                            (str(day), sleeve, symbol, "ratio", multiplier)
+                        )
+        for _, _, symbol, side, qty, price, fee, sleeve in byday[day]:
+            company = issuer(symbol)
+            book = books[sleeve]
+            position = book.setdefault(symbol, [0.0, 0.0])
+            if side == "BUY":
+                vintage = int(i > peak)
+                position[vintage] += qty
+                today[company, vintage]["cash_before_fees"] -= qty * price
+                today[company, vintage]["fill_fees"] += fee
+                competing = prior_sleeves.get(company, set()) - {sleeve}
+                if vintage and competing:
+                    duplicate_fills.append(
+                        (str(day), company, sleeve, len(competing), qty * price, fee)
+                    )
+            else:
+                old = min(qty, position[0])
+                for vintage, sold in enumerate((old, qty - old)):
+                    position[vintage] -= sold
+                    today[company, vintage]["cash_before_fees"] += sold * price
+                    today[company, vintage]["fill_fees"] += fee * sold / qty
+                    if position[vintage] < -1e-7:
+                        raise ValueError(
+                            f"drawdown sleeve quantity is negative for {symbol} on {day}"
+                        )
+                if sum(position) <= 1e-7:
+                    del book[symbol]
+        for sleeve, book in books.items():
+            for old, new in transfers.get(day, {}).items():
+                if i > peak and old in book:
+                    corporate_actions.append((str(day), sleeve, old, "custody", new))
+                precommitted.transfer_position(book, old, new)
+        current, sleeves = Counter(), defaultdict(set)
+        for sleeve, book in books.items():
+            for symbol, quantities in book.items():
+                company = issuer(symbol)
+                series = data[symbol]
+                idx = series.date_to_idx.get(day)
+                close = (
+                    series.bars[idx].close if idx is not None else marks[day][symbol]
+                )
+                if i > peak and symbol in verified_marks.get(day, {}):
+                    be_marks.append((str(day), sleeve, symbol))
+                for vintage, qty in enumerate(quantities):
+                    if qty > 1e-7:
+                        current[company, vintage] += qty * close
+                        sleeves[company].add(sleeve)
+        if i == peak:
+            peak_values, peak_sleeves = current.copy(), dict(sleeves)
+        if i > peak:
+            for key in previous.keys() | current.keys() | today.keys():
+                change = current.get(key, 0.0) - previous.get(key, 0.0)
+                today[key]["gross_marks_change"] = change
+                today[key]["liquidation_reserve_change"] = -change * fee_rate
+                flows[key].update(today[key])
+                pnl = drawdown_components(today[key])["net_pnl_inr"]
+                repeated = len(prior_sleeves.get(key[0], ())) > 1
+                overlap_pnl[
+                    "prior_close_multiple_sleeves" if repeated else "other"
+                ] += pnl
+            if (
+                abs(
+                    sum(drawdown_components(v)["net_pnl_inr"] for v in today.values())
+                    - (curve[i] - curve[i - 1])
+                )
+                > 0.01
+            ):
+                raise ValueError(f"drawdown cash and marks do not reconcile on {day}")
+        previous, prior_sleeves = current, sleeves
+
+    vintages, issuers, sectors = (
+        defaultdict(Counter),
+        defaultdict(Counter),
+        defaultdict(Counter),
+    )
+    for (name, vintage), values in flows.items():
+        group = (
+            "held_at_peak"
+            if not vintage
+            else "later_buy_peak_issuer"
+            if name in peak_sleeves
+            else "later_buy_other_issuer"
+        )
+        vintages[group].update(values)
+        issuers[name].update(values)
+        sectors[industries[name]].update(values)
+    net_change = curve[trough] - curve[peak]
+    if (
+        abs(
+            sum(drawdown_components(v)["net_pnl_inr"] for v in vintages.values())
+            - net_change
+        )
+        > 0.01
+    ):
+        raise ValueError(
+            "drawdown vintage totals do not reconcile to peak-to-trough NAV"
+        )
+    return {
+        **peak_drawdown_recovery(days, curve),
+        "peak_nav_inr": curve[peak],
+        "trough_nav_inr": curve[trough],
+        "nav_change_inr": net_change,
+        "peak_exposure": {
+            name: {
+                "gross_inr": peak_values[name, 0],
+                "sleeves": sorted(sleeves),
+                "industry": industries[name],
+            }
+            for name, sleeves in sorted(peak_sleeves.items())
+        },
+        "by_vintage": {k: drawdown_components(v) for k, v in vintages.items()},
+        "by_issuer": {k: drawdown_components(v) for k, v in sorted(issuers.items())},
+        "by_industry": {k: drawdown_components(v) for k, v in sorted(sectors.items())},
+        "by_prior_close_sleeve_overlap_inr": dict(overlap_pnl),
+        "buys_with_other_sleeve_already_holding": duplicate_fills,
+        "booked_held_action_legs": corporate_actions,
+        "verified_be_mark_legs": be_marks,
+    }
+
+
+def drawdown_components(values):
+    return {
+        "gross_price_and_trade_pnl_inr": values["gross_marks_change"]
+        + values["cash_before_fees"],
+        "paid_fill_fees_inr": values["fill_fees"],
+        "liquidation_reserve_change_inr": values["liquidation_reserve_change"],
+        "net_pnl_inr": values["gross_marks_change"]
+        + values["cash_before_fees"]
+        - values["fill_fees"]
+        + values["liquidation_reserve_change"],
+    }
+
+
 def leadership_outcomes(panel, features, fills, actions, bps):
     """Close-to-close outcomes from executed entries, with explicit censoring."""
     raw, _, _, _, days = panel
@@ -12562,6 +12728,10 @@ def verified_eq_long_reference(
                 ),
             }
         )
+        if frozen.get("drawdown_attribution"):
+            result[-1]["drawdown"] = drawdown_vintages(
+                panel, curve, fills, actions, transfers, marks, verified_marks, bps
+            )
         print(
             f"EQ chronology long Rank-first at {bps} bps, original matched={matches}",
             flush=True,
@@ -13103,6 +13273,33 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     be_marks,
                     chronological_policy,
                 )
+                if chronological_policy.get("drawdown_attribution"):
+                    path = (
+                        study.HERE
+                        / "nifty500_rank_first_drawdown_attribution_2026-12-16.json"
+                    )
+                    payload = (
+                        json.dumps(
+                            {
+                                "window": [str(days[0]), str(days[-1])],
+                                "source_sha256": chronological_policy["source_sha256"],
+                                "results": long_reference,
+                            },
+                            indent=2,
+                            allow_nan=False,
+                            sort_keys=True,
+                        )
+                        + "\n"
+                    )
+                    try:
+                        with path.open("x") as output:
+                            output.write(payload)
+                    except FileExistsError:
+                        if path.read_text() != payload:
+                            raise ValueError(
+                                "saved Rank-first drawdown attribution differs"
+                            ) from None
+                    return
                 expanded_chronological_accounts(
                     expanded,
                     features,
@@ -16851,6 +17048,48 @@ if __name__ == "__main__":
             custody_repair_trial=True,
             calendar_restore=True,
             switch_trial=True,
+        )
+    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-rank-first-drawdown":
+        source = (
+            study.HERE
+            / "nifty500_fixed_chronology_freeze_eq_scale_3566596b3555f3e7.json"
+        )
+        frozen = json.loads(source.read_bytes())
+        source_names = (
+            "nifty500_daily_fresh_entries_2026-12-16.json",
+            "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json",
+            "universe_sources.json",
+        )
+        for name in source_names:
+            if (
+                hashlib.sha256((study.HERE / name).read_bytes()).hexdigest()
+                != frozen["source_sha256"][name]
+            ):
+                raise ValueError(
+                    f"drawdown study input differs from corrected chronology: {name}"
+                )
+        attribution = {
+            "round_trip_bps": frozen["round_trip_bps"],
+            "start_inr": frozen["start_inr"],
+            "source_sha256": {
+                **{name: frozen["source_sha256"][name] for name in source_names},
+                source.name: hashlib.sha256(source.read_bytes()).hexdigest(),
+                Path(__file__).name: hashlib.sha256(
+                    Path(__file__).read_bytes()
+                ).hexdigest(),
+            },
+            "drawdown_attribution": True,
+        }
+        run_historical_quote_recovery(
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
+            chronological_policy=attribution,
+            residual_trial="chronology_eq_scale",
         )
     elif len(sys.argv) == 3 and sys.argv[1] in {
         "--nifty500-fixed-chronology",

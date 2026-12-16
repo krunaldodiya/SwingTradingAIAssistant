@@ -1579,6 +1579,82 @@ def test_2021_chronology_requires_matched_price_history_to_add_warmup_dates():
         r.chronology_warmup_evidence(panel, panel, receipts)
 
 
+def test_drawdown_vintages_reconcile_peak_units_later_buys_and_custody():
+    days = [date(2025, 1, 6) + timedelta(days=i) for i in range(4)]
+    peak, ex_day, transfer, trough = days
+
+    def series(values):
+        return SimpleNamespace(
+            date_to_idx={day: i for i, day in enumerate(values)},
+            bars=[SimpleNamespace(close=close) for close in values.values()],
+        )
+
+    data = {
+        "A": series({peak: 12}),
+        "B": series({ex_day: 6, transfer: 5, trough: 3}),
+        "C": series({transfer: 4, trough: 2}),
+    }
+    bps = 50
+    fills = [
+        (
+            day,
+            "OPEN",
+            name,
+            side,
+            quantity,
+            price,
+            price * quantity * bps / 20000,
+            sleeve,
+        )
+        for day, name, side, quantity, price, sleeve in (
+            (peak, "A", "BUY", 10, 8, 0),
+            (peak, "A", "BUY", 10, 8, 5),
+            (ex_day, "B", "BUY", 10, 5, 5),
+            (transfer, "B", "BUY", 5, 5, 0),
+            (trough, "C", "SELL", 5, 3, 0),
+            (trough, "C", "BUY", 5, 3, 5),
+        )
+    ]
+    actions = {ex_day: {"A": 2}}
+    transfers = {transfer: {"A": "C"}}
+    marks = {ex_day: {"A": 5}}
+    cross = (days, {})
+    keys = ("day", "phase", "symbol", "side", "quantity", "price", "fee", "sleeve")
+    rows = r.utilization.reconstruct(
+        days,
+        data,
+        cross,
+        [dict(zip(keys, (str(fill[0]), *fill[1:]), strict=True)) for fill in fills],
+        bps,
+        starting_equity=1000,
+        share_actions=actions,
+        position_transfers=transfers,
+        gap_marks=marks,
+        verified_close_marks=marks,
+    )
+    curve = [1000, *(row["nav"] for row in rows)]
+    panel = data, cross, {"A": "Tech", "B": "Retail", "C": "Tech"}, None, days
+    out = r.drawdown_vintages(
+        panel, curve, fills, actions, transfers, marks, marks, bps
+    )
+    assert out["nav_change_inr"] == pytest.approx(curve[-1] - curve[1])
+    assert out["peak_exposure"]["C"]["sleeves"] == [0, 5]
+    assert len(out["booked_held_action_legs"]) == 4
+    assert len(out["verified_be_mark_legs"]) == 2
+    assert len(out["buys_with_other_sleeve_already_holding"]) == 2
+    components = out["by_vintage"]
+    assert {
+        key: row["gross_price_and_trade_pnl_inr"] for key, row in components.items()
+    } == {
+        "held_at_peak": -155,
+        "later_buy_peak_issuer": -5,
+        "later_buy_other_issuer": -30,
+    }
+    assert sum(
+        row["paid_fill_fees_inr"] for row in components.values()
+    ) == pytest.approx(105 * 0.0025)
+
+
 def test_eq_chronology_allows_control_stops_but_never_valuation_only_fills():
     day = date(2022, 6, 6)
     opening = (day, "OPEN", "EQ", "BUY", 10, 100.0, 1.25, "portfolio")
