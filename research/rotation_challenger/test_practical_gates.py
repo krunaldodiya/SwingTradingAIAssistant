@@ -1832,3 +1832,23 @@ def test_paper_action_cutoff_and_positive_only_veto(tmp_path):
     assert check(tmp_path, isin, session, late)["matching_snapshots"] == [digest]
     assert not check(tmp_path, isin, session, late)["coverage_proven"]
     assert not check(tmp_path, isin, session + timedelta(days=1), late)["matching_snapshots"]
+
+
+def test_daily_entry_counts_pending_names_once_for_industry_and_slots():
+    from collections import Counter
+
+    import portfolio_research as r
+
+    days = [date(2021, 1, 1) + timedelta(days=i) for i in range(3)]
+    raw = {"NEW": SimpleNamespace(date_to_idx={days[1]: 0}, bars=[SimpleNamespace(close=100)])}
+    for book, pending_name, expected in [({"A": 1}, "B", False), (dict.fromkeys("ACDEFGHIJ", 1), "A", True)]:
+        sectors = {name: name for name in book}
+        sectors.update(dict.fromkeys(("A", "B", "NEW"), "one"))
+        features = raw, (days, {}, {}, {}, {days[1]: 80}), sectors, None, days
+        pending = {pending_name: (1, 103.0)}
+        state = {"sleeve": 0, "book": book, "pending": ({}, pending), "cash": 10000.0,
+                 "equity": 11000.0, "gross_mark": 1000.0, "missing": False}
+        events = {"off_review_days": 0, "assessment_counts": Counter(), "reservations": []}
+        orders = {1: {"breadth": {"NEW": 0.1}}}
+        r.reserve_daily_fresh_entries([state], raw, features, orders, 1, 0.00125, events, {}, {}, {}, {})
+        assert ("NEW" in pending) is expected

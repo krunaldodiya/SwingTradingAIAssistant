@@ -6306,11 +6306,12 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
     sectors = featured[2]
     available = []
     for state in states:
-        counts = Counter(sectors.get(name) for name in state["book"])
+        occupied = set(state["book"]).union(state["pending"][1])
+        counts = Counter(sectors.get(name) for name in occupied)
         reserved = sum(qty * limit * (1 + fee) for qty, limit in state["pending"][1].values())
         cash_room = max(0.0, state["cash"] - reserved)
         risk_room = max(0.0, breadth * state["equity"] - state["gross_mark"] - reserved)
-        available.append({"state": state, "counts": counts, "slots": len(state["book"]) + len(state["pending"][1]),
+        available.append({"state": state, "counts": counts, "slots": len(occupied),
                           "budget": min(cash_room, risk_room)})
     events["off_review_days"] += 1
     for name in orders[i]["breadth"]:
