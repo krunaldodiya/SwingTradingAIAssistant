@@ -12211,7 +12211,7 @@ def fixed_chronological_folds(days, feature_calendar, raw_by_year, coverage):
     return rows
 
 
-def freeze_chronological_policy():
+def freeze_chronological_policy(*, eq_scale=False):
     risk = study.HERE / "nifty500_expanded_breadth_recovery_restored.json"
     restored = study.HERE / "nifty500_expanded_calendar_restoration.json"
     archive = study.HERE / "nifty500_pre2015_archive_readiness.json"
@@ -12252,9 +12252,34 @@ def freeze_chronological_policy():
     prior = json.loads(primary.read_text()) if primary.exists() else None
     if prior is not None:
         prior.pop("frozen_at")
-    suffix = (
-        f"_{paper_digest(claim)[:16]}" if prior is not None and prior != claim else ""
-    )
+    if eq_scale:
+        if prior is None or prior["profile"] != PAPER_PROFILE:
+            raise ValueError("EQ chronology requires the original Rank-first freeze")
+        policy = {key: value for key, value in claim.items() if key != "source_sha256"}
+        if any(prior.get(key) != value for key, value in policy.items()):
+            raise ValueError(
+                "EQ chronology changed the original fold or account policy"
+            )
+        claim.update(
+            input_revision="eq_be_vtl_feature_scale", rotation_whole_shares=True
+        )
+        for name in (
+            primary.name,
+            "nifty500_fixed_chronology.json",
+            "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json",
+            "nifty500_daily_fresh_entries_2026-12-16.json",
+            "universe_sources.json",
+        ):
+            claim["source_sha256"][name] = hashlib.sha256(
+                (study.HERE / name).read_bytes()
+            ).hexdigest()
+        suffix = f"_eq_scale_{paper_digest(claim)[:16]}"
+    else:
+        suffix = (
+            f"_{paper_digest(claim)[:16]}"
+            if prior is not None and prior != claim
+            else ""
+        )
     frozen_path = study.HERE / f"nifty500_fixed_chronology_freeze{suffix}.json"
     try:
         with frozen_path.open("x") as output:
@@ -12272,6 +12297,123 @@ def freeze_chronological_policy():
     return {**claim, "artifact_suffix": suffix}
 
 
+def verified_eq_long_reference(
+    panel,
+    features,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    verified_marks,
+    frozen,
+):
+    """Reproduce the exact normal-phase whole-share account before scoring folds."""
+    name = "nifty500_daily_fresh_entries_2026-12-16.json"
+    source = (study.HERE / name).read_bytes()
+    if hashlib.sha256(source).hexdigest() != frozen["source_sha256"][name]:
+        raise ValueError("EQ chronology long reference does not match its freeze")
+    reference = json.loads(source)
+    days = panel[-1]
+    if reference["window"] != [str(days[0]), str(days[-1])] or reference[
+        "sleeve_phases"
+    ] != list(rotation.PHASES):
+        raise ValueError("EQ chronology long reference dates or phases differ")
+    orders = {
+        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+        for i in range(0, len(days), 5)
+    }
+    comparisons = (
+        *practical_gates.METRICS,
+        "sessions",
+        "new_entries",
+        "closed_round_trips",
+        "fees_inr",
+        "turnover_inr",
+    )
+    result = []
+    for bps in frozen["round_trip_bps"]:
+        original = next(
+            row
+            for row in reference["results"]
+            if row["bps"] == bps and row["arm"] == "reference"
+        )
+        curve, fills = matrix_account(
+            panel,
+            features,
+            {},
+            orders,
+            "breadth_buffer",
+            bps,
+            frozen["start_inr"],
+            actions,
+            locks,
+            entry_blocked=blocked,
+            gap_marks=marks,
+            announced_exits=announced,
+            reserve_by_rank=True,
+            position_transfers=transfers,
+            bonus_trade_restrictions=bonus,
+            whole_shares=True,
+        )
+        metrics, _ = summarize(
+            panel,
+            curve,
+            fills,
+            bps,
+            cross,
+            share_actions=actions,
+            gap_marks=marks,
+            position_transfers=transfers,
+            verified_close_marks=verified_marks,
+        )
+        if (
+            not original["valid"]
+            or metrics["held_unpriced_sessions"]
+            or unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
+            or not isclose(
+                curve[-1], original["ending_nav_inr"], rel_tol=0, abs_tol=0.01
+            )
+            or any(
+                not isclose(
+                    metrics[key], original["metrics"][key], rel_tol=1e-10, abs_tol=1e-8
+                )
+                for key in comparisons
+            )
+        ):
+            raise ValueError(f"EQ chronology did not reproduce Rank-first at {bps} bps")
+        check_eq_chronology_fills(fills, verified_marks)
+        result.append(
+            {
+                "bps": bps,
+                "ending_nav_inr": curve[-1],
+                **{key: metrics[key] for key in comparisons},
+            }
+        )
+        print(f"EQ chronology long Rank-first verified at {bps} bps", flush=True)
+    return result
+
+
+def check_eq_chronology_fills(fills, verified_marks, *, control_exits=False):
+    if any(
+        name in verified_marks.get(day, {})
+        or (
+            phase != "OPEN"
+            and not (control_exits and phase == "INTRADAY" and side == "SELL")
+        )
+        for day, phase, name, side, *_ in fills
+    ):
+        raise ValueError(
+            "EQ chronology used a valuation-only bar or invalid fill phase"
+        )
+
+
 def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and matched accounts
     panel,
     features,
@@ -12286,6 +12428,10 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
     uncertain,
     coverage,
     frozen,
+    *,
+    verified_marks=None,
+    input_audit=None,
+    long_reference=None,
 ):
     days = panel[-1]
     raw = json.loads(
@@ -12358,7 +12504,12 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
                     position_transfers=transfers,
                     bonus_trade_restrictions=bonus,
                     review_schedule=absolute_phases,
+                    whole_shares=frozen.get("rotation_whole_shares", False),
                 )
+                if verified_marks is not None:
+                    check_eq_chronology_fills(
+                        fills, verified_marks, control_exits=model in PROFILES
+                    )
                 yearly = []
                 metrics, _ = summarize(
                     window,
@@ -12370,6 +12521,7 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
                     gap_marks=marks,
                     position_transfers=transfers,
                     audit_rows=yearly,
+                    verified_close_marks=verified_marks,
                 )
                 conflicts = unresolved_positions_during_replay(
                     scored, fills, actions, uncertain, transfers
@@ -12388,6 +12540,10 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
                     and not metrics["held_unpriced_sessions"],
                     "unresolved_held_events": conflicts,
                 }
+                if verified_marks is not None:
+                    record["dated_regimes"] = regime_metrics.summarize(
+                        scored, curve, features[1]
+                    )
                 results.append(record)
                 print(
                     f"retrospective chronology {label} at {bps} bps reconciled",
@@ -12427,6 +12583,14 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
                 "required_full_years": 10,
                 "fold_coverage": folds,
                 "results": results,
+                **(
+                    {
+                        "input_audit": input_audit,
+                        "long_reference_parity": long_reference,
+                    }
+                    if input_audit is not None
+                    else {}
+                ),
             },
             indent=2,
         )
@@ -12491,6 +12655,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "timing_be",
             "timing_be_vtl",
             "timing_be_vtl_eq_scale",
+            "chronology_eq_scale",
             "signed_volume",
             "daily_entry",
             "daily_entry_bear",
@@ -12671,6 +12836,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "timing_be",
             "timing_be_vtl",
             "timing_be_vtl_eq_scale",
+            "chronology_eq_scale",
             "signed_volume",
             "daily_entry",
             "daily_entry_bear",
@@ -12678,6 +12844,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             be_audit = successor_audit = feature_scale_audit = None
             scale_across_gaps = residual_trial in {
                 "timing_be_vtl_eq_scale",
+                "chronology_eq_scale",
                 "signed_volume",
                 "daily_entry",
                 "daily_entry_bear",
@@ -12726,6 +12893,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             if residual_trial in {
                 "timing_be_vtl",
                 "timing_be_vtl_eq_scale",
+                "chronology_eq_scale",
                 "signed_volume",
                 "daily_entry",
                 "daily_entry_bear",
@@ -12743,6 +12911,51 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     transfers.setdefault(day, {}).update(mapping)
                     old, new = next(iter(mapping.items()))
                 successor_audit = (old, new, evidence)
+            if residual_trial == "chronology_eq_scale":
+                be_marks = be_audit[0]
+                merged = {
+                    day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
+                    for day in days
+                }
+                long_reference = verified_eq_long_reference(
+                    expanded,
+                    features,
+                    combined_actions,
+                    action_locks,
+                    blocked,
+                    merged,
+                    announced,
+                    cross,
+                    transfers,
+                    bonus,
+                    uncertain,
+                    be_marks,
+                    chronological_policy,
+                )
+                expanded_chronological_accounts(
+                    expanded,
+                    features,
+                    combined_actions,
+                    action_locks,
+                    blocked,
+                    merged,
+                    announced,
+                    cross,
+                    transfers,
+                    bonus,
+                    uncertain,
+                    coverage,
+                    chronological_policy,
+                    verified_marks=be_marks,
+                    input_audit={
+                        "features": feature_scale_audit,
+                        "be_mark_sessions": len(be_marks),
+                        "be_marks": sum(map(len, be_marks.values())),
+                        "vtl_transfer": successor_audit,
+                    },
+                    long_reference=long_reference,
+                )
+                return
             if residual_trial in {"signed_volume", "daily_entry", "daily_entry_bear"}:
                 be_marks = be_audit[0]
                 merged = {
@@ -16458,7 +16671,11 @@ if __name__ == "__main__":
             calendar_restore=True,
             switch_trial=True,
         )
-    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-fixed-chronology":
+    elif len(sys.argv) == 3 and sys.argv[1] in {
+        "--nifty500-fixed-chronology",
+        "--nifty500-fixed-chronology-eq-scale",
+    }:
+        eq_scale = sys.argv[1] == "--nifty500-fixed-chronology-eq-scale"
         run_historical_quote_recovery(
             Path(sys.argv[2]),
             announced=True,
@@ -16467,7 +16684,8 @@ if __name__ == "__main__":
             recovered_quotes_trial=True,
             custody_repair_trial=True,
             calendar_restore=True,
-            chronological_policy=freeze_chronological_policy(),
+            chronological_policy=freeze_chronological_policy(eq_scale=eq_scale),
+            residual_trial="chronology_eq_scale" if eq_scale else False,
         )
     elif (
         len(sys.argv) == 3 and sys.argv[1] == "--nifty500-expanded-calendar-restoration"

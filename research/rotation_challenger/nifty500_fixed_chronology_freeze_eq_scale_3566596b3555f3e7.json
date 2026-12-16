@@ -1,0 +1,39 @@
+{
+  "profile": "nifty500-industry-buffered-breadth-rank-first",
+  "universe": "NIFTY_500",
+  "start_inr": 1000000,
+  "round_trip_bps": [
+    25,
+    50
+  ],
+  "controls": [
+    "swing-growth-v3",
+    "swing-growth-v4"
+  ],
+  "development_years": 5,
+  "validation_years": 1,
+  "warmup_sessions": 252,
+  "same_policy_all_folds": true,
+  "starting_book_flat": true,
+  "preserve_frozen_calendar_phases": true,
+  "genuinely_unseen": false,
+  "previously_inspected_history": true,
+  "source_sha256": {
+    "nifty500_expanded_breadth_recovery_restored.json": "eb725b8fbd8801c11d56e0be0e6e76eb463bb3aada58f23ab906b4e6faddaec2",
+    "nifty500_expanded_calendar_restoration.json": "e4eb84cd8427ebed11e8ca4804f9bee55e1a858af3a6a161b8b1b38fffdd61eb",
+    "nifty500_pre2015_archive_readiness.json": "30d7293f3ef7b34d45a902179d4b76012ef41d94963777776690e2a11289cef0",
+    "portfolio_research.py": "974322d7ed169145efea08d517f30ea081d74042fa9fa35cd4340ad5efb33e45",
+    "rotation.py": "ad95d5b6efaae7c72c451971c76257ffc30a4bae9075e5d148b39de48c4d94ef",
+    "precommitted.py": "313658cc028a3e488f623a4890ae75db0bdcc9462855f0509e91620d85af902b",
+    "precommitted_controls.py": "3a8b5b245c706d3cd9a56b0ba2418349e4ea97a2ea0579a4d168e0da6eea11f9",
+    "breadth_buffer_study.py": "72233b17c4795d5414a01604642aac16d944818bc0c7e5070c9e232f8ac3c66b",
+    "nifty500_fixed_chronology_freeze.json": "0a9b1ca70f6c8d284419d9a3aedf18626bbf03c9c6959eedf01637e78bb3f598",
+    "nifty500_fixed_chronology.json": "82c6f0fe71f5e534ec5842bfeb8707dd42b016981c531aeae0d83e4ffc9e6088",
+    "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json": "e071fcaa17403d2a8915e5514a203b52b5a62a4c46705f1853addd8153117e28",
+    "nifty500_daily_fresh_entries_2026-12-16.json": "bc7c560cf0ecc98402e97b1afed113623b72db6c790e9ec20be4991eb181fbe5",
+    "universe_sources.json": "4dfa6d3eaf6994f2c2459ac8a474ced1717685049432c72bcd69fb249dbf9f6a"
+  },
+  "input_revision": "eq_be_vtl_feature_scale",
+  "rotation_whole_shares": true,
+  "frozen_at": "2026-12-16T17:02:51.830419+00:00"
+}

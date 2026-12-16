@@ -1543,6 +1543,23 @@ def test_fixed_chronology_flags_missing_pre_window_and_partial_terminal_year():
     )
 
 
+def test_eq_chronology_allows_control_stops_but_never_valuation_only_fills():
+    day = date(2022, 6, 6)
+    opening = (day, "OPEN", "EQ", "BUY", 10, 100.0, 1.25, "portfolio")
+    stop = (day, "INTRADAY", "EQ", "SELL", 10, 94.0, 1.175, "portfolio")
+    intraday_buy = (day, "INTRADAY", "EQ", "BUY", *opening[4:])
+    valuation_only = (day, "OPEN", "BE", "BUY", *opening[4:])
+    marks = {day: {"BE": 100.0}}
+
+    r.check_eq_chronology_fills([opening], marks)
+    r.check_eq_chronology_fills([opening, stop], marks, control_exits=True)
+    with pytest.raises(ValueError, match="invalid fill phase"):
+        r.check_eq_chronology_fills([stop], marks)
+    for invalid in (intraday_buy, valuation_only):
+        with pytest.raises(ValueError, match="invalid fill phase"):
+            r.check_eq_chronology_fills([invalid], marks, control_exits=True)
+
+
 def test_isolated_morning_reads_verified_schedule_beyond_first_200(tmp_path):
 
     base = tmp_path / "calendar-schedules" / "sha256"
