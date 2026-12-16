@@ -107,10 +107,7 @@ summary or a new calculation.
 
 Commands are console scripts installed with the project (`market-data`,
 `signal-decisions`, `stock-observations`, `stock-safety-evidence`, `portfolio`,
-and the operator scripts in §7). In the owner's environment, commands that contact a
-provider are wrapped for credential injection as `doppler run -- <command> ...`;
-retained-only commands read no credentials and make no provider call. Each
-capability below marks provider access where the contract documents it.
+and the operator scripts in §7). Follow the canonical [credential injection and verification policy](mandatory-agent-instructions.md#credential-injection-and-verification). For authorized Doppler-backed calls, use the repository wrapper or `doppler run --project swing-trading --config dev -- <command>`, with the wrapper's configured scope overrides where present. Commands with a documented gitignored `.env` loader use that route only to fill missing process variables. A missing variable in an uninjected shell is different from missing scoped configuration or a provider rejection. Verify the documented route with a bounded read-only call when authorized and report redacted outcomes only. Retained-only commands read no credentials and make no provider call. Each capability below marks provider access where its contract documents it.
 
 ### 2.2 Private inputs and disclosure
 

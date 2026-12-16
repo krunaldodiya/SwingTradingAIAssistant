@@ -1,0 +1,3402 @@
+{
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ],
+  "as_of_ist": "2026-12-14T15:30:00+05:30",
+  "review_dates": 592,
+  "outcome_mark_status_counts": {
+    "observed": 56056,
+    "action_or_exit_uncertain": 7285,
+    "next_open_above_limit": 561,
+    "entry_ineligible": 72,
+    "incomplete_price_path": 19,
+    "right_censored": 570
+  },
+  "action_archive_missing_years": [],
+  "quarantined_undated_action_symbols": [],
+  "reports": [
+    {
+      "bps": 25,
+      "sections": [
+        {
+          "dimension": "all",
+          "label": "all",
+          "coverage": {
+            "candidates": 64563,
+            "observed": 56056,
+            "no_prior_forecast": 889,
+            "action_or_exit_uncertain": 7285,
+            "next_open_above_limit": 561,
+            "forecasted": 63674,
+            "pooled_fallback": 1154,
+            "entry_ineligible": 72,
+            "incomplete_price_path": 19,
+            "right_censored": 570
+          },
+          "stratified": {
+            "scored": 55254,
+            "immature": 0,
+            "brier": 0.25122200316829457,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 152,
+                "successes": 101,
+                "mean_probability": 0.3808930101061114,
+                "observed_rate": 0.6644736842105263
+              },
+              {
+                "count": 55102,
+                "successes": 28270,
+                "mean_probability": 0.5170091443705861,
+                "observed_rate": 0.513048528184095
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.800891786071322,
+            "positive_payoff_forecasts": 47239,
+            "mean_expected_positive_payoff_pct": 1.065107552774816,
+            "mean_realized_positive_payoff_pct": 0.8958317050144258
+          },
+          "pooled": {
+            "scored": 55254,
+            "immature": 0,
+            "brier": 0.2511308181470076,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 55254,
+                "successes": 28371,
+                "mean_probability": 0.5148659768166254,
+                "observed_rate": 0.5134650885003801
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.79213951069858,
+            "positive_payoff_forecasts": 50741,
+            "mean_expected_positive_payoff_pct": 0.9218052766383172,
+            "mean_realized_positive_payoff_pct": 0.8412673653413092
+          },
+          "brier_reduction": -9.118502128696582e-05,
+          "positive_payoff_lift_pp": 0.05456433967311658
+        },
+        {
+          "dimension": "regime",
+          "label": "bear",
+          "coverage": {
+            "candidates": 14643,
+            "observed": 12940,
+            "no_prior_forecast": 126,
+            "action_or_exit_uncertain": 1533,
+            "next_open_above_limit": 161,
+            "forecasted": 14517,
+            "pooled_fallback": 520,
+            "incomplete_price_path": 9
+          },
+          "stratified": {
+            "scored": 12820,
+            "immature": 0,
+            "brier": 0.2512889001162402,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 1,
+                "successes": 1,
+                "mean_probability": 0.39814814814814814,
+                "observed_rate": 1.0
+              },
+              {
+                "count": 12819,
+                "successes": 6906,
+                "mean_probability": 0.5326362052844946,
+                "observed_rate": 0.5387315703252984
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.935361697509284,
+            "positive_payoff_forecasts": 10892,
+            "mean_expected_positive_payoff_pct": 1.1085402260063766,
+            "mean_realized_positive_payoff_pct": 0.9844814566896083
+          },
+          "pooled": {
+            "scored": 12820,
+            "immature": 0,
+            "brier": 0.24893782263314548,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 12820,
+                "successes": 6907,
+                "mean_probability": 0.5145085146871115,
+                "observed_rate": 0.5387675507020281
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.8573134941479355,
+            "positive_payoff_forecasts": 12077,
+            "mean_expected_positive_payoff_pct": 0.9274605606267734,
+            "mean_realized_positive_payoff_pct": 1.2082227234741116
+          },
+          "brier_reduction": -0.002351077483094738,
+          "positive_payoff_lift_pp": -0.22374126678450335
+        },
+        {
+          "dimension": "regime",
+          "label": "rally",
+          "coverage": {
+            "candidates": 28835,
+            "observed": 24712,
+            "no_prior_forecast": 248,
+            "action_or_exit_uncertain": 3363,
+            "next_open_above_limit": 150,
+            "forecasted": 28587,
+            "pooled_fallback": 419,
+            "entry_ineligible": 38,
+            "incomplete_price_path": 2,
+            "right_censored": 570
+          },
+          "stratified": {
+            "scored": 24500,
+            "immature": 0,
+            "brier": 0.25106848386415337,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 78,
+                "successes": 53,
+                "mean_probability": 0.3723887722749022,
+                "observed_rate": 0.6794871794871795
+              },
+              {
+                "count": 24422,
+                "successes": 13018,
+                "mean_probability": 0.5287642941058619,
+                "observed_rate": 0.5330439767422815
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.784683076732336,
+            "positive_payoff_forecasts": 22756,
+            "mean_expected_positive_payoff_pct": 1.3215109919597443,
+            "mean_realized_positive_payoff_pct": 1.478888287212642
+          },
+          "pooled": {
+            "scored": 24500,
+            "immature": 0,
+            "brier": 0.2508686131028296,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 24500,
+                "successes": 13071,
+                "mean_probability": 0.5149068307113615,
+                "observed_rate": 0.5335102040816326
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.765732928685974,
+            "positive_payoff_forecasts": 22238,
+            "mean_expected_positive_payoff_pct": 0.921046838102232,
+            "mean_realized_positive_payoff_pct": 1.3394059793332744
+          },
+          "brier_reduction": -0.00019987076132377268,
+          "positive_payoff_lift_pp": 0.13948230787936766
+        },
+        {
+          "dimension": "regime",
+          "label": "sideways",
+          "coverage": {
+            "candidates": 21085,
+            "observed": 18404,
+            "no_prior_forecast": 515,
+            "action_or_exit_uncertain": 2389,
+            "next_open_above_limit": 250,
+            "forecasted": 20570,
+            "pooled_fallback": 215,
+            "incomplete_price_path": 8,
+            "entry_ineligible": 34
+          },
+          "stratified": {
+            "scored": 17934,
+            "immature": 0,
+            "brier": 0.2513839081576546,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 73,
+                "successes": 47,
+                "mean_probability": 0.38974335822655426,
+                "observed_rate": 0.6438356164383562
+              },
+              {
+                "count": 17861,
+                "successes": 8346,
+                "mean_probability": 0.48972021538047056,
+                "observed_rate": 0.4672750685851856
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.726909914440368,
+            "positive_payoff_forecasts": 13591,
+            "mean_expected_positive_payoff_pct": 0.6009926724179334,
+            "mean_realized_positive_payoff_pct": -0.15145022271338648
+          },
+          "pooled": {
+            "scored": 17934,
+            "immature": 0,
+            "brier": 0.25305666994084564,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 17934,
+                "successes": 8393,
+                "mean_probability": 0.5150656948984974,
+                "observed_rate": 0.4679937548790008
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.781624889949617,
+            "positive_payoff_forecasts": 16426,
+            "mean_expected_positive_payoff_pct": 0.9186740999329037,
+            "mean_realized_positive_payoff_pct": -0.10292637373839206
+          },
+          "brier_reduction": 0.0016727617831910346,
+          "positive_payoff_lift_pp": -0.04852384897499443
+        },
+        {
+          "dimension": "year",
+          "label": "2015",
+          "coverage": {
+            "candidates": 2367,
+            "observed": 2072,
+            "no_prior_forecast": 889,
+            "action_or_exit_uncertain": 290,
+            "next_open_above_limit": 5,
+            "forecasted": 1478,
+            "pooled_fallback": 1048
+          },
+          "stratified": {
+            "scored": 1270,
+            "immature": 0,
+            "brier": 0.25268628972250556,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 68,
+                "successes": 42,
+                "mean_probability": 0.3892924739828947,
+                "observed_rate": 0.6176470588235294
+              },
+              {
+                "count": 1202,
+                "successes": 507,
+                "mean_probability": 0.4591314515659069,
+                "observed_rate": 0.42179700499168055
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.500825042060689,
+            "positive_payoff_forecasts": 615,
+            "mean_expected_positive_payoff_pct": 1.0516249819066483,
+            "mean_realized_positive_payoff_pct": -3.2223026302119644
+          },
+          "pooled": {
+            "scored": 1270,
+            "immature": 0,
+            "brier": 0.2521053883624727,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 1270,
+                "successes": 549,
+                "mean_probability": 0.4562493094682092,
+                "observed_rate": 0.4322834645669291
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.483857202583789,
+            "positive_payoff_forecasts": 528,
+            "mean_expected_positive_payoff_pct": 0.9888150945563638,
+            "mean_realized_positive_payoff_pct": -3.8790009613519536
+          },
+          "brier_reduction": -0.0005809013600328594,
+          "positive_payoff_lift_pp": 0.6566983311399892
+        },
+        {
+          "dimension": "year",
+          "label": "2016",
+          "coverage": {
+            "candidates": 2506,
+            "observed": 2158,
+            "forecasted": 2506,
+            "pooled_fallback": 106,
+            "action_or_exit_uncertain": 341,
+            "next_open_above_limit": 7
+          },
+          "stratified": {
+            "scored": 2158,
+            "immature": 0,
+            "brier": 0.2589838755965647,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 84,
+                "successes": 59,
+                "mean_probability": 0.3740934441106208,
+                "observed_rate": 0.7023809523809523
+              },
+              {
+                "count": 2074,
+                "successes": 1026,
+                "mean_probability": 0.4745304344499178,
+                "observed_rate": 0.49469623915139826
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.350985178381408,
+            "positive_payoff_forecasts": 565,
+            "mean_expected_positive_payoff_pct": 1.021973269073395,
+            "mean_realized_positive_payoff_pct": -1.949162922799037
+          },
+          "pooled": {
+            "scored": 2158,
+            "immature": 0,
+            "brier": 0.257130767529898,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2158,
+                "successes": 1085,
+                "mean_probability": 0.4738124234917257,
+                "observed_rate": 0.5027803521779426
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.3117524570757455,
+            "positive_payoff_forecasts": 643,
+            "mean_expected_positive_payoff_pct": 0.13942122464811316,
+            "mean_realized_positive_payoff_pct": -5.233341261272668
+          },
+          "brier_reduction": -0.00185310806666672,
+          "positive_payoff_lift_pp": 3.2841783384736307
+        },
+        {
+          "dimension": "year",
+          "label": "2017",
+          "coverage": {
+            "candidates": 4600,
+            "observed": 4028,
+            "forecasted": 4600,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 544,
+            "entry_ineligible": 2,
+            "next_open_above_limit": 18,
+            "incomplete_price_path": 8
+          },
+          "stratified": {
+            "scored": 4028,
+            "immature": 0,
+            "brier": 0.25282721620460685,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 4028,
+                "successes": 2361,
+                "mean_probability": 0.5143093072634006,
+                "observed_rate": 0.5861469712015889
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.961890151984549,
+            "positive_payoff_forecasts": 2718,
+            "mean_expected_positive_payoff_pct": 0.8188225734665496,
+            "mean_realized_positive_payoff_pct": 2.2099513563000386
+          },
+          "pooled": {
+            "scored": 4028,
+            "immature": 0,
+            "brier": 0.2507655424373306,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 4028,
+                "successes": 2361,
+                "mean_probability": 0.5075467251175901,
+                "observed_rate": 0.5861469712015889
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.906890779220633,
+            "positive_payoff_forecasts": 3104,
+            "mean_expected_positive_payoff_pct": 0.4195771507196394,
+            "mean_realized_positive_payoff_pct": 1.8952880164634387
+          },
+          "brier_reduction": -0.0020616737672762286,
+          "positive_payoff_lift_pp": 0.3146633398365999
+        },
+        {
+          "dimension": "year",
+          "label": "2018",
+          "coverage": {
+            "candidates": 2941,
+            "observed": 2538,
+            "forecasted": 2941,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 377,
+            "next_open_above_limit": 21,
+            "incomplete_price_path": 4,
+            "entry_ineligible": 1
+          },
+          "stratified": {
+            "scored": 2538,
+            "immature": 0,
+            "brier": 0.256699140676549,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2538,
+                "successes": 980,
+                "mean_probability": 0.5108746678939076,
+                "observed_rate": 0.38613081166272656
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.125774237405132,
+            "positive_payoff_forecasts": 2079,
+            "mean_expected_positive_payoff_pct": 0.6655483481375406,
+            "mean_realized_positive_payoff_pct": -2.9610272577109544
+          },
+          "pooled": {
+            "scored": 2538,
+            "immature": 0,
+            "brier": 0.25476927110246517,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2538,
+                "successes": 980,
+                "mean_probability": 0.5085421437367263,
+                "observed_rate": 0.38613081166272656
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.089943058734669,
+            "positive_payoff_forecasts": 2538,
+            "mean_expected_positive_payoff_pct": 0.5190700169524521,
+            "mean_realized_positive_payoff_pct": -2.5604516607925123
+          },
+          "brier_reduction": -0.001929869574083809,
+          "positive_payoff_lift_pp": -0.40057559691844213
+        },
+        {
+          "dimension": "year",
+          "label": "2019",
+          "coverage": {
+            "candidates": 2316,
+            "observed": 2027,
+            "forecasted": 2316,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 285,
+            "next_open_above_limit": 4
+          },
+          "stratified": {
+            "scored": 2027,
+            "immature": 0,
+            "brier": 0.25092879997737616,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2027,
+                "successes": 1041,
+                "mean_probability": 0.4963826989550919,
+                "observed_rate": 0.5135668475579674
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.5818790952171575,
+            "positive_payoff_forecasts": 1362,
+            "mean_expected_positive_payoff_pct": 0.3721515252255484,
+            "mean_realized_positive_payoff_pct": 0.27668579628309703
+          },
+          "pooled": {
+            "scored": 2027,
+            "immature": 0,
+            "brier": 0.2504400854384741,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2027,
+                "successes": 1041,
+                "mean_probability": 0.49507935029333466,
+                "observed_rate": 0.5135668475579674
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.576741305166181,
+            "positive_payoff_forecasts": 1842,
+            "mean_expected_positive_payoff_pct": 0.10086825707608757,
+            "mean_realized_positive_payoff_pct": -0.25891201357532556
+          },
+          "brier_reduction": -0.0004887145389020353,
+          "positive_payoff_lift_pp": 0.5355978098584226
+        },
+        {
+          "dimension": "year",
+          "label": "2020",
+          "coverage": {
+            "candidates": 3334,
+            "observed": 2961,
+            "forecasted": 3334,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 345,
+            "next_open_above_limit": 28
+          },
+          "stratified": {
+            "scored": 2961,
+            "immature": 0,
+            "brier": 0.2513292934855277,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2961,
+                "successes": 1767,
+                "mean_probability": 0.49818149359553476,
+                "observed_rate": 0.596757852077001
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 9.48677980279185,
+            "positive_payoff_forecasts": 1815,
+            "mean_expected_positive_payoff_pct": 0.46385597956600744,
+            "mean_realized_positive_payoff_pct": 1.7650607441377357
+          },
+          "pooled": {
+            "scored": 2961,
+            "immature": 0,
+            "brier": 0.25045673933298074,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2961,
+                "successes": 1767,
+                "mean_probability": 0.497300027171957,
+                "observed_rate": 0.596757852077001
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 9.498365887915432,
+            "positive_payoff_forecasts": 1814,
+            "mean_expected_positive_payoff_pct": 0.12188791228272897,
+            "mean_realized_positive_payoff_pct": 1.706807263986521
+          },
+          "brier_reduction": -0.0008725541525469449,
+          "positive_payoff_lift_pp": 0.058253480151214676
+        },
+        {
+          "dimension": "year",
+          "label": "2021",
+          "coverage": {
+            "candidates": 8943,
+            "observed": 7879,
+            "forecasted": 8943,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 987,
+            "next_open_above_limit": 67,
+            "incomplete_price_path": 4,
+            "entry_ineligible": 6
+          },
+          "stratified": {
+            "scored": 7879,
+            "immature": 0,
+            "brier": 0.24933060819603078,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 7879,
+                "successes": 4243,
+                "mean_probability": 0.5245828632880712,
+                "observed_rate": 0.538520116766087
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.020901683345818,
+            "positive_payoff_forecasts": 7224,
+            "mean_expected_positive_payoff_pct": 1.054909264274135,
+            "mean_realized_positive_payoff_pct": 1.9279186521694178
+          },
+          "pooled": {
+            "scored": 7879,
+            "immature": 0,
+            "brier": 0.2496224410597668,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 7879,
+                "successes": 4243,
+                "mean_probability": 0.521858532053297,
+                "observed_rate": 0.538520116766087
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.977464280850314,
+            "positive_payoff_forecasts": 7879,
+            "mean_expected_positive_payoff_pct": 0.9036652399953476,
+            "mean_realized_positive_payoff_pct": 2.2627916414985108
+          },
+          "brier_reduction": 0.000291832863736019,
+          "positive_payoff_lift_pp": -0.33487298932909293
+        },
+        {
+          "dimension": "year",
+          "label": "2022",
+          "coverage": {
+            "candidates": 4536,
+            "observed": 4088,
+            "forecasted": 4536,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 393,
+            "next_open_above_limit": 42,
+            "entry_ineligible": 13
+          },
+          "stratified": {
+            "scored": 4088,
+            "immature": 0,
+            "brier": 0.254296759830453,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 4088,
+                "successes": 1671,
+                "mean_probability": 0.5233606942556945,
+                "observed_rate": 0.4087573385518591
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.46050070961553,
+            "positive_payoff_forecasts": 3933,
+            "mean_expected_positive_payoff_pct": 1.0195037961200015,
+            "mean_realized_positive_payoff_pct": -1.5986401277996773
+          },
+          "pooled": {
+            "scored": 4088,
+            "immature": 0,
+            "brier": 0.25376394954374754,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 4088,
+                "successes": 1671,
+                "mean_probability": 0.5147018791245918,
+                "observed_rate": 0.4087573385518591
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.42593098956498,
+            "positive_payoff_forecasts": 4088,
+            "mean_expected_positive_payoff_pct": 0.8586902771579628,
+            "mean_realized_positive_payoff_pct": -1.660732478559942
+          },
+          "brier_reduction": -0.0005328102867054874,
+          "positive_payoff_lift_pp": 0.06209235076026465
+        },
+        {
+          "dimension": "year",
+          "label": "2023",
+          "coverage": {
+            "candidates": 7813,
+            "observed": 6872,
+            "forecasted": 7813,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 890,
+            "next_open_above_limit": 40,
+            "entry_ineligible": 11
+          },
+          "stratified": {
+            "scored": 6872,
+            "immature": 0,
+            "brier": 0.24732962405787234,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 6872,
+                "successes": 4340,
+                "mean_probability": 0.5166312436032907,
+                "observed_rate": 0.6315483119906868
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.405060417080072,
+            "positive_payoff_forecasts": 6458,
+            "mean_expected_positive_payoff_pct": 1.0064017344834955,
+            "mean_realized_positive_payoff_pct": 3.769708171489966
+          },
+          "pooled": {
+            "scored": 6872,
+            "immature": 0,
+            "brier": 0.2467174753969755,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 6872,
+                "successes": 4340,
+                "mean_probability": 0.5138251544490257,
+                "observed_rate": 0.6315483119906868
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.412358555906277,
+            "positive_payoff_forecasts": 6872,
+            "mean_expected_positive_payoff_pct": 0.8370971388234029,
+            "mean_realized_positive_payoff_pct": 3.733869481707081
+          },
+          "brier_reduction": -0.0006121486608968441,
+          "positive_payoff_lift_pp": 0.035838689782884625
+        },
+        {
+          "dimension": "year",
+          "label": "2024",
+          "coverage": {
+            "candidates": 12431,
+            "observed": 10728,
+            "forecasted": 12431,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 1411,
+            "next_open_above_limit": 255,
+            "entry_ineligible": 35,
+            "incomplete_price_path": 2
+          },
+          "stratified": {
+            "scored": 10728,
+            "immature": 0,
+            "brier": 0.24999585141432595,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 10728,
+                "successes": 5377,
+                "mean_probability": 0.5342445025667167,
+                "observed_rate": 0.5012117822520508
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.097660630392257,
+            "positive_payoff_forecasts": 10728,
+            "mean_expected_positive_payoff_pct": 1.425707646586564,
+            "mean_realized_positive_payoff_pct": 0.9647550896894695
+          },
+          "pooled": {
+            "scored": 10728,
+            "immature": 0,
+            "brier": 0.25140816399498334,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 10728,
+                "successes": 5377,
+                "mean_probability": 0.5340560651873296,
+                "observed_rate": 0.5012117822520508
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.09874876851691,
+            "positive_payoff_forecasts": 10728,
+            "mean_expected_positive_payoff_pct": 1.4102253643512532,
+            "mean_realized_positive_payoff_pct": 0.9647550896894695
+          },
+          "brier_reduction": 0.0014123125806573822,
+          "positive_payoff_lift_pp": 0.0
+        },
+        {
+          "dimension": "year",
+          "label": "2025",
+          "coverage": {
+            "candidates": 6193,
+            "observed": 5434,
+            "forecasted": 6193,
+            "pooled_fallback": 0,
+            "next_open_above_limit": 30,
+            "action_or_exit_uncertain": 725,
+            "incomplete_price_path": 1,
+            "entry_ineligible": 3
+          },
+          "stratified": {
+            "scored": 5434,
+            "immature": 0,
+            "brier": 0.2511943989423092,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 5434,
+                "successes": 2552,
+                "mean_probability": 0.5236669632873565,
+                "observed_rate": 0.46963562753036436
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.87050475218218,
+            "positive_payoff_forecasts": 5091,
+            "mean_expected_positive_payoff_pct": 1.1650655570892452,
+            "mean_realized_positive_payoff_pct": -0.11231969770123373
+          },
+          "pooled": {
+            "scored": 5434,
+            "immature": 0,
+            "brier": 0.2521470722228557,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 5434,
+                "successes": 2552,
+                "mean_probability": 0.521862446495604,
+                "observed_rate": 0.46963562753036436
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.90750412542165,
+            "positive_payoff_forecasts": 5434,
+            "mean_expected_positive_payoff_pct": 1.1353570379933273,
+            "mean_realized_positive_payoff_pct": -0.15111381817725217
+          },
+          "brier_reduction": 0.0009526732805464899,
+          "positive_payoff_lift_pp": 0.038794120476018434
+        },
+        {
+          "dimension": "year",
+          "label": "2026",
+          "coverage": {
+            "candidates": 6583,
+            "observed": 5271,
+            "forecasted": 6583,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 697,
+            "next_open_above_limit": 44,
+            "entry_ineligible": 1,
+            "right_censored": 570
+          },
+          "stratified": {
+            "scored": 5271,
+            "immature": 0,
+            "brier": 0.25192118375793604,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 5271,
+                "successes": 2405,
+                "mean_probability": 0.5127502772035878,
+                "observed_rate": 0.4562701574653766
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.094603669901442,
+            "positive_payoff_forecasts": 4651,
+            "mean_expected_positive_payoff_pct": 1.0269602093373909,
+            "mean_realized_positive_payoff_pct": 0.04459310815710264
+          },
+          "pooled": {
+            "scored": 5271,
+            "immature": 0,
+            "brier": 0.25196528351949254,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 5271,
+                "successes": 2405,
+                "mean_probability": 0.5166735606447647,
+                "observed_rate": 0.4562701574653766
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.119624237619021,
+            "positive_payoff_forecasts": 5271,
+            "mean_expected_positive_payoff_pct": 1.0346508201670928,
+            "mean_realized_positive_payoff_pct": -0.024897358379741205
+          },
+          "brier_reduction": 4.409976155650419e-05,
+          "positive_payoff_lift_pp": 0.06949046653684385
+        }
+      ]
+    },
+    {
+      "bps": 50,
+      "sections": [
+        {
+          "dimension": "all",
+          "label": "all",
+          "coverage": {
+            "candidates": 64563,
+            "observed": 56056,
+            "no_prior_forecast": 889,
+            "action_or_exit_uncertain": 7285,
+            "next_open_above_limit": 561,
+            "forecasted": 63674,
+            "pooled_fallback": 1154,
+            "entry_ineligible": 72,
+            "incomplete_price_path": 19,
+            "right_censored": 570
+          },
+          "stratified": {
+            "scored": 55254,
+            "immature": 0,
+            "brier": 0.2514354991373375,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 247,
+                "successes": 165,
+                "mean_probability": 0.37390784649985276,
+                "observed_rate": 0.6680161943319838
+              },
+              {
+                "count": 55007,
+                "successes": 27610,
+                "mean_probability": 0.5060365116169963,
+                "observed_rate": 0.5019361172214445
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.781413843166204,
+            "positive_payoff_forecasts": 42071,
+            "mean_expected_positive_payoff_pct": 0.9293947088692875,
+            "mean_realized_positive_payoff_pct": 0.6951995255433798
+          },
+          "pooled": {
+            "scored": 55254,
+            "immature": 0,
+            "brier": 0.2512984734186142,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 55254,
+                "successes": 27775,
+                "mean_probability": 0.5037613794945497,
+                "observed_rate": 0.5026785391102907
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.772683421233386,
+            "positive_payoff_forecasts": 46085,
+            "mean_expected_positive_payoff_pct": 0.7520089869706071,
+            "mean_realized_positive_payoff_pct": 0.7188474184502018
+          },
+          "brier_reduction": -0.00013702571872326041,
+          "positive_payoff_lift_pp": -0.02364789290682201
+        },
+        {
+          "dimension": "regime",
+          "label": "bear",
+          "coverage": {
+            "candidates": 14643,
+            "observed": 12940,
+            "no_prior_forecast": 126,
+            "action_or_exit_uncertain": 1533,
+            "next_open_above_limit": 161,
+            "forecasted": 14517,
+            "pooled_fallback": 520,
+            "incomplete_price_path": 9
+          },
+          "stratified": {
+            "scored": 12820,
+            "immature": 0,
+            "brier": 0.25188713413608027,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 9,
+                "successes": 8,
+                "mean_probability": 0.3881176192852276,
+                "observed_rate": 0.8888888888888888
+              },
+              {
+                "count": 12811,
+                "successes": 6773,
+                "mean_probability": 0.5222207992403711,
+                "observed_rate": 0.5286862852236359
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.915547998471499,
+            "positive_payoff_forecasts": 10298,
+            "mean_expected_positive_payoff_pct": 0.9140289924500459,
+            "mean_realized_positive_payoff_pct": 0.6329512377887674
+          },
+          "pooled": {
+            "scored": 12820,
+            "immature": 0,
+            "brier": 0.2496096055182092,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 12820,
+                "successes": 6781,
+                "mean_probability": 0.5034366956392254,
+                "observed_rate": 0.5289391575663026
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.837694672630645,
+            "positive_payoff_forecasts": 11121,
+            "mean_expected_positive_payoff_pct": 0.7455275893486933,
+            "mean_realized_positive_payoff_pct": 1.2940370966911992
+          },
+          "brier_reduction": -0.0022775286178710608,
+          "positive_payoff_lift_pp": -0.6610858589024318
+        },
+        {
+          "dimension": "regime",
+          "label": "rally",
+          "coverage": {
+            "candidates": 28835,
+            "observed": 24712,
+            "no_prior_forecast": 248,
+            "action_or_exit_uncertain": 3363,
+            "next_open_above_limit": 150,
+            "forecasted": 28587,
+            "pooled_fallback": 419,
+            "entry_ineligible": 38,
+            "incomplete_price_path": 2,
+            "right_censored": 570
+          },
+          "stratified": {
+            "scored": 24500,
+            "immature": 0,
+            "brier": 0.25175865179179013,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 96,
+                "successes": 70,
+                "mean_probability": 0.3620905020691931,
+                "observed_rate": 0.7291666666666666
+              },
+              {
+                "count": 24404,
+                "successes": 12702,
+                "mean_probability": 0.5163857520483551,
+                "observed_rate": 0.5204884445172923
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.765245605137901,
+            "positive_payoff_forecasts": 21638,
+            "mean_expected_positive_payoff_pct": 1.1312916444040988,
+            "mean_realized_positive_payoff_pct": 1.2210986181824541
+          },
+          "pooled": {
+            "scored": 24500,
+            "immature": 0,
+            "brier": 0.251483717501232,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 24500,
+                "successes": 12772,
+                "mean_probability": 0.5038921177785013,
+                "observed_rate": 0.5213061224489796
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.746342773464052,
+            "positive_payoff_forecasts": 20442,
+            "mean_expected_positive_payoff_pct": 0.740488034993126,
+            "mean_realized_positive_payoff_pct": 1.090429774488714
+          },
+          "brier_reduction": -0.00027493429055813756,
+          "positive_payoff_lift_pp": 0.1306688436937402
+        },
+        {
+          "dimension": "regime",
+          "label": "sideways",
+          "coverage": {
+            "candidates": 21085,
+            "observed": 18404,
+            "no_prior_forecast": 515,
+            "action_or_exit_uncertain": 2389,
+            "next_open_above_limit": 250,
+            "forecasted": 20570,
+            "pooled_fallback": 215,
+            "incomplete_price_path": 8,
+            "entry_ineligible": 34
+          },
+          "stratified": {
+            "scored": 17934,
+            "immature": 0,
+            "brier": 0.2506711855030373,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 142,
+                "successes": 87,
+                "mean_probability": 0.38099641769897197,
+                "observed_rate": 0.6126760563380281
+              },
+              {
+                "count": 17792,
+                "successes": 8135,
+                "mean_probability": 0.4801878283756515,
+                "observed_rate": 0.4572279676258993
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.707616695886152,
+            "positive_payoff_forecasts": 10135,
+            "mean_expected_positive_payoff_pct": 0.5139620750837038,
+            "mean_realized_positive_payoff_pct": -0.36433394255995416
+          },
+          "pooled": {
+            "scored": 17934,
+            "immature": 0,
+            "brier": 0.2522526836595115,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 17934,
+                "successes": 8222,
+                "mean_probability": 0.5038148733648,
+                "observed_rate": 0.45845879335340695
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.762195054301068,
+            "positive_payoff_forecasts": 14522,
+            "mean_expected_positive_payoff_pct": 0.7731900173573977,
+            "mean_realized_positive_payoff_pct": -0.2446955462831268
+          },
+          "brier_reduction": 0.0015814981564741815,
+          "positive_payoff_lift_pp": -0.11963839627682735
+        },
+        {
+          "dimension": "year",
+          "label": "2015",
+          "coverage": {
+            "candidates": 2367,
+            "observed": 2072,
+            "no_prior_forecast": 889,
+            "action_or_exit_uncertain": 290,
+            "next_open_above_limit": 5,
+            "forecasted": 1478,
+            "pooled_fallback": 1048
+          },
+          "stratified": {
+            "scored": 1270,
+            "immature": 0,
+            "brier": 0.2503968650392241,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 107,
+                "successes": 59,
+                "mean_probability": 0.37907879782753146,
+                "observed_rate": 0.5514018691588785
+              },
+              {
+                "count": 1163,
+                "successes": 470,
+                "mean_probability": 0.44670312390024147,
+                "observed_rate": 0.4041272570937231
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.482096331816123,
+            "positive_payoff_forecasts": 564,
+            "mean_expected_positive_payoff_pct": 0.8832967561270825,
+            "mean_realized_positive_payoff_pct": -3.844432866781339
+          },
+          "pooled": {
+            "scored": 1270,
+            "immature": 0,
+            "brier": 0.24950796877343084,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 1270,
+                "successes": 529,
+                "mean_probability": 0.44187308642354356,
+                "observed_rate": 0.41653543307086616
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.465170859111846,
+            "positive_payoff_forecasts": 484,
+            "mean_expected_positive_payoff_pct": 0.8166032007133037,
+            "mean_realized_positive_payoff_pct": -4.475273338148835
+          },
+          "brier_reduction": -0.0008888962657932487,
+          "positive_payoff_lift_pp": 0.6308404713674958
+        },
+        {
+          "dimension": "year",
+          "label": "2016",
+          "coverage": {
+            "candidates": 2506,
+            "observed": 2158,
+            "forecasted": 2506,
+            "pooled_fallback": 106,
+            "action_or_exit_uncertain": 341,
+            "next_open_above_limit": 7
+          },
+          "stratified": {
+            "scored": 2158,
+            "immature": 0,
+            "brier": 0.2595836647805745,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 140,
+                "successes": 106,
+                "mean_probability": 0.36995576227084037,
+                "observed_rate": 0.7571428571428571
+              },
+              {
+                "count": 2018,
+                "successes": 957,
+                "mean_probability": 0.4628621651098848,
+                "observed_rate": 0.4742319127849356
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.332630601298755,
+            "positive_payoff_forecasts": 520,
+            "mean_expected_positive_payoff_pct": 0.8456913961956881,
+            "mean_realized_positive_payoff_pct": -1.9064486205345004
+          },
+          "pooled": {
+            "scored": 2158,
+            "immature": 0,
+            "brier": 0.2571911887759649,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2158,
+                "successes": 1063,
+                "mean_probability": 0.46004933790894603,
+                "observed_rate": 0.49258572752548657
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.293495839652905,
+            "positive_payoff_forecasts": 0,
+            "mean_expected_positive_payoff_pct": null,
+            "mean_realized_positive_payoff_pct": null
+          },
+          "brier_reduction": -0.0023924760046095672,
+          "positive_payoff_lift_pp": null
+        },
+        {
+          "dimension": "year",
+          "label": "2017",
+          "coverage": {
+            "candidates": 4600,
+            "observed": 4028,
+            "forecasted": 4600,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 544,
+            "entry_ineligible": 2,
+            "next_open_above_limit": 18,
+            "incomplete_price_path": 8
+          },
+          "stratified": {
+            "scored": 4028,
+            "immature": 0,
+            "brier": 0.25464761841445227,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 4028,
+                "successes": 2315,
+                "mean_probability": 0.5020090052223756,
+                "observed_rate": 0.5747269116186693
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.944507101096165,
+            "positive_payoff_forecasts": 2379,
+            "mean_expected_positive_payoff_pct": 0.6679812008119439,
+            "mean_realized_positive_payoff_pct": 1.7681152385668941
+          },
+          "pooled": {
+            "scored": 4028,
+            "immature": 0,
+            "brier": 0.25276140561054344,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 4028,
+                "successes": 2315,
+                "mean_probability": 0.4954691560946191,
+                "observed_rate": 0.5747269116186693
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.889645055534303,
+            "positive_payoff_forecasts": 2817,
+            "mean_expected_positive_payoff_pct": 0.20063034288515527,
+            "mean_realized_positive_payoff_pct": 1.8654468187340933
+          },
+          "brier_reduction": -0.0018862128039088266,
+          "positive_payoff_lift_pp": -0.09733158016719923
+        },
+        {
+          "dimension": "year",
+          "label": "2018",
+          "coverage": {
+            "candidates": 2941,
+            "observed": 2538,
+            "forecasted": 2941,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 377,
+            "next_open_above_limit": 21,
+            "incomplete_price_path": 4,
+            "entry_ineligible": 1
+          },
+          "stratified": {
+            "scored": 2538,
+            "immature": 0,
+            "brier": 0.2536988193276174,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2538,
+                "successes": 959,
+                "mean_probability": 0.49904495998864545,
+                "observed_rate": 0.37785657998423955
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.105485099830034,
+            "positive_payoff_forecasts": 1598,
+            "mean_expected_positive_payoff_pct": 0.5819689027749587,
+            "mean_realized_positive_payoff_pct": -3.8377725270810097
+          },
+          "pooled": {
+            "scored": 2538,
+            "immature": 0,
+            "brier": 0.2519808336465071,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2538,
+                "successes": 959,
+                "mean_probability": 0.4969260263552031,
+                "observed_rate": 0.37785657998423955
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.069743387552837,
+            "positive_payoff_forecasts": 2246,
+            "mean_expected_positive_payoff_pct": 0.3185228965737788,
+            "mean_realized_positive_payoff_pct": -3.172681344212145
+          },
+          "brier_reduction": -0.0017179856811103122,
+          "positive_payoff_lift_pp": -0.6650911828688648
+        },
+        {
+          "dimension": "year",
+          "label": "2019",
+          "coverage": {
+            "candidates": 2316,
+            "observed": 2027,
+            "forecasted": 2316,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 285,
+            "next_open_above_limit": 4
+          },
+          "stratified": {
+            "scored": 2027,
+            "immature": 0,
+            "brier": 0.2511208185110266,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2027,
+                "successes": 1018,
+                "mean_probability": 0.48551307046912984,
+                "observed_rate": 0.5022200296003947
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.565444888880142,
+            "positive_payoff_forecasts": 898,
+            "mean_expected_positive_payoff_pct": 0.24798721785225833,
+            "mean_realized_positive_payoff_pct": -0.4151841132646219
+          },
+          "pooled": {
+            "scored": 2027,
+            "immature": 0,
+            "brier": 0.25059527046296354,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2027,
+                "successes": 1018,
+                "mean_probability": 0.4840145384608709,
+                "observed_rate": 0.5022200296003947
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.560319927308782,
+            "positive_payoff_forecasts": 0,
+            "mean_expected_positive_payoff_pct": null,
+            "mean_realized_positive_payoff_pct": null
+          },
+          "brier_reduction": -0.0005255480480630403,
+          "positive_payoff_lift_pp": null
+        },
+        {
+          "dimension": "year",
+          "label": "2020",
+          "coverage": {
+            "candidates": 3334,
+            "observed": 2961,
+            "forecasted": 3334,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 345,
+            "next_open_above_limit": 28
+          },
+          "stratified": {
+            "scored": 2961,
+            "immature": 0,
+            "brier": 0.25370689990454875,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2961,
+                "successes": 1740,
+                "mean_probability": 0.4867445495990327,
+                "observed_rate": 0.5876393110435664
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 9.463092388529528,
+            "positive_payoff_forecasts": 1424,
+            "mean_expected_positive_payoff_pct": 0.30644641702169745,
+            "mean_realized_positive_payoff_pct": 0.9908179623676211
+          },
+          "pooled": {
+            "scored": 2961,
+            "immature": 0,
+            "brier": 0.2524563511681977,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 2961,
+                "successes": 1740,
+                "mean_probability": 0.48643628166788755,
+                "observed_rate": 0.5876393110435664
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 9.474649544511326,
+            "positive_payoff_forecasts": 266,
+            "mean_expected_positive_payoff_pct": 0.03299640764328168,
+            "mean_realized_positive_payoff_pct": 4.65952961667183
+          },
+          "brier_reduction": -0.0012505487363510537,
+          "positive_payoff_lift_pp": -3.668711654304209
+        },
+        {
+          "dimension": "year",
+          "label": "2021",
+          "coverage": {
+            "candidates": 8943,
+            "observed": 7879,
+            "forecasted": 8943,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 987,
+            "next_open_above_limit": 67,
+            "incomplete_price_path": 4,
+            "entry_ineligible": 6
+          },
+          "stratified": {
+            "scored": 7879,
+            "immature": 0,
+            "brier": 0.2500246055875606,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 7879,
+                "successes": 4161,
+                "mean_probability": 0.513887722454947,
+                "observed_rate": 0.5281127046579516
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.000874400655558,
+            "positive_payoff_forecasts": 6790,
+            "mean_expected_positive_payoff_pct": 0.8654073182719845,
+            "mean_realized_positive_payoff_pct": 1.7597130630700692
+          },
+          "pooled": {
+            "scored": 7879,
+            "immature": 0,
+            "brier": 0.2503523173723455,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 7879,
+                "successes": 4161,
+                "mean_probability": 0.5112358047150898,
+                "observed_rate": 0.5281127046579516
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.957545456432385,
+            "positive_payoff_forecasts": 7879,
+            "mean_expected_positive_payoff_pct": 0.6517202208411207,
+            "mean_realized_positive_payoff_pct": 2.007453037716361
+          },
+          "brier_reduction": 0.0003277117847848565,
+          "positive_payoff_lift_pp": -0.24773997464629183
+        },
+        {
+          "dimension": "year",
+          "label": "2022",
+          "coverage": {
+            "candidates": 4536,
+            "observed": 4088,
+            "forecasted": 4536,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 393,
+            "next_open_above_limit": 42,
+            "entry_ineligible": 13
+          },
+          "stratified": {
+            "scored": 4088,
+            "immature": 0,
+            "brier": 0.2519526854689602,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 4088,
+                "successes": 1632,
+                "mean_probability": 0.5126691583318025,
+                "observed_rate": 0.39921722113502933
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.439375797965706,
+            "positive_payoff_forecasts": 3582,
+            "mean_expected_positive_payoff_pct": 0.8598296250308011,
+            "mean_realized_positive_payoff_pct": -2.0012174001663015
+          },
+          "pooled": {
+            "scored": 4088,
+            "immature": 0,
+            "brier": 0.25169858967632075,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 4088,
+                "successes": 1632,
+                "mean_probability": 0.5043123332800705,
+                "observed_rate": 0.39921722113502933
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.404892394589178,
+            "positive_payoff_forecasts": 4088,
+            "mean_expected_positive_payoff_pct": 0.6068575553900282,
+            "mean_realized_positive_payoff_pct": -1.9062744871715493
+          },
+          "brier_reduction": -0.0002540957926394638,
+          "positive_payoff_lift_pp": -0.0949429129947521
+        },
+        {
+          "dimension": "year",
+          "label": "2023",
+          "coverage": {
+            "candidates": 7813,
+            "observed": 6872,
+            "forecasted": 7813,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 890,
+            "next_open_above_limit": 40,
+            "entry_ineligible": 11
+          },
+          "stratified": {
+            "scored": 6872,
+            "immature": 0,
+            "brier": 0.2502562256578824,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 6872,
+                "successes": 4261,
+                "mean_probability": 0.5054179237499746,
+                "observed_rate": 0.6200523864959255
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.386570820253415,
+            "positive_payoff_forecasts": 5933,
+            "mean_expected_positive_payoff_pct": 0.834318053536272,
+            "mean_realized_positive_payoff_pct": 3.61762083341158
+          },
+          "pooled": {
+            "scored": 6872,
+            "immature": 0,
+            "brier": 0.24941944804373903,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 6872,
+                "successes": 4261,
+                "mean_probability": 0.50306037160369,
+                "observed_rate": 0.6200523864959255
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 7.393850736453891,
+            "positive_payoff_forecasts": 6872,
+            "mean_expected_positive_payoff_pct": 0.585318332675267,
+            "mean_realized_positive_payoff_pct": 3.4748577632392834
+          },
+          "brier_reduction": -0.0008367776141433858,
+          "positive_payoff_lift_pp": 0.1427630701722964
+        },
+        {
+          "dimension": "year",
+          "label": "2024",
+          "coverage": {
+            "candidates": 12431,
+            "observed": 10728,
+            "forecasted": 12431,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 1411,
+            "next_open_above_limit": 255,
+            "entry_ineligible": 35,
+            "incomplete_price_path": 2
+          },
+          "stratified": {
+            "scored": 10728,
+            "immature": 0,
+            "brier": 0.24996531540502478,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 10728,
+                "successes": 5263,
+                "mean_probability": 0.5232679972896571,
+                "observed_rate": 0.4905853840417599
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.077441689308442,
+            "positive_payoff_forecasts": 10448,
+            "mean_expected_positive_payoff_pct": 1.2081936696179585,
+            "mean_realized_positive_payoff_pct": 0.7625344654299023
+          },
+          "pooled": {
+            "scored": 10728,
+            "immature": 0,
+            "brier": 0.2513176471912751,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 10728,
+                "successes": 5263,
+                "mean_probability": 0.5232139930718235,
+                "observed_rate": 0.4905853840417599
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.07852711047549,
+            "positive_payoff_forecasts": 10728,
+            "mean_expected_positive_payoff_pct": 1.1570155219626108,
+            "mean_realized_positive_payoff_pct": 0.7126575361023803
+          },
+          "brier_reduction": 0.0013523317862502993,
+          "positive_payoff_lift_pp": 0.04987692932752208
+        },
+        {
+          "dimension": "year",
+          "label": "2025",
+          "coverage": {
+            "candidates": 6193,
+            "observed": 5434,
+            "forecasted": 6193,
+            "pooled_fallback": 0,
+            "next_open_above_limit": 30,
+            "action_or_exit_uncertain": 725,
+            "incomplete_price_path": 1,
+            "entry_ineligible": 3
+          },
+          "stratified": {
+            "scored": 5434,
+            "immature": 0,
+            "brier": 0.25060159521817565,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 5434,
+                "successes": 2477,
+                "mean_probability": 0.513230866663692,
+                "observed_rate": 0.4558336400441664
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.853349880282624,
+            "positive_payoff_forecasts": 4354,
+            "mean_expected_positive_payoff_pct": 1.0789072034123086,
+            "mean_realized_positive_payoff_pct": -0.1803099258746272
+          },
+          "pooled": {
+            "scored": 5434,
+            "immature": 0,
+            "brier": 0.25143520461057767,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 5434,
+                "successes": 2477,
+                "mean_probability": 0.5110650851853945,
+                "observed_rate": 0.4558336400441664
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 6.890256870279352,
+            "positive_payoff_forecasts": 5434,
+            "mean_expected_positive_payoff_pct": 0.8828335106714799,
+            "mean_realized_positive_payoff_pct": -0.4004251735355912
+          },
+          "brier_reduction": 0.0008336093924020127,
+          "positive_payoff_lift_pp": 0.220115247660964
+        },
+        {
+          "dimension": "year",
+          "label": "2026",
+          "coverage": {
+            "candidates": 6583,
+            "observed": 5271,
+            "forecasted": 6583,
+            "pooled_fallback": 0,
+            "action_or_exit_uncertain": 697,
+            "next_open_above_limit": 44,
+            "entry_ineligible": 1,
+            "right_censored": 570
+          },
+          "stratified": {
+            "scored": 5271,
+            "immature": 0,
+            "brier": 0.25074768763978206,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 5271,
+                "successes": 2357,
+                "mean_probability": 0.5022698472152813,
+                "observed_rate": 0.4471637260481882
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.0743923617016,
+            "positive_payoff_forecasts": 3581,
+            "mean_expected_positive_payoff_pct": 1.0493259575936091,
+            "mean_realized_positive_payoff_pct": -0.036204549938948595
+          },
+          "pooled": {
+            "scored": 5271,
+            "immature": 0,
+            "brier": 0.2508645734905803,
+            "bins": [
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 5271,
+                "successes": 2357,
+                "mean_probability": 0.5057159302747093,
+                "observed_rate": 0.4471637260481882
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              },
+              {
+                "count": 0,
+                "probability_sum": 0.0,
+                "successes": 0,
+                "mean_probability": null,
+                "observed_rate": null
+              }
+            ],
+            "payoff_mean_absolute_error_pp": 8.09935045589656,
+            "positive_payoff_forecasts": 5271,
+            "mean_expected_positive_payoff_pct": 0.7823787448605801,
+            "mean_realized_positive_payoff_pct": -0.27452386193716344
+          },
+          "brier_reduction": 0.00011688585079822067,
+          "positive_payoff_lift_pp": 0.23831931199821485
+        }
+      ]
+    }
+  ]
+}

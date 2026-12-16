@@ -1,0 +1,533 @@
+{
+  "source": "https://archives.nseindia.com/content/indices/IndexInclExcl.xls",
+  "source_sha256": "8869bb7c4df67403131a494a8cc65509e80828f9438bc150b506cdbf55378046",
+  "retrieved_at": "2026-12-16T09:07:44.601491+00:00",
+  "origin_last_modified": "Tue, 22 Sep 2020 08:10:21 GMT",
+  "worksheet": "Nifty 500",
+  "first_event": "1998-08-01",
+  "last_event": "2020-09-14",
+  "rows": 2495,
+  "prior_window_direction_counts": {
+    "remove": 368,
+    "add": 369
+  },
+  "by_effective_and_direction": [
+    {
+      "effective": "2015-02-02",
+      "change": "add",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-02-02",
+      "change": "remove",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-03-24",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-03-24",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-03-27",
+      "change": "add",
+      "workbook_clauses": 15,
+      "retained_notice_clauses": 12
+    },
+    {
+      "effective": "2015-03-27",
+      "change": "remove",
+      "workbook_clauses": 15,
+      "retained_notice_clauses": 12
+    },
+    {
+      "effective": "2015-05-29",
+      "change": "add",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-05-29",
+      "change": "remove",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-06-15",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-06-15",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-09-28",
+      "change": "add",
+      "workbook_clauses": 16,
+      "retained_notice_clauses": 16
+    },
+    {
+      "effective": "2015-09-28",
+      "change": "remove",
+      "workbook_clauses": 16,
+      "retained_notice_clauses": 16
+    },
+    {
+      "effective": "2015-10-19",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-10-19",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2015-12-14",
+      "change": "add",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 2
+    },
+    {
+      "effective": "2015-12-14",
+      "change": "remove",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 2
+    },
+    {
+      "effective": "2016-01-18",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2016-01-18",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2016-04-01",
+      "change": "add",
+      "workbook_clauses": 76,
+      "retained_notice_clauses": 76
+    },
+    {
+      "effective": "2016-04-01",
+      "change": "remove",
+      "workbook_clauses": 75,
+      "retained_notice_clauses": 75
+    },
+    {
+      "effective": "2016-04-29",
+      "change": "add",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2016-04-29",
+      "change": "remove",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2016-09-30",
+      "change": "add",
+      "workbook_clauses": 25,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2016-09-30",
+      "change": "remove",
+      "workbook_clauses": 25,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2016-11-15",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2016-11-15",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-01-23",
+      "change": "add",
+      "workbook_clauses": 4,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-01-23",
+      "change": "remove",
+      "workbook_clauses": 4,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-03-16",
+      "change": "add",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-03-16",
+      "change": "remove",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-03-31",
+      "change": "add",
+      "workbook_clauses": 22,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2017-03-31",
+      "change": "remove",
+      "workbook_clauses": 22,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2017-05-26",
+      "change": "add",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-05-26",
+      "change": "remove",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-06-23",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-06-23",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-09-05",
+      "change": "add",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-09-05",
+      "change": "remove",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-09-29",
+      "change": "add",
+      "workbook_clauses": 24,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2017-09-29",
+      "change": "remove",
+      "workbook_clauses": 24,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2017-10-30",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-10-30",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-11-13",
+      "change": "add",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-11-13",
+      "change": "remove",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-11-20",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2017-11-20",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-02-05",
+      "change": "add",
+      "workbook_clauses": 4,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-02-05",
+      "change": "remove",
+      "workbook_clauses": 4,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-03-13",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-03-13",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-04-02",
+      "change": "add",
+      "workbook_clauses": 24,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2018-04-02",
+      "change": "remove",
+      "workbook_clauses": 24,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2018-06-29",
+      "change": "add",
+      "workbook_clauses": 4,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-06-29",
+      "change": "remove",
+      "workbook_clauses": 4,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-08-08",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-08-08",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-09-28",
+      "change": "add",
+      "workbook_clauses": 26,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2018-09-28",
+      "change": "remove",
+      "workbook_clauses": 26,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2018-12-28",
+      "change": "add",
+      "workbook_clauses": 5,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2018-12-28",
+      "change": "remove",
+      "workbook_clauses": 5,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-01-28",
+      "change": "add",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-01-28",
+      "change": "remove",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-03-29",
+      "change": "add",
+      "workbook_clauses": 25,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2019-03-29",
+      "change": "remove",
+      "workbook_clauses": 25,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2019-04-15",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-04-15",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-06-28",
+      "change": "add",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-06-28",
+      "change": "remove",
+      "workbook_clauses": 2,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-09-24",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-09-24",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-09-27",
+      "change": "add",
+      "workbook_clauses": 22,
+      "retained_notice_clauses": 21
+    },
+    {
+      "effective": "2019-09-27",
+      "change": "remove",
+      "workbook_clauses": 22,
+      "retained_notice_clauses": 21
+    },
+    {
+      "effective": "2019-12-26",
+      "change": "add",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-12-26",
+      "change": "remove",
+      "workbook_clauses": 3,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-12-27",
+      "change": "add",
+      "workbook_clauses": 9,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2019-12-27",
+      "change": "remove",
+      "workbook_clauses": 9,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2020-01-16",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2020-01-16",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2020-03-19",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2020-03-19",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2020-06-26",
+      "change": "add",
+      "workbook_clauses": 25,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2020-06-26",
+      "change": "remove",
+      "workbook_clauses": 25,
+      "retained_notice_clauses": 25
+    },
+    {
+      "effective": "2020-07-31",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2020-07-31",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2020-09-14",
+      "change": "add",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    },
+    {
+      "effective": "2020-09-14",
+      "change": "remove",
+      "workbook_clauses": 1,
+      "retained_notice_clauses": 0
+    }
+  ],
+  "limits": "Workbook rows have company names and effective dates only. Source modification in 2020 does not supply original announcement timestamps. Counts are compared without inventing symbol joins."
+}

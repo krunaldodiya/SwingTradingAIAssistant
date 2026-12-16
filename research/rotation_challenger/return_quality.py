@@ -3,6 +3,22 @@
 from math import sqrt
 
 
+def drawdown_episodes(curve):
+    """Nonoverlapping peak, trough and first recovered peak, in NAV indexes."""
+    episodes = []
+    peak = trough = 0
+    for i in range(1, len(curve)):
+        if curve[i] >= curve[peak]:
+            if trough > peak:
+                episodes.append((peak, trough, i))
+            peak = trough = i
+        elif curve[i] <= curve[trough]:
+            trough = i
+    if trough > peak:
+        episodes.append((peak, trough, None))
+    return episodes
+
+
 def summarize(curve):
     if len(curve) < 2 or any(v <= 0 for v in curve):
         raise ValueError("equity curve must contain positive daily values")

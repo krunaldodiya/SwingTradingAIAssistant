@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from precommitted import transfer_position
+
 from swing_trading_ai_assistant.historical_evaluation import shared_strategy as s
 from swing_trading_ai_assistant.historical_evaluation import walkforward_eval as w
 
@@ -17,6 +19,21 @@ class Holding:
     sell: bool = False
     partial_pnl: float = 0.0
     partial_gross: float = 0.0
+
+
+def successor_trailing_lows(features, data, old, new, previous, day):
+    old_idx = data[old].date_to_idx[previous]
+    new_idx = data[new].date_to_idx[day]
+    old_scale = features[old].bars[old_idx].close / data[old].bars[old_idx].close
+    new_scale = features[new].bars[new_idx].close / data[new].bars[new_idx].close
+    return [bar.low * new_scale / old_scale for bar in features[old].bars[max(0, old_idx - 14):old_idx + 1]]
+
+
+def trailing_floor(series, index, predecessor_lows):
+    lows = [bar.low for bar in series.bars[max(0, index - 15):index]]
+    if predecessor_lows and index < 15:
+        lows = predecessor_lows[-(15 - index):] + lows
+    return min(lows)
 
 
 def replay(  # noqa: C901 - chronological portfolio simulation
@@ -38,6 +55,8 @@ def replay(  # noqa: C901 - chronological portfolio simulation
     gap_marks=None,
     announced_exits=None,
     liquidity=None,
+    position_transfers=None,
+    bonus_trade_restrictions=None,
 ):
     features = data if feature_data is None else feature_data
     scale = 0.5 if profile == "defensive" else 1.0
@@ -51,10 +70,13 @@ def replay(  # noqa: C901 - chronological portfolio simulation
     history = []
     ledger = []
     entry_regime = {}
+    inherited_lows = {}
+    restricted = {}
 
     for n, day in enumerate(days):
         if day < start or day > end:
             continue
+        restricted = {symbol: detail for symbol, detail in restricted.items() if day < detail[0]}
         prior = days[n - 1]
         today_actions = (share_actions or {}).get(day, {})
         locked = (locked_symbols or {}).get(day, ())
@@ -166,12 +188,38 @@ def replay(  # noqa: C901 - chronological portfolio simulation
         for x, h in list(portfolio.items()):
             multiplier = today_actions.get(x)
             if multiplier is not None:
+                restriction = (bonus_trade_restrictions or {}).get(day, {}).get(x)
+                if restriction is not None:
+                    listed, tradable_per_old = restriction
+                    if listed <= day or not 0 < tradable_per_old < multiplier or x in restricted:
+                        raise ValueError("invalid control bonus quantity or listing date")
+                    restricted[x] = (listed, h.qty * (multiplier - tradable_per_old))
                 h.qty *= multiplier
                 h.entry /= multiplier
                 h.stop /= multiplier
                 h.target /= multiplier
                 if liquidity is None:
                     h.sell = False
+            successor = (position_transfers or {}).get(day, {}).get(x)
+            if successor is not None:
+                if x not in locked or successor not in locked or multiplier is not None:
+                    raise ValueError("successor transition requires both raw codes locked and a separate split")
+                inherited_lows[successor] = successor_trailing_lows(features, data, x, successor, prior, day)
+                transfer_position(portfolio, x, successor)
+                transfer_position(entry_regime, x, successor)
+                transfer_position(restricted, x, successor)
+                successor_index = data[successor].date_to_idx[day]
+                successor_bar = data[successor].bars[successor_index]
+                successor_features = features[successor]
+                market += h.qty * successor_bar.close
+                h.armed |= successor_bar.high >= 2 * h.entry - h.stop
+                h.sell = (
+                    h.sell
+                    or n - h.start + 1 >= s.RULES["max_hold"]
+                    or (h.armed and successor_features.bars[successor_index].close
+                        < trailing_floor(successor_features, successor_index, inherited_lows[successor]))
+                )
+                continue
             series = data[x]
             i = series.date_to_idx.get(day)
             if i is None:
@@ -192,10 +240,11 @@ def replay(  # noqa: C901 - chronological portfolio simulation
                 else s.fill_exit(b.open, b.high, b.low, h.stop, h.target)
             )
             if sale is not None:
+                available = h.qty - restricted.get(x, (day, 0))[1]
                 sold = (
-                    h.qty
+                    available
                     if liquidity is None
-                    else liquidity.take(day, x, "SELL", h.qty, sale)
+                    else liquidity.take(day, x, "SELL", available, sale)
                 )
                 if not sold:
                     market += h.qty * b.close
@@ -249,6 +298,7 @@ def replay(  # noqa: C901 - chronological portfolio simulation
                     )
                 )
                 del portfolio[x]
+                inherited_lows.pop(x, None)
             else:
                 market += h.qty * b.close
                 h.armed |= b.high >= 2 * h.entry - h.stop
@@ -258,7 +308,7 @@ def replay(  # noqa: C901 - chronological portfolio simulation
                     or (
                         h.armed
                         and features[x].bars[i].close
-                        < min(v.low for v in features[x].bars[i - 15 : i])
+                        < trailing_floor(features[x], i, inherited_lows.get(x))
                     )
                 )
         if cash < -0.00001:

@@ -1,0 +1,101 @@
+{
+  "method": "independent PDF column coordinates against retained byte digests and text layout",
+  "checks": [
+    {
+      "month": "2021-03",
+      "report_as_of": "2021-03-31",
+      "pdf_sha256": "92b7f578240afadb17f6c54b756debeaa888af705e16c8b5210194b9c1ba0f02",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.09
+    },
+    {
+      "month": "2021-04",
+      "report_as_of": "2021-04-30",
+      "pdf_sha256": "582d5200836f13bd6a2c837f35bc5416b44146e5b2b70a474df38b1f3eb45beb",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.08
+    },
+    {
+      "month": "2021-05",
+      "report_as_of": "2021-05-31",
+      "pdf_sha256": "1043d43f81d2e19343d6e2af4c30aea184320fbf58cfc62e1bfed56efaf7cc84",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.06
+    },
+    {
+      "month": "2021-06",
+      "report_as_of": "2021-06-30",
+      "pdf_sha256": "e744959c067748681df3ab374dc3270a65240bd65691315690487d97b6664db4",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.05
+    },
+    {
+      "month": "2021-07",
+      "report_as_of": "2021-07-30",
+      "pdf_sha256": "f61868827a005a3607787baf3a09b3a2ceeb107dbb02b884e81a4e910b1c9dbf",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.08
+    },
+    {
+      "month": "2021-08",
+      "report_as_of": "2021-08-31",
+      "pdf_sha256": "050c63b00c43cff69d67e382182e6bbea91a32e2cbe1cd04a47a42ac470ef172",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.06
+    },
+    {
+      "month": "2021-09",
+      "report_as_of": "2021-09-30",
+      "pdf_sha256": "93a689ee91f515789acdc5370f98fd4305b16ee81b3daf4b52f131a00acde37c",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 99.97
+    },
+    {
+      "month": "2021-10",
+      "report_as_of": "2021-10-29",
+      "pdf_sha256": "2e91e047180f588db265d175bf89c8e0e589da80c378188e798941e24bcf7846",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.06
+    },
+    {
+      "month": "2021-11",
+      "report_as_of": "2021-11-30",
+      "pdf_sha256": "37e8386d070b8ac95124224cacfc029177e50f694710b0061c5a17fb429bdb46",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.06
+    },
+    {
+      "month": "2021-12",
+      "report_as_of": "2021-12-31",
+      "pdf_sha256": "99dd8f6d101fb735c3883c2926be42350471f44197c7c0795c44e88c797cdb0b",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.01
+    },
+    {
+      "month": "2022-01",
+      "report_as_of": "2022-01-31",
+      "pdf_sha256": "a53dd3cba28ff21414785c516d445685316dd13865a6870c9a62126daef4542b",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 99.94
+    },
+    {
+      "month": "2022-02",
+      "report_as_of": "2022-02-28",
+      "pdf_sha256": "829d2d675e350cc5f4518cc9d99f6d95e31a51125797f5ef46d13afae8c9f649",
+      "symbols": 501,
+      "weights": 501,
+      "weights_sum": 100.05
+    }
+  ]
+}

@@ -6,7 +6,7 @@ abort the whole request. It does not resolve pre-ISIN symbols or dividends.
 
 import hashlib
 import json
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -26,7 +26,7 @@ class LegacyAsOfProvider(nse.NseBhavcopyProvider):
         self._unknown_notices = []
 
     def retained_action_notices(
-        self, year: int
+        self, year: int, *, retained_before: datetime | None = None
     ) -> dict[str, tuple[dict[str, object], ...]]:
         """Read immutable, digest-checked annual action responses without network access.
 
@@ -41,6 +41,8 @@ class LegacyAsOfProvider(nse.NseBhavcopyProvider):
         revisions = {}
         for path in sorted(directory.glob("*.json")):
             if not nse._DIGEST.fullmatch(path.stem):
+                continue
+            if retained_before is not None and path.stat().st_mtime >= retained_before.timestamp():
                 continue
             if (
                 not path.is_file()

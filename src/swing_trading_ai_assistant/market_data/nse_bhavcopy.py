@@ -49,7 +49,7 @@ VOLUME_BASIS: Final = "NSE_BHAVCOPY_SOURCE_REPORTED_VOLUME"
 ADJUSTMENT_BASIS: Final = "SPLIT_AND_BONUS_ADJUSTED"
 UDIFF_START: Final = date(2024, 1, 1)
 _SOURCE_PROFILE: Final = "nse-cm-bhavcopy@v1"
-_PARSER_VERSION: Final = "nse-bhavcopy-parser@v1"
+_PARSER_VERSION: Final = "nse-bhavcopy-parser@v2"
 
 _MAX_BODY_BYTES: Final = 8 * 1024 * 1024
 _MAX_CSV_BYTES: Final = 16 * 1024 * 1024
@@ -529,6 +529,13 @@ class NseBhavcopyProvider:
             ]
             if len(names) != 1:
                 raise DailyProviderError("SOURCE_INVALID")
+            expected_member = (
+                _session_url(session).rsplit("/", 1)[-1].removesuffix(".zip")
+            )
+            dated_legacy_member = (
+                not use_udiff
+                and names[0].rsplit("/", 1)[-1].casefold() == expected_member.casefold()
+            )
             try:
                 info = archive.getinfo(names[0])
                 if info.file_size <= 0:
@@ -558,7 +565,9 @@ class NseBhavcopyProvider:
         invalid: set[str] = set()
         for record in reader:
             try:
-                row = self._parse_row(record, session, use_udiff)
+                row = self._parse_row(
+                    record, session, use_udiff, dated_legacy_member=dated_legacy_member
+                )
             except ValueError:
                 raw_isin = _text(record.get("ISIN"))
                 raw_symbol = _text(
@@ -590,6 +599,8 @@ class NseBhavcopyProvider:
         record: Mapping[str, object],
         session: date,
         use_udiff: bool,
+        *,
+        dated_legacy_member: bool = False,
     ) -> _SourceRow | None:
         if use_udiff:
             series = _text(record.get("SctySrs"))
@@ -614,9 +625,16 @@ class NseBhavcopyProvider:
             low = _parse_decimal(record.get("LOW"), "low")
             close = _parse_decimal(record.get("CLOSE"), "close")
             volume = _parse_volume(record.get("TOTTRDQTY"))
-            row_session = _parse_session_date(
-                record.get("TIMESTAMP"), ("%d-%b-%Y", "%d-%m-%Y")
-            )
+            stamp = _text(record.get("TIMESTAMP")).casefold()
+            short_stamp = session.strftime("%d-%b-%y").casefold()
+            # Match the requested session's spelling within a full-year archive
+            # member rather than parsing a two-digit year with a century pivot.
+            if dated_legacy_member and stamp in {short_stamp, short_stamp.lstrip("0")}:
+                row_session = session
+            else:
+                row_session = _parse_session_date(
+                    record.get("TIMESTAMP"), ("%d-%b-%Y", "%d-%m-%Y")
+                )
         if not _valid_isin(isin) or not _valid_symbol(symbol):
             raise ValueError("invalid identity")
         if row_session != session:

@@ -1,5 +1,7 @@
 import json
-from datetime import date
+import hashlib
+import os
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -126,3 +128,21 @@ def test_be_series_unrecognized_actions_are_quarantined(monkeypatch):
     )
     assert provider._events_for_year(2012) == ()
     assert provider._unknown_notices == [(date(2012, 1, 5), "ABC", "INE002A01018")]
+
+
+def test_local_action_cutoff_excludes_next_days_archive_revision(tmp_path):
+    directory = tmp_path / "corporate-actions" / "source=nse" / "year=2026"
+    directory.mkdir(parents=True)
+    prior = b'[{"symbol":"A"}]'
+    future = b'[{"symbol":"B"}]'
+    before = datetime(2026, 12, 15, 12, tzinfo=UTC)
+    cutoff = datetime(2026, 12, 15, 18, 30, tzinfo=UTC)
+    for body, when in ((prior, before), (future, cutoff)):
+        target = directory / f"{hashlib.sha256(body).hexdigest()}.json"
+        target.write_bytes(body)
+        os.utime(target, (when.timestamp(), when.timestamp()))
+    reader = LegacyAsOfProvider(storage_root=tmp_path)
+    assert len(reader.retained_action_notices(2026)) == 2
+    assert list(reader.retained_action_notices(2026, retained_before=cutoff).values()) == [
+        ({"symbol": "A"},)
+    ]

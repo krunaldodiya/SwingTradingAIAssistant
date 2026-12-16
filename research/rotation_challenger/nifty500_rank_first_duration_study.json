@@ -1,0 +1,536 @@
+{
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ],
+  "capital_inr": 1000000,
+  "sleeve_offsets": [
+    0,
+    5,
+    10,
+    15
+  ],
+  "reference_sha256": "fc0bca3e9d6aaa6fc652587f36ba8dfa1193673cfb27640843f22c01103d2150",
+  "results": [
+    {
+      "review_interval": 20,
+      "bps": 25,
+      "cagr": 14.532706683525799,
+      "dd": -24.270557198708776,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.73243522107545,
+      "median_exposure_pct": 61.16845105284901,
+      "mean_cash_pct": 39.34348032295089,
+      "median_cash_pct": 38.90800951096706,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.47668918918919,
+      "new_entries": 835,
+      "turnover_inr": 181805179.21000007,
+      "fees_inr": 227256.47401249988,
+      "win_rate_pct": 51.76613885505481,
+      "closed_round_trips": 821,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 16.10778121250005,
+        "2016": -7.52563449236705,
+        "2017": 17.410469370330883,
+        "2018": 0.024946199067032993,
+        "2019": 5.366562878573289,
+        "2020": 16.602596326048456,
+        "2021": 48.51650317731735,
+        "2022": -1.1425059667559578,
+        "2023": 33.98825252041831,
+        "2024": 15.760187677630967,
+        "2025": 9.312332583545736,
+        "2026": 31.287451122831555
+      },
+      "return_quality": {
+        "underwater_pct": 93.00675675675676,
+        "longest_underwater_sessions": 537,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 538,
+        "worst_252_session_return_pct": -15.674489792247758,
+        "positive_252_session_windows_pct": 72.27759320782576,
+        "annualized_downside_deviation_pct": 11.785851316963598
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.158076252337757
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 4.171929383326164
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.4983049413835
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "review_count": 592,
+      "reviews_per_sleeve": {
+        "0": 148,
+        "5": 148,
+        "10": 148,
+        "15": 148
+      },
+      "duration_audit": {
+        "terminal_nav": 5063041.731424999,
+        "instrument_episodes": {
+          "completed": 821,
+          "median_sessions": 36,
+          "p90_sessions": 111
+        },
+        "pooled_sleeve_episodes": {
+          "completed": 2278,
+          "median_sessions": 21.0,
+          "p90_sessions": 101
+        },
+        "per_sleeve": {
+          "0": {
+            "completed": 556,
+            "median_sessions": 21.0,
+            "p90_sessions": 101
+          },
+          "5": {
+            "completed": 587,
+            "median_sessions": 21,
+            "p90_sessions": 101
+          },
+          "10": {
+            "completed": 572,
+            "median_sessions": 21.0,
+            "p90_sessions": 101
+          },
+          "15": {
+            "completed": 563,
+            "median_sessions": 41,
+            "p90_sessions": 101
+          }
+        },
+        "same_open_mixed_side_groups": 0,
+        "same_open_fully_netted_groups": 0
+      },
+      "comparison": {
+        "deltas_pp": {
+          "cagr": 0.0,
+          "win_rate_pct": 0.0,
+          "dd": 0.0
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "pass"
+      },
+      "return_band": "below_target",
+      "peak_drawdown_recovery": {
+        "peak": "2018-09-07",
+        "trough": "2020-03-23",
+        "recovery": "2020-11-13",
+        "trough_to_recovery_sessions": 161,
+        "peak_to_recovery_sessions": 538,
+        "max_drawdown_pct": 24.270557198708776
+      }
+    },
+    {
+      "review_interval": 20,
+      "bps": 50,
+      "cagr": 13.795958370865492,
+      "dd": -24.78281161768392,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.72552613035939,
+      "median_exposure_pct": 61.101695031039995,
+      "mean_cash_pct": 39.4262876849665,
+      "median_cash_pct": 39.0510592065376,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.358445945945945,
+      "new_entries": 834,
+      "turnover_inr": 173109347.64000002,
+      "fees_inr": 432773.36910000024,
+      "win_rate_pct": 50.853658536585364,
+      "closed_round_trips": 820,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 14.992670075000024,
+        "2016": -8.271783230875606,
+        "2017": 16.272366494126334,
+        "2018": -0.4777986820414526,
+        "2019": 4.744704759133311,
+        "2020": 16.745588711213145,
+        "2021": 48.69422551762354,
+        "2022": -2.0956713303518892,
+        "2023": 32.60307124471484,
+        "2024": 14.723529407803637,
+        "2025": 8.466585675923177,
+        "2026": 30.728270525840085
+      },
+      "return_quality": {
+        "underwater_pct": 93.41216216216216,
+        "longest_underwater_sessions": 586,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 587,
+        "worst_252_session_return_pct": -15.838070598951637,
+        "positive_252_session_windows_pct": 69.73052787006276,
+        "annualized_downside_deviation_pct": 11.762720213640442
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.9479796269417005
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.9648186020426723
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.152026459634056
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "review_count": 592,
+      "reviews_per_sleeve": {
+        "0": 148,
+        "5": 148,
+        "10": 148,
+        "15": 148
+      },
+      "duration_audit": {
+        "terminal_nav": 4687159.315775001,
+        "instrument_episodes": {
+          "completed": 820,
+          "median_sessions": 36.0,
+          "p90_sessions": 111
+        },
+        "pooled_sleeve_episodes": {
+          "completed": 2261,
+          "median_sessions": 21,
+          "p90_sessions": 101
+        },
+        "per_sleeve": {
+          "0": {
+            "completed": 554,
+            "median_sessions": 21.0,
+            "p90_sessions": 101
+          },
+          "5": {
+            "completed": 582,
+            "median_sessions": 21.0,
+            "p90_sessions": 101
+          },
+          "10": {
+            "completed": 563,
+            "median_sessions": 21,
+            "p90_sessions": 101
+          },
+          "15": {
+            "completed": 562,
+            "median_sessions": 21.0,
+            "p90_sessions": 101
+          }
+        },
+        "same_open_mixed_side_groups": 0,
+        "same_open_fully_netted_groups": 0
+      },
+      "comparison": {
+        "deltas_pp": {
+          "cagr": 0.0,
+          "win_rate_pct": 0.0,
+          "dd": 0.0
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "pass"
+      },
+      "return_band": "below_target",
+      "peak_drawdown_recovery": {
+        "peak": "2018-09-07",
+        "trough": "2020-03-23",
+        "recovery": "2020-11-13",
+        "trough_to_recovery_sessions": 161,
+        "peak_to_recovery_sessions": 538,
+        "max_drawdown_pct": 24.78281161768392
+      }
+    },
+    {
+      "review_interval": 40,
+      "bps": 25,
+      "cagr": 13.427449593420349,
+      "dd": -27.28475876789007,
+      "sessions": 2960,
+      "mean_exposure_pct": 57.30568479272392,
+      "median_exposure_pct": 56.64300649241209,
+      "mean_cash_pct": 42.76594731326698,
+      "median_cash_pct": 43.427797265703425,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 15.197972972972973,
+      "new_entries": 571,
+      "turnover_inr": 103247386.37000003,
+      "fees_inr": 129059.23296249995,
+      "win_rate_pct": 50.44883303411131,
+      "closed_round_trips": 557,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 24.03417063750006,
+        "2016": -16.493474883658333,
+        "2017": 17.00858226155182,
+        "2018": 0.8800422083754311,
+        "2019": 4.536551865532812,
+        "2020": 17.09870020868931,
+        "2021": 50.860813274983904,
+        "2022": 1.7087345293727019,
+        "2023": 29.080549521601306,
+        "2024": 6.478494701988913,
+        "2025": 10.641575605814557,
+        "2026": 29.119102839728605
+      },
+      "return_quality": {
+        "underwater_pct": 92.77027027027027,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 651,
+        "worst_252_session_return_pct": -19.13192811207053,
+        "positive_252_session_windows_pct": 74.23403469915098,
+        "annualized_downside_deviation_pct": 11.280828417604424
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.059384197919912
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.5573403279040945
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.138360566871858
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "review_count": 296,
+      "reviews_per_sleeve": {
+        "0": 74,
+        "5": 74,
+        "10": 74,
+        "15": 74
+      },
+      "duration_audit": {
+        "terminal_nav": 4508906.5296000065,
+        "instrument_episodes": {
+          "completed": 557,
+          "median_sessions": 56,
+          "p90_sessions": 136
+        },
+        "pooled_sleeve_episodes": {
+          "completed": 1414,
+          "median_sessions": 41.0,
+          "p90_sessions": 121
+        },
+        "per_sleeve": {
+          "0": {
+            "completed": 345,
+            "median_sessions": 41,
+            "p90_sessions": 121
+          },
+          "5": {
+            "completed": 366,
+            "median_sessions": 41.0,
+            "p90_sessions": 121
+          },
+          "10": {
+            "completed": 346,
+            "median_sessions": 41.0,
+            "p90_sessions": 121
+          },
+          "15": {
+            "completed": 357,
+            "median_sessions": 41,
+            "p90_sessions": 121
+          }
+        },
+        "same_open_mixed_side_groups": 0,
+        "same_open_fully_netted_groups": 0
+      },
+      "comparison": {
+        "deltas_pp": {
+          "cagr": -1.10525709010545,
+          "win_rate_pct": -1.3173058209435,
+          "dd": -3.014201569181294
+        },
+        "comparisons": {
+          "cagr": "regresses",
+          "win_rate_pct": "regresses",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      },
+      "return_band": "below_target",
+      "peak_drawdown_recovery": {
+        "peak": "2018-01-23",
+        "trough": "2020-03-23",
+        "recovery": "2020-09-15",
+        "trough_to_recovery_sessions": 119,
+        "peak_to_recovery_sessions": 651,
+        "max_drawdown_pct": 27.28475876789007
+      }
+    },
+    {
+      "review_interval": 40,
+      "bps": 50,
+      "cagr": 12.83191752004842,
+      "dd": -27.878836026297126,
+      "sessions": 2960,
+      "mean_exposure_pct": 57.39658757778843,
+      "median_exposure_pct": 56.67374678554795,
+      "mean_cash_pct": 42.74690389115604,
+      "median_cash_pct": 43.46793758141592,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 15.106756756756758,
+      "new_entries": 564,
+      "turnover_inr": 99259247.81999998,
+      "fees_inr": 248148.11954999997,
+      "win_rate_pct": 49.45454545454545,
+      "closed_round_trips": 550,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 23.177312875000045,
+        "2016": -16.88476902894117,
+        "2017": 16.307429437842515,
+        "2018": 0.47252563133679537,
+        "2019": 4.020236669515698,
+        "2020": 16.606711064385294,
+        "2021": 50.387097462281695,
+        "2022": 1.081138854135344,
+        "2023": 28.157365948135382,
+        "2024": 5.8992798392021095,
+        "2025": 9.862304181001647,
+        "2026": 28.72703663550982
+      },
+      "return_quality": {
+        "underwater_pct": 93.20945945945945,
+        "longest_underwater_sessions": 651,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 652,
+        "worst_252_session_return_pct": -19.763778594562574,
+        "positive_252_session_windows_pct": 71.87153931339978,
+        "annualized_downside_deviation_pct": 11.313972442679553
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.8695164717606096
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.321809359969261
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.926797374939123
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "review_count": 296,
+      "reviews_per_sleeve": {
+        "0": 74,
+        "5": 74,
+        "10": 74,
+        "15": 74
+      },
+      "duration_audit": {
+        "terminal_nav": 4233925.972199999,
+        "instrument_episodes": {
+          "completed": 550,
+          "median_sessions": 56.0,
+          "p90_sessions": 136
+        },
+        "pooled_sleeve_episodes": {
+          "completed": 1412,
+          "median_sessions": 41.0,
+          "p90_sessions": 121
+        },
+        "per_sleeve": {
+          "0": {
+            "completed": 343,
+            "median_sessions": 41,
+            "p90_sessions": 121
+          },
+          "5": {
+            "completed": 366,
+            "median_sessions": 41.0,
+            "p90_sessions": 121
+          },
+          "10": {
+            "completed": 345,
+            "median_sessions": 41,
+            "p90_sessions": 121
+          },
+          "15": {
+            "completed": 358,
+            "median_sessions": 41.0,
+            "p90_sessions": 121
+          }
+        },
+        "same_open_mixed_side_groups": 0,
+        "same_open_fully_netted_groups": 0
+      },
+      "comparison": {
+        "deltas_pp": {
+          "cagr": -0.964040850817072,
+          "win_rate_pct": -1.399113082039914,
+          "dd": -3.096024408613206
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "regresses",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      },
+      "return_band": "below_target",
+      "peak_drawdown_recovery": {
+        "peak": "2018-01-23",
+        "trough": "2020-03-23",
+        "recovery": "2020-09-16",
+        "trough_to_recovery_sessions": 120,
+        "peak_to_recovery_sessions": 652,
+        "max_drawdown_pct": 27.878836026297126
+      }
+    }
+  ]
+}

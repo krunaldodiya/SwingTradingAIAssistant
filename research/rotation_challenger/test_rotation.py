@@ -1,6 +1,6 @@
 from datetime import date
 import pytest
-from rotation import trade_targets, choose, rolling, summary
+from rotation import choose, industry_leadership_rank, peer_relative_rank, rolling, summary, trade_targets
 
 
 def test_cash_delay_and_integer_fees():
@@ -15,6 +15,26 @@ def test_industry_limit_and_absent_bar():
     assert choose(["A","B","C","D"],{"A":"a","B":"a","C":"a","D":"b"})==["A","B","D"]
     with pytest.raises(ValueError):
         trade_targets({"A":10},0,{}, {},100,.001)
+
+
+def test_industry_leadership_excludes_self_and_counts_weak_peers():
+    sectors = {name: "banks" for name in ("A", "B", "C", "D", "E")}
+    scores = {"A": 0.3, "B": 0.1}
+    votes = {"A": True, "B": True, "C": False, "D": False, "E": False}
+    base = peer_relative_rank(scores, sectors)
+    candidate = industry_leadership_rank(scores, sectors, votes)
+    assert candidate["A"] == pytest.approx(0.75 * base["A"] + 0.25 * (1 / 4))
+    assert candidate["A"] == industry_leadership_rank(scores, sectors, {**votes, "A": False})["A"]
+
+
+@pytest.mark.parametrize("label", ["banks", "Unknown", "Unclassified", ""])
+def test_industry_leadership_preserves_rank_without_qualified_peer_breadth(label):
+    votes = {name: True for name in "ABCD"}
+    if label != "banks":
+        votes["E"] = True
+    sectors = dict.fromkeys(votes, label)
+    scores = {"A": 0.2, "B": 0.25, "C": 0.1}
+    assert industry_leadership_rank(scores, sectors, votes) == peer_relative_rank(scores, sectors)
 
 
 def test_window_and_peak():

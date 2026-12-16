@@ -1,0 +1,23 @@
+{
+  "pinned_sources_sha256": "4dfa6d3eaf6994f2c2459ac8a474ced1717685049432c72bcd69fb249dbf9f6a",
+  "pinned_archive_sessions": 3204,
+  "pinned_scored_sessions": 2960,
+  "pinned_legacy_archives_checked": 2471,
+  "possible_short_timestamp_sessions": [
+    {
+      "session": "2020-07-13",
+      "pinned": false,
+      "raw_sha256": "fbb63a75cd0be53640989b6f904b0517d2b0ba7c724f24c8a195ac9bc8dd9d88",
+      "eligible_series_short_timestamps": 1659
+    }
+  ],
+  "candidate_session": "2020-07-13",
+  "candidate_bhavcopy_sha256": "fbb63a75cd0be53640989b6f904b0517d2b0ba7c724f24c8a195ac9bc8dd9d88",
+  "candidate_index_price_present": true,
+  "candidate_rows_parsed": 1659,
+  "candidate_unambiguous_rows": 1659,
+  "candidate_unambiguous_positive_volume_eq": 1392,
+  "candidate_reliance_eq_identity_confirmed": true,
+  "candidate_grid_count_if_added": 2961,
+  "pinned_grid_changed": false
+}

@@ -76,29 +76,97 @@ def peer_relative_rank(scores, sectors):
     return absolute
 
 
-def targets(panel,n,*,downside_rank=False,raw_series=None,persistence=False,sector_cap=2,peer_relative=False, rank_overlay=None):  # noqa: C901 - fixed model-specific entry rules
+def has_industry_label(label):
+    return bool(label and label.strip().casefold() not in {
+        "", "-", "n/a", "na", "none", "unknown", "unclassified", "unassigned",
+    })
+
+
+def industry_leadership_rank(scores, sectors, trend_votes):
+    """Add broad industry strength to the existing stock rank."""
+    rank = peer_relative_rank(scores, sectors)
+    counts = Counter()
+    positive = Counter()
+    for name, supports in trend_votes.items():
+        label = sectors.get(name)
+        if has_industry_label(label):
+            counts[label] += 1
+            positive[label] += supports
+    for name in rank:
+        label = sectors.get(name)
+        other_peers = counts[label] - (name in trend_votes)
+        if other_peers >= 4:
+            strength = (positive[label] - trend_votes.get(name, False)) / other_peers
+            rank[name] = 0.75 * rank[name] + 0.25 * strength
+    return rank
+
+
+def industry_sensitivity_map(sectors, *, strict):
+    """Normalize missing peer labels while retaining the shared concentration cap."""
+    marker = "" if strict else "Unknown"
+    return {name: label if has_industry_label(label) else marker for name, label in sectors.items()}
+
+
+def rotation_entry_index(series, calendar, day, raw_series):
+    i = series.date_to_idx.get(day)
+    bars = series.bars
+    market_index = bisect_left(calendar, day)
+    if i is None or i < 240 or market_index < 240 or bars[i - 240].session != calendar[market_index - 240]:
+        return None
+    if not st.w.passes_common_safety(bars, i):
+        return None
+    if raw_series is not None:
+        raw_index = raw_series.date_to_idx.get(day)
+        if raw_index is None or raw_series.bars[raw_index].close < 50:
+            return None
+    return i
+
+
+def slow_momentum(bars, i):
+    return mean(bars[i - 20].close / bars[i - k].close - 1 for k in (120, 240))
+
+
+def close_return_volatility(bars, i):
+    return pstdev(bars[j].close / bars[j - 1].close - 1 for j in range(i - 59, i + 1))
+
+
+def still_breadth_eligible(featured, raw, day, symbol):
+    data, cross, sectors, membership, _ = featured
+    snapshot = membership.snapshot_for(day)
+    if not sectors.get(symbol) or (snapshot is not None and symbol not in snapshot.members):
+        return False
+    series = data[symbol]
+    i = rotation_entry_index(series, cross[0], day, raw[symbol])
+    return (
+        i is not None and series.bars[i].close > series.sma200[i]
+        and slow_momentum(series.bars, i) > 0 and close_return_volatility(series.bars, i) > 0
+    )
+
+
+def targets(panel,n,*,downside_rank=False,raw_series=None,persistence=False,sector_cap=2,peer_relative=False, rank_overlay=None, industry_leadership=False):  # noqa: C901 - fixed model-specific entry rules
     data,cross,sectors,mem,days=panel
     day=days[n]
     scores={key:{} for key in MODELS}
+    trend_votes = {}
     for x in sorted(st.cohort(data,mem,day)):
         series=data[x]
-        i=series.date_to_idx.get(day)
+        i=rotation_entry_index(series,cross[0],day,None if raw_series is None else raw_series[x])
         bars=series.bars
-        if i is None or i<240 or bars[i-240].session!=cross[0][bisect_left(cross[0],day)-240] or not st.w.passes_common_safety(bars,i):
-            continue
-        if raw_series is not None and raw_series[x].bars[i].close < 50:
+        if i is None:
             continue
         scores["liquid"][x]=0
         price=bars[i].close
+        if industry_leadership:
+            trend_votes[x] = price > series.sma200[i] and slow_momentum(bars, i) > 0
         if price<=series.sma200[i]:
             continue
         if persistence and any(price <= bars[i-k].close for k in (20, 60, 120)):
             continue
-        vol=pstdev(bars[j].close/bars[j-1].close-1 for j in range(i-59,i+1))
+        vol=close_return_volatility(bars,i)
         if vol<=0:
             continue
         scores["lowvol"][x]=-vol
-        slow=mean(bars[i-20].close/bars[i-k].close-1 for k in (120,240))
+        slow=slow_momentum(bars,i)
         fast=mean(price/bars[i-k].close-1 for k in (60,120))
         if slow>0:
             scores["long"][x]=scores["breadth"][x]=slow
@@ -117,7 +185,9 @@ def targets(panel,n,*,downside_rank=False,raw_series=None,persistence=False,sect
     for key,table in scores.items():
         ranking = table
         if key in {"fast", "breadth"}:
-            if rank_overlay is not None:
+            if industry_leadership and key == "breadth":
+                ranking = industry_leadership_rank(table, sectors, trend_votes)
+            elif rank_overlay is not None:
                 ranking = rank_overlay(key, table, sectors, day)
             elif peer_relative:
                 ranking = peer_relative_rank(table, sectors)

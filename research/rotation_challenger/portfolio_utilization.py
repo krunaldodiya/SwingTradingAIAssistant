@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+import precommitted
 import study
 
 
@@ -24,7 +25,7 @@ def fills_by_session(days, fills):
     return byday
 
 
-def reconstruct(
+def reconstruct(  # noqa: C901 - explicit daily accounting and action ordering
     days,
     data,
     cross,
@@ -34,6 +35,7 @@ def reconstruct(
     starting_equity=1_000_000.0,
     share_actions=None,
     gap_marks=None,
+    position_transfers=None,
 ):
     byday = fills_by_session(days, fills)
     previous = dict(zip(cross[0][1:], cross[0][:-1], strict=True))
@@ -68,6 +70,10 @@ def reconstruct(
                 if old < 1e-7 and current > 1e-7:
                     new += 1
                 holdings[symbol] = max(0.0, current)
+        for predecessor, successor in (position_transfers or {}).get(day, {}).items():
+            if any(f["symbol"] in (predecessor, successor) for f in byday[day]):
+                raise ValueError("fill violates the successor transition lock")
+            precommitted.transfer_position(holdings, predecessor, successor)
         if cash < -0.01:
             raise ValueError(f"negative cash {day}: {cash}")
         active = {s: q for s, q in holdings.items() if q > 1e-7}

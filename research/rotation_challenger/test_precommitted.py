@@ -106,6 +106,7 @@ def test_split_books_units_and_cancels_old_orders_with_raw_prices():
     assert features.bars[:2] == series.bars[:2]
     orders = {i: {"breadth": {"A": 0.1} if i == 0 else {}} for i in range(5)}
     fills = []
+    reasons, terminal = [], {}
     curve, *_ = simulate(
         panel,
         orders,
@@ -116,12 +117,18 @@ def test_split_books_units_and_cancels_old_orders_with_raw_prices():
         fills=fills,
         rebalance_interval=1,
         share_actions=actions,
+        terminal_state=terminal,
+        fill_reasons=reasons,
     )
     assert [(f[0], f[3], f[4], f[5]) for f in fills] == [
         (days[1], "BUY", 250, 100),
         (days[3], "SELL", 500, 50),
     ]
     assert curve == [250_000] * 6
+    assert [row[-1] for row in reasons] == ["sleeve_entry", "basket_removal"]
+    assert terminal["0"]["holdings"] == {}
+    assert terminal["0"]["cash_inr"] == 250_000
+    assert terminal["0"]["buy_plan"] == terminal["0"]["sell_plan"] == {}
     history = [
         dict(
             zip(
@@ -525,3 +532,710 @@ def test_cupid_cutoff_keeps_bars_but_removes_early_membership_and_breadth_input(
         == w.compute_daily_cross_section({"BASE": data["BASE"]})[1][early]
     )
     assert filtered[1][1][late] == cross[1][late]
+
+
+def test_consistency_distinguishes_a_single_jump_and_ignores_recent_and_future_closes():
+    from types import SimpleNamespace
+
+    from signal_funnel import advancing_sessions, consistency_rank
+
+    steady = [SimpleNamespace(close=100 + i) for i in range(101)]
+    jump = [SimpleNamespace(close=100 if i < 50 else 180) for i in range(101)]
+    assert advancing_sessions(steady, 90) == 60
+    assert advancing_sessions(jump, 90) == 1
+    for i in range(71, 101):
+        steady[i].close = jump[i].close = 999 - i
+    data = {
+        "A": SimpleNamespace(bars=steady, date_to_idx={"d": 90}),
+        "B": SimpleNamespace(bars=jump, date_to_idx={"d": 90}),
+    }
+    assert consistency_rank({"A": 0.5, "B": 0.6}, data, "d") == pytest.approx(
+        {"A": 0.625, "B": 0.45}
+    )
+
+
+def test_five_session_signal_has_no_entry_on_action_day_and_requires_full_prices():
+    from types import SimpleNamespace
+
+    from signal_funnel import cost_outcomes, five_session_mark
+
+    days = list(range(7))
+    bars = [SimpleNamespace(open=100 + i, close=110 + i) for i in days]
+    series = SimpleNamespace(bars=bars, date_to_idx={i: i for i in days})
+    panel = ({"A": series}, None, None, None, days)
+    assert five_session_mark(panel, 2, "A", {}, {}, {}, {}) == ("pending", None)
+    assert five_session_mark(panel, 0, "A", {}, {}, {}, {1: {"A": 2}}) == (
+        "entry_action_cancels_order", None,
+    )
+    assert five_session_mark(panel, 0, "A", {1: {"A"}}, {}, {}, {}) == ("entry_blocked", None)
+    assert five_session_mark(panel, 0, "A", {}, {4: {"A"}}, {}, {}) == ("known_event_or_lock", None)
+    status, ratio = five_session_mark(panel, 0, "A", {}, {}, {}, {})
+    assert status == "marked"
+    assert ratio == 115 / 101
+    by_cost = cost_outcomes([ratio])
+    assert by_cost[25]["mean_net_pct"] > by_cost[100]["mean_net_pct"]
+    del series.date_to_idx[3]
+    assert five_session_mark(panel, 0, "A", {}, {}, {}, {}) == ("missing_bar", None)
+
+
+def test_signal_audit_reconciles_omissions_and_deduplicates_persistent_setups():
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    from signal_funnel import audit_rank_reviews
+
+    days = [date(2024, 1, 1) + timedelta(days=i) for i in range(16)]
+    series = SimpleNamespace(
+        bars=[SimpleNamespace(open=100, close=103) for _ in days],
+        date_to_idx={day: i for i, day in enumerate(days)},
+    )
+    data = dict.fromkeys("ABC", series)
+    panel = (data, None, dict.fromkeys(data, "Industry"), None, days)
+    old = {i: {"breadth": {"A": 0.1, "B": 0.1}} for i in (0, 5, 10, 15)}
+    new = {i: {"breadth": {"A": 0.1, "C": 0.1}} for i in old}
+    ranks = {days[i]: ({"A": 1, "B": 2, "C": 3}, {"A": 1, "C": 2, "B": 3}) for i in old}
+    result = audit_rank_reviews(
+        panel, old, new, ranks, {}, {}, {}, {},
+        filled={"reference": {(days[1], "B")}, "consistency": set()},
+        regimes=dict.fromkeys(days, "rally"),
+    )
+    assert result["changed_basket_reviews"] == 4
+    assert len(result["changed_setup_events"]) == 2
+    reference = next(row for row in result["census"] if row["dimension"] == "all" and row["cohort"] == "reference")
+    assert reference["eligible_rows"] == reference["shortlist_rows"] + reference["industry_cap"] == 12
+    assert reference["fresh_rows"] == 2
+    assert reference["longest_no_fresh_review_run"] == 3
+    assert reference["without_next_open"] == 2
+    assert reference["with_next_open_buy"] == 1
+
+
+def test_pullback_requires_two_distinct_completed_closes_and_expires():
+    from precommitted import pullback_step
+
+    assert pullback_step(100, 1, False, 99, None) == ("waiting", False)
+    assert pullback_step(100, 2, False, 97, None) == ("waiting", True)
+    assert pullback_step(100, 3, True, 99, None) == ("confirmed", True)
+    assert pullback_step(100, 5, True, 99, None) == ("confirmed", True)
+    assert pullback_step(100, 5, True, 98, None) == ("expired", True)
+    assert pullback_step(100, 4, True, None, None) == ("missing_close", True)
+    assert pullback_step(100, 4, True, 101, "share_action") == ("share_action", True)
+
+
+def test_pullback_account_preserves_review_quantity_and_waits_for_next_open():
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    from precommitted import simulate
+
+    days = [date(2024, 1, 1) + timedelta(days=i) for i in range(6)]
+    bars = [
+        SimpleNamespace(open=o, close=c)
+        for o, c in ((100, 100), (101, 97), (97, 99), (102, 98), (98, 95), (95, 101))
+    ]
+    data = {"A": SimpleNamespace(bars=bars, date_to_idx={d: i for i, d in enumerate(days)})}
+    panel = (data, None, None, None, days)
+    orders = {0: {"breadth": {"A": 1}}}
+    immediate, delayed, audit = [], [], []
+    simulate(panel, orders, "breadth", 0, 25, {}, fills=immediate, capital=1000)
+    simulate(panel, orders, "breadth", 0, 25, {}, fills=delayed, capital=1000, pullback_events=audit)
+    assert [(row[0], row[4], row[5]) for row in immediate] == [(days[1], 9, 101)]
+    assert [(row[0], row[4], row[5]) for row in delayed] == [(days[3], 9, 102)]
+    assert [(row["review"], row["decision"], row["execution"], row["status"]) for row in audit] == [
+        (str(days[0]), str(days[2]), str(days[3]), "filled"),
+    ]
+
+    canceled = []
+    simulate(
+        panel, orders, "breadth", 0, 25, {}, capital=1000, pullback_events=canceled,
+        announced_exits={days[3]: {"A"}},
+    )
+    assert [row["status"] for row in canceled] == ["announced_exit"]
+
+    after_cutoff, prefix = [], []
+    simulate(panel, orders, "breadth", 0, 25, {}, fills=after_cutoff, capital=1000, pullback_events=[])
+    simulate((*panel[:-1], days[:3]), orders, "breadth", 0, 25, {}, fills=prefix, capital=1000, pullback_events=[])
+    assert prefix == [row for row in after_cutoff if row[0] <= days[2]] == []
+
+
+def test_pullback_census_counts_nonfills_and_continuing_appearances():
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    from signal_funnel import audit_pullback
+
+    days = [date(2024, 1, 1) + timedelta(days=i) for i in range(16)]
+    data = {
+        "A": SimpleNamespace(
+            date_to_idx=dict(zip(days, range(len(days)), strict=True)),
+            bars=[
+                SimpleNamespace(open=102, close={1: 97, 2: 99, 5: 105, 7: 110, 10: 107}.get(i, 100))
+                for i in range(len(days))
+            ],
+        ),
+        "B": SimpleNamespace(
+            date_to_idx=dict(zip(days, range(len(days)), strict=True)),
+            bars=[SimpleNamespace(open=101, close=100) for _ in days],
+        ),
+    }
+    panel = (data, None, None, None, days)
+    orders = {0: {"breadth": {"A": 0.1, "B": 0.1}}, 5: {"breadth": {"A": 0.1}}}
+    result = audit_pullback(panel, panel, orders, {}, {}, {}, {}, dict.fromkeys(days, "sideways"))
+    total = next(summary for summary in result["summary"] if summary["dimension"] == "all")
+    assert total["counts"] == {
+        "shortlist_rows": 3, "continuing_rows": 1, "deduplicated_setups": 2,
+        "immediate_filled": 2, "pullback_filled": 1, "pullback_expired": 1, "both_open_fills": 1,
+    }
+    costs = total["by_round_trip_bps"][25]
+    assert costs["all_resolved_common_exit"]["count"] == 2
+    assert costs["both_filled_common_exit"]["count"] == 1
+    assert costs["both_filled_common_exit"]["pullback_minus_immediate_mean_pp"] == 0
+    assert costs["both_filled_five_session_hold"]["pullback_minus_immediate_mean_pp"] > 4
+
+    result = audit_pullback(
+        panel, panel, {0: orders[0]}, {days[3]: {"A": 2}}, {}, {}, {}, dict.fromkeys(days, "sideways"),
+    )
+    trial = next(r for r in result["opportunities"] if r["symbol"] == "A")
+    assert trial["pullback"]["entry_status"] == "share_action"
+    assert trial["pullback"]["entry"] is None
+
+
+def test_confirmed_floor_exit_defers_through_a_lock_and_allows_normal_reentry():
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    from precommitted import downside_floor, simulate
+
+    days = [date(2024, 1, 1) + timedelta(days=i) for i in range(42)]
+    special = {21: 98, 22: 97, 23: 103, 24: 104}
+    bars = [SimpleNamespace(session=d, open=special.get(i, 100), close=special.get(i, 100))
+            for i, d in enumerate(days)]
+    series = SimpleNamespace(bars=bars, date_to_idx={day: i for i, day in enumerate(days)})
+    data = {"A": series}
+    assert downside_floor(series, days, 21, None) == (100, False)
+    assert downside_floor(series, days, 22, 100) == (100, True)
+    assert downside_floor(series, days, 23, 100) == (None, False)
+
+    fills, events = [], []
+    simulate(
+        (data, None, None, None, days),
+        {i: {"breadth": {"A": 1}} for i in (0, 20, 40)}, "breadth", 0, 25, {},
+        fills=fills, capital=1000, downside_features=data, downside_events=events,
+        locked_symbols={days[23]: {"A"}},
+    )
+    assert [(e["decision"], e["exit"], e["raw_open"]) for e in events] == [
+        (str(days[22]), str(days[24]), 104),
+    ]
+    assert [(row[0], row[3]) for row in fills] == [
+        (days[1], "BUY"), (days[24], "SELL"), (days[41], "BUY"),
+    ]
+    del series.date_to_idx[days[22]]
+    assert downside_floor(series, days, 22, 100) == (None, False)
+
+
+def test_drawdown_intervals_and_tri_log_components_reconcile():
+    from datetime import date
+    from math import log
+
+    from portfolio_research import tri_attribution
+    from return_quality import drawdown_episodes
+
+    assert drawdown_episodes([100, 95, 90, 110, 104, 120, 111]) == [(0, 2, 3), (3, 4, 5), (5, 6, None)]
+    daily = [
+        {"day": "2024-01-01", "nav": 100, "invested": 0, "cash": 100, "fees": 0},
+        {"day": "2024-01-02", "nav": 100, "invested": 0, "cash": 100, "fees": 0},
+        {"day": "2024-01-03", "nav": 99, "invested": 40, "cash": 59.05, "fees": 0.05},
+    ]
+    labels = {date(2024, 1, 2): "rally", date(2024, 1, 3): "bear"}
+    audit = tri_attribution(daily, [100, 102, 101], labels, 25)
+    assert audit["rally"]["cash_log_points"] == pytest.approx(-100 * log(1.02))
+    assert audit["rally"]["invested_residual_log_points"] == pytest.approx(0)
+    assert audit["all"]["active_log_points"] == pytest.approx(100 * (log(0.99) - log(1.01)))
+    assert audit["bear"]["modeled_fill_cost_log_points"] < 0
+
+
+def test_rank_cash_reservation_is_invariant_to_unequal_rank_ticker_renaming():
+    from rotation import peer_relative_rank
+
+    for leader, follower in (("Z", "A"), ("AA", "ZZ")):
+        scored = peer_relative_rank({leader: 0.20, follower: 0.10}, {})
+        weight_order = sorted(scored, key=lambda symbol: (-scored[symbol], symbol))
+        weights = dict.fromkeys(weight_order, 0.5)
+        marks = {leader: 100, follower: 100, "OLD": 100}
+        sells, buys = plan({"OLD": 7}, 105, weights, marks, 1000, 0.00125, reserve_by_rank=True)
+        assert sells == {"OLD": 7}
+        assert buys == {leader: (1, 103)}
+        _, alphabetical = plan({"OLD": 7}, 105, weights, marks, 1000, 0.00125)
+        assert list(alphabetical) == [min(leader, follower)]
+        _, cashless = plan({"OLD": 7}, 0, weights, marks, 1000, 0.00125, reserve_by_rank=True)
+        assert not cashless
+
+
+def test_allocation_attribution_partitions_observed_cash_without_double_counting():
+    from datetime import date
+
+    from portfolio_research import audit_allocation_cash
+
+    day = date(2024, 1, 1)
+    event = {
+        "review": str(day), "opening": "2024-01-02", "nav_inr": 1000, "target_weight_sum": 0.4,
+        "post_open_cash_inr": 725, "missed_buy_reserve_inr": {"over_limit": 50},
+        "net_open_sales_inr": 200, "opening_price_improvement_inr": 10,
+        "differing_review": True, "differing_order_quantities": 2, "cash_clipped_at_limit_inr": 15,
+        "buy_demand_after_buffer_inr": 60, "demand_removed_by_rounding_inr": 3,
+        "demand_removed_by_buffer_inr": 7, "missing_target_close_inr": 0,
+    }
+    result = audit_allocation_cash([event], {day: 42}, {day: "bear"})
+    assert event["cash_split_inr"] == pytest.approx({
+        "breadth_reserve": 500, "empty_slots": 100, "missed_buy_reserve": 50,
+        "same_open_sale_proceeds": 75, "buy_price_improvement": 0, "unassigned": 0,
+    })
+    assert result["all"]["rank_sensitive_reviews"] == result["bear"]["rank_sensitive_reviews"] == 1
+
+
+def test_fresh_breakout_uses_prior_highs_and_median_volume_only():
+    from types import SimpleNamespace
+
+    from precommitted import fresh_breakout
+
+    bars = [SimpleNamespace(close=100, high=105, volume=100) for _ in range(22)]
+    bars[20] = SimpleNamespace(close=106, high=108, volume=120)
+    bars[21] = SimpleNamespace(close=600, high=900, volume=100_000)
+    series = SimpleNamespace(bars=bars, date_to_idx={"decision": 20})
+    assert fresh_breakout(series, "decision") == "confirmed"
+    bars[20].volume = 119
+    assert fresh_breakout(series, "decision") == "weak_breakout_volume"
+    bars[20].close = 105
+    assert fresh_breakout(series, "decision") == "no_fresh_high"
+
+
+def test_sale_followup_waits_for_completed_sale_and_blocks_account_duplicates(monkeypatch):
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    import precommitted as core
+
+    days = [date(2024, 1, 1) + timedelta(days=i) for i in range(7)]
+    data = {}
+    for name, price in (("OLD", 120), ("A", 50), ("B", 50)):
+        data[name] = SimpleNamespace(
+            bars=[SimpleNamespace(open=price, close=price) for _ in days],
+            date_to_idx={day: i for i, day in enumerate(days)},
+        )
+    panel = (data, (None, None, None, None, dict.fromkeys(days, 60)), dict.fromkeys(data, "group"), None, days)
+    monkeypatch.setattr(core.rotation, "still_breadth_eligible", lambda *_: True)
+    monkeypatch.setattr(
+        core, "fresh_breakout", lambda series, _day: "confirmed" if series is data["A"] else "no_fresh_high",
+    )
+
+    def run(mode, *, second_sleeve=None, locks=None, actions=None):
+        orders = {0: {"breadth": {"OLD": 1}}, 4: {"breadth": {"A": 0.5, "B": 0.5}}}
+        evidence = {"reviews": [], "opportunities": []}
+        fills = []
+        streams = [core.simulation_steps(
+            panel, orders, "breadth", 0, 25, {}, capital=1000, rebalance_interval=4,
+            retry_followup=True, locked_symbols=locks, share_actions=actions, fills=fills,
+        )]
+        if second_sleeve:
+            streams.append(core.simulation_steps(
+                panel, {2: {"breadth": {second_sleeve: 1}}, 6: {"breadth": {second_sleeve: 1}}},
+                "breadth", 2, 25, {}, capital=1000, rebalance_interval=4, retry_followup=True, fills=fills,
+            ))
+        for i in range(len(days)):
+            core.reserve_sale_followups(
+                [next(stream) for stream in streams], data, panel, i, 0.00125, mode, evidence,
+                actions, locks, {}, {},
+            )
+        for stream in streams:
+            core.finish_simulation(stream)
+        return {(row["symbol"], row["status"]) for row in evidence["opportunities"]}, fills
+
+    only_fresh, fills = run("breakout")
+    assert only_fresh == {("A", "filled"), ("B", "no_fresh_high")}
+    assert [(day, symbol, side) for day, _, symbol, side, *_ in fills] == [
+        (days[1], "OLD", "BUY"), (days[5], "OLD", "SELL"), (days[6], "A", "BUY"),
+    ]
+    assert run("mechanical")[0] == {("A", "filled"), ("B", "filled")}
+    assert run("mechanical", second_sleeve="A")[0] == {("A", "already_held_or_queued"), ("B", "filled")}
+    assert run("mechanical", locks={days[5]: {"OLD"}})[0] == {
+        ("A", "no_completed_sales"), ("B", "no_completed_sales"),
+    }
+    assert run("breakout", actions={days[6]: {"A": 2}})[0] == {("A", "share_action"), ("B", "no_fresh_high")}
+
+
+def test_missing_industry_loses_peer_bonus_and_uses_one_shared_cap():
+    from rotation import (
+        choose,
+        industry_sensitivity_map,
+        peer_relative_rank,
+        percentiles,
+    )
+
+    sectors = {"X": "Unclassified", "Y": "Unclassified", "Z": "Unclassified", "Q": " Unknown ",
+               "P": "", "A": "Banks", "B": "Banks", "C": "Banks"}
+    scores = {"X": 0.8, "Y": 0.9, "Z": 1, "Q": 0.85, "P": 0.95, "A": 0.1, "B": 0.15, "C": 0.2}
+    frozen = peer_relative_rank(scores, sectors)
+    revised_map = industry_sensitivity_map(sectors, strict=False)
+    strict_map = industry_sensitivity_map(sectors, strict=True)
+    revised = peer_relative_rank(scores, revised_map)
+    absolute = percentiles(scores)
+    assert frozen["X"] != absolute["X"]
+    for name in "XYZQP":
+        assert revised[name] == absolute[name]
+    candidate_order = ["Z", "P", "Y", "Q", "X", "A", "B", "C"]
+    assert choose(candidate_order, revised_map) == ["Z", "P", "A", "B"]
+    assert choose(candidate_order, strict_map) == ["A", "B"]
+
+
+def test_industry_history_respects_exact_identity_release_cutoff_and_expiry():
+    from datetime import date, datetime
+
+    from portfolio_research import historical_industry_flags
+
+    known = datetime.fromisoformat("2026-08-12T08:56:38+00:00")
+    effective_from, effective_to = date(2026, 3, 31), date(2026, 9, 29)
+    dated = {"RIGHT": [(known, effective_from, effective_to, "Banks")]}
+    receipts = {"RIGHT": [(known, "Banks")]}
+    assert historical_industry_flags(
+        "RIGHT", "Banks", date(2026, 8, 12), 9, 15, receipts, dated,
+    ) == dict.fromkeys(("dated_label_rows", "dated_label_matches", "receipt_seen_rows", "receipt_label_matches"), False)
+    assert all(historical_industry_flags("RIGHT", "Banks", date(2026, 8, 12), 15, 30, receipts, dated).values())
+    out = historical_industry_flags("RIGHT", "Banks", date(2026, 9, 30), 15, 30, receipts, dated)
+    assert not out["dated_label_rows"] and out["receipt_seen_rows"]
+    assert not any(historical_industry_flags("OTHER", "Banks", date(2026, 8, 12), 15, 30, receipts, dated).values())
+
+
+def test_successor_transfer_cancels_pending_sell_and_preserves_position_episode():
+    from datetime import date, timedelta
+
+    from portfolio_research import terminal_unit_fills
+    from portfolio_utilization import reconstruct
+    from precommitted import simulate
+    from round_trips import aggregate
+    from study import w
+
+    days = [date(2021, 3, 10) + timedelta(days=i) for i in range(6)]
+    old, new = "OLD", "NEW"
+    prices = {
+        old: w.prepare_symbol_series([
+            w.DailyBar(day, price, price, price, price, 1000)
+            for day, price in zip(days[:4], [100, 100, 110, 22], strict=True)
+        ]),
+        new: w.prepare_symbol_series([
+            w.DailyBar(day, price, price, price, price, 1000)
+            for day, price in zip(days[4:], [23, 24], strict=True)
+        ]),
+    }
+    cross = (days, {}, {}, {}, {})
+    panel = (prices, cross, {}, None, days)
+    orders = {
+        i: {"breadth": {old: 0.5} if i == 0 else {old: 0.2} if i == 1 else {old: 0.22} if i == 2 else {}}
+        for i in range(len(days))
+    }
+    acts, transfers, locks = {days[3]: {old: 5}}, {days[4]: {old: new}}, {days[3]: {old, new}, days[4]: {old, new}}
+    fills = []
+    curve, *_ = simulate(
+        panel, orders, "breadth", 0, 0, {}, fills=fills, capital=1000, rebalance_interval=1,
+        share_actions=acts, locked_symbols=locks, entry_blocked={day: {new} for day in days},
+        position_transfers=transfers,
+    )
+    # Five initial units, three sold before the split, two remaining units split
+    # into ten shares. The obsolete sale never fills on the transfer day.
+    assert [(row[0], row[2], row[3], row[4]) for row in fills] == [
+        (days[1], old, "BUY", 5), (days[2], old, "SELL", 3),
+        (days[5], new, "SELL", 10),
+    ]
+    assert curve[4:6] == pytest.approx([1050, 1060])
+    ledger = aggregate(terminal_unit_fills(fills, acts, transfers), {}, 0, starting_equity=1000)
+    assert ledger["round_trips"] == [{
+        "symbol": new, "entry": str(days[1]), "exit": str(days[5]), "net_pnl": 70,
+    }]
+    fields = ("day", "phase", "symbol", "side", "quantity", "price", "fee", "sleeve")
+    raw_fills = [dict(zip(fields, (str(row[0]), *row[1:]), strict=True)) for row in fills]
+    daily = reconstruct(days, prices, cross, raw_fills, 0, starting_equity=1000,
+                        share_actions=acts, position_transfers=transfers)
+    assert [row["nav"] for row in daily] == pytest.approx(curve[1:])
+    assert sum(row["new_entries"] for row in daily) == 1
+
+
+def test_v3_successor_preserves_stop_and_ledger_without_trading_transition_bar():
+    from datetime import date, timedelta
+
+    from portfolio_research import causal_feature_panel, terminal_unit_fills
+    from portfolio_utilization import reconstruct
+    from precommitted_controls import replay
+    from round_trips import aggregate
+    from study import w
+
+    days = [date(2021, 1, 1) + timedelta(days=i) for i in range(36)]
+    old, new, profile = "OLD", "NEW", "swing-growth-v3"
+    data = {
+        old: w.prepare_symbol_series(
+            [w.DailyBar(day, 100, 102, 97 if i < 29 else 99, 100, 1000)
+             for i, day in enumerate(days[:33])]
+            + [w.DailyBar(days[33], 20, 20.4, 19.6, 20, 5000)]
+        ),
+        new: w.prepare_symbol_series([
+            w.DailyBar(days[34], 20, 40, 8, 20.25, 5000),
+            w.DailyBar(days[35], 18, 20, 17, 18.5, 5000),
+        ]),
+    }
+    cross = (days, {}, {}, {}, {})
+    sectors = {old: "industry", new: "industry"}
+    actions, transfers = {days[33]: {old: 5}}, {days[34]: {old: new}}
+    locks = {day: {old, new} for day in days[33:35]}
+    features = causal_feature_panel((data, cross, sectors, None, days), actions, compute_cross=False)[0]
+    ranks = {day: {profile: [old] if i == 30 else []} for i, day in enumerate(days)}
+    fills = []
+    curve, _, trade_ledger, _ = replay(
+        data, days, ranks, sectors, profile, days[30], days[-1], 25, fills=fills,
+        share_actions=actions, locked_symbols=locks, feature_data=features, position_transfers=transfers,
+        entry_blocked={day: {new} for day in days},
+    )
+    buy, sale = fills
+    assert buy[:4] == (days[31], "OPEN", old, "BUY")
+    assert sale[:6] == (days[35], "OPEN", new, "SELL", buy[4] * 5, 18)
+    assert len(trade_ledger) == 1
+    book = aggregate(terminal_unit_fills(fills, actions, transfers), {}, 25 / 20000)
+    assert book["round_trips"][0]["entry"] == str(days[31])
+    assert book["round_trips"][0]["net_pnl"] == pytest.approx(trade_ledger[0][4])
+    fields = ("day", "phase", "symbol", "side", "quantity", "price", "fee", "sleeve")
+    raw = [dict(zip(fields, (str(row[0]), *row[1:]), strict=True)) for row in fills]
+    daily = reconstruct(days[30:], data, cross, raw, 25, share_actions=actions, position_transfers=transfers)
+    assert [row["nav"] for row in daily] == pytest.approx(curve[1:])
+    assert sum(row["new_entries"] for row in daily) == 1
+
+
+def test_duration_audit_counts_continuous_instrument_episode_across_same_open_netting():
+    from datetime import date, timedelta
+
+    from portfolio_research import duration_episode_audit
+
+    days = [date(2021, 1, 4) + timedelta(days=i) for i in range(5)]
+    fills = [
+        (days[0], "OPEN", "A", "BUY", 10, 10, 0, "0"),
+        (days[2], "OPEN", "A", "SELL", 10, 11, 0, "0"),
+        (days[2], "OPEN", "A", "BUY", 10, 11, 0, "5"),
+        (days[4], "OPEN", "A", "SELL", 10, 12, 0, "5"),
+    ]
+    result = duration_episode_audit(({}, None, None, None, days), fills, {}, {}, {}, 0)
+    assert result["instrument_episodes"] == {"completed": 1, "median_sessions": 5, "p90_sessions": 5}
+    assert result["pooled_sleeve_episodes"] == {"completed": 2, "median_sessions": 3.0, "p90_sessions": 3}
+    assert result["same_open_fully_netted_groups"] == 1
+
+
+def test_split_bonus_units_mark_in_nav_before_they_are_tradable():
+    from datetime import date, timedelta
+
+    from portfolio_research import terminal_unit_fills
+    from precommitted import simulate
+    from round_trips import aggregate
+    from study import w
+
+    dates = [date(2016, 9, 6) + timedelta(days=i) for i in range(6)]
+    old = w.prepare_symbol_series([
+        w.DailyBar(day, p, p, p, p, 1000) for day, p in zip(dates[:3], [100, 100, 10], strict=True)
+    ])
+    new = w.prepare_symbol_series([
+        w.DailyBar(day, p, p, p, p, 1000) for day, p in zip(dates[3:], [10, 11, 12], strict=True)
+    ])
+    panel = ({"OLD": old, "NEW": new}, (dates, {}), {}, None, dates)
+    orders = {i: {"breadth": {"OLD": 0.5} if i == 0 else {}} for i in range(len(dates))}
+    actions = {dates[2]: {"OLD": 10}}
+    transfers = {dates[3]: {"OLD": "NEW"}}
+    locks = {day: {"OLD", "NEW"} for day in dates[2:4]}
+    restricted = {dates[2]: {"OLD": (dates[5], 5)}}
+    fills = []
+    curve, *_ = simulate(
+        panel, orders, "breadth", 0, 0, {}, fills=fills, capital=1000, rebalance_interval=1,
+        share_actions=actions, locked_symbols=locks, position_transfers=transfers, bonus_trade_restrictions=restricted,
+    )
+    assert [(f[0], f[2], f[3], f[4]) for f in fills] == [
+        (dates[1], "OLD", "BUY", 5), (dates[4], "NEW", "SELL", 25), (dates[5], "NEW", "SELL", 25),
+    ]
+    assert curve[3:] == pytest.approx([1000, 1000, 1050, 1075])
+    ledger = aggregate(terminal_unit_fills(fills, actions, transfers), {}, 0, starting_equity=1000)
+    assert ledger["nav"] == pytest.approx(curve[-1])
+    assert ledger["round_trips"][0]["net_pnl"] == pytest.approx(75)
+
+
+def test_selection_ledger_does_not_change_buffered_cash_reservations():
+    from datetime import date, timedelta
+    from unittest.mock import patch
+
+    from breadth_buffer_study import buffered_plan
+    from precommitted import simulate
+    from study import w
+
+    start = date(2024, 1, 1)
+    days = [start + timedelta(days=i) for i in range(3)]
+    series = w.prepare_symbol_series([w.DailyBar(day, 100, 102, 98, 100, 1000) for day in days])
+    panel = (dict.fromkeys(("B", "A"), series), (days, {}), {}, None, days)
+    orders = {0: {"breadth": {"B": 0.9, "A": 0.9}}}
+    ordinary, audited, events = [], [], []
+    with patch("precommitted.plan", buffered_plan):
+        result = simulate(panel, orders, "breadth", 0, 25, {}, fills=ordinary, capital=1000, reserve_by_rank=True)
+        traced = simulate(panel, orders, "breadth", 0, 25, {}, fills=audited, capital=1000, reserve_by_rank=True, selection_events=events)
+    assert result[0] == traced[0] and ordinary == audited
+    assert events == [{
+        "review": days[0], "sleeve": "0", "held": frozenset(), "shortlist": ("B", "A"),
+        "requested": {"B": 9, "A": 9}, "reserved": {"B": 9},
+    }]
+
+
+def test_frozen_review_executes_on_restored_open_without_extra_review():
+    from datetime import date
+
+    from precommitted import simulate
+    from study import w
+
+    days = [date(2020, 7, i) for i in (9, 10, 13, 14, 15)]
+    series = w.prepare_symbol_series([
+        w.DailyBar(day, price, price, price, price, 1000)
+        for day, price in zip(days, (100, 100, 102, 110, 111), strict=True)
+    ])
+    panel = ({"A": series}, (days, {}), {}, None, days)
+    orders = {1: {"breadth": {"A": 0.5}}, 3: {"breadth": {}}}
+    schedule = {days[1]: 0, days[3]: 0}
+    fills, reviews = [], []
+    simulate(panel, orders, "breadth", 0, 0, {}, capital=1000, fills=fills,
+             review_schedule=schedule, selection_events=reviews)
+    assert [r["review"] for r in reviews] == [days[1], days[3]]
+    assert [f[:6] for f in fills] == [
+        (days[2], "OPEN", "A", "BUY", 5, 102),
+        (days[4], "OPEN", "A", "SELL", 5, 111),
+    ]
+
+
+def test_switch_ex_date_open_does_not_receive_prior_entitlement():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from signal_funnel import switch_mark
+
+    first, second, future = [date(2024, 1, day) for day in (2, 3, 4)]
+    series = SimpleNamespace(
+        date_to_idx={first: 0, second: 1, future: 2},
+        bars=[
+            SimpleNamespace(open=100, close=101),
+            SimpleNamespace(open=50, close=55),
+            SimpleNamespace(open=1, close=1),
+        ],
+    )
+    actions = {first: {"A": 9}, second: {"A": 2}, future: {"A": 30}}
+    dividends = {(first, "A"): 15, (second, "A"): 2, (future, "A"): 100}
+    state, mark = switch_mark(series, "A", [first, second], 2, actions, {}, dividends)
+    assert state == "observed"
+    assert mark == pytest.approx((1.10, 0.04))
+    assert switch_mark(series, "A", [first, second], 2, actions, {first: {"A"}}, dividends) == (
+        "action_or_forced_exit", None,
+    )
+    assert switch_mark(series, "A", [first], 2, actions, {}, dividends) == ("censored", None)
+    series.date_to_idx.pop(second)
+    assert switch_mark(series, "A", [first, second], 2, actions, {}, dividends) == ("missing_price", None)
+
+
+def test_switch_uses_only_both_filled_baskets_in_same_sleeve():
+    from datetime import date
+
+    from signal_funnel import switch_baskets
+
+    review, opening = date(2024, 1, 2), date(2024, 1, 3)
+    reviews = [{"review": review, "sleeve": "0", "held": {"OLD", "FORCED"},
+                "requested": {"NEW": 4, "GAP": 1, "CASH": 1}, "reserved": {"NEW": 4, "GAP": 1}}]
+    legs = [
+        ("OLD", "SELL", 4, 60, "0", "basket_removal"),
+        ("FORCED", "SELL", 6, 50, "0", "announced_exit"),
+        ("NEW", "BUY", 2, 100, "0", "sleeve_entry"),
+        ("OTHER", "SELL", 7, 50, "5", "basket_removal"),
+    ]
+    fills = [(opening, "OPEN", name, side, q, price, q * price * 0.00125, sleeve)
+             for name, side, q, price, sleeve, _ in legs]
+    reasons = [(opening, name, side, q, price, reason) for name, side, q, price, _, reason in legs]
+    ranks = {review: {"OLD": 0.5, "NEW": 1, "FORCED": 0.8, "OTHER": 0.7}}
+    census, baskets = switch_baskets(reviews, [review, opening], ranks, fills, reasons, lambda _: set(ranks[review]))
+    assert census["fresh_buy_reserved_unfilled"] == 1
+    assert census["fresh_buy_without_reservation"] == 1
+    assert census["basket_removal_outside_review"] == 1
+    assert census["announced_exit"] == 1
+    assert census["unmatched_eligible_exit_inr"] == 40
+    assert baskets == [(review, opening, "0", 200, [("NEW", 200, 0.25)], [("OLD", 240, 0.3)])]
+
+
+def test_switch_charges_opening_exit_and_entry_plus_common_terminal_cost():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from signal_funnel import switch_horizon
+
+    day = date(2024, 1, 2)
+    series = SimpleNamespace(date_to_idx={day: 0}, bars=[SimpleNamespace(open=100, close=110)])
+    sides = ([("IN", 100, 0.125)], [("OUT", 200, 0.25)])
+    observed = switch_horizon([day], 1, sides, {"IN": series, "OUT": series}, {}, {}, {}, 0.00125)
+    assert observed["gross_pp"] == pytest.approx(0)
+    assert observed["net_pp"] == pytest.approx(110 * (1 - 0.00125) * ((1 - 0.00125) / (1 + 0.00125) - 1))
+    missing = switch_horizon([day], 1, sides, {"IN": series, "OUT": series}, {}, {day: {"OUT"}}, {}, 0.00125)
+    assert missing == {"incoming_missing": {}, "incumbent_missing": {"action_or_forced_exit": 1}}
+
+
+def test_market_residual_fits_only_the_complete_prior_return_window():
+    from signal_funnel import market_residual_returns
+
+    market = [0.01, -0.02, 0.04, 0.02, -0.05, 0.0, 0.03, -0.01, 0.05]
+    stock = [0.01 + 2 * value for value in market]
+    stock[3] += 0.04
+    stock[4] = None
+    residual = list(market_residual_returns(stock, market, window=3))
+    assert residual[:3] == [None, None, None]
+    assert residual[3] == pytest.approx(0.04)
+    assert residual[4:8] == [None, None, None, None]
+    assert residual[8] == pytest.approx(0)
+    assert list(market_residual_returns(stock[:4], market[:4], window=3)) == residual[:4]
+
+
+def test_market_residual_factor_uses_the_same_skip_and_return_horizons():
+    from signal_funnel import selection_factor_at
+
+    index = 491
+    stock_returns = [(-1)**day * 0.01 for day in range(index + 1)]
+    residual = [0.001] * len(stock_returns)
+    residual[index - 19] = 2.0
+    factors = selection_factor_at(0.2, stock_returns, residual, index)
+    assert factors == pytest.approx((20, ((1.001**220 + 1.001**100) / 2 - 1)))
+    residual[index - 239] = None
+    assert selection_factor_at(0.2, stock_returns, residual, index) is None
+
+
+def test_volatility_cutoff_excludes_latest_twenty_returns():
+    from types import SimpleNamespace
+
+    from signal_funnel import cutoff_stock_volatility
+
+    closes = [100.0]
+    for index in range(100):
+        closes.append(closes[-1] * (1 + (-1)**index * 0.01))
+    day = "review"
+    series = SimpleNamespace(date_to_idx={day: 100}, bars=[SimpleNamespace(close=x) for x in closes])
+    assert cutoff_stock_volatility(series, day) == pytest.approx(0.01)
+    series.bars[81].close *= 10
+    assert cutoff_stock_volatility(series, day) == pytest.approx(0.01)
+    series.bars[80].close *= 10
+    assert cutoff_stock_volatility(series, day) > 0.01
+
+
+def test_volatility_screen_keeps_missing_count_and_common_winning_hits():
+    from signal_funnel import volatility_screen_statistics
+
+    shared = [str(i) for i in range(9)]
+    row = {"review": "2019-01-07", "raw": shared + ["OLD"], "volatility": shared + ["NEW"],
+           "outcomes": {**dict.fromkeys(shared, ("observed", 1.01)),
+                        "OLD": ("observed", 0.99), "NEW": ("observed", 1.29)}}
+    missing = {**row, "review": "2019-01-14",
+               "outcomes": {**row["outcomes"], "NEW": ("right_censored", None)}}
+    result = volatility_screen_statistics([row, missing], 25)
+    assert result["changed_pairs_observed"] == 1
+    assert result["changed_pairs_missing"] == 1
+    assert result["changed_clamped_mean_lift_pp"] == 20
+    assert result["complete_baskets"] == 1
+    assert result["complete_basket_hit_rate_pct"] == [100, 90]
+    assert result["all_pair_hit_rate_pct"] == pytest.approx([100, 1800 / 19])
+    assert result["missing_pair_break_even_mean_lift_pp"] == pytest.approx(-result["changed_mean_lift_pp"])

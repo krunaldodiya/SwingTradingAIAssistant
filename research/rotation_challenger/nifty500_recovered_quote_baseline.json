@@ -1,0 +1,333 @@
+{
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ],
+  "starting_capital_inr": 1000000,
+  "date_local_admitted_isins": [
+    "INE001A01036",
+    "INE00WC01019",
+    "INE010A01011",
+    "INE010B01019",
+    "INE019A01020",
+    "INE031B01031",
+    "INE036D01010",
+    "INE040A01026",
+    "INE064C01014",
+    "INE066A01013",
+    "INE077A01010",
+    "INE081A01012",
+    "INE089A01023",
+    "INE095N01015",
+    "INE095N01023",
+    "INE111A01017",
+    "INE121A01016",
+    "INE141A01014",
+    "INE149A01025",
+    "INE166A01011",
+    "INE171Z01018",
+    "INE176A01010",
+    "INE180K01011",
+    "INE192B01023",
+    "INE193E01025",
+    "INE200M01013",
+    "INE203G01019",
+    "INE216A01022",
+    "INE217B01028",
+    "INE237A01028",
+    "INE246F01010",
+    "INE258A01016",
+    "INE262H01013",
+    "INE263A01016",
+    "INE286K01024",
+    "INE296A01016",
+    "INE296A01024",
+    "INE312H01016",
+    "INE314A01017",
+    "INE317A01028",
+    "INE332A01027",
+    "INE353G01020",
+    "INE374A01029",
+    "INE415A01038",
+    "INE428A01015",
+    "INE434A01013",
+    "INE476A01014",
+    "INE477A01012",
+    "INE495B01038",
+    "INE501G01024",
+    "INE513A01014",
+    "INE517H01028",
+    "INE532F01054",
+    "INE538A01037",
+    "INE571A01020",
+    "INE572A01028",
+    "INE572A01036",
+    "INE591G01017",
+    "INE612J01015",
+    "INE663F01024",
+    "INE667A01018",
+    "INE669C01028",
+    "INE688I01017",
+    "INE704P01017",
+    "INE705A01016",
+    "INE721A01013",
+    "INE722A01011",
+    "INE797F01012",
+    "INE821I01014",
+    "INE825A01012",
+    "INE849A01012",
+    "INE886H01027",
+    "INE910H01017",
+    "INE918I01018",
+    "INE947Q01010",
+    "INE987B01018"
+  ],
+  "added_eligible_name_sessions": 79300,
+  "source_roster_identity_census": 87,
+  "known_nondividend_event_exceptions": 50,
+  "frozen_reference_sha256": "fc0bca3e9d6aaa6fc652587f36ba8dfa1193673cfb27640843f22c01103d2150",
+  "results": [
+    {
+      "bps": 25,
+      "ending_nav_inr": 4699763.0121500045,
+      "cagr": 13.821525801084999,
+      "dd": -24.10366487999369,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.482608104984166,
+      "median_exposure_pct": 61.09850979865958,
+      "mean_cash_pct": 39.592995155147065,
+      "median_cash_pct": 38.97786333858875,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 15.823986486486486,
+      "new_entries": 837,
+      "turnover_inr": 173366490.28000003,
+      "fees_inr": 216708.11285000003,
+      "win_rate_pct": 53.47137637028015,
+      "closed_round_trips": 821,
+      "open_instruments": 16,
+      "annual_return_pct": {
+        "2015": 18.045860000000037,
+        "2016": -10.906410525536392,
+        "2017": 19.594091171012984,
+        "2018": 1.5196491934051704,
+        "2019": 6.143342881631697,
+        "2020": 6.519480133114586,
+        "2021": 46.45082659096666,
+        "2022": -0.3524270741730562,
+        "2023": 34.90866025595945,
+        "2024": 15.442877580785996,
+        "2025": 8.866731877432121,
+        "2026": 31.56379731948924
+      },
+      "return_quality": {
+        "underwater_pct": 93.20945945945945,
+        "longest_underwater_sessions": 425,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 426,
+        "worst_252_session_return_pct": -14.903195817584901,
+        "positive_252_session_windows_pct": 72.53599114064231,
+        "annualized_downside_deviation_pct": 12.041640022963934
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.995553897029132
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.0902865710106253
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.98786925158515
+        }
+      },
+      "held_unpriced_sessions": 2542,
+      "held_unpriced_instrument_sessions": 4081,
+      "ever_unpriced_symbols": [
+        "INE296A01016",
+        "INE947Q01010"
+      ],
+      "terminal_unpriced_positions": [
+        {
+          "symbol": "INE296A01016",
+          "quantity": 4,
+          "basis": 44389.417499999996,
+          "estimated_liquidation_value": 0.0,
+          "partial_realized": 0.0,
+          "entry": "2016-08-30"
+        },
+        {
+          "symbol": "INE947Q01010",
+          "quantity": 490,
+          "basis": 114531.23531250001,
+          "estimated_liquidation_value": 0.0,
+          "partial_realized": 0.0,
+          "entry": "2020-08-19"
+        }
+      ],
+      "comparison_to_frozen_corrected_lagged": null,
+      "accounting_valid_for_comparison": false,
+      "unresolved_held_events": [
+        [
+          "2016-09-08",
+          "INE296A01016"
+        ],
+        [
+          "2025-06-16",
+          "INE296A01016"
+        ]
+      ],
+      "admitted_security_buy_fills": {
+        "INE095N01015": 7,
+        "INE263A01016": 4,
+        "INE216A01022": 9,
+        "INE296A01016": 12,
+        "INE192B01023": 4,
+        "INE353G01020": 7,
+        "INE203G01019": 6,
+        "INE019A01020": 6,
+        "INE180K01011": 4,
+        "INE910H01017": 4,
+        "INE918I01018": 6,
+        "INE532F01054": 10,
+        "INE477A01012": 5,
+        "INE797F01012": 1,
+        "INE591G01017": 9,
+        "INE296A01024": 14,
+        "INE663F01024": 13,
+        "INE141A01014": 2,
+        "INE571A01020": 9,
+        "INE089A01023": 3,
+        "INE947Q01010": 5,
+        "INE262H01013": 2,
+        "INE886H01027": 2,
+        "INE171Z01018": 1,
+        "INE081A01012": 4,
+        "INE821I01014": 1
+      }
+    },
+    {
+      "bps": 50,
+      "ending_nav_inr": 4277718.397500008,
+      "cagr": 12.929090330076942,
+      "dd": -25.059682038081977,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.533040215525105,
+      "median_exposure_pct": 61.42423420605062,
+      "mean_cash_pct": 39.6182923850137,
+      "median_cash_pct": 38.72932637946451,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 15.8375,
+      "new_entries": 836,
+      "turnover_inr": 162855455.60000002,
+      "fees_inr": 407138.63899999997,
+      "win_rate_pct": 52.073170731707314,
+      "closed_round_trips": 820,
+      "open_instruments": 16,
+      "annual_return_pct": {
+        "2015": 16.990888862500064,
+        "2016": -11.804755190151173,
+        "2017": 18.998061856603844,
+        "2018": 0.6699071633504694,
+        "2019": 5.006941549690325,
+        "2020": 5.169109531307647,
+        "2021": 45.603923206392864,
+        "2022": -1.2430237925368348,
+        "2023": 33.83958232355053,
+        "2024": 14.964437845762335,
+        "2025": 8.529102135281818,
+        "2026": 30.507074639345944
+      },
+      "return_quality": {
+        "underwater_pct": 93.68243243243244,
+        "longest_underwater_sessions": 586,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 587,
+        "worst_252_session_return_pct": -16.035829750710427,
+        "positive_252_session_windows_pct": 69.50904392764858,
+        "annualized_downside_deviation_pct": 12.071779144688497
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.7654112826421886
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.8946365699643692
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.518541242597243
+        }
+      },
+      "held_unpriced_sessions": 2542,
+      "held_unpriced_instrument_sessions": 4081,
+      "ever_unpriced_symbols": [
+        "INE296A01016",
+        "INE947Q01010"
+      ],
+      "terminal_unpriced_positions": [
+        {
+          "symbol": "INE296A01016",
+          "quantity": 4,
+          "basis": 44444.835,
+          "estimated_liquidation_value": 0.0,
+          "partial_realized": 0.0,
+          "entry": "2016-08-30"
+        },
+        {
+          "symbol": "INE947Q01010",
+          "quantity": 460,
+          "basis": 107879.877125,
+          "estimated_liquidation_value": 0.0,
+          "partial_realized": 0.0,
+          "entry": "2020-08-19"
+        }
+      ],
+      "comparison_to_frozen_corrected_lagged": null,
+      "accounting_valid_for_comparison": false,
+      "unresolved_held_events": [
+        [
+          "2016-09-08",
+          "INE296A01016"
+        ],
+        [
+          "2025-06-16",
+          "INE296A01016"
+        ]
+      ],
+      "admitted_security_buy_fills": {
+        "INE095N01015": 7,
+        "INE263A01016": 4,
+        "INE216A01022": 9,
+        "INE296A01016": 12,
+        "INE192B01023": 4,
+        "INE353G01020": 6,
+        "INE203G01019": 6,
+        "INE019A01020": 6,
+        "INE180K01011": 5,
+        "INE910H01017": 4,
+        "INE918I01018": 6,
+        "INE532F01054": 10,
+        "INE477A01012": 5,
+        "INE797F01012": 1,
+        "INE591G01017": 9,
+        "INE296A01024": 14,
+        "INE663F01024": 13,
+        "INE141A01014": 2,
+        "INE571A01020": 9,
+        "INE089A01023": 3,
+        "INE947Q01010": 5,
+        "INE262H01013": 2,
+        "INE886H01027": 2,
+        "INE171Z01018": 1,
+        "INE081A01012": 4,
+        "INE821I01014": 1
+      }
+    }
+  ]
+}

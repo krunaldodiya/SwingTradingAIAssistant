@@ -1,0 +1,957 @@
+{
+  "freeze_receipt_sha256": "4dfa6d3eaf6994f2c2459ac8a474ced1717685049432c72bcd69fb249dbf9f6a",
+  "input_coverage_sha256": "619188f47c1ed0774dd40947a2d892a3dcb363e73caf423d4566e4cf57b0c304",
+  "sessions_checked_including_warmup": 3204,
+  "dated_roster_sessions": 2050,
+  "basis": "source roster before notice transitions; disjoint from October snapshot and any recognized notice ticker",
+  "scope": [
+    {
+      "isin": "DU1205A01025",
+      "observed_tickers": [],
+      "source_roster_sessions": 43,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": null,
+      "last_verified_eq_session": null
+    },
+    {
+      "isin": "DU2205A01025",
+      "observed_tickers": [],
+      "source_roster_sessions": 43,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": null,
+      "last_verified_eq_session": null
+    },
+    {
+      "isin": "DU3205A01025",
+      "observed_tickers": [],
+      "source_roster_sessions": 43,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": null,
+      "last_verified_eq_session": null
+    },
+    {
+      "isin": "DU4205A01025",
+      "observed_tickers": [],
+      "source_roster_sessions": 43,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": null,
+      "last_verified_eq_session": null
+    },
+    {
+      "isin": "DUM003A01024",
+      "observed_tickers": [],
+      "source_roster_sessions": 25,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": null,
+      "last_verified_eq_session": null
+    },
+    {
+      "isin": "DUM2301A0101",
+      "observed_tickers": [],
+      "source_roster_sessions": 25,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": null,
+      "last_verified_eq_session": null
+    },
+    {
+      "isin": "DUM647O01011",
+      "observed_tickers": [],
+      "source_roster_sessions": 25,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": null,
+      "last_verified_eq_session": null
+    },
+    {
+      "isin": "DUM879I01012",
+      "observed_tickers": [],
+      "source_roster_sessions": 24,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": null,
+      "last_verified_eq_session": null
+    },
+    {
+      "isin": "INE001A01036",
+      "observed_tickers": [
+        "HDFC"
+      ],
+      "source_roster_sessions": 1862,
+      "verified_eq_roster_sessions": 1862,
+      "with_consecutive_241_session_history": 1862,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2023-07-12"
+    },
+    {
+      "isin": "INE00WC01019",
+      "observed_tickers": [
+        "AFFLE"
+      ],
+      "source_roster_sessions": 453,
+      "verified_eq_roster_sessions": 298,
+      "with_consecutive_241_session_history": 19,
+      "first_verified_eq_session": "2019-08-08",
+      "last_verified_eq_session": "2021-10-07"
+    },
+    {
+      "isin": "INE010A01011",
+      "observed_tickers": [
+        "PRISMCEM",
+        "PRSMJOHNSN"
+      ],
+      "source_roster_sessions": 1898,
+      "verified_eq_roster_sessions": 1898,
+      "with_consecutive_241_session_history": 1777,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE010B01019",
+      "observed_tickers": [
+        "CADILAHC"
+      ],
+      "source_roster_sessions": 206,
+      "verified_eq_roster_sessions": 167,
+      "with_consecutive_241_session_history": 167,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-10-06"
+    },
+    {
+      "isin": "INE019A01020",
+      "observed_tickers": [
+        "JSWSTEEL"
+      ],
+      "source_roster_sessions": 516,
+      "verified_eq_roster_sessions": 475,
+      "with_consecutive_241_session_history": 475,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2017-01-04"
+    },
+    {
+      "isin": "INE028A01013",
+      "observed_tickers": [
+        "BANKBARODA"
+      ],
+      "source_roster_sessions": 22,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-01-22"
+    },
+    {
+      "isin": "INE031B01031",
+      "observed_tickers": [
+        "AJANTPHARM"
+      ],
+      "source_roster_sessions": 59,
+      "verified_eq_roster_sessions": 32,
+      "with_consecutive_241_session_history": 32,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-03-20"
+    },
+    {
+      "isin": "INE036D01010",
+      "observed_tickers": [
+        "KARURVYSYA"
+      ],
+      "source_roster_sessions": 474,
+      "verified_eq_roster_sessions": 441,
+      "with_consecutive_241_session_history": 441,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2016-11-17"
+    },
+    {
+      "isin": "INE040A01026",
+      "observed_tickers": [
+        "HDFCBANK"
+      ],
+      "source_roster_sessions": 1171,
+      "verified_eq_roster_sessions": 1143,
+      "with_consecutive_241_session_history": 1143,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2019-09-19"
+    },
+    {
+      "isin": "INE064C01014",
+      "observed_tickers": [
+        "TRIDENT"
+      ],
+      "source_roster_sessions": 1236,
+      "verified_eq_roster_sessions": 1200,
+      "with_consecutive_241_session_history": 1200,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2019-12-13"
+    },
+    {
+      "isin": "INE066A01013",
+      "observed_tickers": [
+        "EICHERMOT"
+      ],
+      "source_roster_sessions": 1400,
+      "verified_eq_roster_sessions": 1372,
+      "with_consecutive_241_session_history": 1372,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2020-08-24"
+    },
+    {
+      "isin": "INE077A01010",
+      "observed_tickers": [
+        "DENABANK"
+      ],
+      "source_roster_sessions": 1012,
+      "verified_eq_roster_sessions": 1012,
+      "with_consecutive_241_session_history": 1012,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2019-03-07"
+    },
+    {
+      "isin": "INE081A01012",
+      "observed_tickers": [
+        "TATASTEEL"
+      ],
+      "source_roster_sessions": 1817,
+      "verified_eq_roster_sessions": 1817,
+      "with_consecutive_241_session_history": 1817,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2022-07-28"
+    },
+    {
+      "isin": "INE089A01023",
+      "observed_tickers": [
+        "DRREDDY"
+      ],
+      "source_roster_sessions": 1898,
+      "verified_eq_roster_sessions": 1898,
+      "with_consecutive_241_session_history": 1898,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2024-10-25"
+    },
+    {
+      "isin": "INE095N01015",
+      "observed_tickers": [
+        "NBCC"
+      ],
+      "source_roster_sessions": 371,
+      "verified_eq_roster_sessions": 328,
+      "with_consecutive_241_session_history": 328,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2016-06-02"
+    },
+    {
+      "isin": "INE095N01023",
+      "observed_tickers": [
+        "NBCC"
+      ],
+      "source_roster_sessions": 453,
+      "verified_eq_roster_sessions": 427,
+      "with_consecutive_241_session_history": 230,
+      "first_verified_eq_session": "2016-06-03",
+      "last_verified_eq_session": "2018-04-25"
+    },
+    {
+      "isin": "INE111A01017",
+      "observed_tickers": [
+        "CONCOR"
+      ],
+      "source_roster_sessions": 868,
+      "verified_eq_roster_sessions": 841,
+      "with_consecutive_241_session_history": 841,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2018-06-26"
+    },
+    {
+      "isin": "INE121A01016",
+      "observed_tickers": [
+        "CHOLAFIN"
+      ],
+      "source_roster_sessions": 1112,
+      "verified_eq_roster_sessions": 1078,
+      "with_consecutive_241_session_history": 1078,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2019-06-14"
+    },
+    {
+      "isin": "INE141A01014",
+      "observed_tickers": [
+        "ORIENTBANK"
+      ],
+      "source_roster_sessions": 1236,
+      "verified_eq_roster_sessions": 1236,
+      "with_consecutive_241_session_history": 1236,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2020-03-20"
+    },
+    {
+      "isin": "INE149A01025",
+      "observed_tickers": [
+        "TUBEINVEST"
+      ],
+      "source_roster_sessions": 597,
+      "verified_eq_roster_sessions": 597,
+      "with_consecutive_241_session_history": 597,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2017-08-23"
+    },
+    {
+      "isin": "INE166A01011",
+      "observed_tickers": [
+        "INGVYSYABK"
+      ],
+      "source_roster_sessions": 40,
+      "verified_eq_roster_sessions": 40,
+      "with_consecutive_241_session_history": 40,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-04-15"
+    },
+    {
+      "isin": "INE171Z01018",
+      "observed_tickers": [
+        "BDL"
+      ],
+      "source_roster_sessions": 990,
+      "verified_eq_roster_sessions": 990,
+      "with_consecutive_241_session_history": 882,
+      "first_verified_eq_session": "2018-03-23",
+      "last_verified_eq_session": "2024-05-23"
+    },
+    {
+      "isin": "INE176A01010",
+      "observed_tickers": [
+        "BATAINDIA"
+      ],
+      "source_roster_sessions": 206,
+      "verified_eq_roster_sessions": 168,
+      "with_consecutive_241_session_history": 168,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-10-07"
+    },
+    {
+      "isin": "INE180K01011",
+      "observed_tickers": [
+        "BHARATFIN",
+        "SKSMICRO"
+      ],
+      "source_roster_sessions": 990,
+      "verified_eq_roster_sessions": 990,
+      "with_consecutive_241_session_history": 990,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2019-07-02"
+    },
+    {
+      "isin": "INE192B01023",
+      "observed_tickers": [
+        "WELSPUNIND"
+      ],
+      "source_roster_sessions": 307,
+      "verified_eq_roster_sessions": 280,
+      "with_consecutive_241_session_history": 159,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2016-03-21"
+    },
+    {
+      "isin": "INE193E01025",
+      "observed_tickers": [
+        "BAJAJELEC"
+      ],
+      "source_roster_sessions": 1862,
+      "verified_eq_roster_sessions": 1862,
+      "with_consecutive_241_session_history": 1862,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE200M01013",
+      "observed_tickers": [
+        "VBL"
+      ],
+      "source_roster_sessions": 1265,
+      "verified_eq_roster_sessions": 1265,
+      "with_consecutive_241_session_history": 1188,
+      "first_verified_eq_session": "2016-11-08",
+      "last_verified_eq_session": "2023-06-14"
+    },
+    {
+      "isin": "INE200M01021",
+      "observed_tickers": [
+        "VBL"
+      ],
+      "source_roster_sessions": 36,
+      "verified_eq_roster_sessions": 36,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": "2023-06-15",
+      "last_verified_eq_session": "2024-09-11"
+    },
+    {
+      "isin": "INE203G01019",
+      "observed_tickers": [
+        "IGL"
+      ],
+      "source_roster_sessions": 723,
+      "verified_eq_roster_sessions": 685,
+      "with_consecutive_241_session_history": 685,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2017-11-09"
+    },
+    {
+      "isin": "INE216A01022",
+      "observed_tickers": [
+        "BRITANNIA"
+      ],
+      "source_roster_sessions": 969,
+      "verified_eq_roster_sessions": 945,
+      "with_consecutive_241_session_history": 945,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2018-11-29"
+    },
+    {
+      "isin": "INE217B01028",
+      "observed_tickers": [
+        "KAJARIACER"
+      ],
+      "source_roster_sessions": 452,
+      "verified_eq_roster_sessions": 412,
+      "with_consecutive_241_session_history": 412,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2016-10-04"
+    },
+    {
+      "isin": "INE237A01028",
+      "observed_tickers": [
+        "KOTAKBANK"
+      ],
+      "source_roster_sessions": 1947,
+      "verified_eq_roster_sessions": 1947,
+      "with_consecutive_241_session_history": 1947,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-01-13"
+    },
+    {
+      "isin": "INE246F01010",
+      "observed_tickers": [
+        "GSPL"
+      ],
+      "source_roster_sessions": 1966,
+      "verified_eq_roster_sessions": 1953,
+      "with_consecutive_241_session_history": 1953,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-05-11"
+    },
+    {
+      "isin": "INE258A01016",
+      "observed_tickers": [
+        "BEML"
+      ],
+      "source_roster_sessions": 1899,
+      "verified_eq_roster_sessions": 1899,
+      "with_consecutive_241_session_history": 1756,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2025-10-31"
+    },
+    {
+      "isin": "INE262H01013",
+      "observed_tickers": [
+        "PERSISTENT"
+      ],
+      "source_roster_sessions": 1898,
+      "verified_eq_roster_sessions": 1895,
+      "with_consecutive_241_session_history": 1895,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2024-03-27"
+    },
+    {
+      "isin": "INE263A01016",
+      "observed_tickers": [
+        "BEL"
+      ],
+      "source_roster_sessions": 555,
+      "verified_eq_roster_sessions": 523,
+      "with_consecutive_241_session_history": 523,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2017-03-16"
+    },
+    {
+      "isin": "INE286K01024",
+      "observed_tickers": [
+        "TECHNO"
+      ],
+      "source_roster_sessions": 908,
+      "verified_eq_roster_sessions": 871,
+      "with_consecutive_241_session_history": 871,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2018-08-07"
+    },
+    {
+      "isin": "INE296A01016",
+      "observed_tickers": [
+        "BAJFINANCE"
+      ],
+      "source_roster_sessions": 432,
+      "verified_eq_roster_sessions": 395,
+      "with_consecutive_241_session_history": 395,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2016-09-08"
+    },
+    {
+      "isin": "INE296A01024",
+      "observed_tickers": [
+        "BAJFINANCE"
+      ],
+      "source_roster_sessions": 1466,
+      "verified_eq_roster_sessions": 1466,
+      "with_consecutive_241_session_history": 1263,
+      "first_verified_eq_session": "2016-09-09",
+      "last_verified_eq_session": "2025-06-13"
+    },
+    {
+      "isin": "INE312H01016",
+      "observed_tickers": [
+        "INOXLEISUR"
+      ],
+      "source_roster_sessions": 1840,
+      "verified_eq_roster_sessions": 1840,
+      "with_consecutive_241_session_history": 1840,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2023-02-16"
+    },
+    {
+      "isin": "INE314A01017",
+      "observed_tickers": [
+        "CMC"
+      ],
+      "source_roster_sessions": 59,
+      "verified_eq_roster_sessions": 59,
+      "with_consecutive_241_session_history": 59,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-09-29"
+    },
+    {
+      "isin": "INE317A01028",
+      "observed_tickers": [
+        "SHASUNPHAR"
+      ],
+      "source_roster_sessions": 59,
+      "verified_eq_roster_sessions": 59,
+      "with_consecutive_241_session_history": 59,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-11-17"
+    },
+    {
+      "isin": "INE332A01027",
+      "observed_tickers": [
+        "THOMASCOOK"
+      ],
+      "source_roster_sessions": 1171,
+      "verified_eq_roster_sessions": 1171,
+      "with_consecutive_241_session_history": 1171,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE353G01020",
+      "observed_tickers": [
+        "DISHMAN"
+      ],
+      "source_roster_sessions": 516,
+      "verified_eq_roster_sessions": 516,
+      "with_consecutive_241_session_history": 516,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2017-05-29"
+    },
+    {
+      "isin": "INE374A01029",
+      "observed_tickers": [
+        "GUJRATGAS"
+      ],
+      "source_roster_sessions": 40,
+      "verified_eq_roster_sessions": 40,
+      "with_consecutive_241_session_history": 40,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-05-26"
+    },
+    {
+      "isin": "INE415A01038",
+      "observed_tickers": [
+        "AGI",
+        "HSIL"
+      ],
+      "source_roster_sessions": 990,
+      "verified_eq_roster_sessions": 990,
+      "with_consecutive_241_session_history": 827,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE428A01015",
+      "observed_tickers": [
+        "ALBK"
+      ],
+      "source_roster_sessions": 1236,
+      "verified_eq_roster_sessions": 1236,
+      "with_consecutive_241_session_history": 1236,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2020-03-19"
+    },
+    {
+      "isin": "INE434A01013",
+      "observed_tickers": [
+        "ANDHRABANK"
+      ],
+      "source_roster_sessions": 1236,
+      "verified_eq_roster_sessions": 1236,
+      "with_consecutive_241_session_history": 1236,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2020-03-19"
+    },
+    {
+      "isin": "INE463A01020",
+      "observed_tickers": [
+        "BERGEPAINT"
+      ],
+      "source_roster_sessions": 22,
+      "verified_eq_roster_sessions": 0,
+      "with_consecutive_241_session_history": 0,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-01-08"
+    },
+    {
+      "isin": "INE476A01014",
+      "observed_tickers": [
+        "CANBK"
+      ],
+      "source_roster_sessions": 1898,
+      "verified_eq_roster_sessions": 1898,
+      "with_consecutive_241_session_history": 1898,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2024-05-14"
+    },
+    {
+      "isin": "INE477A01012",
+      "observed_tickers": [
+        "CANFINHOME"
+      ],
+      "source_roster_sessions": 702,
+      "verified_eq_roster_sessions": 666,
+      "with_consecutive_241_session_history": 666,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2017-10-12"
+    },
+    {
+      "isin": "INE495B01038",
+      "observed_tickers": [
+        "SUVEN"
+      ],
+      "source_roster_sessions": 1199,
+      "verified_eq_roster_sessions": 1189,
+      "with_consecutive_241_session_history": 1166,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE501G01024",
+      "observed_tickers": [
+        "HTMEDIA"
+      ],
+      "source_roster_sessions": 868,
+      "verified_eq_roster_sessions": 868,
+      "with_consecutive_241_session_history": 868,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE513A01014",
+      "observed_tickers": [
+        "FAGBEARING",
+        "SCHAEFFLER"
+      ],
+      "source_roster_sessions": 1772,
+      "verified_eq_roster_sessions": 1736,
+      "with_consecutive_241_session_history": 1736,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2022-02-08"
+    },
+    {
+      "isin": "INE517H01028",
+      "observed_tickers": [
+        "ADVANTA"
+      ],
+      "source_roster_sessions": 328,
+      "verified_eq_roster_sessions": 328,
+      "with_consecutive_241_session_history": 207,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2016-07-29"
+    },
+    {
+      "isin": "INE532F01054",
+      "observed_tickers": [
+        "EDELWEISS"
+      ],
+      "source_roster_sessions": 1862,
+      "verified_eq_roster_sessions": 1862,
+      "with_consecutive_241_session_history": 1741,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE538A01037",
+      "observed_tickers": [
+        "GFLLIMITED",
+        "GUJFLUORO"
+      ],
+      "source_roster_sessions": 1112,
+      "verified_eq_roster_sessions": 1112,
+      "with_consecutive_241_session_history": 1112,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE571A01020",
+      "observed_tickers": [
+        "IPCALAB"
+      ],
+      "source_roster_sessions": 1753,
+      "verified_eq_roster_sessions": 1716,
+      "with_consecutive_241_session_history": 1716,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2022-01-10"
+    },
+    {
+      "isin": "INE572A01028",
+      "observed_tickers": [
+        "JBCHEPHARM"
+      ],
+      "source_roster_sessions": 1862,
+      "verified_eq_roster_sessions": 1862,
+      "with_consecutive_241_session_history": 1862,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2023-09-15"
+    },
+    {
+      "isin": "INE572A01036",
+      "observed_tickers": [
+        "JBCHEPHARM"
+      ],
+      "source_roster_sessions": 128,
+      "verified_eq_roster_sessions": 128,
+      "with_consecutive_241_session_history": 92,
+      "first_verified_eq_session": "2023-09-18",
+      "last_verified_eq_session": "2026-07-16"
+    },
+    {
+      "isin": "INE591G01017",
+      "observed_tickers": [
+        "COFORGE",
+        "NIITTECH"
+      ],
+      "source_roster_sessions": 1898,
+      "verified_eq_roster_sessions": 1898,
+      "with_consecutive_241_session_history": 1898,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2025-06-03"
+    },
+    {
+      "isin": "INE612J01015",
+      "observed_tickers": [
+        "REPCOHOME"
+      ],
+      "source_roster_sessions": 1422,
+      "verified_eq_roster_sessions": 1422,
+      "with_consecutive_241_session_history": 1422,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2026-12-14"
+    },
+    {
+      "isin": "INE663F01024",
+      "observed_tickers": [
+        "NAUKRI"
+      ],
+      "source_roster_sessions": 1898,
+      "verified_eq_roster_sessions": 1898,
+      "with_consecutive_241_session_history": 1898,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2025-05-06"
+    },
+    {
+      "isin": "INE667A01018",
+      "observed_tickers": [
+        "SYNDIBANK"
+      ],
+      "source_roster_sessions": 1236,
+      "verified_eq_roster_sessions": 1236,
+      "with_consecutive_241_session_history": 1236,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2020-03-19"
+    },
+    {
+      "isin": "INE669C01028",
+      "observed_tickers": [
+        "TECHM"
+      ],
+      "source_roster_sessions": 59,
+      "verified_eq_roster_sessions": 31,
+      "with_consecutive_241_session_history": 31,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-03-19"
+    },
+    {
+      "isin": "INE688I01017",
+      "observed_tickers": [
+        "CAPF"
+      ],
+      "source_roster_sessions": 990,
+      "verified_eq_roster_sessions": 964,
+      "with_consecutive_241_session_history": 964,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2018-12-27"
+    },
+    {
+      "isin": "INE704P01017",
+      "observed_tickers": [
+        "COCHINSHIP"
+      ],
+      "source_roster_sessions": 1080,
+      "verified_eq_roster_sessions": 1080,
+      "with_consecutive_241_session_history": 998,
+      "first_verified_eq_session": "2017-08-11",
+      "last_verified_eq_session": "2024-01-09"
+    },
+    {
+      "isin": "INE705A01016",
+      "observed_tickers": [
+        "VIJAYABANK"
+      ],
+      "source_roster_sessions": 1012,
+      "verified_eq_roster_sessions": 1012,
+      "with_consecutive_241_session_history": 1012,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2019-03-07"
+    },
+    {
+      "isin": "INE721A01013",
+      "observed_tickers": [
+        "SHRIRAMFIN",
+        "SRTRANSFIN"
+      ],
+      "source_roster_sessions": 1898,
+      "verified_eq_roster_sessions": 1898,
+      "with_consecutive_241_session_history": 1898,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2025-01-09"
+    },
+    {
+      "isin": "INE722A01011",
+      "observed_tickers": [
+        "SHRIRAMCIT"
+      ],
+      "source_roster_sessions": 1817,
+      "verified_eq_roster_sessions": 1817,
+      "with_consecutive_241_session_history": 1817,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2022-11-28"
+    },
+    {
+      "isin": "INE797F01012",
+      "observed_tickers": [
+        "JUBLFOOD"
+      ],
+      "source_roster_sessions": 1792,
+      "verified_eq_roster_sessions": 1782,
+      "with_consecutive_241_session_history": 1782,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2022-04-19"
+    },
+    {
+      "isin": "INE821I01014",
+      "observed_tickers": [
+        "IRB"
+      ],
+      "source_roster_sessions": 1840,
+      "verified_eq_roster_sessions": 1840,
+      "with_consecutive_241_session_history": 1840,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2023-02-21"
+    },
+    {
+      "isin": "INE825A01012",
+      "observed_tickers": [
+        "VTL"
+      ],
+      "source_roster_sessions": 1792,
+      "verified_eq_roster_sessions": 1766,
+      "with_consecutive_241_session_history": 1766,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2022-03-24"
+    },
+    {
+      "isin": "INE849A01012",
+      "observed_tickers": [
+        "TRENT"
+      ],
+      "source_roster_sessions": 432,
+      "verified_eq_roster_sessions": 397,
+      "with_consecutive_241_session_history": 397,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2016-09-12"
+    },
+    {
+      "isin": "INE886H01027",
+      "observed_tickers": [
+        "TV18BRDCST"
+      ],
+      "source_roster_sessions": 1898,
+      "verified_eq_roster_sessions": 1862,
+      "with_consecutive_241_session_history": 1767,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2024-10-15"
+    },
+    {
+      "isin": "INE910H01017",
+      "observed_tickers": [
+        "CAIRN"
+      ],
+      "source_roster_sessions": 474,
+      "verified_eq_roster_sessions": 474,
+      "with_consecutive_241_session_history": 474,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2017-04-25"
+    },
+    {
+      "isin": "INE918I01018",
+      "observed_tickers": [
+        "BAJAJFINSV"
+      ],
+      "source_roster_sessions": 1817,
+      "verified_eq_roster_sessions": 1817,
+      "with_consecutive_241_session_history": 1817,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2022-09-13"
+    },
+    {
+      "isin": "INE947Q01010",
+      "observed_tickers": [
+        "LAURUSLABS"
+      ],
+      "source_roster_sessions": 825,
+      "verified_eq_roster_sessions": 801,
+      "with_consecutive_241_session_history": 696,
+      "first_verified_eq_session": "2016-12-19",
+      "last_verified_eq_session": "2020-09-29"
+    },
+    {
+      "isin": "INE987B01018",
+      "observed_tickers": [
+        "NATCOPHARM"
+      ],
+      "source_roster_sessions": 124,
+      "verified_eq_roster_sessions": 99,
+      "with_consecutive_241_session_history": 80,
+      "first_verified_eq_session": "2014-01-01",
+      "last_verified_eq_session": "2015-11-26"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "profile": "nifty500-industry-buffered-breadth-rank-first",
+  "universe": "NIFTY_500",
+  "start_inr": 1000000,
+  "round_trip_bps": [
+    25,
+    50
+  ],
+  "controls": [
+    "swing-growth-v3",
+    "swing-growth-v4"
+  ],
+  "development_years": 5,
+  "validation_years": 1,
+  "warmup_sessions": 252,
+  "same_policy_all_folds": true,
+  "starting_book_flat": true,
+  "preserve_frozen_calendar_phases": true,
+  "genuinely_unseen": false,
+  "previously_inspected_history": true,
+  "source_sha256": {
+    "nifty500_expanded_breadth_recovery_restored.json": "eb725b8fbd8801c11d56e0be0e6e76eb463bb3aada58f23ab906b4e6faddaec2",
+    "nifty500_expanded_calendar_restoration.json": "e4eb84cd8427ebed11e8ca4804f9bee55e1a858af3a6a161b8b1b38fffdd61eb",
+    "nifty500_pre2015_archive_readiness.json": "30d7293f3ef7b34d45a902179d4b76012ef41d94963777776690e2a11289cef0",
+    "portfolio_research.py": "bba2ff8b1247dc0fa505a61449f4959154040293bb7c8555df2c1a9f1e3f0555",
+    "rotation.py": "f6ef7221734c5eb23dffe5c740058d74a11a76eb36ba49e9d201022b1c7e635a",
+    "precommitted.py": "7d03bc74e65210f133d69f0c7850154c4e979b6e87d30e44d986668293f25112",
+    "precommitted_controls.py": "a6500dfd12afc3005e7cfd12e7ad8abe80b3376510e6b64e14b5902e1a9ef07b",
+    "breadth_buffer_study.py": "362149d27b7484bbf0cb7336a3693ea3d62edcc2907de7254afb82a180f307d6"
+  },
+  "frozen_at": "2026-12-16T11:51:46.367835+00:00"
+}
