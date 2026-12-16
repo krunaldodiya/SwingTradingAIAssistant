@@ -5,9 +5,8 @@ A nightly pass already produces scan, analysis, dossiers, lifecycle, breadth and
 freshness artifacts. Reading them requires an agent or a person. This command
 turns them into one page that states only what the artifacts contain.
 
-It does not interpret, rank, recommend, or predict. Every number is copied from a
-retained artifact, and a missing artifact is reported as missing rather than
-inferred.
+The scheduled path also retains ranked completed-close research signals.
+Legacy policy outcomes remain separate diagnostics.
 
 Exit codes: 0 rendered, 1 no scan page for the requested date, 2 invalid input.
 """
@@ -24,6 +23,10 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import cast
 
+from swing_trading_ai_assistant.historical_evaluation import (
+    outcome_monitor,
+    strategy_report,
+)
 from swing_trading_ai_assistant.historical_evaluation.portfolio_risk import (
     normalize_regime_label,
 )
@@ -1428,7 +1431,7 @@ def _render_funnel_lines(report: Json) -> list[str]:
     return lines
 
 
-def render(report: Json) -> str:
+def render(report: Json) -> str:  # noqa: C901 - typed optional report sections
     breadth = _mapping(report.get("breadth"))
     freshness = _mapping(report.get("freshness"))
     outcomes = _mapping(report.get("outcomes"))
@@ -1440,7 +1443,7 @@ def render(report: Json) -> str:
         f"- Members evaluated once: **{report['members']}** "
         f"(eligible {report['eligible']}, ineligible {report['ineligible']}, "
         f"unknown {report['unknown']})",
-        f"- Candidates: **{report['candidates']}**"
+        f"- {'Scan diagnostics' if report.get('strategy') else 'Candidates'}: **{report['candidates']}**"
         + (
             " — "
             + ", ".join(f"{key} {value}" for key, value in sorted(outcomes.items()))
@@ -1451,6 +1454,42 @@ def render(report: Json) -> str:
         f"(uptrend {report.get('uptrend')}, downtrend {report.get('downtrend')})",
         *_render_breadth_v2_lines(report),
     ]
+    strategy = _mapping(report.get("strategy"))
+    if strategy:
+        lines.extend(
+            [
+                "",
+                "## Shared strategy research",
+                f"- Profile `{strategy.get('profile')}` · completed close · next open pending",
+                "- Ranked signals · "
+                + (", ".join(map(str, _sequence(strategy.get("signals")))) or "none"),
+                "- Safety-eligible research watch · "
+                + (
+                    ", ".join(map(str, _sequence(strategy.get("research_watch"))))
+                    or "none"
+                ),
+                "- Portfolio shortlist · "
+                + (
+                    ", ".join(map(str, _sequence(strategy.get("shortlist"))))
+                    or (
+                        "none selected"
+                        if strategy.get("portfolio") == "HOLDINGS_ONLY"
+                        else "holdings unavailable"
+                    )
+                ),
+                "- Research only. Account sizing, fills and current safety still require verification.",
+                f"- Decision digest `{strategy.get('digest')}`",
+                "- The separate scan and eight-gate results below are diagnostics.",
+                "",
+            ]
+            if strategy.get("digest")
+            else [
+                "",
+                "## Shared strategy research unavailable",
+                "No strategy decision. Scan diagnostics only.",
+                "",
+            ]
+        )
     if freshness.get("present"):
         if freshness.get("state") == "FRESH":
             lines.append("- Benchmark median and relative strength: measured")
@@ -1464,7 +1503,14 @@ def render(report: Json) -> str:
         lines.append("- Benchmark freshness: advisory missing for this pass")
 
     rows = _rows(report.get("rows"))
-    lines.extend(["", "## Candidates", ""])
+    coverage = _mapping(strategy.get("ranking_coverage")) if strategy else {}
+    if coverage:
+        lines.append(
+            f"- V3 warm-up coverage {coverage.get('aligned_120_session_bars')} of "
+            f"{coverage.get('supported_eq')} supported EQ members. "
+            f"Terminal-session bars {coverage.get('terminal_session_bars')}."
+        )
+    lines.extend(["", "## Scan diagnostics" if strategy else "## Candidates", ""])
     if rows:
         lines.extend(
             [
@@ -1597,12 +1643,51 @@ def render(report: Json) -> str:
     return "\n".join(lines)
 
 
-def main(argv: list[str] | None = None) -> int:
+def _retain_strategy(
+    report: Json, root: Path, args: argparse.Namespace, heat_payload: Json | None
+) -> None:
+    directory = Path(args.artifacts_dir) if args.artifacts_dir else root / "daily-scan"
+    day = str(report["run_label"])
+    try:
+        if report["session"] != day or not _DAY.fullmatch(day):
+            raise ValueError("unbound session")
+        session = date.fromisoformat(day)
+        analysis = _load(directory / f"analysis-{day}.json")
+        if report["candidates"] and not analysis:
+            raise ValueError("missing analysis")
+        snapshot = strategy_report.evening(
+            root,
+            session,
+            _scan(directory, day) or {},
+            analysis,
+            heat_payload,
+            args.provider,
+            str(report["handle"]),
+        )
+        strategy_report.retain(directory, session, snapshot)
+        report["strategy"] = snapshot
+        try:
+            outcome_monitor.update(root, directory, session)
+        except (OSError, ValueError, TypeError) as error:
+            print(
+                f"research outcome evidence unavailable ({type(error).__name__})",
+                file=sys.stderr,
+            )
+    except (ValueError, TypeError, KeyError, OSError) as error:
+        print(f"strategy unavailable ({type(error).__name__})", file=sys.stderr)
+        report["strategy"] = {"status": "UNAVAILABLE"}
+
+
+def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI input validation
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--storage-root", required=True)
     parser.add_argument("--date")
+    parser.add_argument("--retain-strategy", action="store_true")
+    parser.add_argument("--decision-digest")
     parser.add_argument("--artifacts-dir")
-    parser.add_argument("--output", choices=("markdown", "json"), default="markdown")
+    parser.add_argument(
+        "--output", choices=("markdown", "json", "watch"), default="markdown"
+    )
     parser.add_argument("--portfolio-heat-json")
     parser.add_argument("--risk-pct", type=float, default=1.0)
     parser.add_argument(
@@ -1657,6 +1742,36 @@ def main(argv: list[str] | None = None) -> int:
     if report is None:
         print("pass_report_unavailable: no scan page for that date", file=sys.stderr)
         return 1
+    if args.retain_strategy:
+        _retain_strategy(report, root, args, heat_payload)
+    if args.output == "watch":
+        result = _mapping(report.get("strategy"))
+        if not result.get("digest"):
+            return 1
+        print(result["digest"])
+        for item in _sequence(result["research_watch"]):
+            print(item)
+        return 0
+    if args.decision_digest:
+        directory = (
+            Path(args.artifacts_dir) if args.artifacts_dir else root / "daily-scan"
+        )
+        day = str(report["run_label"])
+        row = _load(directory / f"strategy-{day}.json") or {}
+        scan = _scan(directory, day) or {}
+        analysis = _load(directory / f"analysis-{day}.json") or {}
+        try:
+            if args.decision_digest != row.get("digest") or day != report["session"]:
+                raise ValueError("stale decision")
+            report["strategy"] = strategy_report.projection(
+                row,
+                day,
+                str(scan.get("result_identity_sha256")),
+                _text(analysis.get("report_identity_sha256")),
+                universe=_text(scan.get("universe_type")),
+            )
+        except (ValueError, KeyError, TypeError):
+            report["strategy"] = {"status": "UNAVAILABLE"}
     if args.output == "json":
         print(json.dumps(report, indent=1))
     else:

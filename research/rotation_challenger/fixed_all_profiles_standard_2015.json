@@ -1,0 +1,2224 @@
+{
+  "status": "retrospective_fixed_accounts_not_independent_validation",
+  "end": "2026-12-14",
+  "data_sha256": "b3e3c88423d09a8e8deea6ced621e2e89ff56d214d4f5b1423e0e846e6715636",
+  "source_sha256": {
+    "fixed_all_profiles.py": "7192b667a27e57f9427b9623131893e283a72d7f5e6719e4c5e616c2ad0f761a",
+    "precommitted.py": "ae5e70f9d99b796b1e9c056af6593e239fb24c4b46d354ac161d60b1a13f8283",
+    "precommitted_controls.py": "b8764035adf785f5cf16708bd4123b6ca8b332210835c82c25b38548ccfa45d0",
+    "shared_strategy.py": "5135b45632ed868f29703f57c288d3c51f727e5177fb4544412401cdf25d3fe3"
+  },
+  "limitations": [
+    "adjusted historical prices",
+    "survivorship and incomplete membership",
+    "all periods previously inspected",
+    "rotation sleeves count overlapping issuers separately"
+  ],
+  "results": [
+    {
+      "model": "swing-growth-v3",
+      "start": "2015-01-01",
+      "bps": 25,
+      "metrics": {
+        "return": 177.16,
+        "cagr": 8.902471601415796,
+        "dd": -33.039310393840246,
+        "closed": 857,
+        "open": 8,
+        "pf": 1.34,
+        "win_rate": 40.84014002333722,
+        "exposure": 70.2,
+        "large_moves": 0
+      },
+      "return_quality": {
+        "underwater_pct": 95.47297297297297,
+        "longest_underwater_sessions": 1497,
+        "current_underwater_sessions": 83,
+        "longest_completed_recovery_sessions": 1498,
+        "worst_252_session_return_pct": -25.200931758856036,
+        "positive_252_session_windows_pct": 69.5828719084533,
+        "annualized_downside_deviation_pct": 10.767124589276815
+      },
+      "closed_episodes": 857,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.074093283365643
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6136014977370768
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.904111495174704
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -17.076923598468408,
+          "dd": -24.039616835639222
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -0.9730982189499193,
+          "dd": -13.546802035591876
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 14.896700631417104,
+          "dd": -10.953311533157517
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -11.3065515861818,
+          "dd": -16.93091498132777
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": -5.271482522359571,
+          "dd": -13.434513632110324
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 15.926250513770658,
+          "dd": -16.1473795437863
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 45.79071903904062,
+          "dd": -12.776616878240677
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -6.4148186038519235,
+          "dd": -11.292947769537708
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 52.03822196035082,
+          "dd": -9.106995182573174
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 16.147160593091535,
+          "dd": -12.669437005439377
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 11.302613607442137,
+          "dd": -6.7697089222779505
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 13.583483442990385,
+          "dd": -7.609532556904652
+        }
+      ]
+    },
+    {
+      "model": "swing-growth-v4",
+      "start": "2015-01-01",
+      "bps": 25,
+      "metrics": {
+        "return": 219.28,
+        "cagr": 10.19910227193257,
+        "dd": -31.761661479982017,
+        "closed": 781,
+        "open": 8,
+        "pf": 1.45,
+        "win_rate": 40.71702944942381,
+        "exposure": 63.0,
+        "large_moves": 0
+      },
+      "return_quality": {
+        "underwater_pct": 94.62837837837837,
+        "longest_underwater_sessions": 1457,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 1458,
+        "worst_252_session_return_pct": -30.22390611074797,
+        "positive_252_session_windows_pct": 69.8781838316722,
+        "annualized_downside_deviation_pct": 10.477328968032875
+      },
+      "closed_episodes": 781,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.87961737718306
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.37220117631512073
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.498750258286716
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -17.45327848251492,
+          "dd": -25.979602077399953
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -1.612785042380327,
+          "dd": -12.053285865594033
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 5.649411583616382,
+          "dd": -12.365651893374174
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 5.054866487680831,
+          "dd": -8.728041095945793
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": -12.227255697561434,
+          "dd": -12.954575436648351
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 16.11048471814309,
+          "dd": -13.127771920664033
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 36.96246240872891,
+          "dd": -13.780374254425166
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -2.6264122757518993,
+          "dd": -10.601778275106488
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 55.263000017042785,
+          "dd": -5.674469417509053
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 21.200723766335038,
+          "dd": -13.268220809327625
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 17.8887890178514,
+          "dd": -7.9381621330062995
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 18.860506171817647,
+          "dd": -9.498658101927681
+        }
+      ]
+    },
+    {
+      "model": "fast",
+      "start": "2015-01-01",
+      "bps": 25,
+      "metrics": {
+        "win_rate": 50.666666666666664,
+        "pf": 1.9336437084346272,
+        "cagr": 16.792010735207484,
+        "dd": -31.630488124339497
+      },
+      "return_quality": {
+        "underwater_pct": 91.55405405405405,
+        "longest_underwater_sessions": 544,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 545,
+        "worst_252_session_return_pct": -20.829448807489037,
+        "positive_252_session_windows_pct": 78.18383167220377,
+        "annualized_downside_deviation_pct": 12.08223950016829
+      },
+      "closed_episodes": 2025,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.493083883072682
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.0085378814478125
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 10.46155766262182
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -10.688982045928475,
+          "dd": -17.81496155420862
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": 7.500839899118383,
+          "dd": -10.297950918760357
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 23.849300475664002,
+          "dd": -6.43203701079027
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -7.418913756716616,
+          "dd": -17.40422111160962
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 5.680203063141609,
+          "dd": -9.584024852993778
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 30.73568114099736,
+          "dd": -29.382078073326458
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 83.89800333240045,
+          "dd": -13.803168355111527
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 30.208315726831536,
+          "dd": -14.335219270627475
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 38.443160654917996,
+          "dd": -20.952680524914115
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 27.9754111560935,
+          "dd": -9.36029468490035
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": -5.000196509626987,
+          "dd": -18.541721879743157
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 5.245508127283638,
+          "dd": -11.103443973379722
+        }
+      ]
+    },
+    {
+      "model": "breadth",
+      "start": "2015-01-01",
+      "bps": 25,
+      "metrics": {
+        "win_rate": 53.43716433941998,
+        "pf": 1.982390244195684,
+        "cagr": 15.894348574303319,
+        "dd": -21.151936004974104
+      },
+      "return_quality": {
+        "underwater_pct": 91.45270270270271,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 4,
+        "longest_completed_recovery_sessions": 651,
+        "worst_252_session_return_pct": -13.27868099883387,
+        "positive_252_session_windows_pct": 74.08637873754152,
+        "annualized_downside_deviation_pct": 10.541301106799596
+      },
+      "closed_episodes": 1862,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.8112406123723845
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.359206968656325
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.975659662682384
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -0.3706215266237378,
+          "dd": -10.426629204499049
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -2.3833150364090394,
+          "dd": -13.784325277986365
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 23.048557269681957,
+          "dd": -6.672598359507031
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -3.865678508574133,
+          "dd": -17.092309171089294
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 6.095961652872384,
+          "dd": -8.086725189087861
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 32.201535194135886,
+          "dd": -20.03913616297368
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 79.16694928125156,
+          "dd": -7.277809481349095
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 9.041702903106774,
+          "dd": -15.691976944552799
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 43.38281459142348,
+          "dd": -11.630355122501223
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 24.303642402989944,
+          "dd": -8.524313002033123
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": -1.3770727374811997,
+          "dd": -16.101461075440614
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 6.075826833393361,
+          "dd": -8.7485462682527
+        }
+      ]
+    },
+    {
+      "model": "defensive",
+      "start": "2015-01-01",
+      "bps": 25,
+      "metrics": {
+        "win_rate": 54.19921875,
+        "pf": 2.158133122144602,
+        "cagr": 9.66474349955082,
+        "dd": -13.734368659832475
+      },
+      "return_quality": {
+        "underwater_pct": 90.54054054054055,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 651,
+        "worst_252_session_return_pct": -7.923477383862654,
+        "positive_252_session_windows_pct": 78.88519748984865,
+        "annualized_downside_deviation_pct": 6.278351895682496
+      },
+      "closed_episodes": 2048,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.113072198258446
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.2673562298897008
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.2102685860758635
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -1.276491871984109,
+          "dd": -6.360052534833849
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": 2.690146506676805,
+          "dd": -7.287262583925413
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 15.551264037489322,
+          "dd": -4.340044605992077
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -3.0755737954205276,
+          "dd": -10.266173096898601
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 1.8893673588658455,
+          "dd": -5.068601754729096
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 18.20594868351415,
+          "dd": -12.199980753639284
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 38.92811441600599,
+          "dd": -3.866298676348068
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 4.147807736627596,
+          "dd": -9.33150893296938
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 27.427508616345932,
+          "dd": -5.414346388012293
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 16.371731865158303,
+          "dd": -5.12431542723959
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 1.7237378931983738,
+          "dd": -8.147488925237411
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 1.3409491465048218,
+          "dd": -4.960408762254465
+        }
+      ]
+    },
+    {
+      "model": "swing-growth-v3",
+      "start": "2015-01-01",
+      "bps": 50,
+      "metrics": {
+        "return": 115.23,
+        "cagr": 6.622655750442208,
+        "dd": -40.71622909717909,
+        "closed": 863,
+        "open": 8,
+        "pf": 1.25,
+        "win_rate": 39.860950173812284,
+        "exposure": 70.3,
+        "large_moves": 0
+      },
+      "return_quality": {
+        "underwater_pct": 96.62162162162163,
+        "longest_underwater_sessions": 1574,
+        "current_underwater_sessions": 83,
+        "longest_completed_recovery_sessions": 1575,
+        "worst_252_session_return_pct": -26.589927122767286,
+        "positive_252_session_windows_pct": 63.049095607235145,
+        "annualized_downside_deviation_pct": 10.866773746913085
+      },
+      "closed_episodes": 863,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.6966027166106787
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.5509039484723465
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.996987177718844
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -18.86009439412708,
+          "dd": -25.364317422685655
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -2.8932735588028335,
+          "dd": -14.039618820905353
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 12.011426772880895,
+          "dd": -11.592407200145127
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -13.057272430044053,
+          "dd": -18.3575338744574
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": -7.262550365443998,
+          "dd": -14.636443684185563
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 12.356766923441276,
+          "dd": -17.045220020922013
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 45.56349493941332,
+          "dd": -12.47510446077531
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -8.35146634988212,
+          "dd": -11.895598538541584
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 48.13398743449619,
+          "dd": -9.679650008237273
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 13.321988869148683,
+          "dd": -13.215973553438076
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 8.650891378096759,
+          "dd": -6.7868194948009215
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 11.566681955399826,
+          "dd": -7.939506126400664
+        }
+      ]
+    },
+    {
+      "model": "swing-growth-v4",
+      "start": "2015-01-01",
+      "bps": 50,
+      "metrics": {
+        "return": 141.83,
+        "cagr": 7.667112507672602,
+        "dd": -40.41694942375492,
+        "closed": 772,
+        "open": 8,
+        "pf": 1.33,
+        "win_rate": 40.67357512953368,
+        "exposure": 63.1,
+        "large_moves": 0
+      },
+      "return_quality": {
+        "underwater_pct": 95.77702702702703,
+        "longest_underwater_sessions": 1573,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 1574,
+        "worst_252_session_return_pct": -31.040801229077076,
+        "positive_252_session_windows_pct": 58.656330749354005,
+        "annualized_downside_deviation_pct": 10.520405342945812
+      },
+      "closed_episodes": 772,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.2557017674070154
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.3815901506928534
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.748482765858823
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -17.75103629557825,
+          "dd": -26.45810105958002
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -2.118026849586263,
+          "dd": -11.58312923774103
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 2.1885347874521566,
+          "dd": -11.869639194422298
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -1.6430738278164325,
+          "dd": -8.973912237049685
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": -13.578665810612101,
+          "dd": -14.180053780052004
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 13.901295345461651,
+          "dd": -13.565956290091519
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 33.67658490510528,
+          "dd": -13.935895152592437
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -4.181971978813149,
+          "dd": -10.835056577011171
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 51.56501154011739,
+          "dd": -5.8553067495580535
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 16.726707552034426,
+          "dd": -13.483102748372765
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 17.11343721982146,
+          "dd": -8.015810700532555
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 15.528141361065707,
+          "dd": -9.567420686577277
+        }
+      ]
+    },
+    {
+      "model": "fast",
+      "start": "2015-01-01",
+      "bps": 50,
+      "metrics": {
+        "win_rate": 49.65483234714004,
+        "pf": 1.8587061854406077,
+        "cagr": 15.760288119806631,
+        "dd": -32.788973142445144
+      },
+      "return_quality": {
+        "underwater_pct": 92.0608108108108,
+        "longest_underwater_sessions": 547,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 548,
+        "worst_252_session_return_pct": -21.670272583263316,
+        "positive_252_session_windows_pct": 75.23071244001477,
+        "annualized_downside_deviation_pct": 12.09556431931222
+      },
+      "closed_episodes": 2028,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.143255481618576
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.5965974204881644
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 10.12548308342851
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -11.631432550229782,
+          "dd": -18.405194607171495
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": 6.4978583922903566,
+          "dd": -10.389535701065643
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 22.55779461083316,
+          "dd": -6.515344783728228
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -8.313644133067244,
+          "dd": -17.561960274570644
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 4.568509797980691,
+          "dd": -9.65879827887768
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 29.41565457764741,
+          "dd": -29.448183882204436
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 82.56849587112525,
+          "dd": -13.887755531987766
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 29.188241741587227,
+          "dd": -14.440355207847977
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 37.39261746456841,
+          "dd": -21.085688654579894
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 26.887962783218367,
+          "dd": -9.349895071079207
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": -5.576749413487048,
+          "dd": -18.758630281868694
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 4.361719353889781,
+          "dd": -11.48436679509064
+        }
+      ]
+    },
+    {
+      "model": "breadth",
+      "start": "2015-01-01",
+      "bps": 50,
+      "metrics": {
+        "win_rate": 52.569593147751604,
+        "pf": 1.9030506421130875,
+        "cagr": 14.90928315477975,
+        "dd": -22.689304517212072
+      },
+      "return_quality": {
+        "underwater_pct": 92.0945945945946,
+        "longest_underwater_sessions": 682,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 683,
+        "worst_252_session_return_pct": -13.955613964560587,
+        "positive_252_session_windows_pct": 70.83794758213362,
+        "annualized_downside_deviation_pct": 10.55482667797553
+      },
+      "closed_episodes": 1868,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.475312066885694
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.1328091049119071
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.55270773045397
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -1.201434861676609,
+          "dd": -10.54595676453446
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -3.1034405057020487,
+          "dd": -13.931222516651264
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 21.83098307356035,
+          "dd": -6.699494214642076
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -4.545577146852386,
+          "dd": -17.597833272670194
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 4.994470095220049,
+          "dd": -8.252780620479838
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 30.927100751549872,
+          "dd": -20.121650610788155
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 77.86891790209201,
+          "dd": -7.270509157951577
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 8.029830490759426,
+          "dd": -15.841991247205712
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 42.19150248096491,
+          "dd": -11.70815586960221
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 23.128593671474263,
+          "dd": -8.794444018097703
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": -1.9369115349350596,
+          "dd": -16.020668773001645
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 5.0563606790339,
+          "dd": -8.764014092014937
+        }
+      ]
+    },
+    {
+      "model": "defensive",
+      "start": "2015-01-01",
+      "bps": 50,
+      "metrics": {
+        "win_rate": 53.125,
+        "pf": 2.0694511433673943,
+        "cagr": 9.096178535550203,
+        "dd": -14.634382922927735
+      },
+      "return_quality": {
+        "underwater_pct": 91.28378378378379,
+        "longest_underwater_sessions": 686,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 687,
+        "worst_252_session_return_pct": -8.428124782115265,
+        "positive_252_session_windows_pct": 76.4857881136951,
+        "annualized_downside_deviation_pct": 6.27105225011583
+      },
+      "closed_episodes": 2048,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.8890082905619656
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.1729564999592408
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.941365990559343
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -1.8075530297849585,
+          "dd": -6.468613509656185
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": 2.1561911337399042,
+          "dd": -7.376654286356876
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 14.87143761410965,
+          "dd": -4.368701707751377
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -3.496880752657927,
+          "dd": -10.57233670802259
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 1.3890238974779479,
+          "dd": -5.098649104497466
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 17.48217807928736,
+          "dd": -12.248653394079179
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 38.10552433376901,
+          "dd": -3.875588445494238
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 3.687200057397355,
+          "dd": -9.39592190644637
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 26.720574309800107,
+          "dd": -5.47047106574774
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 15.868324883886764,
+          "dd": -5.16395670265678
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 1.1013652247172878,
+          "dd": -8.23264555250075
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 0.9225705410105256,
+          "dd": -4.975979499787064
+        }
+      ]
+    },
+    {
+      "model": "swing-growth-v3",
+      "start": "2015-01-01",
+      "bps": 100,
+      "metrics": {
+        "return": 46.6,
+        "cagr": 3.2518503467449555,
+        "dd": -50.59151966610328,
+        "closed": 863,
+        "open": 8,
+        "pf": 1.12,
+        "win_rate": 39.97682502896871,
+        "exposure": 70.5,
+        "large_moves": 0
+      },
+      "return_quality": {
+        "underwater_pct": 97.9054054054054,
+        "longest_underwater_sessions": 2189,
+        "current_underwater_sessions": 83,
+        "longest_completed_recovery_sessions": 2190,
+        "worst_252_session_return_pct": -29.630942070223366,
+        "positive_252_session_windows_pct": 54.18973791066814,
+        "annualized_downside_deviation_pct": 11.047411151963285
+      },
+      "closed_episodes": 863,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 2.3790870856281034
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.330673639050405
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.5237878627166566
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -22.69642602019052,
+          "dd": -28.28723196581381
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -6.554345367168269,
+          "dd": -15.481042162311597
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 9.350799801185428,
+          "dd": -13.111292565352894
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -15.073738161402106,
+          "dd": -20.004734337464768
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": -10.940873804593087,
+          "dd": -17.02700331387421
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 7.465067008132098,
+          "dd": -17.665438698306502
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 36.5167437112641,
+          "dd": -13.6534761258998
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -11.821305699952166,
+          "dd": -13.227442944754097
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 41.495327971262384,
+          "dd": -10.805422369505779
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 16.20109669322951,
+          "dd": -14.61416978681781
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 6.064789596942655,
+          "dd": -7.264993041968171
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 9.464512655427804,
+          "dd": -7.262320536028566
+        }
+      ]
+    },
+    {
+      "model": "swing-growth-v4",
+      "start": "2015-01-01",
+      "bps": 100,
+      "metrics": {
+        "return": 42.58,
+        "cagr": 3.0122314472632805,
+        "dd": -51.575681666258475,
+        "closed": 771,
+        "open": 8,
+        "pf": 1.12,
+        "win_rate": 39.81841763942931,
+        "exposure": 63.2,
+        "large_moves": 0
+      },
+      "return_quality": {
+        "underwater_pct": 98.17567567567568,
+        "longest_underwater_sessions": 2184,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 2185,
+        "worst_252_session_return_pct": -34.109203163706894,
+        "positive_252_session_windows_pct": 46.62236987818383,
+        "annualized_downside_deviation_pct": 10.716273846475612
+      },
+      "closed_episodes": 771,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.0012919578417536
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.42570023132424
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.262926371441415
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -22.367988945692098,
+          "dd": -28.923209144033258
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -5.356091357398441,
+          "dd": -12.49996250301404
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -2.6565862173694277,
+          "dd": -14.119774955213515
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -4.57034820873986,
+          "dd": -10.120332708948732
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": -16.076768101992144,
+          "dd": -16.434837583865836
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 9.467338300801753,
+          "dd": -14.525313596932277
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 26.589988945389397,
+          "dd": -14.294539953762186
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -8.95080295041849,
+          "dd": -11.955647948871718
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 44.836839380348394,
+          "dd": -6.724819829341544
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 10.83888456931188,
+          "dd": -14.599112956084713
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 11.574120085923422,
+          "dd": -8.634098850311123
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 10.871455737883906,
+          "dd": -9.720442639443473
+        }
+      ]
+    },
+    {
+      "model": "fast",
+      "start": "2015-01-01",
+      "bps": 100,
+      "metrics": {
+        "win_rate": 47.45347698334966,
+        "pf": 1.7243726170057772,
+        "cagr": 13.880991789754571,
+        "dd": -35.04065411873365
+      },
+      "return_quality": {
+        "underwater_pct": 92.73648648648648,
+        "longest_underwater_sessions": 697,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 698,
+        "worst_252_session_return_pct": -22.956636352976467,
+        "positive_252_session_windows_pct": 69.76744186046511,
+        "annualized_downside_deviation_pct": 12.165433603590389
+      },
+      "closed_episodes": 2042,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.517196042766856
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -0.02051357039472243
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 9.416162845082251
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -13.415934999687174,
+          "dd": -19.536372374447485
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": 5.762876565326169,
+          "dd": -10.601944784384887
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 20.939172851768937,
+          "dd": -6.69995400228297
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -9.756798642716703,
+          "dd": -18.369100979053332
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 2.878100855073007,
+          "dd": -9.882719558984165
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 27.300898099866487,
+          "dd": -29.53142851233813
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 79.38759521797274,
+          "dd": -14.098609666885508
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 26.62667890459982,
+          "dd": -14.780593089576389
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 35.206733671915956,
+          "dd": -21.254563924655933
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 24.455508853010134,
+          "dd": -9.53933187300169
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": -7.220561345823818,
+          "dd": -19.05693060967758
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 2.5957924771889296,
+          "dd": -11.928377046768146
+        }
+      ]
+    },
+    {
+      "model": "breadth",
+      "start": "2015-01-01",
+      "bps": 100,
+      "metrics": {
+        "win_rate": 50.43010752688172,
+        "pf": 1.755443178796502,
+        "cagr": 12.988977180090867,
+        "dd": -25.4931461710455
+      },
+      "return_quality": {
+        "underwater_pct": 92.97297297297297,
+        "longest_underwater_sessions": 695,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 696,
+        "worst_252_session_return_pct": -15.410617564012242,
+        "positive_252_session_windows_pct": 65.4485049833887,
+        "annualized_downside_deviation_pct": 10.585332671022847
+      },
+      "closed_episodes": 1860,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.845582431446034
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6224329180954958
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.730163046074853
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -3.0397357873514053,
+          "dd": -10.910326684992022
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": -4.685353773167156,
+          "dd": -14.234799401321007
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 19.706858845261934,
+          "dd": -6.770750957639193
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -6.059585709431992,
+          "dd": -18.74069759917122
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 2.953956770233135,
+          "dd": -8.523571400685315
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 28.951555804808148,
+          "dd": -20.14950941923135
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 74.84108463344663,
+          "dd": -7.665150573816948
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 6.373505046902128,
+          "dd": -16.163918694562096
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 40.19158922624746,
+          "dd": -11.873412683192353
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 21.09994251938099,
+          "dd": -9.525691814954563
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": -3.7729259629943557,
+          "dd": -16.375907591718864
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": 3.3146194159219933,
+          "dd": -9.049573878087703
+        }
+      ]
+    },
+    {
+      "model": "defensive",
+      "start": "2015-01-01",
+      "bps": 100,
+      "metrics": {
+        "win_rate": 51.12524461839531,
+        "pf": 1.8890810947451868,
+        "cagr": 7.959852384815536,
+        "dd": -16.54066123302901
+      },
+      "return_quality": {
+        "underwater_pct": 92.5,
+        "longest_underwater_sessions": 698,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 699,
+        "worst_252_session_return_pct": -9.617084122261144,
+        "positive_252_session_windows_pct": 71.42857142857143,
+        "annualized_downside_deviation_pct": 6.274893996008307
+      },
+      "closed_episodes": 2044,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.5085858437084423
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.9493895285290944
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.366170405294797
+        }
+      },
+      "folds": [
+        {
+          "year": 2015,
+          "first_session": "2015-01-01",
+          "last_session": "2015-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": -2.854112967762623,
+          "dd": -6.689130514604901
+        },
+        {
+          "year": 2016,
+          "first_session": "2016-01-01",
+          "last_session": "2016-12-30",
+          "complete_calendar_year": true,
+          "sessions": 247,
+          "cagr": 1.1590445919964942,
+          "dd": -7.51669916095511
+        },
+        {
+          "year": 2017,
+          "first_session": "2017-01-02",
+          "last_session": "2017-12-29",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 13.586980654486979,
+          "dd": -4.407680699657579
+        },
+        {
+          "year": 2018,
+          "first_session": "2018-01-01",
+          "last_session": "2018-12-31",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": -4.260230526603081,
+          "dd": -11.141919221974405
+        },
+        {
+          "year": 2019,
+          "first_session": "2019-01-01",
+          "last_session": "2019-12-31",
+          "complete_calendar_year": true,
+          "sessions": 245,
+          "cagr": 0.08058309713008249,
+          "dd": -5.304525093243062
+        },
+        {
+          "year": 2020,
+          "first_session": "2020-01-01",
+          "last_session": "2020-12-31",
+          "complete_calendar_year": true,
+          "sessions": 251,
+          "cagr": 16.046566789091955,
+          "dd": -12.312620370943117
+        },
+        {
+          "year": 2021,
+          "first_session": "2021-01-01",
+          "last_session": "2021-12-31",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 36.66618297182802,
+          "dd": -3.8998859958986443
+        },
+        {
+          "year": 2022,
+          "first_session": "2022-01-03",
+          "last_session": "2022-12-30",
+          "complete_calendar_year": true,
+          "sessions": 248,
+          "cagr": 2.458725048109933,
+          "dd": -9.860061762777638
+        },
+        {
+          "year": 2023,
+          "first_session": "2023-01-02",
+          "last_session": "2023-12-29",
+          "complete_calendar_year": true,
+          "sessions": 246,
+          "cagr": 25.364762160841426,
+          "dd": -5.557279672100268
+        },
+        {
+          "year": 2024,
+          "first_session": "2024-01-01",
+          "last_session": "2024-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 14.595973320475197,
+          "dd": -5.552566921497249
+        },
+        {
+          "year": 2025,
+          "first_session": "2025-01-01",
+          "last_session": "2025-12-31",
+          "complete_calendar_year": true,
+          "sessions": 249,
+          "cagr": 0.526011124423853,
+          "dd": -8.217272112367446
+        },
+        {
+          "year": 2026,
+          "first_session": "2026-01-01",
+          "last_session": "2026-12-14",
+          "complete_calendar_year": false,
+          "sessions": 235,
+          "cagr": -0.18933697508074498,
+          "dd": -5.021843481984877
+        }
+      ]
+    }
+  ]
+}

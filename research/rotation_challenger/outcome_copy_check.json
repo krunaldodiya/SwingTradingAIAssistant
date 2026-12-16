@@ -1,0 +1,10 @@
+{
+  "source": "retained 2026-12-14 scan, test snapshot created now; not historical forecast",
+  "records": 1,
+  "states": [
+    "UNAVAILABLE_LATE_DECISION"
+  ],
+  "outcomes": [
+    null
+  ]
+}

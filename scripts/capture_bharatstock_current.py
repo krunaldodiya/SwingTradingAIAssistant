@@ -62,6 +62,27 @@ def _governed_universe(
     storage_root: Path, snapshot: Path
 ) -> tuple[list[tuple[str, str]], dict[str, object]]:
     """Admit membership only through the governed official-snapshot reader."""
+    from swing_trading_ai_assistant.historical_evaluation.fresh_universe import (  # noqa: PLC0415
+        NIFTY500_CURRENT,
+        is_supported_eq,
+        read_nifty500,
+    )
+
+    if snapshot == storage_root / NIFTY500_CURRENT:
+        rows, source, path = read_nifty500(storage_root)
+        members = [
+            (row[0], symbol) for symbol, row in rows.items() if is_supported_eq(row)
+        ]
+        return members, {
+            "path": str(path),
+            "schema": source["schema"],
+            "sha256": source["same_session_record_sha256"],
+            "members": len(rows),
+            "nifty500_source_sha256": source["nifty500_source_sha256"],
+            "window_start": source["session"],
+            "window_end": source["session"],
+            "retrieved_at": source["retrieved_at"],
+        }
     if snapshot != storage_root / GOVERNED_SNAPSHOT:
         raise ValueError("universe snapshot is not the governed retained path")
     universe = read_historic_nifty_universe(storage_root)

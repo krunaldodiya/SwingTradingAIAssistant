@@ -1,0 +1,22 @@
+{
+  "provider": "research-only legacy as-of adapter",
+  "limitations": [
+    "retrospective source response has no proof of historical publication timing",
+    "not an official calendar or point-in-time membership reconstruction",
+    "unresolved target dividend or reorganization is quarantined"
+  ],
+  "status": "OK",
+  "symbol": "RELIANCE",
+  "first": "2012-01-02",
+  "last": "2012-01-06",
+  "count": 5,
+  "source_digests": [
+    "32f1779fc6529270ac99b3ccef5f8abeab6f07bb557e7bd2d64a44448b527754",
+    "ff6732e2df0aa30aed788358fc97bf159c6522ef8ddcc31212185e1bcbb66411",
+    "cf0db0e13e8371b04ea77ee151ae7f49dd19f46611807c7ac3d437fef62779b0",
+    "17ae807941937e4a2277eabbf5c577b3ad692a9a05754a181ba0cca9f8b8a202",
+    "ee1b2ac64c1856081638854acdc3d6fa3b5a1e13ab66c25e5e4a174a5e5da73b",
+    "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  ],
+  "full_year_action_status": "CORPORATE_ACTION_EVENT_INVALID"
+}

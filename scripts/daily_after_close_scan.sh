@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Daily after-close Nifty 200 scan and retained G09 diary page.
+# Daily after-close equity scan and retained G09 diary page.
 #
 # Owned by this repository. The script, its systemd units and its installer all
 # live here; diary pages are written under the private evidence store, never to
@@ -38,6 +38,11 @@ DOPPLER_CONFIG_NAME=${SWING_DOPPLER_CONFIG:-dev}
 STAMP=${SWING_DATE_OVERRIDE:-$(date +%F)}
 DRY_RUN=${SWING_DRY_RUN:-0}
 SCAN_PROVIDER=${SWING_SCAN_PROVIDER:-nse-bhavcopy}
+export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
+case "$SWING_SCAN_UNIVERSE" in
+  nifty500|nifty200) ;;
+  *) echo "unknown scan universe: $SWING_SCAN_UNIVERSE" >&2; exit 2 ;;
+esac
 RESEARCH_TARGET_IST=${SWING_RESEARCH_TARGET_IST:-17:30}
 # Repair a checkout-local environment that was copied or moved. Set to 0 only
 # for tests that must not touch the invoking environment.
@@ -149,11 +154,47 @@ if [ ! -x "$DOPPLER" ]; then
   exit 2
 fi
 
+EXPECTED_NIFTY500_SOURCE=""
+if [ "$SWING_SCAN_UNIVERSE" = nifty500 ] && [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
+  echo "$(date -Is) universe_unavailable: Nifty 500 requires NSE Bhavcopy" >> "$LOG/scan-$STAMP.err"
+  exit 2
+fi
+# Bind today's official constituent source before the scan.
+if [ "$SCAN_PROVIDER" = "nse-bhavcopy" ]; then
+  UNIVERSE_REFRESH=${SWING_UNIVERSE_REFRESH_COMMAND:-$REPO/scripts/refresh_current_nifty200.py}
+  if ! PYTHONPATH="$REPO/src${PYTHONPATH:+:$PYTHONPATH}" timeout 60 \
+      "$REPO/.venv/bin/python" "$UNIVERSE_REFRESH" --storage-root "$STORE" --session "$STAMP" --universe "$SWING_SCAN_UNIVERSE" \
+      > "$LOG/universe-refresh-$STAMP.log" 2> "$LOG/universe-refresh-$STAMP.err"; then
+    echo "$(date -Is) universe_unavailable: same-session $SWING_SCAN_UNIVERSE evidence missing or changed" >> "$LOG/scan-$STAMP.err"
+    exit 3
+  fi
+fi
+
+if [ "$SWING_SCAN_UNIVERSE" = nifty500 ]; then
+  EXPECTED_NIFTY500_SOURCE=$(PYTHONPATH="$REPO/src${PYTHONPATH:+:$PYTHONPATH}"     "$REPO/.venv/bin/python" - "$STORE" "$STAMP" "$LOG/universe-refresh-$STAMP.log" <<'PYTHON_SOURCE'
+import sys
+from datetime import date
+from pathlib import Path
+
+from swing_trading_ai_assistant.historical_evaluation.fresh_universe import read_nifty500
+
+root, stamp, refresh_log = sys.argv[1:]
+_, value, _ = read_nifty500(Path(root), day=date.fromisoformat(stamp))
+if value["same_session_record_sha256"] != Path(refresh_log).read_text().strip():
+    raise SystemExit("universe refresh identity differs from current source")
+print(value["nifty500_source_sha256"])
+PYTHON_SOURCE
+  ) || exit 3
+  export SWING_EXPECTED_NIFTY500_SOURCE_SHA256="$EXPECTED_NIFTY500_SOURCE"
+fi
+
 # Suppose the provider stops answering mid-scan. Without a deadline one stalled
 # request consumes the whole pass and systemd eventually kills the unit, leaving
 # an empty page and no record. Fail fast, name the stage, and leave no artifact.
-SCAN_TIMEOUT=${SWING_SCAN_TIMEOUT:-3600}
-SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-evidence --output json --provider "$SCAN_PROVIDER")
+SCAN_TIMEOUT_DEFAULT=3600
+[ "$SWING_SCAN_UNIVERSE" != nifty500 ] || SCAN_TIMEOUT_DEFAULT=7200
+SCAN_TIMEOUT=${SWING_SCAN_TIMEOUT:-$SCAN_TIMEOUT_DEFAULT}
+SCAN_ARGS=(--storage-root "$STORE" "--$SWING_SCAN_UNIVERSE" --refresh --retain-decision-evidence --output json --provider "$SCAN_PROVIDER")
 
 # Provider capture preflight, before any scan, research, or analysis. The capture
 # has its own failure domain, so a later calendar or research failure cannot
@@ -163,12 +204,12 @@ SCAN_ARGS=(--storage-root "$STORE" --nifty200 --refresh --retain-decision-eviden
 CAPTURE_RECEIPT="$LOG/capture-$STAMP.json"
 CAPTURE_COMMAND=${SWING_CAPTURE_COMMAND:-$REPO/scripts/capture_provider_data.sh}
 CAPTURE_SERVICE=${SWING_CAPTURE_SERVICE:-}
-# The whole pass must fit swing-daily-scan.service TimeoutStartSec=7500:
+# The whole pass must fit swing-daily-scan.service TimeoutStartSec=11400:
 #   preflight (unit/lease wait + capture retry) 2700 (16:45 -> 17:30)
 #   + capture kill-after grace 30
-#   + scan 3600
+#   + scan 7200 (Nifty 500) or 3600 (legacy Nifty 200)
 #   + post-scan analysis/research/ledger reserve 600
-#   = 6930, leaving 570 seconds of margin.
+#   = up to 10530, leaving 870 seconds of margin.
 # The 2026-12-10 200-member NSE scan took about 1920 seconds on a warm cache
 # and exceeded 2400 seconds on the first cold run; 3600 covers the cold path.
 # The preflight budget is one deadline shared by the unit wait, the storage
@@ -182,7 +223,7 @@ CAPTURE_LOG="$LOG/capture-preflight-$STAMP.log"
 capture_receipt_complete() {
   [ -f "$CAPTURE_RECEIPT" ] || return 1
   [ "$(
-    python3 - "$CAPTURE_RECEIPT" "$SCAN_PROVIDER" "$STAMP" <<'PY'
+    python3 - "$CAPTURE_RECEIPT" "$SCAN_PROVIDER" "$STAMP" "$SWING_SCAN_UNIVERSE" "$EXPECTED_NIFTY500_SOURCE" <<'PY'
 import json
 import sys
 
@@ -207,8 +248,20 @@ try:
     failed = int(value.get("failed") or 0)
 except (TypeError, ValueError):
     failed = 1
+raw_identity = sessions.get("universe")
+adjusted_identity = adjusted.get("universe")
+source = sys.argv[5]
+source_matches = sys.argv[4] != "nifty500" or (
+    bool(source)
+    and isinstance(raw_identity, dict)
+    and isinstance(adjusted_identity, dict)
+    and raw_identity.get("nifty500_source_sha256") == source
+    and adjusted_identity.get("nifty500_source_sha256") == source
+)
 complete = (
-    value.get("status") == "COMPLETE"
+    source_matches
+    and value.get("status") == "COMPLETE"
+    and value.get("universe_name", "nifty200") == sys.argv[4]
     and value.get("provider") == provider
     and sessions.get("status") in {"COMPLETE", "SKIPPED"}
     and sessions.get("latest_session") == stamp
@@ -499,17 +552,6 @@ else
     > "$ANALYSIS" 2> "$LOG/analysis-$STAMP.err"
   echo "$(date -Is) swing_analysis_exit=$?" >> "$LOG/analysis-$STAMP.err"
 
-  symbol_args=""
-  for symbol in $SYMBOLS; do
-    symbol_args="$symbol_args --symbol $symbol"
-  done
-  # shellcheck disable=SC2086 # symbol_args is a built word list of validated symbols
-  run_with_secrets "$REPO/.venv/bin/market-data" research-run-current \
-    --contract-version v2 --provider "$SCAN_PROVIDER" $symbol_args \
-    --storage-root "$STORE" --output json \
-    > "$RESEARCH" 2> "$LOG/research-$STAMP.err"
-  echo "$(date -Is) research_exit=$?" >> "$LOG/research-$STAMP.err"
-
   # Read-only per-stock lifecycle projection over the retained artifacts.
   "$REPO/.venv/bin/swing-analysis" --lifecycle \
     --scan-json "$PAGE" --storage-root "$STORE" --provider "$SCAN_PROVIDER" \
@@ -525,6 +567,46 @@ heat_args=()
 if [ -n "${SWING_PORTFOLIO_HEAT_JSON:-}" ]; then
   heat_args+=(--portfolio-heat-json "$SWING_PORTFOLIO_HEAT_JSON")
 fi
+# Select dossiers from the same closed-bar decision projected next morning.
+# The scan and lifecycle remain intact as independently auditable diagnostics.
+strategy_digest=unavailable
+batch_args=()
+if selection=$("$REPO/.venv/bin/python" "$REPO/scripts/pass_report.py" \
+    --storage-root "$STORE" --artifacts-dir "$LOG" --date "$STAMP" \
+    --provider "$SCAN_PROVIDER" --retain-strategy --output watch "${heat_args[@]}" \
+    2> "$LOG/strategy-$STAMP.err") && [[ ${selection%%$'\n'*} =~ ^[a-f0-9]{64}$ ]]; then
+  strategy_digest=${selection%%$'\n'*}
+  SYMBOLS=""
+  if [[ $selection == *$'\n'* ]]; then
+    SYMBOLS=${selection#*$'\n'}
+  fi
+elif [ "$SCAN_PROVIDER" = "nse-bhavcopy" ]; then
+  SYMBOLS=""
+  echo "strategy unavailable; no strategy dossiers" >> "$LOG/scan-$STAMP.err"
+else
+  echo "strategy unavailable; legacy dossiers for diagnostics only" >> "$LOG/scan-$STAMP.err"
+fi
+rm -f "$RESEARCH"
+if [ -n "$SYMBOLS" ]; then
+  mapfile -t names <<< "$SYMBOLS"
+  # The provider contract admits at most ten names per dossier request.
+  for ((offset=0; offset<${#names[@]}; offset+=10)); do
+    symbol_args=()
+    for symbol in "${names[@]:offset:10}"; do
+      symbol_args+=(--symbol "$symbol")
+    done
+    dossier="$RESEARCH"
+    if ((offset)); then dossier="$LOG/research-$STAMP-batch-$offset.json"; fi
+    run_with_secrets "$REPO/.venv/bin/market-data" research-run-current \
+      --contract-version v2 --provider "$SCAN_PROVIDER" "${symbol_args[@]}" \
+      --storage-root "$STORE" --output json \
+      > "$dossier" 2>> "$LOG/research-$STAMP.err"
+    batch_code=$?
+    batch_args+=(--dossier-batch "$batch_code" "$dossier")
+    echo "$(date -Is) research_exit=$batch_code offset=$offset" >> "$LOG/scan-$STAMP.err"
+  done
+fi
+
 # Forward paper test books (Plan 94): retained bars only, lease-guarded
 # store, never fails the pass.
 "$REPO/.venv/bin/market-data" staged-paper-update \
@@ -535,7 +617,7 @@ echo "$(date -Is) staged_paper_exit=$?" >> "$LOG/scan-$STAMP.err"
 
 "$REPO/.venv/bin/python" "$REPO/scripts/pass_report.py" \
   --storage-root "$STORE" --artifacts-dir "$LOG" --date "$STAMP" \
-  --provider "$SCAN_PROVIDER" "${heat_args[@]}" \
+  --provider "$SCAN_PROVIDER" --decision-digest "$strategy_digest" "${heat_args[@]}" \
   > "$LOG/report-$STAMP.md" 2> "$LOG/report-$STAMP.err"
 echo "$(date -Is) pass_report_exit=$?" >> "$LOG/scan-$STAMP.err"
 
@@ -547,11 +629,15 @@ if [ -n "${SWING_LEDGER_ROOT:-}" ]; then
   ledger_args=(--scan-json "$PAGE" --ledger-root "$SWING_LEDGER_ROOT" \
     --storage-root "$STORE" --provider "$SCAN_PROVIDER" --status unconfirmed)
   [ -f "$ANALYSIS" ] && ledger_args+=(--analysis-json "$ANALYSIS")
+  if [ "$strategy_digest" != unavailable ]; then
+    ledger_args+=(--strategy-digest "$strategy_digest" "${batch_args[@]}")
+  fi
   [ -f "$RESEARCH" ] && ledger_args+=(--research-json "$RESEARCH")
   [ -f "$LIFECYCLE" ] && ledger_args+=(--lifecycle-json "$LIFECYCLE")
   [ -s "$FRESHNESS" ] && ledger_args+=(--freshness-json "$FRESHNESS")
-  ledger_args+=(--command "signal-decisions scan --nifty200 --refresh --retain-decision-evidence --provider $SCAN_PROVIDER")
+  ledger_args+=(--command "signal-decisions scan --$SWING_SCAN_UNIVERSE --refresh --retain-decision-evidence --provider $SCAN_PROVIDER")
   [ -f "$ANALYSIS" ] && ledger_args+=(--command "swing-analysis --scan-json scan-$STAMP.json --provider $SCAN_PROVIDER --tier-version v2")
+  ledger_args+=(--command "pass_report.py --retain-strategy --output watch --provider $SCAN_PROVIDER (decision status: ${strategy_digest:0:8})")
   [ -f "$RESEARCH" ] && ledger_args+=(--command "market-data research-run-current --contract-version v2 --provider $SCAN_PROVIDER")
   "$REPO/.venv/bin/python" "$REPO/scripts/write_scan_ledger_entry.py" \
     "${ledger_args[@]}" > "$LOG/ledger-$STAMP.log" 2>&1

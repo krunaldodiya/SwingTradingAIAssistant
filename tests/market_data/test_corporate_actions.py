@@ -232,7 +232,7 @@ def test_provider_envelope_bounds_and_unknown_fields_fail_closed(
     ("mutation", "expected"),
     (
         (lambda event: event.update(name="Merger"), CorporateActionCorruptError),
-        (lambda event: event.update(amount=0), CorporateActionCorruptError),
+        (lambda event: event.update(amount=1), CorporateActionCorruptError),
         (lambda event: event.update(ratio="0:1"), CorporateActionCorruptError),
         (
             lambda event: event["event_details"].append(  # type: ignore[union-attr]
@@ -1259,3 +1259,49 @@ def test_store_rejects_invalid_public_inputs_without_filesystem_mutation(
                 isin="invalid", knowledge_cutoff=datetime(2026, 8, 10, tzinfo=UTC)
             )
     assert "corporate_action_snapshots" not in os.listdir(tmp_path)
+
+
+def test_upstox_bonus_date_case_alias_preserves_validation() -> None:
+    event = _provider_event("Bonus")
+    details = event["event_details"]
+    assert isinstance(details, list)
+
+    def fetch() -> CorporateActionSnapshotV1:
+        payload = json.dumps({"status": "success", "data": [event]}).encode()
+        return _client(payload)[0].fetch_strict(_ISIN, _TOKEN)
+
+    original = fetch()
+    details[4]["name"] = "Ex Bonus date"
+    assert fetch() == original
+    details.append({"name": "Ex bonus date", "value": "11 Aug 2026"})
+    with pytest.raises(CorporateActionCorruptError):
+        fetch()
+    details.pop()
+    details[4]["value"] = "12 Aug 2026"
+    with pytest.raises(CorporateActionCorruptError):
+        fetch()
+
+
+@pytest.mark.parametrize("kind", ["Bonus", "Split"])
+def test_noncash_zero_requires_matching_ratio_and_ex_date(kind: str) -> None:
+    event = _provider_event(kind)
+    details = event["event_details"]
+    assert isinstance(details, list)
+
+    def fetch() -> CorporateActionSnapshotV1:
+        payload = json.dumps({"status": "success", "data": [event]}).encode()
+        return _client(payload)[0].fetch_strict(_ISIN, _TOKEN)
+
+    original = fetch()
+    for amount in (0, 0.0):
+        event["amount"] = amount
+        assert fetch() == original
+    for invalid in (False, "0", 1, -1):
+        event["amount"] = invalid
+        with pytest.raises(CorporateActionCorruptError):
+            fetch()
+    event["amount"] = 0
+    for index in (3, 4):
+        event["event_details"] = details[:index] + details[index + 1 :]
+        with pytest.raises(CorporateActionCorruptError):
+            fetch()

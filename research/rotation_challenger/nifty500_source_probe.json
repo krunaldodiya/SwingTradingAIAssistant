@@ -1,0 +1,17 @@
+{
+  "official_nifty500_price": [
+    "https://www.niftyindices.com/Backpage.aspx/getHistoricaldatatabletoString",
+    "JSONDecodeError",
+    null
+  ],
+  "official_nifty500_tri": [
+    "https://www.niftyindices.com/Backpage.aspx/getTotalReturnIndexString",
+    "JSONDecodeError",
+    null
+  ],
+  "official_nifty500_constituents": [
+    "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
+    200,
+    32711
+  ]
+}

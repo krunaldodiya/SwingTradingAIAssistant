@@ -2081,6 +2081,7 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
         ("swing-growth-v3", 8, 1.5, 20.0, 15.0),
         ("swing-growth-v3-active", 12, 1.25, 15.0, 18.0),
         ("swing-growth-v4", 8, 1.5, 20.0, 15.0),
+        ("swing-growth-v5", 8, 1.5, 20.0, 15.0),
     ):
         capsys.readouterr()
         assert (
@@ -2100,7 +2101,12 @@ def test_bull_trend_regime_dynamic_unfiltered_and_profiles(
         v3_assump = v3_payload["execution_assumptions"]
         assert v3_assump["profile"] == profile_name
         assert v3_assump["bull_trend_regime"] is True
-        assert v3_assump["bear_sitout_regime"] is (profile_name == "swing-growth-v4")
+        assert v3_assump["bear_sitout_regime"] is (
+            profile_name in ("swing-growth-v4", "swing-growth-v5")
+        )
+        assert v3_assump["bear_sitout_slope_regime"] is (
+            profile_name == "swing-growth-v5"
+        )
         assert v3_assump["trail_mode"] == "low15"
         assert v3_assump["trail_same_bar_trigger"] == "CLOSE_BELOW_LOW15"
         assert list(v3_payload["strategies"].keys()) == ["pure_pa_smc_20d_pb"]
@@ -2126,10 +2132,13 @@ def test_regime_for_bar_bear_sitout_matrix() -> None:
         pct50: float,
         bull: bool,
         sitout: bool,
+        slope: bool = False,
+        prev_pct50: float = 60.0,
     ) -> tuple[str, bool]:
         pct20_by_date = dict.fromkeys(all_dates, 40.0)
         pct50_by_date = dict.fromkeys(all_dates, 60.0)
         pct50_by_date[target] = pct50
+        pct50_by_date[all_dates[idx - 20]] = prev_pct50
         return _regime_for_bar(
             idx,
             all_dates,
@@ -2138,6 +2147,7 @@ def test_regime_for_bar_bear_sitout_matrix() -> None:
             bm20,
             bull_trend_regime=bull,
             bear_sitout_regime=sitout,
+            bear_sitout_slope_regime=slope,
         )
 
     # Sit-out fires on breadth majority alone, even with bull on and bm20 positive.
@@ -2168,6 +2178,63 @@ def test_regime_for_bar_bear_sitout_matrix() -> None:
         "HEALTHY_RECOVERY_THRUST",
         True,
     )
+    # Slope gate: falling breadth blocks, rising/flat breadth re-admits.
+    assert _label(
+        bm20=1.0, pct50=40.0, bull=True, sitout=True, slope=True, prev_pct50=60.0
+    ) == ("WEAK_OR_DETERIORATING", False)
+    assert _label(
+        bm20=1.0, pct50=40.0, bull=True, sitout=True, slope=True, prev_pct50=30.0
+    ) == ("BULL_TREND_POSITIVE", True)
+    assert _label(
+        bm20=1.0, pct50=40.0, bull=True, sitout=True, slope=True, prev_pct50=40.0
+    ) == ("BULL_TREND_POSITIVE", True)
+    assert _label(
+        bm20=1.0, pct50=60.0, bull=True, sitout=True, slope=True, prev_pct50=70.0
+    ) == ("BULL_TREND_POSITIVE", True)
+    # Slope off preserves v4 binary behaviour.
+    assert _label(
+        bm20=1.0, pct50=40.0, bull=True, sitout=True, slope=False, prev_pct50=30.0
+    ) == ("WEAK_OR_DETERIORATING", False)
+    # No prior breadth (idx<20): no sit-out.
+    early_pct50 = dict.fromkeys(all_dates, 60.0)
+    early_pct50[all_dates[10]] = 40.0
+    assert _regime_for_bar(
+        10,
+        all_dates,
+        dict.fromkeys(all_dates, 40.0),
+        early_pct50,
+        1.0,
+        bull_trend_regime=True,
+        bear_sitout_regime=True,
+        bear_sitout_slope_regime=True,
+    ) == ("BULL_TREND_POSITIVE", True)
+    # Missing or non-finite prior breadth: no sit-out (legacy/bull preserved).
+    missing_prev = dict.fromkeys(all_dates, 60.0)
+    missing_prev[target] = 40.0
+    del missing_prev[all_dates[idx - 20]]
+    assert _regime_for_bar(
+        idx,
+        all_dates,
+        dict.fromkeys(all_dates, 40.0),
+        missing_prev,
+        1.0,
+        bull_trend_regime=True,
+        bear_sitout_regime=True,
+        bear_sitout_slope_regime=True,
+    ) == ("BULL_TREND_POSITIVE", True)
+    nan_prev = dict.fromkeys(all_dates, 60.0)
+    nan_prev[target] = 40.0
+    nan_prev[all_dates[idx - 20]] = float("nan")
+    assert _regime_for_bar(
+        idx,
+        all_dates,
+        dict.fromkeys(all_dates, 40.0),
+        nan_prev,
+        1.0,
+        bull_trend_regime=True,
+        bear_sitout_regime=True,
+        bear_sitout_slope_regime=True,
+    ) == ("BULL_TREND_POSITIVE", True)
 
 
 def test_simulate_portfolio_tracks_scaled_active_heat_under_dynamic_scaling() -> None:

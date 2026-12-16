@@ -1,0 +1,112 @@
+{
+  "official_constituents": {
+    "retrieved_at": "2026-12-16T05:56:39.774651+00:00",
+    "session": "2026-12-16",
+    "source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
+    "source_csv_sha256": "f010a10a22caf7cf7fbf7c61fa75a50976b568e0f5cea1bb485744aa1d818c23",
+    "source_rows": 500,
+    "series_counts": {
+      "EQ": 496,
+      "RR": 3,
+      "BE": 1
+    },
+    "supported_eq": 496
+  },
+  "isolated_history": {
+    "first": "2026-06-09",
+    "last": "2026-12-14",
+    "retained_sessions_used": 130,
+    "admitted_supported_members": 492,
+    "supported_members_with_aligned_120": 492,
+    "without_full_requested_window": {
+      "VAML": {
+        "full_window_capture": "download failed: HISTORY_INCOMPLETE",
+        "exact_raw_print_sessions": 126
+      },
+      "VEDPOWER": {
+        "full_window_capture": "download failed: HISTORY_INCOMPLETE",
+        "exact_raw_print_sessions": 126
+      },
+      "VISL": {
+        "full_window_capture": "download failed: HISTORY_INCOMPLETE",
+        "exact_raw_print_sessions": 126
+      },
+      "VOGL": {
+        "full_window_capture": "download failed: HISTORY_INCOMPLETE",
+        "exact_raw_print_sessions": 126
+      }
+    },
+    "warmup_first": "2026-06-23",
+    "warmup_last": "2026-12-14",
+    "admitted_supported_members_after_exact_window_retry": 496,
+    "supported_members_with_aligned_120_after_retry": 496,
+    "exact_120_retry_receipt_sha256": "9c5db111d971e2444561e2c79886fab4e179017ed47a4bace35ecb587641df81",
+    "exact_120_retry_member_rows": {
+      "INE1CDF01017:NSE:VAML": 120,
+      "INE1CLE01013:NSE:VISL": 120,
+      "INE694L01019:NSE:VEDPOWER": 120,
+      "INE704J01044:NSE:VOGL": 120
+    },
+    "official_price_index_exact_session_agreement": 120
+  },
+  "installed_store_prior_to_capture": {
+    "supported_eq_with_aligned_120_sessions": 200,
+    "supported_eq_without_adjusted_observations": 296,
+    "as_of": "2026-12-15",
+    "governed_calendar_2026_08_01_to_2026_12_15_sessions": 92,
+    "input_gaps": "official date-bounded calendar has gaps before August"
+  },
+  "effects": {
+    "production_jobs_manually_started": false,
+    "isolated_warmup_installed": false
+  },
+  "installed_backfill": {
+    "mode": "exact-session NSE Bhavcopy integrated downloader (append only)",
+    "start": "2026-06-23",
+    "end": "2026-12-14",
+    "supported_eq_before": 200,
+    "cohorts": [
+      {
+        "members": 100,
+        "rows": 12000,
+        "source_requests": 1,
+        "dataset_sha256": "6c22becd03ff2359f65c44756cefc78656be6cf0ba3294411887a9516007c89d"
+      },
+      {
+        "members": 100,
+        "rows": 12000,
+        "source_requests": 1,
+        "dataset_sha256": "e1d33e1fce706eaaa6a0f6daea2e539946f036c9d478ca266d45ff29f0a88113"
+      },
+      {
+        "members": 96,
+        "rows": 11520,
+        "source_requests": 1,
+        "dataset_sha256": "ad6ed4ea1dca22a708c95b4aabcae8652d9f42daa5327c1ec8abc6d236cbbbdb"
+      }
+    ],
+    "verified_ticker_aliases": {
+      "HEGAM": "HEG",
+      "ICICILIFE": "ICICIPRULI"
+    },
+    "split_identity_evidence": {
+      "TDPOWERSYS": "https://nsearchives.nseindia.com/content/circulars/CML75855.pdf"
+    },
+    "supported_eq_after": 496,
+    "supported_eq_with_aligned_120": 496
+  },
+  "isolated_default_replay": {
+    "fixture_total_roster": 500,
+    "fixture_eq_warm_histories": 496,
+    "steps": [
+      "canonical evidence recording",
+      "evening V3 decision and report",
+      "strict morning projection"
+    ],
+    "identical_ordered_picks_and_digest": true,
+    "tamper_and_wrong_universe_rejected": true,
+    "provider_observations_and_bars": "fixtures",
+    "installed_wrappers": "WOULD_SCAN and WOULD_PROJECT",
+    "production_invocations": 0
+  }
+}

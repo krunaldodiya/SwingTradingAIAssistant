@@ -1,0 +1,121 @@
+{
+  "status": "retrospective_fixed_rules_not_walk_forward_selection",
+  "end": "2026-12-14",
+  "data_identity": "b3e3c88423d09a8e8deea6ced621e2e89ff56d214d4f5b1423e0e846e6715636",
+  "input_hashes": {
+    "rotation.csv": "50171005e4d832889405c0ee67f0f7e442ac9ae269b9e1c33c5efc991db4740b",
+    "periods.csv": "94cc1c38f513b3473d51175900fcfc4febbd631f356f4a0f50ad72a0c11e09c9",
+    "rolling.csv": "63a27ae9b09ca5c48f5c4454c6c36e7806ce2f3d61df9fdd899ea50acdade451",
+    "daily.csv": "e31edb3003f87162734d5b9d2de029091c78d0ea94b5951731121c70149d769e"
+  },
+  "results": [
+    {
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "full_cagr": 6.732397085857733,
+      "full_max_drawdown": -50.72607695604011,
+      "worst_60_month_cagr": -11.034715329489408,
+      "retrospective_2021_2026_cagr": 20.851765766087603,
+      "retrospective_2021_2026_drawdown": -21.53095346085302
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "full_cagr": 4.633111049813432,
+      "full_max_drawdown": -49.23221894358346,
+      "worst_60_month_cagr": -10.45645252393772,
+      "retrospective_2021_2026_cagr": 16.426253417991312,
+      "retrospective_2021_2026_drawdown": -21.798295283200176
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "full_cagr": 0.012967803107311049,
+      "full_max_drawdown": -64.32408672081986,
+      "worst_60_month_cagr": -16.474656173377312,
+      "retrospective_2021_2026_cagr": 13.475269427764957,
+      "retrospective_2021_2026_drawdown": -27.86841674834707
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "full_cagr": 8.574724616302753,
+      "full_max_drawdown": -39.63007333028844,
+      "worst_60_month_cagr": -8.907426537363229,
+      "retrospective_2021_2026_cagr": 20.9015565533226,
+      "retrospective_2021_2026_drawdown": -23.156907626636347
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "full_cagr": 5.732608857509791,
+      "full_max_drawdown": -43.14006612433633,
+      "worst_60_month_cagr": -10.027735905944423,
+      "retrospective_2021_2026_cagr": 15.960774272555266,
+      "retrospective_2021_2026_drawdown": -26.266528689706668
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "full_cagr": 1.5311164042747016,
+      "full_max_drawdown": -54.75207411217118,
+      "worst_60_month_cagr": -14.104602427939295,
+      "retrospective_2021_2026_cagr": 12.95651241368554,
+      "retrospective_2021_2026_drawdown": -28.963414324271263
+    },
+    {
+      "model": "fast",
+      "bps": 25,
+      "full_cagr": 22.16309255514213,
+      "full_max_drawdown": -43.22597184118856,
+      "worst_60_month_cagr": -1.4751545261004861,
+      "retrospective_2021_2026_cagr": 35.867284736635405,
+      "retrospective_2021_2026_drawdown": -25.305419031273402
+    },
+    {
+      "model": "fast",
+      "bps": 50,
+      "full_cagr": 20.61212856738348,
+      "full_max_drawdown": -43.867231247907625,
+      "worst_60_month_cagr": -2.5827323735618024,
+      "retrospective_2021_2026_cagr": 34.03017735336385,
+      "retrospective_2021_2026_drawdown": -25.475710603661927
+    },
+    {
+      "model": "fast",
+      "bps": 100,
+      "full_cagr": 17.370392184344887,
+      "full_max_drawdown": -45.71575141630414,
+      "worst_60_month_cagr": -5.024260931950641,
+      "retrospective_2021_2026_cagr": 30.27910244984944,
+      "retrospective_2021_2026_drawdown": -25.990334455302122
+    },
+    {
+      "model": "breadth",
+      "bps": 25,
+      "full_cagr": 19.291547219654426,
+      "full_max_drawdown": -28.041356865443422,
+      "worst_60_month_cagr": 2.2513433172845376,
+      "retrospective_2021_2026_cagr": 28.99064279502084,
+      "retrospective_2021_2026_drawdown": -20.705765516560938
+    },
+    {
+      "model": "breadth",
+      "bps": 50,
+      "full_cagr": 17.996493476995788,
+      "full_max_drawdown": -29.688235289904974,
+      "worst_60_month_cagr": 1.1807113914689138,
+      "retrospective_2021_2026_cagr": 27.621137682002296,
+      "retrospective_2021_2026_drawdown": -21.176992189735355
+    },
+    {
+      "model": "breadth",
+      "bps": 100,
+      "full_cagr": 15.432259721249908,
+      "full_max_drawdown": -32.485165613457255,
+      "worst_60_month_cagr": -0.9164989624475983,
+      "retrospective_2021_2026_cagr": 24.85575235403925,
+      "retrospective_2021_2026_drawdown": -22.278182160967585
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "rank_csv_sha256": "5a6a81c9eff8d06144abecc1965f97625821858d4dde49911968a63453a005cb",
+  "ledger_sha256": "310b9a6f2bbce85c75229295d78a3434ca3f671ace35a9327cf0bc1df293d3b2",
+  "reviewed_pdf_claims": 88,
+  "distinct_annual_sets_across_isins": 915,
+  "by_year": {
+    "2015": {
+      "ranks": 100,
+      "opportunities": 3950,
+      "single_available": 1553,
+      "triple_available": 311,
+      "single_passing": 80,
+      "triple_passing": 0
+    },
+    "2016": {
+      "ranks": 98,
+      "opportunities": 4594,
+      "single_available": 437,
+      "triple_available": 236,
+      "single_passing": 0,
+      "triple_passing": 0
+    },
+    "2017": {
+      "ranks": 100,
+      "opportunities": 7275,
+      "single_available": 0,
+      "triple_available": 0,
+      "single_passing": 0,
+      "triple_passing": 0
+    },
+    "2018": {
+      "ranks": 98,
+      "opportunities": 4957,
+      "single_available": 84,
+      "triple_available": 0,
+      "single_passing": 0,
+      "triple_passing": 0
+    },
+    "2019": {
+      "ranks": 98,
+      "opportunities": 4787,
+      "single_available": 256,
+      "triple_available": 0,
+      "single_passing": 0,
+      "triple_passing": 0
+    },
+    "2020": {
+      "ranks": 100,
+      "opportunities": 6569,
+      "single_available": 177,
+      "triple_available": 0,
+      "single_passing": 0,
+      "triple_passing": 0
+    },
+    "2021": {
+      "ranks": 100,
+      "opportunities": 15008,
+      "single_available": 76,
+      "triple_available": 0,
+      "single_passing": 0,
+      "triple_passing": 0
+    },
+    "2022": {
+      "ranks": 100,
+      "opportunities": 8914,
+      "single_available": 96,
+      "triple_available": 0,
+      "single_passing": 0,
+      "triple_passing": 0
+    },
+    "2023": {
+      "ranks": 98,
+      "opportunities": 16141,
+      "single_available": 5832,
+      "triple_available": 109,
+      "single_passing": 64,
+      "triple_passing": 0
+    },
+    "2024": {
+      "ranks": 100,
+      "opportunities": 24104,
+      "single_available": 11708,
+      "triple_available": 174,
+      "single_passing": 100,
+      "triple_passing": 0
+    },
+    "2025": {
+      "ranks": 98,
+      "opportunities": 13464,
+      "single_available": 3671,
+      "triple_available": 96,
+      "single_passing": 74,
+      "triple_passing": 0
+    },
+    "2026": {
+      "ranks": 94,
+      "opportunities": 14167,
+      "single_available": 121,
+      "triple_available": 111,
+      "single_passing": 0,
+      "triple_passing": 0
+    }
+  },
+  "single_year_gate": true,
+  "single_qualifying_years": [
+    2015,
+    2023,
+    2024,
+    2025
+  ],
+  "three_year_gate": false
+}

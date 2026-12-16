@@ -14,7 +14,12 @@ from swing_trading_ai_assistant.market_data.http import (
 )
 
 from .directory import CompanyRecord, list_companies
-from .fetch import LIST_PERIODS, FundamentalsFetchError, fetch_symbol
+from .fetch import (
+    LIST_PERIODS,
+    FundamentalsFetchError,
+    fetch_symbol,
+    filing_inventory_audit,
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -49,6 +54,10 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Include non-EQ series (default: main EQ segment only)",
     )
+    audit = subparsers.add_parser(
+        "inventory-audit", help="Audit a retained exchange filing inventory offline"
+    )
+    audit.add_argument("--inventory-dir", type=Path, required=True)
     return parser
 
 
@@ -77,6 +86,9 @@ def main(
 ) -> int:
     """Run the fundamentals CLI. Exit 0 clean, 3 typed/item failures."""
     args = _build_parser().parse_args(list(argv) if argv is not None else None)
+    if args.command == "inventory-audit":
+        print(json.dumps(filing_inventory_audit(args.inventory_dir), indent=2))
+        return 0
     if args.command == "companies":
         try:
             records = list_companies(

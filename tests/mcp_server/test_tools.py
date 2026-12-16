@@ -95,10 +95,15 @@ def test_research_current_builds_exact_command(tmp_path: Path) -> None:
     ]
 
 
-def test_scan_requires_universe_or_symbols(tmp_path: Path) -> None:
+def test_scan_defaults_to_nifty500(tmp_path: Path) -> None:
     result = call_tool("scan", {"storage_root": str(tmp_path)}, runner=_ok_runner)
-    assert result["isError"] is True
-    assert "universe or symbols" in result["content"][0]["text"]
+    assert not result["isError"]
+    assert json.loads(result["content"][0]["text"])["command"][-4:] == [
+        "--provider",
+        "nse-bhavcopy",
+        "--output",
+        "json",
+    ]
 
 
 def test_scan_builds_nifty200_command(tmp_path: Path) -> None:

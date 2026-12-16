@@ -30,6 +30,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import cast
 
+from swing_trading_ai_assistant.historical_evaluation import strategy_report
 from swing_trading_ai_assistant.market_data.research_tier import (
     evaluate_research_tier,
     summarize_research_tiers,
@@ -463,6 +464,53 @@ def _daily_provider_label(provider: str) -> str:
     return "BharatStock daily history"
 
 
+def _strategy_lines(snapshot: Json, batches: list[list[str]], stamp: str) -> list[str]:
+    watch = [str(x) for x in _sequence(snapshot.get("research_watch"))]
+    lines = [
+        "## Shared strategy research",
+        "",
+        f"- Profile `{snapshot['profile']}`",
+        f"- Decision `{snapshot['digest']}`",
+        "- Ordered watch · " + (", ".join(watch) or "none"),
+    ]
+    for number, offset in enumerate(range(0, len(watch), 10)):
+        suffix = f"-batch-{offset}" if offset else ""
+        name = f"research-{stamp}{suffix}.json"
+        expected = watch[offset : offset + 10]
+        if number >= len(batches) or Path(batches[number][1]).name != name:
+            lines.append(f"- `{name}` missing")
+            continue
+        code, path = batches[number]
+        rows = _dossier_by_symbol(_load(path)) if code == "0" else {}
+        lines.append(f"- `{name}` exit {int(code)}")
+        for symbol in expected:
+            item = rows.get(symbol)
+            if not item or item.get("selected_evidence_end_session") != stamp:
+                lines.append(f"  - {symbol} · dossier unavailable for this session")
+                continue
+            lines.append(f"  - {symbol} · {item.get('research_status')}")
+            lines.extend(_dossier_lines(item))
+    return [*lines, "", "## Legacy scan diagnostics", ""]
+
+
+def _scheduled_lines(args: argparse.Namespace, envelope: Json, stamp: str) -> list[str]:
+    if not args.strategy_digest:
+        return []
+    path = Path(args.scan_json).with_name(f"strategy-{stamp}.json")
+    row = _load(str(path)) or {}
+    scan = _scan_section(envelope)
+    analysis = _load(args.analysis_json) or {}
+    if row.get("digest") != args.strategy_digest:
+        raise ValueError("strategy digest mismatch")
+    snapshot = strategy_report.projection(
+        row,
+        stamp,
+        str(scan.get("result_identity_sha256")),
+        _text(analysis.get("report_identity_sha256")),
+    )
+    return _strategy_lines(snapshot, args.dossier_batch, stamp)
+
+
 def build_entry(
     *,
     scan_envelope: Json,
@@ -472,6 +520,7 @@ def build_entry(
     now: datetime,
     status: str,
     commands: list[str],
+    strategy_lines: list[str] | None = None,
     backfill_note: str | None = None,
     handle: str | None = None,
     freshness: Json | None = None,
@@ -490,13 +539,15 @@ def build_entry(
     research_tiers = _research_tier_by_symbol(analysis)
     dossiers = _dossier_by_symbol(research)
     candidates = _rows(scan.get("candidates"))
+    scope = "Nifty 500" if scan.get("universe_type") == "NIFTY_500" else "Nifty 200"
+    member_count = scan.get("total_stocks_scanned", 200)
 
     lines = [
         "---",
         f"date: {now.strftime('%Y-%m-%d %H:%M')} IST",
         "type: scan-review",
-        f"scope: Nifty 200 exact universe (200 members) - completed session {scope_session}",
-        "sources: Official Nifty 200 membership; Upstox quote/circuit/corporate-action "
+        f"scope: {scope} exact universe ({member_count} members) - completed session {scope_session}",
+        f"sources: Official {scope} membership; Upstox quote/circuit/corporate-action "
         f"safety evidence; {_daily_provider_label(provider)}",
         f"evidence: decision-evidence handle {evidence_handle}; scan schema "
         f"{_text(scan.get('schema'))}; scan result identity "
@@ -507,7 +558,7 @@ def build_entry(
         "",
         "## Question / context",
         "",
-        "Scheduled after-close Nifty 200 research pass: integrated scan, provisional "
+        f"Scheduled after-close {scope} research pass: integrated scan, provisional "
         "candidate analysis, and per-stock dossiers for validated candidates only.",
         *((["", backfill_note]) if backfill_note else []),
         "",
@@ -526,6 +577,7 @@ def build_entry(
         "",
         "## Outcome",
         "",
+        *(strategy_lines or []),
         *_outcome_lines(scan, analysis, lifecycle),
     ]
     if candidates:
@@ -535,14 +587,19 @@ def build_entry(
                 _candidate_lines(
                     candidate,
                     policies.get(symbol) if symbol else None,
-                    dossiers.get(symbol) if symbol else None,
+                    dossiers.get(symbol) if symbol and not strategy_lines else None,
                     freshness,
                     research_tiers.get(symbol) if symbol else None,
                 )
             )
     else:
         lines.extend(
-            ["No candidate passed the causal and safety screen this session.", ""]
+            [
+                "No legacy scan candidates."
+                if strategy_lines
+                else "No candidate passed the causal and safety screen this session.",
+                "",
+            ]
         )
     lines.extend(_reason_table(scan))
     lines.extend(
@@ -581,7 +638,9 @@ def _write_lock(ledger_root: Path) -> Generator[Path]:
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
-def resolve_target(ledger_root: Path, stamp: str, handle: str) -> Path:
+def resolve_target(
+    ledger_root: Path, stamp: str, handle: str, universe: str = "nifty200"
+) -> Path:
     """Return a path whose name is unique for this exact handle.
 
     An eight-character prefix is readable but not collision-free. On a clash the
@@ -591,20 +650,22 @@ def resolve_target(ledger_root: Path, stamp: str, handle: str) -> Path:
     directory = ledger_root / "entries" / stamp[:4]
     slug = handle or "nohandle"
     for width in (8, 16, 32, len(slug)):
-        candidate = directory / f"{stamp}-{slug[:width]}-nifty200-scan.md"
+        candidate = directory / f"{stamp}-{slug[:width]}-{universe}-scan.md"
         if not candidate.exists():
             return candidate
         if handle and handle in candidate.read_text(errors="replace"):
             return candidate
     index = 2
     while True:
-        candidate = directory / f"{stamp}-{slug}-{index}-nifty200-scan.md"
+        candidate = directory / f"{stamp}-{slug}-{index}-{universe}-scan.md"
         if not candidate.exists():
             return candidate
         index += 1
 
 
-def existing_entry(ledger_root: Path, stamp: str, handle: str) -> Path | None:
+def existing_entry(
+    ledger_root: Path, stamp: str, handle: str, universe: str = "nifty200"
+) -> Path | None:
     """Return an entry that already records this handle.
 
     The stamp is derived, so it can change when retained evidence becomes
@@ -615,18 +676,18 @@ def existing_entry(ledger_root: Path, stamp: str, handle: str) -> Path | None:
         entries = ledger_root / "entries"
         if not entries.is_dir():
             return None
-        for path in sorted(entries.glob("*/*-nifty200-scan.md")):
+        for path in sorted(entries.glob("*/*-nifty[25]00-scan.md")):
             if handle in path.read_text(errors="replace"):
                 return path
         return None
     directory = ledger_root / "entries" / stamp[:4]
     if not directory.is_dir():
         return None
-    for path in sorted(directory.glob(f"{stamp}-*-nifty200-scan.md")):
+    for path in sorted(directory.glob(f"{stamp}-*-{universe}-scan.md")):
         text = path.read_text(errors="replace")
         if handle and handle in text:
             return path
-        if not handle and path.name == f"{stamp}-nohandle-nifty200-scan.md":
+        if not handle and path.name == f"{stamp}-nohandle-{universe}-scan.md":
             return path
     return None
 
@@ -686,11 +747,25 @@ def _write_entry(
     if not ledger_root.is_dir():
         print("ledger_entry_failed: ledger root unavailable", file=sys.stderr)
         return 2
-    prior = existing_entry(ledger_root, stamp, handle) if stamp else None
+    universe = (
+        "nifty500"
+        if _scan_section(envelope).get("universe_type") == "NIFTY_500"
+        else "nifty200"
+    )
+    prior = existing_entry(ledger_root, stamp, handle, universe) if stamp else None
     if prior is not None:
         print(f"ledger_entry_exists: {prior}")
         return 0
+    try:
+        strategy_lines = _scheduled_lines(args, envelope, stamp)
+    except (OSError, KeyError, TypeError, ValueError):
+        print(
+            "ledger_entry_failed: shared decision unavailable or mismatched",
+            file=sys.stderr,
+        )
+        return 2
     text = build_entry(
+        strategy_lines=strategy_lines,
         scan_envelope=envelope,
         analysis=_load(args.analysis_json),
         research=_load(args.research_json),
@@ -710,16 +785,16 @@ def _write_entry(
             else None
         ),
     )
-    target = resolve_target(ledger_root, stamp, handle)
+    target = resolve_target(ledger_root, stamp, handle, universe)
     target.parent.mkdir(parents=True, exist_ok=True)
     with _write_lock(ledger_root):
         # Re-check under the lock: a concurrent writer may have recorded this
         # handle between our earlier check and now.
-        prior = existing_entry(ledger_root, stamp, handle) if stamp else None
+        prior = existing_entry(ledger_root, stamp, handle, universe) if stamp else None
         if prior is not None:
             print(f"ledger_entry_exists: {prior}")
             return 0
-        target = resolve_target(ledger_root, stamp, handle)
+        target = resolve_target(ledger_root, stamp, handle, universe)
         # Publish atomically: the final name never exists until the complete,
         # correctly permissioned content is in place. An interruption can then
         # only leave a temporary file, never a partial record that a retry would
@@ -777,6 +852,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scan-json", required=True)
     parser.add_argument("--analysis-json")
     parser.add_argument("--research-json")
+    parser.add_argument("--strategy-digest")
+    parser.add_argument("--dossier-batch", action="append", nargs=2, default=[])
     parser.add_argument("--lifecycle-json")
     parser.add_argument("--freshness-json")
     parser.add_argument("--storage-root")

@@ -1,0 +1,106 @@
+{
+  "scenario": "diagnose uncorrected V3 control; results stay unranked pending listing and fractional evidence",
+  "known_ex_date": "2022-06-06",
+  "quotes": [
+    {
+      "date": "2022-06-03",
+      "isin": "INE200M01013",
+      "close_inr": "1100.45",
+      "bhavcopy_sha256": "6282d46a01f3f818385cbc0045c4e302fe75ea3f091c9d72e5db4b45237321f2"
+    },
+    {
+      "date": "2022-06-06",
+      "isin": "INE200M01013",
+      "close_inr": "733.05",
+      "bhavcopy_sha256": "2aaaa97a4c1438123ac6ef947969d1b70d187ee6f0778d57619e4bb2650b6abc"
+    },
+    {
+      "date": "2022-06-07",
+      "isin": "INE200M01013",
+      "close_inr": "743.1",
+      "bhavcopy_sha256": "1825e6a6f5aa73cfaa80b8e7b73ab4e47a5725917deda245a836b9093b289c0a"
+    },
+    {
+      "date": "2022-06-09",
+      "isin": "INE200M01013",
+      "close_inr": "740",
+      "bhavcopy_sha256": "bb99ccf38fdc51f7a7f73c9ad63150d1c9c249a557c6ae47e7d099ff2f7041db"
+    },
+    {
+      "date": "2022-06-10",
+      "isin": "INE200M01013",
+      "close_inr": "754.5",
+      "bhavcopy_sha256": "f9aa16ccec9d553d63a1841944c3a9c3fb70ffca966b94cbc420d492e3dbe548"
+    },
+    {
+      "date": "2022-06-23",
+      "isin": "INE200M01013",
+      "close_inr": "753.55",
+      "bhavcopy_sha256": "5d2cf258404f38cdef22a1fa18b5c6ced5c623a1f5b85587ab22eaa4e6c69263"
+    },
+    {
+      "date": "2022-06-24",
+      "isin": "INE200M01013",
+      "close_inr": "770.5",
+      "bhavcopy_sha256": "e46f622d289b69d02f8544136e9c8c4f072f92ae251ea6a4211276948675000e"
+    }
+  ],
+  "accounts": [
+    {
+      "bps": 25,
+      "shares_before_ex_date": 99,
+      "whole_bonus_shares": 49,
+      "fractional_entitlement": 0.5,
+      "legacy_fills_for_instrument": [
+        [
+          "2022-04-26",
+          "OPEN",
+          "INE200M01013",
+          "BUY",
+          99,
+          1126.0,
+          139.3425,
+          "portfolio"
+        ],
+        [
+          "2022-06-06",
+          "OPEN",
+          "INE200M01013",
+          "SELL",
+          99,
+          749.9,
+          92.800125,
+          "portfolio"
+        ]
+      ]
+    },
+    {
+      "bps": 50,
+      "shares_before_ex_date": 99,
+      "whole_bonus_shares": 49,
+      "fractional_entitlement": 0.5,
+      "legacy_fills_for_instrument": [
+        [
+          "2022-04-26",
+          "OPEN",
+          "INE200M01013",
+          "BUY",
+          99,
+          1126.0,
+          278.685,
+          "portfolio"
+        ],
+        [
+          "2022-06-06",
+          "OPEN",
+          "INE200M01013",
+          "SELL",
+          99,
+          749.9,
+          185.60025,
+          "portfolio"
+        ]
+      ]
+    }
+  ]
+}

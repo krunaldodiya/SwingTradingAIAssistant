@@ -1,0 +1,7331 @@
+{
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ],
+  "capital_inr": 1000000,
+  "archive_audit_receipt": {
+    "pinned_sources_sha256": "4dfa6d3eaf6994f2c2459ac8a474ced1717685049432c72bcd69fb249dbf9f6a",
+    "pinned_archive_sessions": 3204,
+    "pinned_scored_sessions": 2960,
+    "pinned_legacy_archives_checked": 2471,
+    "possible_short_timestamp_sessions": [
+      {
+        "session": "2020-07-13",
+        "pinned": false,
+        "raw_sha256": "fbb63a75cd0be53640989b6f904b0517d2b0ba7c724f24c8a195ac9bc8dd9d88",
+        "eligible_series_short_timestamps": 1659
+      }
+    ],
+    "candidate_session": "2020-07-13",
+    "candidate_bhavcopy_sha256": "fbb63a75cd0be53640989b6f904b0517d2b0ba7c724f24c8a195ac9bc8dd9d88",
+    "candidate_index_price_present": true,
+    "candidate_rows_parsed": 1659,
+    "candidate_unambiguous_rows": 1659,
+    "candidate_unambiguous_positive_volume_eq": 1392,
+    "candidate_reliance_eq_identity_confirmed": true,
+    "candidate_grid_count_if_added": 2961,
+    "pinned_grid_changed": false
+  },
+  "matched_repaired_baseline_sha256": "d851364477e658e798973c1194c277679a1da332f26af020cf8ebd831260959b",
+  "pinned_reference": [
+    {
+      "bps": 25,
+      "ending_nav_inr": 5437763.877975005,
+      "cagr": 15.21888172282364,
+      "dd": -24.307790158542673,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.55673083755484,
+      "median_exposure_pct": 61.014721431134404,
+      "mean_cash_pct": 39.51896507599211,
+      "median_cash_pct": 39.06154697065451,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.43108108108108,
+      "new_entries": 834,
+      "turnover_inr": 194639540.77000007,
+      "fees_inr": 243299.4259624998,
+      "win_rate_pct": 53.65853658536585,
+      "closed_round_trips": 820,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 18.045860000000037,
+        "2016": -7.847071320417309,
+        "2017": 19.56040481092165,
+        "2018": 1.484186322176173,
+        "2019": 6.254773093092991,
+        "2020": 19.39823221660788,
+        "2021": 46.32393880514818,
+        "2022": -0.23948412693207688,
+        "2023": 35.062184379131,
+        "2024": 15.681598867746827,
+        "2025": 8.625425857356262,
+        "2026": 31.076469089217753
+      },
+      "return_quality": {
+        "underwater_pct": 92.36486486486487,
+        "longest_underwater_sessions": 397,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 398,
+        "worst_252_session_return_pct": -15.121021331312988,
+        "positive_252_session_windows_pct": 73.75415282392026,
+        "annualized_downside_deviation_pct": 11.690001294050335
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.061323414486239
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 4.292014500602473
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.28707572970654
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "comparison_to_frozen_corrected_lagged": {
+        "deltas_pp": {
+          "cagr": 0.686175039297841,
+          "win_rate_pct": 1.89239773031104,
+          "dd": -0.037232959833897
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "improves",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": false,
+        "material_improvement": true,
+        "status": "pass"
+      },
+      "accounting_valid_for_comparison": true,
+      "unresolved_held_events": [],
+      "admitted_security_buy_fills": {
+        "INE095N01015": 7,
+        "INE263A01016": 4,
+        "INE216A01022": 9,
+        "INE296A01016": 12,
+        "INE192B01023": 4,
+        "INE353G01020": 7,
+        "INE203G01019": 6,
+        "INE019A01020": 6,
+        "INE180K01011": 5,
+        "INE910H01017": 4,
+        "INE918I01018": 6,
+        "INE532F01054": 10,
+        "INE477A01012": 5,
+        "INE797F01012": 1,
+        "INE591G01017": 9,
+        "INE296A01024": 14,
+        "INE663F01024": 13,
+        "INE141A01014": 2,
+        "INE571A01020": 8,
+        "INE089A01023": 3,
+        "INE947Q01010": 5,
+        "INE262H01013": 2,
+        "INE886H01027": 2,
+        "INE171Z01018": 1,
+        "INE081A01012": 4,
+        "INE821I01014": 1
+      }
+    },
+    {
+      "bps": 50,
+      "ending_nav_inr": 4877827.663950007,
+      "cagr": 14.17618245575143,
+      "dd": -25.005761717955178,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.55753525357497,
+      "median_exposure_pct": 61.18200816537951,
+      "mean_cash_pct": 39.593858584558966,
+      "median_cash_pct": 38.97094685503394,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.481756756756758,
+      "new_entries": 840,
+      "turnover_inr": 181149894.47,
+      "fees_inr": 452874.7361749999,
+      "win_rate_pct": 51.81598062953995,
+      "closed_round_trips": 826,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 16.990888862500064,
+        "2016": -8.700808380440272,
+        "2017": 18.918992045815997,
+        "2018": 0.5056221331337207,
+        "2019": 5.09883517080203,
+        "2020": 17.850459136734177,
+        "2021": 44.637160491344076,
+        "2022": -1.3793102849694927,
+        "2023": 34.24063330653646,
+        "2024": 14.295477173398341,
+        "2025": 8.433429065440713,
+        "2026": 29.99078613315216
+      },
+      "return_quality": {
+        "underwater_pct": 93.07432432432432,
+        "longest_underwater_sessions": 536,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 537,
+        "worst_252_session_return_pct": -15.957702291614284,
+        "positive_252_session_windows_pct": 70.94868955334071,
+        "annualized_downside_deviation_pct": 11.695747356656542
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.8554964535037892
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.9675538992177484
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.758826978195657
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "comparison_to_frozen_corrected_lagged": {
+        "deltas_pp": {
+          "cagr": 0.380224084885938,
+          "win_rate_pct": 0.962322092954586,
+          "dd": -0.222950100271258
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      },
+      "accounting_valid_for_comparison": true,
+      "unresolved_held_events": [],
+      "admitted_security_buy_fills": {
+        "INE095N01015": 7,
+        "INE263A01016": 4,
+        "INE216A01022": 9,
+        "INE296A01016": 12,
+        "INE192B01023": 4,
+        "INE353G01020": 6,
+        "INE203G01019": 6,
+        "INE019A01020": 6,
+        "INE180K01011": 5,
+        "INE910H01017": 4,
+        "INE918I01018": 6,
+        "INE532F01054": 10,
+        "INE477A01012": 5,
+        "INE797F01012": 1,
+        "INE591G01017": 9,
+        "INE296A01024": 14,
+        "INE663F01024": 13,
+        "INE141A01014": 2,
+        "INE571A01020": 9,
+        "INE089A01023": 3,
+        "INE947Q01010": 5,
+        "INE262H01013": 2,
+        "INE886H01027": 2,
+        "INE171Z01018": 1,
+        "INE081A01012": 4,
+        "INE821I01014": 1
+      }
+    }
+  ],
+  "review_schedules": {
+    "frozen_review_dates": [
+      {
+        "review": "2015-01-01",
+        "sleeve": 0,
+        "open": "2015-01-02"
+      },
+      {
+        "review": "2015-01-08",
+        "sleeve": 5,
+        "open": "2015-01-09"
+      },
+      {
+        "review": "2015-01-15",
+        "sleeve": 10,
+        "open": "2015-01-16"
+      },
+      {
+        "review": "2015-01-22",
+        "sleeve": 15,
+        "open": "2015-01-23"
+      },
+      {
+        "review": "2015-01-30",
+        "sleeve": 0,
+        "open": "2015-02-02"
+      },
+      {
+        "review": "2015-02-06",
+        "sleeve": 5,
+        "open": "2015-02-09"
+      },
+      {
+        "review": "2015-02-13",
+        "sleeve": 10,
+        "open": "2015-02-16"
+      },
+      {
+        "review": "2015-02-23",
+        "sleeve": 15,
+        "open": "2015-02-24"
+      },
+      {
+        "review": "2015-02-28",
+        "sleeve": 0,
+        "open": "2015-03-02"
+      },
+      {
+        "review": "2015-03-09",
+        "sleeve": 5,
+        "open": "2015-03-10"
+      },
+      {
+        "review": "2015-03-16",
+        "sleeve": 10,
+        "open": "2015-03-17"
+      },
+      {
+        "review": "2015-03-23",
+        "sleeve": 15,
+        "open": "2015-03-24"
+      },
+      {
+        "review": "2015-03-30",
+        "sleeve": 0,
+        "open": "2015-03-31"
+      },
+      {
+        "review": "2015-04-08",
+        "sleeve": 5,
+        "open": "2015-04-09"
+      },
+      {
+        "review": "2015-04-16",
+        "sleeve": 10,
+        "open": "2015-04-17"
+      },
+      {
+        "review": "2015-04-23",
+        "sleeve": 15,
+        "open": "2015-04-24"
+      },
+      {
+        "review": "2015-04-30",
+        "sleeve": 0,
+        "open": "2015-05-04"
+      },
+      {
+        "review": "2015-05-08",
+        "sleeve": 5,
+        "open": "2015-05-11"
+      },
+      {
+        "review": "2015-05-15",
+        "sleeve": 10,
+        "open": "2015-05-18"
+      },
+      {
+        "review": "2015-05-22",
+        "sleeve": 15,
+        "open": "2015-05-25"
+      },
+      {
+        "review": "2015-05-29",
+        "sleeve": 0,
+        "open": "2015-06-01"
+      },
+      {
+        "review": "2015-06-05",
+        "sleeve": 5,
+        "open": "2015-06-08"
+      },
+      {
+        "review": "2015-06-12",
+        "sleeve": 10,
+        "open": "2015-06-15"
+      },
+      {
+        "review": "2015-06-19",
+        "sleeve": 15,
+        "open": "2015-06-22"
+      },
+      {
+        "review": "2015-06-26",
+        "sleeve": 0,
+        "open": "2015-06-29"
+      },
+      {
+        "review": "2015-07-03",
+        "sleeve": 5,
+        "open": "2015-07-06"
+      },
+      {
+        "review": "2015-07-10",
+        "sleeve": 10,
+        "open": "2015-07-13"
+      },
+      {
+        "review": "2015-07-17",
+        "sleeve": 15,
+        "open": "2015-07-20"
+      },
+      {
+        "review": "2015-07-24",
+        "sleeve": 0,
+        "open": "2015-07-27"
+      },
+      {
+        "review": "2015-07-31",
+        "sleeve": 5,
+        "open": "2015-08-03"
+      },
+      {
+        "review": "2015-08-07",
+        "sleeve": 10,
+        "open": "2015-08-10"
+      },
+      {
+        "review": "2015-08-14",
+        "sleeve": 15,
+        "open": "2015-08-17"
+      },
+      {
+        "review": "2015-08-21",
+        "sleeve": 0,
+        "open": "2015-08-24"
+      },
+      {
+        "review": "2015-08-28",
+        "sleeve": 5,
+        "open": "2015-08-31"
+      },
+      {
+        "review": "2015-09-04",
+        "sleeve": 10,
+        "open": "2015-09-07"
+      },
+      {
+        "review": "2015-09-11",
+        "sleeve": 15,
+        "open": "2015-09-14"
+      },
+      {
+        "review": "2015-09-21",
+        "sleeve": 0,
+        "open": "2015-09-22"
+      },
+      {
+        "review": "2015-09-29",
+        "sleeve": 5,
+        "open": "2015-09-30"
+      },
+      {
+        "review": "2015-10-07",
+        "sleeve": 10,
+        "open": "2015-10-08"
+      },
+      {
+        "review": "2015-10-14",
+        "sleeve": 15,
+        "open": "2015-10-15"
+      },
+      {
+        "review": "2015-10-21",
+        "sleeve": 0,
+        "open": "2015-10-23"
+      },
+      {
+        "review": "2015-10-29",
+        "sleeve": 5,
+        "open": "2015-10-30"
+      },
+      {
+        "review": "2015-11-05",
+        "sleeve": 10,
+        "open": "2015-11-06"
+      },
+      {
+        "review": "2015-11-13",
+        "sleeve": 15,
+        "open": "2015-11-16"
+      },
+      {
+        "review": "2015-11-20",
+        "sleeve": 0,
+        "open": "2015-11-23"
+      },
+      {
+        "review": "2015-11-30",
+        "sleeve": 5,
+        "open": "2015-12-01"
+      },
+      {
+        "review": "2015-12-07",
+        "sleeve": 10,
+        "open": "2015-12-08"
+      },
+      {
+        "review": "2015-12-14",
+        "sleeve": 15,
+        "open": "2015-12-15"
+      },
+      {
+        "review": "2015-12-21",
+        "sleeve": 0,
+        "open": "2015-12-22"
+      },
+      {
+        "review": "2015-12-29",
+        "sleeve": 5,
+        "open": "2015-12-30"
+      },
+      {
+        "review": "2016-01-05",
+        "sleeve": 10,
+        "open": "2016-01-06"
+      },
+      {
+        "review": "2016-01-12",
+        "sleeve": 15,
+        "open": "2016-01-13"
+      },
+      {
+        "review": "2016-01-19",
+        "sleeve": 0,
+        "open": "2016-01-20"
+      },
+      {
+        "review": "2016-01-27",
+        "sleeve": 5,
+        "open": "2016-01-28"
+      },
+      {
+        "review": "2016-02-03",
+        "sleeve": 10,
+        "open": "2016-02-04"
+      },
+      {
+        "review": "2016-02-10",
+        "sleeve": 15,
+        "open": "2016-02-11"
+      },
+      {
+        "review": "2016-02-17",
+        "sleeve": 0,
+        "open": "2016-02-18"
+      },
+      {
+        "review": "2016-02-24",
+        "sleeve": 5,
+        "open": "2016-02-25"
+      },
+      {
+        "review": "2016-03-02",
+        "sleeve": 10,
+        "open": "2016-03-03"
+      },
+      {
+        "review": "2016-03-10",
+        "sleeve": 15,
+        "open": "2016-03-11"
+      },
+      {
+        "review": "2016-03-17",
+        "sleeve": 0,
+        "open": "2016-03-18"
+      },
+      {
+        "review": "2016-03-28",
+        "sleeve": 5,
+        "open": "2016-03-29"
+      },
+      {
+        "review": "2016-04-04",
+        "sleeve": 10,
+        "open": "2016-04-05"
+      },
+      {
+        "review": "2016-04-11",
+        "sleeve": 15,
+        "open": "2016-04-12"
+      },
+      {
+        "review": "2016-04-21",
+        "sleeve": 0,
+        "open": "2016-04-22"
+      },
+      {
+        "review": "2016-04-28",
+        "sleeve": 5,
+        "open": "2016-04-29"
+      },
+      {
+        "review": "2016-05-05",
+        "sleeve": 10,
+        "open": "2016-05-06"
+      },
+      {
+        "review": "2016-05-12",
+        "sleeve": 15,
+        "open": "2016-05-13"
+      },
+      {
+        "review": "2016-05-19",
+        "sleeve": 0,
+        "open": "2016-05-20"
+      },
+      {
+        "review": "2016-05-26",
+        "sleeve": 5,
+        "open": "2016-05-27"
+      },
+      {
+        "review": "2016-06-02",
+        "sleeve": 10,
+        "open": "2016-06-03"
+      },
+      {
+        "review": "2016-06-09",
+        "sleeve": 15,
+        "open": "2016-06-10"
+      },
+      {
+        "review": "2016-06-16",
+        "sleeve": 0,
+        "open": "2016-06-17"
+      },
+      {
+        "review": "2016-06-23",
+        "sleeve": 5,
+        "open": "2016-06-24"
+      },
+      {
+        "review": "2016-06-30",
+        "sleeve": 10,
+        "open": "2016-07-01"
+      },
+      {
+        "review": "2016-07-08",
+        "sleeve": 15,
+        "open": "2016-07-11"
+      },
+      {
+        "review": "2016-07-15",
+        "sleeve": 0,
+        "open": "2016-07-18"
+      },
+      {
+        "review": "2016-07-22",
+        "sleeve": 5,
+        "open": "2016-07-25"
+      },
+      {
+        "review": "2016-07-29",
+        "sleeve": 10,
+        "open": "2016-08-01"
+      },
+      {
+        "review": "2016-08-05",
+        "sleeve": 15,
+        "open": "2016-08-08"
+      },
+      {
+        "review": "2016-08-12",
+        "sleeve": 0,
+        "open": "2016-08-16"
+      },
+      {
+        "review": "2016-08-22",
+        "sleeve": 5,
+        "open": "2016-08-23"
+      },
+      {
+        "review": "2016-08-29",
+        "sleeve": 10,
+        "open": "2016-08-30"
+      },
+      {
+        "review": "2016-09-06",
+        "sleeve": 15,
+        "open": "2016-09-07"
+      },
+      {
+        "review": "2016-09-14",
+        "sleeve": 0,
+        "open": "2016-09-15"
+      },
+      {
+        "review": "2016-09-21",
+        "sleeve": 5,
+        "open": "2016-09-22"
+      },
+      {
+        "review": "2016-09-28",
+        "sleeve": 10,
+        "open": "2016-09-29"
+      },
+      {
+        "review": "2016-10-05",
+        "sleeve": 15,
+        "open": "2016-10-06"
+      },
+      {
+        "review": "2016-10-14",
+        "sleeve": 0,
+        "open": "2016-10-17"
+      },
+      {
+        "review": "2016-10-21",
+        "sleeve": 5,
+        "open": "2016-10-24"
+      },
+      {
+        "review": "2016-10-28",
+        "sleeve": 10,
+        "open": "2016-10-30"
+      },
+      {
+        "review": "2016-11-04",
+        "sleeve": 15,
+        "open": "2016-11-07"
+      },
+      {
+        "review": "2016-11-11",
+        "sleeve": 0,
+        "open": "2016-11-15"
+      },
+      {
+        "review": "2016-11-21",
+        "sleeve": 5,
+        "open": "2016-11-22"
+      },
+      {
+        "review": "2016-11-28",
+        "sleeve": 10,
+        "open": "2016-11-29"
+      },
+      {
+        "review": "2016-12-05",
+        "sleeve": 15,
+        "open": "2016-12-06"
+      },
+      {
+        "review": "2016-12-12",
+        "sleeve": 0,
+        "open": "2016-12-13"
+      },
+      {
+        "review": "2016-12-19",
+        "sleeve": 5,
+        "open": "2016-12-20"
+      },
+      {
+        "review": "2016-12-26",
+        "sleeve": 10,
+        "open": "2016-12-27"
+      },
+      {
+        "review": "2017-01-02",
+        "sleeve": 15,
+        "open": "2017-01-03"
+      },
+      {
+        "review": "2017-01-09",
+        "sleeve": 0,
+        "open": "2017-01-10"
+      },
+      {
+        "review": "2017-01-16",
+        "sleeve": 5,
+        "open": "2017-01-17"
+      },
+      {
+        "review": "2017-01-23",
+        "sleeve": 10,
+        "open": "2017-01-24"
+      },
+      {
+        "review": "2017-01-31",
+        "sleeve": 15,
+        "open": "2017-02-01"
+      },
+      {
+        "review": "2017-02-07",
+        "sleeve": 0,
+        "open": "2017-02-08"
+      },
+      {
+        "review": "2017-02-14",
+        "sleeve": 5,
+        "open": "2017-02-15"
+      },
+      {
+        "review": "2017-02-21",
+        "sleeve": 10,
+        "open": "2017-02-22"
+      },
+      {
+        "review": "2017-03-01",
+        "sleeve": 15,
+        "open": "2017-03-02"
+      },
+      {
+        "review": "2017-03-08",
+        "sleeve": 0,
+        "open": "2017-03-09"
+      },
+      {
+        "review": "2017-03-16",
+        "sleeve": 5,
+        "open": "2017-03-17"
+      },
+      {
+        "review": "2017-03-23",
+        "sleeve": 10,
+        "open": "2017-03-24"
+      },
+      {
+        "review": "2017-03-30",
+        "sleeve": 15,
+        "open": "2017-03-31"
+      },
+      {
+        "review": "2017-04-07",
+        "sleeve": 0,
+        "open": "2017-04-10"
+      },
+      {
+        "review": "2017-04-17",
+        "sleeve": 5,
+        "open": "2017-04-18"
+      },
+      {
+        "review": "2017-04-24",
+        "sleeve": 10,
+        "open": "2017-04-25"
+      },
+      {
+        "review": "2017-05-02",
+        "sleeve": 15,
+        "open": "2017-05-03"
+      },
+      {
+        "review": "2017-05-09",
+        "sleeve": 0,
+        "open": "2017-05-10"
+      },
+      {
+        "review": "2017-05-16",
+        "sleeve": 5,
+        "open": "2017-05-17"
+      },
+      {
+        "review": "2017-05-23",
+        "sleeve": 10,
+        "open": "2017-05-24"
+      },
+      {
+        "review": "2017-05-30",
+        "sleeve": 15,
+        "open": "2017-05-31"
+      },
+      {
+        "review": "2017-06-06",
+        "sleeve": 0,
+        "open": "2017-06-07"
+      },
+      {
+        "review": "2017-06-13",
+        "sleeve": 5,
+        "open": "2017-06-14"
+      },
+      {
+        "review": "2017-06-20",
+        "sleeve": 10,
+        "open": "2017-06-21"
+      },
+      {
+        "review": "2017-06-28",
+        "sleeve": 15,
+        "open": "2017-06-29"
+      },
+      {
+        "review": "2017-07-05",
+        "sleeve": 0,
+        "open": "2017-07-06"
+      },
+      {
+        "review": "2017-07-12",
+        "sleeve": 5,
+        "open": "2017-07-13"
+      },
+      {
+        "review": "2017-07-19",
+        "sleeve": 10,
+        "open": "2017-07-20"
+      },
+      {
+        "review": "2017-07-26",
+        "sleeve": 15,
+        "open": "2017-07-27"
+      },
+      {
+        "review": "2017-08-02",
+        "sleeve": 0,
+        "open": "2017-08-03"
+      },
+      {
+        "review": "2017-08-09",
+        "sleeve": 5,
+        "open": "2017-08-10"
+      },
+      {
+        "review": "2017-08-17",
+        "sleeve": 10,
+        "open": "2017-08-18"
+      },
+      {
+        "review": "2017-08-24",
+        "sleeve": 15,
+        "open": "2017-08-28"
+      },
+      {
+        "review": "2017-09-01",
+        "sleeve": 0,
+        "open": "2017-09-04"
+      },
+      {
+        "review": "2017-09-08",
+        "sleeve": 5,
+        "open": "2017-09-11"
+      },
+      {
+        "review": "2017-09-15",
+        "sleeve": 10,
+        "open": "2017-09-18"
+      },
+      {
+        "review": "2017-09-22",
+        "sleeve": 15,
+        "open": "2017-09-25"
+      },
+      {
+        "review": "2017-09-29",
+        "sleeve": 0,
+        "open": "2017-10-03"
+      },
+      {
+        "review": "2017-10-09",
+        "sleeve": 5,
+        "open": "2017-10-10"
+      },
+      {
+        "review": "2017-10-16",
+        "sleeve": 10,
+        "open": "2017-10-17"
+      },
+      {
+        "review": "2017-10-24",
+        "sleeve": 15,
+        "open": "2017-10-25"
+      },
+      {
+        "review": "2017-10-31",
+        "sleeve": 0,
+        "open": "2017-11-01"
+      },
+      {
+        "review": "2017-11-07",
+        "sleeve": 5,
+        "open": "2017-11-08"
+      },
+      {
+        "review": "2017-11-14",
+        "sleeve": 10,
+        "open": "2017-11-15"
+      },
+      {
+        "review": "2017-11-21",
+        "sleeve": 15,
+        "open": "2017-11-22"
+      },
+      {
+        "review": "2017-11-28",
+        "sleeve": 0,
+        "open": "2017-11-29"
+      },
+      {
+        "review": "2017-12-05",
+        "sleeve": 5,
+        "open": "2017-12-06"
+      },
+      {
+        "review": "2017-12-12",
+        "sleeve": 10,
+        "open": "2017-12-13"
+      },
+      {
+        "review": "2017-12-19",
+        "sleeve": 15,
+        "open": "2017-12-20"
+      },
+      {
+        "review": "2017-12-27",
+        "sleeve": 0,
+        "open": "2017-12-28"
+      },
+      {
+        "review": "2018-01-03",
+        "sleeve": 5,
+        "open": "2018-01-04"
+      },
+      {
+        "review": "2018-01-10",
+        "sleeve": 10,
+        "open": "2018-01-11"
+      },
+      {
+        "review": "2018-01-17",
+        "sleeve": 15,
+        "open": "2018-01-18"
+      },
+      {
+        "review": "2018-01-24",
+        "sleeve": 0,
+        "open": "2018-01-25"
+      },
+      {
+        "review": "2018-02-01",
+        "sleeve": 5,
+        "open": "2018-02-02"
+      },
+      {
+        "review": "2018-02-08",
+        "sleeve": 10,
+        "open": "2018-02-09"
+      },
+      {
+        "review": "2018-02-16",
+        "sleeve": 15,
+        "open": "2018-02-19"
+      },
+      {
+        "review": "2018-02-23",
+        "sleeve": 0,
+        "open": "2018-02-26"
+      },
+      {
+        "review": "2018-03-05",
+        "sleeve": 5,
+        "open": "2018-03-06"
+      },
+      {
+        "review": "2018-03-12",
+        "sleeve": 10,
+        "open": "2018-03-13"
+      },
+      {
+        "review": "2018-03-19",
+        "sleeve": 15,
+        "open": "2018-03-20"
+      },
+      {
+        "review": "2018-03-26",
+        "sleeve": 0,
+        "open": "2018-03-27"
+      },
+      {
+        "review": "2018-04-04",
+        "sleeve": 5,
+        "open": "2018-04-05"
+      },
+      {
+        "review": "2018-04-11",
+        "sleeve": 10,
+        "open": "2018-04-12"
+      },
+      {
+        "review": "2018-04-18",
+        "sleeve": 15,
+        "open": "2018-04-19"
+      },
+      {
+        "review": "2018-04-25",
+        "sleeve": 0,
+        "open": "2018-04-26"
+      },
+      {
+        "review": "2018-05-03",
+        "sleeve": 5,
+        "open": "2018-05-04"
+      },
+      {
+        "review": "2018-05-10",
+        "sleeve": 10,
+        "open": "2018-05-11"
+      },
+      {
+        "review": "2018-05-17",
+        "sleeve": 15,
+        "open": "2018-05-18"
+      },
+      {
+        "review": "2018-05-24",
+        "sleeve": 0,
+        "open": "2018-05-25"
+      },
+      {
+        "review": "2018-05-31",
+        "sleeve": 5,
+        "open": "2018-06-01"
+      },
+      {
+        "review": "2018-06-07",
+        "sleeve": 10,
+        "open": "2018-06-08"
+      },
+      {
+        "review": "2018-06-14",
+        "sleeve": 15,
+        "open": "2018-06-15"
+      },
+      {
+        "review": "2018-06-21",
+        "sleeve": 0,
+        "open": "2018-06-22"
+      },
+      {
+        "review": "2018-06-28",
+        "sleeve": 5,
+        "open": "2018-06-29"
+      },
+      {
+        "review": "2018-07-05",
+        "sleeve": 10,
+        "open": "2018-07-06"
+      },
+      {
+        "review": "2018-07-12",
+        "sleeve": 15,
+        "open": "2018-07-13"
+      },
+      {
+        "review": "2018-07-19",
+        "sleeve": 0,
+        "open": "2018-07-20"
+      },
+      {
+        "review": "2018-07-26",
+        "sleeve": 5,
+        "open": "2018-07-27"
+      },
+      {
+        "review": "2018-08-02",
+        "sleeve": 10,
+        "open": "2018-08-03"
+      },
+      {
+        "review": "2018-08-09",
+        "sleeve": 15,
+        "open": "2018-08-10"
+      },
+      {
+        "review": "2018-08-17",
+        "sleeve": 0,
+        "open": "2018-08-20"
+      },
+      {
+        "review": "2018-08-27",
+        "sleeve": 5,
+        "open": "2018-08-28"
+      },
+      {
+        "review": "2018-09-03",
+        "sleeve": 10,
+        "open": "2018-09-04"
+      },
+      {
+        "review": "2018-09-10",
+        "sleeve": 15,
+        "open": "2018-09-11"
+      },
+      {
+        "review": "2018-09-18",
+        "sleeve": 0,
+        "open": "2018-09-19"
+      },
+      {
+        "review": "2018-09-26",
+        "sleeve": 5,
+        "open": "2018-09-27"
+      },
+      {
+        "review": "2018-10-04",
+        "sleeve": 10,
+        "open": "2018-10-05"
+      },
+      {
+        "review": "2018-10-11",
+        "sleeve": 15,
+        "open": "2018-10-12"
+      },
+      {
+        "review": "2018-10-19",
+        "sleeve": 0,
+        "open": "2018-10-22"
+      },
+      {
+        "review": "2018-10-26",
+        "sleeve": 5,
+        "open": "2018-10-29"
+      },
+      {
+        "review": "2018-11-02",
+        "sleeve": 10,
+        "open": "2018-11-05"
+      },
+      {
+        "review": "2018-11-12",
+        "sleeve": 15,
+        "open": "2018-11-13"
+      },
+      {
+        "review": "2018-11-19",
+        "sleeve": 0,
+        "open": "2018-11-20"
+      },
+      {
+        "review": "2018-11-27",
+        "sleeve": 5,
+        "open": "2018-11-28"
+      },
+      {
+        "review": "2018-12-04",
+        "sleeve": 10,
+        "open": "2018-12-05"
+      },
+      {
+        "review": "2018-12-11",
+        "sleeve": 15,
+        "open": "2018-12-12"
+      },
+      {
+        "review": "2018-12-18",
+        "sleeve": 0,
+        "open": "2018-12-19"
+      },
+      {
+        "review": "2018-12-26",
+        "sleeve": 5,
+        "open": "2018-12-27"
+      },
+      {
+        "review": "2019-01-02",
+        "sleeve": 10,
+        "open": "2019-01-03"
+      },
+      {
+        "review": "2019-01-09",
+        "sleeve": 15,
+        "open": "2019-01-10"
+      },
+      {
+        "review": "2019-01-16",
+        "sleeve": 0,
+        "open": "2019-01-17"
+      },
+      {
+        "review": "2019-01-23",
+        "sleeve": 5,
+        "open": "2019-01-24"
+      },
+      {
+        "review": "2019-01-30",
+        "sleeve": 10,
+        "open": "2019-01-31"
+      },
+      {
+        "review": "2019-02-06",
+        "sleeve": 15,
+        "open": "2019-02-07"
+      },
+      {
+        "review": "2019-02-13",
+        "sleeve": 0,
+        "open": "2019-02-14"
+      },
+      {
+        "review": "2019-02-20",
+        "sleeve": 5,
+        "open": "2019-02-21"
+      },
+      {
+        "review": "2019-02-27",
+        "sleeve": 10,
+        "open": "2019-02-28"
+      },
+      {
+        "review": "2019-03-07",
+        "sleeve": 15,
+        "open": "2019-03-08"
+      },
+      {
+        "review": "2019-03-14",
+        "sleeve": 0,
+        "open": "2019-03-15"
+      },
+      {
+        "review": "2019-03-22",
+        "sleeve": 5,
+        "open": "2019-03-25"
+      },
+      {
+        "review": "2019-03-29",
+        "sleeve": 10,
+        "open": "2019-04-01"
+      },
+      {
+        "review": "2019-04-05",
+        "sleeve": 15,
+        "open": "2019-04-08"
+      },
+      {
+        "review": "2019-04-12",
+        "sleeve": 0,
+        "open": "2019-04-15"
+      },
+      {
+        "review": "2019-04-23",
+        "sleeve": 5,
+        "open": "2019-04-24"
+      },
+      {
+        "review": "2019-05-02",
+        "sleeve": 10,
+        "open": "2019-05-03"
+      },
+      {
+        "review": "2019-05-09",
+        "sleeve": 15,
+        "open": "2019-05-10"
+      },
+      {
+        "review": "2019-05-16",
+        "sleeve": 0,
+        "open": "2019-05-17"
+      },
+      {
+        "review": "2019-05-23",
+        "sleeve": 5,
+        "open": "2019-05-24"
+      },
+      {
+        "review": "2019-05-30",
+        "sleeve": 10,
+        "open": "2019-05-31"
+      },
+      {
+        "review": "2019-06-07",
+        "sleeve": 15,
+        "open": "2019-06-10"
+      },
+      {
+        "review": "2019-06-14",
+        "sleeve": 0,
+        "open": "2019-06-17"
+      },
+      {
+        "review": "2019-06-21",
+        "sleeve": 5,
+        "open": "2019-06-24"
+      },
+      {
+        "review": "2019-06-28",
+        "sleeve": 10,
+        "open": "2019-07-01"
+      },
+      {
+        "review": "2019-07-05",
+        "sleeve": 15,
+        "open": "2019-07-08"
+      },
+      {
+        "review": "2019-07-12",
+        "sleeve": 0,
+        "open": "2019-07-15"
+      },
+      {
+        "review": "2019-07-19",
+        "sleeve": 5,
+        "open": "2019-07-22"
+      },
+      {
+        "review": "2019-07-26",
+        "sleeve": 10,
+        "open": "2019-07-29"
+      },
+      {
+        "review": "2019-08-02",
+        "sleeve": 15,
+        "open": "2019-08-05"
+      },
+      {
+        "review": "2019-08-09",
+        "sleeve": 0,
+        "open": "2019-08-13"
+      },
+      {
+        "review": "2019-08-20",
+        "sleeve": 5,
+        "open": "2019-08-21"
+      },
+      {
+        "review": "2019-08-27",
+        "sleeve": 10,
+        "open": "2019-08-28"
+      },
+      {
+        "review": "2019-09-04",
+        "sleeve": 15,
+        "open": "2019-09-05"
+      },
+      {
+        "review": "2019-09-12",
+        "sleeve": 0,
+        "open": "2019-09-13"
+      },
+      {
+        "review": "2019-09-19",
+        "sleeve": 5,
+        "open": "2019-09-20"
+      },
+      {
+        "review": "2019-09-26",
+        "sleeve": 10,
+        "open": "2019-09-27"
+      },
+      {
+        "review": "2019-10-04",
+        "sleeve": 15,
+        "open": "2019-10-07"
+      },
+      {
+        "review": "2019-10-14",
+        "sleeve": 0,
+        "open": "2019-10-15"
+      },
+      {
+        "review": "2019-10-22",
+        "sleeve": 5,
+        "open": "2019-10-23"
+      },
+      {
+        "review": "2019-10-29",
+        "sleeve": 10,
+        "open": "2019-10-30"
+      },
+      {
+        "review": "2019-11-05",
+        "sleeve": 15,
+        "open": "2019-11-06"
+      },
+      {
+        "review": "2019-11-13",
+        "sleeve": 0,
+        "open": "2019-11-14"
+      },
+      {
+        "review": "2019-11-20",
+        "sleeve": 5,
+        "open": "2019-11-21"
+      },
+      {
+        "review": "2019-11-27",
+        "sleeve": 10,
+        "open": "2019-11-28"
+      },
+      {
+        "review": "2019-12-04",
+        "sleeve": 15,
+        "open": "2019-12-05"
+      },
+      {
+        "review": "2019-12-11",
+        "sleeve": 0,
+        "open": "2019-12-12"
+      },
+      {
+        "review": "2019-12-18",
+        "sleeve": 5,
+        "open": "2019-12-19"
+      },
+      {
+        "review": "2019-12-26",
+        "sleeve": 10,
+        "open": "2019-12-27"
+      },
+      {
+        "review": "2020-01-02",
+        "sleeve": 15,
+        "open": "2020-01-03"
+      },
+      {
+        "review": "2020-01-09",
+        "sleeve": 0,
+        "open": "2020-01-10"
+      },
+      {
+        "review": "2020-01-16",
+        "sleeve": 5,
+        "open": "2020-01-17"
+      },
+      {
+        "review": "2020-01-23",
+        "sleeve": 10,
+        "open": "2020-01-24"
+      },
+      {
+        "review": "2020-01-30",
+        "sleeve": 15,
+        "open": "2020-01-31"
+      },
+      {
+        "review": "2020-02-05",
+        "sleeve": 0,
+        "open": "2020-02-06"
+      },
+      {
+        "review": "2020-02-12",
+        "sleeve": 5,
+        "open": "2020-02-13"
+      },
+      {
+        "review": "2020-02-19",
+        "sleeve": 10,
+        "open": "2020-02-20"
+      },
+      {
+        "review": "2020-02-27",
+        "sleeve": 15,
+        "open": "2020-02-28"
+      },
+      {
+        "review": "2020-03-05",
+        "sleeve": 0,
+        "open": "2020-03-06"
+      },
+      {
+        "review": "2020-03-13",
+        "sleeve": 5,
+        "open": "2020-03-16"
+      },
+      {
+        "review": "2020-03-20",
+        "sleeve": 10,
+        "open": "2020-03-23"
+      },
+      {
+        "review": "2020-03-27",
+        "sleeve": 15,
+        "open": "2020-03-30"
+      },
+      {
+        "review": "2020-04-07",
+        "sleeve": 0,
+        "open": "2020-04-08"
+      },
+      {
+        "review": "2020-04-16",
+        "sleeve": 5,
+        "open": "2020-04-17"
+      },
+      {
+        "review": "2020-04-23",
+        "sleeve": 10,
+        "open": "2020-04-24"
+      },
+      {
+        "review": "2020-04-30",
+        "sleeve": 15,
+        "open": "2020-05-04"
+      },
+      {
+        "review": "2020-05-08",
+        "sleeve": 0,
+        "open": "2020-05-11"
+      },
+      {
+        "review": "2020-05-15",
+        "sleeve": 5,
+        "open": "2020-05-18"
+      },
+      {
+        "review": "2020-05-22",
+        "sleeve": 10,
+        "open": "2020-05-26"
+      },
+      {
+        "review": "2020-06-01",
+        "sleeve": 15,
+        "open": "2020-06-02"
+      },
+      {
+        "review": "2020-06-08",
+        "sleeve": 0,
+        "open": "2020-06-09"
+      },
+      {
+        "review": "2020-06-15",
+        "sleeve": 5,
+        "open": "2020-06-16"
+      },
+      {
+        "review": "2020-06-22",
+        "sleeve": 10,
+        "open": "2020-06-23"
+      },
+      {
+        "review": "2020-06-29",
+        "sleeve": 15,
+        "open": "2020-06-30"
+      },
+      {
+        "review": "2020-07-06",
+        "sleeve": 0,
+        "open": "2020-07-07"
+      },
+      {
+        "review": "2020-07-14",
+        "sleeve": 5,
+        "open": "2020-07-15"
+      },
+      {
+        "review": "2020-07-21",
+        "sleeve": 10,
+        "open": "2020-07-22"
+      },
+      {
+        "review": "2020-07-28",
+        "sleeve": 15,
+        "open": "2020-07-29"
+      },
+      {
+        "review": "2020-08-04",
+        "sleeve": 0,
+        "open": "2020-08-05"
+      },
+      {
+        "review": "2020-08-11",
+        "sleeve": 5,
+        "open": "2020-08-12"
+      },
+      {
+        "review": "2020-08-18",
+        "sleeve": 10,
+        "open": "2020-08-19"
+      },
+      {
+        "review": "2020-08-25",
+        "sleeve": 15,
+        "open": "2020-08-26"
+      },
+      {
+        "review": "2020-09-01",
+        "sleeve": 0,
+        "open": "2020-09-02"
+      },
+      {
+        "review": "2020-09-08",
+        "sleeve": 5,
+        "open": "2020-09-09"
+      },
+      {
+        "review": "2020-09-15",
+        "sleeve": 10,
+        "open": "2020-09-16"
+      },
+      {
+        "review": "2020-09-22",
+        "sleeve": 15,
+        "open": "2020-09-23"
+      },
+      {
+        "review": "2020-09-29",
+        "sleeve": 0,
+        "open": "2020-09-30"
+      },
+      {
+        "review": "2020-10-07",
+        "sleeve": 5,
+        "open": "2020-10-08"
+      },
+      {
+        "review": "2020-10-14",
+        "sleeve": 10,
+        "open": "2020-10-15"
+      },
+      {
+        "review": "2020-10-21",
+        "sleeve": 15,
+        "open": "2020-10-22"
+      },
+      {
+        "review": "2020-10-28",
+        "sleeve": 0,
+        "open": "2020-10-29"
+      },
+      {
+        "review": "2020-11-04",
+        "sleeve": 5,
+        "open": "2020-11-05"
+      },
+      {
+        "review": "2020-11-11",
+        "sleeve": 10,
+        "open": "2020-11-12"
+      },
+      {
+        "review": "2020-11-18",
+        "sleeve": 15,
+        "open": "2020-11-19"
+      },
+      {
+        "review": "2020-11-25",
+        "sleeve": 0,
+        "open": "2020-11-26"
+      },
+      {
+        "review": "2020-12-03",
+        "sleeve": 5,
+        "open": "2020-12-04"
+      },
+      {
+        "review": "2020-12-10",
+        "sleeve": 10,
+        "open": "2020-12-11"
+      },
+      {
+        "review": "2020-12-17",
+        "sleeve": 15,
+        "open": "2020-12-18"
+      },
+      {
+        "review": "2020-12-24",
+        "sleeve": 0,
+        "open": "2020-12-28"
+      },
+      {
+        "review": "2021-01-01",
+        "sleeve": 5,
+        "open": "2021-01-04"
+      },
+      {
+        "review": "2021-01-08",
+        "sleeve": 10,
+        "open": "2021-01-11"
+      },
+      {
+        "review": "2021-01-15",
+        "sleeve": 15,
+        "open": "2021-01-18"
+      },
+      {
+        "review": "2021-01-22",
+        "sleeve": 0,
+        "open": "2021-01-25"
+      },
+      {
+        "review": "2021-02-01",
+        "sleeve": 5,
+        "open": "2021-02-02"
+      },
+      {
+        "review": "2021-02-08",
+        "sleeve": 10,
+        "open": "2021-02-09"
+      },
+      {
+        "review": "2021-02-15",
+        "sleeve": 15,
+        "open": "2021-02-16"
+      },
+      {
+        "review": "2021-02-22",
+        "sleeve": 0,
+        "open": "2021-02-23"
+      },
+      {
+        "review": "2021-03-01",
+        "sleeve": 5,
+        "open": "2021-03-02"
+      },
+      {
+        "review": "2021-03-08",
+        "sleeve": 10,
+        "open": "2021-03-09"
+      },
+      {
+        "review": "2021-03-16",
+        "sleeve": 15,
+        "open": "2021-03-17"
+      },
+      {
+        "review": "2021-03-23",
+        "sleeve": 0,
+        "open": "2021-03-24"
+      },
+      {
+        "review": "2021-03-31",
+        "sleeve": 5,
+        "open": "2021-04-01"
+      },
+      {
+        "review": "2021-04-08",
+        "sleeve": 10,
+        "open": "2021-04-09"
+      },
+      {
+        "review": "2021-04-16",
+        "sleeve": 15,
+        "open": "2021-04-19"
+      },
+      {
+        "review": "2021-04-26",
+        "sleeve": 0,
+        "open": "2021-04-27"
+      },
+      {
+        "review": "2021-05-03",
+        "sleeve": 5,
+        "open": "2021-05-04"
+      },
+      {
+        "review": "2021-05-10",
+        "sleeve": 10,
+        "open": "2021-05-11"
+      },
+      {
+        "review": "2021-05-18",
+        "sleeve": 15,
+        "open": "2021-05-19"
+      },
+      {
+        "review": "2021-05-25",
+        "sleeve": 0,
+        "open": "2021-05-26"
+      },
+      {
+        "review": "2021-06-01",
+        "sleeve": 5,
+        "open": "2021-06-02"
+      },
+      {
+        "review": "2021-06-08",
+        "sleeve": 10,
+        "open": "2021-06-09"
+      },
+      {
+        "review": "2021-06-15",
+        "sleeve": 15,
+        "open": "2021-06-16"
+      },
+      {
+        "review": "2021-06-22",
+        "sleeve": 0,
+        "open": "2021-06-23"
+      },
+      {
+        "review": "2021-06-29",
+        "sleeve": 5,
+        "open": "2021-06-30"
+      },
+      {
+        "review": "2021-07-06",
+        "sleeve": 10,
+        "open": "2021-07-07"
+      },
+      {
+        "review": "2021-07-13",
+        "sleeve": 15,
+        "open": "2021-07-14"
+      },
+      {
+        "review": "2021-07-20",
+        "sleeve": 0,
+        "open": "2021-07-22"
+      },
+      {
+        "review": "2021-07-28",
+        "sleeve": 5,
+        "open": "2021-07-29"
+      },
+      {
+        "review": "2021-08-04",
+        "sleeve": 10,
+        "open": "2021-08-05"
+      },
+      {
+        "review": "2021-08-11",
+        "sleeve": 15,
+        "open": "2021-08-12"
+      },
+      {
+        "review": "2021-08-18",
+        "sleeve": 0,
+        "open": "2021-08-20"
+      },
+      {
+        "review": "2021-08-26",
+        "sleeve": 5,
+        "open": "2021-08-27"
+      },
+      {
+        "review": "2021-09-02",
+        "sleeve": 10,
+        "open": "2021-09-03"
+      },
+      {
+        "review": "2021-09-09",
+        "sleeve": 15,
+        "open": "2021-09-13"
+      },
+      {
+        "review": "2021-09-17",
+        "sleeve": 0,
+        "open": "2021-09-20"
+      },
+      {
+        "review": "2021-09-24",
+        "sleeve": 5,
+        "open": "2021-09-27"
+      },
+      {
+        "review": "2021-10-01",
+        "sleeve": 10,
+        "open": "2021-10-04"
+      },
+      {
+        "review": "2021-10-08",
+        "sleeve": 15,
+        "open": "2021-10-11"
+      },
+      {
+        "review": "2021-10-18",
+        "sleeve": 0,
+        "open": "2021-10-19"
+      },
+      {
+        "review": "2021-10-25",
+        "sleeve": 5,
+        "open": "2021-10-26"
+      },
+      {
+        "review": "2021-11-01",
+        "sleeve": 10,
+        "open": "2021-11-02"
+      },
+      {
+        "review": "2021-11-09",
+        "sleeve": 15,
+        "open": "2021-11-10"
+      },
+      {
+        "review": "2021-11-16",
+        "sleeve": 0,
+        "open": "2021-11-17"
+      },
+      {
+        "review": "2021-11-24",
+        "sleeve": 5,
+        "open": "2021-11-25"
+      },
+      {
+        "review": "2021-12-01",
+        "sleeve": 10,
+        "open": "2021-12-02"
+      },
+      {
+        "review": "2021-12-08",
+        "sleeve": 15,
+        "open": "2021-12-09"
+      },
+      {
+        "review": "2021-12-15",
+        "sleeve": 0,
+        "open": "2021-12-16"
+      },
+      {
+        "review": "2021-12-22",
+        "sleeve": 5,
+        "open": "2021-12-23"
+      },
+      {
+        "review": "2021-12-29",
+        "sleeve": 10,
+        "open": "2021-12-30"
+      },
+      {
+        "review": "2022-01-05",
+        "sleeve": 15,
+        "open": "2022-01-06"
+      },
+      {
+        "review": "2022-01-12",
+        "sleeve": 0,
+        "open": "2022-01-13"
+      },
+      {
+        "review": "2022-01-19",
+        "sleeve": 5,
+        "open": "2022-01-20"
+      },
+      {
+        "review": "2022-01-27",
+        "sleeve": 10,
+        "open": "2022-01-28"
+      },
+      {
+        "review": "2022-02-03",
+        "sleeve": 15,
+        "open": "2022-02-04"
+      },
+      {
+        "review": "2022-02-10",
+        "sleeve": 0,
+        "open": "2022-02-11"
+      },
+      {
+        "review": "2022-02-17",
+        "sleeve": 5,
+        "open": "2022-02-18"
+      },
+      {
+        "review": "2022-02-24",
+        "sleeve": 10,
+        "open": "2022-02-25"
+      },
+      {
+        "review": "2022-03-04",
+        "sleeve": 15,
+        "open": "2022-03-07"
+      },
+      {
+        "review": "2022-03-11",
+        "sleeve": 0,
+        "open": "2022-03-14"
+      },
+      {
+        "review": "2022-03-21",
+        "sleeve": 5,
+        "open": "2022-03-22"
+      },
+      {
+        "review": "2022-03-28",
+        "sleeve": 10,
+        "open": "2022-03-29"
+      },
+      {
+        "review": "2022-04-04",
+        "sleeve": 15,
+        "open": "2022-04-05"
+      },
+      {
+        "review": "2022-04-11",
+        "sleeve": 0,
+        "open": "2022-04-12"
+      },
+      {
+        "review": "2022-04-20",
+        "sleeve": 5,
+        "open": "2022-04-21"
+      },
+      {
+        "review": "2022-04-27",
+        "sleeve": 10,
+        "open": "2022-04-28"
+      },
+      {
+        "review": "2022-05-05",
+        "sleeve": 15,
+        "open": "2022-05-06"
+      },
+      {
+        "review": "2022-05-12",
+        "sleeve": 0,
+        "open": "2022-05-13"
+      },
+      {
+        "review": "2022-05-19",
+        "sleeve": 5,
+        "open": "2022-05-20"
+      },
+      {
+        "review": "2022-05-26",
+        "sleeve": 10,
+        "open": "2022-05-27"
+      },
+      {
+        "review": "2022-06-02",
+        "sleeve": 15,
+        "open": "2022-06-03"
+      },
+      {
+        "review": "2022-06-09",
+        "sleeve": 0,
+        "open": "2022-06-10"
+      },
+      {
+        "review": "2022-06-16",
+        "sleeve": 5,
+        "open": "2022-06-17"
+      },
+      {
+        "review": "2022-06-23",
+        "sleeve": 10,
+        "open": "2022-06-24"
+      },
+      {
+        "review": "2022-06-30",
+        "sleeve": 15,
+        "open": "2022-07-01"
+      },
+      {
+        "review": "2022-07-07",
+        "sleeve": 0,
+        "open": "2022-07-08"
+      },
+      {
+        "review": "2022-07-14",
+        "sleeve": 5,
+        "open": "2022-07-15"
+      },
+      {
+        "review": "2022-07-21",
+        "sleeve": 10,
+        "open": "2022-07-22"
+      },
+      {
+        "review": "2022-07-28",
+        "sleeve": 15,
+        "open": "2022-07-29"
+      },
+      {
+        "review": "2022-08-04",
+        "sleeve": 0,
+        "open": "2022-08-05"
+      },
+      {
+        "review": "2022-08-12",
+        "sleeve": 5,
+        "open": "2022-08-16"
+      },
+      {
+        "review": "2022-08-22",
+        "sleeve": 10,
+        "open": "2022-08-23"
+      },
+      {
+        "review": "2022-08-29",
+        "sleeve": 15,
+        "open": "2022-08-30"
+      },
+      {
+        "review": "2022-09-06",
+        "sleeve": 0,
+        "open": "2022-09-07"
+      },
+      {
+        "review": "2022-09-13",
+        "sleeve": 5,
+        "open": "2022-09-14"
+      },
+      {
+        "review": "2022-09-20",
+        "sleeve": 10,
+        "open": "2022-09-21"
+      },
+      {
+        "review": "2022-09-27",
+        "sleeve": 15,
+        "open": "2022-09-28"
+      },
+      {
+        "review": "2022-10-04",
+        "sleeve": 0,
+        "open": "2022-10-06"
+      },
+      {
+        "review": "2022-10-12",
+        "sleeve": 5,
+        "open": "2022-10-13"
+      },
+      {
+        "review": "2022-10-19",
+        "sleeve": 10,
+        "open": "2022-10-20"
+      },
+      {
+        "review": "2022-10-27",
+        "sleeve": 15,
+        "open": "2022-10-28"
+      },
+      {
+        "review": "2022-11-03",
+        "sleeve": 0,
+        "open": "2022-11-04"
+      },
+      {
+        "review": "2022-11-11",
+        "sleeve": 5,
+        "open": "2022-11-14"
+      },
+      {
+        "review": "2022-11-18",
+        "sleeve": 10,
+        "open": "2022-11-21"
+      },
+      {
+        "review": "2022-11-25",
+        "sleeve": 15,
+        "open": "2022-11-28"
+      },
+      {
+        "review": "2022-12-02",
+        "sleeve": 0,
+        "open": "2022-12-05"
+      },
+      {
+        "review": "2022-12-09",
+        "sleeve": 5,
+        "open": "2022-12-12"
+      },
+      {
+        "review": "2022-12-16",
+        "sleeve": 10,
+        "open": "2022-12-19"
+      },
+      {
+        "review": "2022-12-23",
+        "sleeve": 15,
+        "open": "2022-12-26"
+      },
+      {
+        "review": "2022-12-30",
+        "sleeve": 0,
+        "open": "2023-01-02"
+      },
+      {
+        "review": "2023-01-06",
+        "sleeve": 5,
+        "open": "2023-01-09"
+      },
+      {
+        "review": "2023-01-13",
+        "sleeve": 10,
+        "open": "2023-01-16"
+      },
+      {
+        "review": "2023-01-20",
+        "sleeve": 15,
+        "open": "2023-01-23"
+      },
+      {
+        "review": "2023-01-30",
+        "sleeve": 0,
+        "open": "2023-01-31"
+      },
+      {
+        "review": "2023-02-06",
+        "sleeve": 5,
+        "open": "2023-02-07"
+      },
+      {
+        "review": "2023-02-13",
+        "sleeve": 10,
+        "open": "2023-02-14"
+      },
+      {
+        "review": "2023-02-20",
+        "sleeve": 15,
+        "open": "2023-02-21"
+      },
+      {
+        "review": "2023-02-27",
+        "sleeve": 0,
+        "open": "2023-02-28"
+      },
+      {
+        "review": "2023-03-06",
+        "sleeve": 5,
+        "open": "2023-03-08"
+      },
+      {
+        "review": "2023-03-14",
+        "sleeve": 10,
+        "open": "2023-03-15"
+      },
+      {
+        "review": "2023-03-21",
+        "sleeve": 15,
+        "open": "2023-03-22"
+      },
+      {
+        "review": "2023-03-28",
+        "sleeve": 0,
+        "open": "2023-03-29"
+      },
+      {
+        "review": "2023-04-06",
+        "sleeve": 5,
+        "open": "2023-04-10"
+      },
+      {
+        "review": "2023-04-17",
+        "sleeve": 10,
+        "open": "2023-04-18"
+      },
+      {
+        "review": "2023-04-24",
+        "sleeve": 15,
+        "open": "2023-04-25"
+      },
+      {
+        "review": "2023-05-02",
+        "sleeve": 0,
+        "open": "2023-05-03"
+      },
+      {
+        "review": "2023-05-09",
+        "sleeve": 5,
+        "open": "2023-05-10"
+      },
+      {
+        "review": "2023-05-16",
+        "sleeve": 10,
+        "open": "2023-05-17"
+      },
+      {
+        "review": "2023-05-23",
+        "sleeve": 15,
+        "open": "2023-05-24"
+      },
+      {
+        "review": "2023-05-30",
+        "sleeve": 0,
+        "open": "2023-05-31"
+      },
+      {
+        "review": "2023-06-06",
+        "sleeve": 5,
+        "open": "2023-06-07"
+      },
+      {
+        "review": "2023-06-13",
+        "sleeve": 10,
+        "open": "2023-06-14"
+      },
+      {
+        "review": "2023-06-20",
+        "sleeve": 15,
+        "open": "2023-06-21"
+      },
+      {
+        "review": "2023-06-27",
+        "sleeve": 0,
+        "open": "2023-06-28"
+      },
+      {
+        "review": "2023-07-05",
+        "sleeve": 5,
+        "open": "2023-07-06"
+      },
+      {
+        "review": "2023-07-12",
+        "sleeve": 10,
+        "open": "2023-07-13"
+      },
+      {
+        "review": "2023-07-19",
+        "sleeve": 15,
+        "open": "2023-07-20"
+      },
+      {
+        "review": "2023-07-26",
+        "sleeve": 0,
+        "open": "2023-07-27"
+      },
+      {
+        "review": "2023-08-02",
+        "sleeve": 5,
+        "open": "2023-08-03"
+      },
+      {
+        "review": "2023-08-09",
+        "sleeve": 10,
+        "open": "2023-08-10"
+      },
+      {
+        "review": "2023-08-17",
+        "sleeve": 15,
+        "open": "2023-08-18"
+      },
+      {
+        "review": "2023-08-24",
+        "sleeve": 0,
+        "open": "2023-08-25"
+      },
+      {
+        "review": "2023-08-31",
+        "sleeve": 5,
+        "open": "2023-09-01"
+      },
+      {
+        "review": "2023-09-07",
+        "sleeve": 10,
+        "open": "2023-09-08"
+      },
+      {
+        "review": "2023-09-14",
+        "sleeve": 15,
+        "open": "2023-09-15"
+      },
+      {
+        "review": "2023-09-22",
+        "sleeve": 0,
+        "open": "2023-09-25"
+      },
+      {
+        "review": "2023-09-29",
+        "sleeve": 5,
+        "open": "2023-10-03"
+      },
+      {
+        "review": "2023-10-09",
+        "sleeve": 10,
+        "open": "2023-10-10"
+      },
+      {
+        "review": "2023-10-16",
+        "sleeve": 15,
+        "open": "2023-10-17"
+      },
+      {
+        "review": "2023-10-23",
+        "sleeve": 0,
+        "open": "2023-10-25"
+      },
+      {
+        "review": "2023-10-31",
+        "sleeve": 5,
+        "open": "2023-11-01"
+      },
+      {
+        "review": "2023-11-07",
+        "sleeve": 10,
+        "open": "2023-11-08"
+      },
+      {
+        "review": "2023-11-13",
+        "sleeve": 15,
+        "open": "2023-11-15"
+      },
+      {
+        "review": "2023-11-21",
+        "sleeve": 0,
+        "open": "2023-11-22"
+      },
+      {
+        "review": "2023-11-29",
+        "sleeve": 5,
+        "open": "2023-11-30"
+      },
+      {
+        "review": "2023-12-06",
+        "sleeve": 10,
+        "open": "2023-12-07"
+      },
+      {
+        "review": "2023-12-13",
+        "sleeve": 15,
+        "open": "2023-12-14"
+      },
+      {
+        "review": "2023-12-20",
+        "sleeve": 0,
+        "open": "2023-12-21"
+      },
+      {
+        "review": "2023-12-28",
+        "sleeve": 5,
+        "open": "2023-12-29"
+      },
+      {
+        "review": "2024-01-04",
+        "sleeve": 10,
+        "open": "2024-01-05"
+      },
+      {
+        "review": "2024-01-11",
+        "sleeve": 15,
+        "open": "2024-01-12"
+      },
+      {
+        "review": "2024-01-18",
+        "sleeve": 0,
+        "open": "2024-01-19"
+      },
+      {
+        "review": "2024-01-25",
+        "sleeve": 5,
+        "open": "2024-01-29"
+      },
+      {
+        "review": "2024-02-02",
+        "sleeve": 10,
+        "open": "2024-02-05"
+      },
+      {
+        "review": "2024-02-09",
+        "sleeve": 15,
+        "open": "2024-02-12"
+      },
+      {
+        "review": "2024-02-16",
+        "sleeve": 0,
+        "open": "2024-02-19"
+      },
+      {
+        "review": "2024-02-23",
+        "sleeve": 5,
+        "open": "2024-02-26"
+      },
+      {
+        "review": "2024-03-01",
+        "sleeve": 10,
+        "open": "2024-03-02"
+      },
+      {
+        "review": "2024-03-07",
+        "sleeve": 15,
+        "open": "2024-03-11"
+      },
+      {
+        "review": "2024-03-15",
+        "sleeve": 0,
+        "open": "2024-03-18"
+      },
+      {
+        "review": "2024-03-22",
+        "sleeve": 5,
+        "open": "2024-03-26"
+      },
+      {
+        "review": "2024-04-02",
+        "sleeve": 10,
+        "open": "2024-04-03"
+      },
+      {
+        "review": "2024-04-09",
+        "sleeve": 15,
+        "open": "2024-04-10"
+      },
+      {
+        "review": "2024-04-18",
+        "sleeve": 0,
+        "open": "2024-04-19"
+      },
+      {
+        "review": "2024-04-25",
+        "sleeve": 5,
+        "open": "2024-04-26"
+      },
+      {
+        "review": "2024-05-03",
+        "sleeve": 10,
+        "open": "2024-05-06"
+      },
+      {
+        "review": "2024-05-10",
+        "sleeve": 15,
+        "open": "2024-05-13"
+      },
+      {
+        "review": "2024-05-17",
+        "sleeve": 0,
+        "open": "2024-05-18"
+      },
+      {
+        "review": "2024-05-24",
+        "sleeve": 5,
+        "open": "2024-05-27"
+      },
+      {
+        "review": "2024-05-31",
+        "sleeve": 10,
+        "open": "2024-06-03"
+      },
+      {
+        "review": "2024-06-07",
+        "sleeve": 15,
+        "open": "2024-06-10"
+      },
+      {
+        "review": "2024-06-14",
+        "sleeve": 0,
+        "open": "2024-06-18"
+      },
+      {
+        "review": "2024-06-24",
+        "sleeve": 5,
+        "open": "2024-06-25"
+      },
+      {
+        "review": "2024-07-01",
+        "sleeve": 10,
+        "open": "2024-07-02"
+      },
+      {
+        "review": "2024-07-08",
+        "sleeve": 15,
+        "open": "2024-07-09"
+      },
+      {
+        "review": "2024-07-15",
+        "sleeve": 0,
+        "open": "2024-07-16"
+      },
+      {
+        "review": "2024-07-23",
+        "sleeve": 5,
+        "open": "2024-07-24"
+      },
+      {
+        "review": "2024-07-30",
+        "sleeve": 10,
+        "open": "2024-07-31"
+      },
+      {
+        "review": "2024-08-06",
+        "sleeve": 15,
+        "open": "2024-08-07"
+      },
+      {
+        "review": "2024-08-13",
+        "sleeve": 0,
+        "open": "2024-08-14"
+      },
+      {
+        "review": "2024-08-21",
+        "sleeve": 5,
+        "open": "2024-08-22"
+      },
+      {
+        "review": "2024-08-28",
+        "sleeve": 10,
+        "open": "2024-08-29"
+      },
+      {
+        "review": "2024-09-04",
+        "sleeve": 15,
+        "open": "2024-09-05"
+      },
+      {
+        "review": "2024-09-11",
+        "sleeve": 0,
+        "open": "2024-09-12"
+      },
+      {
+        "review": "2024-09-18",
+        "sleeve": 5,
+        "open": "2024-09-19"
+      },
+      {
+        "review": "2024-09-25",
+        "sleeve": 10,
+        "open": "2024-09-26"
+      },
+      {
+        "review": "2024-10-03",
+        "sleeve": 15,
+        "open": "2024-10-04"
+      },
+      {
+        "review": "2024-10-10",
+        "sleeve": 0,
+        "open": "2024-10-11"
+      },
+      {
+        "review": "2024-10-17",
+        "sleeve": 5,
+        "open": "2024-10-18"
+      },
+      {
+        "review": "2024-10-24",
+        "sleeve": 10,
+        "open": "2024-10-25"
+      },
+      {
+        "review": "2024-10-31",
+        "sleeve": 15,
+        "open": "2024-11-01"
+      },
+      {
+        "review": "2024-11-07",
+        "sleeve": 0,
+        "open": "2024-11-08"
+      },
+      {
+        "review": "2024-11-14",
+        "sleeve": 5,
+        "open": "2024-11-18"
+      },
+      {
+        "review": "2024-11-25",
+        "sleeve": 10,
+        "open": "2024-11-26"
+      },
+      {
+        "review": "2024-12-02",
+        "sleeve": 15,
+        "open": "2024-12-03"
+      },
+      {
+        "review": "2024-12-09",
+        "sleeve": 0,
+        "open": "2024-12-10"
+      },
+      {
+        "review": "2024-12-16",
+        "sleeve": 5,
+        "open": "2024-12-17"
+      },
+      {
+        "review": "2024-12-23",
+        "sleeve": 10,
+        "open": "2024-12-24"
+      },
+      {
+        "review": "2024-12-31",
+        "sleeve": 15,
+        "open": "2025-01-01"
+      },
+      {
+        "review": "2025-01-07",
+        "sleeve": 0,
+        "open": "2025-01-08"
+      },
+      {
+        "review": "2025-01-14",
+        "sleeve": 5,
+        "open": "2025-01-15"
+      },
+      {
+        "review": "2025-01-21",
+        "sleeve": 10,
+        "open": "2025-01-22"
+      },
+      {
+        "review": "2025-01-28",
+        "sleeve": 15,
+        "open": "2025-01-29"
+      },
+      {
+        "review": "2025-02-03",
+        "sleeve": 0,
+        "open": "2025-02-04"
+      },
+      {
+        "review": "2025-02-10",
+        "sleeve": 5,
+        "open": "2025-02-11"
+      },
+      {
+        "review": "2025-02-17",
+        "sleeve": 10,
+        "open": "2025-02-18"
+      },
+      {
+        "review": "2025-02-24",
+        "sleeve": 15,
+        "open": "2025-02-25"
+      },
+      {
+        "review": "2025-03-04",
+        "sleeve": 0,
+        "open": "2025-03-05"
+      },
+      {
+        "review": "2025-03-11",
+        "sleeve": 5,
+        "open": "2025-03-12"
+      },
+      {
+        "review": "2025-03-19",
+        "sleeve": 10,
+        "open": "2025-03-20"
+      },
+      {
+        "review": "2025-03-26",
+        "sleeve": 15,
+        "open": "2025-03-27"
+      },
+      {
+        "review": "2025-04-03",
+        "sleeve": 0,
+        "open": "2025-04-04"
+      },
+      {
+        "review": "2025-04-11",
+        "sleeve": 5,
+        "open": "2025-04-15"
+      },
+      {
+        "review": "2025-04-22",
+        "sleeve": 10,
+        "open": "2025-04-23"
+      },
+      {
+        "review": "2025-04-29",
+        "sleeve": 15,
+        "open": "2025-04-30"
+      },
+      {
+        "review": "2025-05-07",
+        "sleeve": 0,
+        "open": "2025-05-08"
+      },
+      {
+        "review": "2025-05-14",
+        "sleeve": 5,
+        "open": "2025-05-15"
+      },
+      {
+        "review": "2025-05-21",
+        "sleeve": 10,
+        "open": "2025-05-22"
+      },
+      {
+        "review": "2025-05-28",
+        "sleeve": 15,
+        "open": "2025-05-29"
+      },
+      {
+        "review": "2025-06-04",
+        "sleeve": 0,
+        "open": "2025-06-05"
+      },
+      {
+        "review": "2025-06-11",
+        "sleeve": 5,
+        "open": "2025-06-12"
+      },
+      {
+        "review": "2025-06-18",
+        "sleeve": 10,
+        "open": "2025-06-19"
+      },
+      {
+        "review": "2025-06-25",
+        "sleeve": 15,
+        "open": "2025-06-26"
+      },
+      {
+        "review": "2025-07-02",
+        "sleeve": 0,
+        "open": "2025-07-03"
+      },
+      {
+        "review": "2025-07-09",
+        "sleeve": 5,
+        "open": "2025-07-10"
+      },
+      {
+        "review": "2025-07-16",
+        "sleeve": 10,
+        "open": "2025-07-17"
+      },
+      {
+        "review": "2025-07-23",
+        "sleeve": 15,
+        "open": "2025-07-24"
+      },
+      {
+        "review": "2025-07-30",
+        "sleeve": 0,
+        "open": "2025-07-31"
+      },
+      {
+        "review": "2025-08-06",
+        "sleeve": 5,
+        "open": "2025-08-07"
+      },
+      {
+        "review": "2025-08-13",
+        "sleeve": 10,
+        "open": "2025-08-14"
+      },
+      {
+        "review": "2025-08-21",
+        "sleeve": 15,
+        "open": "2025-08-22"
+      },
+      {
+        "review": "2025-08-29",
+        "sleeve": 0,
+        "open": "2025-09-01"
+      },
+      {
+        "review": "2025-09-05",
+        "sleeve": 5,
+        "open": "2025-09-08"
+      },
+      {
+        "review": "2025-09-12",
+        "sleeve": 10,
+        "open": "2025-09-15"
+      },
+      {
+        "review": "2025-09-19",
+        "sleeve": 15,
+        "open": "2025-09-22"
+      },
+      {
+        "review": "2025-09-26",
+        "sleeve": 0,
+        "open": "2025-09-29"
+      },
+      {
+        "review": "2025-10-06",
+        "sleeve": 5,
+        "open": "2025-10-07"
+      },
+      {
+        "review": "2025-10-13",
+        "sleeve": 10,
+        "open": "2025-10-14"
+      },
+      {
+        "review": "2025-10-20",
+        "sleeve": 15,
+        "open": "2025-10-21"
+      },
+      {
+        "review": "2025-10-28",
+        "sleeve": 0,
+        "open": "2025-10-29"
+      },
+      {
+        "review": "2025-11-04",
+        "sleeve": 5,
+        "open": "2025-11-06"
+      },
+      {
+        "review": "2025-11-12",
+        "sleeve": 10,
+        "open": "2025-11-13"
+      },
+      {
+        "review": "2025-11-19",
+        "sleeve": 15,
+        "open": "2025-11-20"
+      },
+      {
+        "review": "2025-11-26",
+        "sleeve": 0,
+        "open": "2025-11-27"
+      },
+      {
+        "review": "2025-12-03",
+        "sleeve": 5,
+        "open": "2025-12-04"
+      },
+      {
+        "review": "2025-12-10",
+        "sleeve": 10,
+        "open": "2025-12-11"
+      },
+      {
+        "review": "2025-12-17",
+        "sleeve": 15,
+        "open": "2025-12-18"
+      },
+      {
+        "review": "2025-12-24",
+        "sleeve": 0,
+        "open": "2025-12-26"
+      },
+      {
+        "review": "2026-01-01",
+        "sleeve": 5,
+        "open": "2026-01-02"
+      },
+      {
+        "review": "2026-01-08",
+        "sleeve": 10,
+        "open": "2026-01-09"
+      },
+      {
+        "review": "2026-01-16",
+        "sleeve": 15,
+        "open": "2026-01-19"
+      },
+      {
+        "review": "2026-01-23",
+        "sleeve": 0,
+        "open": "2026-01-27"
+      },
+      {
+        "review": "2026-02-01",
+        "sleeve": 5,
+        "open": "2026-02-02"
+      },
+      {
+        "review": "2026-02-06",
+        "sleeve": 10,
+        "open": "2026-02-09"
+      },
+      {
+        "review": "2026-02-13",
+        "sleeve": 15,
+        "open": "2026-02-16"
+      },
+      {
+        "review": "2026-02-20",
+        "sleeve": 0,
+        "open": "2026-02-23"
+      },
+      {
+        "review": "2026-02-27",
+        "sleeve": 5,
+        "open": "2026-03-02"
+      },
+      {
+        "review": "2026-03-09",
+        "sleeve": 10,
+        "open": "2026-03-10"
+      },
+      {
+        "review": "2026-03-16",
+        "sleeve": 15,
+        "open": "2026-03-17"
+      },
+      {
+        "review": "2026-03-23",
+        "sleeve": 0,
+        "open": "2026-03-24"
+      },
+      {
+        "review": "2026-04-01",
+        "sleeve": 5,
+        "open": "2026-04-02"
+      },
+      {
+        "review": "2026-04-09",
+        "sleeve": 10,
+        "open": "2026-04-10"
+      },
+      {
+        "review": "2026-04-17",
+        "sleeve": 15,
+        "open": "2026-04-20"
+      },
+      {
+        "review": "2026-04-24",
+        "sleeve": 0,
+        "open": "2026-04-27"
+      },
+      {
+        "review": "2026-05-04",
+        "sleeve": 5,
+        "open": "2026-05-05"
+      },
+      {
+        "review": "2026-05-11",
+        "sleeve": 10,
+        "open": "2026-05-12"
+      },
+      {
+        "review": "2026-05-18",
+        "sleeve": 15,
+        "open": "2026-05-19"
+      },
+      {
+        "review": "2026-05-25",
+        "sleeve": 0,
+        "open": "2026-05-26"
+      },
+      {
+        "review": "2026-06-02",
+        "sleeve": 5,
+        "open": "2026-06-03"
+      },
+      {
+        "review": "2026-06-09",
+        "sleeve": 10,
+        "open": "2026-06-10"
+      },
+      {
+        "review": "2026-06-16",
+        "sleeve": 15,
+        "open": "2026-06-17"
+      },
+      {
+        "review": "2026-06-23",
+        "sleeve": 0,
+        "open": "2026-06-24"
+      },
+      {
+        "review": "2026-07-01",
+        "sleeve": 5,
+        "open": "2026-07-02"
+      },
+      {
+        "review": "2026-07-08",
+        "sleeve": 10,
+        "open": "2026-07-09"
+      },
+      {
+        "review": "2026-07-15",
+        "sleeve": 15,
+        "open": "2026-07-16"
+      },
+      {
+        "review": "2026-07-22",
+        "sleeve": 0,
+        "open": "2026-07-23"
+      },
+      {
+        "review": "2026-07-29",
+        "sleeve": 5,
+        "open": "2026-07-30"
+      },
+      {
+        "review": "2026-08-05",
+        "sleeve": 10,
+        "open": "2026-08-06"
+      },
+      {
+        "review": "2026-08-12",
+        "sleeve": 15,
+        "open": "2026-08-13"
+      },
+      {
+        "review": "2026-08-19",
+        "sleeve": 0,
+        "open": "2026-08-20"
+      },
+      {
+        "review": "2026-08-26",
+        "sleeve": 5,
+        "open": "2026-08-27"
+      },
+      {
+        "review": "2026-09-02",
+        "sleeve": 10,
+        "open": "2026-09-03"
+      },
+      {
+        "review": "2026-09-09",
+        "sleeve": 15,
+        "open": "2026-09-10"
+      },
+      {
+        "review": "2026-09-17",
+        "sleeve": 0,
+        "open": "2026-09-18"
+      },
+      {
+        "review": "2026-09-24",
+        "sleeve": 5,
+        "open": "2026-09-25"
+      },
+      {
+        "review": "2026-10-01",
+        "sleeve": 10,
+        "open": "2026-10-05"
+      },
+      {
+        "review": "2026-10-09",
+        "sleeve": 15,
+        "open": "2026-10-12"
+      },
+      {
+        "review": "2026-10-16",
+        "sleeve": 0,
+        "open": "2026-10-19"
+      },
+      {
+        "review": "2026-10-26",
+        "sleeve": 5,
+        "open": "2026-10-27"
+      },
+      {
+        "review": "2026-11-02",
+        "sleeve": 10,
+        "open": "2026-11-03"
+      },
+      {
+        "review": "2026-11-08",
+        "sleeve": 15,
+        "open": "2026-11-09"
+      },
+      {
+        "review": "2026-11-16",
+        "sleeve": 0,
+        "open": "2026-11-17"
+      },
+      {
+        "review": "2026-11-23",
+        "sleeve": 5,
+        "open": "2026-11-25"
+      },
+      {
+        "review": "2026-12-01",
+        "sleeve": 10,
+        "open": "2026-12-02"
+      },
+      {
+        "review": "2026-12-08",
+        "sleeve": 15,
+        "open": "2026-12-09"
+      }
+    ],
+    "session_count_reviews": [
+      {
+        "review": "2015-01-01",
+        "sleeve": 0,
+        "open": "2015-01-02"
+      },
+      {
+        "review": "2015-01-08",
+        "sleeve": 5,
+        "open": "2015-01-09"
+      },
+      {
+        "review": "2015-01-15",
+        "sleeve": 10,
+        "open": "2015-01-16"
+      },
+      {
+        "review": "2015-01-22",
+        "sleeve": 15,
+        "open": "2015-01-23"
+      },
+      {
+        "review": "2015-01-30",
+        "sleeve": 0,
+        "open": "2015-02-02"
+      },
+      {
+        "review": "2015-02-06",
+        "sleeve": 5,
+        "open": "2015-02-09"
+      },
+      {
+        "review": "2015-02-13",
+        "sleeve": 10,
+        "open": "2015-02-16"
+      },
+      {
+        "review": "2015-02-23",
+        "sleeve": 15,
+        "open": "2015-02-24"
+      },
+      {
+        "review": "2015-02-28",
+        "sleeve": 0,
+        "open": "2015-03-02"
+      },
+      {
+        "review": "2015-03-09",
+        "sleeve": 5,
+        "open": "2015-03-10"
+      },
+      {
+        "review": "2015-03-16",
+        "sleeve": 10,
+        "open": "2015-03-17"
+      },
+      {
+        "review": "2015-03-23",
+        "sleeve": 15,
+        "open": "2015-03-24"
+      },
+      {
+        "review": "2015-03-30",
+        "sleeve": 0,
+        "open": "2015-03-31"
+      },
+      {
+        "review": "2015-04-08",
+        "sleeve": 5,
+        "open": "2015-04-09"
+      },
+      {
+        "review": "2015-04-16",
+        "sleeve": 10,
+        "open": "2015-04-17"
+      },
+      {
+        "review": "2015-04-23",
+        "sleeve": 15,
+        "open": "2015-04-24"
+      },
+      {
+        "review": "2015-04-30",
+        "sleeve": 0,
+        "open": "2015-05-04"
+      },
+      {
+        "review": "2015-05-08",
+        "sleeve": 5,
+        "open": "2015-05-11"
+      },
+      {
+        "review": "2015-05-15",
+        "sleeve": 10,
+        "open": "2015-05-18"
+      },
+      {
+        "review": "2015-05-22",
+        "sleeve": 15,
+        "open": "2015-05-25"
+      },
+      {
+        "review": "2015-05-29",
+        "sleeve": 0,
+        "open": "2015-06-01"
+      },
+      {
+        "review": "2015-06-05",
+        "sleeve": 5,
+        "open": "2015-06-08"
+      },
+      {
+        "review": "2015-06-12",
+        "sleeve": 10,
+        "open": "2015-06-15"
+      },
+      {
+        "review": "2015-06-19",
+        "sleeve": 15,
+        "open": "2015-06-22"
+      },
+      {
+        "review": "2015-06-26",
+        "sleeve": 0,
+        "open": "2015-06-29"
+      },
+      {
+        "review": "2015-07-03",
+        "sleeve": 5,
+        "open": "2015-07-06"
+      },
+      {
+        "review": "2015-07-10",
+        "sleeve": 10,
+        "open": "2015-07-13"
+      },
+      {
+        "review": "2015-07-17",
+        "sleeve": 15,
+        "open": "2015-07-20"
+      },
+      {
+        "review": "2015-07-24",
+        "sleeve": 0,
+        "open": "2015-07-27"
+      },
+      {
+        "review": "2015-07-31",
+        "sleeve": 5,
+        "open": "2015-08-03"
+      },
+      {
+        "review": "2015-08-07",
+        "sleeve": 10,
+        "open": "2015-08-10"
+      },
+      {
+        "review": "2015-08-14",
+        "sleeve": 15,
+        "open": "2015-08-17"
+      },
+      {
+        "review": "2015-08-21",
+        "sleeve": 0,
+        "open": "2015-08-24"
+      },
+      {
+        "review": "2015-08-28",
+        "sleeve": 5,
+        "open": "2015-08-31"
+      },
+      {
+        "review": "2015-09-04",
+        "sleeve": 10,
+        "open": "2015-09-07"
+      },
+      {
+        "review": "2015-09-11",
+        "sleeve": 15,
+        "open": "2015-09-14"
+      },
+      {
+        "review": "2015-09-21",
+        "sleeve": 0,
+        "open": "2015-09-22"
+      },
+      {
+        "review": "2015-09-29",
+        "sleeve": 5,
+        "open": "2015-09-30"
+      },
+      {
+        "review": "2015-10-07",
+        "sleeve": 10,
+        "open": "2015-10-08"
+      },
+      {
+        "review": "2015-10-14",
+        "sleeve": 15,
+        "open": "2015-10-15"
+      },
+      {
+        "review": "2015-10-21",
+        "sleeve": 0,
+        "open": "2015-10-23"
+      },
+      {
+        "review": "2015-10-29",
+        "sleeve": 5,
+        "open": "2015-10-30"
+      },
+      {
+        "review": "2015-11-05",
+        "sleeve": 10,
+        "open": "2015-11-06"
+      },
+      {
+        "review": "2015-11-13",
+        "sleeve": 15,
+        "open": "2015-11-16"
+      },
+      {
+        "review": "2015-11-20",
+        "sleeve": 0,
+        "open": "2015-11-23"
+      },
+      {
+        "review": "2015-11-30",
+        "sleeve": 5,
+        "open": "2015-12-01"
+      },
+      {
+        "review": "2015-12-07",
+        "sleeve": 10,
+        "open": "2015-12-08"
+      },
+      {
+        "review": "2015-12-14",
+        "sleeve": 15,
+        "open": "2015-12-15"
+      },
+      {
+        "review": "2015-12-21",
+        "sleeve": 0,
+        "open": "2015-12-22"
+      },
+      {
+        "review": "2015-12-29",
+        "sleeve": 5,
+        "open": "2015-12-30"
+      },
+      {
+        "review": "2016-01-05",
+        "sleeve": 10,
+        "open": "2016-01-06"
+      },
+      {
+        "review": "2016-01-12",
+        "sleeve": 15,
+        "open": "2016-01-13"
+      },
+      {
+        "review": "2016-01-19",
+        "sleeve": 0,
+        "open": "2016-01-20"
+      },
+      {
+        "review": "2016-01-27",
+        "sleeve": 5,
+        "open": "2016-01-28"
+      },
+      {
+        "review": "2016-02-03",
+        "sleeve": 10,
+        "open": "2016-02-04"
+      },
+      {
+        "review": "2016-02-10",
+        "sleeve": 15,
+        "open": "2016-02-11"
+      },
+      {
+        "review": "2016-02-17",
+        "sleeve": 0,
+        "open": "2016-02-18"
+      },
+      {
+        "review": "2016-02-24",
+        "sleeve": 5,
+        "open": "2016-02-25"
+      },
+      {
+        "review": "2016-03-02",
+        "sleeve": 10,
+        "open": "2016-03-03"
+      },
+      {
+        "review": "2016-03-10",
+        "sleeve": 15,
+        "open": "2016-03-11"
+      },
+      {
+        "review": "2016-03-17",
+        "sleeve": 0,
+        "open": "2016-03-18"
+      },
+      {
+        "review": "2016-03-28",
+        "sleeve": 5,
+        "open": "2016-03-29"
+      },
+      {
+        "review": "2016-04-04",
+        "sleeve": 10,
+        "open": "2016-04-05"
+      },
+      {
+        "review": "2016-04-11",
+        "sleeve": 15,
+        "open": "2016-04-12"
+      },
+      {
+        "review": "2016-04-21",
+        "sleeve": 0,
+        "open": "2016-04-22"
+      },
+      {
+        "review": "2016-04-28",
+        "sleeve": 5,
+        "open": "2016-04-29"
+      },
+      {
+        "review": "2016-05-05",
+        "sleeve": 10,
+        "open": "2016-05-06"
+      },
+      {
+        "review": "2016-05-12",
+        "sleeve": 15,
+        "open": "2016-05-13"
+      },
+      {
+        "review": "2016-05-19",
+        "sleeve": 0,
+        "open": "2016-05-20"
+      },
+      {
+        "review": "2016-05-26",
+        "sleeve": 5,
+        "open": "2016-05-27"
+      },
+      {
+        "review": "2016-06-02",
+        "sleeve": 10,
+        "open": "2016-06-03"
+      },
+      {
+        "review": "2016-06-09",
+        "sleeve": 15,
+        "open": "2016-06-10"
+      },
+      {
+        "review": "2016-06-16",
+        "sleeve": 0,
+        "open": "2016-06-17"
+      },
+      {
+        "review": "2016-06-23",
+        "sleeve": 5,
+        "open": "2016-06-24"
+      },
+      {
+        "review": "2016-06-30",
+        "sleeve": 10,
+        "open": "2016-07-01"
+      },
+      {
+        "review": "2016-07-08",
+        "sleeve": 15,
+        "open": "2016-07-11"
+      },
+      {
+        "review": "2016-07-15",
+        "sleeve": 0,
+        "open": "2016-07-18"
+      },
+      {
+        "review": "2016-07-22",
+        "sleeve": 5,
+        "open": "2016-07-25"
+      },
+      {
+        "review": "2016-07-29",
+        "sleeve": 10,
+        "open": "2016-08-01"
+      },
+      {
+        "review": "2016-08-05",
+        "sleeve": 15,
+        "open": "2016-08-08"
+      },
+      {
+        "review": "2016-08-12",
+        "sleeve": 0,
+        "open": "2016-08-16"
+      },
+      {
+        "review": "2016-08-22",
+        "sleeve": 5,
+        "open": "2016-08-23"
+      },
+      {
+        "review": "2016-08-29",
+        "sleeve": 10,
+        "open": "2016-08-30"
+      },
+      {
+        "review": "2016-09-06",
+        "sleeve": 15,
+        "open": "2016-09-07"
+      },
+      {
+        "review": "2016-09-14",
+        "sleeve": 0,
+        "open": "2016-09-15"
+      },
+      {
+        "review": "2016-09-21",
+        "sleeve": 5,
+        "open": "2016-09-22"
+      },
+      {
+        "review": "2016-09-28",
+        "sleeve": 10,
+        "open": "2016-09-29"
+      },
+      {
+        "review": "2016-10-05",
+        "sleeve": 15,
+        "open": "2016-10-06"
+      },
+      {
+        "review": "2016-10-14",
+        "sleeve": 0,
+        "open": "2016-10-17"
+      },
+      {
+        "review": "2016-10-21",
+        "sleeve": 5,
+        "open": "2016-10-24"
+      },
+      {
+        "review": "2016-10-28",
+        "sleeve": 10,
+        "open": "2016-10-30"
+      },
+      {
+        "review": "2016-11-04",
+        "sleeve": 15,
+        "open": "2016-11-07"
+      },
+      {
+        "review": "2016-11-11",
+        "sleeve": 0,
+        "open": "2016-11-15"
+      },
+      {
+        "review": "2016-11-21",
+        "sleeve": 5,
+        "open": "2016-11-22"
+      },
+      {
+        "review": "2016-11-28",
+        "sleeve": 10,
+        "open": "2016-11-29"
+      },
+      {
+        "review": "2016-12-05",
+        "sleeve": 15,
+        "open": "2016-12-06"
+      },
+      {
+        "review": "2016-12-12",
+        "sleeve": 0,
+        "open": "2016-12-13"
+      },
+      {
+        "review": "2016-12-19",
+        "sleeve": 5,
+        "open": "2016-12-20"
+      },
+      {
+        "review": "2016-12-26",
+        "sleeve": 10,
+        "open": "2016-12-27"
+      },
+      {
+        "review": "2017-01-02",
+        "sleeve": 15,
+        "open": "2017-01-03"
+      },
+      {
+        "review": "2017-01-09",
+        "sleeve": 0,
+        "open": "2017-01-10"
+      },
+      {
+        "review": "2017-01-16",
+        "sleeve": 5,
+        "open": "2017-01-17"
+      },
+      {
+        "review": "2017-01-23",
+        "sleeve": 10,
+        "open": "2017-01-24"
+      },
+      {
+        "review": "2017-01-31",
+        "sleeve": 15,
+        "open": "2017-02-01"
+      },
+      {
+        "review": "2017-02-07",
+        "sleeve": 0,
+        "open": "2017-02-08"
+      },
+      {
+        "review": "2017-02-14",
+        "sleeve": 5,
+        "open": "2017-02-15"
+      },
+      {
+        "review": "2017-02-21",
+        "sleeve": 10,
+        "open": "2017-02-22"
+      },
+      {
+        "review": "2017-03-01",
+        "sleeve": 15,
+        "open": "2017-03-02"
+      },
+      {
+        "review": "2017-03-08",
+        "sleeve": 0,
+        "open": "2017-03-09"
+      },
+      {
+        "review": "2017-03-16",
+        "sleeve": 5,
+        "open": "2017-03-17"
+      },
+      {
+        "review": "2017-03-23",
+        "sleeve": 10,
+        "open": "2017-03-24"
+      },
+      {
+        "review": "2017-03-30",
+        "sleeve": 15,
+        "open": "2017-03-31"
+      },
+      {
+        "review": "2017-04-07",
+        "sleeve": 0,
+        "open": "2017-04-10"
+      },
+      {
+        "review": "2017-04-17",
+        "sleeve": 5,
+        "open": "2017-04-18"
+      },
+      {
+        "review": "2017-04-24",
+        "sleeve": 10,
+        "open": "2017-04-25"
+      },
+      {
+        "review": "2017-05-02",
+        "sleeve": 15,
+        "open": "2017-05-03"
+      },
+      {
+        "review": "2017-05-09",
+        "sleeve": 0,
+        "open": "2017-05-10"
+      },
+      {
+        "review": "2017-05-16",
+        "sleeve": 5,
+        "open": "2017-05-17"
+      },
+      {
+        "review": "2017-05-23",
+        "sleeve": 10,
+        "open": "2017-05-24"
+      },
+      {
+        "review": "2017-05-30",
+        "sleeve": 15,
+        "open": "2017-05-31"
+      },
+      {
+        "review": "2017-06-06",
+        "sleeve": 0,
+        "open": "2017-06-07"
+      },
+      {
+        "review": "2017-06-13",
+        "sleeve": 5,
+        "open": "2017-06-14"
+      },
+      {
+        "review": "2017-06-20",
+        "sleeve": 10,
+        "open": "2017-06-21"
+      },
+      {
+        "review": "2017-06-28",
+        "sleeve": 15,
+        "open": "2017-06-29"
+      },
+      {
+        "review": "2017-07-05",
+        "sleeve": 0,
+        "open": "2017-07-06"
+      },
+      {
+        "review": "2017-07-12",
+        "sleeve": 5,
+        "open": "2017-07-13"
+      },
+      {
+        "review": "2017-07-19",
+        "sleeve": 10,
+        "open": "2017-07-20"
+      },
+      {
+        "review": "2017-07-26",
+        "sleeve": 15,
+        "open": "2017-07-27"
+      },
+      {
+        "review": "2017-08-02",
+        "sleeve": 0,
+        "open": "2017-08-03"
+      },
+      {
+        "review": "2017-08-09",
+        "sleeve": 5,
+        "open": "2017-08-10"
+      },
+      {
+        "review": "2017-08-17",
+        "sleeve": 10,
+        "open": "2017-08-18"
+      },
+      {
+        "review": "2017-08-24",
+        "sleeve": 15,
+        "open": "2017-08-28"
+      },
+      {
+        "review": "2017-09-01",
+        "sleeve": 0,
+        "open": "2017-09-04"
+      },
+      {
+        "review": "2017-09-08",
+        "sleeve": 5,
+        "open": "2017-09-11"
+      },
+      {
+        "review": "2017-09-15",
+        "sleeve": 10,
+        "open": "2017-09-18"
+      },
+      {
+        "review": "2017-09-22",
+        "sleeve": 15,
+        "open": "2017-09-25"
+      },
+      {
+        "review": "2017-09-29",
+        "sleeve": 0,
+        "open": "2017-10-03"
+      },
+      {
+        "review": "2017-10-09",
+        "sleeve": 5,
+        "open": "2017-10-10"
+      },
+      {
+        "review": "2017-10-16",
+        "sleeve": 10,
+        "open": "2017-10-17"
+      },
+      {
+        "review": "2017-10-24",
+        "sleeve": 15,
+        "open": "2017-10-25"
+      },
+      {
+        "review": "2017-10-31",
+        "sleeve": 0,
+        "open": "2017-11-01"
+      },
+      {
+        "review": "2017-11-07",
+        "sleeve": 5,
+        "open": "2017-11-08"
+      },
+      {
+        "review": "2017-11-14",
+        "sleeve": 10,
+        "open": "2017-11-15"
+      },
+      {
+        "review": "2017-11-21",
+        "sleeve": 15,
+        "open": "2017-11-22"
+      },
+      {
+        "review": "2017-11-28",
+        "sleeve": 0,
+        "open": "2017-11-29"
+      },
+      {
+        "review": "2017-12-05",
+        "sleeve": 5,
+        "open": "2017-12-06"
+      },
+      {
+        "review": "2017-12-12",
+        "sleeve": 10,
+        "open": "2017-12-13"
+      },
+      {
+        "review": "2017-12-19",
+        "sleeve": 15,
+        "open": "2017-12-20"
+      },
+      {
+        "review": "2017-12-27",
+        "sleeve": 0,
+        "open": "2017-12-28"
+      },
+      {
+        "review": "2018-01-03",
+        "sleeve": 5,
+        "open": "2018-01-04"
+      },
+      {
+        "review": "2018-01-10",
+        "sleeve": 10,
+        "open": "2018-01-11"
+      },
+      {
+        "review": "2018-01-17",
+        "sleeve": 15,
+        "open": "2018-01-18"
+      },
+      {
+        "review": "2018-01-24",
+        "sleeve": 0,
+        "open": "2018-01-25"
+      },
+      {
+        "review": "2018-02-01",
+        "sleeve": 5,
+        "open": "2018-02-02"
+      },
+      {
+        "review": "2018-02-08",
+        "sleeve": 10,
+        "open": "2018-02-09"
+      },
+      {
+        "review": "2018-02-16",
+        "sleeve": 15,
+        "open": "2018-02-19"
+      },
+      {
+        "review": "2018-02-23",
+        "sleeve": 0,
+        "open": "2018-02-26"
+      },
+      {
+        "review": "2018-03-05",
+        "sleeve": 5,
+        "open": "2018-03-06"
+      },
+      {
+        "review": "2018-03-12",
+        "sleeve": 10,
+        "open": "2018-03-13"
+      },
+      {
+        "review": "2018-03-19",
+        "sleeve": 15,
+        "open": "2018-03-20"
+      },
+      {
+        "review": "2018-03-26",
+        "sleeve": 0,
+        "open": "2018-03-27"
+      },
+      {
+        "review": "2018-04-04",
+        "sleeve": 5,
+        "open": "2018-04-05"
+      },
+      {
+        "review": "2018-04-11",
+        "sleeve": 10,
+        "open": "2018-04-12"
+      },
+      {
+        "review": "2018-04-18",
+        "sleeve": 15,
+        "open": "2018-04-19"
+      },
+      {
+        "review": "2018-04-25",
+        "sleeve": 0,
+        "open": "2018-04-26"
+      },
+      {
+        "review": "2018-05-03",
+        "sleeve": 5,
+        "open": "2018-05-04"
+      },
+      {
+        "review": "2018-05-10",
+        "sleeve": 10,
+        "open": "2018-05-11"
+      },
+      {
+        "review": "2018-05-17",
+        "sleeve": 15,
+        "open": "2018-05-18"
+      },
+      {
+        "review": "2018-05-24",
+        "sleeve": 0,
+        "open": "2018-05-25"
+      },
+      {
+        "review": "2018-05-31",
+        "sleeve": 5,
+        "open": "2018-06-01"
+      },
+      {
+        "review": "2018-06-07",
+        "sleeve": 10,
+        "open": "2018-06-08"
+      },
+      {
+        "review": "2018-06-14",
+        "sleeve": 15,
+        "open": "2018-06-15"
+      },
+      {
+        "review": "2018-06-21",
+        "sleeve": 0,
+        "open": "2018-06-22"
+      },
+      {
+        "review": "2018-06-28",
+        "sleeve": 5,
+        "open": "2018-06-29"
+      },
+      {
+        "review": "2018-07-05",
+        "sleeve": 10,
+        "open": "2018-07-06"
+      },
+      {
+        "review": "2018-07-12",
+        "sleeve": 15,
+        "open": "2018-07-13"
+      },
+      {
+        "review": "2018-07-19",
+        "sleeve": 0,
+        "open": "2018-07-20"
+      },
+      {
+        "review": "2018-07-26",
+        "sleeve": 5,
+        "open": "2018-07-27"
+      },
+      {
+        "review": "2018-08-02",
+        "sleeve": 10,
+        "open": "2018-08-03"
+      },
+      {
+        "review": "2018-08-09",
+        "sleeve": 15,
+        "open": "2018-08-10"
+      },
+      {
+        "review": "2018-08-17",
+        "sleeve": 0,
+        "open": "2018-08-20"
+      },
+      {
+        "review": "2018-08-27",
+        "sleeve": 5,
+        "open": "2018-08-28"
+      },
+      {
+        "review": "2018-09-03",
+        "sleeve": 10,
+        "open": "2018-09-04"
+      },
+      {
+        "review": "2018-09-10",
+        "sleeve": 15,
+        "open": "2018-09-11"
+      },
+      {
+        "review": "2018-09-18",
+        "sleeve": 0,
+        "open": "2018-09-19"
+      },
+      {
+        "review": "2018-09-26",
+        "sleeve": 5,
+        "open": "2018-09-27"
+      },
+      {
+        "review": "2018-10-04",
+        "sleeve": 10,
+        "open": "2018-10-05"
+      },
+      {
+        "review": "2018-10-11",
+        "sleeve": 15,
+        "open": "2018-10-12"
+      },
+      {
+        "review": "2018-10-19",
+        "sleeve": 0,
+        "open": "2018-10-22"
+      },
+      {
+        "review": "2018-10-26",
+        "sleeve": 5,
+        "open": "2018-10-29"
+      },
+      {
+        "review": "2018-11-02",
+        "sleeve": 10,
+        "open": "2018-11-05"
+      },
+      {
+        "review": "2018-11-12",
+        "sleeve": 15,
+        "open": "2018-11-13"
+      },
+      {
+        "review": "2018-11-19",
+        "sleeve": 0,
+        "open": "2018-11-20"
+      },
+      {
+        "review": "2018-11-27",
+        "sleeve": 5,
+        "open": "2018-11-28"
+      },
+      {
+        "review": "2018-12-04",
+        "sleeve": 10,
+        "open": "2018-12-05"
+      },
+      {
+        "review": "2018-12-11",
+        "sleeve": 15,
+        "open": "2018-12-12"
+      },
+      {
+        "review": "2018-12-18",
+        "sleeve": 0,
+        "open": "2018-12-19"
+      },
+      {
+        "review": "2018-12-26",
+        "sleeve": 5,
+        "open": "2018-12-27"
+      },
+      {
+        "review": "2019-01-02",
+        "sleeve": 10,
+        "open": "2019-01-03"
+      },
+      {
+        "review": "2019-01-09",
+        "sleeve": 15,
+        "open": "2019-01-10"
+      },
+      {
+        "review": "2019-01-16",
+        "sleeve": 0,
+        "open": "2019-01-17"
+      },
+      {
+        "review": "2019-01-23",
+        "sleeve": 5,
+        "open": "2019-01-24"
+      },
+      {
+        "review": "2019-01-30",
+        "sleeve": 10,
+        "open": "2019-01-31"
+      },
+      {
+        "review": "2019-02-06",
+        "sleeve": 15,
+        "open": "2019-02-07"
+      },
+      {
+        "review": "2019-02-13",
+        "sleeve": 0,
+        "open": "2019-02-14"
+      },
+      {
+        "review": "2019-02-20",
+        "sleeve": 5,
+        "open": "2019-02-21"
+      },
+      {
+        "review": "2019-02-27",
+        "sleeve": 10,
+        "open": "2019-02-28"
+      },
+      {
+        "review": "2019-03-07",
+        "sleeve": 15,
+        "open": "2019-03-08"
+      },
+      {
+        "review": "2019-03-14",
+        "sleeve": 0,
+        "open": "2019-03-15"
+      },
+      {
+        "review": "2019-03-22",
+        "sleeve": 5,
+        "open": "2019-03-25"
+      },
+      {
+        "review": "2019-03-29",
+        "sleeve": 10,
+        "open": "2019-04-01"
+      },
+      {
+        "review": "2019-04-05",
+        "sleeve": 15,
+        "open": "2019-04-08"
+      },
+      {
+        "review": "2019-04-12",
+        "sleeve": 0,
+        "open": "2019-04-15"
+      },
+      {
+        "review": "2019-04-23",
+        "sleeve": 5,
+        "open": "2019-04-24"
+      },
+      {
+        "review": "2019-05-02",
+        "sleeve": 10,
+        "open": "2019-05-03"
+      },
+      {
+        "review": "2019-05-09",
+        "sleeve": 15,
+        "open": "2019-05-10"
+      },
+      {
+        "review": "2019-05-16",
+        "sleeve": 0,
+        "open": "2019-05-17"
+      },
+      {
+        "review": "2019-05-23",
+        "sleeve": 5,
+        "open": "2019-05-24"
+      },
+      {
+        "review": "2019-05-30",
+        "sleeve": 10,
+        "open": "2019-05-31"
+      },
+      {
+        "review": "2019-06-07",
+        "sleeve": 15,
+        "open": "2019-06-10"
+      },
+      {
+        "review": "2019-06-14",
+        "sleeve": 0,
+        "open": "2019-06-17"
+      },
+      {
+        "review": "2019-06-21",
+        "sleeve": 5,
+        "open": "2019-06-24"
+      },
+      {
+        "review": "2019-06-28",
+        "sleeve": 10,
+        "open": "2019-07-01"
+      },
+      {
+        "review": "2019-07-05",
+        "sleeve": 15,
+        "open": "2019-07-08"
+      },
+      {
+        "review": "2019-07-12",
+        "sleeve": 0,
+        "open": "2019-07-15"
+      },
+      {
+        "review": "2019-07-19",
+        "sleeve": 5,
+        "open": "2019-07-22"
+      },
+      {
+        "review": "2019-07-26",
+        "sleeve": 10,
+        "open": "2019-07-29"
+      },
+      {
+        "review": "2019-08-02",
+        "sleeve": 15,
+        "open": "2019-08-05"
+      },
+      {
+        "review": "2019-08-09",
+        "sleeve": 0,
+        "open": "2019-08-13"
+      },
+      {
+        "review": "2019-08-20",
+        "sleeve": 5,
+        "open": "2019-08-21"
+      },
+      {
+        "review": "2019-08-27",
+        "sleeve": 10,
+        "open": "2019-08-28"
+      },
+      {
+        "review": "2019-09-04",
+        "sleeve": 15,
+        "open": "2019-09-05"
+      },
+      {
+        "review": "2019-09-12",
+        "sleeve": 0,
+        "open": "2019-09-13"
+      },
+      {
+        "review": "2019-09-19",
+        "sleeve": 5,
+        "open": "2019-09-20"
+      },
+      {
+        "review": "2019-09-26",
+        "sleeve": 10,
+        "open": "2019-09-27"
+      },
+      {
+        "review": "2019-10-04",
+        "sleeve": 15,
+        "open": "2019-10-07"
+      },
+      {
+        "review": "2019-10-14",
+        "sleeve": 0,
+        "open": "2019-10-15"
+      },
+      {
+        "review": "2019-10-22",
+        "sleeve": 5,
+        "open": "2019-10-23"
+      },
+      {
+        "review": "2019-10-29",
+        "sleeve": 10,
+        "open": "2019-10-30"
+      },
+      {
+        "review": "2019-11-05",
+        "sleeve": 15,
+        "open": "2019-11-06"
+      },
+      {
+        "review": "2019-11-13",
+        "sleeve": 0,
+        "open": "2019-11-14"
+      },
+      {
+        "review": "2019-11-20",
+        "sleeve": 5,
+        "open": "2019-11-21"
+      },
+      {
+        "review": "2019-11-27",
+        "sleeve": 10,
+        "open": "2019-11-28"
+      },
+      {
+        "review": "2019-12-04",
+        "sleeve": 15,
+        "open": "2019-12-05"
+      },
+      {
+        "review": "2019-12-11",
+        "sleeve": 0,
+        "open": "2019-12-12"
+      },
+      {
+        "review": "2019-12-18",
+        "sleeve": 5,
+        "open": "2019-12-19"
+      },
+      {
+        "review": "2019-12-26",
+        "sleeve": 10,
+        "open": "2019-12-27"
+      },
+      {
+        "review": "2020-01-02",
+        "sleeve": 15,
+        "open": "2020-01-03"
+      },
+      {
+        "review": "2020-01-09",
+        "sleeve": 0,
+        "open": "2020-01-10"
+      },
+      {
+        "review": "2020-01-16",
+        "sleeve": 5,
+        "open": "2020-01-17"
+      },
+      {
+        "review": "2020-01-23",
+        "sleeve": 10,
+        "open": "2020-01-24"
+      },
+      {
+        "review": "2020-01-30",
+        "sleeve": 15,
+        "open": "2020-01-31"
+      },
+      {
+        "review": "2020-02-05",
+        "sleeve": 0,
+        "open": "2020-02-06"
+      },
+      {
+        "review": "2020-02-12",
+        "sleeve": 5,
+        "open": "2020-02-13"
+      },
+      {
+        "review": "2020-02-19",
+        "sleeve": 10,
+        "open": "2020-02-20"
+      },
+      {
+        "review": "2020-02-27",
+        "sleeve": 15,
+        "open": "2020-02-28"
+      },
+      {
+        "review": "2020-03-05",
+        "sleeve": 0,
+        "open": "2020-03-06"
+      },
+      {
+        "review": "2020-03-13",
+        "sleeve": 5,
+        "open": "2020-03-16"
+      },
+      {
+        "review": "2020-03-20",
+        "sleeve": 10,
+        "open": "2020-03-23"
+      },
+      {
+        "review": "2020-03-27",
+        "sleeve": 15,
+        "open": "2020-03-30"
+      },
+      {
+        "review": "2020-04-07",
+        "sleeve": 0,
+        "open": "2020-04-08"
+      },
+      {
+        "review": "2020-04-16",
+        "sleeve": 5,
+        "open": "2020-04-17"
+      },
+      {
+        "review": "2020-04-23",
+        "sleeve": 10,
+        "open": "2020-04-24"
+      },
+      {
+        "review": "2020-04-30",
+        "sleeve": 15,
+        "open": "2020-05-04"
+      },
+      {
+        "review": "2020-05-08",
+        "sleeve": 0,
+        "open": "2020-05-11"
+      },
+      {
+        "review": "2020-05-15",
+        "sleeve": 5,
+        "open": "2020-05-18"
+      },
+      {
+        "review": "2020-05-22",
+        "sleeve": 10,
+        "open": "2020-05-26"
+      },
+      {
+        "review": "2020-06-01",
+        "sleeve": 15,
+        "open": "2020-06-02"
+      },
+      {
+        "review": "2020-06-08",
+        "sleeve": 0,
+        "open": "2020-06-09"
+      },
+      {
+        "review": "2020-06-15",
+        "sleeve": 5,
+        "open": "2020-06-16"
+      },
+      {
+        "review": "2020-06-22",
+        "sleeve": 10,
+        "open": "2020-06-23"
+      },
+      {
+        "review": "2020-06-29",
+        "sleeve": 15,
+        "open": "2020-06-30"
+      },
+      {
+        "review": "2020-07-06",
+        "sleeve": 0,
+        "open": "2020-07-07"
+      },
+      {
+        "review": "2020-07-13",
+        "sleeve": 5,
+        "open": "2020-07-14"
+      },
+      {
+        "review": "2020-07-20",
+        "sleeve": 10,
+        "open": "2020-07-21"
+      },
+      {
+        "review": "2020-07-27",
+        "sleeve": 15,
+        "open": "2020-07-28"
+      },
+      {
+        "review": "2020-08-03",
+        "sleeve": 0,
+        "open": "2020-08-04"
+      },
+      {
+        "review": "2020-08-10",
+        "sleeve": 5,
+        "open": "2020-08-11"
+      },
+      {
+        "review": "2020-08-17",
+        "sleeve": 10,
+        "open": "2020-08-18"
+      },
+      {
+        "review": "2020-08-24",
+        "sleeve": 15,
+        "open": "2020-08-25"
+      },
+      {
+        "review": "2020-08-31",
+        "sleeve": 0,
+        "open": "2020-09-01"
+      },
+      {
+        "review": "2020-09-07",
+        "sleeve": 5,
+        "open": "2020-09-08"
+      },
+      {
+        "review": "2020-09-14",
+        "sleeve": 10,
+        "open": "2020-09-15"
+      },
+      {
+        "review": "2020-09-21",
+        "sleeve": 15,
+        "open": "2020-09-22"
+      },
+      {
+        "review": "2020-09-28",
+        "sleeve": 0,
+        "open": "2020-09-29"
+      },
+      {
+        "review": "2020-10-06",
+        "sleeve": 5,
+        "open": "2020-10-07"
+      },
+      {
+        "review": "2020-10-13",
+        "sleeve": 10,
+        "open": "2020-10-14"
+      },
+      {
+        "review": "2020-10-20",
+        "sleeve": 15,
+        "open": "2020-10-21"
+      },
+      {
+        "review": "2020-10-27",
+        "sleeve": 0,
+        "open": "2020-10-28"
+      },
+      {
+        "review": "2020-11-03",
+        "sleeve": 5,
+        "open": "2020-11-04"
+      },
+      {
+        "review": "2020-11-10",
+        "sleeve": 10,
+        "open": "2020-11-11"
+      },
+      {
+        "review": "2020-11-17",
+        "sleeve": 15,
+        "open": "2020-11-18"
+      },
+      {
+        "review": "2020-11-24",
+        "sleeve": 0,
+        "open": "2020-11-25"
+      },
+      {
+        "review": "2020-12-02",
+        "sleeve": 5,
+        "open": "2020-12-03"
+      },
+      {
+        "review": "2020-12-09",
+        "sleeve": 10,
+        "open": "2020-12-10"
+      },
+      {
+        "review": "2020-12-16",
+        "sleeve": 15,
+        "open": "2020-12-17"
+      },
+      {
+        "review": "2020-12-23",
+        "sleeve": 0,
+        "open": "2020-12-24"
+      },
+      {
+        "review": "2020-12-31",
+        "sleeve": 5,
+        "open": "2021-01-01"
+      },
+      {
+        "review": "2021-01-07",
+        "sleeve": 10,
+        "open": "2021-01-08"
+      },
+      {
+        "review": "2021-01-14",
+        "sleeve": 15,
+        "open": "2021-01-15"
+      },
+      {
+        "review": "2021-01-21",
+        "sleeve": 0,
+        "open": "2021-01-22"
+      },
+      {
+        "review": "2021-01-29",
+        "sleeve": 5,
+        "open": "2021-02-01"
+      },
+      {
+        "review": "2021-02-05",
+        "sleeve": 10,
+        "open": "2021-02-08"
+      },
+      {
+        "review": "2021-02-12",
+        "sleeve": 15,
+        "open": "2021-02-15"
+      },
+      {
+        "review": "2021-02-19",
+        "sleeve": 0,
+        "open": "2021-02-22"
+      },
+      {
+        "review": "2021-02-26",
+        "sleeve": 5,
+        "open": "2021-03-01"
+      },
+      {
+        "review": "2021-03-05",
+        "sleeve": 10,
+        "open": "2021-03-08"
+      },
+      {
+        "review": "2021-03-15",
+        "sleeve": 15,
+        "open": "2021-03-16"
+      },
+      {
+        "review": "2021-03-22",
+        "sleeve": 0,
+        "open": "2021-03-23"
+      },
+      {
+        "review": "2021-03-30",
+        "sleeve": 5,
+        "open": "2021-03-31"
+      },
+      {
+        "review": "2021-04-07",
+        "sleeve": 10,
+        "open": "2021-04-08"
+      },
+      {
+        "review": "2021-04-15",
+        "sleeve": 15,
+        "open": "2021-04-16"
+      },
+      {
+        "review": "2021-04-23",
+        "sleeve": 0,
+        "open": "2021-04-26"
+      },
+      {
+        "review": "2021-04-30",
+        "sleeve": 5,
+        "open": "2021-05-03"
+      },
+      {
+        "review": "2021-05-07",
+        "sleeve": 10,
+        "open": "2021-05-10"
+      },
+      {
+        "review": "2021-05-17",
+        "sleeve": 15,
+        "open": "2021-05-18"
+      },
+      {
+        "review": "2021-05-24",
+        "sleeve": 0,
+        "open": "2021-05-25"
+      },
+      {
+        "review": "2021-05-31",
+        "sleeve": 5,
+        "open": "2021-06-01"
+      },
+      {
+        "review": "2021-06-07",
+        "sleeve": 10,
+        "open": "2021-06-08"
+      },
+      {
+        "review": "2021-06-14",
+        "sleeve": 15,
+        "open": "2021-06-15"
+      },
+      {
+        "review": "2021-06-21",
+        "sleeve": 0,
+        "open": "2021-06-22"
+      },
+      {
+        "review": "2021-06-28",
+        "sleeve": 5,
+        "open": "2021-06-29"
+      },
+      {
+        "review": "2021-07-05",
+        "sleeve": 10,
+        "open": "2021-07-06"
+      },
+      {
+        "review": "2021-07-12",
+        "sleeve": 15,
+        "open": "2021-07-13"
+      },
+      {
+        "review": "2021-07-19",
+        "sleeve": 0,
+        "open": "2021-07-20"
+      },
+      {
+        "review": "2021-07-27",
+        "sleeve": 5,
+        "open": "2021-07-28"
+      },
+      {
+        "review": "2021-08-03",
+        "sleeve": 10,
+        "open": "2021-08-04"
+      },
+      {
+        "review": "2021-08-10",
+        "sleeve": 15,
+        "open": "2021-08-11"
+      },
+      {
+        "review": "2021-08-17",
+        "sleeve": 0,
+        "open": "2021-08-18"
+      },
+      {
+        "review": "2021-08-25",
+        "sleeve": 5,
+        "open": "2021-08-26"
+      },
+      {
+        "review": "2021-09-01",
+        "sleeve": 10,
+        "open": "2021-09-02"
+      },
+      {
+        "review": "2021-09-08",
+        "sleeve": 15,
+        "open": "2021-09-09"
+      },
+      {
+        "review": "2021-09-16",
+        "sleeve": 0,
+        "open": "2021-09-17"
+      },
+      {
+        "review": "2021-09-23",
+        "sleeve": 5,
+        "open": "2021-09-24"
+      },
+      {
+        "review": "2021-09-30",
+        "sleeve": 10,
+        "open": "2021-10-01"
+      },
+      {
+        "review": "2021-10-07",
+        "sleeve": 15,
+        "open": "2021-10-08"
+      },
+      {
+        "review": "2021-10-14",
+        "sleeve": 0,
+        "open": "2021-10-18"
+      },
+      {
+        "review": "2021-10-22",
+        "sleeve": 5,
+        "open": "2021-10-25"
+      },
+      {
+        "review": "2021-10-29",
+        "sleeve": 10,
+        "open": "2021-11-01"
+      },
+      {
+        "review": "2021-11-08",
+        "sleeve": 15,
+        "open": "2021-11-09"
+      },
+      {
+        "review": "2021-11-15",
+        "sleeve": 0,
+        "open": "2021-11-16"
+      },
+      {
+        "review": "2021-11-23",
+        "sleeve": 5,
+        "open": "2021-11-24"
+      },
+      {
+        "review": "2021-11-30",
+        "sleeve": 10,
+        "open": "2021-12-01"
+      },
+      {
+        "review": "2021-12-07",
+        "sleeve": 15,
+        "open": "2021-12-08"
+      },
+      {
+        "review": "2021-12-14",
+        "sleeve": 0,
+        "open": "2021-12-15"
+      },
+      {
+        "review": "2021-12-21",
+        "sleeve": 5,
+        "open": "2021-12-22"
+      },
+      {
+        "review": "2021-12-28",
+        "sleeve": 10,
+        "open": "2021-12-29"
+      },
+      {
+        "review": "2022-01-04",
+        "sleeve": 15,
+        "open": "2022-01-05"
+      },
+      {
+        "review": "2022-01-11",
+        "sleeve": 0,
+        "open": "2022-01-12"
+      },
+      {
+        "review": "2022-01-18",
+        "sleeve": 5,
+        "open": "2022-01-19"
+      },
+      {
+        "review": "2022-01-25",
+        "sleeve": 10,
+        "open": "2022-01-27"
+      },
+      {
+        "review": "2022-02-02",
+        "sleeve": 15,
+        "open": "2022-02-03"
+      },
+      {
+        "review": "2022-02-09",
+        "sleeve": 0,
+        "open": "2022-02-10"
+      },
+      {
+        "review": "2022-02-16",
+        "sleeve": 5,
+        "open": "2022-02-17"
+      },
+      {
+        "review": "2022-02-23",
+        "sleeve": 10,
+        "open": "2022-02-24"
+      },
+      {
+        "review": "2022-03-03",
+        "sleeve": 15,
+        "open": "2022-03-04"
+      },
+      {
+        "review": "2022-03-10",
+        "sleeve": 0,
+        "open": "2022-03-11"
+      },
+      {
+        "review": "2022-03-17",
+        "sleeve": 5,
+        "open": "2022-03-21"
+      },
+      {
+        "review": "2022-03-25",
+        "sleeve": 10,
+        "open": "2022-03-28"
+      },
+      {
+        "review": "2022-04-01",
+        "sleeve": 15,
+        "open": "2022-04-04"
+      },
+      {
+        "review": "2022-04-08",
+        "sleeve": 0,
+        "open": "2022-04-11"
+      },
+      {
+        "review": "2022-04-19",
+        "sleeve": 5,
+        "open": "2022-04-20"
+      },
+      {
+        "review": "2022-04-26",
+        "sleeve": 10,
+        "open": "2022-04-27"
+      },
+      {
+        "review": "2022-05-04",
+        "sleeve": 15,
+        "open": "2022-05-05"
+      },
+      {
+        "review": "2022-05-11",
+        "sleeve": 0,
+        "open": "2022-05-12"
+      },
+      {
+        "review": "2022-05-18",
+        "sleeve": 5,
+        "open": "2022-05-19"
+      },
+      {
+        "review": "2022-05-25",
+        "sleeve": 10,
+        "open": "2022-05-26"
+      },
+      {
+        "review": "2022-06-01",
+        "sleeve": 15,
+        "open": "2022-06-02"
+      },
+      {
+        "review": "2022-06-08",
+        "sleeve": 0,
+        "open": "2022-06-09"
+      },
+      {
+        "review": "2022-06-15",
+        "sleeve": 5,
+        "open": "2022-06-16"
+      },
+      {
+        "review": "2022-06-22",
+        "sleeve": 10,
+        "open": "2022-06-23"
+      },
+      {
+        "review": "2022-06-29",
+        "sleeve": 15,
+        "open": "2022-06-30"
+      },
+      {
+        "review": "2022-07-06",
+        "sleeve": 0,
+        "open": "2022-07-07"
+      },
+      {
+        "review": "2022-07-13",
+        "sleeve": 5,
+        "open": "2022-07-14"
+      },
+      {
+        "review": "2022-07-20",
+        "sleeve": 10,
+        "open": "2022-07-21"
+      },
+      {
+        "review": "2022-07-27",
+        "sleeve": 15,
+        "open": "2022-07-28"
+      },
+      {
+        "review": "2022-08-03",
+        "sleeve": 0,
+        "open": "2022-08-04"
+      },
+      {
+        "review": "2022-08-11",
+        "sleeve": 5,
+        "open": "2022-08-12"
+      },
+      {
+        "review": "2022-08-19",
+        "sleeve": 10,
+        "open": "2022-08-22"
+      },
+      {
+        "review": "2022-08-26",
+        "sleeve": 15,
+        "open": "2022-08-29"
+      },
+      {
+        "review": "2022-09-05",
+        "sleeve": 0,
+        "open": "2022-09-06"
+      },
+      {
+        "review": "2022-09-12",
+        "sleeve": 5,
+        "open": "2022-09-13"
+      },
+      {
+        "review": "2022-09-19",
+        "sleeve": 10,
+        "open": "2022-09-20"
+      },
+      {
+        "review": "2022-09-26",
+        "sleeve": 15,
+        "open": "2022-09-27"
+      },
+      {
+        "review": "2022-10-03",
+        "sleeve": 0,
+        "open": "2022-10-04"
+      },
+      {
+        "review": "2022-10-11",
+        "sleeve": 5,
+        "open": "2022-10-12"
+      },
+      {
+        "review": "2022-10-18",
+        "sleeve": 10,
+        "open": "2022-10-19"
+      },
+      {
+        "review": "2022-10-25",
+        "sleeve": 15,
+        "open": "2022-10-27"
+      },
+      {
+        "review": "2022-11-02",
+        "sleeve": 0,
+        "open": "2022-11-03"
+      },
+      {
+        "review": "2022-11-10",
+        "sleeve": 5,
+        "open": "2022-11-11"
+      },
+      {
+        "review": "2022-11-17",
+        "sleeve": 10,
+        "open": "2022-11-18"
+      },
+      {
+        "review": "2022-11-24",
+        "sleeve": 15,
+        "open": "2022-11-25"
+      },
+      {
+        "review": "2022-12-01",
+        "sleeve": 0,
+        "open": "2022-12-02"
+      },
+      {
+        "review": "2022-12-08",
+        "sleeve": 5,
+        "open": "2022-12-09"
+      },
+      {
+        "review": "2022-12-15",
+        "sleeve": 10,
+        "open": "2022-12-16"
+      },
+      {
+        "review": "2022-12-22",
+        "sleeve": 15,
+        "open": "2022-12-23"
+      },
+      {
+        "review": "2022-12-29",
+        "sleeve": 0,
+        "open": "2022-12-30"
+      },
+      {
+        "review": "2023-01-05",
+        "sleeve": 5,
+        "open": "2023-01-06"
+      },
+      {
+        "review": "2023-01-12",
+        "sleeve": 10,
+        "open": "2023-01-13"
+      },
+      {
+        "review": "2023-01-19",
+        "sleeve": 15,
+        "open": "2023-01-20"
+      },
+      {
+        "review": "2023-01-27",
+        "sleeve": 0,
+        "open": "2023-01-30"
+      },
+      {
+        "review": "2023-02-03",
+        "sleeve": 5,
+        "open": "2023-02-06"
+      },
+      {
+        "review": "2023-02-10",
+        "sleeve": 10,
+        "open": "2023-02-13"
+      },
+      {
+        "review": "2023-02-17",
+        "sleeve": 15,
+        "open": "2023-02-20"
+      },
+      {
+        "review": "2023-02-24",
+        "sleeve": 0,
+        "open": "2023-02-27"
+      },
+      {
+        "review": "2023-03-03",
+        "sleeve": 5,
+        "open": "2023-03-06"
+      },
+      {
+        "review": "2023-03-13",
+        "sleeve": 10,
+        "open": "2023-03-14"
+      },
+      {
+        "review": "2023-03-20",
+        "sleeve": 15,
+        "open": "2023-03-21"
+      },
+      {
+        "review": "2023-03-27",
+        "sleeve": 0,
+        "open": "2023-03-28"
+      },
+      {
+        "review": "2023-04-05",
+        "sleeve": 5,
+        "open": "2023-04-06"
+      },
+      {
+        "review": "2023-04-13",
+        "sleeve": 10,
+        "open": "2023-04-17"
+      },
+      {
+        "review": "2023-04-21",
+        "sleeve": 15,
+        "open": "2023-04-24"
+      },
+      {
+        "review": "2023-04-28",
+        "sleeve": 0,
+        "open": "2023-05-02"
+      },
+      {
+        "review": "2023-05-08",
+        "sleeve": 5,
+        "open": "2023-05-09"
+      },
+      {
+        "review": "2023-05-15",
+        "sleeve": 10,
+        "open": "2023-05-16"
+      },
+      {
+        "review": "2023-05-22",
+        "sleeve": 15,
+        "open": "2023-05-23"
+      },
+      {
+        "review": "2023-05-29",
+        "sleeve": 0,
+        "open": "2023-05-30"
+      },
+      {
+        "review": "2023-06-05",
+        "sleeve": 5,
+        "open": "2023-06-06"
+      },
+      {
+        "review": "2023-06-12",
+        "sleeve": 10,
+        "open": "2023-06-13"
+      },
+      {
+        "review": "2023-06-19",
+        "sleeve": 15,
+        "open": "2023-06-20"
+      },
+      {
+        "review": "2023-06-26",
+        "sleeve": 0,
+        "open": "2023-06-27"
+      },
+      {
+        "review": "2023-07-04",
+        "sleeve": 5,
+        "open": "2023-07-05"
+      },
+      {
+        "review": "2023-07-11",
+        "sleeve": 10,
+        "open": "2023-07-12"
+      },
+      {
+        "review": "2023-07-18",
+        "sleeve": 15,
+        "open": "2023-07-19"
+      },
+      {
+        "review": "2023-07-25",
+        "sleeve": 0,
+        "open": "2023-07-26"
+      },
+      {
+        "review": "2023-08-01",
+        "sleeve": 5,
+        "open": "2023-08-02"
+      },
+      {
+        "review": "2023-08-08",
+        "sleeve": 10,
+        "open": "2023-08-09"
+      },
+      {
+        "review": "2023-08-16",
+        "sleeve": 15,
+        "open": "2023-08-17"
+      },
+      {
+        "review": "2023-08-23",
+        "sleeve": 0,
+        "open": "2023-08-24"
+      },
+      {
+        "review": "2023-08-30",
+        "sleeve": 5,
+        "open": "2023-08-31"
+      },
+      {
+        "review": "2023-09-06",
+        "sleeve": 10,
+        "open": "2023-09-07"
+      },
+      {
+        "review": "2023-09-13",
+        "sleeve": 15,
+        "open": "2023-09-14"
+      },
+      {
+        "review": "2023-09-21",
+        "sleeve": 0,
+        "open": "2023-09-22"
+      },
+      {
+        "review": "2023-09-28",
+        "sleeve": 5,
+        "open": "2023-09-29"
+      },
+      {
+        "review": "2023-10-06",
+        "sleeve": 10,
+        "open": "2023-10-09"
+      },
+      {
+        "review": "2023-10-13",
+        "sleeve": 15,
+        "open": "2023-10-16"
+      },
+      {
+        "review": "2023-10-20",
+        "sleeve": 0,
+        "open": "2023-10-23"
+      },
+      {
+        "review": "2023-10-30",
+        "sleeve": 5,
+        "open": "2023-10-31"
+      },
+      {
+        "review": "2023-11-06",
+        "sleeve": 10,
+        "open": "2023-11-07"
+      },
+      {
+        "review": "2023-11-12",
+        "sleeve": 15,
+        "open": "2023-11-13"
+      },
+      {
+        "review": "2023-11-20",
+        "sleeve": 0,
+        "open": "2023-11-21"
+      },
+      {
+        "review": "2023-11-28",
+        "sleeve": 5,
+        "open": "2023-11-29"
+      },
+      {
+        "review": "2023-12-05",
+        "sleeve": 10,
+        "open": "2023-12-06"
+      },
+      {
+        "review": "2023-12-12",
+        "sleeve": 15,
+        "open": "2023-12-13"
+      },
+      {
+        "review": "2023-12-19",
+        "sleeve": 0,
+        "open": "2023-12-20"
+      },
+      {
+        "review": "2023-12-27",
+        "sleeve": 5,
+        "open": "2023-12-28"
+      },
+      {
+        "review": "2024-01-03",
+        "sleeve": 10,
+        "open": "2024-01-04"
+      },
+      {
+        "review": "2024-01-10",
+        "sleeve": 15,
+        "open": "2024-01-11"
+      },
+      {
+        "review": "2024-01-17",
+        "sleeve": 0,
+        "open": "2024-01-18"
+      },
+      {
+        "review": "2024-01-24",
+        "sleeve": 5,
+        "open": "2024-01-25"
+      },
+      {
+        "review": "2024-02-01",
+        "sleeve": 10,
+        "open": "2024-02-02"
+      },
+      {
+        "review": "2024-02-08",
+        "sleeve": 15,
+        "open": "2024-02-09"
+      },
+      {
+        "review": "2024-02-15",
+        "sleeve": 0,
+        "open": "2024-02-16"
+      },
+      {
+        "review": "2024-02-22",
+        "sleeve": 5,
+        "open": "2024-02-23"
+      },
+      {
+        "review": "2024-02-29",
+        "sleeve": 10,
+        "open": "2024-03-01"
+      },
+      {
+        "review": "2024-03-06",
+        "sleeve": 15,
+        "open": "2024-03-07"
+      },
+      {
+        "review": "2024-03-14",
+        "sleeve": 0,
+        "open": "2024-03-15"
+      },
+      {
+        "review": "2024-03-21",
+        "sleeve": 5,
+        "open": "2024-03-22"
+      },
+      {
+        "review": "2024-04-01",
+        "sleeve": 10,
+        "open": "2024-04-02"
+      },
+      {
+        "review": "2024-04-08",
+        "sleeve": 15,
+        "open": "2024-04-09"
+      },
+      {
+        "review": "2024-04-16",
+        "sleeve": 0,
+        "open": "2024-04-18"
+      },
+      {
+        "review": "2024-04-24",
+        "sleeve": 5,
+        "open": "2024-04-25"
+      },
+      {
+        "review": "2024-05-02",
+        "sleeve": 10,
+        "open": "2024-05-03"
+      },
+      {
+        "review": "2024-05-09",
+        "sleeve": 15,
+        "open": "2024-05-10"
+      },
+      {
+        "review": "2024-05-16",
+        "sleeve": 0,
+        "open": "2024-05-17"
+      },
+      {
+        "review": "2024-05-23",
+        "sleeve": 5,
+        "open": "2024-05-24"
+      },
+      {
+        "review": "2024-05-30",
+        "sleeve": 10,
+        "open": "2024-05-31"
+      },
+      {
+        "review": "2024-06-06",
+        "sleeve": 15,
+        "open": "2024-06-07"
+      },
+      {
+        "review": "2024-06-13",
+        "sleeve": 0,
+        "open": "2024-06-14"
+      },
+      {
+        "review": "2024-06-21",
+        "sleeve": 5,
+        "open": "2024-06-24"
+      },
+      {
+        "review": "2024-06-28",
+        "sleeve": 10,
+        "open": "2024-07-01"
+      },
+      {
+        "review": "2024-07-05",
+        "sleeve": 15,
+        "open": "2024-07-08"
+      },
+      {
+        "review": "2024-07-12",
+        "sleeve": 0,
+        "open": "2024-07-15"
+      },
+      {
+        "review": "2024-07-22",
+        "sleeve": 5,
+        "open": "2024-07-23"
+      },
+      {
+        "review": "2024-07-29",
+        "sleeve": 10,
+        "open": "2024-07-30"
+      },
+      {
+        "review": "2024-08-05",
+        "sleeve": 15,
+        "open": "2024-08-06"
+      },
+      {
+        "review": "2024-08-12",
+        "sleeve": 0,
+        "open": "2024-08-13"
+      },
+      {
+        "review": "2024-08-20",
+        "sleeve": 5,
+        "open": "2024-08-21"
+      },
+      {
+        "review": "2024-08-27",
+        "sleeve": 10,
+        "open": "2024-08-28"
+      },
+      {
+        "review": "2024-09-03",
+        "sleeve": 15,
+        "open": "2024-09-04"
+      },
+      {
+        "review": "2024-09-10",
+        "sleeve": 0,
+        "open": "2024-09-11"
+      },
+      {
+        "review": "2024-09-17",
+        "sleeve": 5,
+        "open": "2024-09-18"
+      },
+      {
+        "review": "2024-09-24",
+        "sleeve": 10,
+        "open": "2024-09-25"
+      },
+      {
+        "review": "2024-10-01",
+        "sleeve": 15,
+        "open": "2024-10-03"
+      },
+      {
+        "review": "2024-10-09",
+        "sleeve": 0,
+        "open": "2024-10-10"
+      },
+      {
+        "review": "2024-10-16",
+        "sleeve": 5,
+        "open": "2024-10-17"
+      },
+      {
+        "review": "2024-10-23",
+        "sleeve": 10,
+        "open": "2024-10-24"
+      },
+      {
+        "review": "2024-10-30",
+        "sleeve": 15,
+        "open": "2024-10-31"
+      },
+      {
+        "review": "2024-11-06",
+        "sleeve": 0,
+        "open": "2024-11-07"
+      },
+      {
+        "review": "2024-11-13",
+        "sleeve": 5,
+        "open": "2024-11-14"
+      },
+      {
+        "review": "2024-11-22",
+        "sleeve": 10,
+        "open": "2024-11-25"
+      },
+      {
+        "review": "2024-11-29",
+        "sleeve": 15,
+        "open": "2024-12-02"
+      },
+      {
+        "review": "2024-12-06",
+        "sleeve": 0,
+        "open": "2024-12-09"
+      },
+      {
+        "review": "2024-12-13",
+        "sleeve": 5,
+        "open": "2024-12-16"
+      },
+      {
+        "review": "2024-12-20",
+        "sleeve": 10,
+        "open": "2024-12-23"
+      },
+      {
+        "review": "2024-12-30",
+        "sleeve": 15,
+        "open": "2024-12-31"
+      },
+      {
+        "review": "2025-01-06",
+        "sleeve": 0,
+        "open": "2025-01-07"
+      },
+      {
+        "review": "2025-01-13",
+        "sleeve": 5,
+        "open": "2025-01-14"
+      },
+      {
+        "review": "2025-01-20",
+        "sleeve": 10,
+        "open": "2025-01-21"
+      },
+      {
+        "review": "2025-01-27",
+        "sleeve": 15,
+        "open": "2025-01-28"
+      },
+      {
+        "review": "2025-02-01",
+        "sleeve": 0,
+        "open": "2025-02-03"
+      },
+      {
+        "review": "2025-02-07",
+        "sleeve": 5,
+        "open": "2025-02-10"
+      },
+      {
+        "review": "2025-02-14",
+        "sleeve": 10,
+        "open": "2025-02-17"
+      },
+      {
+        "review": "2025-02-21",
+        "sleeve": 15,
+        "open": "2025-02-24"
+      },
+      {
+        "review": "2025-03-03",
+        "sleeve": 0,
+        "open": "2025-03-04"
+      },
+      {
+        "review": "2025-03-10",
+        "sleeve": 5,
+        "open": "2025-03-11"
+      },
+      {
+        "review": "2025-03-18",
+        "sleeve": 10,
+        "open": "2025-03-19"
+      },
+      {
+        "review": "2025-03-25",
+        "sleeve": 15,
+        "open": "2025-03-26"
+      },
+      {
+        "review": "2025-04-02",
+        "sleeve": 0,
+        "open": "2025-04-03"
+      },
+      {
+        "review": "2025-04-09",
+        "sleeve": 5,
+        "open": "2025-04-11"
+      },
+      {
+        "review": "2025-04-21",
+        "sleeve": 10,
+        "open": "2025-04-22"
+      },
+      {
+        "review": "2025-04-28",
+        "sleeve": 15,
+        "open": "2025-04-29"
+      },
+      {
+        "review": "2025-05-06",
+        "sleeve": 0,
+        "open": "2025-05-07"
+      },
+      {
+        "review": "2025-05-13",
+        "sleeve": 5,
+        "open": "2025-05-14"
+      },
+      {
+        "review": "2025-05-20",
+        "sleeve": 10,
+        "open": "2025-05-21"
+      },
+      {
+        "review": "2025-05-27",
+        "sleeve": 15,
+        "open": "2025-05-28"
+      },
+      {
+        "review": "2025-06-03",
+        "sleeve": 0,
+        "open": "2025-06-04"
+      },
+      {
+        "review": "2025-06-10",
+        "sleeve": 5,
+        "open": "2025-06-11"
+      },
+      {
+        "review": "2025-06-17",
+        "sleeve": 10,
+        "open": "2025-06-18"
+      },
+      {
+        "review": "2025-06-24",
+        "sleeve": 15,
+        "open": "2025-06-25"
+      },
+      {
+        "review": "2025-07-01",
+        "sleeve": 0,
+        "open": "2025-07-02"
+      },
+      {
+        "review": "2025-07-08",
+        "sleeve": 5,
+        "open": "2025-07-09"
+      },
+      {
+        "review": "2025-07-15",
+        "sleeve": 10,
+        "open": "2025-07-16"
+      },
+      {
+        "review": "2025-07-22",
+        "sleeve": 15,
+        "open": "2025-07-23"
+      },
+      {
+        "review": "2025-07-29",
+        "sleeve": 0,
+        "open": "2025-07-30"
+      },
+      {
+        "review": "2025-08-05",
+        "sleeve": 5,
+        "open": "2025-08-06"
+      },
+      {
+        "review": "2025-08-12",
+        "sleeve": 10,
+        "open": "2025-08-13"
+      },
+      {
+        "review": "2025-08-20",
+        "sleeve": 15,
+        "open": "2025-08-21"
+      },
+      {
+        "review": "2025-08-28",
+        "sleeve": 0,
+        "open": "2025-08-29"
+      },
+      {
+        "review": "2025-09-04",
+        "sleeve": 5,
+        "open": "2025-09-05"
+      },
+      {
+        "review": "2025-09-11",
+        "sleeve": 10,
+        "open": "2025-09-12"
+      },
+      {
+        "review": "2025-09-18",
+        "sleeve": 15,
+        "open": "2025-09-19"
+      },
+      {
+        "review": "2025-09-25",
+        "sleeve": 0,
+        "open": "2025-09-26"
+      },
+      {
+        "review": "2025-10-03",
+        "sleeve": 5,
+        "open": "2025-10-06"
+      },
+      {
+        "review": "2025-10-10",
+        "sleeve": 10,
+        "open": "2025-10-13"
+      },
+      {
+        "review": "2025-10-17",
+        "sleeve": 15,
+        "open": "2025-10-20"
+      },
+      {
+        "review": "2025-10-27",
+        "sleeve": 0,
+        "open": "2025-10-28"
+      },
+      {
+        "review": "2025-11-03",
+        "sleeve": 5,
+        "open": "2025-11-04"
+      },
+      {
+        "review": "2025-11-11",
+        "sleeve": 10,
+        "open": "2025-11-12"
+      },
+      {
+        "review": "2025-11-18",
+        "sleeve": 15,
+        "open": "2025-11-19"
+      },
+      {
+        "review": "2025-11-25",
+        "sleeve": 0,
+        "open": "2025-11-26"
+      },
+      {
+        "review": "2025-12-02",
+        "sleeve": 5,
+        "open": "2025-12-03"
+      },
+      {
+        "review": "2025-12-09",
+        "sleeve": 10,
+        "open": "2025-12-10"
+      },
+      {
+        "review": "2025-12-16",
+        "sleeve": 15,
+        "open": "2025-12-17"
+      },
+      {
+        "review": "2025-12-23",
+        "sleeve": 0,
+        "open": "2025-12-24"
+      },
+      {
+        "review": "2025-12-31",
+        "sleeve": 5,
+        "open": "2026-01-01"
+      },
+      {
+        "review": "2026-01-07",
+        "sleeve": 10,
+        "open": "2026-01-08"
+      },
+      {
+        "review": "2026-01-14",
+        "sleeve": 15,
+        "open": "2026-01-16"
+      },
+      {
+        "review": "2026-01-22",
+        "sleeve": 0,
+        "open": "2026-01-23"
+      },
+      {
+        "review": "2026-01-30",
+        "sleeve": 5,
+        "open": "2026-02-01"
+      },
+      {
+        "review": "2026-02-05",
+        "sleeve": 10,
+        "open": "2026-02-06"
+      },
+      {
+        "review": "2026-02-12",
+        "sleeve": 15,
+        "open": "2026-02-13"
+      },
+      {
+        "review": "2026-02-19",
+        "sleeve": 0,
+        "open": "2026-02-20"
+      },
+      {
+        "review": "2026-02-26",
+        "sleeve": 5,
+        "open": "2026-02-27"
+      },
+      {
+        "review": "2026-03-06",
+        "sleeve": 10,
+        "open": "2026-03-09"
+      },
+      {
+        "review": "2026-03-13",
+        "sleeve": 15,
+        "open": "2026-03-16"
+      },
+      {
+        "review": "2026-03-20",
+        "sleeve": 0,
+        "open": "2026-03-23"
+      },
+      {
+        "review": "2026-03-30",
+        "sleeve": 5,
+        "open": "2026-04-01"
+      },
+      {
+        "review": "2026-04-08",
+        "sleeve": 10,
+        "open": "2026-04-09"
+      },
+      {
+        "review": "2026-04-16",
+        "sleeve": 15,
+        "open": "2026-04-17"
+      },
+      {
+        "review": "2026-04-23",
+        "sleeve": 0,
+        "open": "2026-04-24"
+      },
+      {
+        "review": "2026-04-30",
+        "sleeve": 5,
+        "open": "2026-05-04"
+      },
+      {
+        "review": "2026-05-08",
+        "sleeve": 10,
+        "open": "2026-05-11"
+      },
+      {
+        "review": "2026-05-15",
+        "sleeve": 15,
+        "open": "2026-05-18"
+      },
+      {
+        "review": "2026-05-22",
+        "sleeve": 0,
+        "open": "2026-05-25"
+      },
+      {
+        "review": "2026-06-01",
+        "sleeve": 5,
+        "open": "2026-06-02"
+      },
+      {
+        "review": "2026-06-08",
+        "sleeve": 10,
+        "open": "2026-06-09"
+      },
+      {
+        "review": "2026-06-15",
+        "sleeve": 15,
+        "open": "2026-06-16"
+      },
+      {
+        "review": "2026-06-22",
+        "sleeve": 0,
+        "open": "2026-06-23"
+      },
+      {
+        "review": "2026-06-30",
+        "sleeve": 5,
+        "open": "2026-07-01"
+      },
+      {
+        "review": "2026-07-07",
+        "sleeve": 10,
+        "open": "2026-07-08"
+      },
+      {
+        "review": "2026-07-14",
+        "sleeve": 15,
+        "open": "2026-07-15"
+      },
+      {
+        "review": "2026-07-21",
+        "sleeve": 0,
+        "open": "2026-07-22"
+      },
+      {
+        "review": "2026-07-28",
+        "sleeve": 5,
+        "open": "2026-07-29"
+      },
+      {
+        "review": "2026-08-04",
+        "sleeve": 10,
+        "open": "2026-08-05"
+      },
+      {
+        "review": "2026-08-11",
+        "sleeve": 15,
+        "open": "2026-08-12"
+      },
+      {
+        "review": "2026-08-18",
+        "sleeve": 0,
+        "open": "2026-08-19"
+      },
+      {
+        "review": "2026-08-25",
+        "sleeve": 5,
+        "open": "2026-08-26"
+      },
+      {
+        "review": "2026-09-01",
+        "sleeve": 10,
+        "open": "2026-09-02"
+      },
+      {
+        "review": "2026-09-08",
+        "sleeve": 15,
+        "open": "2026-09-09"
+      },
+      {
+        "review": "2026-09-16",
+        "sleeve": 0,
+        "open": "2026-09-17"
+      },
+      {
+        "review": "2026-09-23",
+        "sleeve": 5,
+        "open": "2026-09-24"
+      },
+      {
+        "review": "2026-09-30",
+        "sleeve": 10,
+        "open": "2026-10-01"
+      },
+      {
+        "review": "2026-10-08",
+        "sleeve": 15,
+        "open": "2026-10-09"
+      },
+      {
+        "review": "2026-10-15",
+        "sleeve": 0,
+        "open": "2026-10-16"
+      },
+      {
+        "review": "2026-10-23",
+        "sleeve": 5,
+        "open": "2026-10-26"
+      },
+      {
+        "review": "2026-10-30",
+        "sleeve": 10,
+        "open": "2026-11-02"
+      },
+      {
+        "review": "2026-11-06",
+        "sleeve": 15,
+        "open": "2026-11-08"
+      },
+      {
+        "review": "2026-11-13",
+        "sleeve": 0,
+        "open": "2026-11-16"
+      },
+      {
+        "review": "2026-11-20",
+        "sleeve": 5,
+        "open": "2026-11-23"
+      },
+      {
+        "review": "2026-11-30",
+        "sleeve": 10,
+        "open": "2026-12-01"
+      },
+      {
+        "review": "2026-12-07",
+        "sleeve": 15,
+        "open": "2026-12-08"
+      },
+      {
+        "review": "2026-12-14",
+        "sleeve": 0,
+        "open": null
+      }
+    ]
+  },
+  "restoration_window_sources": [
+    {
+      "date": "2020-07-09",
+      "official_price_close": 8851.5,
+      "official_tri_close": 13366.65,
+      "tracked_equity_identities": 685,
+      "eligible_roster_quotes": 500,
+      "baseline_membership_source": {
+        "day": "2020-07-09",
+        "source": "assumed_pdf_lag",
+        "roster_day": "2020-05-29",
+        "activation": "2020-07-03",
+        "original_roster_rows": 501,
+        "unbound_source_tickers": 0,
+        "notice_additions": 25,
+        "notice_removals": 25,
+        "unresolved_notice_changes": 0,
+        "roster_isins_after_notices": 501,
+        "outside_retained_panel": 32,
+        "in_panel_no_eq_quote": 0,
+        "eligible_with_eq": 469
+      },
+      "booked_actions": {},
+      "custody_transfers": {},
+      "trade_locks": []
+    },
+    {
+      "date": "2020-07-10",
+      "official_price_close": 8813.95,
+      "official_tri_close": 13309.97,
+      "tracked_equity_identities": 685,
+      "eligible_roster_quotes": 500,
+      "baseline_membership_source": {
+        "day": "2020-07-10",
+        "source": "assumed_pdf_lag",
+        "roster_day": "2020-05-29",
+        "activation": "2020-07-03",
+        "original_roster_rows": 501,
+        "unbound_source_tickers": 0,
+        "notice_additions": 25,
+        "notice_removals": 25,
+        "unresolved_notice_changes": 0,
+        "roster_isins_after_notices": 501,
+        "outside_retained_panel": 32,
+        "in_panel_no_eq_quote": 0,
+        "eligible_with_eq": 469
+      },
+      "booked_actions": {},
+      "custody_transfers": {},
+      "trade_locks": []
+    },
+    {
+      "date": "2020-07-13",
+      "official_price_close": 8834.2,
+      "official_tri_close": 13341.27,
+      "tracked_equity_identities": 686,
+      "eligible_roster_quotes": 500,
+      "baseline_membership_source": {
+        "day": "2020-07-13",
+        "source": "assumed_pdf_lag",
+        "roster_day": "2020-05-29",
+        "activation": "2020-07-03",
+        "original_roster_rows": 501,
+        "unbound_source_tickers": 0,
+        "notice_additions": 25,
+        "notice_removals": 25,
+        "unresolved_notice_changes": 0,
+        "roster_isins_after_notices": 501,
+        "outside_retained_panel": 32,
+        "in_panel_no_eq_quote": 0,
+        "eligible_with_eq": 469
+      },
+      "booked_actions": {},
+      "custody_transfers": {},
+      "trade_locks": []
+    },
+    {
+      "date": "2020-07-14",
+      "official_price_close": 8693.35,
+      "official_tri_close": 13129.11,
+      "tracked_equity_identities": 686,
+      "eligible_roster_quotes": 500,
+      "baseline_membership_source": {
+        "day": "2020-07-14",
+        "source": "assumed_pdf_lag",
+        "roster_day": "2020-05-29",
+        "activation": "2020-07-03",
+        "original_roster_rows": 501,
+        "unbound_source_tickers": 0,
+        "notice_additions": 25,
+        "notice_removals": 25,
+        "unresolved_notice_changes": 0,
+        "roster_isins_after_notices": 501,
+        "outside_retained_panel": 32,
+        "in_panel_no_eq_quote": 0,
+        "eligible_with_eq": 469
+      },
+      "booked_actions": {},
+      "custody_transfers": {},
+      "trade_locks": []
+    },
+    {
+      "date": "2020-07-15",
+      "official_price_close": 8689.85,
+      "official_tri_close": 13124.91,
+      "tracked_equity_identities": 686,
+      "eligible_roster_quotes": 500,
+      "baseline_membership_source": {
+        "day": "2020-07-15",
+        "source": "assumed_pdf_lag",
+        "roster_day": "2020-05-29",
+        "activation": "2020-07-03",
+        "original_roster_rows": 501,
+        "unbound_source_tickers": 0,
+        "notice_additions": 25,
+        "notice_removals": 25,
+        "unresolved_notice_changes": 0,
+        "roster_isins_after_notices": 501,
+        "outside_retained_panel": 32,
+        "in_panel_no_eq_quote": 0,
+        "eligible_with_eq": 469
+      },
+      "booked_actions": {},
+      "custody_transfers": {},
+      "trade_locks": []
+    }
+  ],
+  "results": [
+    {
+      "arm": "frozen_review_dates",
+      "bps": 25,
+      "cagr": 15.096152172246136,
+      "dd": -24.307790158542673,
+      "sessions": 2961,
+      "mean_exposure_pct": 60.550309769973985,
+      "median_exposure_pct": 61.06997734362185,
+      "mean_cash_pct": 39.52537811723848,
+      "median_cash_pct": 39.00636012805768,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.47146234380277,
+      "new_entries": 834,
+      "turnover_inr": 192507002.7100002,
+      "fees_inr": 240633.75338750007,
+      "win_rate_pct": 52.926829268292686,
+      "closed_round_trips": 820,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 18.045860000000037,
+        "2016": -7.847071320417309,
+        "2017": 19.56040481092165,
+        "2018": 1.484186322176173,
+        "2019": 6.254773093092991,
+        "2020": 17.185277684075228,
+        "2021": 47.304346559158446,
+        "2022": -0.42992340284208064,
+        "2023": 34.969477791218395,
+        "2024": 15.528208636030815,
+        "2025": 8.85515026004029,
+        "2026": 31.22105637745589
+      },
+      "return_quality": {
+        "underwater_pct": 92.46876055386694,
+        "longest_underwater_sessions": 376,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 377,
+        "worst_252_session_return_pct": -15.121021331312988,
+        "positive_252_session_windows_pct": 74.02214022140221,
+        "annualized_downside_deviation_pct": 11.69718666003621
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 945,
+          "mean_daily_bps": 4.022853201210174
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 4.463402690739912
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.08874426221614
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "ending_nav_inr": 5368929.190112506,
+      "peak_drawdown_recovery": {
+        "peak": "2020-02-07",
+        "trough": "2020-03-23",
+        "recovery": "2020-11-12",
+        "trough_to_recovery_sessions": 161,
+        "peak_to_recovery_sessions": 190,
+        "max_drawdown_pct": 24.307790158542673
+      },
+      "accounting_valid_for_comparison": true,
+      "unresolved_held_events": [],
+      "comparison_to_pinned": {
+        "deltas_pp": {
+          "cagr": -0.122729550577504,
+          "win_rate_pct": -0.731707317073164,
+          "dd": 0.0
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "pass"
+      },
+      "restoration_window_ledger": [
+        {
+          "day": "2020-07-09",
+          "regime": "rally",
+          "nav": 1313710.859875,
+          "invested": 772464.1,
+          "cash": 542212.3400000001,
+          "exposure_pct": 58.800160948163295,
+          "cash_pct": 41.27333925302191,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-10",
+          "regime": "rally",
+          "nav": 1313560.1485000001,
+          "invested": 772313.2,
+          "cash": 542212.3400000001,
+          "exposure_pct": 58.79541952318904,
+          "cash_pct": 41.278074751214945,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-13",
+          "regime": "rally",
+          "nav": 1318566.08325,
+          "invested": 777325.3999999998,
+          "cash": 542212.3400000001,
+          "exposure_pct": 58.9523278260009,
+          "cash_pct": 41.121362583781604,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-14",
+          "regime": "rally",
+          "nav": 1306598.8110625,
+          "invested": 765343.15,
+          "cash": 542212.3400000001,
+          "exposure_pct": 58.57522167631839,
+          "cash_pct": 41.497997350777,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-15",
+          "regime": "rally",
+          "nav": 1306725.9346249998,
+          "invested": 692303.5999999999,
+          "cash": 615287.714125,
+          "exposure_pct": 52.9800152928529,
+          "cash_pct": 47.08620972626318,
+          "holdings": 13,
+          "new_entries": 0,
+          "buy_fills": 2,
+          "sell_fills": 5,
+          "turnover": 167780.69999999998,
+          "fees": 209.725875,
+          "unpriced_positions": {}
+        }
+      ],
+      "restoration_window_fills": [
+        [
+          "2020-07-15",
+          "OPEN",
+          "AJANTPHARM",
+          "SELL",
+          16,
+          1360.0,
+          27.2,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "BHARTIARTL",
+          "SELL",
+          42,
+          588.95,
+          30.919875,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "DEEPAKNTR",
+          "SELL",
+          49,
+          555.0,
+          33.99375,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "INE901L01018",
+          "SELL",
+          26,
+          957.0,
+          31.1025,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "TORNTPHARM",
+          "SELL",
+          9,
+          2440.0,
+          27.45,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "ADANIGREEN",
+          "BUY",
+          69,
+          348.0,
+          30.015,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "GRANULES",
+          "BUY",
+          98,
+          237.1,
+          29.04475,
+          "5"
+        ]
+      ],
+      "return_band": "fallback"
+    },
+    {
+      "arm": "session_count_reviews",
+      "bps": 25,
+      "cagr": 14.318584035497729,
+      "dd": -24.307790158542673,
+      "sessions": 2961,
+      "mean_exposure_pct": 60.95085830242366,
+      "median_exposure_pct": 61.590352807328735,
+      "mean_cash_pct": 39.12533027045437,
+      "median_cash_pct": 38.48663513368043,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.449510300574131,
+      "new_entries": 842,
+      "turnover_inr": 190353161.68000007,
+      "fees_inr": 237941.4521000001,
+      "win_rate_pct": 52.834740651387214,
+      "closed_round_trips": 829,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 18.045860000000037,
+        "2016": -7.847071320417309,
+        "2017": 19.56040481092165,
+        "2018": 1.484186322176173,
+        "2019": 6.254773093092991,
+        "2020": 19.489801133122132,
+        "2021": 38.739622680790035,
+        "2022": 1.3061460629652855,
+        "2023": 36.08231611768451,
+        "2024": 15.685455030833717,
+        "2025": 6.705200392212607,
+        "2026": 25.132407450309778
+      },
+      "return_quality": {
+        "underwater_pct": 92.70516717325228,
+        "longest_underwater_sessions": 527,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 528,
+        "worst_252_session_return_pct": -15.41480302421272,
+        "positive_252_session_windows_pct": 73.06273062730628,
+        "annualized_downside_deviation_pct": 11.863523412392869
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 945,
+          "mean_daily_bps": 3.900665677524628
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.881106970073894
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.93629962614912
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "ending_nav_inr": 4951047.3549625045,
+      "peak_drawdown_recovery": {
+        "peak": "2020-02-07",
+        "trough": "2020-03-23",
+        "recovery": "2020-09-16",
+        "trough_to_recovery_sessions": 121,
+        "peak_to_recovery_sessions": 150,
+        "max_drawdown_pct": 24.307790158542673
+      },
+      "accounting_valid_for_comparison": true,
+      "unresolved_held_events": [],
+      "comparison_to_pinned": {
+        "deltas_pp": {
+          "cagr": -0.900297687325911,
+          "win_rate_pct": -0.823795933978636,
+          "dd": 0.0
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "pass"
+      },
+      "restoration_window_ledger": [
+        {
+          "day": "2020-07-09",
+          "regime": "rally",
+          "nav": 1313710.859875,
+          "invested": 772464.1,
+          "cash": 542212.3400000001,
+          "exposure_pct": 58.800160948163295,
+          "cash_pct": 41.27333925302191,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-10",
+          "regime": "rally",
+          "nav": 1313560.1485000001,
+          "invested": 772313.2,
+          "cash": 542212.3400000001,
+          "exposure_pct": 58.79541952318904,
+          "cash_pct": 41.278074751214945,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-13",
+          "regime": "rally",
+          "nav": 1318566.08325,
+          "invested": 777325.3999999998,
+          "cash": 542212.3400000001,
+          "exposure_pct": 58.9523278260009,
+          "cash_pct": 41.121362583781604,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-14",
+          "regime": "rally",
+          "nav": 1304487.493375,
+          "invested": 703093.1,
+          "cash": 602273.25975,
+          "exposure_pct": 53.89803302605388,
+          "cash_pct": 46.16933951522867,
+          "holdings": 12,
+          "new_entries": 0,
+          "buy_fills": 2,
+          "sell_fills": 5,
+          "turnover": 154624.2,
+          "fees": 193.28025000000002,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-15",
+          "regime": "rally",
+          "nav": 1303598.4560625,
+          "invested": 702202.9499999998,
+          "cash": 602273.25975,
+          "exposure_pct": 53.866506724854034,
+          "cash_pct": 46.200826408552025,
+          "holdings": 12,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        }
+      ],
+      "restoration_window_fills": [
+        [
+          "2020-07-14",
+          "OPEN",
+          "AJANTPHARM",
+          "SELL",
+          16,
+          1394.05,
+          27.881,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "BHARTIARTL",
+          "SELL",
+          42,
+          584.5,
+          30.68625,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "INE901L01018",
+          "SELL",
+          26,
+          947.9,
+          30.806749999999997,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "TATACONSUM",
+          "SELL",
+          35,
+          420.0,
+          18.375,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "TORNTPHARM",
+          "SELL",
+          9,
+          2360.0,
+          26.55,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "ADANIGREEN",
+          "BUY",
+          66,
+          364.0,
+          30.03,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "GRANULES",
+          "BUY",
+          95,
+          243.8,
+          28.95125,
+          "5"
+        ]
+      ],
+      "return_band": "below_target",
+      "paired_schedule_comparison": {
+        "deltas_pp": {
+          "cagr": -0.777568136748407,
+          "win_rate_pct": -0.092088616905472,
+          "dd": 0.0
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "pass"
+      }
+    },
+    {
+      "arm": "frozen_review_dates",
+      "bps": 50,
+      "cagr": 14.111405278630528,
+      "dd": -25.005761717955178,
+      "sessions": 2961,
+      "mean_exposure_pct": 60.55594769073011,
+      "median_exposure_pct": 61.06787198119989,
+      "mean_cash_pct": 39.59544217849671,
+      "median_cash_pct": 39.08479769875311,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.517055048969942,
+      "new_entries": 839,
+      "turnover_inr": 180109093.84999987,
+      "fees_inr": 450272.73462500004,
+      "win_rate_pct": 51.515151515151516,
+      "closed_round_trips": 825,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 16.990888862500064,
+        "2016": -8.700808380440272,
+        "2017": 18.918992045815997,
+        "2018": 0.5056221331337207,
+        "2019": 5.09883517080203,
+        "2020": 16.128502599705598,
+        "2021": 45.67944294228656,
+        "2022": -1.282931845942914,
+        "2023": 34.187622528539976,
+        "2024": 14.37568036290575,
+        "2025": 8.208735771082631,
+        "2026": 30.191935063945795
+      },
+      "return_quality": {
+        "underwater_pct": 93.11043566362716,
+        "longest_underwater_sessions": 538,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 539,
+        "worst_252_session_return_pct": -15.957702291614284,
+        "positive_252_session_windows_pct": 70.99630996309963,
+        "annualized_downside_deviation_pct": 11.706034766361483
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 945,
+          "mean_daily_bps": 3.8520631085521893
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 4.129537838232068
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.590257024075655
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "ending_nav_inr": 4844850.183750009,
+      "peak_drawdown_recovery": {
+        "peak": "2018-09-07",
+        "trough": "2020-03-23",
+        "recovery": "2020-11-13",
+        "trough_to_recovery_sessions": 162,
+        "peak_to_recovery_sessions": 539,
+        "max_drawdown_pct": 25.005761717955178
+      },
+      "accounting_valid_for_comparison": true,
+      "unresolved_held_events": [],
+      "comparison_to_pinned": {
+        "deltas_pp": {
+          "cagr": -0.064777177120902,
+          "win_rate_pct": -0.300829114388434,
+          "dd": 0.0
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      },
+      "restoration_window_ledger": [
+        {
+          "day": "2020-07-09",
+          "regime": "rally",
+          "nav": 1252380.2487500005,
+          "invested": 724075.95,
+          "cash": 530114.4886250005,
+          "exposure_pct": 57.81598286324776,
+          "cash_pct": 42.328557093910355,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-10",
+          "regime": "rally",
+          "nav": 1251836.1623750008,
+          "invested": 723530.5000000001,
+          "cash": 530114.4886250005,
+          "exposure_pct": 57.797539466131745,
+          "cash_pct": 42.346954382533575,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-13",
+          "regime": "rally",
+          "nav": 1256103.8165000004,
+          "invested": 727808.85,
+          "cash": 530114.4886250005,
+          "exposure_pct": 57.941775229054066,
+          "cash_pct": 42.203079209018576,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-14",
+          "regime": "rally",
+          "nav": 1245580.0418750006,
+          "invested": 717258.7000000001,
+          "cash": 530114.4886250005,
+          "exposure_pct": 57.58431219886069,
+          "cash_pct": 42.55964858163646,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-15",
+          "regime": "rally",
+          "nav": 1245006.3146250003,
+          "invested": 646131.3,
+          "cash": 600490.3428750003,
+          "exposure_pct": 51.89783316035765,
+          "cash_pct": 48.23191142254325,
+          "holdings": 13,
+          "new_entries": 0,
+          "buy_fills": 2,
+          "sell_fills": 6,
+          "turnover": 162018.30000000002,
+          "fees": 405.04575000000006,
+          "unpriced_positions": {}
+        }
+      ],
+      "restoration_window_fills": [
+        [
+          "2020-07-15",
+          "OPEN",
+          "AJANTPHARM",
+          "SELL",
+          15,
+          1360.0,
+          51.0,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "BHARTIARTL",
+          "SELL",
+          40,
+          588.95,
+          58.895,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "DEEPAKNTR",
+          "SELL",
+          47,
+          555.0,
+          65.2125,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "INDIACEM",
+          "SELL",
+          4,
+          117.9,
+          1.179,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "INE901L01018",
+          "SELL",
+          25,
+          957.0,
+          59.8125,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "TORNTPHARM",
+          "SELL",
+          9,
+          2440.0,
+          54.9,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "ADANIGREEN",
+          "BUY",
+          65,
+          348.0,
+          56.550000000000004,
+          "5"
+        ],
+        [
+          "2020-07-15",
+          "OPEN",
+          "GRANULES",
+          "BUY",
+          97,
+          237.1,
+          57.496750000000006,
+          "5"
+        ]
+      ],
+      "return_band": "below_target"
+    },
+    {
+      "arm": "session_count_reviews",
+      "bps": 50,
+      "cagr": 13.179181066369372,
+      "dd": -25.005761717955178,
+      "sessions": 2961,
+      "mean_exposure_pct": 60.96189729099066,
+      "median_exposure_pct": 61.70611800173442,
+      "mean_cash_pct": 39.19050745223681,
+      "median_cash_pct": 38.4481472932699,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.402228976697062,
+      "new_entries": 834,
+      "turnover_inr": 176967157.94000003,
+      "fees_inr": 442417.89484999946,
+      "win_rate_pct": 51.278928136419005,
+      "closed_round_trips": 821,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 16.990888862500064,
+        "2016": -8.700808380440272,
+        "2017": 18.918992045815997,
+        "2018": 0.5056221331337207,
+        "2019": 5.09883517080203,
+        "2020": 18.20117134173436,
+        "2021": 37.34575889161662,
+        "2022": 0.26362432275002234,
+        "2023": 34.160144378797156,
+        "2024": 14.387003001831955,
+        "2025": 5.848445250811296,
+        "2026": 23.814788118605577
+      },
+      "return_quality": {
+        "underwater_pct": 93.44815940560622,
+        "longest_underwater_sessions": 543,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 544,
+        "worst_252_session_return_pct": -16.5140610333682,
+        "positive_252_session_windows_pct": 70.22140221402213,
+        "annualized_downside_deviation_pct": 11.891548787655603
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 945,
+          "mean_daily_bps": 3.5182772272263576
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.531608472175014
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.475179059488923
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": [],
+      "ending_nav_inr": 4392341.359150009,
+      "peak_drawdown_recovery": {
+        "peak": "2018-09-07",
+        "trough": "2020-03-23",
+        "recovery": "2020-11-12",
+        "trough_to_recovery_sessions": 161,
+        "peak_to_recovery_sessions": 538,
+        "max_drawdown_pct": 25.005761717955178
+      },
+      "accounting_valid_for_comparison": true,
+      "unresolved_held_events": [],
+      "comparison_to_pinned": {
+        "deltas_pp": {
+          "cagr": -0.997001389382058,
+          "win_rate_pct": -0.537052493120945,
+          "dd": 0.0
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      },
+      "restoration_window_ledger": [
+        {
+          "day": "2020-07-09",
+          "regime": "rally",
+          "nav": 1252380.2487500005,
+          "invested": 724075.95,
+          "cash": 530114.4886250005,
+          "exposure_pct": 57.81598286324776,
+          "cash_pct": 42.328557093910355,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-10",
+          "regime": "rally",
+          "nav": 1251836.1623750008,
+          "invested": 723530.5000000001,
+          "cash": 530114.4886250005,
+          "exposure_pct": 57.797539466131745,
+          "cash_pct": 42.346954382533575,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-13",
+          "regime": "rally",
+          "nav": 1256103.8165000004,
+          "invested": 727808.85,
+          "cash": 530114.4886250005,
+          "exposure_pct": 57.941775229054066,
+          "cash_pct": 42.203079209018576,
+          "holdings": 14,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-14",
+          "regime": "rally",
+          "nav": 1243392.1048750007,
+          "invested": 657162.4500000001,
+          "cash": 587872.5610000006,
+          "exposure_pct": 52.852390442519756,
+          "cash_pct": 47.27974053358654,
+          "holdings": 12,
+          "new_entries": 0,
+          "buy_fills": 2,
+          "sell_fills": 6,
+          "turnover": 149831.05000000002,
+          "fees": 374.577625,
+          "unpriced_positions": {}
+        },
+        {
+          "day": "2020-07-15",
+          "regime": "rally",
+          "nav": 1241964.3831250006,
+          "invested": 655731.15,
+          "cash": 587872.5610000006,
+          "exposure_pct": 52.797902976095436,
+          "cash_pct": 47.334091781344796,
+          "holdings": 12,
+          "new_entries": 0,
+          "buy_fills": 0,
+          "sell_fills": 0,
+          "turnover": 0.0,
+          "fees": 0.0,
+          "unpriced_positions": {}
+        }
+      ],
+      "restoration_window_fills": [
+        [
+          "2020-07-14",
+          "OPEN",
+          "AJANTPHARM",
+          "SELL",
+          15,
+          1394.05,
+          52.276875000000004,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "BHARTIARTL",
+          "SELL",
+          40,
+          584.5,
+          58.45,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "INDIACEM",
+          "SELL",
+          4,
+          118.4,
+          1.1840000000000002,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "INE901L01018",
+          "SELL",
+          25,
+          947.9,
+          59.24375,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "TATACONSUM",
+          "SELL",
+          34,
+          420.0,
+          35.7,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "TORNTPHARM",
+          "SELL",
+          9,
+          2360.0,
+          53.1,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "ADANIGREEN",
+          "BUY",
+          63,
+          364.0,
+          57.33,
+          "5"
+        ],
+        [
+          "2020-07-14",
+          "OPEN",
+          "GRANULES",
+          "BUY",
+          94,
+          243.8,
+          57.293000000000006,
+          "5"
+        ]
+      ],
+      "return_band": "below_target",
+      "paired_schedule_comparison": {
+        "deltas_pp": {
+          "cagr": -0.932224212261156,
+          "win_rate_pct": -0.236223378732511,
+          "dd": 0.0
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    }
+  ]
+}

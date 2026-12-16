@@ -205,6 +205,13 @@ These active owner instructions exist beyond the six execution controls.
 - Default to informed action. Do not assign the owner manual work that repository tools, deterministic automation, or the agent can perform safely.
 - Automate evidence acquisition when the tool or agent can perform it. Never ask the owner to collect files or operate a workflow merely for agent convenience.
 
+### Credential injection and verification
+
+- Use the credential route documented for the command. For Doppler-backed provider work, use the repository wrapper or its scoped form, `doppler run --project swing-trading --config dev -- <command>`. Apply configured `SWING_DOPPLER_PROJECT` and `SWING_DOPPLER_CONFIG` overrides when the repository wrapper supplies them. Leave global Doppler settings and credential configuration untouched.
+- Let the approved wrapper supply credentials to the child process. Where a command explicitly supports a local gitignored `.env` through its own loader, that file may fill missing process variables. The command's injected process environment takes precedence over that fallback. Use a local file route only where documented and authorized. Do not source arbitrary env files, combine scopes, or read or copy credentials into another file or environment.
+- Before reporting a required credential as absent, check the documented injection route and, when authorized, perform one bounded read-only provider authentication check using the existing adapter. An uninjected shell does not establish that a scoped credential is absent. Identify whether runtime injection is missing, the approved scope or required configuration is unavailable, or the provider rejected authentication or authorization after injection. Attribute expiry only when the provider confirms it.
+- Report only presence, safe status or typed error category, and the nonsecret scope needed to reproduce the check. Do not display values, provider headers, token material, raw account or provider payloads, or secret file contents. Keep credentials out of tracked files, logs, artifacts, generated examples and command-line arguments. Do not modify `.env`, credentials or global settings without a separate owner instruction.
+
 ### Communication and task tracking
 
 - Explain progress, blockers, failures, and bottlenecks in plain language. Translate necessary engineering or market jargon immediately; lead with the concrete effect.

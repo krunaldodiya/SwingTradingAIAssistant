@@ -131,12 +131,14 @@ pub fn plan_premarket(config: &RunnerConfig, day: &str) -> Result<CommandPlan, R
         args.push("--watchlist-file".to_string());
         args.push(watchlist.display().to_string());
     }
+    let mut environment = base_environment(config);
+    environment.push(("SWING_REQUIRE_STRATEGY".to_string(), "1".to_string()));
     Ok(CommandPlan {
         program: config.market_data_bin.clone(),
         args,
         cwd: config.repo_root.clone(),
         label: format!("Pre-market {day}"),
-        environment: base_environment(config),
+        environment,
     })
 }
 

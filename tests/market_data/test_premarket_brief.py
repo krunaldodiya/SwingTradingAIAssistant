@@ -9,6 +9,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+from swing_trading_ai_assistant.historical_evaluation import strategy_report as sr
 from swing_trading_ai_assistant.market_data.cli import main
 from swing_trading_ai_assistant.market_data.premarket_brief import (
     SCHEMA,
@@ -1031,3 +1032,72 @@ def test_write_rejects_a_symlinked_desktop_directory(tmp_path: Path) -> None:
             generated_at="2026-12-01T03:00:00Z",
             direction_reader=_directions,
         )
+
+
+def test_scheduled_missing_decision_does_not_reuse_tier_watch(
+    tmp_path: Path, monkeypatch
+) -> None:
+    root = _root(tmp_path)
+    _calendar(root)
+    _artifacts(root)
+    monkeypatch.setenv("SWING_REQUIRE_STRATEGY", "1")
+    payload = build_premarket_brief(
+        root,
+        date(2026, 12, 1),
+        watchlist_file=None,
+        generated_at="2026-12-01T03:00:00Z",
+    )
+    assert payload["strategy"]["status"] == "UNAVAILABLE"
+    facts = payload["prior_context"]["analysis"]["facts"]
+    assert facts["research_watch_symbols"] == []
+    assert facts["diagnostic_tier_watch"] == ["AAA", "BBB"]
+
+
+def test_partial_calendar_does_not_promote_stale_watch(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    _artifacts(root, "2026-11-27")
+    _write(
+        root / "calendar-schedules" / "sha256" / "calendar.json",
+        {
+            "covered_from": "2026-12-01",
+            "covered_to": "2026-12-31",
+            "as_of": "2026-12-01T00:00:00Z",
+            "closures": [],
+            "sessions": [{"trade_date": "2026-12-01"}],
+        },
+    )
+    row = {
+        "schema": sr.SCHEMA,
+        "profile": sr.s.PROFILE,
+        "universe": "NIFTY_500",
+        "version": sr.version(),
+        "session": "2026-11-27",
+        "scan": SCAN_IDENTITY,
+        "analysis": REPORT_IDENTITY,
+        "portfolio": "UNAVAILABLE",
+        "signals": ["AAA"],
+        "research_watch": ["AAA"],
+        "shortlist": [],
+    }
+    row["digest"] = sr.seal(row)
+    daily = root / "daily-scan"
+    _write(daily / "strategy-2026-11-27.json", row)
+    (daily / "report-2026-11-27.md").write_text(
+        f"- Decision digest `{row['digest']}`\n"
+    )
+    monday = build_premarket_brief(
+        root,
+        date(2026, 11, 30),
+        watchlist_file=None,
+        generated_at="2026-11-30T03:00:00Z",
+    )
+    assert monday["strategy"]["research_watch"] == ["AAA"]
+    monkeypatch.setenv("SWING_REQUIRE_STRATEGY", "1")
+    payload = build_premarket_brief(
+        root,
+        date(2026, 12, 1),
+        watchlist_file=None,
+        generated_at="2026-12-01T03:00:00Z",
+    )
+    assert payload["calendar"]["decision"] == "TRADING"
+    assert payload["strategy"] == {"status": "UNAVAILABLE"}

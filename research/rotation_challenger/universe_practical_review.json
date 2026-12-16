@@ -1,0 +1,4087 @@
+{
+  "source_sha256": "17349d24aae7c5b41158fff6c96327ffed61181b5b2ea49a904d5d9356c7aaad",
+  "absolute_tie_threshold_pp": 1.0,
+  "drawdown_ceiling_pct": 25.0,
+  "results": [
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.615879697979364,
+            "win_rate_pct": 6.019602726768645,
+            "dd": 7.11787434533172
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.34891093500416,
+            "win_rate_pct": 5.970479483390955,
+            "dd": -5.420876338907714
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.735952526339316,
+            "win_rate_pct": 12.698101486974416,
+            "dd": 31.92330309462697
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.468983763364111,
+            "win_rate_pct": 12.648978243596725,
+            "dd": 19.384552410387535
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.16290967642696,
+            "win_rate_pct": 13.68291592128801,
+            "dd": 39.89266261329824
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.895940913451756,
+            "win_rate_pct": 13.63379267791032,
+            "dd": 27.353911929058807
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_guard",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.681980209836121,
+            "win_rate_pct": 5.84001341095431,
+            "dd": 19.25194045928255
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.415011446860917,
+            "win_rate_pct": 5.79089016757662,
+            "dd": 6.713189775043116
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.933899488143243,
+            "win_rate_pct": -0.179589315814335,
+            "dd": 12.13406611395083
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_buffer",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.748922119414557,
+            "win_rate_pct": 12.36421167061381,
+            "dd": 31.466022545642097
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.481953356439353,
+            "win_rate_pct": 12.31508842723612,
+            "dd": 18.927271861402662
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.012969593075241,
+            "win_rate_pct": -0.333889816360605,
+            "dd": -0.457280548984874
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_narrow75",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.57339636841805,
+            "win_rate_pct": 12.98555440908009,
+            "dd": 28.439707218274584
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.306427605442845,
+            "win_rate_pct": 12.9364311657024,
+            "dd": 15.90095653403515
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.837443842078734,
+            "win_rate_pct": 0.287452922105675,
+            "dd": -3.483595876352386
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_recovery",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.465631403522673,
+            "win_rate_pct": 12.482922094889695,
+            "dd": 36.12165988188503
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.198662640547469,
+            "win_rate_pct": 12.433798851512003,
+            "dd": 23.582909197645595
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 2.302721727095713,
+            "win_rate_pct": -1.199993826398316,
+            "dd": -3.77100273141321
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_downside_rank",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.02748250146565,
+            "win_rate_pct": 5.20545013554002,
+            "dd": 4.26225812916078
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.760513738490446,
+            "win_rate_pct": 5.15632689216233,
+            "dd": -8.276492555078654
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -1.588397196513714,
+            "win_rate_pct": -0.814152591228625,
+            "dd": -2.85561621617094
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_sma_exit",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -0.2624858399433274,
+            "win_rate_pct": -8.809425807779379,
+            "dd": 4.12967148058069
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.4705453970814686,
+            "win_rate_pct": -8.858549051157068,
+            "dd": -8.409079203658743
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -4.878365537922692,
+            "win_rate_pct": -14.829028534548023,
+            "dd": -2.98820286475103
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_downside_rank",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.563999626262506,
+            "win_rate_pct": 11.124271005831956,
+            "dd": 24.912148687124684
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.297030863287302,
+            "win_rate_pct": 11.075147762454266,
+            "dd": 12.37339800288525
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -1.17195290007681,
+            "win_rate_pct": -1.573830481142459,
+            "dd": -7.011154407502287
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_sma_exit",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.2153690757268796,
+            "win_rate_pct": -12.250341997264025,
+            "dd": 29.48975581493954
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.9484003127516756,
+            "win_rate_pct": -12.299465240641714,
+            "dd": 16.951005130700104
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -5.5205834506124365,
+            "win_rate_pct": -24.94844348423844,
+            "dd": -2.433547279687432
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_downside_rank",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.6902748076566,
+            "win_rate_pct": 10.10947912416701,
+            "dd": 37.881229236543405
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.423306044681396,
+            "win_rate_pct": 10.06035588078932,
+            "dd": 25.34247855230397
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.47263486877036,
+            "win_rate_pct": -3.573436797121,
+            "dd": -2.011433376754836
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_sma_exit",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -1.486745024465375,
+            "win_rate_pct": -12.168876746407234,
+            "dd": 42.18593756182452
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 0.246286212559421,
+            "win_rate_pct": -12.217999989784923,
+            "dd": 29.647186877585085
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -3.649654700892335,
+            "win_rate_pct": -25.851792667695243,
+            "dd": 2.29327494852628
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.425569012685118,
+            "win_rate_pct": 5.39378593659334,
+            "dd": 11.27925708964137
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.999504934711155,
+            "win_rate_pct": 5.46962074886285,
+            "dd": -4.22678921517366
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.679852286773505,
+            "win_rate_pct": 11.35278785309403,
+            "dd": 37.344305957544634
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.253788208799541,
+            "win_rate_pct": 11.42862266536354,
+            "dd": 21.838259652729604
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.591578553591136,
+            "win_rate_pct": 12.57677149036541,
+            "dd": 46.14256667509652
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.165514475617172,
+            "win_rate_pct": 12.65260630263492,
+            "dd": 30.63652037028149
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_guard",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.692831272612109,
+            "win_rate_pct": 5.15745099116589,
+            "dd": 23.327007078276985
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.266767194638145,
+            "win_rate_pct": 5.2332858034354,
+            "dd": 7.820960773461954
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.732737740073009,
+            "win_rate_pct": -0.23633494542745,
+            "dd": 12.047749988635614
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_buffer",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.721238459558567,
+            "win_rate_pct": 11.52001193336159,
+            "dd": 36.859105831496564
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.295174381584603,
+            "win_rate_pct": 11.5958467456311,
+            "dd": 21.353059526681534
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.041386172785062,
+            "win_rate_pct": 0.16722408026756,
+            "dd": -0.48520012604807
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_narrow75",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.607042206104643,
+            "win_rate_pct": 11.93934973736021,
+            "dd": 34.098109656472275
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 10.180978128130679,
+            "win_rate_pct": 12.01518454962972,
+            "dd": 18.59206335165725
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.927189919331138,
+            "win_rate_pct": 0.58656188426618,
+            "dd": -3.246196301072356
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_recovery",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.658622577405505,
+            "win_rate_pct": 11.6129142001769,
+            "dd": 41.96432866694136
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.2325584994315415,
+            "win_rate_pct": 11.68874901244641,
+            "dd": 26.458282362126337
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 2.067044023814369,
+            "win_rate_pct": -0.96385729018851,
+            "dd": -4.178238008155155
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_downside_rank",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.881640046500979,
+            "win_rate_pct": 4.746319146144584,
+            "dd": 8.71216102764356
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.4555759685270155,
+            "win_rate_pct": 4.822153958414094,
+            "dd": -6.79388527717147
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -1.543928966184139,
+            "win_rate_pct": -0.647466790448756,
+            "dd": -2.56709606199781
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_sma_exit",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.3008477050767686,
+            "win_rate_pct": -8.506137971186844,
+            "dd": 7.53690977724503
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.874783627102805,
+            "win_rate_pct": -8.430303158917335,
+            "dd": -7.96913652757
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -5.1247213076083495,
+            "win_rate_pct": -13.899923907780185,
+            "dd": -3.74234731239634
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_downside_rank",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.522473100573368,
+            "win_rate_pct": 10.846708155912216,
+            "dd": 30.82124035201005
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.096409022599405,
+            "win_rate_pct": 10.922542968181727,
+            "dd": 15.31519404719502
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -1.157379186200137,
+            "win_rate_pct": -0.506079697181814,
+            "dd": -6.523065605534583
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_sma_exit",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.0571355978415538,
+            "win_rate_pct": -12.668440669462067,
+            "dd": 32.737086472732834
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.6310715198675902,
+            "win_rate_pct": -12.592605857192558,
+            "dd": 17.231040167917804
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -5.622716688931951,
+            "win_rate_pct": -24.021228522556097,
+            "dd": -4.607219484811797
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_downside_rank",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.012356217009061,
+            "win_rate_pct": 8.99940884938719,
+            "dd": 43.992225764780315
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.5862921390350975,
+            "win_rate_pct": 9.0752436616567,
+            "dd": 28.486179459965285
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.579222336582075,
+            "win_rate_pct": -3.57736264097822,
+            "dd": -2.150340910316206
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_sma_exit",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.8892379371467696,
+            "win_rate_pct": -12.546306924319973,
+            "dd": 46.95080441066401
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.463173859172806,
+            "win_rate_pct": -12.470472112050462,
+            "dd": 31.444758105848987
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -3.702340616444366,
+            "win_rate_pct": -25.123078414685384,
+            "dd": 0.808237735567495
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.03552737351232,
+            "win_rate_pct": 3.2223384092543,
+            "dd": 11.42456954467077
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.310838842268854,
+            "win_rate_pct": 3.77249417249417,
+            "dd": 3.82755159795061
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.136745539826553,
+            "win_rate_pct": 9.786862662220765,
+            "dd": 38.77570580640857
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.412057008583089,
+            "win_rate_pct": 10.337018425460634,
+            "dd": 31.17868785968841
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.821594016743693,
+            "win_rate_pct": 9.734702449708225,
+            "dd": 48.655102091024474
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.096905485500228,
+            "win_rate_pct": 10.284858212948095,
+            "dd": 41.05808414430432
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_guard",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.074137112141465,
+            "win_rate_pct": 1.73382692074281,
+            "dd": 21.71714476187669
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.349448580898,
+            "win_rate_pct": 2.28398268398268,
+            "dd": 14.12012681515653
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.9613902613708535,
+            "win_rate_pct": -1.48851148851149,
+            "dd": 10.29257521720592
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_buffer",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.257194577846729,
+            "win_rate_pct": 9.786862662220765,
+            "dd": 38.2654359131617
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.532506046603265,
+            "win_rate_pct": 10.337018425460634,
+            "dd": 30.66841796644154
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.120449038020176,
+            "win_rate_pct": 0.0,
+            "dd": -0.51026989324687
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_narrow75",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 11.075907137227416,
+            "win_rate_pct": 10.67084880297017,
+            "dd": 35.39660719076639
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 12.35121860598395,
+            "win_rate_pct": 11.22100456621004,
+            "dd": 27.79958924404623
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.939161597400862,
+            "win_rate_pct": 0.883986140749406,
+            "dd": -3.37909861564218
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_recovery",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.32819145459558,
+            "win_rate_pct": 8.77162058774996,
+            "dd": 43.54434374764831
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.603502923352114,
+            "win_rate_pct": 9.32177635098983,
+            "dd": 35.947325800928155
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 1.506597437851887,
+            "win_rate_pct": -0.963081861958265,
+            "dd": -5.110758343376162
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_downside_rank",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.061340499819612,
+            "win_rate_pct": 2.84490296499018,
+            "dd": 8.38280702180389
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.336651968576146,
+            "win_rate_pct": 3.39505872823005,
+            "dd": 0.78578907508373
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -1.9741868736927075,
+            "win_rate_pct": -0.37743544426412,
+            "dd": -3.04176252286688
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast_sma_exit",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.4202556265266786,
+            "win_rate_pct": -10.288175681224642,
+            "dd": 5.08439864837448
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.6955670952832134,
+            "win_rate_pct": -9.738019917984772,
+            "dd": -2.51261929834568
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -6.61527174698564,
+            "win_rate_pct": -13.510514090478942,
+            "dd": -6.34017089629629
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_downside_rank",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.248230171405968,
+            "win_rate_pct": 8.417392189067025,
+            "dd": 29.75871698442521
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 10.523541640162504,
+            "win_rate_pct": 8.967547952306894,
+            "dd": 22.16169903770505
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.888515368420585,
+            "win_rate_pct": -1.36947047315374,
+            "dd": -9.01698882198336
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth_sma_exit",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.086984203605204,
+            "win_rate_pct": -14.14353998715845,
+            "dd": 29.95940711351492
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.362295672361739,
+            "win_rate_pct": -13.59338422391858,
+            "dd": 22.36238916679476
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -6.04976133622135,
+            "win_rate_pct": -23.930402649379214,
+            "dd": -8.81629869289365
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_downside_rank",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.150948089959929,
+            "win_rate_pct": 8.05131266554133,
+            "dd": 46.03624352926452
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.426259558716463,
+            "win_rate_pct": 8.6014684287812,
+            "dd": 38.43922558254435
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.670645926783764,
+            "win_rate_pct": -1.683389784166895,
+            "dd": -2.61885856175996
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive_sma_exit",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.165289752507583,
+            "win_rate_pct": -14.132703084381996,
+            "dd": 46.914540686224754
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.440601221264117,
+            "win_rate_pct": -13.582547321142126,
+            "dd": 39.3175227395046
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -3.6563042642361094,
+            "win_rate_pct": -23.86740553409022,
+            "dd": -1.74056140479972
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.424354249988704,
+            "win_rate_pct": 6.087796655463395,
+            "dd": 7.40728671265064
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.78853847429599,
+            "win_rate_pct": 6.120208939719125,
+            "dd": 16.17927768034862
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.81270470663213,
+            "win_rate_pct": 12.51603732814737,
+            "dd": 15.528899772995677
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.176888930939416,
+            "win_rate_pct": 12.5484496124031,
+            "dd": 24.300890740693657
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.316432591542083,
+            "win_rate_pct": 11.070535155901014,
+            "dd": 27.7390150714844
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.680616815849369,
+            "win_rate_pct": 11.102947440156745,
+            "dd": 36.51100603918238
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_guard",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.498985699820943,
+            "win_rate_pct": 4.641077516765956,
+            "dd": 14.57694015085245
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.863169924128229,
+            "win_rate_pct": 4.673489801021686,
+            "dd": 23.34893111855043
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": 0.074631449832239,
+            "win_rate_pct": -1.446719138697439,
+            "dd": 7.16965343820181
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_buffer",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.935380923043352,
+            "win_rate_pct": 11.20789779326365,
+            "dd": 15.27321704236754
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.299565147350638,
+            "win_rate_pct": 11.24031007751938,
+            "dd": 24.04520801006552
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.122676216411222,
+            "win_rate_pct": -1.30813953488372,
+            "dd": -0.255682730628137
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_narrow75",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.874292607095709,
+            "win_rate_pct": 12.682824046950966,
+            "dd": 11.995983140210743
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.238476831402995,
+            "win_rate_pct": 12.715236331206695,
+            "dd": 20.767974107908724
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 1.061587900463579,
+            "win_rate_pct": 0.166786718803595,
+            "dd": -3.532916632784933
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_recovery",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.335170201454174,
+            "win_rate_pct": 10.931654699341,
+            "dd": 20.764521049405396
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.69935442576146,
+            "win_rate_pct": 10.96406698359673,
+            "dd": 29.536512017103377
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 2.018737609912091,
+            "win_rate_pct": -0.138880456560015,
+            "dd": -6.974494022079001
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_downside_rank",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.1408951495808,
+            "win_rate_pct": 4.480990162741565,
+            "dd": 13.626027848605863
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.505079373888086,
+            "win_rate_pct": 4.513402446997295,
+            "dd": 22.398018816303843
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.283459100407904,
+            "win_rate_pct": -1.60680649272183,
+            "dd": 6.218741135955223
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_sma_exit",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -0.021366871545414,
+            "win_rate_pct": -5.59812227362598,
+            "dd": 7.48662239748206
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.342817352761872,
+            "win_rate_pct": -5.56570998937025,
+            "dd": 16.25861336518004
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.445721121534118,
+            "win_rate_pct": -11.685918929089375,
+            "dd": 0.07933568483142
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_downside_rank",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.507139518453849,
+            "win_rate_pct": 10.951487536853396,
+            "dd": 14.71031118021784
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.871323742761135,
+            "win_rate_pct": 10.983899821109125,
+            "dd": 23.48230214791582
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -1.305565188178281,
+            "win_rate_pct": -1.564549791293975,
+            "dd": -0.818588592777837
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_sma_exit",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.320771008454046,
+            "win_rate_pct": -11.610284024918167,
+            "dd": 14.943859896846147
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.684955232761332,
+            "win_rate_pct": -11.577871740662436,
+            "dd": 23.715850864544127
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -2.491933698178084,
+            "win_rate_pct": -24.12632135306554,
+            "dd": -0.58503987614953
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_downside_rank",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.002084701312377,
+            "win_rate_pct": 10.96693393784196,
+            "dd": 25.188076993423405
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.366268925619663,
+            "win_rate_pct": 10.99934622209769,
+            "dd": 33.96006796112139
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -1.314347890229706,
+            "win_rate_pct": -0.103601218059055,
+            "dd": -2.550938078060992
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_sma_exit",
+      "bps": 25,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -1.826844457044596,
+            "win_rate_pct": -11.23090547056228,
+            "dd": 28.475160044333837
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 0.53733976726269,
+            "win_rate_pct": -11.19849318630655,
+            "dd": 37.24715101203182
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -3.143277048586679,
+            "win_rate_pct": -22.301440626463297,
+            "dd": 0.73614497284944
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.092294046586997,
+            "win_rate_pct": 4.98934315055222,
+            "dd": 8.087872542767373
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.343433494577534,
+            "win_rate_pct": 5.98318135369275,
+            "dd": 20.24793382977671
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.405216371336928,
+            "win_rate_pct": 11.68423413321373,
+            "dd": 16.31333546967312
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.656355819327464,
+            "win_rate_pct": 12.67807233635426,
+            "dd": 28.473396756682455
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.3567155894600234,
+            "win_rate_pct": 10.921177587844255,
+            "dd": 28.725572497702114
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.60785503745056,
+            "win_rate_pct": 11.915015790984786,
+            "dd": 40.88563378471145
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_guard",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.06850039233646,
+            "win_rate_pct": 4.0213772560014,
+            "dd": 15.285443135853662
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.319639840326996,
+            "win_rate_pct": 5.01521545914193,
+            "dd": 27.445504422862996
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.023793654250537,
+            "win_rate_pct": -0.96796589455082,
+            "dd": 7.197570593086287
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_buffer",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.758231886860131,
+            "win_rate_pct": 10.96209266238085,
+            "dd": 16.244519653023396
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.009371334850668,
+            "win_rate_pct": 11.95593086552138,
+            "dd": 28.40458094003273
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.353015515523203,
+            "win_rate_pct": -0.72214147083288,
+            "dd": -0.068815816649726
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_narrow75",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.444623537405048,
+            "win_rate_pct": 12.126696832579185,
+            "dd": 12.915369308633618
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.695762985395584,
+            "win_rate_pct": 13.120535035719715,
+            "dd": 25.075430595642953
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 1.03940716606812,
+            "win_rate_pct": 0.442462699365455,
+            "dd": -3.397966161039502
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_recovery",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.123097248438111,
+            "win_rate_pct": 10.09018567639257,
+            "dd": 21.551076439212938
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.374236696428647,
+            "win_rate_pct": 11.0840238795331,
+            "dd": 33.711137726222276
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 1.7663816589780876,
+            "win_rate_pct": -0.830991911451685,
+            "dd": -7.174496058489176
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_downside_rank",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.753816851845213,
+            "win_rate_pct": 3.67555831265509,
+            "dd": 12.566061701340084
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.004956299835749,
+            "win_rate_pct": 4.66939651579562,
+            "dd": 24.72612298834942
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.338477194741784,
+            "win_rate_pct": -1.31378483789713,
+            "dd": 4.47818915857271
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_sma_exit",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.117668025601581,
+            "win_rate_pct": -6.52173913043478,
+            "dd": 7.519133483894258
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.3688074735921174,
+            "win_rate_pct": -5.52790092729425,
+            "dd": 19.679194770903592
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.974626020985416,
+            "win_rate_pct": -11.511082280987,
+            "dd": -0.568739058873116
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_downside_rank",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.171529263256701,
+            "win_rate_pct": 10.38164919912992,
+            "dd": 14.979246571097985
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.422668711247238,
+            "win_rate_pct": 11.37548740227045,
+            "dd": 27.13930785810732
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -1.233687108080227,
+            "win_rate_pct": -1.30258493408381,
+            "dd": -1.334088898575136
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_sma_exit",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.718201596326208,
+            "win_rate_pct": -12.481593156160155,
+            "dd": 15.489438952138237
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.969341044316744,
+            "win_rate_pct": -11.487754953019625,
+            "dd": 27.64950023914757
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -2.68701477501072,
+            "win_rate_pct": -24.165827289373883,
+            "dd": -0.823896517534884
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_downside_rank",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.054771704353641,
+            "win_rate_pct": 9.968413229282795,
+            "dd": 25.929405794954544
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.305911152344177,
+            "win_rate_pct": 10.962251432423326,
+            "dd": 38.08946708196388
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -1.3019438851063825,
+            "win_rate_pct": -0.95276435856146,
+            "dd": -2.79616670274757
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_sma_exit",
+      "bps": 50,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -0.839045929237558,
+            "win_rate_pct": -11.782772581320675,
+            "dd": 29.309057187581768
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.4120935187529784,
+            "win_rate_pct": -10.788934378180144,
+            "dd": 41.469118474591106
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -3.1957615186975814,
+            "win_rate_pct": -22.70395016916493,
+            "dd": 0.583484689879654
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.3421936686624205,
+            "win_rate_pct": 3.24491449211811,
+            "dd": 18.085126805937765
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.816493175800965,
+            "win_rate_pct": 2.999212029680215,
+            "dd": 23.667209378552446
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.963302376805358,
+            "win_rate_pct": 9.796856981036795,
+            "dd": 28.583542556724762
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.437601883943902,
+            "win_rate_pct": 9.5511545185989,
+            "dd": 34.165625129339446
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.5278599398558725,
+            "win_rate_pct": 9.91526595112041,
+            "dd": 41.2568081671215
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.002159446994417,
+            "win_rate_pct": 9.669563488682515,
+            "dd": 46.83889073973617
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_guard",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.245799347013058,
+            "win_rate_pct": 1.61636787949506,
+            "dd": 27.67939542310747
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.720098854151603,
+            "win_rate_pct": 1.370665417057165,
+            "dd": 33.26147799572215
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.0963943216493625,
+            "win_rate_pct": -1.62854661262305,
+            "dd": 9.594268617169703
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_buffer",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.174599217818177,
+            "win_rate_pct": 9.44886557048332,
+            "dd": 28.666562042010156
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.648898724956721,
+            "win_rate_pct": 9.203163108045425,
+            "dd": 34.24864461462484
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.2112968410128195,
+            "win_rate_pct": -0.347991410553475,
+            "dd": 0.083019485285394
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_narrow75",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.93162827752527,
+            "win_rate_pct": 11.03362587922729,
+            "dd": 25.75329842466746
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 10.405927784663815,
+            "win_rate_pct": 10.787923416789395,
+            "dd": 31.33538099728214
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.9683259007199125,
+            "win_rate_pct": 1.236768898190495,
+            "dd": -2.830244132057303
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_recovery",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.797467829354864,
+            "win_rate_pct": 8.602261296422965,
+            "dd": 33.66923073572622
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.271767336493408,
+            "win_rate_pct": 8.35655883398507,
+            "dd": 39.2513133083409
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 1.269607889498991,
+            "win_rate_pct": -1.313004654697446,
+            "dd": -7.587577431395275
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_downside_rank",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.8645468963834686,
+            "win_rate_pct": 2.06653827647397,
+            "dd": 20.265028437449384
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.338846403522013,
+            "win_rate_pct": 1.820835814036075,
+            "dd": 25.847111010064065
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.477646772278952,
+            "win_rate_pct": -1.17837621564414,
+            "dd": 2.179901631511619
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast_sma_exit",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.7552132246681174,
+            "win_rate_pct": -8.823026059898877,
+            "dd": 18.36038750850607
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.229512731806662,
+            "win_rate_pct": -9.068728522336773,
+            "dd": 23.94247008112075
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -3.586980443994303,
+            "win_rate_pct": -12.067940552016989,
+            "dd": 0.275260702568304
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_downside_rank",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.47738827915607,
+            "win_rate_pct": 8.37320358877293,
+            "dd": 26.098343839145954
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.951687786294615,
+            "win_rate_pct": 8.127501126335035,
+            "dd": 31.680426411760635
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -1.4859140976492875,
+            "win_rate_pct": -1.423653392263865,
+            "dd": -2.485198717578808
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth_sma_exit",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.8473108426686498,
+            "win_rate_pct": -13.56619545880598,
+            "dd": 27.563889374445804
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.321610349807194,
+            "win_rate_pct": -13.811897921243874,
+            "dd": 33.14597194706048
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -3.1159915341367084,
+            "win_rate_pct": -23.363052439842775,
+            "dd": -1.019653182278959
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_downside_rank",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.154701753486156,
+            "win_rate_pct": 7.802627337768994,
+            "dd": 37.95915089172997
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.629001260624701,
+            "win_rate_pct": 7.556924875331099,
+            "dd": 43.54123346434464
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -1.373158186369716,
+            "win_rate_pct": -2.112638613351416,
+            "dd": -3.297657275391529
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive_sma_exit",
+      "bps": 100,
+      "return_band": "below_target",
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.391651093537006,
+            "win_rate_pct": -12.585583137524447,
+            "dd": 42.04895714864375
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.865950600675551,
+            "win_rate_pct": -12.831285599962342,
+            "dd": 47.63103972125843
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -3.1362088463188664,
+            "win_rate_pct": -22.500849088644856,
+            "dd": 0.792148981522257
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    }
+  ]
+}

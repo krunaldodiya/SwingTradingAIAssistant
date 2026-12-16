@@ -1438,9 +1438,6 @@ fn prior_status_panel(value: &Value) -> AnyElement {
         .get("prior_context")
         .and_then(|context| context.get("analysis"))
         .and_then(|analysis| analysis.get("facts"));
-    let Some(facts) = facts else {
-        return crate::components::note("No prior analysis status was written.").into_any_element();
-    };
     let mut body = div().flex().flex_col().gap_1().w_full().child(
         div()
             .text_sm()
@@ -1449,7 +1446,7 @@ fn prior_status_panel(value: &Value) -> AnyElement {
             .child("Prior candidates and research watch"),
     );
     let candidates = facts
-        .get("candidates")
+        .and_then(|facts| facts.get("candidates"))
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
@@ -1492,8 +1489,10 @@ fn prior_status_panel(value: &Value) -> AnyElement {
             ]));
         }
     }
-    let watch = facts
-        .get("research_watch_symbols")
+    let watch = value
+        .get("strategy")
+        .filter(|strategy| strategy.get("digest").and_then(Value::as_str).is_some())
+        .and_then(|strategy| strategy.get("research_watch"))
         .and_then(Value::as_array)
         .map(|values| {
             values

@@ -1,0 +1,130 @@
+{
+  "status": "exchange_wide_research_only_not_nifty_membership",
+  "basis": "unadjusted close >= INR 50, 20 observed-session median turnover >= INR 25 crore, 120 consecutive observed sessions, EQ/BE, valid-looking ISIN",
+  "limitations": [
+    "observed session union is not an authoritative calendar",
+    "no point-in-time action or symbol-change continuity validation",
+    "no full delisting or entitlement accounting",
+    "no live quote or order-book eligibility",
+    "digest conflicts and invalid archives excluded"
+  ],
+  "years": {
+    "2014": {
+      "observed_sessions": 244,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 14701,
+      "eligible_min": 0,
+      "eligible_max": 130,
+      "excluded_non_ine_or_invalid_identity_rows": 9790
+    },
+    "2015": {
+      "observed_sessions": 248,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 29171,
+      "eligible_min": 100,
+      "eligible_max": 135,
+      "excluded_non_ine_or_invalid_identity_rows": 11043
+    },
+    "2016": {
+      "observed_sessions": 247,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 31136,
+      "eligible_min": 104,
+      "eligible_max": 151,
+      "excluded_non_ine_or_invalid_identity_rows": 12578
+    },
+    "2017": {
+      "observed_sessions": 248,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 40938,
+      "eligible_min": 111,
+      "eligible_max": 207,
+      "excluded_non_ine_or_invalid_identity_rows": 13426
+    },
+    "2018": {
+      "observed_sessions": 246,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 44978,
+      "eligible_min": 161,
+      "eligible_max": 218,
+      "excluded_non_ine_or_invalid_identity_rows": 15225
+    },
+    "2019": {
+      "observed_sessions": 245,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 38641,
+      "eligible_min": 140,
+      "eligible_max": 189,
+      "excluded_non_ine_or_invalid_identity_rows": 17477
+    },
+    "2020": {
+      "observed_sessions": 252,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 20509,
+      "eligible_min": 0,
+      "eligible_max": 194,
+      "excluded_non_ine_or_invalid_identity_rows": 20963
+    },
+    "2021": {
+      "observed_sessions": 248,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 60825,
+      "eligible_min": 193,
+      "eligible_max": 287,
+      "excluded_non_ine_or_invalid_identity_rows": 25448
+    },
+    "2022": {
+      "observed_sessions": 248,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 62207,
+      "eligible_min": 206,
+      "eligible_max": 283,
+      "excluded_non_ine_or_invalid_identity_rows": 33660
+    },
+    "2023": {
+      "observed_sessions": 246,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 71807,
+      "eligible_min": 219,
+      "eligible_max": 401,
+      "excluded_non_ine_or_invalid_identity_rows": 41726
+    },
+    "2024": {
+      "observed_sessions": 249,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 106516,
+      "eligible_min": 369,
+      "eligible_max": 491,
+      "excluded_non_ine_or_invalid_identity_rows": 52095
+    },
+    "2025": {
+      "observed_sessions": 249,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 99785,
+      "eligible_min": 338,
+      "eligible_max": 447,
+      "excluded_non_ine_or_invalid_identity_rows": 64732
+    },
+    "2026": {
+      "observed_sessions": 235,
+      "conflicting_dates": 0,
+      "invalid_files": 0,
+      "eligible_member_sessions": 103519,
+      "eligible_min": 342,
+      "eligible_max": 498,
+      "excluded_non_ine_or_invalid_identity_rows": 78138
+    }
+  }
+}

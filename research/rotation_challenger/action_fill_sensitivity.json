@@ -1,0 +1,1781 @@
+{
+  "method": "Hold fills fixed; remove marked price contribution for symbol-dates with notices in the prior jump-matching artifact. Fees remain. This is a diagnostic scenario, not a corrected total return or upper bound.",
+  "tested_notice_dates": {
+    "2015-06-03": [
+      "ADANIENT"
+    ],
+    "2016-09-08": [
+      "BAJFINANCE"
+    ],
+    "2015-03-19": [
+      "TECHM"
+    ],
+    "2018-06-15": [
+      "UNITDSPR"
+    ],
+    "2026-04-30": [
+      "VEDL"
+    ]
+  },
+  "results": [
+    {
+      "model": "breadth",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -92037.155
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -153627.30000000002
+        }
+      ],
+      "modeled": {
+        "cagr": 15.894348574303319,
+        "dd": -21.15193600497417
+      },
+      "event_price_move_removed": {
+        "cagr": 17.174738715980965,
+        "dd": -21.15193600497446
+      }
+    },
+    {
+      "model": "breadth",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -91130.385
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -138565.80000000002
+        }
+      ],
+      "modeled": {
+        "cagr": 14.909283154779729,
+        "dd": -22.68930451721216
+      },
+      "event_price_move_removed": {
+        "cagr": 16.182181776303327,
+        "dd": -22.68930451721223
+      }
+    },
+    {
+      "model": "breadth",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -88410.075
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -116475.6
+        }
+      ],
+      "modeled": {
+        "cagr": 12.988977180090844,
+        "dd": -25.493146171045467
+      },
+      "event_price_move_removed": {
+        "cagr": 14.246604194338563,
+        "dd": -25.493146171045243
+      }
+    },
+    {
+      "model": "breadth_40",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -93397.31
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -116977.65000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 15.576612097268526,
+        "dd": -25.575116591927316
+      },
+      "event_price_move_removed": {
+        "cagr": 16.79332076381568,
+        "dd": -25.575116591927284
+      }
+    },
+    {
+      "model": "breadth_40",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -92943.925
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -108944.85
+        }
+      ],
+      "modeled": {
+        "cagr": 14.892785034115708,
+        "dd": -25.911579094005045
+      },
+      "event_price_move_removed": {
+        "cagr": 16.106161146334387,
+        "dd": -25.91157909400501
+      }
+    },
+    {
+      "model": "breadth_40",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -91583.77
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -97397.7
+        }
+      ],
+      "modeled": {
+        "cagr": 13.713920255600808,
+        "dd": -26.33964447980084
+      },
+      "event_price_move_removed": {
+        "cagr": 14.921235701671943,
+        "dd": -26.339644479800807
+      }
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -92490.54
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -127018.65000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 16.001463414263874,
+        "dd": -21.3208385662765
+      },
+      "event_price_move_removed": {
+        "cagr": 17.23342079433774,
+        "dd": -21.320838566276457
+      }
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -91583.77
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -124508.40000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 15.06380766733546,
+        "dd": -22.71221883953418
+      },
+      "event_price_move_removed": {
+        "cagr": 16.308297831034203,
+        "dd": -22.71221883953416
+      }
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -88863.45999999999
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -111957.15000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 13.174503752973909,
+        "dd": -25.60803120546368
+      },
+      "event_price_move_removed": {
+        "cagr": 14.419784680689895,
+        "dd": -25.6080312054635
+      }
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -92037.155
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -49200.9
+        }
+      ],
+      "modeled": {
+        "cagr": 17.082296931673802,
+        "dd": -25.666857378829512
+      },
+      "event_price_move_removed": {
+        "cagr": 18.176033301721127,
+        "dd": -25.666857378829487
+      }
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -90223.615
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -39661.950000000004
+        }
+      ],
+      "modeled": {
+        "cagr": 16.100530539829006,
+        "dd": -25.849464182172678
+      },
+      "event_price_move_removed": {
+        "cagr": 17.173892801476075,
+        "dd": -25.849464182172678
+      }
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16344.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -87956.69
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -43176.3
+        }
+      ],
+      "modeled": {
+        "cagr": 14.148246907052497,
+        "dd": -28.669679451220954
+      },
+      "event_price_move_removed": {
+        "cagr": 15.229893341193446,
+        "dd": -28.669679451221075
+      }
+    },
+    {
+      "model": "defensive",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -44431.729999999996
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -71793.15000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 9.66474349955082,
+        "dd": -13.734368659832619
+      },
+      "event_price_move_removed": {
+        "cagr": 10.350388964718537,
+        "dd": -13.734368659832608
+      }
+    },
+    {
+      "model": "defensive",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -43978.345
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -67274.7
+        }
+      ],
+      "modeled": {
+        "cagr": 9.096178535550226,
+        "dd": -14.634382922927902
+      },
+      "event_price_move_removed": {
+        "cagr": 9.776986512798413,
+        "dd": -14.634382922927735
+      }
+    },
+    {
+      "model": "defensive",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -43524.96
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -60246.0
+        }
+      ],
+      "modeled": {
+        "cagr": 7.959852384815513,
+        "dd": -16.540661233029187
+      },
+      "event_price_move_removed": {
+        "cagr": 8.639255377011557,
+        "dd": -16.54066123302922
+      }
+    },
+    {
+      "model": "defensive_40",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -45338.5
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -78319.8
+        }
+      ],
+      "modeled": {
+        "cagr": 10.049447073912198,
+        "dd": -16.70031925097727
+      },
+      "event_price_move_removed": {
+        "cagr": 10.747892403692493,
+        "dd": -16.70031925097728
+      }
+    },
+    {
+      "model": "defensive_40",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -45338.5
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -75307.5
+        }
+      ],
+      "modeled": {
+        "cagr": 9.703895210364543,
+        "dd": -16.737459441966006
+      },
+      "event_price_move_removed": {
+        "cagr": 10.402475454307325,
+        "dd": -16.737459441966017
+      }
+    },
+    {
+      "model": "defensive_40",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -43978.345
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -69282.90000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 8.8861455686986,
+        "dd": -16.855832877878697
+      },
+      "event_price_move_removed": {
+        "cagr": 9.574038532884433,
+        "dd": -16.855832877878875
+      }
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -12126.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -68007.75
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -139067.85
+        }
+      ],
+      "modeled": {
+        "cagr": 13.47798166539025,
+        "dd": -17.01079970010092
+      },
+      "event_price_move_removed": {
+        "cagr": 14.507662752727457,
+        "dd": -17.010799700100986
+      }
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -12126.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -67100.98
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -127018.65000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 12.59005601326435,
+        "dd": -18.360286222642152
+      },
+      "event_price_move_removed": {
+        "cagr": 13.611858627136852,
+        "dd": -18.360286222642173
+      }
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -12126.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -65740.825
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -106936.65000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 10.884483461159178,
+        "dd": -20.898946790025896
+      },
+      "event_price_move_removed": {
+        "cagr": 11.896661181988065,
+        "dd": -20.89894679002603
+      }
+    },
+    {
+      "model": "fast",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -70651.5
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -1506.15
+        }
+      ],
+      "modeled": {
+        "cagr": 16.792010735207462,
+        "dd": -31.630488124339585
+      },
+      "event_price_move_removed": {
+        "cagr": 17.539034053209534,
+        "dd": -31.63048812433945
+      }
+    },
+    {
+      "model": "fast",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -69597.0
+        }
+      ],
+      "modeled": {
+        "cagr": 15.760288119806587,
+        "dd": -32.78897314244518
+      },
+      "event_price_move_removed": {
+        "cagr": 16.490664563145828,
+        "dd": -32.78897314244526
+      }
+    },
+    {
+      "model": "fast",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -69597.0
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -502.05
+        }
+      ],
+      "modeled": {
+        "cagr": 13.88099178975455,
+        "dd": -35.040654118733805
+      },
+      "event_price_move_removed": {
+        "cagr": 14.607723815653806,
+        "dd": -35.04065411873385
+      }
+    },
+    {
+      "model": "fast_40",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -75924.0
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -1004.1
+        }
+      ],
+      "modeled": {
+        "cagr": 14.26939067725488,
+        "dd": -30.849942350113235
+      },
+      "event_price_move_removed": {
+        "cagr": 15.009354715155387,
+        "dd": -30.84994235011328
+      }
+    },
+    {
+      "model": "fast_40",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -75924.0
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -1506.15
+        }
+      ],
+      "modeled": {
+        "cagr": 13.517453675464107,
+        "dd": -31.613342277203504
+      },
+      "event_price_move_removed": {
+        "cagr": 14.257201277374376,
+        "dd": -31.613342277203248
+      }
+    },
+    {
+      "model": "fast_40",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -74342.25
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -502.05
+        }
+      ],
+      "modeled": {
+        "cagr": 12.222090168401234,
+        "dd": -32.968511914542745
+      },
+      "event_price_move_removed": {
+        "cagr": 12.941623338725105,
+        "dd": -32.968511914542766
+      }
+    },
+    {
+      "model": "fast_guard",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -54306.75
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -100912.05
+        }
+      ],
+      "modeled": {
+        "cagr": 16.067550337829385,
+        "dd": -26.008057127785644
+      },
+      "event_price_move_removed": {
+        "cagr": 16.793245510195256,
+        "dd": -26.008057127785776
+      }
+    },
+    {
+      "model": "fast_guard",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -53779.5
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -90871.05
+        }
+      ],
+      "modeled": {
+        "cagr": 14.919436017404486,
+        "dd": -27.43551883990889
+      },
+      "event_price_move_removed": {
+        "cagr": 15.636849088268988,
+        "dd": -27.435518839908813
+      }
+    },
+    {
+      "model": "fast_guard",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -53252.25
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -73299.3
+        }
+      ],
+      "modeled": {
+        "cagr": 12.79904488170558,
+        "dd": -30.297399876534104
+      },
+      "event_price_move_removed": {
+        "cagr": 13.503068860425005,
+        "dd": -30.297399876534193
+      }
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [],
+      "modeled": {
+        "cagr": 8.902471601415751,
+        "dd": -33.03931039384042
+      },
+      "event_price_move_removed": {
+        "cagr": 8.902471601415908,
+        "dd": -33.039310393839926
+      }
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [],
+      "modeled": {
+        "cagr": 6.622655750442141,
+        "dd": -40.716229097179415
+      },
+      "event_price_move_removed": {
+        "cagr": 6.62265575044223,
+        "dd": -40.71622909717894
+      }
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [],
+      "modeled": {
+        "cagr": 3.251850346744889,
+        "dd": -50.5915196661036
+      },
+      "event_price_move_removed": {
+        "cagr": 3.2518503467447335,
+        "dd": -50.59151966610389
+      }
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [],
+      "modeled": {
+        "cagr": 10.199102271932547,
+        "dd": -31.76166147998204
+      },
+      "event_price_move_removed": {
+        "cagr": 10.199102271932414,
+        "dd": -31.761661479982127
+      }
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [],
+      "modeled": {
+        "cagr": 7.667112507672558,
+        "dd": -40.41694942375518
+      },
+      "event_price_move_removed": {
+        "cagr": 7.667112507672447,
+        "dd": -40.41694942375561
+      }
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [],
+      "modeled": {
+        "cagr": 3.012231447263236,
+        "dd": -51.575681666258745
+      },
+      "event_price_move_removed": {
+        "cagr": 3.012231447263125,
+        "dd": -51.57568166625928
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-03-19",
+          "symbol": "TECHM",
+          "price_contribution_inr": -27097.8
+        },
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -18453.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -66647.595
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -84344.40000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 10.936767250865387,
+        "dd": -18.507521373313608
+      },
+      "event_price_move_removed": {
+        "cagr": 12.163535988277685,
+        "dd": -18.50752137331353
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-03-19",
+          "symbol": "TECHM",
+          "price_contribution_inr": -27097.8
+        },
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -18453.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -65287.44
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -74303.40000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 9.713957836949305,
+        "dd": -19.268690851185443
+      },
+      "event_price_move_removed": {
+        "cagr": 10.92824718087586,
+        "dd": -19.268690851185454
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-03-19",
+          "symbol": "TECHM",
+          "price_contribution_inr": -27097.8
+        },
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -18453.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -63927.284999999996
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -58739.85
+        }
+      ],
+      "modeled": {
+        "cagr": 7.281246504845051,
+        "dd": -22.120579621942827
+      },
+      "event_price_move_removed": {
+        "cagr": 8.485852590929843,
+        "dd": -22.12057962194265
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -89770.23
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -108944.85
+        }
+      ],
+      "modeled": {
+        "cagr": 13.300939983432848,
+        "dd": -18.059949041681534
+      },
+      "event_price_move_removed": {
+        "cagr": 14.446204497299675,
+        "dd": -18.059949041681623
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -88863.45999999999
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -99907.95
+        }
+      ],
+      "modeled": {
+        "cagr": 12.40543721137579,
+        "dd": -19.406334265374635
+      },
+      "event_price_move_removed": {
+        "cagr": 13.546974229727905,
+        "dd": -19.406334265374838
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -86596.535
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -83842.35
+        }
+      ],
+      "modeled": {
+        "cagr": 10.628508996459907,
+        "dd": -21.901588139458028
+      },
+      "event_price_move_removed": {
+        "cagr": 11.754874637726509,
+        "dd": -21.901588139458216
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -3690.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -67554.365
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -44180.4
+        }
+      ],
+      "modeled": {
+        "cagr": 11.223213629414008,
+        "dd": -14.07151035214602
+      },
+      "event_price_move_removed": {
+        "cagr": 11.972812315109692,
+        "dd": -14.071510352146232
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -3690.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -66647.595
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -41168.1
+        }
+      ],
+      "modeled": {
+        "cagr": 10.45707659229722,
+        "dd": -15.178516503714945
+      },
+      "event_price_move_removed": {
+        "cagr": 11.201102538347829,
+        "dd": -15.178516503714645
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -3690.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -65287.44
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -34139.4
+        }
+      ],
+      "modeled": {
+        "cagr": 8.91606291987248,
+        "dd": -17.363227098597022
+      },
+      "event_price_move_removed": {
+        "cagr": 9.64881218360929,
+        "dd": -17.363227098596912
+      }
+    },
+    {
+      "model": "fast_selective",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -35853.0
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -85348.5
+        }
+      ],
+      "modeled": {
+        "cagr": 14.49254806450282,
+        "dd": -25.49899724822724
+      },
+      "event_price_move_removed": {
+        "cagr": 15.008886245102593,
+        "dd": -25.498997248227074
+      }
+    },
+    {
+      "model": "fast_selective",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -35853.0
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -77315.7
+        }
+      ],
+      "modeled": {
+        "cagr": 13.428809231006733,
+        "dd": -26.92247360337232
+      },
+      "event_price_move_removed": {
+        "cagr": 13.94274859567064,
+        "dd": -26.922473603372353
+      }
+    },
+    {
+      "model": "fast_selective",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -35853.0
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -64262.4
+        }
+      ],
+      "modeled": {
+        "cagr": 11.554083105836433,
+        "dd": -29.60088623150351
+      },
+      "event_price_move_removed": {
+        "cagr": 12.063147732273638,
+        "dd": -29.60088623150341
+      }
+    },
+    {
+      "model": "breadth_downside_rank",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16872.0
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -22669.25
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -106434.6
+        }
+      ],
+      "modeled": {
+        "cagr": 15.698563689144018,
+        "dd": -25.320838020963176
+      },
+      "event_price_move_removed": {
+        "cagr": 16.241667205201637,
+        "dd": -25.320838020963077
+      }
+    },
+    {
+      "model": "breadth_downside_rank",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16872.0
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -22215.864999999998
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -100912.05
+        }
+      ],
+      "modeled": {
+        "cagr": 14.700191786130778,
+        "dd": -26.304153807665298
+      },
+      "event_price_move_removed": {
+        "cagr": 15.246927497610741,
+        "dd": -26.30415380766523
+      }
+    },
+    {
+      "model": "breadth_downside_rank",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -16872.0
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -21309.095
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -81834.15000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 12.674980572602855,
+        "dd": -28.397335929608836
+      },
+      "event_price_move_removed": {
+        "cagr": 13.210096751888024,
+        "dd": -28.397335929608904
+      }
+    },
+    {
+      "model": "breadth_sma_exit",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -84329.61
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -132541.2
+        }
+      ],
+      "modeled": {
+        "cagr": 11.171697751831356,
+        "dd": -17.116465853836825
+      },
+      "event_price_move_removed": {
+        "cagr": 12.363996348280937,
+        "dd": -17.11646585383697
+      }
+    },
+    {
+      "model": "breadth_sma_exit",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -82516.06999999999
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -116475.6
+        }
+      ],
+      "modeled": {
+        "cagr": 9.962166983445586,
+        "dd": -18.651609811517744
+      },
+      "event_price_move_removed": {
+        "cagr": 11.13691550220599,
+        "dd": -18.6516098115176
+      }
+    },
+    {
+      "model": "breadth_sma_exit",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -79342.375
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -90369.0
+        }
+      ],
+      "modeled": {
+        "cagr": 7.545908531592405,
+        "dd": -24.614760940730108
+      },
+      "event_price_move_removed": {
+        "cagr": 8.696575063450673,
+        "dd": -21.66446941185076
+      }
+    },
+    {
+      "model": "defensive_downside_rank",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -10881.24
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -71793.15000000001
+        }
+      ],
+      "modeled": {
+        "cagr": 9.30350841666099,
+        "dd": -13.143416170688138
+      },
+      "event_price_move_removed": {
+        "cagr": 9.697865243027582,
+        "dd": -13.143416170688216
+      }
+    },
+    {
+      "model": "defensive_downside_rank",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -10427.855
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -67274.7
+        }
+      ],
+      "modeled": {
+        "cagr": 8.690154945641293,
+        "dd": -14.162191385638334
+      },
+      "event_price_move_removed": {
+        "cagr": 9.078714444725833,
+        "dd": -14.162191385638522
+      }
+    },
+    {
+      "model": "defensive_downside_rank",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -7908.75
+        },
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -10427.855
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -59241.9
+        }
+      ],
+      "modeled": {
+        "cagr": 7.517849675653365,
+        "dd": -16.051574717032736
+      },
+      "event_price_move_removed": {
+        "cagr": 7.9039961633258216,
+        "dd": -16.051574717032892
+      }
+    },
+    {
+      "model": "defensive_sma_exit",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -42164.805
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -38155.8
+        }
+      ],
+      "modeled": {
+        "cagr": 5.638534557267749,
+        "dd": -9.155406586326952
+      },
+      "event_price_move_removed": {
+        "cagr": 6.197277355442399,
+        "dd": -9.155406586326976
+      }
+    },
+    {
+      "model": "defensive_sma_exit",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -41711.42
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -35645.55
+        }
+      ],
+      "modeled": {
+        "cagr": 5.038414082169473,
+        "dd": -10.094833302470684
+      },
+      "event_price_move_removed": {
+        "cagr": 5.592825953005964,
+        "dd": -10.09483330247052
+      }
+    },
+    {
+      "model": "defensive_sma_exit",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2016-09-08",
+          "symbol": "BAJFINANCE",
+          "price_contribution_inr": -40804.65
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -30625.05
+        }
+      ],
+      "modeled": {
+        "cagr": 3.7996139469634205,
+        "dd": -12.948338526981896
+      },
+      "event_price_move_removed": {
+        "cagr": 4.344113742688416,
+        "dd": -11.759670864644335
+      }
+    },
+    {
+      "model": "fast_downside_rank",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -72760.5
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -4016.4
+        }
+      ],
+      "modeled": {
+        "cagr": 14.172784428817087,
+        "dd": -26.668068870006845
+      },
+      "event_price_move_removed": {
+        "cagr": 14.906859007959694,
+        "dd": -26.6680688700069
+      }
+    },
+    {
+      "model": "fast_downside_rank",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -72233.25
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -2008.2
+        }
+      ],
+      "modeled": {
+        "cagr": 13.052450200106058,
+        "dd": -27.90943239087157
+      },
+      "event_price_move_removed": {
+        "cagr": 13.772239223458005,
+        "dd": -27.909432390871626
+      }
+    },
+    {
+      "model": "fast_downside_rank",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2015-06-03",
+          "symbol": "ADANIENT",
+          "price_contribution_inr": -71706.0
+        },
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -3514.35
+        }
+      ],
+      "modeled": {
+        "cagr": 10.752461450445727,
+        "dd": -30.903287115415047
+      },
+      "event_price_move_removed": {
+        "cagr": 11.465273488740358,
+        "dd": -29.96823605855745
+      }
+    },
+    {
+      "model": "fast_sma_exit",
+      "bps": 25,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -60748.05
+        }
+      ],
+      "modeled": {
+        "cagr": 13.901455067878477,
+        "dd": -24.927616901407823
+      },
+      "event_price_move_removed": {
+        "cagr": 14.035491954231016,
+        "dd": -24.927616901407855
+      }
+    },
+    {
+      "model": "fast_sma_exit",
+      "bps": 50,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -55727.55
+        }
+      ],
+      "modeled": {
+        "cagr": 12.322639327727591,
+        "dd": -26.91010006397263
+      },
+      "event_price_move_removed": {
+        "cagr": 12.464705324783276,
+        "dd": -26.910100063972486
+      }
+    },
+    {
+      "model": "fast_sma_exit",
+      "bps": 100,
+      "opening_mismatches": 0,
+      "event_effects": [
+        {
+          "day": "2026-04-30",
+          "symbol": "VEDL",
+          "price_contribution_inr": -43176.3
+        }
+      ],
+      "modeled": {
+        "cagr": 9.329865513990176,
+        "dd": -37.171648522114694
+      },
+      "event_price_move_removed": {
+        "cagr": 9.475367041376547,
+        "dd": -37.17164852211508
+      }
+    }
+  ]
+}

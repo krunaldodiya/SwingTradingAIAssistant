@@ -19,13 +19,18 @@ import json
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Final, cast
+from typing import Any, Final, cast
 
 import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
 
+from swing_trading_ai_assistant.historical_evaluation.fresh_universe import (
+    is_supported_eq,
+    read_nifty500,
+)
 from swing_trading_ai_assistant.market_data.historical_nifty_universe import (
     read_historic_nifty_universe,
 )
+from swing_trading_ai_assistant.market_data.nse_bhavcopy import NseBhavcopyProvider
 from swing_trading_ai_assistant.market_data.stock_eligibility_v3 import (
     nse_expected_sessions,
     nse_raw_session_published,
@@ -49,8 +54,17 @@ def _instrument_key(isin: str, exchange: str, symbol: str) -> str:
     return f"{isin}:{exchange}:{symbol}"
 
 
-def _universe_members(storage_root: Path) -> tuple[str, ...]:
+def _universe_members(
+    storage_root: Path, universe_name: str = "nifty200"
+) -> tuple[str, ...]:
     """Membership admitted only by the governed official-snapshot reader."""
+    if universe_name == "nifty500":
+        rows, _, _ = read_nifty500(storage_root)
+        return tuple(
+            _instrument_key(row[0], "NSE", symbol)
+            for symbol, row in rows.items()
+            if is_supported_eq(row)
+        )
     universe = read_historic_nifty_universe(storage_root)
     try:
         rows = list(
@@ -87,20 +101,35 @@ def _runtime_identity() -> dict[str, object]:
     }
 
 
-def _snapshot_identity(storage_root: Path) -> dict[str, object]:
+def _snapshot_identity(
+    storage_root: Path, universe_name: str = "nifty200"
+) -> dict[str, object]:
+    if universe_name == "nifty500":
+        rows, evidence, path = read_nifty500(storage_root)
+        return {
+            "path": str(path),
+            "schema": evidence["schema"],
+            "members": len(rows),
+            "nifty500_source_sha256": evidence["nifty500_source_sha256"],
+            "sha256": evidence["same_session_record_sha256"],
+            "retrieved_at": evidence["retrieved_at"],
+        }
     universe = read_historic_nifty_universe(storage_root)
     path = storage_root / SNAPSHOT_RELATIVE
     try:
         raw = path.read_bytes()
-        payload = json.loads(raw)
+        payload: object = json.loads(raw)
     except (OSError, ValueError):
         raise ValueError("retained universe snapshot is unreadable") from None
-    if not isinstance(payload, dict) or not isinstance(payload.get("schema"), str):
+    if type(payload) is not dict:
+        raise ValueError("retained universe snapshot schema is invalid")
+    metadata = cast(dict[str, object], payload)
+    if not isinstance(metadata.get("schema"), str):
         raise ValueError("retained universe snapshot schema is invalid")
     return {
         "path": str(path),
         "sha256": hashlib.sha256(raw).hexdigest(),
-        "schema": payload["schema"],
+        "schema": metadata["schema"],
         "members": len(universe.nifty200),
         "nifty200_source_sha256": universe.nifty200_source_sha256,
         "window_start": universe.window_start.isoformat(),
@@ -111,9 +140,9 @@ def _snapshot_identity(storage_root: Path) -> dict[str, object]:
 
 def _session_date(value: object) -> date | None:
     if type(value) is date:
-        return cast(date, value)
+        return value
     if type(value) is datetime:
-        return cast(datetime, value).date()
+        return value.date()
     if type(value) is str:
         try:
             return date.fromisoformat(value)
@@ -136,13 +165,14 @@ def _retained_session_sets(
         (storage_root / _adjusted_relative(provider)).rglob("*.parquet"),
     ):
         try:
-            table = pq.read_table(
+            reader: Any = pq
+            table: Any = reader.read_table(
                 path, columns=["isin", "exchange", "symbol", "session"]
             )
-            isins = table.column("isin").to_pylist()
-            exchanges = table.column("exchange").to_pylist()
-            symbols = table.column("symbol").to_pylist()
-            sessions = table.column("session").to_pylist()
+            isins: list[object] = table.column("isin").to_pylist()
+            exchanges: list[object] = table.column("exchange").to_pylist()
+            symbols: list[object] = table.column("symbol").to_pylist()
+            sessions: list[object] = table.column("session").to_pylist()
         except Exception:  # noqa: BLE001, S112 - unreadable dataset is not coverage
             continue
         for isin, exchange, symbol, raw_session in zip(
@@ -202,16 +232,48 @@ def _missing_starts(
     return starts
 
 
+def _raw_coverage(
+    storage_root: Path,
+    expected: tuple[date, ...],
+    stamp: date,
+) -> dict[date, tuple[frozenset[tuple[str, str]], frozenset[str]]]:
+    provider = NseBhavcopyProvider(storage_root=storage_root, as_of=stamp)
+    return {
+        day: coverage
+        for day in expected
+        if (coverage := provider.cached_instrument_coverage(day)) is not None
+    }
+
+
+def _requires_adjusted_print(
+    day: date,
+    key: str,
+    coverage: dict[date, tuple[frozenset[tuple[str, str]], frozenset[str]]] | None,
+) -> bool:
+    if coverage is None or day not in coverage:
+        return True
+    isin, _, symbol = key.split(":")
+    published, ambiguous = coverage[day]
+    return (isin, symbol) in published or isin in ambiguous or symbol in ambiguous
+
+
 def _nse_missing(
     cohort: tuple[str, ...],
     retained: dict[str, set[date]],
     expected: tuple[date, ...],
+    raw_coverage: dict[date, tuple[frozenset[tuple[str, str]], frozenset[str]]]
+    | None = None,
 ) -> tuple[list[str], dict[str, date]]:
     missing: list[str] = []
     starts: dict[str, date] = {}
     for key in cohort:
         sessions = retained.get(key, set())
-        absent = [session for session in expected if session not in sessions]
+        absent = [
+            session
+            for session in expected
+            if session not in sessions
+            and _requires_adjusted_print(session, key, raw_coverage)
+        ]
         if absent:
             missing.append(key)
             starts[key] = absent[0]
@@ -223,10 +285,11 @@ def plan(
     stamp: date,
     stage_start: date,
     provider: str = "bharatstock",
+    universe_name: str = "nifty200",
 ) -> dict[str, object]:
     if stage_start > stamp:
         raise ValueError("stage start is after the requested end")
-    members = _universe_members(storage_root)
+    members = _universe_members(storage_root, universe_name)
     retained_sets = _retained_session_sets(storage_root, provider)
     retained = {key: max(sessions) for key, sessions in retained_sets.items()}
     expected: tuple[date, ...] | None = None
@@ -234,13 +297,20 @@ def plan(
         expected = nse_expected_sessions(
             storage_root, stage_start, stamp, require_end=False
         )
+    raw_coverage = (
+        _raw_coverage(storage_root, expected, stamp)
+        if universe_name == "nifty500" and expected is not None
+        else None
+    )
     cohorts: list[dict[str, object]] = []
     for index, cohort in enumerate(_cohorts(members)):
         if expected is None:
             missing = _missing(cohort, retained, stamp)
             starts = _missing_starts(missing, retained, stage_start)
         else:
-            missing, starts = _nse_missing(cohort, retained_sets, expected)
+            missing, starts = _nse_missing(
+                cohort, retained_sets, expected, raw_coverage
+            )
         unretained = sum(1 for key in missing if key not in retained)
         if not missing:
             cohorts.append(
@@ -283,7 +353,7 @@ def plan(
             if all(cohort["status"] == "SKIPPED" for cohort in cohorts)
             else "PENDING"
         ),
-        "universe": _snapshot_identity(storage_root),
+        "universe": _snapshot_identity(storage_root, universe_name),
         "runtime": _runtime_identity(),
         "cohorts": cohorts,
     }
@@ -295,8 +365,9 @@ def verify(
     cohort_index: int,
     provider: str = "bharatstock",
     start: date | None = None,
+    universe_name: str = "nifty200",
 ) -> dict[str, object]:
-    members = _universe_members(storage_root)
+    members = _universe_members(storage_root, universe_name)
     cohorts = _cohorts(members)
     if not 0 <= cohort_index < len(cohorts):
         raise ValueError("cohort index is out of range")
@@ -306,14 +377,24 @@ def verify(
             raise ValueError("start is required for nse-bhavcopy verification")
         expected = nse_expected_sessions(storage_root, start, stamp, require_end=False)
         expected_set = set(expected)
-        missing = []
+        raw_coverage = (
+            _raw_coverage(storage_root, expected, stamp)
+            if universe_name == "nifty500"
+            else None
+        )
+        missing: list[str] = []
         for key in cohorts[cohort_index]:
             observed = {
                 session
                 for session in retained_sets.get(key, set())
                 if start <= session <= stamp
             }
-            if expected_set - observed or any(
+            required = {
+                day
+                for day in expected_set
+                if _requires_adjusted_print(day, key, raw_coverage)
+            }
+            if required - observed or any(
                 not nse_raw_session_published(storage_root, session)
                 for session in observed - expected_set
             ):
@@ -355,6 +436,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
     for name in ("members", "identity", "plan", "verify"):
         command = sub.add_parser(name)
         command.add_argument("--storage-root", type=Path, required=True)
+        command.add_argument(
+            "--universe", choices=("nifty500", "nifty200"), default="nifty200"
+        )
         if name == "plan":
             command.add_argument("--stamp", type=date.fromisoformat, required=True)
             command.add_argument(
@@ -383,11 +467,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
         if not root.is_absolute():
             raise ValueError("storage root must be absolute")
         if args.command == "members":
-            for member in _universe_members(root):
+            for member in _universe_members(root, args.universe):
                 print(member)
             return 0
         if args.command == "identity":
-            print(json.dumps(_snapshot_identity(root), sort_keys=True))
+            print(json.dumps(_snapshot_identity(root, args.universe), sort_keys=True))
             return 0
         if args.command == "plan":
             value = plan(
@@ -395,6 +479,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
                 args.stamp,
                 args.stage_start,
                 getattr(args, "provider", "bharatstock"),
+                args.universe,
             )
             if args.json_out is not None:
                 args.json_out.write_text(
@@ -412,6 +497,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
             args.cohort_index,
             getattr(args, "provider", "bharatstock"),
             getattr(args, "start", None),
+            args.universe,
         )
         if args.format == "json":
             print(json.dumps(value, sort_keys=True))

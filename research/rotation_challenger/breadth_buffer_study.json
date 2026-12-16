@@ -1,0 +1,433 @@
+{
+  "status": "retrospective_hypotheses_not_independent",
+  "predeclared_rules": {
+    "buffer2": "ignore adjustment below 2% of sleeve equity only for names retained in target; never buffer a removal",
+    "vol_rank": "rank 120/240-session momentum divided by 60-session daily volatility, retain breadth sizing"
+  },
+  "limitations": [
+    "survivor-biased cohort and stale sectors",
+    "adjusted prices and unbooked actions",
+    "retrospective parameter selection and overlapping sleeves"
+  ],
+  "data_sha256": "b3e3c88423d09a8e8deea6ced621e2e89ff56d214d4f5b1423e0e846e6715636",
+  "source_sha256": {
+    "breadth_buffer_study.py": "bb472ef297c80fe13ac79327bf5d4131aeba49a43c49c095ee14aea50e92ba59",
+    "precommitted.py": "ae5e70f9d99b796b1e9c056af6593e239fb24c4b46d354ac161d60b1a13f8283",
+    "rotation.py": "1b3a421d024ec5d5a217bd4df5bb7422111d7caff3be53100771b43acfb55a5c",
+    "study.py": "3380637426193bfff9df093d26f3eef14069df9a3eeeba6089008028fb7a583c",
+    "walkforward_eval.py": "dd6a6effcd00be94d619a77deb1ef69a82eb00bfe428160313fec5f42abddd8f",
+    "shared_strategy.py": "5135b45632ed868f29703f57c288d3c51f727e5177fb4544412401cdf25d3fe3",
+    "return_quality.py": "c0094d60ddafc75d0b910ab7bcf82ffd37fcfdbf719c262d46eb5b149e797351",
+    "regime_metrics.py": "f1845993018f79dd16a308a8c9d77145ed5611265dd4a37950830920b1072a4c"
+  },
+  "results": [
+    {
+      "model": "breadth",
+      "bps": 25,
+      "metrics": {
+        "cagr": 15.894348574303319,
+        "dd": -21.151936004974104
+      },
+      "closed_episodes": 1862,
+      "win_rate_pct": 53.43716433941998,
+      "gross_turnover_inr": 208025536.4970899,
+      "quality": {
+        "underwater_pct": 91.45270270270271,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 4,
+        "longest_completed_recovery_sessions": 651,
+        "worst_252_session_return_pct": -13.27868099883387,
+        "positive_252_session_windows_pct": 74.08637873754152,
+        "annualized_downside_deviation_pct": 10.541301106799596
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.8112406123723845
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.359206968656325
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.975659662682384
+        }
+      }
+    },
+    {
+      "model": "breadth",
+      "bps": 50,
+      "metrics": {
+        "cagr": 14.90928315477975,
+        "dd": -22.689304517212072
+      },
+      "closed_episodes": 1868,
+      "win_rate_pct": 52.569593147751604,
+      "gross_turnover_inr": 194137368.8987766,
+      "quality": {
+        "underwater_pct": 92.0945945945946,
+        "longest_underwater_sessions": 682,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 683,
+        "worst_252_session_return_pct": -13.955613964560587,
+        "positive_252_session_windows_pct": 70.83794758213362,
+        "annualized_downside_deviation_pct": 10.55482667797553
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.475312066885694
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.1328091049119071
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.55270773045397
+        }
+      }
+    },
+    {
+      "model": "breadth",
+      "bps": 100,
+      "metrics": {
+        "cagr": 12.988977180090867,
+        "dd": -25.4931461710455
+      },
+      "closed_episodes": 1860,
+      "win_rate_pct": 50.43010752688172,
+      "gross_turnover_inr": 169969590.3197615,
+      "quality": {
+        "underwater_pct": 92.97297297297297,
+        "longest_underwater_sessions": 695,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 696,
+        "worst_252_session_return_pct": -15.410617564012242,
+        "positive_252_session_windows_pct": 65.4485049833887,
+        "annualized_downside_deviation_pct": 10.585332671022847
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.845582431446034
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6224329180954958
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.730163046074853
+        }
+      }
+    },
+    {
+      "model": "buffer2",
+      "bps": 25,
+      "metrics": {
+        "cagr": 16.001463414263874,
+        "dd": -21.32083856627642
+      },
+      "closed_episodes": 1866,
+      "win_rate_pct": 53.91211146838157,
+      "gross_turnover_inr": 204292112.51540008,
+      "quality": {
+        "underwater_pct": 91.45270270270271,
+        "longest_underwater_sessions": 649,
+        "current_underwater_sessions": 4,
+        "longest_completed_recovery_sessions": 650,
+        "worst_252_session_return_pct": -13.34424958324708,
+        "positive_252_session_windows_pct": 74.60317460317461,
+        "annualized_downside_deviation_pct": 10.672286220406761
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.772451161151587
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.275955743683494
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 9.165788900660228
+        }
+      }
+    },
+    {
+      "model": "buffer2",
+      "bps": 50,
+      "metrics": {
+        "cagr": 15.06380766733546,
+        "dd": -22.712218839534103
+      },
+      "closed_episodes": 1868,
+      "win_rate_pct": 52.676659528907926,
+      "gross_turnover_inr": 191117783.59125867,
+      "quality": {
+        "underwater_pct": 92.0608108108108,
+        "longest_underwater_sessions": 682,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 683,
+        "worst_252_session_return_pct": -14.051638560426616,
+        "positive_252_session_windows_pct": 71.57622739018088,
+        "annualized_downside_deviation_pct": 10.687095161445786
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.504019220257694
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.0742865347421435
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.716313336699514
+        }
+      }
+    },
+    {
+      "model": "buffer2",
+      "bps": 100,
+      "metrics": {
+        "cagr": 13.174503752973932,
+        "dd": -25.60803120546372
+      },
+      "closed_episodes": 1873,
+      "win_rate_pct": 50.827549386011746,
+      "gross_turnover_inr": 167928414.50085154,
+      "quality": {
+        "underwater_pct": 92.9391891891892,
+        "longest_underwater_sessions": 695,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 696,
+        "worst_252_session_return_pct": -15.431360423767126,
+        "positive_252_session_windows_pct": 65.7438169066076,
+        "annualized_downside_deviation_pct": 10.744127233780155
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.873951983485059
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.5461803704579196
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.936597030010771
+        }
+      }
+    },
+    {
+      "model": "vol_rank",
+      "bps": 25,
+      "metrics": {
+        "cagr": 15.574961582222024,
+        "dd": -21.63637642913413
+      },
+      "closed_episodes": 2062,
+      "win_rate_pct": 53.87972841901067,
+      "gross_turnover_inr": 227070560.68731564,
+      "quality": {
+        "underwater_pct": 89.86486486486487,
+        "longest_underwater_sessions": 536,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 523,
+        "worst_252_session_return_pct": -14.952445912246393,
+        "positive_252_session_windows_pct": 76.00590623846438,
+        "annualized_downside_deviation_pct": 9.356803101522901
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.443633267379569
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.0076648423217305
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 9.016670803925097
+        }
+      }
+    },
+    {
+      "model": "vol_rank",
+      "bps": 50,
+      "metrics": {
+        "cagr": 14.548547720301608,
+        "dd": -23.04594162819129
+      },
+      "closed_episodes": 2058,
+      "win_rate_pct": 52.76967930029154,
+      "gross_turnover_inr": 211471573.53139082,
+      "quality": {
+        "underwater_pct": 90.57432432432432,
+        "longest_underwater_sessions": 692,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 693,
+        "worst_252_session_return_pct": -15.835480155161497,
+        "positive_252_session_windows_pct": 74.08637873754152,
+        "annualized_downside_deviation_pct": 9.376798733981568
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.119482870639094
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.7691577951519658
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.556210969936561
+        }
+      }
+    },
+    {
+      "model": "vol_rank",
+      "bps": 100,
+      "metrics": {
+        "cagr": 12.517464082815488,
+        "dd": -25.962789310697552
+      },
+      "closed_episodes": 2065,
+      "win_rate_pct": 50.79903147699758,
+      "gross_turnover_inr": 184140050.5169576,
+      "quality": {
+        "underwater_pct": 91.52027027027027,
+        "longest_underwater_sessions": 704,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 705,
+        "worst_252_session_return_pct": -17.492556635937984,
+        "positive_252_session_windows_pct": 70.57954964931709,
+        "annualized_downside_deviation_pct": 9.419016194875596
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.445796014568964
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.18105133311082314
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.715210490620595
+        }
+      }
+    },
+    {
+      "model": "vol_rank_buffer2",
+      "bps": 25,
+      "metrics": {
+        "cagr": 15.626166586232483,
+        "dd": -21.96665762079372
+      },
+      "closed_episodes": 2071,
+      "win_rate_pct": 53.54901014002897,
+      "gross_turnover_inr": 224135572.12913805,
+      "quality": {
+        "underwater_pct": 90.13513513513513,
+        "longest_underwater_sessions": 536,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 523,
+        "worst_252_session_return_pct": -15.19818042861456,
+        "positive_252_session_windows_pct": 75.93207825765965,
+        "annualized_downside_deviation_pct": 9.491612163102939
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.3410804950416395
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.9251049364054232
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 9.207984735658442
+        }
+      }
+    },
+    {
+      "model": "vol_rank_buffer2",
+      "bps": 50,
+      "metrics": {
+        "cagr": 14.64875301187185,
+        "dd": -22.8655037207231
+      },
+      "closed_episodes": 2073,
+      "win_rate_pct": 52.33960443801254,
+      "gross_turnover_inr": 209493758.2481735,
+      "quality": {
+        "underwater_pct": 90.60810810810811,
+        "longest_underwater_sessions": 691,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 692,
+        "worst_252_session_return_pct": -15.750009405204402,
+        "positive_252_session_windows_pct": 74.27094868955334,
+        "annualized_downside_deviation_pct": 9.505481173337031
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.039646207856417
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6975484872289892
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.76394500254329
+        }
+      }
+    },
+    {
+      "model": "vol_rank_buffer2",
+      "bps": 100,
+      "metrics": {
+        "cagr": 12.613818816438283,
+        "dd": -25.93159121639339
+      },
+      "closed_episodes": 2068,
+      "win_rate_pct": 50.822050290135394,
+      "gross_turnover_inr": 182685715.33574054,
+      "quality": {
+        "underwater_pct": 91.55405405405405,
+        "longest_underwater_sessions": 703,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 704,
+        "worst_252_session_return_pct": -17.46298781000004,
+        "positive_252_session_windows_pct": 70.43189368770764,
+        "annualized_downside_deviation_pct": 9.543733660336178
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.401178170747389
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.1467881260551041
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.871554549176084
+        }
+      }
+    }
+  ]
+}

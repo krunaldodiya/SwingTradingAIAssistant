@@ -603,9 +603,10 @@ def _discover_prior_session(
         value = _date_text(name[5:-5])
         if value is None or value >= target:
             continue
-        if not (
-            storage_root / "daily-scan" / f"analysis-{value.isoformat()}.json"
-        ).is_file():
+        if not any(
+            (storage_root / "daily-scan" / f"{kind}-{value.isoformat()}.json").is_file()
+            for kind in ("analysis", "strategy")
+        ):
             continue
         if best is None or value > best:
             best = value
@@ -1054,8 +1055,18 @@ def _identity_check(
     context: Mapping[str, object], available: Mapping[str, object]
 ) -> None:
     scan = _require_available(context, "scan")
-    analysis = _require_available(context, "analysis")
     scan_facts = _dict(scan.get("facts")) or {}
+    if (
+        available.get("empty_scan_with_strategy")
+        and scan_facts.get("candidate_count") == 0
+    ):
+        analysis = {
+            "facts": {
+                "scan_result_identity_sha256": scan_facts.get("result_identity_sha256")
+            }
+        }
+    else:
+        analysis = _require_available(context, "analysis")
     analysis_facts = _dict(analysis.get("facts")) or {}
     scan_identity = scan_facts.get("result_identity_sha256")
     if analysis_facts.get("scan_result_identity_sha256") != scan_identity:
@@ -1134,6 +1145,90 @@ def _projection_context(storage_root: Path, session: date) -> dict[str, object]:
         "lifecycle": _load_lifecycle(storage_root, text),
         "benchmark": _load_benchmark(storage_root, text),
     }
+
+
+def _prior_strategy(
+    storage_root: Path,
+    prior: date,
+    context: Mapping[str, object],
+    target: date,
+    calendar_known: bool,
+) -> dict[str, object]:
+    if not calendar_known and any(
+        (prior + timedelta(days=i)).weekday() < 5
+        for i in range(1, (target - prior).days)
+    ):
+        return {"status": "UNAVAILABLE"}
+    universe = {"nifty500": "NIFTY_500", "nifty200": "NIFTY_200"}.get(
+        os.environ.get("SWING_SCAN_UNIVERSE", "nifty500")
+    )
+    if universe is None:
+        return {"status": "UNAVAILABLE"}
+    # Project only the immutable close decision. Never rescore with morning bars.
+    try:
+        from ..historical_evaluation.strategy_report import projection  # noqa: PLC0415
+
+        retained, _ = _read_json(
+            _artifact_path(storage_root, f"strategy-{prior}.json"), 131072
+        )
+        report = _read_bytes(
+            _artifact_path(storage_root, f"report-{prior}.md"), MAX_REPORT_BYTES
+        )
+        if (
+            f"- Decision digest `{retained['digest']}`".encode()
+            not in report.splitlines()
+        ):
+            raise ValueError("unbound report")
+        scan_facts = _dict(_require_available(context, "scan").get("facts")) or {}
+        if (
+            os.environ.get("SWING_REQUIRE_STRATEGY") == "1"
+            and scan_facts.get("universe_type") != universe
+        ):
+            raise ValueError("prior scan belongs to another universe")
+        if os.environ.get("SWING_REQUIRE_STRATEGY") == "1":
+            from .scan_decision_evidence import (  # noqa: PLC0415
+                admit_retained_scan_document_v1,
+            )
+
+            scan_path = _artifact_path(storage_root, f"scan-{prior}.json")
+            admitted = admit_retained_scan_document_v1(
+                _read_bytes(scan_path, MAX_ARTIFACT_BYTES)
+            )
+            if admitted["result_identity_sha256"] != scan_facts.get(
+                "result_identity_sha256"
+            ):
+                raise ValueError("prior scan changed during projection")
+        analysis = _dict(context.get("analysis")) or {}
+        analysis_facts = _dict(analysis.get("facts")) or {}
+        expected = analysis_facts.get("report_identity_sha256")
+        if not _is_sha256(expected) and not (
+            analysis.get("availability") == "MISSING"
+            and scan_facts.get("candidate_count") == 0
+        ):
+            raise ValueError("missing analysis")
+        strategy: dict[str, object] = projection(
+            retained,
+            str(prior),
+            str(scan_facts["result_identity_sha256"]),
+            str(expected) if expected is not None else None,
+            universe=universe,
+        )
+        strategy["phase"] = "PRIOR_CLOSE_ONLY"
+    except (OSError, ValueError, KeyError, TypeError):
+        strategy = {"status": "UNAVAILABLE"}
+    return strategy
+
+
+def _project_watch(context: Mapping[str, object], strategy: dict[str, object]) -> None:
+    """The desktop reads this watch field. Keep prior tier labels as diagnostics."""
+    analysis = _dict(context.get("analysis")) or {}
+    facts = _dict(analysis.get("facts"))
+    if facts is not None and (
+        strategy.get("digest") or os.environ.get("SWING_REQUIRE_STRATEGY") == "1"
+    ):
+        facts["diagnostic_tier_watch"] = facts.get("research_watch_symbols", [])
+        facts["research_watch_symbols"] = strategy.get("research_watch", [])
+        facts["watch_profile"] = strategy.get("profile", "UNAVAILABLE")
 
 
 def build_premarket_brief(
@@ -1216,7 +1311,22 @@ def build_premarket_brief(
         calendar["assumption"] = "WEEKDAY_OR_RETAINED_ARTIFACT_FALLBACK"
     context = _projection_context(storage_root, prior)
     try:
-        _identity_check(context, {"session": prior.isoformat()})
+        strategy = _prior_strategy(
+            storage_root,
+            prior,
+            context,
+            for_session,
+            _prior_trading_session(coverage, for_session) == prior,
+        )
+        _identity_check(
+            context,
+            {
+                "session": prior.isoformat(),
+                "empty_scan_with_strategy": strategy.get("digest")
+                and (_dict(context.get("analysis")) or {}).get("availability")
+                == "MISSING",
+            },
+        )
     except PremarketBlocked as blocked:
         return _payload(
             status=_STATUS_BLOCKED,
@@ -1229,6 +1339,7 @@ def build_premarket_brief(
             calendar=calendar,
             generated_at=generated_at,
         )
+    _project_watch(context, strategy)
     watchlist = _read_watchlist(watchlist_file)
     symbols = cast("list[str]", watchlist.get("symbols"))
     directions = (direction_reader or _bar_directions)(
@@ -1259,7 +1370,7 @@ def build_premarket_brief(
         event_context=event_context,
         calendar=calendar,
         generated_at=generated_at,
-    ) | {"limitations": limitations}
+    ) | {"limitations": limitations, "strategy": strategy}
 
 
 def _write_payload(storage_root: Path, payload: Mapping[str, object]) -> Path:

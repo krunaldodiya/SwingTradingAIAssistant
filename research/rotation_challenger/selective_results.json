@@ -1,0 +1,627 @@
+{
+  "status": "retrospective_not_promotable",
+  "data_sha256": "b3e3c88423d09a8e8deea6ced621e2e89ff56d214d4f5b1423e0e846e6715636",
+  "source_sha256": {
+    "selective_study.py": "f23a6fca67f2cbe9b5e7a5261c00add17f28ab0e4479487605f3c77b5e919eac",
+    "portfolio_research.py": "2ddd1ab0510dd93c501ce575615ae6ceb18d3d5446853af36b4e4c747fef018f",
+    "precommitted.py": "44d0e3b4d1fe2f06bd2a9f0057c243bf474563c2f7dd55393e6e41416afb5dd1",
+    "rotation.py": "1b3a421d024ec5d5a217bd4df5bb7422111d7caff3be53100771b43acfb55a5c",
+    "round_trips.py": "d1935ed603345949951f163b5522414a3c630d4b3514c119fc4a541a7c2d5e7a",
+    "portfolio_utilization.py": "37885766be797d30f212b14bfd110e1d1e1bb0798ba459fd53a2fb7bbea2b612",
+    "study.py": "3380637426193bfff9df093d26f3eef14069df9a3eeeba6089008028fb7a583c"
+  },
+  "results": [
+    {
+      "model": "fast_selective",
+      "bps": 25,
+      "cagr": 14.49254806450282,
+      "dd": -25.49899724822714,
+      "win_rate_pct": 44.63840399002494,
+      "closed_round_trips": 802,
+      "open_instruments": 16,
+      "nav": 5041861.999904372,
+      "mean_exposure_pct": 58.61731556150507,
+      "quality": {
+        "underwater_pct": 92.43243243243244,
+        "longest_underwater_sessions": 694,
+        "current_underwater_sessions": 605,
+        "longest_completed_recovery_sessions": 695,
+        "worst_252_session_return_pct": -14.346486885562303,
+        "positive_252_session_windows_pct": 76.44887412329273,
+        "annualized_downside_deviation_pct": 9.963546213204973
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.039177957431147
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.7688186559447462
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.662461073083524
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "fast": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 25,
+      "cagr": 13.300939983432848,
+      "dd": -18.05994904168132,
+      "win_rate_pct": 52.388535031847134,
+      "closed_round_trips": 628,
+      "open_instruments": 13,
+      "nav": 4449159.135644135,
+      "mean_exposure_pct": 52.505940551998,
+      "quality": {
+        "underwater_pct": 92.26351351351352,
+        "longest_underwater_sessions": 695,
+        "current_underwater_sessions": 4,
+        "longest_completed_recovery_sessions": 696,
+        "worst_252_session_return_pct": -14.0905135301855,
+        "positive_252_session_windows_pct": 74.08637873754152,
+        "annualized_downside_deviation_pct": 8.840610940976138
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.218322354117064
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.4442342274155027
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.714742496714982
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "breadth": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 25,
+      "cagr": 11.223213629414008,
+      "dd": -14.071510352146078,
+      "win_rate_pct": 52.574102964118566,
+      "closed_round_trips": 641,
+      "open_instruments": 13,
+      "nav": 3566113.6095789205,
+      "mean_exposure_pct": 41.03574974552877,
+      "quality": {
+        "underwater_pct": 91.89189189189189,
+        "longest_underwater_sessions": 653,
+        "current_underwater_sessions": 137,
+        "longest_completed_recovery_sessions": 654,
+        "worst_252_session_return_pct": -11.554379036931795,
+        "positive_252_session_windows_pct": 77.2609819121447,
+        "annualized_downside_deviation_pct": 7.13603980310072
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.261846231326721
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.8728705052421686
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 6.202232909329894
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "defensive": {
+          "cagr": true,
+          "win_rate": false,
+          "drawdown": false
+        }
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 25,
+      "cagr": 10.936767250865387,
+      "dd": -18.507521373313573,
+      "win_rate_pct": 51.64930555555556,
+      "closed_round_trips": 1152,
+      "open_instruments": 14,
+      "nav": 3457865.5592496507,
+      "mean_exposure_pct": 56.589555902613114,
+      "quality": {
+        "underwater_pct": 91.6891891891892,
+        "longest_underwater_sessions": 536,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 501,
+        "worst_252_session_return_pct": -13.842028726985767,
+        "positive_252_session_windows_pct": 75.04614248800296,
+        "annualized_downside_deviation_pct": 8.83079459641789
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.879993331767572
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.7875031684152516
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.539354230997736
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "breadth": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    },
+    {
+      "model": "fast_selective",
+      "bps": 50,
+      "cagr": 13.428809231006756,
+      "dd": -26.92247360337221,
+      "win_rate_pct": 43.78109452736319,
+      "closed_round_trips": 804,
+      "open_instruments": 16,
+      "nav": 4509552.62737437,
+      "mean_exposure_pct": 58.60776109548681,
+      "quality": {
+        "underwater_pct": 92.83783783783784,
+        "longest_underwater_sessions": 698,
+        "current_underwater_sessions": 605,
+        "longest_completed_recovery_sessions": 699,
+        "worst_252_session_return_pct": -15.077616710941156,
+        "positive_252_session_windows_pct": 73.93872277593208,
+        "annualized_downside_deviation_pct": 9.980435648002278
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.695475516987957
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.4568063449159358
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.220086815961768
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "fast": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 50,
+      "cagr": 12.40543721137579,
+      "dd": -19.406334265374635,
+      "win_rate_pct": 51.44230769230769,
+      "closed_round_trips": 624,
+      "open_instruments": 13,
+      "nav": 4046541.6281606816,
+      "mean_exposure_pct": 52.500734869177776,
+      "quality": {
+        "underwater_pct": 92.83783783783784,
+        "longest_underwater_sessions": 698,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 699,
+        "worst_252_session_return_pct": -14.803800589456173,
+        "positive_252_session_windows_pct": 70.13658176448874,
+        "annualized_downside_deviation_pct": 8.857820189965459
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.975421740915464
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.3041853622739317
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.227978297113234
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "breadth": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 50,
+      "cagr": 10.457076592297243,
+      "dd": -15.178516503714656,
+      "win_rate_pct": 50.77881619937695,
+      "closed_round_trips": 642,
+      "open_instruments": 13,
+      "nav": 3283312.049167493,
+      "mean_exposure_pct": 41.021660623978974,
+      "quality": {
+        "underwater_pct": 92.5,
+        "longest_underwater_sessions": 698,
+        "current_underwater_sessions": 137,
+        "longest_completed_recovery_sessions": 699,
+        "worst_252_session_return_pct": -11.950419911166875,
+        "positive_252_session_windows_pct": 73.86489479512736,
+        "annualized_downside_deviation_pct": 7.144893350100806
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.022696117659292
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.8741796312694963
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.726937630099485
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "defensive": {
+          "cagr": true,
+          "win_rate": false,
+          "drawdown": false
+        }
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 50,
+      "cagr": 9.713957836949305,
+      "dd": -19.268690851185443,
+      "win_rate_pct": 51.78105994787142,
+      "closed_round_trips": 1151,
+      "open_instruments": 14,
+      "nav": 3028786.48176583,
+      "mean_exposure_pct": 56.607949085797706,
+      "quality": {
+        "underwater_pct": 92.5,
+        "longest_underwater_sessions": 627,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 628,
+        "worst_252_session_return_pct": -14.7745027537733,
+        "positive_252_session_windows_pct": 69.47212993724622,
+        "annualized_downside_deviation_pct": 8.854656360905988
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.475641228254026
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.41855648392693234
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.010652783288922
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "breadth": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    },
+    {
+      "model": "fast_selective",
+      "bps": 100,
+      "cagr": 11.554083105836455,
+      "dd": -29.600886231503377,
+      "win_rate_pct": 41.32334581772784,
+      "closed_round_trips": 801,
+      "open_instruments": 16,
+      "nav": 3695009.1090064705,
+      "mean_exposure_pct": 58.62304202143409,
+      "quality": {
+        "underwater_pct": 93.44594594594595,
+        "longest_underwater_sessions": 704,
+        "current_underwater_sessions": 605,
+        "longest_completed_recovery_sessions": 705,
+        "worst_252_session_return_pct": -16.699900824610236,
+        "positive_252_session_windows_pct": 69.50904392764858,
+        "annualized_downside_deviation_pct": 10.014190576350554
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.15504240123457
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -0.022349660003101186
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.328911262672147
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "fast": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 100,
+      "cagr": 10.628508996459907,
+      "dd": -21.901588139457807,
+      "win_rate_pct": 49.681528662420384,
+      "closed_round_trips": 628,
+      "open_instruments": 13,
+      "nav": 3344744.786681038,
+      "mean_exposure_pct": 52.52064336262338,
+      "quality": {
+        "underwater_pct": 93.85135135135135,
+        "longest_underwater_sessions": 714,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 715,
+        "worst_252_session_return_pct": -15.918082888114293,
+        "positive_252_session_windows_pct": 63.60280546327058,
+        "annualized_downside_deviation_pct": 8.893291866501993
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.434267366375633
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.075496399777178
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 6.261162710948575
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "breadth": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 100,
+      "cagr": 8.916062919872502,
+      "dd": -17.363227098596923,
+      "win_rate_pct": 47.58942457231726,
+      "closed_round_trips": 643,
+      "open_instruments": 13,
+      "nav": 2775727.465156623,
+      "mean_exposure_pct": 40.936670643622385,
+      "quality": {
+        "underwater_pct": 93.75,
+        "longest_underwater_sessions": 713,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 714,
+        "worst_252_session_return_pct": -12.89723436135597,
+        "positive_252_session_windows_pct": 67.58951642672572,
+        "annualized_downside_deviation_pct": 7.165840190055313
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.583747662375865
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.7463240241023597
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.801055301263866
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "defensive": {
+          "cagr": true,
+          "win_rate": false,
+          "drawdown": false
+        }
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 100,
+      "cagr": 7.281246504845074,
+      "dd": -22.120579621942703,
+      "win_rate_pct": 48.65100087032202,
+      "closed_round_trips": 1149,
+      "open_instruments": 14,
+      "nav": 2316674.6560744275,
+      "mean_exposure_pct": 56.54245355500642,
+      "quality": {
+        "underwater_pct": 93.61486486486487,
+        "longest_underwater_sessions": 688,
+        "current_underwater_sessions": 536,
+        "longest_completed_recovery_sessions": 689,
+        "worst_252_session_return_pct": -16.481626771432612,
+        "positive_252_session_windows_pct": 58.25027685492802,
+        "annualized_downside_deviation_pct": 8.8963970424562
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.642082282340194
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -0.3230111677107041
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.950315031998827
+        }
+      },
+      "gates": {
+        "swing-growth-v3": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "swing-growth-v4": {
+          "cagr": true,
+          "win_rate": true,
+          "drawdown": true
+        },
+        "breadth": {
+          "cagr": false,
+          "win_rate": false,
+          "drawdown": true
+        }
+      }
+    }
+  ]
+}

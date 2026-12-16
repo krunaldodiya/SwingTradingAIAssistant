@@ -112,14 +112,15 @@ closed. See the
 [provider-neutral NSE bhavcopy PRD](docs/prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md)
 and the [automated scan workflow](docs/workflows/automated-nifty100-scan.md).
 
-### Portfolio Basket & Anti-Manipulation Protection
-* **5 to 10 Stock Basket:** The portfolio targets 5 to 10 validated swing setups.
-* **Nifty 100 Priority #1:** Every validated Nifty 100 stock fills the basket first,
-  up to all 10 slots.
-* **Single Nifty 200 Scan:** The tool evaluates each current Nifty 200 member once
-  and tags the Nifty 100 subset. Only if fewer than 5 Nifty 100 stocks validate do
-  Nifty 200-only stocks fill the remaining basket slots; they never displace Nifty
-  100 candidates.
+### Candidate Ordering & Anti-Manipulation Protection
+* **Keep every validated candidate:** The scan has no fixed 5- or 10-stock
+  candidate ceiling. It returns all policy-qualified candidates, ordered by the
+  current ranking calculation for review; ranking is not portfolio allocation.
+* **One-pass Nifty 200:** The tool evaluates each current Nifty 200 member once
+  and tags the Nifty 100 subset. Nifty 200-only candidates remain alongside
+  Nifty 100 candidates. `priority_validated_candidate_count` and
+  `tier2_fallback_triggered` are informational cohort fields; neither applies a
+  minimum Nifty 100 threshold or drops a qualifying candidate.
 * **Exact Nifty 50 / Nifty Next 50 / Nifty 100 Scans:** These evaluate exactly the
   resolved membership of their universe with no cross-universe gap fill. Nifty 500
   is no longer a runtime scan universe; its historical evidence remains preserved.
@@ -189,11 +190,16 @@ The product has two strict layers:
    silently recompute them from raw OHLC data.
 
 This repository is not an autonomous trading bot. It does not place broker
-orders, guarantee returns, or support intraday trading, futures, options,
-crypto, long-term investing, or a generic multi-asset platform. Explicitly
-supplied listed stocks outside the Nifty 100 may use a capability only when
-their canonical identity and that capability's required evidence are supported;
-they are not the primary roadmap, qualification, or default-workflow focus.
+orders or guarantee returns. The swing segment excludes intraday trading,
+futures, options, crypto, and generic multi-asset research. Long-term investment
+research is a separate listed-equity segment; the current implementation only
+fetches raw NSE financial-results payloads and does not yet provide parsed
+statements or screens. Explicitly supplied listed stocks outside the Nifty 100
+may use a capability only when their canonical identity and that capability's
+required evidence are supported; they are not the primary swing research,
+qualification, or default-workflow focus. See the
+[codebase lifecycle](docs/codebase-lifecycle.md) for the full data-to-research
+flow and current boundaries.
 
 ## Research responsibilities and dependencies
 
@@ -996,6 +1002,8 @@ Credentials, broker sessions, generated datasets, and private market data must n
 
 ## Project documentation
 
+- [Codebase lifecycle](docs/codebase-lifecycle.md): how the data, research,
+  evaluation, and user-facing surfaces fit together.
 - [Architecture freeze](docs/architecture-freeze-v1.md): authoritative mission,
   module boundaries, and exclusions.
 - [Roadmap](docs/roadmap.md): phased product direction.

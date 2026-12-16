@@ -88,7 +88,7 @@ _UNIVERSE_TYPES: Final = {
         {"EXPLICIT", "NIFTY_50", "NIFTY_NEXT_50", "NIFTY_100", "NIFTY_200"}
     ),
     _SCAN_SCHEMA_V3: frozenset(
-        {"EXPLICIT", "NIFTY_50", "NIFTY_NEXT_50", "NIFTY_100", "NIFTY_200"}
+        {"EXPLICIT", "NIFTY_50", "NIFTY_NEXT_50", "NIFTY_100", "NIFTY_200", "NIFTY_500"}
     ),
 }
 _UNIVERSE_TOTALS: Final = {
@@ -97,6 +97,7 @@ _UNIVERSE_TOTALS: Final = {
     "NIFTY_NEXT_50": frozenset({50}),
     "NIFTY_100": frozenset({100}),
     "NIFTY_200": frozenset({200}),
+    "NIFTY_500": frozenset({500, 501}),
 }
 
 

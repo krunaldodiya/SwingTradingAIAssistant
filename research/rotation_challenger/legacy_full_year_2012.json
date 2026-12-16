@@ -1,0 +1,18 @@
+{
+  "status": "PARTIAL_REQUIRES_INSTRUMENT_CHECK",
+  "parsed_split_bonus_events": 40,
+  "unknown_notices": [
+    {
+      "date": "2012-12-12",
+      "symbol": "CCCL",
+      "isin": "INE429I01024"
+    },
+    {
+      "date": "2012-12-21",
+      "symbol": "KSERASERA",
+      "isin": "INE216D01018"
+    }
+  ],
+  "unresolved_entitlements_count": 1113,
+  "note": "not a complete authoritative coverage assertion, fetched retrospectively"
+}

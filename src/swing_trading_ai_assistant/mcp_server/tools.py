@@ -167,15 +167,13 @@ def _scan(arguments: Mapping[str, Any]) -> list[str]:
     if universe is not None and symbols:
         raise ToolError("choose universe or symbols, not both")
     if universe is not None:
-        allowed = {"nifty50", "niftynext50", "nifty100", "nifty200"}
+        allowed = {"nifty50", "niftynext50", "nifty100", "nifty200", "nifty500"}
         if universe not in allowed:
             raise ToolError("unsupported universe")
         command.append(f"--{universe}")
     elif symbols:
         for symbol in symbols:
             command.extend(["--symbol", symbol])
-    else:
-        raise ToolError("universe or symbols is required")
     if _optional_bool(arguments, "refresh"):
         command.append("--refresh")
     if _optional_bool(arguments, "retain_decision_evidence"):
@@ -353,7 +351,14 @@ _TOOLS: Final = (
                 "storage_root": _STORAGE_ROOT,
                 "universe": {
                     "type": "string",
-                    "enum": ["nifty50", "niftynext50", "nifty100", "nifty200"],
+                    "enum": [
+                        "nifty50",
+                        "niftynext50",
+                        "nifty100",
+                        "nifty200",
+                        "nifty500",
+                    ],
+                    "description": "Defaults to nifty500 when symbols are omitted.",
                 },
                 "symbols": {
                     "type": "array",

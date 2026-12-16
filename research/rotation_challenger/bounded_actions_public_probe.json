@@ -1,0 +1,14 @@
+{
+  "status": "RETAINED_ISOLATED_COPY",
+  "schema": "nse-bounded-action-response@v1",
+  "request_url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=08-12-2026&to_date=15-12-2026",
+  "from": "2026-12-08",
+  "through": "2026-12-15",
+  "retrieved_at": "2026-12-16T03:34:36.863458+00:00",
+  "source_date_header": "Wed, 16 Dec 2026 03:34:36 GMT",
+  "response_sha256": "bf0e8e1a71c5f09fb1e87199f6668c0fba817fa6dab24def0788f96916f60a62",
+  "response_bytes": 2421,
+  "row_count": 8,
+  "completeness": "UNVERIFIED_NO_PAGINATION_OR_COVERAGE_ASSERTION",
+  "identity": "9718b33eeb98d3bdc98296390a05bd23cfd910076aa769fbed1c118afd5ce4d0"
+}

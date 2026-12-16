@@ -1,0 +1,212 @@
+{
+  "endpoint_attempts": [
+    {
+      "url": "https://www.niftyindices.com/Backpage.aspx/getTotalReturnIndexString",
+      "window": [
+        "01-Jan-2015",
+        "31-Mar-2015"
+      ],
+      "http": 200,
+      "final_url": "https://www.niftyindices.com/?ReturnUrl=https%3a%2f%2fwww.niftyindices.com%2fBackpage.aspx%2fgetTotalReturnIndexString",
+      "type": "text/html; charset=utf-8",
+      "length": 97218,
+      "sha256": "fc17cb8b04f1a2d6c9cb508133cca8b7dfbdc62b775d15d740c2e1808a475f3f",
+      "prefix": " <!DOCTYPE html> <html> <head> <meta charset=\"utf-8\" /> <meta name=\"viewport\" content=\"width=device-width, initial-scale",
+      "nifty500_lines": []
+    },
+    {
+      "url": "https://www.niftyindices.com/Backpage.aspx/getTotalReturnIndexString",
+      "window": [
+        "01-Dec-2026",
+        "14-Dec-2026"
+      ],
+      "http": 200,
+      "final_url": "https://www.niftyindices.com/?ReturnUrl=https%3a%2f%2fwww.niftyindices.com%2fBackpage.aspx%2fgetTotalReturnIndexString",
+      "type": "text/html; charset=utf-8",
+      "length": 97218,
+      "sha256": "fc17cb8b04f1a2d6c9cb508133cca8b7dfbdc62b775d15d740c2e1808a475f3f",
+      "prefix": " <!DOCTYPE html> <html> <head> <meta charset=\"utf-8\" /> <meta name=\"viewport\" content=\"width=device-width, initial-scale",
+      "nifty500_lines": []
+    },
+    {
+      "url": "https://www.niftyindices.com/Backpage.aspx/getTotalReturnIndexString",
+      "window": [
+        "01-Jan-2024",
+        "31-Dec-2024"
+      ],
+      "http": 200,
+      "final_url": "https://www.niftyindices.com/?ReturnUrl=https%3a%2f%2fwww.niftyindices.com%2fBackpage.aspx%2fgetTotalReturnIndexString",
+      "type": "text/html; charset=utf-8",
+      "length": 97218,
+      "sha256": "fc17cb8b04f1a2d6c9cb508133cca8b7dfbdc62b775d15d740c2e1808a475f3f",
+      "prefix": " <!DOCTYPE html> <html> <head> <meta charset=\"utf-8\" /> <meta name=\"viewport\" content=\"width=device-width, initial-scale",
+      "nifty500_lines": []
+    },
+    {
+      "url": "https://niftyindices.com/Backpage.aspx/getTotalReturnIndexString",
+      "window": [
+        "01-Jan-2015",
+        "31-Mar-2015"
+      ],
+      "http": 200,
+      "final_url": "https://niftyindices.com/?ReturnUrl=https%3a%2f%2fniftyindices.com%2fBackpage.aspx%2fgetTotalReturnIndexString",
+      "type": "text/html; charset=utf-8",
+      "length": 97214,
+      "sha256": "f0655139540a05b7ac651b29eb388d0bcbb7936da0c42246a7f1df1b3996281f",
+      "prefix": " <!DOCTYPE html> <html> <head> <meta charset=\"utf-8\" /> <meta name=\"viewport\" content=\"width=device-width, initial-scale",
+      "nifty500_lines": []
+    },
+    {
+      "url": "https://niftyindices.com/Backpage.aspx/getTotalReturnIndexString",
+      "window": [
+        "01-Dec-2026",
+        "14-Dec-2026"
+      ],
+      "http": 200,
+      "final_url": "https://niftyindices.com/?ReturnUrl=https%3a%2f%2fniftyindices.com%2fBackpage.aspx%2fgetTotalReturnIndexString",
+      "type": "text/html; charset=utf-8",
+      "length": 97214,
+      "sha256": "f0655139540a05b7ac651b29eb388d0bcbb7936da0c42246a7f1df1b3996281f",
+      "prefix": " <!DOCTYPE html> <html> <head> <meta charset=\"utf-8\" /> <meta name=\"viewport\" content=\"width=device-width, initial-scale",
+      "nifty500_lines": []
+    },
+    {
+      "url": "https://niftyindices.com/Backpage.aspx/getTotalReturnIndexString",
+      "window": [
+        "01-Jan-2024",
+        "31-Dec-2024"
+      ],
+      "http": 200,
+      "final_url": "https://niftyindices.com/?ReturnUrl=https%3a%2f%2fniftyindices.com%2fBackpage.aspx%2fgetTotalReturnIndexString",
+      "type": "text/html; charset=utf-8",
+      "length": 97214,
+      "sha256": "f0655139540a05b7ac651b29eb388d0bcbb7936da0c42246a7f1df1b3996281f",
+      "prefix": " <!DOCTYPE html> <html> <head> <meta charset=\"utf-8\" /> <meta name=\"viewport\" content=\"width=device-width, initial-scale",
+      "nifty500_lines": []
+    },
+    {
+      "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_02032024.csv",
+      "window": [
+        "02-Mar-2024",
+        "02-Mar-2024"
+      ],
+      "http": 200,
+      "final_url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_02032024.csv",
+      "type": "text/csv",
+      "length": 10629,
+      "sha256": "07d9e2680ed8d60669c3508a4b9a65a9e2288d25e10a2b18039847642bcd70fe",
+      "prefix": "Index Name,Index Date,Open Index Value,High Index Value,Low Index Value,Closing Index Value,Points Change,Change(%),Volu",
+      "nifty500_lines": [
+        "Nifty 500,02-03-2024,20419.55,20446.8,20400.2,20421.35,71.55,.35,330593970,7178.36,24.77,4.1,1.09"
+      ]
+    },
+    {
+      "url": "https://www.nseindia.com/api/historicalOr/indicesHistory?indexType=NIFTY%20500&from=02-03-2024&to=02-03-2024",
+      "window": [
+        "02-Mar-2024",
+        "02-Mar-2024"
+      ],
+      "http": 200,
+      "final_url": "https://www.nseindia.in/api/historicalOr/indicesHistory?indexType=NIFTY%20500&from=02-03-2024&to=02-03-2024",
+      "type": "application/json; charset=utf-8",
+      "length": 11,
+      "sha256": "8fe32e407a1038ee38753b70e5374b3a46d6ae9d5f16cd5b73c53abaca8f5ed0",
+      "prefix": "{\"data\":[]}",
+      "nifty500_lines": []
+    }
+  ],
+  "official_public_report_probes": [
+    {
+      "alias": "tri_html",
+      "url": "https://www.niftyindices.com/reports/historical-data",
+      "final_url": "https://www.niftyindices.com/reports/historical-data",
+      "body_bytes": 111223,
+      "type": "text/html; charset=utf-8",
+      "sha256": "298b9a135d3b6d289da84d5f609440fba64d502f6b1ff33afcc14bad6db624c9",
+      "counts": {
+        "mentions_tri": 7,
+        "pdf_only": false
+      },
+      "linked_assets": [
+        "/assets/js/developer.js",
+        "/assets/js/jquery-3.7.1.min.js",
+        "https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/malihu-custom-scrollbar-plugin/3.1.5/jquery.mCustomScrollbar.js",
+        "https://liveindexsa.niftyindices.com/assets/js/IISLComponet.js",
+        "https://liveindexsa.niftyindices.com/assets/js/developer.js",
+        "https://liveindexsa.niftyindices.com/assets/js/global.js",
+        "https://liveindexsa.niftyindices.com/assets/js/historicalData.js",
+        "https://liveindexsa.niftyindices.com/assets/js/vendor.js"
+      ],
+      "csv_headers": null
+    },
+    {
+      "alias": "integrated_list",
+      "url": "https://www.nseindia.com/companies-listing/corporate-integrated-filing?symbol=RELIANCE",
+      "final_url": "https://www.nseindia.in/companies-listing/corporate-integrated-filing?symbol=RELIANCE",
+      "body_bytes": 351172,
+      "type": "text/html; charset=utf-8",
+      "sha256": "8a39a4cf8c4f89a95ce924c2e20a43b4bce58cb80e7e1e049e55aa93ad4cc1d2",
+      "counts": {
+        "mentions_tri": 0,
+        "pdf_only": false
+      },
+      "linked_assets": [
+        "/assets/js/multilingual/library.js",
+        "/dist/js/realtime/header-nifty.js",
+        "gtm.js"
+      ],
+      "csv_headers": null
+    },
+    {
+      "alias": "legacy_results",
+      "url": "https://www.nseindia.com/companies-listing/corporate-filings-financial-results?symbol=RELIANCE",
+      "final_url": "https://www.nseindia.in/companies-listing/corporate-filings-financial-results?symbol=RELIANCE",
+      "body_bytes": 374261,
+      "type": "text/html; charset=utf-8",
+      "sha256": "85e40f2f5cb25e8cc957b4bfd75b5a3249cc7715871b07b050569eed6bd9c4cb",
+      "counts": {
+        "mentions_tri": 0,
+        "pdf_only": false
+      },
+      "linked_assets": [
+        "/assets/js/multilingual/library.js",
+        "/dist/js/realtime/header-nifty.js",
+        "gtm.js"
+      ],
+      "csv_headers": null
+    },
+    {
+      "alias": "daily_archive",
+      "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_14122026.csv",
+      "final_url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_14122026.csv",
+      "body_bytes": 17728,
+      "type": "text/csv",
+      "sha256": "ad01f724fd6a29743d5e795b036716c41dbe7443b29e5d476a67710e8fe89754",
+      "counts": {
+        "mentions_tri": 0,
+        "pdf_only": false
+      },
+      "linked_assets": [],
+      "csv_headers": "Index Name,Index Date,Open Index Value,High Index Value,Low Index Value,Closing Index Value,Points Change,Change(%),Volume,Turnover (Rs. Cr.),P/E,P/B,Div Yield"
+    }
+  ],
+  "current_route_probes": [
+    {
+      "url": "https://www.niftyindices.com/BackPage/getTotalReturnIndexString",
+      "final_url": "https://www.niftyindices.com/BackPage/getTotalReturnIndexString",
+      "type": "text/html; charset=utf-8",
+      "status": 200,
+      "sha256": "ab91b8fdce48d03ca74108d4e5cc5d1c9b31d756d5133500885cf34f5817865a",
+      "sample": "[{\"RequestNumber\":\"TRI63932999679454139500\",\"Index Name\":\"Nifty 500\",\"Date\":\"31 Mar 2015\",\"TotalReturnsIndex\":\"9887.50\",\"NTR_Value\":\"9873.57\"},{\"RequestNumber\":\"TRI63932999679454139500\",\"Index Name\":\"Nifty 500\",\"Date\":\"30 Mar 2015\",\"TotalRe"
+    },
+    {
+      "url": "https://www.niftyindices.com/BackPage/getHistoricaldatatabletoString",
+      "final_url": "https://www.niftyindices.com/BackPage/getHistoricaldatatabletoString",
+      "type": "text/html; charset=utf-8",
+      "status": 200,
+      "sha256": "db9e5b25e833325a1fbc571cb2c3046ec67709466e68d31efa40c985f3af5b14",
+      "sample": "[{\"RequestNumber\":\"His63932999679458832500\",\"Index Name\":\"\",\"INDEX_NAME\":\"Nifty 500\",\"HistoricalDate\":\"31 Mar 2015\",\"OPEN\":\"7001.70\",\"HIGH\":\"7020.80\",\"LOW\":\"6952.35\",\"CLOSE\":\"6978.15\"},{\"RequestNumber\":\"His63932999679458832500\",\"Index Name\""
+    }
+  ]
+}

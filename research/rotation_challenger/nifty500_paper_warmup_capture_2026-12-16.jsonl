@@ -1,0 +1,6 @@
+{"expected_sessions": 120, "last_missing_session": "2026-06-22", "members": 282, "official_index_dates_verified": true, "seam": "2026-06-23", "source_audit_sha256": "6bcb23b03a3eb552d3f45d18427cddcbef87a35efed3c6323014ec67eb41835f", "start": "2025-12-26", "status": "STARTED"}
+{"batch": 1, "incomplete": [], "members": 12, "overlap_mismatches": [], "provider_requests_cumulative": 2, "receipt": "12aaa8d6c6a4fe43ee3e661c21188a8e4e980126cdfa0f59cb8a57bc92f4855b", "rows": 1440, "status": "INSERTED"}
+{"batch": 2, "incomplete": [], "members": 100, "overlap_mismatches": [], "provider_requests_cumulative": 2, "receipt": "6dfd4877611bbe16176c8097e9eee9b6d5be8f1940d0ed7b4f7b49b01a631433", "rows": 12000, "status": "INSERTED"}
+{"batch": 3, "incomplete": [], "members": 100, "overlap_mismatches": [], "provider_requests_cumulative": 2, "receipt": "1a56c78c709a07f77194b117ac036880e0ae04fb80549fa1b5620f8a2ec6ad28", "rows": 12000, "status": "INSERTED"}
+{"batch": 4, "incomplete": [], "members": 70, "overlap_mismatches": [], "provider_requests_cumulative": 2, "receipt": "a586e7b869ed8b3ae358af4f6e430be9eed368674c6a85dc873148c996a4f73e", "rows": 8400, "status": "INSERTED"}
+{"members": 282, "status": "COMPLETED", "verified_members_per_batch": [12, 100, 100, 70]}

@@ -1,0 +1,4376 @@
+{
+  "scope": "NIFTY_500",
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ],
+  "baseline_sha256": "8b0d69c8231c248cb6fee992951b0887bdb8d608beccab9e46169926293008b8",
+  "ranking": "50/50 absolute and same-industry momentum midrank, at least three peers",
+  "limitations": "October 2026 classifications; recently recovered names with unknown classification use baseline handling; incomplete historical membership",
+  "quality_coverage": {
+    "threshold": "At least 80% and 10 verified eligible names in every nonempty Fast/Breadth rank",
+    "status": "INSUFFICIENT_POINT_IN_TIME_COVERAGE",
+    "annual": {
+      "2015": {
+        "rank_dates": 100,
+        "momentum_opportunities": 3950,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 100
+      },
+      "2016": {
+        "rank_dates": 98,
+        "momentum_opportunities": 4594,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 98
+      },
+      "2017": {
+        "rank_dates": 100,
+        "momentum_opportunities": 7275,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 100
+      },
+      "2018": {
+        "rank_dates": 98,
+        "momentum_opportunities": 4957,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 98
+      },
+      "2019": {
+        "rank_dates": 98,
+        "momentum_opportunities": 4787,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 98
+      },
+      "2020": {
+        "rank_dates": 100,
+        "momentum_opportunities": 6569,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 100
+      },
+      "2021": {
+        "rank_dates": 100,
+        "momentum_opportunities": 15008,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 100
+      },
+      "2022": {
+        "rank_dates": 100,
+        "momentum_opportunities": 8914,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 100
+      },
+      "2023": {
+        "rank_dates": 98,
+        "momentum_opportunities": 16141,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 98
+      },
+      "2024": {
+        "rank_dates": 100,
+        "momentum_opportunities": 24104,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 100
+      },
+      "2025": {
+        "rank_dates": 98,
+        "momentum_opportunities": 13464,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 98
+      },
+      "2026": {
+        "rank_dates": 94,
+        "momentum_opportunities": 14167,
+        "quality_opportunities": 0,
+        "blocked_rank_dates": 94
+      }
+    },
+    "admitted_facts": 0,
+    "issuers_with_facts": 0
+  },
+  "results": [
+    {
+      "profile": "swing-growth-v3",
+      "arm": "control",
+      "bps": 25,
+      "changed_signal_dates": 0,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.9185500857607867,
+            "win_rate_pct": 1.053232818354854,
+            "dd": 11.55184581989829
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 8.562221885051425,
+          "dd": -36.63383295548965
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -20.77613143499233,
+        "median_excess_cagr_pp": -1.4763638695991066,
+        "positive_excess_pct": 43.39197113216058
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 8.562221885051425,
+          "dd": -36.63383295548965
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -22.21403302147069,
+        "median_excess_cagr_pp": -2.7609808573522576,
+        "positive_excess_pct": 36.716283265674335
+      },
+      "cagr": 8.562221885051425,
+      "dd": -36.63383295548965,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.53031653018145,
+      "median_exposure_pct": 84.52938742138826,
+      "mean_cash_pct": 31.555346365481277,
+      "median_cash_pct": 15.57627431288847,
+      "idle_sessions": 333,
+      "fully_deployed_sessions": 730,
+      "mean_holdings": 5.452364864864865,
+      "new_entries": 854,
+      "turnover_inr": 296397739.8950002,
+      "fees_inr": 370497.1748687496,
+      "win_rate_pct": 39.315230224321134,
+      "closed_round_trips": 847,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -4.194426649999972,
+        "2016": -7.699055723176196,
+        "2017": 17.87404305962721,
+        "2018": -20.472407830705507,
+        "2019": 10.880951176995657,
+        "2020": 3.8108338850364687,
+        "2021": 58.433478577505895,
+        "2022": -10.374296667395654,
+        "2023": 27.015540854287657,
+        "2024": 32.768522645376066,
+        "2025": 6.807064800287543,
+        "2026": 9.400677982212624
+      },
+      "return_quality": {
+        "underwater_pct": 95.23648648648648,
+        "longest_underwater_sessions": 1505,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 1506,
+        "worst_252_session_return_pct": -25.94201538001669,
+        "positive_252_session_windows_pct": 58.39793281653747,
+        "annualized_downside_deviation_pct": 11.35155291829729
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.3478976316420548
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.79430272879007
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.470569211057552
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "swing-growth-v3",
+      "arm": "control",
+      "bps": 50,
+      "changed_signal_dates": 0,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.088058454454879,
+            "win_rate_pct": 1.110847924979808,
+            "dd": 10.730583658895785
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 6.381047208180823,
+          "dd": -41.93806488703591
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -22.174015008831894,
+        "median_excess_cagr_pp": -3.6756183708418932,
+        "positive_excess_pct": 32.250789354984214
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 6.381047208180823,
+          "dd": -41.93806488703591
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -23.611916595310255,
+        "median_excess_cagr_pp": -4.930480232054535,
+        "positive_excess_pct": 24.76319350473613
+      },
+      "cagr": 6.381047208180823,
+      "dd": -41.93806488703591,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.57713213721787,
+      "median_exposure_pct": 84.65978336132083,
+      "mean_cash_pct": 31.594310693125173,
+      "median_cash_pct": 15.551866097082472,
+      "idle_sessions": 332,
+      "fully_deployed_sessions": 697,
+      "mean_holdings": 5.445945945945946,
+      "new_entries": 859,
+      "turnover_inr": 259821217.6300001,
+      "fees_inr": 649553.0440750003,
+      "win_rate_pct": 38.497652582159624,
+      "closed_round_trips": 852,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -6.730129518749928,
+        "2016": -9.204385704304896,
+        "2017": 16.671944162483456,
+        "2018": -21.898397564252768,
+        "2019": 9.061403694095983,
+        "2020": 1.5213044837571799,
+        "2021": 56.93098573138062,
+        "2022": -12.058260880658489,
+        "2023": 23.12498377817287,
+        "2024": 29.550668120712075,
+        "2025": 4.2212996481484355,
+        "2026": 6.859663176421016
+      },
+      "return_quality": {
+        "underwater_pct": 96.35135135135135,
+        "longest_underwater_sessions": 1517,
+        "current_underwater_sessions": 360,
+        "longest_completed_recovery_sessions": 1518,
+        "worst_252_session_return_pct": -27.11053812267662,
+        "positive_252_session_windows_pct": 54.44813584348468,
+        "annualized_downside_deviation_pct": 11.376329149889326
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -0.8087036827696632
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.1327884074345542
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.903046740873448
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "swing-growth-v3",
+      "arm": "control",
+      "bps": 100,
+      "changed_signal_dates": 0,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.617322621179475,
+            "win_rate_pct": 1.14732321578047,
+            "dd": 8.0068551241017
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 1.9904082838279935,
+          "dd": -52.28583429831433
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -25.88421926915959,
+        "median_excess_cagr_pp": -8.464693818111702,
+        "positive_excess_pct": 3.7437979251240416
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 1.9904082838279935,
+          "dd": -52.28583429831433
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -27.322120855637955,
+        "median_excess_cagr_pp": -9.74622945381347,
+        "positive_excess_pct": 0.9021199819576003
+      },
+      "cagr": 1.9904082838279935,
+      "dd": -52.28583429831433,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.7761364020582,
+      "median_exposure_pct": 84.89262112222437,
+      "mean_cash_pct": 31.567744279952088,
+      "median_cash_pct": 15.53184198338676,
+      "idle_sessions": 323,
+      "fully_deployed_sessions": 722,
+      "mean_holdings": 5.466216216216216,
+      "new_entries": 859,
+      "turnover_inr": 195681252.08499995,
+      "fees_inr": 978406.2604249999,
+      "win_rate_pct": 38.6150234741784,
+      "closed_round_trips": 852,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -10.754582237499955,
+        "2016": -13.131893778219695,
+        "2017": 11.129880048209984,
+        "2018": -23.799965418048153,
+        "2019": 5.952126776808586,
+        "2020": -3.2269699576711885,
+        "2021": 50.9230813321559,
+        "2022": -15.732338166155946,
+        "2023": 17.299018698829727,
+        "2024": 23.71237346955941,
+        "2025": -0.6798029477334322,
+        "2026": 2.578317814925879
+      },
+      "return_quality": {
+        "underwater_pct": 98.47972972972973,
+        "longest_underwater_sessions": 2243,
+        "current_underwater_sessions": 360,
+        "longest_completed_recovery_sessions": 2244,
+        "worst_252_session_return_pct": -29.080728185169235,
+        "positive_252_session_windows_pct": 44.85049833887043,
+        "annualized_downside_deviation_pct": 11.603885761025111
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -3.0628501314234886
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.027783680519948
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.5517877001278966
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "swing-growth-v4",
+      "arm": "control",
+      "bps": 25,
+      "changed_signal_dates": 0,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -3.9185500857607867,
+            "win_rate_pct": -1.053232818354854,
+            "dd": -11.55184581989829
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 4.6436717992906384,
+          "dd": -48.18567877538794
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -22.84094650240769,
+        "median_excess_cagr_pp": -3.298308223863944,
+        "positive_excess_pct": 21.290031574199368
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 4.6436717992906384,
+          "dd": -48.18567877538794
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -24.186429030450828,
+        "median_excess_cagr_pp": -4.571864188591035,
+        "positive_excess_pct": 13.170951736580966
+      },
+      "cagr": 4.6436717992906384,
+      "dd": -48.18567877538794,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.15397813037806,
+      "median_exposure_pct": 80.43809071257007,
+      "mean_cash_pct": 38.92246434228491,
+      "median_cash_pct": 19.662456900820622,
+      "idle_sessions": 613,
+      "fully_deployed_sessions": 730,
+      "mean_holdings": 4.866216216216216,
+      "new_entries": 778,
+      "turnover_inr": 208912823.78000003,
+      "fees_inr": 261141.02972500006,
+      "win_rate_pct": 38.26199740596628,
+      "closed_round_trips": 771,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -14.741930478124953,
+        "2016": -5.996255388105276,
+        "2017": -0.334383420633122,
+        "2018": -9.583310251016297,
+        "2019": -1.4177016324852798,
+        "2020": 15.307205530370194,
+        "2021": 58.03674483109835,
+        "2022": -21.570513370319368,
+        "2023": 30.78917889878379,
+        "2024": 28.151773609864826,
+        "2025": -8.321088458692572,
+        "2026": 10.02840152761657
+      },
+      "return_quality": {
+        "underwater_pct": 97.19594594594595,
+        "longest_underwater_sessions": 1529,
+        "current_underwater_sessions": 551,
+        "longest_completed_recovery_sessions": 1530,
+        "worst_252_session_return_pct": -33.117114737729636,
+        "positive_252_session_windows_pct": 43.41085271317829,
+        "annualized_downside_deviation_pct": 11.50563598339184
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 0.2556340735580856
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.5561840204780225
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.153086542295069
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "swing-growth-v4",
+      "arm": "control",
+      "bps": 50,
+      "changed_signal_dates": 0,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -4.088058454454879,
+            "win_rate_pct": -1.110847924979808,
+            "dd": -10.730583658895785
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 2.292988753725944,
+          "dd": -52.668648545931696
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -24.4258975047249,
+        "median_excess_cagr_pp": -6.664832602994841,
+        "positive_excess_pct": 5.638249887235002
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 2.292988753725944,
+          "dd": -52.668648545931696
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -25.771380032768043,
+        "median_excess_cagr_pp": -7.9174694868274775,
+        "positive_excess_pct": 3.1123139377537212
+      },
+      "cagr": 2.292988753725944,
+      "dd": -52.668648545931696,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.057739420394014,
+      "median_exposure_pct": 80.1197374571824,
+      "mean_cash_pct": 39.094904928156964,
+      "median_cash_pct": 20.080561886460565,
+      "idle_sessions": 620,
+      "fully_deployed_sessions": 729,
+      "mean_holdings": 4.862837837837838,
+      "new_entries": 779,
+      "turnover_inr": 179759051.61999986,
+      "fees_inr": 449397.62904999964,
+      "win_rate_pct": 37.386804657179816,
+      "closed_round_trips": 773,
+      "open_instruments": 6,
+      "annual_return_pct": {
+        "2015": -16.591915737499928,
+        "2016": -7.35949797076173,
+        "2017": -2.6245412286668324,
+        "2018": -10.627456243718136,
+        "2019": -2.963944428739551,
+        "2020": 12.730470294867446,
+        "2021": 51.32690389442027,
+        "2022": -24.270140893713677,
+        "2023": 27.600519176392613,
+        "2024": 24.71650398496974,
+        "2025": -9.568720636628536,
+        "2026": 8.087800002399792
+      },
+      "return_quality": {
+        "underwater_pct": 98.41216216216216,
+        "longest_underwater_sessions": 1593,
+        "current_underwater_sessions": 551,
+        "longest_completed_recovery_sessions": 1594,
+        "worst_252_session_return_pct": -34.14946687646586,
+        "positive_252_session_windows_pct": 39.97785160575858,
+        "annualized_downside_deviation_pct": 11.556259194642697
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -1.384207628663079
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.8074049763060982
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.994485485553984
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "swing-growth-v4",
+      "arm": "control",
+      "bps": 100,
+      "changed_signal_dates": 0,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -3.617322621179475,
+            "win_rate_pct": -1.14732321578047,
+            "dd": -8.0068551241017
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": -1.6269143373514816,
+          "dd": -60.29268942241603
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -27.782843937926483,
+        "median_excess_cagr_pp": -10.53581064069775,
+        "positive_excess_pct": 0.13531799729364005
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": -1.6269143373514816,
+          "dd": -60.29268942241603
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -29.12832646596962,
+        "median_excess_cagr_pp": -11.762584575502387,
+        "positive_excess_pct": 0.0
+      },
+      "cagr": -1.6269143373514816,
+      "dd": -60.29268942241603,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.51051512213837,
+      "median_exposure_pct": 81.10344433112115,
+      "mean_cash_pct": 38.79703745347232,
+      "median_cash_pct": 19.30207289053444,
+      "idle_sessions": 610,
+      "fully_deployed_sessions": 718,
+      "mean_holdings": 4.897635135135135,
+      "new_entries": 780,
+      "turnover_inr": 141940029.425,
+      "fees_inr": 709700.1471250001,
+      "win_rate_pct": 37.46770025839793,
+      "closed_round_trips": 774,
+      "open_instruments": 6,
+      "annual_return_pct": {
+        "2015": -19.616233562499897,
+        "2016": -10.302773469739268,
+        "2017": -7.405302180201323,
+        "2018": -12.91457644956865,
+        "2019": -5.608084516356648,
+        "2020": 8.232595648495856,
+        "2021": 47.52838741858068,
+        "2022": -26.73951915987449,
+        "2023": 22.00066643703491,
+        "2024": 16.953801118796274,
+        "2025": -12.894637282854205,
+        "2026": 3.0168975217016003
+      },
+      "return_quality": {
+        "underwater_pct": 99.29054054054055,
+        "longest_underwater_sessions": 2896,
+        "current_underwater_sessions": 2896,
+        "longest_completed_recovery_sessions": 22,
+        "worst_252_session_return_pct": -36.12804783310452,
+        "positive_252_session_windows_pct": 33.62864525655223,
+        "annualized_downside_deviation_pct": 11.82203694827081
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -3.7493704204891127
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.6171948429185224
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.105091834386313
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "fast",
+      "arm": "momentum",
+      "bps": 25,
+      "changed_signal_dates": 492,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.673131855655967,
+            "win_rate_pct": 6.960716051625141,
+            "dd": 6.16183673028858
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.591681941416754,
+            "win_rate_pct": 8.013948869979995,
+            "dd": 17.71368255018687
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 16.235353740707392,
+          "dd": -30.47199622520107
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -10.954631196060138,
+        "median_excess_cagr_pp": 8.037431040965725,
+        "positive_excess_pct": 69.5083446098331
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 16.235353740707392,
+          "dd": -30.47199622520107
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -12.272136411540979,
+        "median_excess_cagr_pp": 6.864361483170178,
+        "positive_excess_pct": 66.17050067658998
+      },
+      "cagr": 16.235353740707392,
+      "dd": -30.47199622520107,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.22727750567398,
+      "median_exposure_pct": 66.50566559377253,
+      "mean_cash_pct": 33.855506591208105,
+      "median_cash_pct": 33.577466488219684,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.346959459459459,
+      "new_entries": 832,
+      "turnover_inr": 214253256.12999988,
+      "fees_inr": 267816.57016250014,
+      "win_rate_pct": 46.275946275946275,
+      "closed_round_trips": 819,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -4.642743912499981,
+        "2016": -7.739136337436381,
+        "2017": 23.800600690795726,
+        "2018": -4.232538760238736,
+        "2019": 6.142543142975887,
+        "2020": 16.531693963244788,
+        "2021": 71.45271798461847,
+        "2022": 21.28000649560653,
+        "2023": 51.031759545982645,
+        "2024": 9.105349245487627,
+        "2025": 4.301607824106268,
+        "2026": 30.988563755596175
+      },
+      "return_quality": {
+        "underwater_pct": 92.29729729729729,
+        "longest_underwater_sessions": 682,
+        "current_underwater_sessions": 2,
+        "longest_completed_recovery_sessions": 683,
+        "worst_252_session_return_pct": -24.527337524536776,
+        "positive_252_session_windows_pct": 74.93540051679587,
+        "annualized_downside_deviation_pct": 13.713815709549127
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 5.1713916632944255
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.9410819447843712
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.976821286762611
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "fast",
+      "arm": "industry_relative",
+      "bps": 25,
+      "changed_signal_dates": 492,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.111499382876007,
+            "win_rate_pct": 6.804004871291916,
+            "dd": 4.51406842316937
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.030049468636793,
+            "win_rate_pct": 7.85723768964677,
+            "dd": 16.06591424306766
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.56163247277996,
+            "win_rate_pct": -0.156711180333225,
+            "dd": -1.64776830711921
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 15.673721267927432,
+          "dd": -32.11976453232028
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -10.117992938213172,
+        "median_excess_cagr_pp": 8.45419244562542,
+        "positive_excess_pct": 66.48624267027515
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 15.673721267927432,
+          "dd": -32.11976453232028
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -11.49604907844749,
+        "median_excess_cagr_pp": 7.172711937943288,
+        "positive_excess_pct": 65.26838069463238
+      },
+      "cagr": 15.673721267927432,
+      "dd": -32.11976453232028,
+      "sessions": 2960,
+      "mean_exposure_pct": 65.10273857408191,
+      "median_exposure_pct": 65.47362120608732,
+      "mean_cash_pct": 34.97863984913569,
+      "median_cash_pct": 34.6082208204203,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.87668918918919,
+      "new_entries": 904,
+      "turnover_inr": 227329963.73999998,
+      "fees_inr": 284162.454675,
+      "win_rate_pct": 46.11923509561305,
+      "closed_round_trips": 889,
+      "open_instruments": 15,
+      "annual_return_pct": {
+        "2015": -1.9003431562499618,
+        "2016": -9.3140814978112,
+        "2017": 27.628823295600924,
+        "2018": -7.227771575895647,
+        "2019": 5.30898887334843,
+        "2020": 18.484517744204343,
+        "2021": 70.26270145462811,
+        "2022": 20.565842634899955,
+        "2023": 53.23289313260704,
+        "2024": 14.774803268220648,
+        "2025": 4.641788930471491,
+        "2026": 14.795445707242894
+      },
+      "return_quality": {
+        "underwater_pct": 92.29729729729729,
+        "longest_underwater_sessions": 692,
+        "current_underwater_sessions": 111,
+        "longest_completed_recovery_sessions": 693,
+        "worst_252_session_return_pct": -22.320915550337993,
+        "positive_252_session_windows_pct": 74.97231450719823,
+        "annualized_downside_deviation_pct": 13.274450725309404
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 5.147739148340081
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.2809338191335797
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.84495830268634
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "fast",
+      "arm": "momentum",
+      "bps": 50,
+      "changed_signal_dates": 492,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.56960035150407,
+            "win_rate_pct": 6.49012247896507,
+            "dd": 11.26906512916838
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 12.657658805958947,
+            "win_rate_pct": 7.600970403944878,
+            "dd": 21.999648788064167
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 14.950647559684892,
+          "dd": -30.66899975786753
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -11.978320563992973,
+        "median_excess_cagr_pp": 6.6877168057328795,
+        "positive_excess_pct": 65.8998646820027
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 14.950647559684892,
+          "dd": -30.66899975786753
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -13.295825779473812,
+        "median_excess_cagr_pp": 5.528557407962942,
+        "positive_excess_pct": 62.607126747857464
+      },
+      "cagr": 14.950647559684892,
+      "dd": -30.66899975786753,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.26932402064926,
+      "median_exposure_pct": 66.55526835466583,
+      "mean_cash_pct": 33.89634928940235,
+      "median_cash_pct": 33.61111981622083,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.326689189189189,
+      "new_entries": 831,
+      "turnover_inr": 196334652.5700001,
+      "fees_inr": 490836.63142500015,
+      "win_rate_pct": 44.987775061124694,
+      "closed_round_trips": 818,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -5.597682012499961,
+        "2016": -8.614145299458364,
+        "2017": 22.357884531337312,
+        "2018": -5.534562763741169,
+        "2019": 4.928271235506765,
+        "2020": 15.35476695944391,
+        "2021": 69.61218535552187,
+        "2022": 20.03370874870718,
+        "2023": 49.18084127286511,
+        "2024": 7.85845419371769,
+        "2025": 2.8900409650252312,
+        "2026": 29.99456564000291
+      },
+      "return_quality": {
+        "underwater_pct": 92.9054054054054,
+        "longest_underwater_sessions": 693,
+        "current_underwater_sessions": 2,
+        "longest_completed_recovery_sessions": 694,
+        "worst_252_session_return_pct": -25.261226905537715,
+        "positive_252_session_windows_pct": 73.31118493909192,
+        "annualized_downside_deviation_pct": 13.72384859249333
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.743775069755135
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.4952237024657054
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.50376066334612
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "fast",
+      "arm": "industry_relative",
+      "bps": 50,
+      "changed_signal_dates": 492,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.884137884302889,
+            "win_rate_pct": 6.542256197771966,
+            "dd": 7.81750111627686
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.972196338757769,
+            "win_rate_pct": 7.653104122751774,
+            "dd": 18.548084775172647
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.68546246720118,
+            "win_rate_pct": 0.052133718806896,
+            "dd": -3.45156401289152
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 14.265185092483712,
+          "dd": -34.12056377075905
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -11.378694463044514,
+        "median_excess_cagr_pp": 6.688900947494791,
+        "positive_excess_pct": 65.08795669824086
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 14.265185092483712,
+          "dd": -34.12056377075905
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -12.756750603278832,
+        "median_excess_cagr_pp": 5.42249392191021,
+        "positive_excess_pct": 64.23094271538115
+      },
+      "cagr": 14.265185092483712,
+      "dd": -34.12056377075905,
+      "sessions": 2960,
+      "mean_exposure_pct": 65.12895422123319,
+      "median_exposure_pct": 65.40044688057932,
+      "mean_cash_pct": 35.03386816431989,
+      "median_cash_pct": 34.763054236622125,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.76858108108108,
+      "new_entries": 892,
+      "turnover_inr": 205557920.01000017,
+      "fees_inr": 513894.8000250002,
+      "win_rate_pct": 45.03990877993159,
+      "closed_round_trips": 877,
+      "open_instruments": 15,
+      "annual_return_pct": {
+        "2015": -3.2613879749999852,
+        "2016": -10.291425462489666,
+        "2017": 26.058892260224333,
+        "2018": -8.374881305717462,
+        "2019": 3.785475578837638,
+        "2020": 16.323145355063783,
+        "2021": 68.25639849165819,
+        "2022": 19.463329292427687,
+        "2023": 51.46771125990277,
+        "2024": 13.309424455265063,
+        "2025": 3.7572793159430073,
+        "2026": 13.667466207651069
+      },
+      "return_quality": {
+        "underwater_pct": 93.10810810810811,
+        "longest_underwater_sessions": 698,
+        "current_underwater_sessions": 111,
+        "longest_completed_recovery_sessions": 699,
+        "worst_252_session_return_pct": -23.39746199721028,
+        "positive_252_session_windows_pct": 73.08970099667773,
+        "annualized_downside_deviation_pct": 13.299929512842848
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.673723467373312
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.7150471771582896
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.379286603732126
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "fast",
+      "arm": "momentum",
+      "bps": 100,
+      "changed_signal_dates": 492,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.8212140958317,
+            "win_rate_pct": 4.605315508872444,
+            "dd": 16.251528221561646
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 14.438536717011173,
+            "win_rate_pct": 5.752638724652914,
+            "dd": 24.258383345663344
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 12.811622379659692,
+          "dd": -36.034306076752685
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -13.728957390153685,
+        "median_excess_cagr_pp": 4.345396664300782,
+        "positive_excess_pct": 59.5850248082995
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 12.811622379659692,
+          "dd": -36.034306076752685
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -15.046462605634526,
+        "median_excess_cagr_pp": 3.180578081439278,
+        "positive_excess_pct": 56.33739287325214
+      },
+      "cagr": 12.811622379659692,
+      "dd": -36.034306076752685,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.38721899444923,
+      "median_exposure_pct": 66.85258237423511,
+      "mean_cash_pct": 33.944717100523015,
+      "median_cash_pct": 33.48168053763605,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.411148648648648,
+      "new_entries": 839,
+      "turnover_inr": 169669319.72999987,
+      "fees_inr": 848346.5986500002,
+      "win_rate_pct": 43.220338983050844,
+      "closed_round_trips": 826,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -7.69635729999999,
+        "2016": -10.384862579209964,
+        "2017": 19.855454075773004,
+        "2018": -6.987902884680208,
+        "2019": 3.7243467248365025,
+        "2020": 13.11586154248472,
+        "2021": 65.77551037419893,
+        "2022": 18.207237065213967,
+        "2023": 46.3459415656748,
+        "2024": 5.511712983417105,
+        "2025": 0.9575779251049577,
+        "2026": 27.827125028271404
+      },
+      "return_quality": {
+        "underwater_pct": 93.75,
+        "longest_underwater_sessions": 1420,
+        "current_underwater_sessions": 2,
+        "longest_completed_recovery_sessions": 1421,
+        "worst_252_session_return_pct": -26.539189195117597,
+        "positive_252_session_windows_pct": 69.8781838316722,
+        "annualized_downside_deviation_pct": 13.76120975284807
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.0175433342806475
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.711340583128206
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.732024720007217
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "fast",
+      "arm": "industry_relative",
+      "bps": 100,
+      "changed_signal_dates": 492,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.993974096897972,
+            "win_rate_pct": 4.45315834400342,
+            "dd": 15.328836246898804
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 13.611296718077448,
+            "win_rate_pct": 5.60048155978389,
+            "dd": 23.335691371000504
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.827239998933726,
+            "win_rate_pct": -0.152157164869024,
+            "dd": -0.92269197466284
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 11.984382380725966,
+          "dd": -36.956998051415525
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -13.24743822614649,
+        "median_excess_cagr_pp": 4.40072547587973,
+        "positive_excess_pct": 62.96797474064051
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 11.984382380725966,
+          "dd": -36.956998051415525
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -14.666297012243179,
+        "median_excess_cagr_pp": 3.096715606831535,
+        "positive_excess_pct": 60.622462787550745
+      },
+      "cagr": 11.984382380725966,
+      "dd": -36.956998051415525,
+      "sessions": 2960,
+      "mean_exposure_pct": 65.20428001145736,
+      "median_exposure_pct": 65.51049887523416,
+      "mean_cash_pct": 35.121741388599936,
+      "median_cash_pct": 34.817053619142015,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.776013513513513,
+      "new_entries": 893,
+      "turnover_inr": 176078341.24999997,
+      "fees_inr": 880391.7062499996,
+      "win_rate_pct": 43.06818181818182,
+      "closed_round_trips": 880,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -5.215462674999971,
+        "2016": -12.100798398870005,
+        "2017": 23.542395125350257,
+        "2018": -10.13609652578622,
+        "2019": 2.28565065697508,
+        "2020": 13.921436502492446,
+        "2021": 64.62763318190648,
+        "2022": 17.116222351690304,
+        "2023": 48.59821156598541,
+        "2024": 10.510908872640279,
+        "2025": 1.2311747347507618,
+        "2026": 11.996606902034301
+      },
+      "return_quality": {
+        "underwater_pct": 94.1554054054054,
+        "longest_underwater_sessions": 1420,
+        "current_underwater_sessions": 111,
+        "longest_completed_recovery_sessions": 1421,
+        "worst_252_session_return_pct": -24.814880601517363,
+        "positive_252_session_windows_pct": 69.06607604282023,
+        "annualized_downside_deviation_pct": 13.320900407887432
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.963446189134163
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.7627075921186373
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.57034286910122
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "defensive",
+      "arm": "momentum",
+      "bps": 25,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.958771305424723,
+            "win_rate_pct": 12.309769775678866,
+            "dd": 22.455287190199066
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.87732139118551,
+            "win_rate_pct": 13.36300259403372,
+            "dd": 34.007133010097355
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 10.520993190476148,
+          "dd": -14.178545765290584
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -16.160841933099924,
+        "median_excess_cagr_pp": -2.735638435161425,
+        "positive_excess_pct": 22.95895354082093
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 10.520993190476148,
+          "dd": -14.178545765290584
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -17.527355444837966,
+        "median_excess_cagr_pp": -3.9923596378491633,
+        "positive_excess_pct": 15.336039693279206
+      },
+      "cagr": 10.520993190476148,
+      "dd": -14.178545765290584,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.52873221178041,
+      "median_exposure_pct": 40.72544722158089,
+      "mean_cash_pct": 62.51817870348432,
+      "median_cash_pct": 59.325459587446076,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 15.01554054054054,
+      "new_entries": 814,
+      "turnover_inr": 93804174.99,
+      "fees_inr": 117255.2187375,
+      "win_rate_pct": 51.625,
+      "closed_round_trips": 800,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 3.1300585875000397,
+        "2016": 1.7772473540727196,
+        "2017": 16.013190587728033,
+        "2018": -2.400767432437967,
+        "2019": 4.079788229907599,
+        "2020": 10.69436153539236,
+        "2021": 33.16947153473764,
+        "2022": -0.2164472565003961,
+        "2023": 28.43614613694916,
+        "2024": 8.433329865807915,
+        "2025": 9.607825972320882,
+        "2026": 19.036014086358666
+      },
+      "return_quality": {
+        "underwater_pct": 90.94594594594595,
+        "longest_underwater_sessions": 502,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 503,
+        "worst_252_session_return_pct": -9.419999479043128,
+        "positive_252_session_windows_pct": 78.51605758582502,
+        "annualized_downside_deviation_pct": 7.277502886213595
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.6358372840887494
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.74975787139238
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.528444865786428
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "defensive",
+      "arm": "industry_relative",
+      "bps": 25,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.707015086151209,
+            "win_rate_pct": 11.576565257248426,
+            "dd": 22.776153081915027
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.625565171911996,
+            "win_rate_pct": 12.62979807560328,
+            "dd": 34.32799890181332
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.251756219273514,
+            "win_rate_pct": -0.73320451843044,
+            "dd": 0.320865891715959
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 10.269236971202634,
+          "dd": -13.857679873574625
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -17.029721588931213,
+        "median_excess_cagr_pp": -2.9880003711341363,
+        "positive_excess_pct": 19.93685160126297
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 10.269236971202634,
+          "dd": -13.857679873574625
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -18.396235100669255,
+        "median_excess_cagr_pp": -4.238764923560057,
+        "positive_excess_pct": 16.147947677041046
+      },
+      "cagr": 10.269236971202634,
+      "dd": -13.857679873574625,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.49425488496161,
+      "median_exposure_pct": 40.93185185459495,
+      "mean_cash_pct": 62.55261293364459,
+      "median_cash_pct": 59.11931296022328,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 15.427702702702703,
+      "new_entries": 855,
+      "turnover_inr": 97102255.33000001,
+      "fees_inr": 121377.8191625,
+      "win_rate_pct": 50.89179548156956,
+      "closed_round_trips": 841,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 5.077081143750073,
+        "2016": -0.31436555565157454,
+        "2017": 17.301082896154018,
+        "2018": -1.5947730113553216,
+        "2019": 4.5339266080854035,
+        "2020": 11.103077963594309,
+        "2021": 29.69138156266724,
+        "2022": 0.6492370623201182,
+        "2023": 27.402082016346707,
+        "2024": 8.47260428981993,
+        "2025": 9.630788852822846,
+        "2026": 15.846149346684935
+      },
+      "return_quality": {
+        "underwater_pct": 90.77702702702703,
+        "longest_underwater_sessions": 490,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 491,
+        "worst_252_session_return_pct": -7.7109724515965645,
+        "positive_252_session_windows_pct": 80.02953119232188,
+        "annualized_downside_deviation_pct": 7.0874623698285415
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.6247620400830125
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.9429238689770445
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.148223703016926
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "defensive",
+      "arm": "momentum",
+      "bps": 50,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.49725545667532,
+            "win_rate_pct": 12.313833060786692,
+            "dd": 27.385244678951427
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.585313911130199,
+            "win_rate_pct": 13.4246809857665,
+            "dd": 38.11582833784721
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 9.878302664856143,
+          "dd": -14.552820208084484
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -16.836384588500984,
+        "median_excess_cagr_pp": -3.416655714587802,
+        "positive_excess_pct": 19.395579612088408
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 9.878302664856143,
+          "dd": -14.552820208084484
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -18.20289810023903,
+        "median_excess_cagr_pp": -4.674984426025475,
+        "positive_excess_pct": 11.953089760938205
+      },
+      "cagr": 9.878302664856143,
+      "dd": -14.552820208084484,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.4762101877673,
+      "median_exposure_pct": 40.689100361801785,
+      "mean_cash_pct": 62.61748033770211,
+      "median_cash_pct": 59.41262238910272,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.99358108108108,
+      "new_entries": 815,
+      "turnover_inr": 89755534.7,
+      "fees_inr": 224388.83674999993,
+      "win_rate_pct": 50.811485642946316,
+      "closed_round_trips": 801,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 2.549561700000047,
+        "2016": 1.2875396204643286,
+        "2017": 15.24282817162128,
+        "2018": -2.8533467925404565,
+        "2019": 3.4103715375374266,
+        "2020": 9.964093674301843,
+        "2021": 32.39571919074249,
+        "2022": -0.7265210589266657,
+        "2023": 27.53737325744636,
+        "2024": 7.57275400125732,
+        "2025": 9.08843058159765,
+        "2026": 18.540542012031814
+      },
+      "return_quality": {
+        "underwater_pct": 91.72297297297297,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 651,
+        "worst_252_session_return_pct": -9.863792896013823,
+        "positive_252_session_windows_pct": 76.92875599852344,
+        "annualized_downside_deviation_pct": 7.2772070453554605
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.3930570009379064
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.6018755547363575
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.235927784098936
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "defensive",
+      "arm": "industry_relative",
+      "bps": 50,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.25017026693446,
+            "win_rate_pct": 11.680283360900876,
+            "dd": 28.09164879890457
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.338228721389339,
+            "win_rate_pct": 12.791131285880684,
+            "dd": 38.822232457800354
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.24708518974086,
+            "win_rate_pct": -0.633549699885816,
+            "dd": 0.706404119953142
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 9.631217475115283,
+          "dd": -13.846416088131342
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -17.952874004521657,
+        "median_excess_cagr_pp": -3.6579115050050737,
+        "positive_excess_pct": 16.779431664411366
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 9.631217475115283,
+          "dd": -13.846416088131342
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -19.319387516259702,
+        "median_excess_cagr_pp": -4.953039729398112,
+        "positive_excess_pct": 14.614343707713125
+      },
+      "cagr": 9.631217475115283,
+      "dd": -13.846416088131342,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.42590112429563,
+      "median_exposure_pct": 40.800327720418665,
+      "mean_cash_pct": 62.66766362851511,
+      "median_cash_pct": 59.30167309888239,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 15.397297297297298,
+      "new_entries": 857,
+      "turnover_inr": 92745158.25000007,
+      "fees_inr": 231862.89562500018,
+      "win_rate_pct": 50.1779359430605,
+      "closed_round_trips": 843,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 4.511280800000028,
+        "2016": -0.9646591184058417,
+        "2017": 16.562620378033287,
+        "2018": -1.9748194485833537,
+        "2019": 4.042452867709367,
+        "2020": 10.330568656823447,
+        "2021": 28.648824045128187,
+        "2022": -0.11414829355558265,
+        "2023": 26.224814429066967,
+        "2024": 7.993293106049126,
+        "2025": 9.391179942065397,
+        "2026": 15.38829973848177
+      },
+      "return_quality": {
+        "underwater_pct": 91.48648648648648,
+        "longest_underwater_sessions": 501,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 502,
+        "worst_252_session_return_pct": -8.064887438096912,
+        "positive_252_session_windows_pct": 77.85160575858251,
+        "annualized_downside_deviation_pct": 7.0807947325545255
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.4055483596495373
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.836472967626016
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.810384728075663
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "defensive",
+      "arm": "momentum",
+      "bps": 100,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.566941345674283,
+            "win_rate_pct": 10.698334827943945,
+            "dd": 36.08651110239107
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 10.184263966853758,
+            "win_rate_pct": 11.845658043724416,
+            "dd": 44.093366226492776
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 8.557349629502276,
+          "dd": -16.199323195923256
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -18.376210926465795,
+        "median_excess_cagr_pp": -4.7700858801491774,
+        "positive_excess_pct": 11.366711772665765
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 8.557349629502276,
+          "dd": -16.199323195923256
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -19.74272443820384,
+        "median_excess_cagr_pp": -6.024382029619879,
+        "positive_excess_pct": 7.307171853856563
+      },
+      "cagr": 8.557349629502276,
+      "dd": -16.199323195923256,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.33403684574665,
+      "median_exposure_pct": 40.513340283517074,
+      "mean_cash_pct": 62.85263333848208,
+      "median_cash_pct": 59.689226417900514,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.97331081081081,
+      "new_entries": 815,
+      "turnover_inr": 82350162.25999996,
+      "fees_inr": 411750.8113,
+      "win_rate_pct": 49.313358302122346,
+      "closed_round_trips": 801,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 1.3292311250000077,
+        "2016": 0.2894799425036343,
+        "2017": 13.823302767220746,
+        "2018": -3.7971516107944137,
+        "2019": 2.441373670545266,
+        "2020": 8.517874189953933,
+        "2021": 30.562976235379914,
+        "2022": -1.8156522614044768,
+        "2023": 25.424064410782734,
+        "2024": 6.432780660543536,
+        "2025": 7.45110194659091,
+        "2026": 17.31018278038965
+      },
+      "return_quality": {
+        "underwater_pct": 92.83783783783784,
+        "longest_underwater_sessions": 704,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 705,
+        "worst_252_session_return_pct": -10.701664296935165,
+        "positive_252_session_windows_pct": 72.75747508305648,
+        "annualized_downside_deviation_pct": 7.278213151040363
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.8990371609426826
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.3507129844605834
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.583667506419125
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "defensive",
+      "arm": "industry_relative",
+      "bps": 100,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.271858556180731,
+            "win_rate_pct": 9.42768115215612,
+            "dd": 37.35072677564977
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.889181177360205,
+            "win_rate_pct": 10.57500436793659,
+            "dd": 45.35758189975147
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.295082789493552,
+            "win_rate_pct": -1.270653675787826,
+            "dd": 1.264215673258697
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 8.262266840008724,
+          "dd": -14.935107522664559
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -19.540180491400672,
+        "median_excess_cagr_pp": -5.014290356676088,
+        "positive_excess_pct": 13.757329724853406
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 8.262266840008724,
+          "dd": -14.935107522664559
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -20.906694003138714,
+        "median_excess_cagr_pp": -6.284668754463252,
+        "positive_excess_pct": 8.119079837618404
+      },
+      "cagr": 8.262266840008724,
+      "dd": -14.935107522664559,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.32709407520989,
+      "median_exposure_pct": 40.78886284820089,
+      "mean_cash_pct": 62.859541395166154,
+      "median_cash_pct": 59.415081466040114,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 15.377027027027028,
+      "new_entries": 857,
+      "turnover_inr": 84790612.58999994,
+      "fees_inr": 423953.0629499998,
+      "win_rate_pct": 48.04270462633452,
+      "closed_round_trips": 843,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 3.352988875000018,
+        "2016": -1.9940456946944796,
+        "2017": 14.951036442329357,
+        "2018": -2.947292056369899,
+        "2019": 2.8252088832345423,
+        "2020": 9.131112024400046,
+        "2021": 26.756887099140457,
+        "2022": -1.4327191142798124,
+        "2023": 24.330704685782557,
+        "2024": 6.438927622093882,
+        "2025": 7.973888965395037,
+        "2026": 14.097074215020289
+      },
+      "return_quality": {
+        "underwater_pct": 92.9391891891892,
+        "longest_underwater_sessions": 698,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 699,
+        "worst_252_session_return_pct": -9.053421606957379,
+        "positive_252_session_windows_pct": 72.42524916943522,
+        "annualized_downside_deviation_pct": 7.089060532173784
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.9270237704397937
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.4800641308771803
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.172247145515664
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth",
+      "arm": "momentum",
+      "bps": 25,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.73194080523265,
+            "win_rate_pct": 11.819616237628132,
+            "dd": 11.9867525977356
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 10.650490890993437,
+            "win_rate_pct": 12.872849055982986,
+            "dd": 23.53859841763389
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 15.294162690284075,
+          "dd": -24.64708035775405
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -5.801801046897537,
+        "median_excess_cagr_pp": 1.469919823522381,
+        "positive_excess_pct": 64.50157870996843
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 15.294162690284075,
+          "dd": -24.64708035775405
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -6.973492085387534,
+        "median_excess_cagr_pp": 0.23785456214864276,
+        "positive_excess_pct": 52.097428958051424
+      },
+      "cagr": 15.294162690284075,
+      "dd": -24.64708035775405,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.33064997476955,
+      "median_exposure_pct": 61.780802794160834,
+      "mean_cash_pct": 38.74601333769891,
+      "median_cash_pct": 38.29642320933187,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.157432432432433,
+      "new_entries": 763,
+      "turnover_inr": 195262997.8900002,
+      "fees_inr": 244078.7473625001,
+      "win_rate_pct": 51.134846461949266,
+      "closed_round_trips": 749,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 6.973183800000049,
+        "2016": -2.9967463502287295,
+        "2017": 31.625302730782458,
+        "2018": -4.3367830474189795,
+        "2019": 7.582904637403631,
+        "2020": 12.360103209434214,
+        "2021": 61.594273476279035,
+        "2022": 2.673073459132147,
+        "2023": 33.78209469345297,
+        "2024": 6.467162830690487,
+        "2025": 15.097512584688054,
+        "2026": 27.569832986604403
+      },
+      "return_quality": {
+        "underwater_pct": 92.22972972972973,
+        "longest_underwater_sessions": 397,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 398,
+        "worst_252_session_return_pct": -17.897016233712147,
+        "positive_252_session_windows_pct": 73.16352897748247,
+        "annualized_downside_deviation_pct": 12.004628691240779
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.331706481828869
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.654570161830662
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.642620801808594
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth",
+      "arm": "industry_relative",
+      "bps": 25,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.11494733699287,
+            "win_rate_pct": 12.92915880311029,
+            "dd": 12.504630254262514
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.033497422753657,
+            "win_rate_pct": 13.982391621465144,
+            "dd": 24.056476074160805
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.38300653176022,
+            "win_rate_pct": 1.109542565482158,
+            "dd": 0.517877656526914
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 15.677169222044295,
+          "dd": -24.129202701227136
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -6.611427641471801,
+        "median_excess_cagr_pp": 2.242006353909587,
+        "positive_excess_pct": 65.13306269733874
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 15.677169222044295,
+          "dd": -24.129202701227136
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -7.977941153209844,
+        "median_excess_cagr_pp": 1.05336912224554,
+        "positive_excess_pct": 55.25484889490302
+      },
+      "cagr": 15.677169222044295,
+      "dd": -24.129202701227136,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.67376965768066,
+      "median_exposure_pct": 60.815243277431804,
+      "mean_cash_pct": 39.402072554391445,
+      "median_cash_pct": 39.26077577666499,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.554391891891893,
+      "new_entries": 816,
+      "turnover_inr": 203962355.59999993,
+      "fees_inr": 254952.94450000025,
+      "win_rate_pct": 52.244389027431424,
+      "closed_round_trips": 802,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 12.472970731250065,
+        "2016": -5.93161723134461,
+        "2017": 27.894119169284348,
+        "2018": -1.2352126807407493,
+        "2019": 8.31357873010774,
+        "2020": 12.379778869842673,
+        "2021": 58.193968807410634,
+        "2022": 0.9848429742642217,
+        "2023": 31.429010742084994,
+        "2024": 12.555020069056821,
+        "2025": 18.93690964658279,
+        "2026": 24.707782602656625
+      },
+      "return_quality": {
+        "underwater_pct": 91.89189189189189,
+        "longest_underwater_sessions": 423,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 424,
+        "worst_252_session_return_pct": -14.874196970244824,
+        "positive_252_session_windows_pct": 76.52270210409745,
+        "annualized_downside_deviation_pct": 11.436471337985068
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.949661338826103
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.9735777296376256
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.15353388315098
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth",
+      "arm": "momentum",
+      "bps": 50,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.914191966253225,
+            "win_rate_pct": 11.974682100701372,
+            "dd": 16.287327694999966
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 12.002250420708105,
+            "win_rate_pct": 13.08553002568118,
+            "dd": 27.01791135389575
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 14.295239174434048,
+          "dd": -25.650737192035944
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -6.777200099886116,
+        "median_excess_cagr_pp": 0.4776912689125279,
+        "positive_excess_pct": 53.67613892647722
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 14.295239174434048,
+          "dd": -25.650737192035944
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -7.948891138376113,
+        "median_excess_cagr_pp": -0.7558400392547737,
+        "positive_excess_pct": 44.700045105999095
+      },
+      "cagr": 14.295239174434048,
+      "dd": -25.650737192035944,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.320840720028876,
+      "median_exposure_pct": 61.73771936028196,
+      "mean_cash_pct": 38.832461381771196,
+      "median_cash_pct": 38.416624938118744,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.093243243243244,
+      "new_entries": 755,
+      "turnover_inr": 181969358.81000006,
+      "fees_inr": 454923.3970250001,
+      "win_rate_pct": 50.472334682860996,
+      "closed_round_trips": 741,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 5.648236300000042,
+        "2016": -4.093589444994805,
+        "2017": 30.452703270942628,
+        "2018": -5.063966237189977,
+        "2019": 6.580609138201288,
+        "2020": 11.289748086072038,
+        "2021": 60.47334493103682,
+        "2022": 1.8639407170097932,
+        "2023": 32.231056844545655,
+        "2024": 5.580051464271385,
+        "2025": 14.35446235493163,
+        "2026": 27.1503654348767
+      },
+      "return_quality": {
+        "underwater_pct": 93.14189189189189,
+        "longest_underwater_sessions": 703,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 704,
+        "worst_252_session_return_pct": -18.439271417769397,
+        "positive_252_session_windows_pct": 71.24400147655962,
+        "annualized_downside_deviation_pct": 12.013023460893834
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.02064291246408
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.3954475490026876
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.191841784324872
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth",
+      "arm": "industry_relative",
+      "bps": 50,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.253351959132106,
+            "win_rate_pct": 13.187740676267335,
+            "dd": 17.884203067403316
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 12.341410413586985,
+            "win_rate_pct": 14.298588601247143,
+            "dd": 28.6147867262991
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.33915999287888,
+            "win_rate_pct": 1.213058575565964,
+            "dd": 1.59687537240335
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 14.634399167312928,
+          "dd": -24.053861819632594
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -7.937217826596399,
+        "median_excess_cagr_pp": 1.2043174401659584,
+        "positive_excess_pct": 56.38249887235002
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 14.634399167312928,
+          "dd": -24.053861819632594
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -9.303731338334442,
+        "median_excess_cagr_pp": -0.0036252745870379854,
+        "positive_excess_pct": 49.93234100135318
+      },
+      "cagr": 14.634399167312928,
+      "dd": -24.053861819632594,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.67623477478254,
+      "median_exposure_pct": 60.74257910840757,
+      "mean_cash_pct": 39.47545581215441,
+      "median_cash_pct": 39.40927733936345,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.586486486486486,
+      "new_entries": 815,
+      "turnover_inr": 190683476.29000014,
+      "fees_inr": 476708.6907249998,
+      "win_rate_pct": 51.68539325842696,
+      "closed_round_trips": 801,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 11.665934262499999,
+        "2016": -6.7255690932969125,
+        "2017": 26.81473834448269,
+        "2018": -2.035459336771517,
+        "2019": 7.5292611561485145,
+        "2020": 11.443677763470085,
+        "2021": 56.547081439627966,
+        "2022": -0.20752796163540088,
+        "2023": 29.991781216269974,
+        "2024": 11.616449263915186,
+        "2025": 17.916948611643946,
+        "2026": 23.467215327559355
+      },
+      "return_quality": {
+        "underwater_pct": 92.43243243243244,
+        "longest_underwater_sessions": 541,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 542,
+        "worst_252_session_return_pct": -15.471783663220073,
+        "positive_252_session_windows_pct": 74.86157253599114,
+        "annualized_downside_deviation_pct": 11.450395741251077
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.61151287164786
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.6813788839595687
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.712774784884182
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth",
+      "arm": "momentum",
+      "bps": 100,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.279349788931082,
+            "win_rate_pct": 10.31830985915493,
+            "dd": 23.982978039047314
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 13.896672410110556,
+            "win_rate_pct": 11.4656330749354,
+            "dd": 31.98983316314901
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 12.269758072759075,
+          "dd": -28.302856259267017
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -8.86460664161348,
+        "median_excess_cagr_pp": -1.427197249186185,
+        "positive_excess_pct": 40.369869192602614
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 12.269758072759075,
+          "dd": -28.302856259267017
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -10.036297680103479,
+        "median_excess_cagr_pp": -2.640151169939764,
+        "positive_excess_pct": 33.784393324312134
+      },
+      "cagr": 12.269758072759075,
+      "dd": -28.302856259267017,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.33678623079428,
+      "median_exposure_pct": 61.81652926324922,
+      "mean_cash_pct": 38.96989770035969,
+      "median_cash_pct": 38.49255338306702,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.189527027027028,
+      "new_entries": 764,
+      "turnover_inr": 159737054.45999992,
+      "fees_inr": 798685.2722999998,
+      "win_rate_pct": 48.93333333333333,
+      "closed_round_trips": 750,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 3.9004232750000423,
+        "2016": -5.4675708201536,
+        "2017": 28.180226173516786,
+        "2018": -6.591162670449757,
+        "2019": 4.7454558693767135,
+        "2020": 9.780642020127583,
+        "2021": 56.9585011474016,
+        "2022": -0.07782817824193433,
+        "2023": 29.523774071101737,
+        "2024": 3.4671450866739173,
+        "2025": 12.438956407001033,
+        "2026": 24.80456612727997
+      },
+      "return_quality": {
+        "underwater_pct": 94.32432432432432,
+        "longest_underwater_sessions": 729,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 730,
+        "worst_252_session_return_pct": -19.959064810279315,
+        "positive_252_session_windows_pct": 67.515688445921,
+        "annualized_downside_deviation_pct": 12.038776727760482
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.353936470182464
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.7691929633391177
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.353415155902331
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth",
+      "arm": "industry_relative",
+      "bps": 100,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.552605550309568,
+            "win_rate_pct": 10.3130975850902,
+            "dd": 26.29996168828576
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 14.169928171489042,
+            "win_rate_pct": 11.46042080087067,
+            "dd": 34.30681681238746
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.273255761378486,
+            "win_rate_pct": -0.00521227406473,
+            "dd": 2.316983649238445
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 12.543013834137561,
+          "dd": -25.985872610028572
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -10.211479196364092,
+        "median_excess_cagr_pp": -0.821246183980695,
+        "positive_excess_pct": 45.01578709968426
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 12.543013834137561,
+          "dd": -25.985872610028572
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -11.577992708102137,
+        "median_excess_cagr_pp": -2.0672994809753042,
+        "positive_excess_pct": 34.055029318899415
+      },
+      "cagr": 12.543013834137561,
+      "dd": -25.985872610028572,
+      "sessions": 2960,
+      "mean_exposure_pct": 60.67792082835871,
+      "median_exposure_pct": 60.74124841220832,
+      "mean_cash_pct": 39.625468775783084,
+      "median_cash_pct": 39.56245782985273,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.518918918918919,
+      "new_entries": 807,
+      "turnover_inr": 166138343.5499998,
+      "fees_inr": 830691.71775,
+      "win_rate_pct": 48.9281210592686,
+      "closed_round_trips": 793,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 9.57676390000004,
+        "2016": -8.327343978078538,
+        "2017": 24.20913810348264,
+        "2018": -3.571311205207617,
+        "2019": 5.518279100698509,
+        "2020": 9.496759450067671,
+        "2021": 53.69376579019165,
+        "2022": -2.062366388562298,
+        "2023": 27.39645328153959,
+        "2024": 9.35318541976935,
+        "2025": 16.145108455570668,
+        "2026": 21.280598823859975
+      },
+      "return_quality": {
+        "underwater_pct": 93.98648648648648,
+        "longest_underwater_sessions": 704,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 705,
+        "worst_252_session_return_pct": -17.016873110097443,
+        "positive_252_session_windows_pct": 69.36138796603913,
+        "annualized_downside_deviation_pct": 11.486349275488566
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.9761317730979613
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.0596132321421976
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.794618868124382
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth_buffer",
+      "arm": "momentum",
+      "bps": 25,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.253322731144518,
+            "win_rate_pct": 11.757155834660097,
+            "dd": 11.747038900930315
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.171872816905305,
+            "win_rate_pct": 12.81038865301495,
+            "dd": 23.298884720828607
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth_buffer": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 15.815544616195943,
+          "dd": -24.886794054559335
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -5.710305260747983,
+        "median_excess_cagr_pp": 1.8680725132651732,
+        "positive_excess_pct": 68.38069463238611
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 15.815544616195943,
+          "dd": -24.886794054559335
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -6.871646455012437,
+        "median_excess_cagr_pp": 0.6112706088365005,
+        "positive_excess_pct": 56.292286874154264
+      },
+      "cagr": 15.815544616195943,
+      "dd": -24.886794054559335,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.805800388496536,
+      "median_exposure_pct": 62.11415552384778,
+      "mean_cash_pct": 38.27145686198909,
+      "median_cash_pct": 37.96348717055704,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.152364864864865,
+      "new_entries": 760,
+      "turnover_inr": 198129573.04000002,
+      "fees_inr": 247661.96629999985,
+      "win_rate_pct": 51.07238605898123,
+      "closed_round_trips": 746,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 6.787804606250014,
+        "2016": -3.0126055176545097,
+        "2017": 32.983272365816575,
+        "2018": -3.6578918196684795,
+        "2019": 7.678909518258026,
+        "2020": 12.227224118615476,
+        "2021": 65.82657754915667,
+        "2022": 2.816307067514723,
+        "2023": 33.45723071532562,
+        "2024": 6.930034191225931,
+        "2025": 16.022246410015818,
+        "2026": 27.778007188410836
+      },
+      "return_quality": {
+        "underwater_pct": 92.12837837837837,
+        "longest_underwater_sessions": 397,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 398,
+        "worst_252_session_return_pct": -17.848547049921258,
+        "positive_252_session_windows_pct": 73.86489479512736,
+        "annualized_downside_deviation_pct": 12.104752543543027
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.492370537400305
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.6884120260933733
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.969776702835055
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth_buffer",
+      "arm": "industry_relative",
+      "bps": 25,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.468355023610052,
+            "win_rate_pct": 12.886027637314086,
+            "dd": 12.34114864186547
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.386905109370838,
+            "win_rate_pct": 13.93926045566894,
+            "dd": 23.89299446176376
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth_buffer": {
+          "deltas_pp": {
+            "cagr": 0.215032292465534,
+            "win_rate_pct": 1.12887180265399,
+            "dd": 0.594109740935155
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 16.030576908661477,
+          "dd": -24.29268431362418
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -6.221445696705596,
+        "median_excess_cagr_pp": 2.6075561847582973,
+        "positive_excess_pct": 67.34325665313487
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 16.030576908661477,
+          "dd": -24.29268431362418
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -7.58795920844364,
+        "median_excess_cagr_pp": 1.3206760485972913,
+        "positive_excess_pct": 57.419936851601264
+      },
+      "cagr": 16.030576908661477,
+      "dd": -24.29268431362418,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.165235169407524,
+      "median_exposure_pct": 60.97662763193198,
+      "mean_cash_pct": 38.91122137455423,
+      "median_cash_pct": 39.09959315260793,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.55608108108108,
+      "new_entries": 809,
+      "turnover_inr": 205201220.69999978,
+      "fees_inr": 256501.52587500002,
+      "win_rate_pct": 52.20125786163522,
+      "closed_round_trips": 795,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 12.259397981250064,
+        "2016": -5.458536042589046,
+        "2017": 29.162316503872688,
+        "2018": -0.36514292808866866,
+        "2019": 8.332204710388735,
+        "2020": 13.026707228328881,
+        "2021": 59.04338873476345,
+        "2022": 0.47993877488383685,
+        "2023": 31.654451428498078,
+        "2024": 12.343952745835773,
+        "2025": 19.895538169610028,
+        "2026": 24.781420362203743
+      },
+      "return_quality": {
+        "underwater_pct": 91.52027027027027,
+        "longest_underwater_sessions": 422,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 423,
+        "worst_252_session_return_pct": -15.116196489555522,
+        "positive_252_session_windows_pct": 76.59653008490218,
+        "annualized_downside_deviation_pct": 11.565661290398278
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 5.042734788907534
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 4.029208990034484
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.375151085049696
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth_buffer",
+      "arm": "momentum",
+      "bps": 50,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.395049130240073,
+            "win_rate_pct": 11.770443932585685,
+            "dd": 16.655122993802653
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 12.483107584694952,
+            "win_rate_pct": 12.881291857565493,
+            "dd": 27.38570665269844
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth_buffer": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 14.776096338420896,
+          "dd": -25.282941893233257
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -6.679680255568066,
+        "median_excess_cagr_pp": 0.9706809265426442,
+        "positive_excess_pct": 58.27695083446098
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 14.776096338420896,
+          "dd": -25.282941893233257
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -7.851371294058063,
+        "median_excess_cagr_pp": -0.2889819610180311,
+        "positive_excess_pct": 47.99278304014434
+      },
+      "cagr": 14.776096338420896,
+      "dd": -25.282941893233257,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.85757916937049,
+      "median_exposure_pct": 62.15504795093085,
+      "mean_cash_pct": 38.29706477855294,
+      "median_cash_pct": 38.00033966894647,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.197972972972973,
+      "new_entries": 760,
+      "turnover_inr": 184379145.97000006,
+      "fees_inr": 460947.86492499994,
+      "win_rate_pct": 50.26809651474531,
+      "closed_round_trips": 746,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 5.544042225000023,
+        "2016": -4.179385870115082,
+        "2017": 31.626260175736732,
+        "2018": -4.3614118371285375,
+        "2019": 6.589579768735443,
+        "2020": 11.783000183405301,
+        "2021": 64.19288825396414,
+        "2022": 1.8101397445719591,
+        "2023": 32.05419095027666,
+        "2024": 5.991555980829544,
+        "2025": 15.023952483007474,
+        "2026": 27.20837403552563
+      },
+      "return_quality": {
+        "underwater_pct": 92.87162162162163,
+        "longest_underwater_sessions": 552,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 553,
+        "worst_252_session_return_pct": -18.50400517438826,
+        "positive_252_session_windows_pct": 71.90845330380215,
+        "annualized_downside_deviation_pct": 12.130767819921246
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.123916630107127
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.443448076061248
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 9.527196115024456
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth_buffer",
+      "arm": "industry_relative",
+      "bps": 50,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.46971488431636,
+            "win_rate_pct": 12.75862882487555,
+            "dd": 17.684765413009607
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 12.55777333877124,
+            "win_rate_pct": 13.869476749855359,
+            "dd": 28.415349071905393
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth_buffer": {
+          "deltas_pp": {
+            "cagr": 0.074665754076287,
+            "win_rate_pct": 0.988184892289865,
+            "dd": 1.029642419206954
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 14.850762092497183,
+          "dd": -24.253299474026303
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -7.776797645065026,
+        "median_excess_cagr_pp": 1.392004755985976,
+        "positive_excess_pct": 58.99864682002706
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 14.850762092497183,
+          "dd": -24.253299474026303
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -9.143311156803069,
+        "median_excess_cagr_pp": 0.18126935242455122,
+        "positive_excess_pct": 50.699142986017144
+      },
+      "cagr": 14.850762092497183,
+      "dd": -24.253299474026303,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.16854519306403,
+      "median_exposure_pct": 61.19756510195367,
+      "mean_cash_pct": 38.98437616991863,
+      "median_cash_pct": 38.95542881080121,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.527702702702703,
+      "new_entries": 809,
+      "turnover_inr": 190001691.03999987,
+      "fees_inr": 475004.22760000004,
+      "win_rate_pct": 51.256281407035175,
+      "closed_round_trips": 796,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 11.326523412500045,
+        "2016": -6.2911669746920085,
+        "2017": 27.846191607559145,
+        "2018": -1.264250593446714,
+        "2019": 7.512714337955684,
+        "2020": 10.936187197476134,
+        "2021": 57.96496574923613,
+        "2022": -0.46678721409955104,
+        "2023": 29.989247574302436,
+        "2024": 11.294206273098585,
+        "2025": 18.683118938042952,
+        "2026": 23.434209030964848
+      },
+      "return_quality": {
+        "underwater_pct": 92.22972972972973,
+        "longest_underwater_sessions": 425,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 426,
+        "worst_252_session_return_pct": -15.617728382069874,
+        "positive_252_session_windows_pct": 74.60317460317461,
+        "annualized_downside_deviation_pct": 11.577227624589819
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.683109151415759
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.630143959527078
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.90659320388949
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth_buffer",
+      "arm": "momentum",
+      "bps": 100,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.873936962172602,
+            "win_rate_pct": 10.306809409918635,
+            "dd": 24.46080017669228
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 14.491259583352077,
+            "win_rate_pct": 11.454132625699106,
+            "dd": 32.46765530079398
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth_buffer": {
+          "deltas_pp": {
+            "cagr": 0.0,
+            "win_rate_pct": 0.0,
+            "dd": 0.0
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 12.864345246000596,
+          "dd": -27.82503412162205
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -8.779173924430527,
+        "median_excess_cagr_pp": -0.9445054359015659,
+        "positive_excess_pct": 44.88046910239062
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 12.864345246000596,
+          "dd": -27.82503412162205
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -9.950864962920525,
+        "median_excess_cagr_pp": -2.166500440108421,
+        "positive_excess_pct": 38.655841226883176
+      },
+      "cagr": 12.864345246000596,
+      "dd": -27.82503412162205,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.887568289940134,
+      "median_exposure_pct": 62.1808617841282,
+      "mean_cash_pct": 38.421869551509566,
+      "median_cash_pct": 38.130042524792444,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.1625,
+      "new_entries": 756,
+      "turnover_inr": 162824484.69999987,
+      "fees_inr": 814122.4234999995,
+      "win_rate_pct": 48.921832884097036,
+      "closed_round_trips": 742,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 3.6044093500000596,
+        "2016": -5.419054541427181,
+        "2017": 29.388609743653117,
+        "2018": -5.873667778799563,
+        "2019": 4.979561662636844,
+        "2020": 9.687676224405827,
+        "2021": 62.01538297904599,
+        "2022": -0.003979542608767428,
+        "2023": 29.43314142128561,
+        "2024": 3.8701967280738048,
+        "2025": 13.475239455230748,
+        "2026": 25.085462213144936
+      },
+      "return_quality": {
+        "underwater_pct": 94.05405405405405,
+        "longest_underwater_sessions": 726,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 727,
+        "worst_252_session_return_pct": -20.130271342409966,
+        "positive_252_session_windows_pct": 68.43853820598007,
+        "annualized_downside_deviation_pct": 12.158461601243049
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.555001647421302
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.8629711347551643
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 8.689937222285566
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    },
+    {
+      "profile": "breadth_buffer",
+      "arm": "industry_relative",
+      "bps": 100,
+      "changed_signal_dates": 504,
+      "signal_dates": 592,
+      "benchmark_matched_sessions": 2960,
+      "comparison": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.797724603779347,
+            "win_rate_pct": 10.37487551572059,
+            "dd": 26.368568698256073
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 14.41504722495882,
+            "win_rate_pct": 11.52219873150106,
+            "dd": 34.375423822357774
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth_buffer": {
+          "deltas_pp": {
+            "cagr": -0.076212358393256,
+            "win_rate_pct": 0.068066105801954,
+            "dd": 1.907768521563792
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      },
+      "price_benchmark_sha256": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+      "price_special_session_sha256": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+      "total_return_benchmark_sha256": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+      "official_price_benchmark": {
+        "benchmark": {
+          "cagr": 11.232090126234052,
+          "dd": -38.30235109253165
+        },
+        "portfolio_aligned": {
+          "cagr": 12.78813288760734,
+          "dd": -25.917265600058258
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -10.135766881986763,
+        "median_excess_cagr_pp": -0.7159649498298171,
+        "positive_excess_pct": 45.963013080739735
+      },
+      "official_total_return_benchmark": {
+        "benchmark": {
+          "cagr": 12.444215715386008,
+          "dd": -38.10593207227173
+        },
+        "portfolio_aligned": {
+          "cagr": 12.78813288760734,
+          "dd": -25.917265600058258
+        },
+        "windows": 2217,
+        "min_excess_cagr_pp": -11.502280393724806,
+        "median_excess_cagr_pp": -1.9091456891775938,
+        "positive_excess_pct": 35.13757329724854
+      },
+      "cagr": 12.78813288760734,
+      "dd": -25.917265600058258,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.18923237390969,
+      "median_exposure_pct": 61.14750503222392,
+      "mean_cash_pct": 39.11671378795985,
+      "median_cash_pct": 39.158232492937216,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.500337837837838,
+      "new_entries": 806,
+      "turnover_inr": 165671558.4300001,
+      "fees_inr": 828357.7921500001,
+      "win_rate_pct": 48.98989898989899,
+      "closed_round_trips": 792,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 9.211729475000041,
+        "2016": -7.796605150318692,
+        "2017": 25.389732356382666,
+        "2018": -2.8168175482897517,
+        "2019": 5.459711340689122,
+        "2020": 8.537716041773514,
+        "2021": 55.488568532460405,
+        "2022": -2.348056372967422,
+        "2023": 27.415839606687342,
+        "2024": 8.937917099610626,
+        "2025": 17.14318802262693,
+        "2026": 21.532641968042565
+      },
+      "return_quality": {
+        "underwater_pct": 93.71621621621621,
+        "longest_underwater_sessions": 578,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 579,
+        "worst_252_session_return_pct": -17.251657446079115,
+        "positive_252_session_windows_pct": 69.32447397563676,
+        "annualized_downside_deviation_pct": 11.612327507059808
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.027471449562753
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.07930175170858
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.985926128724217
+        }
+      },
+      "held_unpriced_sessions": 0,
+      "held_unpriced_instrument_sessions": 0,
+      "ever_unpriced_symbols": [],
+      "terminal_unpriced_positions": []
+    }
+  ]
+}

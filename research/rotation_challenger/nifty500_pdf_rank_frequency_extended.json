@@ -1,0 +1,1601 @@
+{
+  "method": "Manual extraction of audited consolidated annual statements; prior year comparatives available only from the dated source report. PDF page numbers are 1-based. Bhavcopy proves historical trading identity.",
+  "documents": [
+    {
+      "symbol": "RELIANCE",
+      "report_year": 2013,
+      "list_response_sha256": "69d22e8497613ecbd264d77f706d144e2b20f7a0e15dc0e6f7c3bcef48d00bb7",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_19_RELIANCE_2012_2013_08052013171218.zip",
+      "pdf_sha256": "39f0bf74cb5ae371b4d4613b016c854bb19b63ff7f4fb44084f4ecd9fbf23cdd",
+      "member": "RIL AR 2013 full file.pdf",
+      "identity_session": "2014-05-22",
+      "identity_sha256": "77438e263b31c6e5f521986973eae46460a34df83db6aef11156909c5c183d0f",
+      "isin": "INE002A01018",
+      "pages": {
+        "audit": 163,
+        "equity": 164,
+        "profit": 165
+      },
+      "reported_unit_inr": 10000000,
+      "facts": [
+        {
+          "period_end": "2012-03-31",
+          "parent_profit_inr": 197240000000,
+          "parent_equity_inr": 1694450000000,
+          "borrowings_inr": 826350000000
+        },
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 208790000000,
+          "parent_equity_inr": 1820300000000,
+          "borrowings_inr": 893220000000
+        }
+      ]
+    },
+    {
+      "symbol": "RELIANCE",
+      "report_year": 2014,
+      "list_response_sha256": "69d22e8497613ecbd264d77f706d144e2b20f7a0e15dc0e6f7c3bcef48d00bb7",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3303_RELIANCE_2013_2014_22052014100211.zip",
+      "pdf_sha256": "2465f1467fc96c488b3a99599536dd109ab81fd77b2d508ba0f5fdcb8ac27f40",
+      "member": "AR_2013_2014.pdf",
+      "identity_session": "2014-05-22",
+      "identity_sha256": "77438e263b31c6e5f521986973eae46460a34df83db6aef11156909c5c183d0f",
+      "isin": "INE002A01018",
+      "pages": {
+        "audit": 221,
+        "equity": 222,
+        "profit": 223
+      },
+      "reported_unit_inr": 10000000,
+      "facts": [
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 224930000000,
+          "parent_equity_inr": 1986700000000,
+          "borrowings_inr": 1338110000000
+        }
+      ]
+    },
+    {
+      "symbol": "HDFCBANK",
+      "report_year": 2013,
+      "list_response_sha256": "627e4ae6a004827146ff9160d4ba5227c240207d9c89a98dcc3a85e88ce4808e",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_108_HDFCBANK_2012_2013_18062013161054.zip",
+      "pdf_sha256": "fc8290a6faf39e34385fd09d52462e08b0b554162d5b78ca730551a52c6cacc6",
+      "member": "AR_2012_2013.pdf",
+      "identity_session": "2014-06-12",
+      "identity_sha256": "79e2e50f38554ceb742713f9dc834ce912d6f417b3f2680cfa47b9a4c0809700",
+      "isin": "INE040A01026",
+      "pages": {
+        "audit": 115,
+        "equity": 116,
+        "profit": 117
+      },
+      "reported_unit_inr": 1000,
+      "facts": [
+        {
+          "period_end": "2012-03-31",
+          "parent_profit_inr": 52470218000,
+          "parent_equity_inr": 302104431000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 68696385000,
+          "parent_equity_inr": 366427277000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "HDFCBANK",
+      "report_year": 2014,
+      "list_response_sha256": "627e4ae6a004827146ff9160d4ba5227c240207d9c89a98dcc3a85e88ce4808e",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3393_HDFCBANK_2013_2014_12062014114216.zip",
+      "pdf_sha256": "689f32a657895a440bca91700012f120629b08b9e5a0f5cf6e0d6750fb97bba7",
+      "member": "AR_2013_2014.pdf",
+      "identity_session": "2014-06-12",
+      "identity_sha256": "79e2e50f38554ceb742713f9dc834ce912d6f417b3f2680cfa47b9a4c0809700",
+      "isin": "INE040A01026",
+      "pages": {
+        "audit": 129,
+        "equity": 130,
+        "profit": 131
+      },
+      "reported_unit_inr": 1000,
+      "facts": [
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 87434850000,
+          "parent_equity_inr": 441666302000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "HINDUNILVR",
+      "report_year": 2013,
+      "list_response_sha256": "f08920ae122dde39fe1ae6532958288f25744d703279a2e85342cfa5766ae921",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_548_HINDUNILVR_2012_2013_16072013100704.zip",
+      "pdf_sha256": "caf6b98fc06aff874a1729ce74effd5b28f03d9e3a47b09b9be9346cef2e400e",
+      "member": "AR_2012_2013.pdf",
+      "identity_session": "2014-06-19",
+      "identity_sha256": "cb912c89aa4093d408ab2228b354e750542bf1c9a4722eb610e182e137da275c",
+      "isin": "INE030A01027",
+      "pages": {
+        "audit": 112,
+        "equity": 116,
+        "profit": 117
+      },
+      "reported_unit_inr": 10000000,
+      "facts": [
+        {
+          "period_end": "2012-03-31",
+          "parent_profit_inr": 27906600000,
+          "parent_equity_inr": 36810800000,
+          "borrowings_inr": 0
+        },
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 38289800000,
+          "parent_equity_inr": 28647700000,
+          "borrowings_inr": 247400000
+        }
+      ]
+    },
+    {
+      "symbol": "HINDUNILVR",
+      "report_year": 2014,
+      "list_response_sha256": "f08920ae122dde39fe1ae6532958288f25744d703279a2e85342cfa5766ae921",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3426_HINDUNILVR_2013_2014_19062014095247.zip",
+      "pdf_sha256": "89e6284c1cab4694cc7da0cb5c215e7d861d2fc32c6572dbb7cd9be66e347219",
+      "member": "AR_2013_2014.pdf",
+      "identity_session": "2014-06-19",
+      "identity_sha256": "cb912c89aa4093d408ab2228b354e750542bf1c9a4722eb610e182e137da275c",
+      "isin": "INE030A01027",
+      "pages": {
+        "audit": 126,
+        "equity": 130,
+        "profit": 131
+      },
+      "reported_unit_inr": 10000000,
+      "facts": [
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 39455700000,
+          "parent_equity_inr": 35372900000,
+          "borrowings_inr": 455800000
+        }
+      ]
+    },
+    {
+      "symbol": "ASIANPAINT",
+      "report_year": 2013,
+      "list_response_sha256": "865876b036b2d994b424315373e679d25d9002346ffaa33222c3cd7b38fcb3ef",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_64_ASIANPAINT_2012_2013_08062013130636.zip",
+      "pdf_sha256": "90080b0a46f6da59761ab6da55284ce5ed22f14c1e8923e2a199567ea6d2b984",
+      "member": "ASIANPAINTS_AR.pdf",
+      "identity_session": "2014-06-05",
+      "identity_sha256": "2cf57b2b0771152a40b357967034801f69a131eb35af2a19b3ba650f8e702adc",
+      "isin": "INE021A01026",
+      "pages": {
+        "audit": 87,
+        "equity": 90,
+        "profit": 91
+      },
+      "reported_unit_inr": 10000000,
+      "facts": [
+        {
+          "period_end": "2012-03-31",
+          "parent_profit_inr": 9887300000,
+          "parent_equity_inr": 27485000000,
+          "borrowings_inr": 3353200000
+        },
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 11138800000,
+          "parent_equity_inr": 33842900000,
+          "borrowings_inr": 2376600000
+        }
+      ]
+    },
+    {
+      "symbol": "ASIANPAINT",
+      "report_year": 2014,
+      "list_response_sha256": "865876b036b2d994b424315373e679d25d9002346ffaa33222c3cd7b38fcb3ef",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3351_ASIANPAINT_2013_2014_05062014090554.zip",
+      "pdf_sha256": "a6cab4f30dca805298e8caa26e2ac13924b6fb7fb4d7816549869f9579996ffe",
+      "member": "Asian Paints Annual Report 2013-14 - uploaded.pdf",
+      "identity_session": "2014-06-05",
+      "identity_sha256": "2cf57b2b0771152a40b357967034801f69a131eb35af2a19b3ba650f8e702adc",
+      "isin": "INE021A01026",
+      "pages": {
+        "audit": 81,
+        "equity": 84,
+        "profit": 85
+      },
+      "reported_unit_inr": 10000000,
+      "facts": [
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 12188100000,
+          "parent_equity_inr": 40392200000,
+          "borrowings_inr": 2400300000
+        }
+      ]
+    },
+    {
+      "symbol": "SUNPHARMA",
+      "report_year": 2023,
+      "list_response_sha256": "e0ab693a64eb974c4caac74c5ccb6e89df7f47e13dcbad2f93125ce20df7ab6d",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_22527_SUNPHARMA_2022_2023_27072023180137.zip",
+      "pdf_sha256": "fe0473bb2ac4f2a82ab27a4462d6aed530bc3ed0622bc471c754024d224e5be4",
+      "member": null,
+      "identity_session": "2023-07-27",
+      "identity_sha256": "be5e42a10d8326c66a5753e6e5ddcbc89d5df386e5a786ea3e9a04d1cd6f8192",
+      "isin": "INE044A01036",
+      "pages": {
+        "audit": 195,
+        "equity": 206,
+        "profit": 207
+      },
+      "reported_unit_inr": 1000000,
+      "facts": [
+        {
+          "period_end": "2022-03-31",
+          "parent_profit_inr": 32727300000,
+          "parent_equity_inr": 480112200000,
+          "borrowings_inr": 9306900000
+        },
+        {
+          "period_end": "2023-03-31",
+          "parent_profit_inr": 84735800000,
+          "parent_equity_inr": 559953800000,
+          "borrowings_inr": 61978800000
+        }
+      ]
+    },
+    {
+      "symbol": "SUNPHARMA",
+      "report_year": 2025,
+      "list_response_sha256": "e0ab693a64eb974c4caac74c5ccb6e89df7f47e13dcbad2f93125ce20df7ab6d",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_26732_SUNPHARMA_2024_2025_A_04072025175058.pdf",
+      "pdf_sha256": "abc0664bb0f83fc60b54898aef71b5554ae95a8eeb7fbe8a3a854309bd84224b",
+      "member": null,
+      "identity_session": "2025-07-04",
+      "identity_sha256": "c192a96cb9788cbdbdebd250161be4f2c69378bf2b38c6754d024057eea97bcc",
+      "isin": "INE044A01036",
+      "pages": {
+        "audit": 215,
+        "equity": 226,
+        "profit": 227
+      },
+      "reported_unit_inr": 1000000,
+      "facts": [
+        {
+          "period_end": "2024-03-31",
+          "parent_profit_inr": 95763800000,
+          "parent_equity_inr": 636667500000,
+          "borrowings_inr": 28456900000
+        },
+        {
+          "period_end": "2025-03-31",
+          "parent_profit_inr": 109290400000,
+          "parent_equity_inr": 722180200000,
+          "borrowings_inr": 18696300000
+        }
+      ]
+    },
+    {
+      "symbol": "TVSMOTOR",
+      "report_year": 2023,
+      "list_response_sha256": "8c7d6eee3b7dc19a91631b2bd2f5ae831a6fb9504975117838b21db38aeef32b",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_22073_TVSMOTOR_2022_2023_26062023203623.zip",
+      "pdf_sha256": "3ed041eba9e1ae4e1fc356037f66f3bc25845137fa909f5bade203535262e40e",
+      "member": null,
+      "identity_session": "2023-06-26",
+      "identity_sha256": "7e5a867fa39df36d86a25833193110bd93b9dc1ec837454884b285a24601f24b",
+      "isin": "INE494B01023",
+      "pages": {
+        "audit": 98,
+        "equity": 102,
+        "profit": 102
+      },
+      "reported_unit_inr": 10000000,
+      "facts": [
+        {
+          "period_end": "2022-03-31",
+          "parent_profit_inr": 7568200000,
+          "parent_equity_inr": 43994500000,
+          "borrowings_inr": 152972800000
+        },
+        {
+          "period_end": "2023-03-31",
+          "parent_profit_inr": 13286700000,
+          "parent_equity_inr": 55050000000,
+          "borrowings_inr": 216262300000
+        }
+      ]
+    },
+    {
+      "symbol": "TVSMOTOR",
+      "report_year": 2025,
+      "list_response_sha256": "8c7d6eee3b7dc19a91631b2bd2f5ae831a6fb9504975117838b21db38aeef32b",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_27117_TVSMOTOR_2024_2025_A_26072025144434.pdf",
+      "pdf_sha256": "098e20f8fba008ee19017fda28e5648a57d80a4c8a60c0e3285c618d2f98c8ad",
+      "member": null,
+      "identity_session": "2025-07-25",
+      "identity_sha256": "bfcfb21d7b3efad91121def0228c3489fa11d1714b41fbee9df151ee8147d9a4",
+      "isin": "INE494B01023",
+      "pages": {
+        "audit": 146,
+        "equity": 150,
+        "profit": 150
+      },
+      "reported_unit_inr": 10000000,
+      "facts": [
+        {
+          "period_end": "2024-03-31",
+          "parent_profit_inr": 16863700000,
+          "parent_equity_inr": 67835100000,
+          "borrowings_inr": 252866200000
+        },
+        {
+          "period_end": "2025-03-31",
+          "parent_profit_inr": 22355600000,
+          "parent_equity_inr": 85033800000,
+          "borrowings_inr": 276157600000
+        }
+      ]
+    },
+    {
+      "symbol": "ASHOKLEY",
+      "report_year": 2014,
+      "list_response_sha256": "455b366281cd1221c1f76645a0e0990e61119163733deaf91fcf7385d727bca3",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3679_ASHOKLEY_2013_2014_08072014121006.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "0ba19b21577db2115a245042ac7291c33c020e83109843c388e6329e2baecef5",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE208A01029",
+      "pages": {
+        "audit": 81,
+        "equity": 82,
+        "profit": 83
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2014-07-08T14:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": -1641224000,
+          "parent_equity_inr": 39892296000,
+          "borrowings_inr": 67556721000
+        }
+      ]
+    },
+    {
+      "symbol": "ASHOKLEY",
+      "report_year": 2015,
+      "list_response_sha256": "455b366281cd1221c1f76645a0e0990e61119163733deaf91fcf7385d727bca3",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6069_ASHOKLEY_2014_2015_05062015200045.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "c5511d3850f1822a5ac95d8f4fa74f1fc612abfc09f42ca8aabe1037159af2af",
+      "identity_session": "2015-06-05",
+      "identity_sha256": "5131c0a80fad38715b031df9c18a0dfec2b25561421c28a92926cd6b504883e6",
+      "isin": "INE208A01029",
+      "pages": {
+        "audit": 98,
+        "equity": 102,
+        "profit": 103
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2015-06-05T22:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 1338901000,
+          "parent_equity_inr": 45113056000,
+          "borrowings_inr": 70460387000
+        }
+      ]
+    },
+    {
+      "symbol": "HINDPETRO",
+      "report_year": 2014,
+      "list_response_sha256": "71263415b8a98269107392f960aab1d3b43813f11ff496855aa810dafdb135d2",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4295_HINDPETRO_2013_2014_13082014170338.zip",
+      "member": "HPCL Annual Report 2014.pdf",
+      "pdf_sha256": "8bb4aa4ceb32fbcee2e416c9e24a4a9fcbeb5aecd5bec0c965b49e0417f99bbf",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE094A01015",
+      "pages": {
+        "audit": 108,
+        "equity": 110,
+        "profit": 111
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2014-08-13T20:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 5013000000,
+          "parent_equity_inr": 133585700000,
+          "borrowings_inr": 431922300000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 10803700000,
+          "parent_equity_inr": 139987300000,
+          "borrowings_inr": 473058300000
+        }
+      ]
+    },
+    {
+      "symbol": "HINDPETRO",
+      "report_year": 2015,
+      "list_response_sha256": "71263415b8a98269107392f960aab1d3b43813f11ff496855aa810dafdb135d2",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_7108_HINDPETRO_2014_2015_20082015124243.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "02c788c0ff7f1ef65c003cba48fe2cce29b553fc2e26ca64df606804aa609159",
+      "identity_session": "2015-08-21",
+      "identity_sha256": "8fe5e3e2fa46ed5525ed2ba6f266de2f166370ad5df3e1cab15bd352bf3e22c1",
+      "isin": "INE094A01015",
+      "pages": {
+        "audit": 130,
+        "equity": 136,
+        "profit": 137
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2015-08-20T14:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 14985800000,
+          "parent_equity_inr": 139244100000,
+          "borrowings_inr": 331390300000
+        }
+      ]
+    },
+    {
+      "symbol": "MARUTI",
+      "report_year": 2014,
+      "list_response_sha256": "3e9d701167747fc24fa6d5af60f1c561e5c622d5d66e8d526617bfdcb642dcdf",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4291_MARUTI_2013_2014_13082014170525.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "b4100898e0702b75e5c8e6092c5116262daa3cac5b4eadfc516bbf0d1fc45129",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE585B01010",
+      "pages": {
+        "audit": 136,
+        "equity": 138,
+        "profit": 139
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2014-08-13T19:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 24692000000,
+          "parent_equity_inr": 190278000000,
+          "borrowings_inr": 15688000000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 28529000000,
+          "parent_equity_inr": 214964000000,
+          "borrowings_inr": 18653000000
+        }
+      ]
+    },
+    {
+      "symbol": "BPCL",
+      "report_year": 2014,
+      "list_response_sha256": "96eb2889dc39fb06fcbadb31e9e19ce9dff7cc6d65a550c445df04a0639a1357",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4517_BPCL_2013_2014_27082014130121.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "b6c8ba4a7725b39a44119cd2ee92e8ee4a00f6634df08ed1a31bbfbad8d840bc",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE029A01011",
+      "pages": {
+        "audit": 158,
+        "equity": 160,
+        "profit": 161
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2014-08-27T15:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 18808300000,
+          "parent_equity_inr": 167755400000,
+          "borrowings_inr": 328603800000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 39106800000,
+          "parent_equity_inr": 194262700000,
+          "borrowings_inr": 327985400000
+        }
+      ]
+    },
+    {
+      "symbol": "TATAELXSI",
+      "report_year": 2014,
+      "list_response_sha256": "126529693f7dc6ea42f720606b87af5bbe1e8dc7bf151a7bcc1e6db7b00a010b",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3528_TATAELXSI_2013_2014_30062014110546.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "85f1f02087df978128f48bdebc4c8d1d071c4df323e4efef4e9d1f042313ac4f",
+      "identity_session": "2015-01-15",
+      "identity_sha256": "3670237e7f9b6b57ecb4afc4705097ca725ebcda28fcc6b9cc1994523e7767c4",
+      "isin": "INE670A01012",
+      "pages": {
+        "audit": 65,
+        "equity": 66,
+        "profit": 67
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2014-06-30T13:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 213082000,
+          "parent_equity_inr": 1951732000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 722619000,
+          "parent_equity_inr": 2357109000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "TATAELXSI",
+      "report_year": 2015,
+      "list_response_sha256": "126529693f7dc6ea42f720606b87af5bbe1e8dc7bf151a7bcc1e6db7b00a010b",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6336_TATAELXSI_2014_2015_06072015115003.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "a77d1ac358a63575a06ad5a12538e5e5f89a539fad6bfbe43899ff0cb4a22deb",
+      "identity_session": "2015-07-03",
+      "identity_sha256": "1167a8da950204738dc6a3e4ac5d23f7f1f0e4e862be304b7d3fc038a2f05e89",
+      "isin": "INE670A01012",
+      "pages": {
+        "audit": 78,
+        "equity": 79,
+        "profit": 80
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2015-07-06T12:15:02+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 1020209000,
+          "parent_equity_inr": 2834275000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "GLENMARK",
+      "report_year": 2014,
+      "list_response_sha256": "2644b3b9f1a7f68c3bc73b3895d2b8d4d431056a48e21488c86da42b66a7a890",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3537_GLENMARK_2013_2014_01072014102316.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "1a356a448de7ed30a66b9c4723f937886f2ba92879935a1da199d2e05ef79cfc",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE935A01035",
+      "pages": {
+        "audit": 93,
+        "equity": 94,
+        "profit": 95
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2014-07-01T12:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 6200330000,
+          "parent_equity_inr": 27630250000,
+          "borrowings_inr": 27648690000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 5422750000,
+          "parent_equity_inr": 29832800000,
+          "borrowings_inr": 32669720000
+        }
+      ]
+    },
+    {
+      "symbol": "GLENMARK",
+      "report_year": 2015,
+      "list_response_sha256": "2644b3b9f1a7f68c3bc73b3895d2b8d4d431056a48e21488c86da42b66a7a890",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_7441_GLENMARK_2014_2015_31082015110247.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "76b4d9e1fcffe334d07a2380fb88f478b19ad9094b9448e3060bebaf89d64f55",
+      "identity_session": "2015-08-28",
+      "identity_sha256": "41f9a0030c6cb03c46a8ef464bbfd241eb01690450a3295a98ce2ded3e6c03fb",
+      "isin": "INE935A01035",
+      "pages": {
+        "audit": 129,
+        "equity": 130,
+        "profit": 131
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2015-08-31T13:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 4753100000,
+          "parent_equity_inr": 30003360000,
+          "borrowings_inr": 37999320000
+        }
+      ]
+    },
+    {
+      "symbol": "WOCKPHARMA",
+      "report_year": 2014,
+      "list_response_sha256": "2d2a1c06ac98857bdfd6ae3eb3d65275dbcbbfbae67db7e90ca9ff5b899cbb63",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4436_WOCKPHARMA_2013_2014_26082014115020.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "9e69d773b6436329ade2654dbec114caac386a720ca124fdca6f9de7cbd872c2",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE049B01025",
+      "pages": {
+        "audit": 27,
+        "equity": 28,
+        "profit": 29
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2014-08-26T13:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 8407100000,
+          "parent_equity_inr": 35814700000,
+          "borrowings_inr": 13125000000
+        }
+      ]
+    },
+    {
+      "symbol": "WOCKPHARMA",
+      "report_year": 2015,
+      "list_response_sha256": "2d2a1c06ac98857bdfd6ae3eb3d65275dbcbbfbae67db7e90ca9ff5b899cbb63",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_7074_WOCKPHARMA_2014_2015_17082015115441.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "3f72661ba5294b0b861d512c5c3e7a4a9b9417d742194bc013968640d53700b2",
+      "identity_session": "2015-08-14",
+      "identity_sha256": "f3da8193ba57ae576865b3a8ed1aa2f470e22987364e6215a135315abdeae4aa",
+      "isin": "INE049B01025",
+      "pages": {
+        "audit": 31,
+        "equity": 34,
+        "profit": 35
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2015-08-17T13:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 4049100000,
+          "parent_equity_inr": 37153500000,
+          "borrowings_inr": 15331200000
+        }
+      ]
+    },
+    {
+      "symbol": "LUPIN",
+      "report_year": 2014,
+      "list_response_sha256": "2b4a440e21d14f86f9bb6d6d957f71c3f2af7b402b3dafe2234d00e4687d2c5e",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3778_LUPIN_2013_2014_15072014124825.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "69fcf7f7aee533ecd44ddf7cca2aa06d748fb4602e98b32afa2476662191a1ea",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE326A01037",
+      "pages": {
+        "audit": 101,
+        "equity": 102,
+        "profit": 103
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2014-07-15T14:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 13141600000,
+          "parent_equity_inr": 52041800000,
+          "borrowings_inr": 9738800000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 18363700000,
+          "parent_equity_inr": 69315700000,
+          "borrowings_inr": 5533400000
+        }
+      ]
+    },
+    {
+      "symbol": "LUPIN",
+      "report_year": 2015,
+      "list_response_sha256": "2b4a440e21d14f86f9bb6d6d957f71c3f2af7b402b3dafe2234d00e4687d2c5e",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6496_LUPIN_2014_2015_14072015110358.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "ae482619ffcf89c409469bb43b39b865b54673c30dd3777c9c6e2d11f9c43e1e",
+      "identity_session": "2015-07-17",
+      "identity_sha256": "8aa4101f426d7faf288b85f9fa0acbac48365260fcc48fe5d43841f2725b404b",
+      "isin": "INE326A01037",
+      "pages": {
+        "audit": 121,
+        "equity": 125,
+        "profit": 126
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2015-07-14T13:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 24032400000,
+          "parent_equity_inr": 88740600000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "ZEEL",
+      "report_year": 2014,
+      "list_response_sha256": "742299c2525f506ae2ef859a0fa8a19067fb08d41616df6c95d08eec21adc56e",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3465_ZEEL_2013_2014_24062014100535.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "94954fedf666118cc360d73a881875b4f675a58d7d25b4c3c7ad7503798bf3b5",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE256A01028",
+      "pages": {
+        "audit": 143,
+        "equity": 144,
+        "profit": 145
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2014-06-24T12:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 7196000000,
+          "parent_equity_inr": 39115000000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 8921000000,
+          "parent_equity_inr": 47377000000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "ZEEL",
+      "report_year": 2015,
+      "list_response_sha256": "742299c2525f506ae2ef859a0fa8a19067fb08d41616df6c95d08eec21adc56e",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6152_ZEEL_2014_2015_24062015110445.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "353cb3d6920e7a9d44cb48dd9a3dacd7734f423838e899a6f5a4d4e68b58db79",
+      "identity_session": "2015-06-26",
+      "identity_sha256": "e3e32fab2e49e88f1046a04dda7bcee8cdbdcbb702e648c49a4857de4bcf1d8c",
+      "isin": "INE256A01028",
+      "pages": {
+        "audit": 167,
+        "equity": 172,
+        "profit": 173
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2015-06-24T13:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 9775000000,
+          "parent_equity_inr": 55498000000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "UPL",
+      "report_year": 2014,
+      "list_response_sha256": "f8aa79e5edf7415a88c964d84bad8a7568c605a487491588569a46310e2bf7a1",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4111_UPL_2013_2014_04082014124247.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "5ade4db7df3b3744c08654e9c461bbf721629d06889b4ac97a1788a8f88104d8",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE628A01036",
+      "pages": {
+        "audit": 129,
+        "equity": 130,
+        "profit": 131
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2014-08-04T14:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 7746000000,
+          "parent_equity_inr": 46452200000,
+          "borrowings_inr": 39270200000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 9497900000,
+          "parent_equity_inr": 52474200000,
+          "borrowings_inr": 28609600000
+        }
+      ]
+    },
+    {
+      "symbol": "UPL",
+      "report_year": 2015,
+      "list_response_sha256": "f8aa79e5edf7415a88c964d84bad8a7568c605a487491588569a46310e2bf7a1",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6262_UPL_2014_2015_02072015140439.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "611ca1421e28ba31222c4af73308c99187a3b5dc7c30a1943990fc97562e9ce4",
+      "identity_session": "2015-07-03",
+      "identity_sha256": "1167a8da950204738dc6a3e4ac5d23f7f1f0e4e862be304b7d3fc038a2f05e89",
+      "isin": "INE628A01036",
+      "pages": {
+        "audit": 78,
+        "equity": 80,
+        "profit": 80
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2015-07-02T16:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 11440300000,
+          "parent_equity_inr": 58603300000,
+          "borrowings_inr": 27814500000
+        }
+      ]
+    },
+    {
+      "symbol": "INFY",
+      "report_year": 2015,
+      "list_response_sha256": "96035c2d149a872297badfd564549a889bf0fe0515a8b22ebf07a0ff8ae0ab63",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6038_INFY_2014_2015_25052015182909.zip",
+      "member": "INFY/Infosys_Annual_Report_2014-15.pdf",
+      "pdf_sha256": "6e166f72a7bfe340fa237e249183819a0eaf50bbe3ca0ce59e528348a42a6c1c",
+      "identity_session": "2015-05-22",
+      "identity_sha256": "d6f85025538269fd1fbd752a1e4aec1ace5afa0acc40ed8608ebc9bfc557eae3",
+      "isin": "INE009A01021",
+      "pages": {
+        "audit": 115,
+        "equity": 116,
+        "profit": 117
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2015-05-25T19:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 106560000000,
+          "parent_equity_inr": 445300000000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 123720000000,
+          "parent_equity_inr": 507360000000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "VOLTAS",
+      "report_year": 2014,
+      "list_response_sha256": "22d93f104d485fa4a36aedd4fe042ef5083232fb145f5dce3d1dc024f4d64fda",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4112_VOLTAS_2013_2014_04082014124648.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "ec5ae06fd5b47f0972699e2eb9c856d30e77517172f085e27e54e3d680b08e11",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE226A01021",
+      "pages": {
+        "audit": 120,
+        "equity": 121,
+        "profit": 122
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2014-08-04T14:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 2077772000,
+          "parent_equity_inr": 16256220000,
+          "borrowings_inr": 2612372000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 2453571000,
+          "parent_equity_inr": 18193211000,
+          "borrowings_inr": 2628908000
+        }
+      ]
+    },
+    {
+      "symbol": "VOLTAS",
+      "report_year": 2015,
+      "list_response_sha256": "22d93f104d485fa4a36aedd4fe042ef5083232fb145f5dce3d1dc024f4d64fda",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6349_VOLTAS_2014_2015_08072015175729.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "7a2eeb05225adabdd86697d2aabcc2e2eac311380a3c1b267fcc0c667a696eb5",
+      "identity_session": "2015-07-10",
+      "identity_sha256": "ac264e5f4e9655ee58abd436c95d8897adde865b1865a1a4f56647f2b1daa66b",
+      "isin": "INE226A01021",
+      "pages": {
+        "audit": 138,
+        "equity": 142,
+        "profit": 143
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2015-07-08T19:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 3843369000,
+          "parent_equity_inr": 21020734000,
+          "borrowings_inr": 1216720000
+        }
+      ]
+    },
+    {
+      "symbol": "ADANIPORTS",
+      "report_year": 2014,
+      "list_response_sha256": "ffc7da8be471d1e06cd11051b962e87cce773b8d432047bf456e87172c70315c",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3828_ADANIPORTS_2013_2014_16072014114456.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "9b330417d0cae51bea8632429c9a4953b77babe218c43e2cc081ff11bf226dac",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE742F01042",
+      "pages": {
+        "audit": 125,
+        "equity": 127,
+        "profit": 128
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2014-07-16T15:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 16232200000,
+          "parent_equity_inr": 63962700000,
+          "borrowings_inr": 106622000000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 17396400000,
+          "parent_equity_inr": 87681000000,
+          "borrowings_inr": 116939600000
+        }
+      ]
+    },
+    {
+      "symbol": "ADANIPORTS",
+      "report_year": 2015,
+      "list_response_sha256": "ffc7da8be471d1e06cd11051b962e87cce773b8d432047bf456e87172c70315c",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6686_ADANIPORTS_2014_2015_24072015140749.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "f967d2f82af6cb61553f447ac73d02da5d1b67c9a337de668171ee5400ac04d5",
+      "identity_session": "2015-07-24",
+      "identity_sha256": "f2f484ee1bc86f943f8c302d146fd90b03fb277ba5c72bde316a62e09ee6faeb",
+      "isin": "INE742F01042",
+      "pages": {
+        "audit": 139,
+        "equity": 147,
+        "profit": 148
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2015-07-24T16:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 23143300000,
+          "parent_equity_inr": 107678700000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "DIVISLAB",
+      "report_year": 2014,
+      "list_response_sha256": "8fda3d28cda2d3e8452c1368ff60071ba4d19d629431811f9497365ee6bf8407",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4108_DIVISLAB_2013_2014_04082014123754.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "5548a4636e791a516d8ae3047fb2180bebeeb61ca4555e0061744ce73275efb7",
+      "identity_session": "2015-03-09",
+      "identity_sha256": "521b4bdb542f9b8191aa130e38fabb7d1fb8bc6f39a51bb6306edbaba0b21f98",
+      "isin": "INE361B01024",
+      "pages": {
+        "audit": 69,
+        "equity": 70,
+        "profit": 71
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2014-08-04T14:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 6020130000,
+          "parent_equity_inr": 25005966000,
+          "borrowings_inr": 326149000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 7733381000,
+          "parent_equity_inr": 29633497000,
+          "borrowings_inr": 178743000
+        }
+      ]
+    },
+    {
+      "symbol": "DIVISLAB",
+      "report_year": 2015,
+      "list_response_sha256": "8fda3d28cda2d3e8452c1368ff60071ba4d19d629431811f9497365ee6bf8407",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6948_DIVISLAB_2014_2015_11082015143031.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "0f2bf16c60d8da7bcfd9918c06ff3982aa5173346c60b7a85f81b3efa22d6da2",
+      "identity_session": "2015-08-14",
+      "identity_sha256": "f3da8193ba57ae576865b3a8ed1aa2f470e22987364e6215a135315abdeae4aa",
+      "isin": "INE361B01024",
+      "pages": {
+        "audit": 100,
+        "equity": 101,
+        "profit": 102
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2015-08-11T16:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 8515218000,
+          "parent_equity_inr": 34953598000,
+          "borrowings_inr": 261212000
+        }
+      ]
+    },
+    {
+      "symbol": "ULTRACEMCO",
+      "report_year": 2014,
+      "list_response_sha256": "add846105d007ed07ca9337327fe2334d9d8347c0d88b0d962c9cedb3229529d",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3771_ULTRACEMCO_2013_2014_10072014145234.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "7094d274d930bda75a2bb74158f665aa748b0e4cb2bf1fa6c27dba1addeda542",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE481G01011",
+      "pages": {
+        "audit": 130,
+        "equity": 132,
+        "profit": 133
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2014-07-10T17:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 26777300000,
+          "parent_equity_inr": 152295900000,
+          "borrowings_inr": 63964100000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 22060300000,
+          "parent_equity_inr": 171819000000,
+          "borrowings_inr": 70053200000
+        }
+      ]
+    },
+    {
+      "symbol": "BHARATFORG",
+      "report_year": 2014,
+      "list_response_sha256": "1a5877a0c8546beb603cd202a20a5929ff2820515dd94c5772374b084f4094dc",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4225_BHARATFORG_2013_2014_12082014120103.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "9757eb816a6902bf788a444639c606569d1efc8211d29659e6919bdcb2b56e34",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE465A01025",
+      "pages": {
+        "audit": 136,
+        "equity": 138,
+        "profit": 140
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2014-08-12T14:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 2475750000,
+          "parent_equity_inr": 22563890000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 4985290000,
+          "parent_equity_inr": 26832410000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "CIPLA",
+      "report_year": 2014,
+      "list_response_sha256": "75952c452098a002b64fd7c9104a6efac02359ba842e715dfafeb507f7e93af5",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4177_CIPLA_2013_2014_08082014092839.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "77fa15695114d529c2df9630f96c8b5faffef1a5fefa0e776ea10169083ba22d",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE059A01026",
+      "pages": {
+        "audit": 100,
+        "equity": 102,
+        "profit": 103
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2014-08-08T12:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 15448500000,
+          "parent_equity_inr": 90186800000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 13884100000,
+          "parent_equity_inr": 100503500000,
+          "borrowings_inr": 12283400000
+        }
+      ]
+    },
+    {
+      "symbol": "CIPLA",
+      "report_year": 2015,
+      "list_response_sha256": "75952c452098a002b64fd7c9104a6efac02359ba842e715dfafeb507f7e93af5",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6752_CIPLA_2014_2015_28072015105242.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "9380514b5a882394e38082d6b64196acaa5b82e5298ee15a282803e4b3487719",
+      "identity_session": "2015-07-31",
+      "identity_sha256": "876dd3fb2667294c6599f836e0e226d843d619f1a8ca0e4952402d90d095cbb0",
+      "isin": "INE059A01026",
+      "pages": {
+        "audit": 129,
+        "equity": 134,
+        "profit": 135
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2015-07-28T12:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 11807700000,
+          "parent_equity_inr": 107892400000,
+          "borrowings_inr": 17017600000
+        }
+      ]
+    },
+    {
+      "symbol": "DABUR",
+      "report_year": 2014,
+      "list_response_sha256": "95ccdd694277b656ee6ba5446119aee1e4bb831eaa8b3efe05b5e5e812f95131",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3509_DABUR_2013_2014_27062014100814.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "4400c4c139b0bbe7aa08c96711cf04dca50cf14188ea50130868e34a5c56046c",
+      "identity_session": "2015-01-30",
+      "identity_sha256": "226f73b58789ed154adbe5dce6ba799c8d74b1bb3b3e8c15b049d837bb06c5d6",
+      "isin": "INE016A01026",
+      "pages": {
+        "audit": 108,
+        "equity": 109,
+        "profit": 110
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2014-06-27T12:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 7634200000,
+          "parent_equity_inr": 20952100000,
+          "borrowings_inr": 11513500000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 9139200000,
+          "parent_equity_inr": 26559600000,
+          "borrowings_inr": 7081400000
+        }
+      ]
+    },
+    {
+      "symbol": "DABUR",
+      "report_year": 2015,
+      "list_response_sha256": "95ccdd694277b656ee6ba5446119aee1e4bb831eaa8b3efe05b5e5e812f95131",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6203_DABUR_2014_2015_02072015141326.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "1b8f4ebfd8e25ceb3ea2ea9c51c6cbecba9cdf5208983a759a6ea8c800cc0efa",
+      "identity_session": "2015-07-03",
+      "identity_sha256": "1167a8da950204738dc6a3e4ac5d23f7f1f0e4e862be304b7d3fc038a2f05e89",
+      "isin": "INE016A01026",
+      "pages": {
+        "audit": 148,
+        "equity": 152,
+        "profit": 153
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2015-07-02T16:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 10658300000,
+          "parent_equity_inr": 33541400000,
+          "borrowings_inr": 7335600000
+        }
+      ]
+    },
+    {
+      "symbol": "AUROPHARMA",
+      "report_year": 2014,
+      "list_response_sha256": "1167c4a93323ce4d8e6d44dbcfdf5270a6dfa72fc10a8d1bb7a7d74edda93e0b",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4114_AUROPHARMA_2013_2014_04082014125125.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "47a1c76d0b89cd07ece7268590223504450c86f811512a2c91efe43fe179b793",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE406A01037",
+      "pages": {
+        "audit": 103,
+        "equity": 104,
+        "profit": 105
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2014-08-04T14:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 2938600000,
+          "parent_equity_inr": 26057600000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 11728500000,
+          "parent_equity_inr": 37501500000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "AUROPHARMA",
+      "report_year": 2015,
+      "list_response_sha256": "1167c4a93323ce4d8e6d44dbcfdf5270a6dfa72fc10a8d1bb7a7d74edda93e0b",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6862_AUROPHARMA_2014_2015_03082015112441.zip",
+      "member": "AR_2014_2015.pdf",
+      "pdf_sha256": "4b9bab49b5ec8d9bffc740db36f883fdc368f72e7e5aafb49db44958b5d69148",
+      "identity_session": "2015-07-17",
+      "identity_sha256": "8aa4101f426d7faf288b85f9fa0acbac48365260fcc48fe5d43841f2725b404b",
+      "isin": "INE406A01037",
+      "pages": {
+        "audit": 140,
+        "equity": 144,
+        "profit": 145
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2015-08-03T13:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2015-03-31",
+          "parent_profit_inr": 15757700000,
+          "parent_equity_inr": 51559100000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "LICHSGFIN",
+      "report_year": 2014,
+      "list_response_sha256": "24290b28d9d5f4dcdbcb1ef84bb19c769f552861a393411a82ef99ab513cf2f1",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3984_LICHSGFIN_2013_2014_22072014161009.zip",
+      "member": "AR_2013_2014.pdf",
+      "pdf_sha256": "80ded99ed03d0c7ae2cbfc24768ba73e29bef2f8ef7dee69274e730d936d9f44",
+      "identity_session": "2015-01-01",
+      "identity_sha256": "c13be02ec70c85ef029ec1542170e7c335c4cb925aee506c7ccbfcee19f5fc3e",
+      "isin": "INE115A01026",
+      "pages": {
+        "audit": 113,
+        "equity": 114,
+        "profit": 115
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2014-07-22T18:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2013-03-31",
+          "parent_profit_inr": 10475126000,
+          "parent_equity_inr": 65333697000,
+          "borrowings_inr": 587051814000
+        },
+        {
+          "period_end": "2014-03-31",
+          "parent_profit_inr": 13182041000,
+          "parent_equity_inr": 75858801000,
+          "borrowings_inr": 714504396000
+        }
+      ]
+    },
+    {
+      "symbol": "APOLLOHOSP",
+      "report_year": 2020,
+      "list_response_sha256": "d6e41fa5c2e0d7089ff03ccc46ad38737750348dc08f18b990ff795807bfd3b5",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_17104_APOLLOHOSP_2019_2020_01092020184217.zip",
+      "member": "AR_2019_2020.pdf",
+      "pdf_sha256": "558d98e928065f5836baf4f1e6268cc96d9f0969b60db059aeee43361c296bd6",
+      "identity_session": "2020-09-01",
+      "identity_sha256": "f22e9a6397b954067cbeace76a6f791aa8f901d1537188153d47356e86aa1b9c",
+      "isin": "INE437A01024",
+      "pages": {
+        "audit": 150,
+        "equity": 155,
+        "profit": 155
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2020-09-01T20:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2019-03-31",
+          "parent_profit_inr": 2360000000,
+          "parent_equity_inr": 33335000000,
+          "borrowings_inr": 34503000000
+        },
+        {
+          "period_end": "2020-03-31",
+          "parent_profit_inr": 4548000000,
+          "parent_equity_inr": 33391000000,
+          "borrowings_inr": 33495000000
+        }
+      ]
+    },
+    {
+      "symbol": "BATAINDIA",
+      "report_year": 2018,
+      "list_response_sha256": "7694d2c0131b997f43840df5fe0ad546ab8a98df2134724ff965aff96471bcea",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_12630_BATAINDIA_2017_2018_26072018145229.zip",
+      "member": "AR_2017_2018.pdf",
+      "pdf_sha256": "bd0a0237f544a7cd36422f62a4ccbbf432962a525ed19b5226de47204c37dbf2",
+      "identity_session": "2018-07-26",
+      "identity_sha256": "5307302e524ae31f68535a5d5e0cb671e2926a3d13bae6e78e36a78190381a67",
+      "isin": "INE176A01028",
+      "pages": {
+        "audit": 164,
+        "equity": 169,
+        "profit": 170
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2018-07-26T16:00:26+05:30",
+      "facts": [
+        {
+          "period_end": "2017-03-31",
+          "parent_profit_inr": 1589510000,
+          "parent_equity_inr": 13243230000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2018-03-31",
+          "parent_profit_inr": 2205130000,
+          "parent_equity_inr": 14746910000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "BIOCON",
+      "report_year": 2019,
+      "list_response_sha256": "94ab85e5bae40295ce92d6bcd3b4d53f3e9ff719d4d95698edf0d8c403caae21",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_14628_BIOCON_2018_2019_28062019165305.zip",
+      "member": "AR_2018_2019.pdf",
+      "pdf_sha256": "7d991c06e30fa7a743e9951bcd67622b316a214d5c80ad0869ff3737b9b21ac3",
+      "identity_session": "2019-02-13",
+      "identity_sha256": "ae076fd6db7cc778863fdfce55cf5736f97423d925a7edb4653de74e0e384ae2",
+      "isin": "INE376G01013",
+      "pages": {
+        "audit": 239,
+        "equity": 245,
+        "profit": 246
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2019-06-28T18:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2018-03-31",
+          "parent_profit_inr": 3724000000,
+          "parent_equity_inr": 51808000000,
+          "borrowings_inr": 19201000000
+        },
+        {
+          "period_end": "2019-03-31",
+          "parent_profit_inr": 9053000000,
+          "parent_equity_inr": 60980000000,
+          "borrowings_inr": 18028000000
+        }
+      ]
+    },
+    {
+      "symbol": "DIVISLAB",
+      "report_year": 2018,
+      "list_response_sha256": "8fda3d28cda2d3e8452c1368ff60071ba4d19d629431811f9497365ee6bf8407",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_13435_DIVISLAB_2017_2018_17092018091150.zip",
+      "member": "AR_2017_2018.pdf",
+      "pdf_sha256": "70881df33438a68caabd621b7870fd7f06d020ca2d13994ae919aabfc31e7187",
+      "identity_session": "2018-09-18",
+      "identity_sha256": "da77c3b94914ea98985984e81f5d562a2b992c58eada9bcc6060647fada16517",
+      "isin": "INE361B01024",
+      "pages": {
+        "audit": 140,
+        "equity": 143,
+        "profit": 144
+      },
+      "reported_unit_inr": 100000,
+      "verified_dissemination_ist": "2018-09-17T12:00:32+05:30",
+      "facts": [
+        {
+          "period_end": "2017-03-31",
+          "parent_profit_inr": 10604200000,
+          "parent_equity_inr": 53573900000,
+          "borrowings_inr": null
+        },
+        {
+          "period_end": "2018-03-31",
+          "parent_profit_inr": 8770100000,
+          "parent_equity_inr": 59248000000,
+          "borrowings_inr": null
+        }
+      ]
+    },
+    {
+      "symbol": "PIDILITIND",
+      "report_year": 2018,
+      "list_response_sha256": "2d1acab4a74988e6aa8aaccbaef91e5a71a444d8d04b3ad9aa69db29bf89a2e6",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_13275_PIDILITIND_2017_2018_31082018164321.zip",
+      "member": "AR_2017_2018.pdf",
+      "pdf_sha256": "857f73996f160007d9585aa5ec5004fae4747717290ec5e87d30623657dbabd3",
+      "identity_session": "2018-09-03",
+      "identity_sha256": "e7e1dbf71470e3ed31ddf80121a1d1d09046951eaca0d2a584448f0a6f8089b9",
+      "isin": "INE318A01026",
+      "pages": {
+        "audit": 159,
+        "equity": 163,
+        "profit": 164
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2018-08-31T18:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2017-03-31",
+          "parent_profit_inr": 8599900000,
+          "parent_equity_inr": 34709100000,
+          "borrowings_inr": 975100000
+        },
+        {
+          "period_end": "2018-03-31",
+          "parent_profit_inr": 9623500000,
+          "parent_equity_inr": 35740400000,
+          "borrowings_inr": 1225500000
+        }
+      ]
+    },
+    {
+      "symbol": "SRF",
+      "report_year": 2019,
+      "list_response_sha256": "17a8834c4bbd39e41cdc2512b047c536405c148fb05a28796c9d4c8e9c90d05b",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_14871_SRF_2018_2019_13072019141948.zip",
+      "member": "AR_2018_2019.pdf",
+      "pdf_sha256": "5965ae8cc9c57c149fb2a9ded2a62014e45e394138929a36f15fbc7b9fcb0c2e",
+      "identity_session": "2019-07-12",
+      "identity_sha256": "a8b186a099bcc32b5ca14ead65c429229460b967cdc5deff8105171e9a302bdd",
+      "isin": "INE647A01010",
+      "pages": {
+        "audit": 170,
+        "equity": 178,
+        "profit": 180
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2019-07-13T16:05:02+05:30",
+      "facts": [
+        {
+          "period_end": "2018-03-31",
+          "parent_profit_inr": 4617100000,
+          "parent_equity_inr": 35645300000,
+          "borrowings_inr": 27580400000
+        },
+        {
+          "period_end": "2019-03-31",
+          "parent_profit_inr": 6416300000,
+          "parent_equity_inr": 41292700000,
+          "borrowings_inr": 32887300000
+        }
+      ]
+    },
+    {
+      "symbol": "INDHOTEL",
+      "report_year": 2022,
+      "list_response_sha256": "8c05045381b62b1f73c86019d922f86a2be868aae0418568b4c21c1858b2a58c",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_20034_INDHOTEL_2021_2022_07062022194142.zip",
+      "member": null,
+      "pdf_sha256": "bbe9ea1f971191b380339803412c82fb617c295d74aefc2257fafcc690edb674",
+      "identity_session": "2022-06-09",
+      "identity_sha256": "bb99ccf38fdc51f7a7f73c9ad63150d1c9c249a557c6ae47e7d099ff2f7041db",
+      "isin": "INE053A01029",
+      "pages": {
+        "audit": 131,
+        "equity": 136,
+        "profit": 136
+      },
+      "reported_unit_inr": 10000000,
+      "verified_dissemination_ist": "2022-06-07T21:05:03+05:30",
+      "facts": [
+        {
+          "period_end": "2021-03-31",
+          "parent_profit_inr": -7201100000,
+          "parent_equity_inr": 36484400000,
+          "borrowings_inr": 36328400000
+        },
+        {
+          "period_end": "2022-03-31",
+          "parent_profit_inr": -2477200000,
+          "parent_equity_inr": 70622500000,
+          "borrowings_inr": 19847600000
+        }
+      ]
+    },
+    {
+      "symbol": "SUNPHARMA",
+      "report_year": 2022,
+      "list_response_sha256": "e0ab693a64eb974c4caac74c5ccb6e89df7f47e13dcbad2f93125ce20df7ab6d",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_20619_SUNPHARMA_2021_2022_05082022171004.zip",
+      "member": null,
+      "pdf_sha256": "5442840df4ccf2c661c619c52a7f286920eb6e34101a2d8a34bf8dc6dabc09b1",
+      "identity_session": "2022-08-04",
+      "identity_sha256": "fb49642c2ac9102a9127a86d93093961bb94d302d5f07a6fb4369fe95edee0c2",
+      "isin": "INE044A01036",
+      "pages": {
+        "audit": 201,
+        "equity": 212,
+        "profit": 213
+      },
+      "reported_unit_inr": 1000000,
+      "verified_dissemination_ist": "2022-08-05T19:20:09+05:30",
+      "facts": [
+        {
+          "period_end": "2021-03-31",
+          "parent_profit_inr": 29038200000,
+          "parent_equity_inr": 464627800000,
+          "borrowings_inr": 35234900000
+        },
+        {
+          "period_end": "2022-03-31",
+          "parent_profit_inr": 32727300000,
+          "parent_equity_inr": 480112200000,
+          "borrowings_inr": 9306900000
+        }
+      ]
+    }
+  ]
+}

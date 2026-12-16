@@ -1,0 +1,171 @@
+{
+  "results": [
+    {
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "return": 177.16,
+      "cagr": 8.902471601415796,
+      "dd": -33.039310393840246,
+      "closed": 857,
+      "open": 8,
+      "pf": 1.34,
+      "win_rate": 40.84014002333722,
+      "exposure": 70.2,
+      "large_moves": 0,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.074093283365643
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6136014977370768
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.904111495174704
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "return": 219.28,
+      "cagr": 10.19910227193257,
+      "dd": -31.761661479982017,
+      "closed": 781,
+      "open": 8,
+      "pf": 1.45,
+      "win_rate": 40.71702944942381,
+      "exposure": 63.0,
+      "large_moves": 0,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.87961737718306
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.37220117631512073
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.498750258286716
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "return": 115.23,
+      "cagr": 6.622655750442208,
+      "dd": -40.71622909717909,
+      "closed": 863,
+      "open": 8,
+      "pf": 1.25,
+      "win_rate": 39.860950173812284,
+      "exposure": 70.3,
+      "large_moves": 0,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.6966027166106787
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.5509039484723465
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.996987177718844
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "return": 141.83,
+      "cagr": 7.667112507672602,
+      "dd": -40.41694942375492,
+      "closed": 772,
+      "open": 8,
+      "pf": 1.33,
+      "win_rate": 40.67357512953368,
+      "exposure": 63.1,
+      "large_moves": 0,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.2557017674070154
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.3815901506928534
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.748482765858823
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "return": 46.6,
+      "cagr": 3.2518503467449555,
+      "dd": -50.59151966610328,
+      "closed": 863,
+      "open": 8,
+      "pf": 1.12,
+      "win_rate": 39.97682502896871,
+      "exposure": 70.5,
+      "large_moves": 0,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 2.3790870856281034
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.330673639050405
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.5237878627166566
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "return": 42.58,
+      "cagr": 3.0122314472632805,
+      "dd": -51.575681666258475,
+      "closed": 771,
+      "open": 8,
+      "pf": 1.12,
+      "win_rate": 39.81841763942931,
+      "exposure": 63.2,
+      "large_moves": 0,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.0012919578417536
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.42570023132424
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.262926371441415
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "adjusted prices, not raw executable prices",
+    "survivorship and point-in-time membership gaps",
+    "no partial fills or modeled market impact"
+  ]
+}

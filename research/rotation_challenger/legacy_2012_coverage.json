@@ -1,0 +1,37 @@
+{
+  "status": "retrospective_audit_not_point_in_time_admission",
+  "year": 2012,
+  "archive_sessions": 252,
+  "current_universe_instruments": 200,
+  "counts": {
+    "PROVIDER_EMPTY_HISTORY": 59,
+    "CORPORATE_ACTION_ENTITLEMENT_UNRESOLVED": 132,
+    "PROVISIONAL_ROWS": 9,
+    "PROVISIONAL_INCOMPLETE": 9
+  },
+  "provisional_bar_count": 2010,
+  "examples": {
+    "PROVIDER_EMPTY_HISTORY": [
+      "360ONE",
+      "AUBANK",
+      "ADANIENSOL",
+      "ADANIGREEN",
+      "ATGL"
+    ],
+    "CORPORATE_ACTION_ENTITLEMENT_UNRESOLVED": [
+      "ABB",
+      "APLAPOLLO",
+      "ADANIENT",
+      "ADANIPORTS",
+      "AMBUJACEM"
+    ]
+  },
+  "unresolved_notices": 2,
+  "limitations": [
+    "archive session coverage is not an authoritative exchange calendar",
+    "universe is current, not historical membership",
+    "action source retrieved retrospectively with no publication history",
+    "identity changes outside the observed range are not fully resolved",
+    "unbooked dividends and reorganizations quarantine the affected instrument"
+  ]
+}

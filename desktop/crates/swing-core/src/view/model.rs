@@ -399,6 +399,8 @@ pub struct UniverseEvidenceView {
     pub window_start: Option<String>,
     pub window_end: Option<String>,
     pub retrieved_at: Option<String>,
+    pub nifty500_source_url: Option<String>,
+    pub nifty500_source_sha256: Option<String>,
     pub nifty200_source_url: Option<String>,
     pub nifty200_source_sha256: Option<String>,
     pub nifty100_source_url: Option<String>,
