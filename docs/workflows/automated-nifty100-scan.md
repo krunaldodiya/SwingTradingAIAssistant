@@ -29,16 +29,9 @@ doppler run -- signal-decisions scan [OPTIONS]
 
 ### A. Scan an Exact Nifty Universe
 
-Choose exactly one universe per run: `--nifty50` (50), `--niftynext50` (50),
-`--nifty100` (100), or `--nifty200` (200). `--nifty100` scans exactly the
-current official Nifty 100. The nightly diary uses `--nifty200` and evaluates
-each member once, tagging the Nifty 100 subset. It retains and ranks all
-validated candidates, including Nifty 200-only candidates; there is no fixed
-candidate slot ceiling or minimum Nifty 100 candidate threshold. The
-`priority_validated_candidate_count` and `tier2_fallback_triggered` fields are
-informational telemetry only. Nifty 50, Nifty Next 50, and Nifty 100 scans are
-exact with no cross-universe gap fill. Nifty 500 is retired as a runtime scan
-universe.
+With no universe flag or explicit list, `signal-decisions scan` uses Nifty 500 and NSE Bhavcopy. The evening timer uses the same scope. It retains the official constituent file retrieved on that IST session and binds the scan to its digest. All source rows are represented. Only EQ instruments are admitted to scan decisions and the breadth cohort. BE, RR and verified exchange placeholders remain visible with an unsupported-series reason. The source can contain 500 or 501 unique rows.
+
+Explicit legacy scopes remain `--nifty50`, `--niftynext50`, `--nifty100` and `--nifty200`. These keep their original evidence and telemetry. The morning timer reads the prior evening's immutable V3 result and rejects a missing, stale, unbound or wrong-universe decision. It does not rescan.
 
 **Candidate carry.** A confirmed upward `BOS` remains a research candidate for
 one through five completed sessions while the event is unchanged, no later DOWN
@@ -103,7 +96,7 @@ receives private storage through a bind mount.
 ```bash
 doppler run -- signal-decisions scan \
   --storage-root /absolute/path/to/SwingTradingAIAssistantData \
-  --nifty200 \
+  --nifty500 \
   --provider nse-bhavcopy \
   --output table
 ```
@@ -429,7 +422,7 @@ basket or drop candidates to fit a slot count. Rows are ordered by the current
 ranking calculation so the owner can review stronger candidates first. A rank
 is not an instruction to buy, size, or allocate a position.
 
-For Nifty 200, the scan resolves one exact membership, evaluates each member
+For the explicit legacy Nifty 200 scope, the scan resolves one exact membership, evaluates each member
 once, and tags whether it belongs to Nifty 100. It keeps qualifying candidates
 from both tiers. The `priority_validated_candidate_count` and
 `tier2_fallback_triggered` fields describe cohort state only; the five-candidate
@@ -603,7 +596,7 @@ a protocol violation.
 The scheduled runner satisfies the write automatically:
 `scripts/write_scan_ledger_entry.py` derives the entry from the artifacts the run
 already produced and appends it once per retained handle, under
-`$SWING_LEDGER_ROOT/entries/<year>/<session>-<handle8>-nifty200-scan.md`. Set
+`$SWING_LEDGER_ROOT/entries/<year>/<session>-<handle8>-nifty500-scan.md`. Set
 `SWING_LEDGER_ROOT` in the service unit (the installer defaults it to
 `~/SwingTradingAIAgentLedgerVault`). The completed session comes from the scan
 field, then from an admitted candidate ledger, then from the retained record's
@@ -631,11 +624,14 @@ its first stage, waits for an active capture, retries an incomplete receipt,
 and fails closed before the scan. `--check` requires the pre-market, scan,
 ledger-sync and backup timers to be enabled. The capture stage runs
 `scripts/capture_provider_data.sh`, which warms the provider raw evidence and
-updates the adjusted benchmark store, using only the governed retained Nifty 200
-snapshot and the date. It reads no exchange calendar, pair state, safety policy,
-or research result. The snapshot is admitted by `historical_nifty_universe`
-(schema, official source URLs, digests, counts, and membership consistency)
-before any provider effect, and its identity is recorded in the receipt.
+updates the adjusted benchmark store for the selected scope. The evening runner
+first captures the official membership source. The raw and adjusted stages
+carry the same constituent-source identity and the adjusted planner uses a
+verified session calendar. An incomplete or inconsistent capture receipt
+blocks the scan. Legacy Nifty 200 research can be restored by setting
+`SWING_SCAN_UNIVERSE=nifty200` for both the evening and morning units and
+reloading the user systemd configuration. Existing evidence stays under its
+original scope.
 
 The default provider profile is `nse-bhavcopy`: the raw stage warms the
 immutable NSE bhavcopy source cache, the adjusted stage writes
@@ -701,11 +697,11 @@ closed (exit 75) and does not start the scan, because capture and research must
 not run concurrently. When the preflight instead finishes capture, the scan runs
 and reuses the receipt. The preflight capture is bounded with `timeout
 --kill-after` so a terminated capture leaves no provider child behind. The full
-pass fits `swing-daily-scan.service` (`TimeoutStartSec=7500`): preflight 2700 s
-+ capture kill-after grace 30 s + scan 3600 s + post-scan
-analysis/research/ledger reserve 600 s = 5730 s, leaving 570 s of margin. The
-2026-12-01 200-member scan took about 1609 s; the earlier 1200 s budget killed
-the scheduled pass after capture had completed.
+pass fits `swing-daily-scan.service` (`TimeoutStartSec=11400`). The Nifty 500
+budget is 2700 seconds for preflight, 30 for capture kill grace, 7200 for scan
+and 600 for post-scan, leaving 870 seconds of margin. The legacy Nifty 200 scan
+keeps its 3600-second default. The new Nifty 500 runtime budget still needs
+readback from an actual scheduled pass.
 
 `$SWING_LOG_DIR/capture-<date>.json` (`provider-capture@v3`) records per-symbol
 status, failed ISINs, per-cohort adjusted status, quota per stage, the latest
@@ -851,10 +847,9 @@ reported the loss.
 
 Three behaviours now make that loud instead of silent:
 
-- **The scan is bounded.** `SWING_SCAN_TIMEOUT` (default `3600` seconds) wraps the
-  scan. A timeout exits `124`, logs `scan exceeded Ns; page discarded`, and fails
-  the unit. The default covers the observed 1609 s 200-member pass; the service
-  deadline is 7500 s so the full preflight, scan, and post-scan stages fit.
+- **The scan is bounded.** `SWING_SCAN_TIMEOUT` wraps the scan. The default is
+  7200 seconds for Nifty 500 and 3600 for legacy Nifty 200. A timeout exits
+  `124`, logs `scan exceeded Ns; page discarded`, and fails the unit.
 - **A failed scan leaves no page.** Any non-zero scan exit removes
   `scan-YYYY-MM-DD.json`, because a partial or empty page is not evidence and a
   later reader could mistake it for a no-candidate market.

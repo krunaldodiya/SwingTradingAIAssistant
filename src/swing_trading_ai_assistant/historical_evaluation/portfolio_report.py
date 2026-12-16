@@ -22,7 +22,6 @@ from typing import Final, Literal
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
 from . import walkforward_eval as wf
-from .membership import load_membership_evidence
 from .portfolio_risk import (
     DEFAULT_DD_THROTTLE_1_PCT,
     DEFAULT_DD_THROTTLE_2_PCT,
@@ -800,7 +799,8 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     start_year: int,
     end_year: int,
     output_dir: Path,
-    provider: str = "bharatstock",
+    provider: str | None = None,
+    universe: str = "NIFTY_500",
     end_date: date | None = None,
     capital_inr: float = DEFAULT_CAPITAL_INR,
     max_slots: int = DEFAULT_MAX_SLOTS,
@@ -819,6 +819,9 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
     continuous: bool = False,
 ) -> Path:
     """Generate one folder per month for the requested year range."""
+    wanted, scope = wf.resolve_evaluation_symbols(storage_root, None, universe=universe)
+    if provider is None:
+        provider = "nse-bhavcopy" if scope == "NIFTY_500" else "bharatstock"
     _validate_report_options(
         start_year=start_year,
         end_year=end_year,
@@ -838,7 +841,6 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         risk_tiers=risk_tiers,
         continuous=continuous,
     )
-    wanted, _ = wf.resolve_evaluation_symbols(storage_root, None)
     bars = wf.load_provider_daily_bars(storage_root, wanted, provider=provider)
     ema_windows = (trail_ema,) if trail_mode is None and trail_ema is not None else ()
     series = {
@@ -851,7 +853,11 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         symbol: {bar.session: bar.close for bar in data.bars}
         for symbol, data in series.items()
     }
-    sectors = load_sector_map(storage_root) if risk_policy is not None else None
+    sectors = (
+        load_sector_map(storage_root, universe=universe)
+        if risk_policy is not None
+        else None
+    )
     returns = (
         build_return_series(closes, lookback=risk_policy.correlation_lookback)
         if risk_policy is not None
@@ -862,9 +868,16 @@ def generate_report_library(  # noqa: C901 - multi-year orchestration
         if risk_policy is not None and risk_policy.earnings_blackout_enabled
         else None
     )
-    identity = _universe_identity(storage_root)
-    membership = load_membership_evidence(
+    if scope == "NIFTY_500":
+        from .fresh_universe import read_nifty500  # noqa: PLC0415
+
+        members, _, _ = read_nifty500(storage_root, allow_archive=True)
+        identity = {symbol: (row[0], symbol) for symbol, row in members.items()}
+    else:
+        identity = _universe_identity(storage_root)
+    membership = wf.evaluation_membership(
         storage_root,
+        scope,
         start=date(start_year, 1, 1),
         end=end_date or date(end_year, 12, 31),
     )
@@ -998,7 +1011,10 @@ def _build_report_parser() -> argparse.ArgumentParser:
     parser.add_argument("--start-year", type=int, required=True)
     parser.add_argument("--end-year", type=int, required=True)
     parser.add_argument("--end-date", type=date.fromisoformat)
-    parser.add_argument("--provider", choices=wf.PROVIDER_IDS, default="bharatstock")
+    parser.add_argument("--provider", choices=wf.PROVIDER_IDS)
+    parser.add_argument(
+        "--universe", choices=("NIFTY_500", "NIFTY_200"), default="NIFTY_500"
+    )
     parser.add_argument(
         "--profile",
         choices=tuple(wf.WALKFORWARD_PROFILES.keys()),
@@ -1117,6 +1133,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             end_year=args.end_year,
             output_dir=args.output_dir,
             provider=args.provider,
+            universe=args.universe,
             end_date=args.end_date,
             capital_inr=args.capital_inr,
             max_slots=max_slots,

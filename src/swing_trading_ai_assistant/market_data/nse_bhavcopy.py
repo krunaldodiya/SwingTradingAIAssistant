@@ -898,6 +898,18 @@ class NseBhavcopyProvider:
             return False
         return source is not None and bool(source.rows)
 
+    def cached_instrument_coverage(
+        self, session: date
+    ) -> tuple[frozenset[tuple[str, str]], frozenset[str]] | None:
+        """Return exact ISIN/ticker prints and ambiguous identifiers from verified raw data."""
+        source = self._read_cached_session(session)
+        if source is None or not source.rows:
+            return None
+        return (
+            frozenset((row.isin, row.symbol) for row in source.rows),
+            source.invalid_keys,
+        )
+
     def _write_cached_session(self, source: _SourceSession, body: bytes) -> None:
         directory = self._cache_directory(source.session)
         if directory is None:

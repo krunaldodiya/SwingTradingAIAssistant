@@ -1,0 +1,1221 @@
+{
+  "cache_receipt_sha256": "c5ac3261e3af134ce35e4c20349c6c0e0da91a75a85dcd33df3649c40c893678",
+  "selection_inputs": "rank_frequency from dated-source ceiling; 40 highest frequency labels for 2015 and six for each of 2019\u20132022, ties by ticker",
+  "counts": {
+    "REPORT_BODY_TOO_LARGE": 2,
+    "REPORT_BUNDLE_AMBIGUOUS": 5,
+    "REPORT_LIST_UNAVAILABLE": 9,
+    "REPORT_NOT_LISTED": 7,
+    "REPORT_PUBLICATION_UNVERIFIED": 39,
+    "already_present": 73,
+    "stored": 29
+  },
+  "documents": {
+    "ABB-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "ABB-2022": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "ADANIENT-2020": {
+      "status": "REPORT_BUNDLE_AMBIGUOUS"
+    },
+    "ADANIENT-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "ADANIENT-2022": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "ADANIPORTS-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_547_ADANIPORTS_2012_2013_16072013101024.zip",
+      "list_response_sha256": "ffc7da8be471d1e06cd11051b962e87cce773b8d432047bf456e87172c70315c",
+      "published_at_ist": "2013-07-16T12:05:02+05:30",
+      "bundle_sha256": "b8f3052990df5b9048b48772deef1552f38cb382f319d6f25d08f4e3181f3ddf",
+      "pdf_sha256": "3d9a994a41f36d83dbdc7d6024904b583234072f8f017c79fc6f77c3bf90a173",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 2929405
+    },
+    "ADANIPORTS-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3828_ADANIPORTS_2013_2014_16072014114456.zip",
+      "list_response_sha256": "ffc7da8be471d1e06cd11051b962e87cce773b8d432047bf456e87172c70315c",
+      "published_at_ist": "2014-07-16T15:05:02+05:30",
+      "bundle_sha256": "efaabf13e55bab818823a93dafdd9f2d2d8698897fdfda44c3cacee1ed21e4f4",
+      "pdf_sha256": "9b330417d0cae51bea8632429c9a4953b77babe218c43e2cc081ff11bf226dac",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 2026220
+    },
+    "ADANIPORTS-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6686_ADANIPORTS_2014_2015_24072015140749.zip",
+      "list_response_sha256": "ffc7da8be471d1e06cd11051b962e87cce773b8d432047bf456e87172c70315c",
+      "published_at_ist": "2015-07-24T16:05:03+05:30",
+      "bundle_sha256": "7b58376afab38aed9eddf3c467677ced23cc407e87d8a9cd31da56a4b8a1e9c3",
+      "pdf_sha256": "f967d2f82af6cb61553f447ac73d02da5d1b67c9a337de668171ee5400ac04d5",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 2232919
+    },
+    "APOLLOHOSP-2013": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_607_APOLLOHOSP_2012_2013_17072013172859.zip",
+      "list_response_sha256": "d6e41fa5c2e0d7089ff03ccc46ad38737750348dc08f18b990ff795807bfd3b5",
+      "published_at_ist": "2013-07-17T19:05:02+05:30",
+      "bundle_sha256": "fd2d55fef53593d601823d73f50ac0a052b7bb70e5097f884a2e61b4e9f0576a",
+      "pdf_sha256": "7204119be2fb2772701d9bd61a3e2464d9f44a34e016f7c5fc069a741c3a9543",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 12618533
+    },
+    "APOLLOHOSP-2014": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4123_APOLLOHOSP_2013_2014_04082014144626.zip",
+      "list_response_sha256": "d6e41fa5c2e0d7089ff03ccc46ad38737750348dc08f18b990ff795807bfd3b5",
+      "published_at_ist": "2014-08-04T16:05:02+05:30",
+      "bundle_sha256": "f76c0728a65b737de90f1ef781e685ec8dac622c2aa9bb43328b1d8904e13774",
+      "pdf_sha256": "1efe81de9cea70c2b20afabe42fce50fff1f2039d435f0910ff8150a84fe10a2",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 7050408
+    },
+    "APOLLOHOSP-2015": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6604_APOLLOHOSP_2014_2015_24072015141755.zip",
+      "list_response_sha256": "d6e41fa5c2e0d7089ff03ccc46ad38737750348dc08f18b990ff795807bfd3b5",
+      "published_at_ist": "2015-07-24T16:05:03+05:30",
+      "bundle_sha256": "cc17cb6e8c2b3c6b532d2eff551fb1753ac82ae053a9996e2d6585504ecf3ff5",
+      "pdf_sha256": "40811758d0061adc57793d9536d471f5489c65cfa0ef1b636bc1d7c74dacf66e",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 4969669
+    },
+    "APOLLOHOSP-2020": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_17104_APOLLOHOSP_2019_2020_01092020184217.zip",
+      "list_response_sha256": "d6e41fa5c2e0d7089ff03ccc46ad38737750348dc08f18b990ff795807bfd3b5",
+      "published_at_ist": "2020-09-01T20:05:03+05:30",
+      "bundle_sha256": "9620ae60446ade14b37c4556ef207306184f09f2ab83e4b13242cf7dc5a88c8a",
+      "pdf_sha256": "558d98e928065f5836baf4f1e6268cc96d9f0969b60db059aeee43361c296bd6",
+      "member": "AR_2019_2020.pdf",
+      "bytes": 3862185
+    },
+    "APOLLOHOSP-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "ASHOKLEY-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1278_ASHOKLEY_2012_2013_29082013145551.zip",
+      "list_response_sha256": "455b366281cd1221c1f76645a0e0990e61119163733deaf91fcf7385d727bca3",
+      "published_at_ist": "2013-08-29T16:05:02+05:30",
+      "bundle_sha256": "21cc6f16437a0a0a3404ddfcfd72d1fa890c0aa70ff25d30039d2c34aab9b5ac",
+      "pdf_sha256": "2efe54e2acf997dedeafec9213feda0615def70de5deee4ab88242dbdcd9dc57",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 3384817
+    },
+    "ASHOKLEY-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3679_ASHOKLEY_2013_2014_08072014121006.zip",
+      "list_response_sha256": "455b366281cd1221c1f76645a0e0990e61119163733deaf91fcf7385d727bca3",
+      "published_at_ist": "2014-07-08T14:05:02+05:30",
+      "bundle_sha256": "e957083f2b4c02daaf91875438c32c4f5e25d2d8d8c7a36c8114c7b5e1ad2204",
+      "pdf_sha256": "0ba19b21577db2115a245042ac7291c33c020e83109843c388e6329e2baecef5",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 1244975
+    },
+    "ASHOKLEY-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6069_ASHOKLEY_2014_2015_05062015200045.zip",
+      "list_response_sha256": "455b366281cd1221c1f76645a0e0990e61119163733deaf91fcf7385d727bca3",
+      "published_at_ist": "2015-06-05T22:05:02+05:30",
+      "bundle_sha256": "9b3d4e71c73d9c6d594ea14b7b4cea39d69efa541598268eb159fa71b4064052",
+      "pdf_sha256": "c5511d3850f1822a5ac95d8f4fa74f1fc612abfc09f42ca8aabe1037159af2af",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 1597196
+    },
+    "ASIANPAINT-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_64_ASIANPAINT_2012_2013_08062013130636.zip",
+      "list_response_sha256": "865876b036b2d994b424315373e679d25d9002346ffaa33222c3cd7b38fcb3ef",
+      "published_at_ist": "2013-06-08T15:05:02+05:30",
+      "bundle_sha256": "42ddfdde454cd53a6f01fcdc680a0552b2affc83fba733a30d21384810ff8ddb",
+      "pdf_sha256": "90080b0a46f6da59761ab6da55284ce5ed22f14c1e8923e2a199567ea6d2b984",
+      "member": "ASIANPAINTS_AR.pdf",
+      "bytes": 1962819
+    },
+    "ASIANPAINT-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3351_ASIANPAINT_2013_2014_05062014090554.zip",
+      "list_response_sha256": "865876b036b2d994b424315373e679d25d9002346ffaa33222c3cd7b38fcb3ef",
+      "published_at_ist": "2014-06-05T12:05:03+05:30",
+      "bundle_sha256": "403a48671bf179e149b9b197d09265341a9b73e41ce4641a549435a7bf95c794",
+      "pdf_sha256": "a6cab4f30dca805298e8caa26e2ac13924b6fb7fb4d7816549869f9579996ffe",
+      "member": "Asian Paints Annual Report 2013-14 - uploaded.pdf",
+      "bytes": 3564532
+    },
+    "ASIANPAINT-2015": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "AUROPHARMA-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_541_AUROPHARMA_2012_2013_16072013115607.zip",
+      "list_response_sha256": "1167c4a93323ce4d8e6d44dbcfdf5270a6dfa72fc10a8d1bb7a7d74edda93e0b",
+      "published_at_ist": "2013-07-16T13:05:02+05:30",
+      "bundle_sha256": "c4c22af6c5137bf72143877996d5e0964fa194cb39102d693f003f7dd5e43e22",
+      "pdf_sha256": "76d7e19de575db403c141dcb4bc2a351099b9b9568f26ef617540448b2c196ac",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 4493158
+    },
+    "AUROPHARMA-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4114_AUROPHARMA_2013_2014_04082014125125.zip",
+      "list_response_sha256": "1167c4a93323ce4d8e6d44dbcfdf5270a6dfa72fc10a8d1bb7a7d74edda93e0b",
+      "published_at_ist": "2014-08-04T14:05:02+05:30",
+      "bundle_sha256": "738a957c483d63ee927830c504df057aeacf516f6d5663ad5425b03a199b9f2e",
+      "pdf_sha256": "47a1c76d0b89cd07ece7268590223504450c86f811512a2c91efe43fe179b793",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 2224717
+    },
+    "AUROPHARMA-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6862_AUROPHARMA_2014_2015_03082015112441.zip",
+      "list_response_sha256": "1167c4a93323ce4d8e6d44dbcfdf5270a6dfa72fc10a8d1bb7a7d74edda93e0b",
+      "published_at_ist": "2015-08-03T13:05:03+05:30",
+      "bundle_sha256": "513264af9aa65eaa90b21ca5816a7281511655523d36ea9c1a38654c91fb49d7",
+      "pdf_sha256": "4b9bab49b5ec8d9bffc740db36f883fdc368f72e7e5aafb49db44958b5d69148",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 2717897
+    },
+    "BAJAJ-AUTO-2013": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_801_BAJAJ-AUTO_2012_2013_31072013183810.zip",
+      "list_response_sha256": "6d21ed2f3493e56d0432c550d7ee77ef9af8b380e9daa06ae60410c338f93b30",
+      "published_at_ist": "2013-07-31T20:05:02+05:30",
+      "bundle_sha256": "3cf493bb9400a3bba4d38ab8a82c96784b78c39e13a937c29f2104b3c7a512ad",
+      "pdf_sha256": "fa9ac7346f700108abb8ad38c6b90e8450d0ebe5fe1a20a3a5d697a5fcc12f6b",
+      "member": "BAL for Karvy - 2.pdf",
+      "bytes": 5276004
+    },
+    "BAJAJ-AUTO-2014": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3505_BAJAJ-AUTO_2013_2014_26062014161356.zip",
+      "list_response_sha256": "6d21ed2f3493e56d0432c550d7ee77ef9af8b380e9daa06ae60410c338f93b30",
+      "published_at_ist": "2014-10-28T12:05:04+05:30",
+      "bundle_sha256": "f265a0b263d999511f6d53b4ff3365957281ba91896048a6f26cadc4584784dc",
+      "pdf_sha256": "9811beb4007744c63656978e761adee21d4120fd2d38db3ca2002635de197401",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 4826976
+    },
+    "BAJAJ-AUTO-2015": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6258_BAJAJ-AUTO_2014_2015_02072015141008.zip",
+      "list_response_sha256": "6d21ed2f3493e56d0432c550d7ee77ef9af8b380e9daa06ae60410c338f93b30",
+      "published_at_ist": "2015-07-02T16:05:02+05:30",
+      "bundle_sha256": "2f290e35dc8b35867545cbbc9715d384670dede08454a3361cbc955fe901b038",
+      "pdf_sha256": "959f5c9106569be3c17554586e04f6f567d8417c2a937d0e5e0df9ce6b30d341",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 8201599
+    },
+    "BATAINDIA-2018": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_12630_BATAINDIA_2017_2018_26072018145229.zip",
+      "list_response_sha256": "7694d2c0131b997f43840df5fe0ad546ab8a98df2134724ff965aff96471bcea",
+      "published_at_ist": "2018-07-26T16:00:26+05:30",
+      "bundle_sha256": "8dac54f5dcbf0b4f8f5a1b669172ed17eb6b5af668ed1f0e480ce3a7fbfe9309",
+      "pdf_sha256": "bd0a0237f544a7cd36422f62a4ccbbf432962a525ed19b5226de47204c37dbf2",
+      "member": "AR_2017_2018.pdf",
+      "bytes": 3381961
+    },
+    "BATAINDIA-2019": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "BEL-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "BEL-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "BHARATFORG-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1176_BHARATFORG_2012_2013_28082013100852.zip",
+      "list_response_sha256": "1a5877a0c8546beb603cd202a20a5929ff2820515dd94c5772374b084f4094dc",
+      "published_at_ist": "2013-08-28T12:05:02+05:30",
+      "bundle_sha256": "c19532e0800e1ba44a525a49fefb360ce67e7f5d75c3baccf403046a74212c42",
+      "pdf_sha256": "df0fc9a24732037327c8a3d8afef603cb1cbcb5e3b499180fb6cc1d3b6ca996a",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 2190140
+    },
+    "BHARATFORG-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4225_BHARATFORG_2013_2014_12082014120103.zip",
+      "list_response_sha256": "1a5877a0c8546beb603cd202a20a5929ff2820515dd94c5772374b084f4094dc",
+      "published_at_ist": "2014-08-12T14:05:03+05:30",
+      "bundle_sha256": "4dd9934c6f624fe5b7bb0d84e0f802bca7004729995570fb456a882cf786f9f3",
+      "pdf_sha256": "9757eb816a6902bf788a444639c606569d1efc8211d29659e6919bdcb2b56e34",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 5236520
+    },
+    "BHARATFORG-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6403_BHARATFORG_2014_2015_14072015103823.zip",
+      "list_response_sha256": "1a5877a0c8546beb603cd202a20a5929ff2820515dd94c5772374b084f4094dc",
+      "published_at_ist": "2015-07-14T12:05:03+05:30",
+      "bundle_sha256": "bfe1d3e354a13db6c1adce31d5ed97bc79a82276560a72ca99a93d46fe8a73d2",
+      "pdf_sha256": "1a5615ca593c788874eea10d887d57ee58723443f4864cfa249b206659238ac7",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 3164374
+    },
+    "BIOCON-2019": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_14628_BIOCON_2018_2019_28062019165305.zip",
+      "list_response_sha256": "94ab85e5bae40295ce92d6bcd3b4d53f3e9ff719d4d95698edf0d8c403caae21",
+      "published_at_ist": "2019-06-28T18:05:02+05:30",
+      "bundle_sha256": "1d734b3524d3ad22276ca85821dac2778ea55eb58a446455063f7906c23f6862",
+      "pdf_sha256": "7d991c06e30fa7a743e9951bcd67622b316a214d5c80ad0869ff3737b9b21ac3",
+      "member": "AR_2018_2019.pdf",
+      "bytes": 12144005
+    },
+    "BIOCON-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "BOSCHLTD-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3289_BOSCHLTD_2013_2013_13052014095428.zip",
+      "list_response_sha256": "fe42c1152c810492c636a2e5eb30d9fdf83b09efe78bd025b9a884dbf49370b2",
+      "published_at_ist": "2014-05-23T18:05:02+05:30",
+      "bundle_sha256": "e0ed941b5a234941646c4d639f0f9699f562f37e8b2a427f0154cc2f254d23b5",
+      "pdf_sha256": "ec075e61eeea46889109375d635a2962f7cee1f7da854393bf85f2a4febe6e93",
+      "member": "09-05-2014_Bosch AR 2013 Full.pdf",
+      "bytes": 3319951
+    },
+    "BOSCHLTD-2014": {
+      "status": "REPORT_NOT_LISTED"
+    },
+    "BOSCHLTD-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6859_BOSCHLTD_2014_2015_03082015112650.zip",
+      "list_response_sha256": "fe42c1152c810492c636a2e5eb30d9fdf83b09efe78bd025b9a884dbf49370b2",
+      "published_at_ist": "2015-08-03T13:05:03+05:30",
+      "bundle_sha256": "149e3ffb01f5528baa4a9624d58287668a1ced0b7ee42d29070e4afc09101e71",
+      "pdf_sha256": "aa52230180c5691eecc0f402028c1bac4f7201354ec56ffb0df1445707fc399f",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 3463657
+    },
+    "BPCL-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1216_BPCL_2012_2013_27082013105529.zip",
+      "list_response_sha256": "96eb2889dc39fb06fcbadb31e9e19ce9dff7cc6d65a550c445df04a0639a1357",
+      "published_at_ist": "2013-08-27T12:05:02+05:30",
+      "bundle_sha256": "8f5e33aad9a211629fe0346bc64160ab0f757df8445e166b2beed67331b8d9e3",
+      "pdf_sha256": "c86ce292fe10fee0f859c061e5df99026749a7a24f1fa0c40ed652ec2318e0a4",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 3112550
+    },
+    "BPCL-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4517_BPCL_2013_2014_27082014130121.zip",
+      "list_response_sha256": "96eb2889dc39fb06fcbadb31e9e19ce9dff7cc6d65a550c445df04a0639a1357",
+      "published_at_ist": "2014-08-27T15:05:02+05:30",
+      "bundle_sha256": "01fdcfd84a241594831dd4013e6ba3c08e24275dbeb3d2ecc4820692df795c6f",
+      "pdf_sha256": "b6c8ba4a7725b39a44119cd2ee92e8ee4a00f6634df08ed1a31bbfbad8d840bc",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 6099393
+    },
+    "BPCL-2015": {
+      "status": "REPORT_BUNDLE_AMBIGUOUS"
+    },
+    "CEATLTD-2013": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1020_CEATLTD_2012_2013_16082013175633.zip",
+      "list_response_sha256": "16a33c2de8690f36d2437b7b1912812e2578ebb8d7860a2cdc9a7a94e20ce417",
+      "published_at_ist": "2013-08-16T19:05:02+05:30",
+      "bundle_sha256": "00d1e8e8a5693338e6042d9a8a0c24d7323a2830764770842570d5ea0c3c03ac",
+      "pdf_sha256": "43eb0d49e59d7fee138022b874d8e303e671a683d9763a8864c3c9747656f518",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 2415979
+    },
+    "CEATLTD-2014": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4810_CEATLTD_2013_2014_03092014111248.zip",
+      "list_response_sha256": "16a33c2de8690f36d2437b7b1912812e2578ebb8d7860a2cdc9a7a94e20ce417",
+      "published_at_ist": "2014-09-03T13:10:05+05:30",
+      "bundle_sha256": "d28307614d73daa5eef4db42088d0f42b5ab2795c13cc9e4fd10be595e955a5c",
+      "pdf_sha256": "aa87007e9bc6103c0364f92ad030561f9c3ffcf6763f126d4ec23325158edf56",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 2106072
+    },
+    "CEATLTD-2015": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "CENTURYTEX-2013": {
+      "status": "REPORT_NOT_LISTED"
+    },
+    "CENTURYTEX-2014": {
+      "status": "REPORT_NOT_LISTED"
+    },
+    "CENTURYTEX-2015": {
+      "status": "REPORT_NOT_LISTED"
+    },
+    "CIPLA-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_755_CIPLA_2012_2013_26072013143614.zip",
+      "list_response_sha256": "75952c452098a002b64fd7c9104a6efac02359ba842e715dfafeb507f7e93af5",
+      "published_at_ist": "2013-07-26T16:05:02+05:30",
+      "bundle_sha256": "497ac73e03f1b685b8fd57e3440898631c278b69ec1c337f861724682d38549e",
+      "pdf_sha256": "fcf12af89ca3b685d9a2793e0d3fd3c5e57fe5a31b1da3c990d0795ecc0f13b7",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 439977
+    },
+    "CIPLA-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4177_CIPLA_2013_2014_08082014092839.zip",
+      "list_response_sha256": "75952c452098a002b64fd7c9104a6efac02359ba842e715dfafeb507f7e93af5",
+      "published_at_ist": "2014-08-08T12:05:03+05:30",
+      "bundle_sha256": "806a8ad2c8e5401b74cd94c27bd4c6df763c65158ac4d382bfffe358d92329f4",
+      "pdf_sha256": "77fa15695114d529c2df9630f96c8b5faffef1a5fefa0e776ea10169083ba22d",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 782351
+    },
+    "CIPLA-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6752_CIPLA_2014_2015_28072015105242.zip",
+      "list_response_sha256": "75952c452098a002b64fd7c9104a6efac02359ba842e715dfafeb507f7e93af5",
+      "published_at_ist": "2015-07-28T12:05:02+05:30",
+      "bundle_sha256": "cb0cd6d8797eb024732e5984c800a264be2faee17d86857236f30f3ddded7ff5",
+      "pdf_sha256": "9380514b5a882394e38082d6b64196acaa5b82e5298ee15a282803e4b3487719",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 1509045
+    },
+    "COALINDIA-2013": {
+      "status": "REPORT_BUNDLE_AMBIGUOUS"
+    },
+    "COALINDIA-2014": {
+      "status": "REPORT_BUNDLE_AMBIGUOUS"
+    },
+    "COALINDIA-2015": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_7153_COALINDIA_2014_2015_20082015122006.zip",
+      "list_response_sha256": "b3600ab64ccc33b7e29348d92e8cc4a7ba19cdea7193f73a8702ee202c0ff340",
+      "published_at_ist": "2015-08-20T14:05:03+05:30",
+      "bundle_sha256": "9c6408b6c59514577fb2106067497523fc02bef13247d069e737415c2e954726",
+      "pdf_sha256": "6d634903d7f41ea78cbdc9107d8d1969914caa075aae969aae56d0209f13da24",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 11524578
+    },
+    "COALINDIA-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "COALINDIA-2022": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "COLPAL-2013": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_142_COLPAL_2012_2013_01072013121924.zip",
+      "list_response_sha256": "a9eb654f3ca765277824513fcca88727ec77772da5220ac38407e17e4836b3f7",
+      "published_at_ist": "2013-07-01T14:05:02+05:30",
+      "bundle_sha256": "6696addbec32606346f47d2c2848db39384d83a59d1630716f91cc43b23dddca",
+      "pdf_sha256": "3a35beb46b552fb3c450a116468dada031d14737c2ed7034affc05627fa5d55b",
+      "member": "ColgatePalm_AR.PDF",
+      "bytes": 2162131
+    },
+    "COLPAL-2014": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3555_COLPAL_2013_2014_01072014115830.zip",
+      "list_response_sha256": "a9eb654f3ca765277824513fcca88727ec77772da5220ac38407e17e4836b3f7",
+      "published_at_ist": "2014-07-01T13:05:03+05:30",
+      "bundle_sha256": "996ab2df86399d0d945462ff4ce611e0ab73306334b9509480b8f9debd43fbe6",
+      "pdf_sha256": "4d078618566de4b69c8688cfa06ab40b49c7de89d7ba6cb80f9defb7d6b4167d",
+      "member": "Colgate Palmolive AR_2014_pg 1-72_low.pdf",
+      "bytes": 3374748
+    },
+    "COLPAL-2015": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6208_COLPAL_2014_2015_29062015113433.zip",
+      "list_response_sha256": "a9eb654f3ca765277824513fcca88727ec77772da5220ac38407e17e4836b3f7",
+      "published_at_ist": "2015-06-29T12:05:02+05:30",
+      "bundle_sha256": "fb4eae0403b1b481cec31ea039cf9a3bcd297c389e9033fb9eb5b026bee01dee",
+      "pdf_sha256": "a5f560eb2db31ec1621eec16402c1afbc68ff8ba71f2f69ec5ed0bcd3fb063f9",
+      "member": "Colgate AR 2015 full_low res_with cover.pdf",
+      "bytes": 2299046
+    },
+    "CUMMINSIND-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "CUMMINSIND-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "DABUR-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_136_DABUR_2012_2013_26062013122524.zip",
+      "list_response_sha256": "95ccdd694277b656ee6ba5446119aee1e4bb831eaa8b3efe05b5e5e812f95131",
+      "published_at_ist": "2013-06-26T14:05:02+05:30",
+      "bundle_sha256": "dbe713b101b97b5c0d2e29fa27c6747fbff7279bacd1b4b03af8ced4e7fbc7fe",
+      "pdf_sha256": "5e197294ea0e4f787ca2c0edd0ee0a79ca20bf312ddf61928f3edc79777fedc0",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 13615202
+    },
+    "DABUR-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3509_DABUR_2013_2014_27062014100814.zip",
+      "list_response_sha256": "95ccdd694277b656ee6ba5446119aee1e4bb831eaa8b3efe05b5e5e812f95131",
+      "published_at_ist": "2014-06-27T12:05:03+05:30",
+      "bundle_sha256": "74dd0dd1d35309cc00d533f61c7a0ca4f8767072bbd0a0e1583e8f2d2fb808c2",
+      "pdf_sha256": "4400c4c139b0bbe7aa08c96711cf04dca50cf14188ea50130868e34a5c56046c",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 4071808
+    },
+    "DABUR-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6203_DABUR_2014_2015_02072015141326.zip",
+      "list_response_sha256": "95ccdd694277b656ee6ba5446119aee1e4bb831eaa8b3efe05b5e5e812f95131",
+      "published_at_ist": "2015-07-02T16:05:02+05:30",
+      "bundle_sha256": "87806abf1ab1677ea2f911b067245c46b3bd44d7f11b9a4a80dc5c4b42e1ade3",
+      "pdf_sha256": "1b8f4ebfd8e25ceb3ea2ea9c51c6cbecba9cdf5208983a759a6ea8c800cc0efa",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 4051153
+    },
+    "DEEPAKNTR-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "DEEPAKNTR-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "DIVISLAB-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_412_DIVISLAB_2012_2013_11072013110311.zip",
+      "list_response_sha256": "8fda3d28cda2d3e8452c1368ff60071ba4d19d629431811f9497365ee6bf8407",
+      "published_at_ist": "2013-07-11T13:05:02+05:30",
+      "bundle_sha256": "009cd64f4e5250a31b670f9fe28382ebdfa56141768efca0f734c1a75e3e0ffb",
+      "pdf_sha256": "2ee89c84569a0260e29f55750a54994d54ab9a57caeff7e46bf41a04335e9db4",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 4031890
+    },
+    "DIVISLAB-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4108_DIVISLAB_2013_2014_04082014123754.zip",
+      "list_response_sha256": "8fda3d28cda2d3e8452c1368ff60071ba4d19d629431811f9497365ee6bf8407",
+      "published_at_ist": "2014-08-04T14:05:02+05:30",
+      "bundle_sha256": "f1f5d2a2085c2f08840f7be3052dc1823283a9d4770f99cb345e7ba695cd95b0",
+      "pdf_sha256": "5548a4636e791a516d8ae3047fb2180bebeeb61ca4555e0061744ce73275efb7",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 1588959
+    },
+    "DIVISLAB-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6948_DIVISLAB_2014_2015_11082015143031.zip",
+      "list_response_sha256": "8fda3d28cda2d3e8452c1368ff60071ba4d19d629431811f9497365ee6bf8407",
+      "published_at_ist": "2015-08-11T16:05:03+05:30",
+      "bundle_sha256": "e187b1d96c0536bb9d1208dc7bb0d6a9cea8c8f353163d993553e895e1db8f12",
+      "pdf_sha256": "0f2bf16c60d8da7bcfd9918c06ff3982aa5173346c60b7a85f81b3efa22d6da2",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 15043599
+    },
+    "DIVISLAB-2018": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_13435_DIVISLAB_2017_2018_17092018091150.zip",
+      "list_response_sha256": "8fda3d28cda2d3e8452c1368ff60071ba4d19d629431811f9497365ee6bf8407",
+      "published_at_ist": "2018-09-17T12:00:32+05:30",
+      "bundle_sha256": "4ea855ffe9b99fa7d7ce2a891ea1bc3a4a5444e4ba959a68a46f24d5aa347ec8",
+      "pdf_sha256": "70881df33438a68caabd621b7870fd7f06d020ca2d13994ae919aabfc31e7187",
+      "member": "AR_2017_2018.pdf",
+      "bytes": 5059782
+    },
+    "DIVISLAB-2019": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "DIVISLAB-2020": {
+      "status": "REPORT_BODY_TOO_LARGE"
+    },
+    "DLF-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "DLF-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "ESCORTS-2019": {
+      "status": "REPORT_NOT_LISTED"
+    },
+    "ESCORTS-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "GLENMARK-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_382_GLENMARK_2012_2013_08072013120035.zip",
+      "list_response_sha256": "2644b3b9f1a7f68c3bc73b3895d2b8d4d431056a48e21488c86da42b66a7a890",
+      "published_at_ist": "2013-07-08T13:05:02+05:30",
+      "bundle_sha256": "e16e834814a5932bcdb739abd598b13d1e7a00a0de7ad62981b7dddeb16f68db",
+      "pdf_sha256": "589ffbfea5a92c138ff76d860463027a4ff84b58850c85e8f3149a05438c3ce7",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 4165159
+    },
+    "GLENMARK-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3537_GLENMARK_2013_2014_01072014102316.zip",
+      "list_response_sha256": "2644b3b9f1a7f68c3bc73b3895d2b8d4d431056a48e21488c86da42b66a7a890",
+      "published_at_ist": "2014-07-01T12:05:03+05:30",
+      "bundle_sha256": "3cf6add77b733ca93636f97ea1c367fe011d1daa67ca2c546d2ac875e94e6595",
+      "pdf_sha256": "1a356a448de7ed30a66b9c4723f937886f2ba92879935a1da199d2e05ef79cfc",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 2941013
+    },
+    "GLENMARK-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_7441_GLENMARK_2014_2015_31082015110247.zip",
+      "list_response_sha256": "2644b3b9f1a7f68c3bc73b3895d2b8d4d431056a48e21488c86da42b66a7a890",
+      "published_at_ist": "2015-08-31T13:05:03+05:30",
+      "bundle_sha256": "bac1bc7008dfddb46eb1d5d452a86d213382e6a099dd5d23e30049613055f47d",
+      "pdf_sha256": "76b4d9e1fcffe334d07a2380fb88f478b19ad9094b9448e3060bebaf89d64f55",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 5660537
+    },
+    "HCLTECH-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3028_HCLTECH_2012_2013_28112013164621.zip",
+      "list_response_sha256": "46e8cab88232c1c373f6cdf479dcbfd100eaddbfec10a560e82374111ceb2b61",
+      "published_at_ist": "2013-11-28T17:05:02+05:30",
+      "bundle_sha256": "8f5069a36b5e649280f20e9421b213c1dc003e31f1e7c094a8834b3b2e8cfb9c",
+      "pdf_sha256": "d632291d5293350df71d724e523093bd5715ce313c2338be376b6a4995aa466f",
+      "member": "Annual Report (2012-13).pdf",
+      "bytes": 1979900
+    },
+    "HCLTECH-2014": {
+      "status": "REPORT_BODY_TOO_LARGE"
+    },
+    "HCLTECH-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_8768_HCLTECH_2014_2015_05012016162057.zip",
+      "list_response_sha256": "46e8cab88232c1c373f6cdf479dcbfd100eaddbfec10a560e82374111ceb2b61",
+      "published_at_ist": "2016-01-05T17:05:02+05:30",
+      "bundle_sha256": "ddb0b1bea3019e444260ca96c42d1304de9bbc975feec0c3ee606c0708660013",
+      "pdf_sha256": "d5268b178d5af7faae028a9bff28a9c7c17b99dcb19961fe519d1b0ed2eac771",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 2517124
+    },
+    "HINDPETRO-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1843_HINDPETRO_2012_2013_17092013172944.zip",
+      "list_response_sha256": "71263415b8a98269107392f960aab1d3b43813f11ff496855aa810dafdb135d2",
+      "published_at_ist": "2013-09-17T19:05:02+05:30",
+      "bundle_sha256": "146f5bd087c8fef22bcf99805f1a6b6588f24fa7f1d1c3fdd9c7888056a1d108",
+      "pdf_sha256": "d9919c5287b464d8bc5c97365bae0afd930b850a5e1d26a6bf156abb71c24927",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 2396885
+    },
+    "HINDPETRO-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4295_HINDPETRO_2013_2014_13082014170338.zip",
+      "list_response_sha256": "71263415b8a98269107392f960aab1d3b43813f11ff496855aa810dafdb135d2",
+      "published_at_ist": "2014-08-13T20:05:02+05:30",
+      "bundle_sha256": "4dfedc539ae41b80c826042bf4c9627918d1f85e9bcc606bb935bdeb3fdfbf9b",
+      "pdf_sha256": "8bb4aa4ceb32fbcee2e416c9e24a4a9fcbeb5aecd5bec0c965b49e0417f99bbf",
+      "member": "HPCL Annual Report 2014.pdf",
+      "bytes": 3005630
+    },
+    "HINDPETRO-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_7108_HINDPETRO_2014_2015_20082015124243.zip",
+      "list_response_sha256": "71263415b8a98269107392f960aab1d3b43813f11ff496855aa810dafdb135d2",
+      "published_at_ist": "2015-08-20T14:05:03+05:30",
+      "bundle_sha256": "59fda8e3be96501f2aff379e0452e1c35acff60c166bdb26d44ce47f7984cde3",
+      "pdf_sha256": "02c788c0ff7f1ef65c003cba48fe2cce29b553fc2e26ca64df606804aa609159",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 2702935
+    },
+    "HINDUNILVR-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_548_HINDUNILVR_2012_2013_16072013100704.zip",
+      "list_response_sha256": "f08920ae122dde39fe1ae6532958288f25744d703279a2e85342cfa5766ae921",
+      "published_at_ist": "2013-07-16T12:05:02+05:30",
+      "bundle_sha256": "f5a61342bfc94fa1e13e2ba96408f942ab91c9fe5eb1d6065d8a4c8ae17ee160",
+      "pdf_sha256": "caf6b98fc06aff874a1729ce74effd5b28f03d9e3a47b09b9be9346cef2e400e",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 4062645
+    },
+    "HINDUNILVR-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3426_HINDUNILVR_2013_2014_19062014095247.zip",
+      "list_response_sha256": "f08920ae122dde39fe1ae6532958288f25744d703279a2e85342cfa5766ae921",
+      "published_at_ist": "2014-06-19T12:05:03+05:30",
+      "bundle_sha256": "3158697930119589d42bf96a45f9bf4dfdd5614b0822648f42703bb459a44f6e",
+      "pdf_sha256": "89e6284c1cab4694cc7da0cb5c215e7d861d2fc32c6572dbb7cd9be66e347219",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 4023732
+    },
+    "HINDUNILVR-2015": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "IBULHSGFIN-2013": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "IBULHSGFIN-2014": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "IBULHSGFIN-2015": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "ICICIBANK-2018": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_13491_ICICIBANK_2017_2018_20092018162117.zip",
+      "list_response_sha256": "34580facb437c370d6d648e01d433e1bf87dcda340ab3f5cafbb29372d9bb562",
+      "published_at_ist": "2018-09-20T18:00:27+05:30",
+      "bundle_sha256": "2536b90abb633d3f8b1147f93e4ea5eaad589baf424d9b3cf9bce329aea5aff8",
+      "pdf_sha256": "171c32304bb661900384fc1c82eaf1d3b7c815d770ee591c3d91701f44a77738",
+      "member": "AR_2017_2018.pdf",
+      "bytes": 2566831
+    },
+    "ICICIBANK-2019": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "IDEA-2013": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_2884_IDEA_2012_2013_20112013101730.zip",
+      "list_response_sha256": "55e5c07775d9b221de65b956880b7bac2620d469fe7ba255538571ea4e5b5058",
+      "published_at_ist": "2013-11-20T12:05:03+05:30",
+      "bundle_sha256": "6a669f0be9b041fd423b9a9e701c2e43b7f9ffd0fba58aaa3199be67a005c169",
+      "pdf_sha256": "8616c8d023b3f5c610198c424cc2dd0133f4c2230509c177234a0a83dcf9f353",
+      "member": "Ideacellular-2012-13.pdf",
+      "bytes": 4896443
+    },
+    "IDEA-2014": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4878_IDEA_2013_2014_04092014110322.zip",
+      "list_response_sha256": "55e5c07775d9b221de65b956880b7bac2620d469fe7ba255538571ea4e5b5058",
+      "published_at_ist": "2014-09-04T13:05:04+05:30",
+      "bundle_sha256": "2c5564abf493cc502b1b9634e82e8d16fac8d73636503bbd2484a84a97d62e16",
+      "pdf_sha256": "6792eab93e6630d48e2ec590d4e17f2ac1d064bfa997b203295de9db07af3c7d",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 3401103
+    },
+    "IDEA-2015": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "INDHOTEL-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "INDHOTEL-2022": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_20034_INDHOTEL_2021_2022_07062022194142.zip",
+      "list_response_sha256": "8c05045381b62b1f73c86019d922f86a2be868aae0418568b4c21c1858b2a58c",
+      "published_at_ist": "2022-06-07T21:05:03+05:30",
+      "bundle_sha256": "bbe9ea1f971191b380339803412c82fb617c295d74aefc2257fafcc690edb674",
+      "pdf_sha256": "bbe9ea1f971191b380339803412c82fb617c295d74aefc2257fafcc690edb674",
+      "member": null,
+      "bytes": 9307340
+    },
+    "INDUSINDBK-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1776_INDUSINDBK_2012_2013_16092013170127.zip",
+      "list_response_sha256": "c6be1dacae827ed8f172a7ba63a1d96b02567b9f903ce36e9f7713d4559df13b",
+      "published_at_ist": "2013-09-16T18:05:02+05:30",
+      "bundle_sha256": "0f35ae79225f6b2a50e41c810070ae9f28cfd6065a79e23e6c37925bfd8dc58a",
+      "pdf_sha256": "145c114565eaac75b3ddc0e1d3a467fd67ece518f1536b79d797b34042636f49",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 5667554
+    },
+    "INDUSINDBK-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3356_INDUSINDBK_2013_2014_05062014133017.zip",
+      "list_response_sha256": "c6be1dacae827ed8f172a7ba63a1d96b02567b9f903ce36e9f7713d4559df13b",
+      "published_at_ist": "2014-10-21T16:05:03+05:30",
+      "bundle_sha256": "9480803315b97af90723dc856a8e4f0176d246f5ed7d5e724488a54f627ce1cc",
+      "pdf_sha256": "ac766f6aeebd04625577a37a8868e98e728d2acf32a08a40f2a772ebea6be05c",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 3793007
+    },
+    "INDUSINDBK-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6755_INDUSINDBK_2014_2015_28072015145411.zip",
+      "list_response_sha256": "c6be1dacae827ed8f172a7ba63a1d96b02567b9f903ce36e9f7713d4559df13b",
+      "published_at_ist": "2015-07-28T16:05:03+05:30",
+      "bundle_sha256": "2a2af239cfa1f583b1c2597f4c91bf69e16a533c057e1516f3bbc38b0c9a7124",
+      "pdf_sha256": "530f1117be3df94951b1eeb97cbf0405dec3cd3196780c659fbe1386c84f589c",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 3815724
+    },
+    "INFRATEL-2013": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "INFRATEL-2014": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "INFRATEL-2015": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "INFY-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_27_INFY_2012_2013_20062013105245.zip",
+      "list_response_sha256": "96035c2d149a872297badfd564549a889bf0fe0515a8b22ebf07a0ff8ae0ab63",
+      "published_at_ist": "2013-06-20T12:05:03+05:30",
+      "bundle_sha256": "61b692adb9778dfb9fc3d303a13e3c34bc17e85f8ed7c56bf29ac7d1400f6877",
+      "pdf_sha256": "a6253e70f855ebedb03d9c5745f15b371c107a270fb9d1bff9952eb22fc15178",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 8675867
+    },
+    "INFY-2014": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "INFY-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6038_INFY_2014_2015_25052015182909.zip",
+      "list_response_sha256": "96035c2d149a872297badfd564549a889bf0fe0515a8b22ebf07a0ff8ae0ab63",
+      "published_at_ist": "2015-05-25T19:05:02+05:30",
+      "bundle_sha256": "0ac6a0fae8257d3b8f6ef94e8ca759b71f58c93151cdd0d1b7beb5a1aea74a64",
+      "pdf_sha256": "6e166f72a7bfe340fa237e249183819a0eaf50bbe3ca0ce59e528348a42a6c1c",
+      "member": "INFY/Infosys_Annual_Report_2014-15.pdf",
+      "bytes": 4911869
+    },
+    "IOC-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1230_IOC_2012_2013_28082013093737.zip",
+      "list_response_sha256": "09a03ab3b5eee27a848130f15921da40cf9e99a202754b081fdabcf60d1cbc7d",
+      "published_at_ist": "2013-08-28T12:05:02+05:30",
+      "bundle_sha256": "b6f0180d4463d48b8948f713cb01ab0135f7ff59b4aee3ecdf0795ec89734b14",
+      "pdf_sha256": "c29376f8be772be4047d82dc3562cec5edd02c10b5297ad7396ed69e4d2f620b",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 6762247
+    },
+    "IOC-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4345_IOC_2013_2014_18082014133048.zip",
+      "list_response_sha256": "09a03ab3b5eee27a848130f15921da40cf9e99a202754b081fdabcf60d1cbc7d",
+      "published_at_ist": "2014-08-18T15:05:02+05:30",
+      "bundle_sha256": "87465031fc4693dc6aad8b92ca1dc33457691d00729abdf7a3d8c6b2d9d8fb39",
+      "pdf_sha256": "60be669f700becdd73ade59f2277c2e81af638e47780875fbb616dfdf15efcb2",
+      "member": "IOC_AR.pdf",
+      "bytes": 7103610
+    },
+    "IOC-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_7212_IOC_2014_2015_21082015141231.zip",
+      "list_response_sha256": "09a03ab3b5eee27a848130f15921da40cf9e99a202754b081fdabcf60d1cbc7d",
+      "published_at_ist": "2015-08-21T16:05:02+05:30",
+      "bundle_sha256": "81379d22eabb235f8d662a5f64b6f2b9c9636a9e38bd3ce097f919f6f30fdb38",
+      "pdf_sha256": "73a6b80b947b65fe450e618d0391fe8eba6f150ff270edf9ffcd5660e1010459",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 12664249
+    },
+    "LICHSGFIN-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1186_LICHSGFIN_2012_2013_28082013100558.zip",
+      "list_response_sha256": "24290b28d9d5f4dcdbcb1ef84bb19c769f552861a393411a82ef99ab513cf2f1",
+      "published_at_ist": "2013-08-28T12:05:02+05:30",
+      "bundle_sha256": "fcc11d51c82710f764b8b303e88d1fadf2de4ca06a4d9e94c6e787f0afdb7d51",
+      "pdf_sha256": "66792e0726575392500eaf92d970f41af5b5bee92fb2f61d6d7cd1c2fd3c5248",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 1099472
+    },
+    "LICHSGFIN-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3984_LICHSGFIN_2013_2014_22072014161009.zip",
+      "list_response_sha256": "24290b28d9d5f4dcdbcb1ef84bb19c769f552861a393411a82ef99ab513cf2f1",
+      "published_at_ist": "2014-07-22T18:05:02+05:30",
+      "bundle_sha256": "cc72ef6e1194def612903dc7c9b742e37718d5b2299a6fbe3273e7631738efce",
+      "pdf_sha256": "80ded99ed03d0c7ae2cbfc24768ba73e29bef2f8ef7dee69274e730d936d9f44",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 6633035
+    },
+    "LICHSGFIN-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6937_LICHSGFIN_2014_2015_10082015142052.zip",
+      "list_response_sha256": "24290b28d9d5f4dcdbcb1ef84bb19c769f552861a393411a82ef99ab513cf2f1",
+      "published_at_ist": "2015-08-10T16:05:02+05:30",
+      "bundle_sha256": "9fad92e541decad12a105516ef0432d770bfb2175e534ac5c131265d94a605af",
+      "pdf_sha256": "3bd8f8b30ed81f978a5bbbc6e089b0c6015d83fca33f119de449db30524ac996",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 11067843
+    },
+    "LT-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1250_LT_2012_2013_28082013093123.zip",
+      "list_response_sha256": "128abbf13520d3c8506636337f6d5438b407b73b2eb80c5a79e20f25e9b7c819",
+      "published_at_ist": "2013-08-28T12:05:02+05:30",
+      "bundle_sha256": "3cca851ced1739987bd594326b9e7f6ebce9c36f5a0270074db88ee0dc7e6022",
+      "pdf_sha256": "f5709e9848674be39da1ac0a1911e39c2c9f8319c6809e48150f6f8950f81cb1",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 12582525
+    },
+    "LT-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4241_LT_2013_2014_12082014124033.zip",
+      "list_response_sha256": "128abbf13520d3c8506636337f6d5438b407b73b2eb80c5a79e20f25e9b7c819",
+      "published_at_ist": "2014-08-12T14:05:03+05:30",
+      "bundle_sha256": "39a3e7e0c2920f70a0a374411f8f78e5124ac2377711f936793d09732df6ff4b",
+      "pdf_sha256": "941c16d5104dd0eda29cf8cc3a21388637fca9f9f9d3dc0e9a2a37c84393223a",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 5812788
+    },
+    "LT-2015": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6918_LT_2014_2015_04082015181514.zip",
+      "list_response_sha256": "128abbf13520d3c8506636337f6d5438b407b73b2eb80c5a79e20f25e9b7c819",
+      "published_at_ist": "2015-08-04T19:05:02+05:30",
+      "bundle_sha256": "9a8f301cca4acf38c359a50acd60dce0db069ab2e94f006dd239135f1501bd70",
+      "pdf_sha256": "c8c404080f923985b4912ad31c43c5a998008b5a9eaca4d5a0870826a61632d7",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 10316094
+    },
+    "LUPIN-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1956_LUPIN_2012_2013_24092013121133.zip",
+      "list_response_sha256": "2b4a440e21d14f86f9bb6d6d957f71c3f2af7b402b3dafe2234d00e4687d2c5e",
+      "published_at_ist": "2013-09-24T14:05:01+05:30",
+      "bundle_sha256": "e14fcae71413c8d9f75c6e0830fc884ed7cec433c0b1701768b73e8f43ffec6f",
+      "pdf_sha256": "9336c04d87f69757a024e2d06d03a778f9c3fdc8dab9fe06a75fa74fb599384c",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 1811545
+    },
+    "LUPIN-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3778_LUPIN_2013_2014_15072014124825.zip",
+      "list_response_sha256": "2b4a440e21d14f86f9bb6d6d957f71c3f2af7b402b3dafe2234d00e4687d2c5e",
+      "published_at_ist": "2014-07-15T14:05:02+05:30",
+      "bundle_sha256": "3ad96bb9f2f9c45cf635401007030c088ebf249d8dcd2ae2ae9c83b0ef2eb960",
+      "pdf_sha256": "69fcf7f7aee533ecd44ddf7cca2aa06d748fb4602e98b32afa2476662191a1ea",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 2523156
+    },
+    "LUPIN-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6496_LUPIN_2014_2015_14072015110358.zip",
+      "list_response_sha256": "2b4a440e21d14f86f9bb6d6d957f71c3f2af7b402b3dafe2234d00e4687d2c5e",
+      "published_at_ist": "2015-07-14T13:05:02+05:30",
+      "bundle_sha256": "696e27cab23e1d0b24863bbde07c41f4ab5b09cd20493a1491a81958106cfbcc",
+      "pdf_sha256": "ae482619ffcf89c409469bb43b39b865b54673c30dd3777c9c6e2d11f9c43e1e",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 2378761
+    },
+    "MARUTI-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_898_MARUTI_2012_2013_07082013140623.zip",
+      "list_response_sha256": "3e9d701167747fc24fa6d5af60f1c561e5c622d5d66e8d526617bfdcb642dcdf",
+      "published_at_ist": "2013-08-07T16:05:02+05:30",
+      "bundle_sha256": "20471796111114365670ecc436b0c9396dbc4bcd6030d352f59af1e0cb1d22f2",
+      "pdf_sha256": "3eaf091097d8473fa63ee36a3da162a08fd16401290398ad43f66cef7b42ca22",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 2619840
+    },
+    "MARUTI-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4291_MARUTI_2013_2014_13082014170525.zip",
+      "list_response_sha256": "3e9d701167747fc24fa6d5af60f1c561e5c622d5d66e8d526617bfdcb642dcdf",
+      "published_at_ist": "2014-08-13T19:05:02+05:30",
+      "bundle_sha256": "c0586139c7b158d12c238e91d044bd7a3673675a282f3217376d0399ac17596c",
+      "pdf_sha256": "b4100898e0702b75e5c8e6092c5116262daa3cac5b4eadfc516bbf0d1fc45129",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 6051369
+    },
+    "MARUTI-2015": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "MOTHERSUMI-2013": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "MOTHERSUMI-2014": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "MOTHERSUMI-2015": {
+      "status": "REPORT_LIST_UNAVAILABLE"
+    },
+    "MRF-2013": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "MRF-2014": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "MRF-2015": {
+      "status": "REPORT_NOT_LISTED"
+    },
+    "MUTHOOTFIN-2018": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_14245_MUTHOOTFIN_2017_2018_11102018170522.zip",
+      "list_response_sha256": "ded3089b081fdd13ed2dad31dd365b3f8882e5e8281076eb4a71391dcd9b7ce1",
+      "published_at_ist": "2018-10-11T19:00:31+05:30",
+      "bundle_sha256": "dec94681b602527b42a09dd869832f04f2feeee83793d9c78462f54f43ca88b5",
+      "pdf_sha256": "6b731493b382cb5066406cddbe6e1ce328c18b93a4ad0352054edccb52b0e662",
+      "member": "AR_2017_2018.pdf",
+      "bytes": 6912599
+    },
+    "MUTHOOTFIN-2019": {
+      "status": "REPORT_NOT_LISTED"
+    },
+    "MUTHOOTFIN-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "NTPC-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "NTPC-2022": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "PIDILITIND-2018": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_13275_PIDILITIND_2017_2018_31082018164321.zip",
+      "list_response_sha256": "2d1acab4a74988e6aa8aaccbaef91e5a71a444d8d04b3ad9aa69db29bf89a2e6",
+      "published_at_ist": "2018-08-31T18:05:02+05:30",
+      "bundle_sha256": "b775d5a0e7709c8adbc2819f9ac0856ea0028fd8e70e9ab04e8f18af94233d07",
+      "pdf_sha256": "857f73996f160007d9585aa5ec5004fae4747717290ec5e87d30623657dbabd3",
+      "member": "AR_2017_2018.pdf",
+      "bytes": 13616713
+    },
+    "PIDILITIND-2019": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "SIEMENS-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3095_SIEMENS_2012_2013_01012014110603.zip",
+      "list_response_sha256": "83531ebbecf256f98ae0533bb3d64f399653bc9c060e7227da1affeb9f4ea5bf",
+      "published_at_ist": "2014-03-13T13:05:02+05:30",
+      "bundle_sha256": "2a30f6c277d184ecbab2ddbf7fbdf38492791c4dd7e9502246ad984de6fc2a71",
+      "pdf_sha256": "b1220373b0a28c3e1422cc12a8f9f3826536b7c9cff93ddb8eaa3447fee3a360",
+      "member": "Siemens_2013.pdf",
+      "bytes": 6590282
+    },
+    "SIEMENS-2014": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "SIEMENS-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_8760_SIEMENS_2014_2015_24122015110447.zip",
+      "list_response_sha256": "83531ebbecf256f98ae0533bb3d64f399653bc9c060e7227da1affeb9f4ea5bf",
+      "published_at_ist": "2015-12-24T12:05:02+05:30",
+      "bundle_sha256": "4795f60b09e4fe611521b1c5c67d8c263a977bd25fbed26e3c2f0cdf2bcb6232",
+      "pdf_sha256": "9e9a2c02486852805621ba41962207ca93c56e3d213ce0c4048acb2a467151b5",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 1729054
+    },
+    "SRF-2018": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_12889_SRF_2017_2018_08082018175350.zip",
+      "list_response_sha256": "17a8834c4bbd39e41cdc2512b047c536405c148fb05a28796c9d4c8e9c90d05b",
+      "published_at_ist": "2018-08-08T19:00:31+05:30",
+      "bundle_sha256": "d982fd2371d266a4a85e1624807b8d1536215ff7e4e81efe6bccf5f9f810f3c9",
+      "pdf_sha256": "17cfe3a35095c822f7ef55476c73a80b4d71bf00ad279238b5fae3784b9efd22",
+      "member": "AR_2017_2018.pdf",
+      "bytes": 1837097
+    },
+    "SRF-2019": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_14871_SRF_2018_2019_13072019141948.zip",
+      "list_response_sha256": "17a8834c4bbd39e41cdc2512b047c536405c148fb05a28796c9d4c8e9c90d05b",
+      "published_at_ist": "2019-07-13T16:05:02+05:30",
+      "bundle_sha256": "59ab676ddc7eaf5193ac079079efea9ee2084d04f099a8c7fbedf5e84d57edbc",
+      "pdf_sha256": "5965ae8cc9c57c149fb2a9ded2a62014e45e394138929a36f15fbc7b9fcb0c2e",
+      "member": "AR_2018_2019.pdf",
+      "bytes": 2031792
+    },
+    "SRF-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "SUNPHARMA-2021": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "SUNPHARMA-2022": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_20619_SUNPHARMA_2021_2022_05082022171004.zip",
+      "list_response_sha256": "e0ab693a64eb974c4caac74c5ccb6e89df7f47e13dcbad2f93125ce20df7ab6d",
+      "published_at_ist": "2022-08-05T19:20:09+05:30",
+      "bundle_sha256": "5442840df4ccf2c661c619c52a7f286920eb6e34101a2d8a34bf8dc6dabc09b1",
+      "pdf_sha256": "5442840df4ccf2c661c619c52a7f286920eb6e34101a2d8a34bf8dc6dabc09b1",
+      "member": null,
+      "bytes": 9609515
+    },
+    "TATAELXSI-2013": {
+      "status": "REPORT_BUNDLE_AMBIGUOUS"
+    },
+    "TATAELXSI-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3528_TATAELXSI_2013_2014_30062014110546.zip",
+      "list_response_sha256": "126529693f7dc6ea42f720606b87af5bbe1e8dc7bf151a7bcc1e6db7b00a010b",
+      "published_at_ist": "2014-06-30T13:05:02+05:30",
+      "bundle_sha256": "0d46370a4562908b4d7f7482cd28ffdc448f05b9227146f72e216cfc008c6ce9",
+      "pdf_sha256": "85f1f02087df978128f48bdebc4c8d1d071c4df323e4efef4e9d1f042313ac4f",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 799543
+    },
+    "TATAELXSI-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6336_TATAELXSI_2014_2015_06072015115003.zip",
+      "list_response_sha256": "126529693f7dc6ea42f720606b87af5bbe1e8dc7bf151a7bcc1e6db7b00a010b",
+      "published_at_ist": "2015-07-06T12:15:02+05:30",
+      "bundle_sha256": "c7c916eeb246e7b5771a4c3ae239081268f213cd21e6b2636a83a45195cd7bad",
+      "pdf_sha256": "a77d1ac358a63575a06ad5a12538e5e5f89a539fad6bfbe43899ff0cb4a22deb",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 2055976
+    },
+    "TORNTPHARM-2019": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "TORNTPHARM-2020": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "TVSMOTOR-2013": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_574_TVSMOTOR_2012_2013_16072013142848.zip",
+      "list_response_sha256": "8c7d6eee3b7dc19a91631b2bd2f5ae831a6fb9504975117838b21db38aeef32b",
+      "published_at_ist": "2013-07-16T16:05:02+05:30",
+      "bundle_sha256": "7a2c878f31fa7f553f938e47c68016e88e87c41f8a1ee2b664d76acf5b27e053",
+      "pdf_sha256": "368e0ba4453635d3fdb3580822da597e8f360beb224822e8e84ddd734bd13788",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 3171654
+    },
+    "TVSMOTOR-2014": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3424_TVSMOTOR_2013_2014_19062014095104.zip",
+      "list_response_sha256": "8c7d6eee3b7dc19a91631b2bd2f5ae831a6fb9504975117838b21db38aeef32b",
+      "published_at_ist": "2014-06-19T12:05:03+05:30",
+      "bundle_sha256": "a064dc6e76937bdc4021e8d87bf99714eaaf5b9c1cb330648a9007d0d92169b3",
+      "pdf_sha256": "e2cc2d27005f49d5d6413ea33d8c30955580d1bc57f40c17debfc6b020d45485",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 1589084
+    },
+    "TVSMOTOR-2015": {
+      "status": "stored",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6331_TVSMOTOR_2014_2015_06072015102621.zip",
+      "list_response_sha256": "8c7d6eee3b7dc19a91631b2bd2f5ae831a6fb9504975117838b21db38aeef32b",
+      "published_at_ist": "2015-07-06T12:10:04+05:30",
+      "bundle_sha256": "ab55524316aa566b933a9d657f86f6610b2ef90c070c5a0de116d140740903eb",
+      "pdf_sha256": "54eca2c0afde0aaa1899c860282aa2caa802280c3a43e1bd973f290869f41105",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 2137805
+    },
+    "ULTRACEMCO-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1768_ULTRACEMCO_2012_2013_16092013144722.zip",
+      "list_response_sha256": "add846105d007ed07ca9337327fe2334d9d8347c0d88b0d962c9cedb3229529d",
+      "published_at_ist": "2013-09-16T16:05:02+05:30",
+      "bundle_sha256": "14befadbd0c1fc07b57b434169f8a57f70c86b481c15c348470408bbce5d152b",
+      "pdf_sha256": "63cbd75c7d84c5cf1e14c5d8f5898b78277edd7fe4702c3eb54e0024502e1ae3",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 6245963
+    },
+    "ULTRACEMCO-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3771_ULTRACEMCO_2013_2014_10072014145234.zip",
+      "list_response_sha256": "add846105d007ed07ca9337327fe2334d9d8347c0d88b0d962c9cedb3229529d",
+      "published_at_ist": "2014-07-10T17:05:02+05:30",
+      "bundle_sha256": "bd46ee7d359a7e269441ddae0066c025dbad112b4fda09f02332f5369641580b",
+      "pdf_sha256": "7094d274d930bda75a2bb74158f665aa748b0e4cb2bf1fa6c27dba1addeda542",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 2903113
+    },
+    "ULTRACEMCO-2015": {
+      "status": "REPORT_PUBLICATION_UNVERIFIED"
+    },
+    "UPL-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_615_UNIPHOS_2012_2013_17072013172258.zip",
+      "list_response_sha256": "f8aa79e5edf7415a88c964d84bad8a7568c605a487491588569a46310e2bf7a1",
+      "published_at_ist": "2013-07-17T19:05:02+05:30",
+      "bundle_sha256": "8b49fa6528a4c54c20838279fa95dfe87f1bb42505f78438fc984620fb90e499",
+      "pdf_sha256": "3b73e6ee05b72f1c8df02543c3140c531014c6949bd60b3ae3e03607a5b7c760",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 1449996
+    },
+    "UPL-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4111_UPL_2013_2014_04082014124247.zip",
+      "list_response_sha256": "f8aa79e5edf7415a88c964d84bad8a7568c605a487491588569a46310e2bf7a1",
+      "published_at_ist": "2014-08-04T14:05:02+05:30",
+      "bundle_sha256": "fa16ee6b5582e858f2359379443b1effd82663b25ac8f37b561e2a2e51d86c2e",
+      "pdf_sha256": "5ade4db7df3b3744c08654e9c461bbf721629d06889b4ac97a1788a8f88104d8",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 3470531
+    },
+    "UPL-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6262_UPL_2014_2015_02072015140439.zip",
+      "list_response_sha256": "f8aa79e5edf7415a88c964d84bad8a7568c605a487491588569a46310e2bf7a1",
+      "published_at_ist": "2015-07-02T16:05:02+05:30",
+      "bundle_sha256": "b521f680fca67c5550fe5752d227d925868fbf21a26511e01febb5e74b79b1ff",
+      "pdf_sha256": "611ca1421e28ba31222c4af73308c99187a3b5dc7c30a1943990fc97562e9ce4",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 3309543
+    },
+    "VOLTAS-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_674_VOLTAS_2012_2013_22072013111246.zip",
+      "list_response_sha256": "22d93f104d485fa4a36aedd4fe042ef5083232fb145f5dce3d1dc024f4d64fda",
+      "published_at_ist": "2013-07-22T13:05:03+05:30",
+      "bundle_sha256": "a5bf3f111f61ed91f48246ddfe42aad8bd54b39f0be0b2a52ea5622d21583ca9",
+      "pdf_sha256": "e21553df4c21f11c35ecbc9ae0fdbb7891057bcf2c93a874d06438c7448e3901",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 3909684
+    },
+    "VOLTAS-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4112_VOLTAS_2013_2014_04082014124648.zip",
+      "list_response_sha256": "22d93f104d485fa4a36aedd4fe042ef5083232fb145f5dce3d1dc024f4d64fda",
+      "published_at_ist": "2014-08-04T14:05:02+05:30",
+      "bundle_sha256": "f7bc2964b4081b101a2ecf5580a484e209d3d5c73d50f1f39982e51f953c6f01",
+      "pdf_sha256": "ec5ae06fd5b47f0972699e2eb9c856d30e77517172f085e27e54e3d680b08e11",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 5351455
+    },
+    "VOLTAS-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6349_VOLTAS_2014_2015_08072015175729.zip",
+      "list_response_sha256": "22d93f104d485fa4a36aedd4fe042ef5083232fb145f5dce3d1dc024f4d64fda",
+      "published_at_ist": "2015-07-08T19:05:02+05:30",
+      "bundle_sha256": "627a7323d5732a50ccfc9183a11c717012c4828fe51e00c3f49fde3d079eacae",
+      "pdf_sha256": "7a2eeb05225adabdd86697d2aabcc2e2eac311380a3c1b267fcc0c667a696eb5",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 3949824
+    },
+    "WOCKPHARMA-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_1077_WOCKPHARMA_2012_2013_22082013182324.zip",
+      "list_response_sha256": "2d2a1c06ac98857bdfd6ae3eb3d65275dbcbbfbae67db7e90ca9ff5b899cbb63",
+      "published_at_ist": "2013-08-22T20:05:02+05:30",
+      "bundle_sha256": "56a0c2f658e86cf862b862adb88a53816f7d298f45cad633de4692841806a0a5",
+      "pdf_sha256": "0103243967e5a07aa8e1863bcaebc8057583fb91a52f4676afdef549f10c9735",
+      "member": "Wockhardt AR 2013.pdf",
+      "bytes": 5646813
+    },
+    "WOCKPHARMA-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_4436_WOCKPHARMA_2013_2014_26082014115020.zip",
+      "list_response_sha256": "2d2a1c06ac98857bdfd6ae3eb3d65275dbcbbfbae67db7e90ca9ff5b899cbb63",
+      "published_at_ist": "2014-08-26T13:05:03+05:30",
+      "bundle_sha256": "677ad60bae8d6b9bac79755af68ec7ac62597c97b66356005d7db8bbf1bac851",
+      "pdf_sha256": "9e69d773b6436329ade2654dbec114caac386a720ca124fdca6f9de7cbd872c2",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 2714635
+    },
+    "WOCKPHARMA-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_7074_WOCKPHARMA_2014_2015_17082015115441.zip",
+      "list_response_sha256": "2d2a1c06ac98857bdfd6ae3eb3d65275dbcbbfbae67db7e90ca9ff5b899cbb63",
+      "published_at_ist": "2015-08-17T13:05:03+05:30",
+      "bundle_sha256": "8bf1908404878d22cc524789a367e7b382d3000f37eea2641ea3667fa63d8205",
+      "pdf_sha256": "3f72661ba5294b0b861d512c5c3e7a4a9b9417d742194bc013968640d53700b2",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 12845777
+    },
+    "ZEEL-2013": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_168_ZEEL_2012_2013_01072013120925.zip",
+      "list_response_sha256": "742299c2525f506ae2ef859a0fa8a19067fb08d41616df6c95d08eec21adc56e",
+      "published_at_ist": "2013-07-01T14:05:02+05:30",
+      "bundle_sha256": "f4d31e75f712f6bcc4e22b1043cba1a80bc2e26985a9515e4b3676aa12322bd9",
+      "pdf_sha256": "7337df3bd303c1d2a3480eb7b4e6c745b369a3eeb05aade0e07608be38d8d60f",
+      "member": "AR_2012_2013.pdf",
+      "bytes": 2345537
+    },
+    "ZEEL-2014": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_3465_ZEEL_2013_2014_24062014100535.zip",
+      "list_response_sha256": "742299c2525f506ae2ef859a0fa8a19067fb08d41616df6c95d08eec21adc56e",
+      "published_at_ist": "2014-06-24T12:05:02+05:30",
+      "bundle_sha256": "979bf44a503bc14f1ffdf93020a4bfb5ff86cf17a69755b689c4585938681092",
+      "pdf_sha256": "94954fedf666118cc360d73a881875b4f675a58d7d25b4c3c7ad7503798bf3b5",
+      "member": "AR_2013_2014.pdf",
+      "bytes": 2639359
+    },
+    "ZEEL-2015": {
+      "status": "already_present",
+      "url": "https://nsearchives.nseindia.in/annual_reports/AR_6152_ZEEL_2014_2015_24062015110445.zip",
+      "list_response_sha256": "742299c2525f506ae2ef859a0fa8a19067fb08d41616df6c95d08eec21adc56e",
+      "published_at_ist": "2015-06-24T13:05:03+05:30",
+      "bundle_sha256": "e8f2f67c911d4c18b8c00e9b46f0f659d337c91ec40f35671f84ef671fa7854d",
+      "pdf_sha256": "353cb3d6920e7a9d44cb48dd9a3dacd7734f423838e899a6f5a4d4e68b58db79",
+      "member": "AR_2014_2015.pdf",
+      "bytes": 3717289
+    }
+  }
+}

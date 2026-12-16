@@ -130,14 +130,26 @@ class RiskRejection:
         return self.reason
 
 
-def load_sector_map(storage_root: Path) -> dict[str, str]:
-    """Read symbol -> industry from retained official universe evidence."""
+def load_sector_map(
+    storage_root: Path, *, universe: str = "NIFTY_500"
+) -> dict[str, str]:
+    """Read symbol -> industry for the requested official universe."""
+    if universe == "NIFTY_500":
+        from .fresh_universe import read_nifty500  # noqa: PLC0415
+
+        try:
+            members, _, _ = read_nifty500(storage_root, allow_archive=True)
+        except FileNotFoundError:
+            return {}
+        return {name: row[2] for name, row in members.items()}
+    if universe != "NIFTY_200":
+        raise ValueError("unsupported sector universe")
     try:
-        universe = read_historic_nifty_universe(storage_root)
+        legacy_universe = read_historic_nifty_universe(storage_root)
     except Exception:  # noqa: BLE001 - synthetic stores may omit the snapshot
         return {}
     sectors: dict[str, str] = {}
-    for raw_csv in (universe.nifty200_source_csv, universe.nifty100_source_csv):
+    for raw_csv in (legacy_universe.nifty200_source_csv, legacy_universe.nifty100_source_csv):
         try:
             rows = csv.DictReader(io.StringIO(raw_csv.decode("utf-8")))
             for row in rows:

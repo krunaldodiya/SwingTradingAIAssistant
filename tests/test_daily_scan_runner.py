@@ -170,6 +170,7 @@ def _capture_env(
     )
     stub.chmod(0o755)
     return {
+        "SWING_SCAN_UNIVERSE": "nifty200",
         "SWING_CAPTURE_COMMAND": str(stub),
         "SWING_CAPTURE_SERVICE": "swing-data-capture-test.service",
         "SWING_CAPTURE_SERVICE_STATE_COMMAND": "printf 'inactive\\n'",
@@ -1096,19 +1097,18 @@ def test_preflight_budget_fits_the_scan_service_timeout() -> None:
 
     preflight = default("SWING_CAPTURE_PREFLIGHT_BUDGET")
     capture = default("SWING_CAPTURE_TIMEOUT")
-    scan = default("SWING_SCAN_TIMEOUT")
+    scan = int(re.search(r"nifty500 \] \|\| SCAN_TIMEOUT_DEFAULT=(\d+)", script)[1])
     kill_after = default("SWING_CAPTURE_KILL_AFTER")
     service = re.search(r"^TimeoutStartSec=([0-9]+)$", unit, re.M)
     assert service is not None
-    # The 2026-12-10 NSE pass took about 1920 s warm and exceeded 2400 s on
-    # the cold start; 3600 s covers the cold path inside the service limit.
-    assert (preflight, capture, scan, kill_after) == (2700, 1200, 3600, 30)
+    # The larger universe has a separate scan budget.
+    assert (preflight, capture, scan, kill_after) == (2700, 1200, 7200, 30)
     assert capture <= preflight
     # Worst case: the full preflight deadline, the timeout kill-after grace,
     # the scan, and the post-scan analysis/research/ledger stages.
     post_scan_reserve = 600
     assert preflight + kill_after + scan + post_scan_reserve <= int(service.group(1))
-    assert int(service.group(1)) == 7500
+    assert int(service.group(1)) == 11400
 
 
 def test_timed_out_preflight_does_not_leave_a_child_process(
@@ -1138,6 +1138,7 @@ def test_timed_out_preflight_does_not_leave_a_child_process(
         "SWING_CAPTURE_LEASE_STATE_COMMAND": "printf 'FREE\\n'",
         "SWING_CAPTURE_PREFLIGHT_BUDGET": "0",
         "SWING_CAPTURE_POLL_SECONDS": "0",
+        "SWING_SCAN_UNIVERSE": "nifty200",
         "SWING_SCAN_PROVIDER": "bharatstock",
         "SWING_CAPTURE_TIMEOUT": "1",
         "SWING_CAPTURE_KILL_AFTER": "1",
@@ -1358,3 +1359,67 @@ def test_runner_forwards_scan_provider_to_pass_report(tmp_path: Path) -> None:
     script_text = script.read_text()
     block = script_text.split("pass_report.py", 1)[1].split("pass_report_exit", 1)[0]
     assert '--provider "$SCAN_PROVIDER"' in block
+
+
+def test_shared_watch_controls_dossiers_instead_of_legacy_names(
+    tmp_path: Path, monkeypatch
+) -> None:
+    repo, _ = _ledger_stub_repo(tmp_path)
+    script = repo / "scripts" / "daily_after_close_scan.sh"
+    (repo / "scripts" / "pass_report.py").write_text(
+        "import sys\nif 'watch' in sys.argv:\n print('a'*64)\n for i in range(11): print('NEW'+str(i))\n"
+    )
+    monkeypatch.setenv("LEDGER_CALL_LOG", str(tmp_path / "ledger.log"))
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    source = tmp_path / "scan-source.json"
+    _page(source, ["OLD"])
+    doppler = tmp_path / "doppler"
+    stub_log = tmp_path / "calls.log"
+    _stub_doppler(doppler, stub_log, source)
+    result = _run_full(script, tmp_path, log, doppler, stub_log, source)
+    assert result.returncode == 0
+    calls = [
+        c for c in stub_log.read_text().splitlines() if "research-run-current" in c
+    ]
+    assert [c.count("--symbol ") for c in calls] == [10, 1]
+    assert "--symbol NEW10" in calls[1]
+    assert all("OLD" not in c for c in calls)
+    ledger = (tmp_path / "ledger.log").read_text()
+    assert (
+        ledger.count("--dossier-batch") == 2 and ledger.count("--retain-strategy") == 1
+    )
+
+
+def test_nse_scan_stops_before_capture_if_same_session_universe_fails(
+    tmp_path: Path,
+) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    doppler = tmp_path / "doppler"
+    _stub_doppler(doppler, tmp_path / "calls.log", log / "scan-2026-10-23.json")
+    refresh = tmp_path / "refresh.py"
+    refresh.write_text("raise SystemExit(7)\n")
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        **_capture_env(tmp_path, log),
+        "SWING_SCAN_PROVIDER": "nse-bhavcopy",
+        "SWING_UNIVERSE_REFRESH_COMMAND": str(refresh),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "DOPPLER_BIN": str(doppler),
+    }
+    result = subprocess.run(  # noqa: S603 - trusted test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 3
+    assert not _capture_calls(tmp_path)
+    assert (
+        "same-session nifty200 evidence missing or changed"
+        in (log / "scan-2026-10-23.err").read_text()
+    )

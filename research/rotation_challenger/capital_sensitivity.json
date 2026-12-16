@@ -1,0 +1,4334 @@
+{
+  "status": "exploratory_capital_sensitivity",
+  "price_manifest_sha256": "4dfa6d3eaf6994f2c2459ac8a474ced1717685049432c72bcd69fb249dbf9f6a",
+  "source_sha256": {
+    "portfolio_research.py": "abad1c5a9826085faa38f695b2460858cac1d88a96e09dd6ade95de39dd15f5f",
+    "precommitted.py": "a16357c4a0a01918f53d5f7eca78c4deb09ebd256349ea9c85425c391cb0703c",
+    "precommitted_controls.py": "35a577f2abe8f1e65d2720bec00487e80d181c452d5a7f5f0945dbd35ada9998",
+    "portfolio_utilization.py": "f6d4bd292caa3517e6191a12f9d28a7773931a7c25fcc4619ea0661f1d953d0b",
+    "round_trips.py": "d1935ed603345949951f163b5522414a3c630d4b3514c119fc4a541a7c2d5e7a",
+    "practical_gates.py": "0afb8b08c2a72dad01c518f1c32c8385b58e448ee9d5059327a4670358a82622"
+  },
+  "results": [
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 1724151.395925005,
+      "net_profit_inr": 724151.395925005,
+      "total_return_pct": 72.4151395925005,
+      "buy_fills": 868,
+      "sell_fills": 860,
+      "cagr": 4.662566411428726,
+      "dd": -54.77526951202704,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.75473132271439,
+      "median_exposure_pct": 83.51625117055902,
+      "mean_cash_pct": 31.331212091438996,
+      "median_cash_pct": 16.588144143404183,
+      "idle_sessions": 284,
+      "fully_deployed_sessions": 812,
+      "mean_holdings": 5.429391891891892,
+      "new_entries": 868,
+      "turnover_inr": 209439307.39999977,
+      "fees_inr": 261799.13424999992,
+      "win_rate_pct": 38.72093023255814,
+      "closed_round_trips": 860,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -19.47769458124995,
+        "2016": -16.340506118551946,
+        "2017": 26.6574405286256,
+        "2018": -20.971342757698498,
+        "2019": -5.867416767346412,
+        "2020": 11.936629575109503,
+        "2021": 10.142671218502631,
+        "2022": 1.69506044023211,
+        "2023": 36.53840555833394,
+        "2024": 19.25766867913341,
+        "2025": 28.078330799992735,
+        "2026": 3.8829289630326835
+      },
+      "return_quality": {
+        "underwater_pct": 96.79054054054055,
+        "longest_underwater_sessions": 2184,
+        "current_underwater_sessions": 91,
+        "longest_completed_recovery_sessions": 2185,
+        "worst_252_session_return_pct": -34.461139736579064,
+        "positive_252_session_windows_pct": 59.06238464377999,
+        "annualized_downside_deviation_pct": 11.998219676139916
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.018958566107947
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.9501146465889698
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.9095499407203143
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 4153683.5678250166,
+      "net_profit_inr": 1653683.5678250166,
+      "total_return_pct": 66.14734271300067,
+      "buy_fills": 869,
+      "sell_fills": 861,
+      "cagr": 4.338837821053709,
+      "dd": -57.66835955104527,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.70334632031225,
+      "median_exposure_pct": 83.14495451511843,
+      "mean_cash_pct": 31.382532862588132,
+      "median_cash_pct": 16.95897667802545,
+      "idle_sessions": 282,
+      "fully_deployed_sessions": 821,
+      "mean_holdings": 5.438513513513514,
+      "new_entries": 869,
+      "turnover_inr": 503138162.2200002,
+      "fees_inr": 628922.702775,
+      "win_rate_pct": 38.55981416957027,
+      "closed_round_trips": 861,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -20.33873791499996,
+        "2016": -15.998830804238228,
+        "2017": 23.06030629512703,
+        "2018": -23.914022466499006,
+        "2019": -5.771314469713628,
+        "2020": 11.78610668705382,
+        "2021": 10.102238066019309,
+        "2022": 0.9320126127137618,
+        "2023": 44.64705459120761,
+        "2024": 19.26880886205997,
+        "2025": 26.33761363911178,
+        "2026": 3.9376946310973437
+      },
+      "return_quality": {
+        "underwater_pct": 97.02702702702703,
+        "longest_underwater_sessions": 2185,
+        "current_underwater_sessions": 91,
+        "longest_completed_recovery_sessions": 2186,
+        "worst_252_session_return_pct": -34.820672191067004,
+        "positive_252_session_windows_pct": 58.102620893318566,
+        "annualized_downside_deviation_pct": 12.157161811886663
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.9029431855110437
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.893645499000377
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.755352225691443
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.323728590375017,
+          "win_rate_pct": -0.16111606298787,
+          "dd": -2.89309003901823
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 1412200.8960500062,
+      "net_profit_inr": 412200.89605000615,
+      "total_return_pct": 41.22008960500061,
+      "buy_fills": 756,
+      "sell_fills": 748,
+      "cagr": 2.92953517440393,
+      "dd": -42.236518827787606,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.65138380648123,
+      "median_exposure_pct": 80.36288573450133,
+      "mean_cash_pct": 38.42568042327687,
+      "median_cash_pct": 19.737567872666787,
+      "idle_sessions": 609,
+      "fully_deployed_sessions": 736,
+      "mean_holdings": 4.903716216216216,
+      "new_entries": 756,
+      "turnover_inr": 178206280.13999993,
+      "fees_inr": 222757.8501750001,
+      "win_rate_pct": 38.77005347593583,
+      "closed_round_trips": 748,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -9.55169933124992,
+        "2016": -14.259109584168128,
+        "2017": 8.579160171388644,
+        "2018": -5.1324109386391426,
+        "2019": -13.548058181872314,
+        "2020": 12.338266559257471,
+        "2021": 5.368044819953055,
+        "2022": -7.134092511683798,
+        "2023": 37.22388145838735,
+        "2024": 18.881921543876178,
+        "2025": 4.483893320819932,
+        "2026": 9.13930347656262
+      },
+      "return_quality": {
+        "underwater_pct": 98.37837837837837,
+        "longest_underwater_sessions": 2185,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 2186,
+        "worst_252_session_return_pct": -24.809069267074722,
+        "positive_252_session_windows_pct": 44.40753045404208,
+        "annualized_downside_deviation_pct": 11.468790799965518
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 0.7768869173923542
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.8122193410125459
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.8657153527988335
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 3618235.0143562667,
+      "net_profit_inr": 1118235.0143562667,
+      "total_return_pct": 44.729400574250676,
+      "buy_fills": 754,
+      "sell_fills": 746,
+      "cagr": 3.1411162482193555,
+      "dd": -42.4409413202968,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.606600933593896,
+      "median_exposure_pct": 80.42600049331915,
+      "mean_cash_pct": 38.47040731757309,
+      "median_cash_pct": 19.6745320072975,
+      "idle_sessions": 596,
+      "fully_deployed_sessions": 789,
+      "mean_holdings": 4.901689189189189,
+      "new_entries": 754,
+      "turnover_inr": 448150644.6750002,
+      "fees_inr": 560188.3058437492,
+      "win_rate_pct": 39.14209115281501,
+      "closed_round_trips": 746,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -9.602107632499933,
+        "2016": -13.60672527628768,
+        "2017": 8.242763817205834,
+        "2018": -5.775309882025137,
+        "2019": -13.619464776356406,
+        "2020": 12.48720396060563,
+        "2021": 5.472934412502872,
+        "2022": -6.926365980317939,
+        "2023": 39.684178935482706,
+        "2024": 17.034967724566986,
+        "2025": 6.957966414869432,
+        "2026": 8.941217095264985
+      },
+      "return_quality": {
+        "underwater_pct": 98.10810810810811,
+        "longest_underwater_sessions": 2171,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 2172,
+        "worst_252_session_return_pct": -24.794911642941752,
+        "positive_252_session_windows_pct": 46.54854189737911,
+        "annualized_downside_deviation_pct": 11.447250964205141
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 0.6387933516862764
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.8464675126197833
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.151539923817827
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": 0.2115810738154255,
+          "win_rate_pct": 0.37203767687918,
+          "dd": -0.204422492509194
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 2888155.6935375035,
+      "net_profit_inr": 1888155.6935375035,
+      "total_return_pct": 188.81556935375036,
+      "buy_fills": 2749,
+      "sell_fills": 3307,
+      "cagr": 9.27844610940809,
+      "dd": -47.65739516669532,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.78984915309206,
+      "median_exposure_pct": 69.40935578215554,
+      "mean_cash_pct": 31.296138158349297,
+      "median_cash_pct": 30.677405912572148,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.31081081081081,
+      "new_entries": 728,
+      "turnover_inr": 128031806.82000005,
+      "fees_inr": 160039.75852499992,
+      "win_rate_pct": 44.740532959326785,
+      "closed_round_trips": 713,
+      "open_instruments": 15,
+      "annual_return_pct": {
+        "2015": -17.293804649999988,
+        "2016": -9.812841396772054,
+        "2017": 12.477018828057428,
+        "2018": -14.402962524410523,
+        "2019": 4.563191995340166,
+        "2020": 18.943179972266265,
+        "2021": 60.760678913595,
+        "2022": 9.526188892927689,
+        "2023": 66.14200073947015,
+        "2024": 22.08790220833894,
+        "2025": -16.516066612998003,
+        "2026": 8.45364861086746
+      },
+      "return_quality": {
+        "underwater_pct": 94.86486486486487,
+        "longest_underwater_sessions": 1496,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 1497,
+        "worst_252_session_return_pct": -27.277622694676097,
+        "positive_252_session_windows_pct": 52.19638242894057,
+        "annualized_downside_deviation_pct": 13.443113127155135
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.783691223758245
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.1486193471417152
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.666832023123149
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 6742919.4097750075,
+      "net_profit_inr": 4242919.4097750075,
+      "total_return_pct": 169.7167763910003,
+      "buy_fills": 2839,
+      "sell_fills": 3417,
+      "cagr": 8.654774905519824,
+      "dd": -50.50728715449814,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.76370254592862,
+      "median_exposure_pct": 69.3549389057982,
+      "mean_cash_pct": 31.322252082253783,
+      "median_cash_pct": 30.731754767834033,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.33445945945946,
+      "new_entries": 734,
+      "turnover_inr": 303551330.0300002,
+      "fees_inr": 379439.16253750015,
+      "win_rate_pct": 43.671766342141865,
+      "closed_round_trips": 719,
+      "open_instruments": 15,
+      "annual_return_pct": {
+        "2015": -18.185959987499977,
+        "2016": -11.796313311291629,
+        "2017": 10.957040602654832,
+        "2018": -15.412100827145725,
+        "2019": 4.5433266428625885,
+        "2020": 19.31752157006614,
+        "2021": 60.33624514381082,
+        "2022": 9.338799309276858,
+        "2023": 65.62300164081316,
+        "2024": 21.94554146400325,
+        "2025": -16.928536319246646,
+        "2026": 8.538868813716638
+      },
+      "return_quality": {
+        "underwater_pct": 95.10135135135135,
+        "longest_underwater_sessions": 1506,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 1507,
+        "worst_252_session_return_pct": -27.858267321018726,
+        "positive_252_session_windows_pct": 49.16943521594684,
+        "annualized_downside_deviation_pct": 13.485547255505098
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.4511974889567782
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.0164665545507423
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.450176170006465
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.623671203888266,
+          "win_rate_pct": -1.06876661718492,
+          "dd": -2.84989198780282
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "regresses",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 3633884.101400001,
+      "net_profit_inr": 2633884.101400001,
+      "total_return_pct": 263.3884101400001,
+      "buy_fills": 3231,
+      "sell_fills": 3190,
+      "cagr": 11.398518937768042,
+      "dd": -22.85196641740007,
+      "sessions": 2960,
+      "mean_exposure_pct": 63.51497861962129,
+      "median_exposure_pct": 65.78479152436621,
+      "mean_cash_pct": 36.56441510365324,
+      "median_cash_pct": 34.297439465039254,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.593243243243244,
+      "new_entries": 613,
+      "turnover_inr": 147773881.63,
+      "fees_inr": 184717.35203750015,
+      "win_rate_pct": 51.419031719532555,
+      "closed_round_trips": 599,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 1.3234379874999869,
+        "2016": -11.475012981630528,
+        "2017": 22.220918230065912,
+        "2018": -4.086812093195801,
+        "2019": 2.5796945567746477,
+        "2020": 22.62463125019101,
+        "2021": 54.70050300526672,
+        "2022": 4.3610336327309485,
+        "2023": 37.22490715206747,
+        "2024": 21.703957236843063,
+        "2025": -2.670440267279728,
+        "2026": 4.693518765567228
+      },
+      "return_quality": {
+        "underwater_pct": 94.35810810810811,
+        "longest_underwater_sessions": 694,
+        "current_underwater_sessions": 535,
+        "longest_completed_recovery_sessions": 695,
+        "worst_252_session_return_pct": -14.265696243123326,
+        "positive_252_session_windows_pct": 66.44518272425249,
+        "annualized_downside_deviation_pct": 11.140239497059879
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.6731370729086805
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.128634077567588
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.100276168011015
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 9024980.51876251,
+      "net_profit_inr": 6524980.51876251,
+      "total_return_pct": 260.9992207505004,
+      "buy_fills": 3284,
+      "sell_fills": 3296,
+      "cagr": 11.337061110052371,
+      "dd": -22.69404278172571,
+      "sessions": 2960,
+      "mean_exposure_pct": 64.07304457108572,
+      "median_exposure_pct": 66.2753900061073,
+      "mean_cash_pct": 36.00704673462814,
+      "median_cash_pct": 33.80745423140033,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.677702702702703,
+      "new_entries": 613,
+      "turnover_inr": 369331689.3399998,
+      "fees_inr": 461664.61167500005,
+      "win_rate_pct": 51.25208681135226,
+      "closed_round_trips": 599,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 0.8147907775000185,
+        "2016": -11.52000152996594,
+        "2017": 22.26343575457419,
+        "2018": -3.7261339158271123,
+        "2019": 2.451932848151883,
+        "2020": 22.57063985986958,
+        "2021": 54.96311012497739,
+        "2022": 4.961400102503366,
+        "2023": 36.54862512492478,
+        "2024": 21.963856875631006,
+        "2025": -3.7118478274908773,
+        "2026": 4.972614539784503
+      },
+      "return_quality": {
+        "underwater_pct": 94.39189189189189,
+        "longest_underwater_sessions": 694,
+        "current_underwater_sessions": 535,
+        "longest_completed_recovery_sessions": 695,
+        "worst_252_session_return_pct": -14.423470580139375,
+        "positive_252_session_windows_pct": 66.59283868586193,
+        "annualized_downside_deviation_pct": 11.225870180314935
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.634504212494686
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 3.074430861452472
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.128540073378019
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.061457827715671,
+          "win_rate_pct": -0.166944908180295,
+          "dd": 0.15792363567436
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": true,
+        "material_improvement": false,
+        "status": "pass"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 2201726.7446375024,
+      "net_profit_inr": 1201726.7446375024,
+      "total_return_pct": 120.17267446375021,
+      "buy_fills": 3362,
+      "sell_fills": 3524,
+      "cagr": 6.825476087855686,
+      "dd": -14.8826068987288,
+      "sessions": 2960,
+      "mean_exposure_pct": 36.95613030952095,
+      "median_exposure_pct": 39.20334428629306,
+      "mean_cash_pct": 63.090064853365945,
+      "median_cash_pct": 60.845659894064795,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.073310810810812,
+      "new_entries": 637,
+      "turnover_inr": 68160403.58999996,
+      "fees_inr": 85200.50448749993,
+      "win_rate_pct": 52.40384615384615,
+      "closed_round_trips": 624,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -0.2102541812500136,
+        "2016": -4.030091642436484,
+        "2017": 13.642965737376155,
+        "2018": -3.758915854664968,
+        "2019": 0.5035597958824356,
+        "2020": 11.647062292710842,
+        "2021": 25.34365435829131,
+        "2022": 1.0471194722976973,
+        "2023": 26.188583249680207,
+        "2024": 13.355240754296549,
+        "2025": 1.560325032280896,
+        "2026": 1.8119066873846013
+      },
+      "return_quality": {
+        "underwater_pct": 93.88513513513513,
+        "longest_underwater_sessions": 703,
+        "current_underwater_sessions": 4,
+        "longest_completed_recovery_sessions": 704,
+        "worst_252_session_return_pct": -9.090108439015221,
+        "positive_252_session_windows_pct": 69.1029900332226,
+        "annualized_downside_deviation_pct": 6.404365187285722
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.4507983413653815
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.11279226438011
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.593466026731183
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 5448196.558712504,
+      "net_profit_inr": 2948196.558712504,
+      "total_return_pct": 117.92786234850014,
+      "buy_fills": 3548,
+      "sell_fills": 3780,
+      "cagr": 6.733930970424629,
+      "dd": -15.482008426506866,
+      "sessions": 2960,
+      "mean_exposure_pct": 38.519101680999235,
+      "median_exposure_pct": 41.32855738971955,
+      "mean_cash_pct": 61.52904719610201,
+      "median_cash_pct": 58.72310330701761,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.290878378378379,
+      "new_entries": 644,
+      "turnover_inr": 175621790.1300002,
+      "fees_inr": 219527.23766249997,
+      "win_rate_pct": 52.38095238095238,
+      "closed_round_trips": 630,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": -0.29401045499999334,
+        "2016": -4.3055884527001815,
+        "2017": 14.010811710527914,
+        "2018": -4.344045894063919,
+        "2019": 0.5833612646563902,
+        "2020": 11.869137605503145,
+        "2021": 24.879127020697545,
+        "2022": 1.162726605924136,
+        "2023": 26.19473869295481,
+        "2024": 14.229442683094295,
+        "2025": 0.012990132280044087,
+        "2026": 2.1937546453175027
+      },
+      "return_quality": {
+        "underwater_pct": 94.1891891891892,
+        "longest_underwater_sessions": 703,
+        "current_underwater_sessions": 4,
+        "longest_completed_recovery_sessions": 704,
+        "worst_252_session_return_pct": -9.429494089984525,
+        "positive_252_session_windows_pct": 67.8110003691399,
+        "annualized_downside_deviation_pct": 6.650357418634312
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.4634982376402417
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.017172950214279
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.590689838560234
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.091545117431057,
+          "win_rate_pct": -0.02289377289377,
+          "dd": -0.599401527778066
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": true,
+        "material_improvement": false,
+        "status": "pass"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 1222287.8030125084,
+      "net_profit_inr": 222287.80301250843,
+      "total_return_pct": 22.22878030125084,
+      "buy_fills": 860,
+      "sell_fills": 852,
+      "cagr": 1.6933940495643451,
+      "dd": -61.85136477906883,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.77490537568342,
+      "median_exposure_pct": 83.32867747064245,
+      "mean_cash_pct": 31.397031887755784,
+      "median_cash_pct": 16.879644223034155,
+      "idle_sessions": 284,
+      "fully_deployed_sessions": 786,
+      "mean_holdings": 5.444256756756757,
+      "new_entries": 860,
+      "turnover_inr": 171229716.45499995,
+      "fees_inr": 428074.2911375004,
+      "win_rate_pct": 38.14553990610329,
+      "closed_round_trips": 852,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -22.2833273062499,
+        "2016": -18.13433203778073,
+        "2017": 20.01751683100568,
+        "2018": -24.30328338202894,
+        "2019": -7.841465839732287,
+        "2020": 9.432791409042851,
+        "2021": 9.169504101437376,
+        "2022": -0.6583393680521854,
+        "2023": 32.82173004035134,
+        "2024": 15.06327956804605,
+        "2025": 24.287389507366598,
+        "2026": 1.7857671693176647
+      },
+      "return_quality": {
+        "underwater_pct": 98.61486486486487,
+        "longest_underwater_sessions": 2603,
+        "current_underwater_sessions": 91,
+        "longest_completed_recovery_sessions": 2604,
+        "worst_252_session_return_pct": -36.336823527877726,
+        "positive_252_session_windows_pct": 54.44813584348468,
+        "annualized_downside_deviation_pct": 11.988395673650714
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 0.42543803291149346
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.6531196416390752
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 1.4749092345353954
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 3206256.558325023,
+      "net_profit_inr": 706256.5583250229,
+      "total_return_pct": 28.25026233300092,
+      "buy_fills": 865,
+      "sell_fills": 857,
+      "cagr": 2.1033326315458734,
+      "dd": -59.669293224742745,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.82060947447641,
+      "median_exposure_pct": 83.2491701764564,
+      "mean_cash_pct": 31.35144204920978,
+      "median_cash_pct": 16.95895274898474,
+      "idle_sessions": 286,
+      "fully_deployed_sessions": 813,
+      "mean_holdings": 5.422635135135135,
+      "new_entries": 865,
+      "turnover_inr": 444217076.6699998,
+      "fees_inr": 1110542.6916749983,
+      "win_rate_pct": 38.38973162193699,
+      "closed_round_trips": 857,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -22.19479051249994,
+        "2016": -17.62247173783743,
+        "2017": 22.73138248916895,
+        "2018": -22.358460730838193,
+        "2019": -7.727040714747613,
+        "2020": 9.454595516366515,
+        "2021": 7.231794935485403,
+        "2022": -0.9276271009076686,
+        "2023": 33.57182278067794,
+        "2024": 16.05865462224534,
+        "2025": 23.988874721734078,
+        "2026": 1.8195967694172532
+      },
+      "return_quality": {
+        "underwater_pct": 98.10810810810811,
+        "longest_underwater_sessions": 2514,
+        "current_underwater_sessions": 91,
+        "longest_completed_recovery_sessions": 2515,
+        "worst_252_session_return_pct": -36.27911317750774,
+        "positive_252_session_windows_pct": 55.518641565153196,
+        "annualized_downside_deviation_pct": 12.095783041445141
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 0.49515749806621545
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.7070081596741953
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 1.8063730169065517
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": 0.4099385819815283,
+          "win_rate_pct": 0.2441917158337,
+          "dd": 2.182071554326085
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "improves"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": true,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 1142330.5166375095,
+      "net_profit_inr": 142330.51663750946,
+      "total_return_pct": 14.23305166375095,
+      "buy_fills": 754,
+      "sell_fills": 746,
+      "cagr": 1.1194581275383086,
+      "dd": -46.3453184742538,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.79159203975375,
+      "median_exposure_pct": 80.84374949082084,
+      "mean_cash_pct": 38.36288694034563,
+      "median_cash_pct": 19.358359882906218,
+      "idle_sessions": 589,
+      "fully_deployed_sessions": 762,
+      "mean_holdings": 4.901689189189189,
+      "new_entries": 754,
+      "turnover_inr": 160050306.84499973,
+      "fees_inr": 400125.76711250003,
+      "win_rate_pct": 38.06970509383378,
+      "closed_round_trips": 746,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -10.972303887499901,
+        "2016": -15.65989201538195,
+        "2017": 5.8048751749886,
+        "2018": -7.61407618351746,
+        "2019": -13.227862286544545,
+        "2020": 10.4328569655898,
+        "2021": 3.950015877021462,
+        "2022": -8.730575351723802,
+        "2023": 33.936649936549436,
+        "2024": 16.742335142483753,
+        "2025": 3.0146481079194043,
+        "2026": 6.28347304694441
+      },
+      "return_quality": {
+        "underwater_pct": 98.98648648648648,
+        "longest_underwater_sessions": 2239,
+        "current_underwater_sessions": 628,
+        "longest_completed_recovery_sessions": 2240,
+        "worst_252_session_return_pct": -25.913618083106982,
+        "positive_252_session_windows_pct": 36.80324843115541,
+        "annualized_downside_deviation_pct": 11.515245070126142
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -0.49060482700613606
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.9128425103671535
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.0232123356290175
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 2690795.1163500203,
+      "net_profit_inr": 190795.11635002028,
+      "total_return_pct": 7.631804654000818,
+      "buy_fills": 755,
+      "sell_fills": 747,
+      "cagr": 0.6171664070698801,
+      "dd": -47.39852325505415,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.76034330152882,
+      "median_exposure_pct": 80.56531800245088,
+      "mean_cash_pct": 38.394057556724995,
+      "median_cash_pct": 19.63609529255525,
+      "idle_sessions": 591,
+      "fully_deployed_sessions": 778,
+      "mean_holdings": 4.910472972972973,
+      "new_entries": 755,
+      "turnover_inr": 389566252.1999999,
+      "fees_inr": 973915.6304999999,
+      "win_rate_pct": 38.95582329317269,
+      "closed_round_trips": 747,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -10.957958132499945,
+        "2016": -15.091944836571392,
+        "2017": 5.4997374452884,
+        "2018": -7.478785766108908,
+        "2019": -14.969600151795815,
+        "2020": 10.323848390522073,
+        "2021": 3.3488412337326467,
+        "2022": -8.818041490768035,
+        "2023": 29.481755343630578,
+        "2024": 16.4428007039739,
+        "2025": 2.7926145836732363,
+        "2026": 6.454158203007743
+      },
+      "return_quality": {
+        "underwater_pct": 99.22297297297297,
+        "longest_underwater_sessions": 2265,
+        "current_underwater_sessions": 628,
+        "longest_completed_recovery_sessions": 2266,
+        "worst_252_session_return_pct": -25.881376607418904,
+        "positive_252_session_windows_pct": 37.024732373569584,
+        "annualized_downside_deviation_pct": 11.571392099671629
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -0.45505420623192294
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.8144887585615097
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 1.5651029744480303
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.5022917204684285,
+          "win_rate_pct": 0.88611819933891,
+          "dd": -1.05320478080035
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 2542403.933075005,
+      "net_profit_inr": 1542403.9330750052,
+      "total_return_pct": 154.2403933075005,
+      "buy_fills": 2762,
+      "sell_fills": 3298,
+      "cagr": 8.118963062249463,
+      "dd": -50.57210768942746,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.80694566766327,
+      "median_exposure_pct": 69.28413292714575,
+      "mean_cash_pct": 31.365071696505883,
+      "median_cash_pct": 30.88907740517209,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.275337837837839,
+      "new_entries": 727,
+      "turnover_inr": 118055896.16999988,
+      "fees_inr": 295139.74042499985,
+      "win_rate_pct": 43.53932584269663,
+      "closed_round_trips": 712,
+      "open_instruments": 15,
+      "annual_return_pct": {
+        "2015": -18.2137112625,
+        "2016": -11.3290691881603,
+        "2017": 11.02954771987159,
+        "2018": -15.124314035839003,
+        "2019": 3.716419342293542,
+        "2020": 17.945875744179453,
+        "2021": 59.75898837512623,
+        "2022": 7.992682313994592,
+        "2023": 64.41973059969585,
+        "2024": 20.425781870651825,
+        "2025": -17.153544065091353,
+        "2026": 7.454267722325181
+      },
+      "return_quality": {
+        "underwater_pct": 95.27027027027027,
+        "longest_underwater_sessions": 1507,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 1508,
+        "worst_252_session_return_pct": -28.019079408079538,
+        "positive_252_session_windows_pct": 48.68955334071613,
+        "annualized_downside_deviation_pct": 13.457295105464764
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.3184113089314704
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.6426842159332834
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.3113376546870805
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 6080585.888700012,
+      "net_profit_inr": 3580585.888700012,
+      "total_return_pct": 143.22343554800048,
+      "buy_fills": 2834,
+      "sell_fills": 3437,
+      "cagr": 7.719013662408769,
+      "dd": -52.764646606133134,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.80723076647482,
+      "median_exposure_pct": 69.40479543655789,
+      "mean_cash_pct": 31.364787310441365,
+      "median_cash_pct": 30.768716552033496,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.417567567567568,
+      "new_entries": 733,
+      "turnover_inr": 284473111.11000013,
+      "fees_inr": 711182.7777750003,
+      "win_rate_pct": 43.11543810848401,
+      "closed_round_trips": 719,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": -19.00649583999995,
+        "2016": -12.501649058173015,
+        "2017": 9.601863854494685,
+        "2018": -16.23472321386933,
+        "2019": 3.7580535118479474,
+        "2020": 18.301426287627653,
+        "2021": 59.36258064847204,
+        "2022": 8.204338708978142,
+        "2023": 64.64205341559581,
+        "2024": 20.918029661008,
+        "2025": -17.704339859492492,
+        "2026": 7.800754200401205
+      },
+      "return_quality": {
+        "underwater_pct": 95.33783783783784,
+        "longest_underwater_sessions": 1520,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 1521,
+        "worst_252_session_return_pct": -28.46380099717617,
+        "positive_252_session_windows_pct": 47.1391657438169,
+        "annualized_downside_deviation_pct": 13.498418377321716
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.0737951753774047
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.6837818980560605
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.109728123104129
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.399949399840694,
+          "win_rate_pct": -0.42388773421262,
+          "dd": -2.192538916705674
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 3253649.4938250077,
+      "net_profit_inr": 2253649.4938250077,
+      "total_return_pct": 225.36494938250078,
+      "buy_fills": 3217,
+      "sell_fills": 3191,
+      "cagr": 10.37324633633785,
+      "dd": -24.507058821524197,
+      "sessions": 2960,
+      "mean_exposure_pct": 63.46336929381719,
+      "median_exposure_pct": 65.72827281929113,
+      "mean_cash_pct": 36.695289129417354,
+      "median_cash_pct": 34.43604786275709,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.589864864864865,
+      "new_entries": 612,
+      "turnover_inr": 138026899.27000007,
+      "fees_inr": 345067.24817499996,
+      "win_rate_pct": 49.49832775919732,
+      "closed_round_trips": 598,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 0.47841046250001185,
+        "2016": -12.152946669132769,
+        "2017": 20.92723916258643,
+        "2018": -4.794681355439467,
+        "2019": 1.5108319504729684,
+        "2020": 21.050862846469755,
+        "2021": 53.48765256242043,
+        "2022": 3.4352951785791452,
+        "2023": 36.37241676542471,
+        "2024": 20.3947030704019,
+        "2025": -3.743351043187937,
+        "2026": 3.8480458393464145
+      },
+      "return_quality": {
+        "underwater_pct": 94.62837837837837,
+        "longest_underwater_sessions": 698,
+        "current_underwater_sessions": 535,
+        "longest_completed_recovery_sessions": 699,
+        "worst_252_session_return_pct": -15.379666698205185,
+        "positive_252_session_windows_pct": 63.528977482465855,
+        "annualized_downside_deviation_pct": 11.158107671370244
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.362013943759241
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.8165260137171115
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.632739555303994
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 8170568.317725018,
+      "net_profit_inr": 5670568.317725018,
+      "total_return_pct": 226.82273270900072,
+      "buy_fills": 3296,
+      "sell_fills": 3283,
+      "cagr": 10.414532319219582,
+      "dd": -23.90598755505159,
+      "sessions": 2960,
+      "mean_exposure_pct": 64.11215616420398,
+      "median_exposure_pct": 66.33262848677457,
+      "mean_cash_pct": 36.048124226206525,
+      "median_cash_pct": 33.83320308444236,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.706418918918919,
+      "new_entries": 615,
+      "turnover_inr": 347548468.7599998,
+      "fees_inr": 868871.1719000007,
+      "win_rate_pct": 48.91846921797005,
+      "closed_round_trips": 601,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": -0.05226811499994266,
+        "2016": -12.186290389274856,
+        "2017": 21.120349180808297,
+        "2018": -4.442288632577851,
+        "2019": 1.6694299507114652,
+        "2020": 21.729387088116738,
+        "2021": 53.740013274451485,
+        "2022": 4.134103360649766,
+        "2023": 35.2435203534607,
+        "2024": 21.097363848892513,
+        "2025": -4.534701501669702,
+        "2026": 3.856031910258273
+      },
+      "return_quality": {
+        "underwater_pct": 94.69594594594595,
+        "longest_underwater_sessions": 697,
+        "current_underwater_sessions": 535,
+        "longest_completed_recovery_sessions": 698,
+        "worst_252_session_return_pct": -15.039011427677185,
+        "positive_252_session_windows_pct": 64.04577334809893,
+        "annualized_downside_deviation_pct": 11.241359546470186
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 4.320884705229638
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.805765623361415
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.726465873120251
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": 0.041285982881732,
+          "win_rate_pct": -0.57985854122727,
+          "dd": 0.601071266472607
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": true,
+        "material_improvement": false,
+        "status": "pass"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 2072193.4035500023,
+      "net_profit_inr": 1072193.4035500023,
+      "total_return_pct": 107.21934035500023,
+      "buy_fills": 3344,
+      "sell_fills": 3556,
+      "cagr": 6.284972603155481,
+      "dd": -15.70879810397231,
+      "sessions": 2960,
+      "mean_exposure_pct": 36.90441849665791,
+      "median_exposure_pct": 39.15406553587415,
+      "mean_cash_pct": 63.187842549583735,
+      "median_cash_pct": 60.94381962796554,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.059797297297298,
+      "new_entries": 636,
+      "turnover_inr": 65792485.22999999,
+      "fees_inr": 164481.21307499998,
+      "win_rate_pct": 50.7223113964687,
+      "closed_round_trips": 623,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -0.6459069374999737,
+        "2016": -4.492977843088841,
+        "2017": 12.93942916211346,
+        "2018": -4.165302689122685,
+        "2019": -0.15698986198905418,
+        "2020": 11.274870510683698,
+        "2021": 24.575911226827895,
+        "2022": 0.40211746533920234,
+        "2023": 25.480701246458516,
+        "2024": 13.10429505594799,
+        "2025": 1.194111675429621,
+        "2026": 1.096907414411885
+      },
+      "return_quality": {
+        "underwater_pct": 94.45945945945945,
+        "longest_underwater_sessions": 704,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 705,
+        "worst_252_session_return_pct": -9.489410191216663,
+        "positive_252_session_windows_pct": 66.9250645994832,
+        "annualized_downside_deviation_pct": 6.393962742144827
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.2352191711849008
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.0529661287523924
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.294388708954574
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 5138988.674100014,
+      "net_profit_inr": 2638988.6741000144,
+      "total_return_pct": 105.55954696400059,
+      "buy_fills": 3539,
+      "sell_fills": 3770,
+      "cagr": 6.213489867524369,
+      "dd": -16.215404243672726,
+      "sessions": 2960,
+      "mean_exposure_pct": 38.47639621971504,
+      "median_exposure_pct": 41.13304154170466,
+      "mean_cash_pct": 61.61979477083424,
+      "median_cash_pct": 58.96979106214961,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.284121621621622,
+      "new_entries": 643,
+      "turnover_inr": 169346947.2099999,
+      "fees_inr": 423367.36802499974,
+      "win_rate_pct": 50.23847376788553,
+      "closed_round_trips": 629,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": -0.7740768899999528,
+        "2016": -4.764748481864711,
+        "2017": 13.24050387203175,
+        "2018": -4.774069056734131,
+        "2019": 0.05682169554719341,
+        "2020": 11.470648227330527,
+        "2021": 24.44896659468625,
+        "2022": 0.4341801496966946,
+        "2023": 25.41050750637577,
+        "2024": 13.71953243141817,
+        "2025": -0.22864828154518513,
+        "2026": 1.6957586121486345
+      },
+      "return_quality": {
+        "underwater_pct": 94.62837837837837,
+        "longest_underwater_sessions": 704,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 705,
+        "worst_252_session_return_pct": -9.754998915230061,
+        "positive_252_session_windows_pct": 65.55924695459579,
+        "annualized_downside_deviation_pct": 6.637722329318358
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.258702495278769
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.9211104581397027
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.3264905143630665
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.071482735631112,
+          "win_rate_pct": -0.48383762858317,
+          "dd": -0.506606139700416
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": true,
+        "material_improvement": false,
+        "status": "pass"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 821752.5386500073,
+      "net_profit_inr": -178247.46134999266,
+      "total_return_pct": -17.82474613499927,
+      "buy_fills": 864,
+      "sell_fills": 856,
+      "cagr": -1.6289236610276925,
+      "dd": -65.74288850198326,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.83599882251505,
+      "median_exposure_pct": 83.58106689297858,
+      "mean_cash_pct": 31.508181171597517,
+      "median_cash_pct": 16.83683844148632,
+      "idle_sessions": 288,
+      "fully_deployed_sessions": 788,
+      "mean_holdings": 5.412837837837838,
+      "new_entries": 864,
+      "turnover_inr": 143792233.33000007,
+      "fees_inr": 718961.1666500003,
+      "win_rate_pct": 37.61682242990654,
+      "closed_round_trips": 856,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -25.941316799999914,
+        "2016": -15.003713534836272,
+        "2017": 15.382790655809696,
+        "2018": -25.229866835200497,
+        "2019": -11.666836924765667,
+        "2020": 5.019777767588285,
+        "2021": 2.6549630147674197,
+        "2022": -4.6416951499530406,
+        "2023": 33.51784580435322,
+        "2024": 10.272008256612807,
+        "2025": 16.66361442663371,
+        "2026": -2.9886504864768737
+      },
+      "return_quality": {
+        "underwater_pct": 99.08783783783784,
+        "longest_underwater_sessions": 2891,
+        "current_underwater_sessions": 2891,
+        "longest_completed_recovery_sessions": 18,
+        "worst_252_session_return_pct": -39.167122420700906,
+        "positive_252_session_windows_pct": 47.21299372462163,
+        "annualized_downside_deviation_pct": 12.258892622800111
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -2.3306988215530566
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.8161088113564023
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 0.24678578394735537
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 1793153.4272750176,
+      "net_profit_inr": -706846.5727249824,
+      "total_return_pct": -28.27386290899929,
+      "buy_fills": 867,
+      "sell_fills": 859,
+      "cagr": -2.7417858512137627,
+      "dd": -68.90873186322509,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.96727520920126,
+      "median_exposure_pct": 83.45911963137453,
+      "mean_cash_pct": 31.377561166844746,
+      "median_cash_pct": 16.958175966782342,
+      "idle_sessions": 286,
+      "fully_deployed_sessions": 807,
+      "mean_holdings": 5.430067567567567,
+      "new_entries": 867,
+      "turnover_inr": 327773598.6450002,
+      "fees_inr": 1638867.9932249994,
+      "win_rate_pct": 37.13620488940629,
+      "closed_round_trips": 859,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -25.903459919999893,
+        "2016": -20.92678352222447,
+        "2017": 14.412131313288313,
+        "2018": -26.52195750795864,
+        "2019": -11.51699480792402,
+        "2020": 4.800194136090696,
+        "2021": 2.858365018547193,
+        "2022": -5.04580765227578,
+        "2023": 26.59339716784568,
+        "2024": 10.540987691592774,
+        "2025": 17.993525069578364,
+        "2026": -2.6239462263108915
+      },
+      "return_quality": {
+        "underwater_pct": 99.08783783783784,
+        "longest_underwater_sessions": 2891,
+        "current_underwater_sessions": 2891,
+        "longest_completed_recovery_sessions": 18,
+        "worst_252_session_return_pct": -39.12189940495634,
+        "positive_252_session_windows_pct": 44.555186415651534,
+        "annualized_downside_deviation_pct": 12.245781370727721
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -2.622266375813182
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.6721776573719187
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": -0.572369797115358
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -1.1128621901860702,
+          "win_rate_pct": -0.48061754050025,
+          "dd": -3.16584336124183
+        },
+        "comparisons": {
+          "cagr": "regresses",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 703071.0082250066,
+      "net_profit_inr": -296928.99177499337,
+      "total_return_pct": -29.69289917749933,
+      "buy_fills": 758,
+      "sell_fills": 750,
+      "cagr": -2.9042351297842273,
+      "dd": -58.1458705552631,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.97391224727834,
+      "median_exposure_pct": 80.92791671018078,
+      "mean_cash_pct": 38.33595731395805,
+      "median_cash_pct": 19.476722873370118,
+      "idle_sessions": 602,
+      "fully_deployed_sessions": 755,
+      "mean_holdings": 4.888851351351351,
+      "new_entries": 758,
+      "turnover_inr": 125608784.67500009,
+      "fees_inr": 628043.9233750005,
+      "win_rate_pct": 37.06666666666667,
+      "closed_round_trips": 750,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -13.676786874999925,
+        "2016": -18.64526132929425,
+        "2017": 1.5873726104793873,
+        "2018": -9.197746428665276,
+        "2019": -17.505287802471393,
+        "2020": 5.963006584929054,
+        "2021": -1.0680208823431236,
+        "2022": -12.738881845180305,
+        "2023": 27.842482776493792,
+        "2024": 11.00717912603213,
+        "2025": -0.7481649749794483,
+        "2026": 2.105637171279784
+      },
+      "return_quality": {
+        "underwater_pct": 99.32432432432432,
+        "longest_underwater_sessions": 2894,
+        "current_underwater_sessions": 2894,
+        "longest_completed_recovery_sessions": 43,
+        "worst_252_session_return_pct": -28.932631151988154,
+        "positive_252_session_windows_pct": 28.792912513842747,
+        "annualized_downside_deviation_pct": 11.720784062237241
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -2.5935147444865096
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.7891089795256712
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": -0.2858768906621929
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 1733508.0175500195,
+      "net_profit_inr": -766491.9824499805,
+      "total_return_pct": -30.65967929799922,
+      "buy_fills": 756,
+      "sell_fills": 748,
+      "cagr": -3.0166404837753458,
+      "dd": -58.22503374981006,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.832656591260786,
+      "median_exposure_pct": 80.82442172330286,
+      "mean_cash_pct": 38.47650669169552,
+      "median_cash_pct": 19.579700385313654,
+      "idle_sessions": 600,
+      "fully_deployed_sessions": 781,
+      "mean_holdings": 4.897972972972973,
+      "new_entries": 756,
+      "turnover_inr": 309624801.1499999,
+      "fees_inr": 1548124.0057500007,
+      "win_rate_pct": 37.29946524064171,
+      "closed_round_trips": 748,
+      "open_instruments": 8,
+      "annual_return_pct": {
+        "2015": -13.641173579999933,
+        "2016": -18.38335079704516,
+        "2017": 0.4486303443435258,
+        "2018": -9.617200773215306,
+        "2019": -17.504544039531332,
+        "2020": 6.086384663409272,
+        "2021": -0.5945172618162742,
+        "2022": -12.401090635454182,
+        "2023": 23.653691814318734,
+        "2024": 11.137894636424473,
+        "2025": 1.6334544479273738,
+        "2026": 1.8042461414187416
+      },
+      "return_quality": {
+        "underwater_pct": 99.32432432432432,
+        "longest_underwater_sessions": 2894,
+        "current_underwater_sessions": 2894,
+        "longest_completed_recovery_sessions": 43,
+        "worst_252_session_return_pct": -28.334447319370916,
+        "positive_252_session_windows_pct": 28.903654485049834,
+        "annualized_downside_deviation_pct": 11.680351153943725
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -2.663280294854702
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.7783781870932337
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": -0.34986894841208915
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.1124053539911185,
+          "win_rate_pct": 0.23279857397504,
+          "dd": -0.07916319454696
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 2100718.0544000054,
+      "net_profit_inr": 1100718.0544000054,
+      "total_return_pct": 110.07180544000055,
+      "buy_fills": 2732,
+      "sell_fills": 3307,
+      "cagr": 6.4066037124846265,
+      "dd": -54.31831895731249,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.93511339489335,
+      "median_exposure_pct": 69.52638477839704,
+      "mean_cash_pct": 31.40956217208112,
+      "median_cash_pct": 30.82124714549495,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.327702702702704,
+      "new_entries": 730,
+      "turnover_inr": 104855430.9400001,
+      "fees_inr": 524277.15469999996,
+      "win_rate_pct": 40.83916083916084,
+      "closed_round_trips": 715,
+      "open_instruments": 15,
+      "annual_return_pct": {
+        "2015": -19.80901389999995,
+        "2016": -12.369656968216225,
+        "2017": 9.296032728493664,
+        "2018": -16.69853396062697,
+        "2019": 2.011710178890236,
+        "2020": 16.179515429422842,
+        "2021": 57.13564860853404,
+        "2022": 6.07207048287024,
+        "2023": 61.847101066636135,
+        "2024": 18.876374886605163,
+        "2025": -18.27394135969679,
+        "2026": 5.7095609141376125
+      },
+      "return_quality": {
+        "underwater_pct": 95.8108108108108,
+        "longest_underwater_sessions": 1526,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 1527,
+        "worst_252_session_return_pct": -29.286236499423968,
+        "positive_252_session_windows_pct": 44.555186415651534,
+        "annualized_downside_deviation_pct": 13.474395550467005
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.672665335855843
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.012526815223703192
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.652475688118072
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "fast",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 4844705.540400013,
+      "net_profit_inr": 2344705.5404000133,
+      "total_return_pct": 93.78822161600053,
+      "buy_fills": 2806,
+      "sell_fills": 3437,
+      "cagr": 5.6907985490660895,
+      "dd": -56.95207780150757,
+      "sessions": 2960,
+      "mean_exposure_pct": 68.9294982278386,
+      "median_exposure_pct": 69.50025416486355,
+      "mean_cash_pct": 31.4151492633006,
+      "median_cash_pct": 30.84724710596076,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.347972972972974,
+      "new_entries": 733,
+      "turnover_inr": 248314997.68000013,
+      "fees_inr": 1241574.9884000004,
+      "win_rate_pct": 41.08635097493036,
+      "closed_round_trips": 718,
+      "open_instruments": 15,
+      "annual_return_pct": {
+        "2015": -20.63896545999996,
+        "2016": -14.158793449619756,
+        "2017": 8.065969825346308,
+        "2018": -17.754424295814665,
+        "2019": 1.703868025191646,
+        "2020": 15.920220739452052,
+        "2021": 56.47983293673147,
+        "2022": 6.384048446043988,
+        "2023": 61.591919350586366,
+        "2024": 18.765604124628354,
+        "2025": -19.513521481921924,
+        "2026": 5.57423375882784
+      },
+      "return_quality": {
+        "underwater_pct": 95.94594594594595,
+        "longest_underwater_sessions": 1548,
+        "current_underwater_sessions": 493,
+        "longest_completed_recovery_sessions": 1549,
+        "worst_252_session_return_pct": -29.80477239821654,
+        "positive_252_session_windows_pct": 42.56183093392396,
+        "annualized_downside_deviation_pct": 13.54941603401339
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.282717447724617
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": -0.10534153118506608
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.3747129920065335
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.715805163418537,
+          "win_rate_pct": 0.24719013576952,
+          "dd": -2.63375884419508
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 2653884.816300004,
+      "net_profit_inr": 1653884.8163000038,
+      "total_return_pct": 165.38848163000037,
+      "buy_fills": 3185,
+      "sell_fills": 3154,
+      "cagr": 8.507821878798861,
+      "dd": -26.96718269557469,
+      "sessions": 2960,
+      "mean_exposure_pct": 63.51135976878057,
+      "median_exposure_pct": 65.84219471931618,
+      "mean_cash_pct": 36.80619703006333,
+      "median_cash_pct": 34.487016254280405,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.581418918918919,
+      "new_entries": 611,
+      "turnover_inr": 122183254.34,
+      "fees_inr": 610916.2717,
+      "win_rate_pct": 47.403685092127304,
+      "closed_round_trips": 597,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": -1.1951617249999935,
+        "2016": -13.38800119097706,
+        "2017": 19.03829608741241,
+        "2018": -6.609914501989655,
+        "2019": -0.27601916122165226,
+        "2020": 19.429419269016577,
+        "2021": 51.09230475684807,
+        "2022": 2.20583761891997,
+        "2023": 33.55410526770677,
+        "2024": 18.219804371456206,
+        "2025": -5.700584274249698,
+        "2026": 1.87153890168128
+      },
+      "return_quality": {
+        "underwater_pct": 95.57432432432432,
+        "longest_underwater_sessions": 719,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 720,
+        "worst_252_session_return_pct": -16.471926835498387,
+        "positive_252_session_windows_pct": 58.80398671096346,
+        "annualized_downside_deviation_pct": 11.178739289482849
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.743319239980851
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.328048676827148
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 4.745164374927054
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "breadth",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 6650757.902850011,
+      "net_profit_inr": 4150757.9028500114,
+      "total_return_pct": 166.03031611400047,
+      "buy_fills": 3289,
+      "sell_fills": 3287,
+      "cagr": 8.529751329932322,
+      "dd": -26.6916603734212,
+      "sessions": 2960,
+      "mean_exposure_pct": 64.16437929532282,
+      "median_exposure_pct": 66.25393821428648,
+      "mean_cash_pct": 36.1564426011538,
+      "median_cash_pct": 34.077331476784956,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.728378378378379,
+      "new_entries": 617,
+      "turnover_inr": 305586308.23,
+      "fees_inr": 1527931.5411499997,
+      "win_rate_pct": 47.09784411276949,
+      "closed_round_trips": 603,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": -1.7652100399999537,
+        "2016": -13.549229041381029,
+        "2017": 18.657823062715885,
+        "2018": -6.06197233791489,
+        "2019": -0.12989862804496655,
+        "2020": 19.56001158668963,
+        "2021": 51.166562810439785,
+        "2022": 2.2278596379930793,
+        "2023": 32.98681165925601,
+        "2024": 19.278094893151465,
+        "2025": -6.219306324852514,
+        "2026": 2.3834997858881657
+      },
+      "return_quality": {
+        "underwater_pct": 95.4391891891892,
+        "longest_underwater_sessions": 704,
+        "current_underwater_sessions": 535,
+        "longest_completed_recovery_sessions": 705,
+        "worst_252_session_return_pct": -16.802886845554333,
+        "positive_252_session_windows_pct": 58.9516426725729,
+        "annualized_downside_deviation_pct": 11.285315028583478
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.7248684135894288
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 2.261279865774241
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 4.846245583566829
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": 0.021929451133461,
+          "win_rate_pct": -0.305840979357814,
+          "dd": 0.27552232215349
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 1831481.260500004,
+      "net_profit_inr": 831481.260500004,
+      "total_return_pct": 83.14812605000041,
+      "buy_fills": 3297,
+      "sell_fills": 3515,
+      "cagr": 5.192670355716,
+      "dd": -17.087786410958785,
+      "sessions": 2960,
+      "mean_exposure_pct": 36.783322525084536,
+      "median_exposure_pct": 39.13639634424566,
+      "mean_cash_pct": 63.40059408754089,
+      "median_cash_pct": 61.05928563747558,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.036148648648648,
+      "new_entries": 636,
+      "turnover_inr": 61040118.550000064,
+      "fees_inr": 305200.59275,
+      "win_rate_pct": 47.351524879614765,
+      "closed_round_trips": 623,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -1.5527079999999471,
+        "2016": -5.5117525223547625,
+        "2017": 11.662511099670091,
+        "2018": -4.937101064828164,
+        "2019": -1.0115853294252464,
+        "2020": 10.098161414081419,
+        "2021": 22.756542950572967,
+        "2022": -0.4952377102323102,
+        "2023": 23.739549475812428,
+        "2024": 11.591608073974392,
+        "2025": 0.5893223638240297,
+        "2026": 0.3130803215746658
+      },
+      "return_quality": {
+        "underwater_pct": 95.37162162162163,
+        "longest_underwater_sessions": 726,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 727,
+        "worst_252_session_return_pct": -10.123258652844058,
+        "positive_252_session_windows_pct": 61.05574012550757,
+        "annualized_downside_deviation_pct": 6.383967433524797
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.8152814293287836
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.90856857248567
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.6869518583251817
+        }
+      }
+    },
+    {
+      "universe": "nifty200",
+      "model": "defensive",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 4535804.051250005,
+      "net_profit_inr": 2035804.0512500051,
+      "total_return_pct": 81.43216205000022,
+      "buy_fills": 3526,
+      "sell_fills": 3757,
+      "cagr": 5.109862951567701,
+      "dd": -17.682260839253505,
+      "sessions": 2960,
+      "mean_exposure_pct": 38.43971403585077,
+      "median_exposure_pct": 40.64573182945681,
+      "mean_cash_pct": 61.75248453432848,
+      "median_cash_pct": 59.55749682969048,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.282432432432433,
+      "new_entries": 643,
+      "turnover_inr": 157726278.35000005,
+      "fees_inr": 788631.39175,
+      "win_rate_pct": 46.26391096979332,
+      "closed_round_trips": 629,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": -1.798162230000011,
+        "2016": -5.764272847171981,
+        "2017": 11.926234394765501,
+        "2018": -5.2878741837053544,
+        "2019": -0.9960221714447881,
+        "2020": 10.26489866156053,
+        "2021": 23.050972453505757,
+        "2022": -0.6227342775260047,
+        "2023": 24.152685448538925,
+        "2024": 12.642896640903922,
+        "2025": -1.741407200203493,
+        "2026": 0.8205608095322114
+      },
+      "return_quality": {
+        "underwater_pct": 95.4054054054054,
+        "longest_underwater_sessions": 726,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 727,
+        "worst_252_session_return_pct": -10.725102937334174,
+        "positive_252_session_windows_pct": 60.169804355850864,
+        "annualized_downside_deviation_pct": 6.650321191996235
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.8721916702522088
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.7223008106332498
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.720580526451361
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.082807404148299,
+          "win_rate_pct": -1.087613909821445,
+          "dd": -0.59447442829472
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "regresses",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": true,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 2240687.580556256,
+      "net_profit_inr": 1240687.5805562562,
+      "total_return_pct": 124.06875805562562,
+      "buy_fills": 868,
+      "sell_fills": 861,
+      "cagr": 6.982349864955206,
+      "dd": -42.19875806942033,
+      "sessions": 2960,
+      "mean_exposure_pct": 69.36630263451079,
+      "median_exposure_pct": 84.78243519653256,
+      "mean_cash_pct": 30.72040524378234,
+      "median_cash_pct": 15.323542847463095,
+      "idle_sessions": 266,
+      "fully_deployed_sessions": 746,
+      "mean_holdings": 5.519932432432433,
+      "new_entries": 868,
+      "turnover_inr": 263965594.25499988,
+      "fees_inr": 329956.9928187502,
+      "win_rate_pct": 38.79210220673635,
+      "closed_round_trips": 861,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -5.339334562499953,
+        "2016": -17.060708492655706,
+        "2017": 16.151398489517167,
+        "2018": -16.15749113405175,
+        "2019": 8.048306238865166,
+        "2020": 6.421880209032005,
+        "2021": 51.87514345355313,
+        "2022": -9.252605648588153,
+        "2023": 17.472612456180393,
+        "2024": 37.563856866045086,
+        "2025": 2.6762950639869887,
+        "2026": 11.450445331541381
+      },
+      "return_quality": {
+        "underwater_pct": 96.01351351351352,
+        "longest_underwater_sessions": 1514,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 1515,
+        "worst_252_session_return_pct": -25.063962517432227,
+        "positive_252_session_windows_pct": 51.16279069767442,
+        "annualized_downside_deviation_pct": 12.330046096776687
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.227149823415743
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.5654264145245713
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.261487323929399
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 5215409.28866876,
+      "net_profit_inr": 2715409.28866876,
+      "total_return_pct": 108.61637154675039,
+      "buy_fills": 876,
+      "sell_fills": 869,
+      "cagr": 6.344733399146385,
+      "dd": -43.61114635611197,
+      "sessions": 2960,
+      "mean_exposure_pct": 69.35881106761718,
+      "median_exposure_pct": 84.86314890419558,
+      "mean_cash_pct": 30.727887446217334,
+      "median_cash_pct": 15.242930031934662,
+      "idle_sessions": 267,
+      "fully_deployed_sessions": 759,
+      "mean_holdings": 5.514189189189189,
+      "new_entries": 876,
+      "turnover_inr": 637543312.5150007,
+      "fees_inr": 796929.1406437494,
+      "win_rate_pct": 38.0897583429229,
+      "closed_round_trips": 869,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -5.273858847500012,
+        "2016": -16.989494222973743,
+        "2017": 15.997395857726616,
+        "2018": -15.894416459419347,
+        "2019": 5.540868772471175,
+        "2020": 5.807129246546205,
+        "2021": 51.258627266643146,
+        "2022": -9.315063383975863,
+        "2023": 16.56739601234527,
+        "2024": 32.61865958020556,
+        "2025": 2.699582700375047,
+        "2026": 11.822990209875028
+      },
+      "return_quality": {
+        "underwater_pct": 96.25,
+        "longest_underwater_sessions": 1520,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 1521,
+        "worst_252_session_return_pct": -24.859774310278137,
+        "positive_252_session_windows_pct": 50.46142488002953,
+        "annualized_downside_deviation_pct": 12.344797249623728
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.7704392055721268
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.3398612285916676
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.179061418202432
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.637616465808821,
+          "win_rate_pct": -0.70234386381345,
+          "dd": -1.41238828669164
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 1715428.528912504,
+      "net_profit_inr": 715428.528912504,
+      "total_return_pct": 71.54285289125039,
+      "buy_fills": 780,
+      "sell_fills": 774,
+      "cagr": 4.61816564064792,
+      "dd": -50.97074903711831,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.622315976399605,
+      "median_exposure_pct": 81.21690985947333,
+      "mean_cash_pct": 38.454711918570894,
+      "median_cash_pct": 18.884611277851008,
+      "idle_sessions": 585,
+      "fully_deployed_sessions": 692,
+      "mean_holdings": 4.939527027027027,
+      "new_entries": 780,
+      "turnover_inr": 186677697.98999995,
+      "fees_inr": 233347.12248749973,
+      "win_rate_pct": 38.75968992248062,
+      "closed_round_trips": 774,
+      "open_instruments": 6,
+      "annual_return_pct": {
+        "2015": -17.122279165624967,
+        "2016": -10.793917431835975,
+        "2017": 1.1520445167575888,
+        "2018": -10.098977979438683,
+        "2019": -3.5059310480917594,
+        "2020": 12.191268794248945,
+        "2021": 40.167413324120616,
+        "2022": -18.802826362296422,
+        "2023": 30.64739987887586,
+        "2024": 35.77390284966211,
+        "2025": 3.9757532261974315,
+        "2026": 12.280481898786055
+      },
+      "return_quality": {
+        "underwater_pct": 97.33108108108108,
+        "longest_underwater_sessions": 1604,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 1605,
+        "worst_252_session_return_pct": -32.89398780950028,
+        "positive_252_session_windows_pct": 47.95127353266888,
+        "annualized_downside_deviation_pct": 11.928479624599879
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.4645394098098525
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.30253578381153284
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 4.399184042958899
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 4375330.800193763,
+      "net_profit_inr": 1875330.8001937633,
+      "total_return_pct": 75.01323200775055,
+      "buy_fills": 783,
+      "sell_fills": 777,
+      "cagr": 4.793604336027135,
+      "dd": -49.80432467125284,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.7579710448835,
+      "median_exposure_pct": 80.94503875274624,
+      "mean_cash_pct": 38.319226418922604,
+      "median_cash_pct": 19.156142545694692,
+      "idle_sessions": 591,
+      "fully_deployed_sessions": 712,
+      "mean_holdings": 4.944932432432433,
+      "new_entries": 783,
+      "turnover_inr": 476972789.44499993,
+      "fees_inr": 596215.9868062492,
+      "win_rate_pct": 38.73873873873874,
+      "closed_round_trips": 777,
+      "open_instruments": 6,
+      "annual_return_pct": {
+        "2015": -17.112642597499928,
+        "2016": -10.804293078451888,
+        "2017": 3.6522746588802057,
+        "2018": -11.859873325181969,
+        "2019": -1.6981114837535838,
+        "2020": 12.165108622835863,
+        "2021": 40.24470886313636,
+        "2022": -18.849523046560222,
+        "2023": 30.563125227774513,
+        "2024": 35.22744994969431,
+        "2025": 4.01639044403026,
+        "2026": 12.435059260049064
+      },
+      "return_quality": {
+        "underwater_pct": 97.19594594594595,
+        "longest_underwater_sessions": 1600,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 1601,
+        "worst_252_session_return_pct": -32.863366692082366,
+        "positive_252_session_windows_pct": 48.80029531192322,
+        "annualized_downside_deviation_pct": 11.914412362905598
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.8638771723344538
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.13851457350154564
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 4.367614744453617
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": 0.175438695379215,
+          "win_rate_pct": -0.02095118374188,
+          "dd": 1.16642436586547
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "improves"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": true,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 2928936.6671250043,
+      "net_profit_inr": 1928936.6671250043,
+      "total_return_pct": 192.89366671250042,
+      "buy_fills": 2859,
+      "sell_fills": 3357,
+      "cagr": 9.40670411494391,
+      "dd": -34.79147135676969,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.50061007316644,
+      "median_exposure_pct": 66.75112738656182,
+      "mean_cash_pct": 33.58251568942501,
+      "median_cash_pct": 33.33231152267138,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.330067567567568,
+      "new_entries": 804,
+      "turnover_inr": 161234643.20000014,
+      "fees_inr": 201543.3040000002,
+      "win_rate_pct": 44.879898862199745,
+      "closed_round_trips": 791,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -7.905639981249979,
+        "2016": -13.002863887443239,
+        "2017": 28.712022068483734,
+        "2018": -6.1919249708142114,
+        "2019": 5.841447026778535,
+        "2020": 26.504410903459874,
+        "2021": 52.68408008458216,
+        "2022": -2.1639275622158505,
+        "2023": 54.43165094975113,
+        "2024": 10.110047797753019,
+        "2025": -13.0584471020188,
+        "2026": 2.3924160380066173
+      },
+      "return_quality": {
+        "underwater_pct": 95.20270270270271,
+        "longest_underwater_sessions": 1376,
+        "current_underwater_sessions": 604,
+        "longest_completed_recovery_sessions": 1377,
+        "worst_252_session_return_pct": -28.013368346060396,
+        "positive_252_session_windows_pct": 56.81063122923588,
+        "annualized_downside_deviation_pct": 14.429269495750555
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.131701277580435
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.354974670645431
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.38281151044325
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 7139183.131975012,
+      "net_profit_inr": 4639183.131975012,
+      "total_return_pct": 185.56732527900047,
+      "buy_fills": 2895,
+      "sell_fills": 3410,
+      "cagr": 9.175094478198286,
+      "dd": -34.942953034797775,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.54201595072587,
+      "median_exposure_pct": 67.1148686743566,
+      "mean_cash_pct": 33.54116156921254,
+      "median_cash_pct": 32.96902491148634,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.404391891891892,
+      "new_entries": 804,
+      "turnover_inr": 396099067.2699999,
+      "fees_inr": 495123.83408749977,
+      "win_rate_pct": 45.13274336283186,
+      "closed_round_trips": 791,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -8.254945204999963,
+        "2016": -14.16735220120916,
+        "2017": 29.734694553432472,
+        "2018": -7.214375891010826,
+        "2019": 6.31393771110953,
+        "2020": 25.993520178336958,
+        "2021": 52.39560435386568,
+        "2022": -2.026278887363797,
+        "2023": 53.97994330447284,
+        "2024": 10.646568151541903,
+        "2025": -13.403238691647278,
+        "2026": 2.096840160826541
+      },
+      "return_quality": {
+        "underwater_pct": 95.23648648648648,
+        "longest_underwater_sessions": 1380,
+        "current_underwater_sessions": 604,
+        "longest_completed_recovery_sessions": 1381,
+        "worst_252_session_return_pct": -27.853847855386114,
+        "positive_252_session_windows_pct": 55.59246954595792,
+        "annualized_downside_deviation_pct": 14.44406563660953
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.0706096136048067
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.2349118069898246
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.299935364421551
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.231609636745624,
+          "win_rate_pct": 0.252844500632115,
+          "dd": -0.151481678028085
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 3405433.283262504,
+      "net_profit_inr": 2405433.283262504,
+      "total_return_pct": 240.54332832625036,
+      "buy_fills": 3318,
+      "sell_fills": 3292,
+      "cagr": 10.795054571587336,
+      "dd": -26.669858296424653,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.745444388824694,
+      "median_exposure_pct": 62.55007371670652,
+      "mean_cash_pct": 38.33173741666133,
+      "median_cash_pct": 37.52811387543935,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.865540540540541,
+      "new_entries": 701,
+      "turnover_inr": 160635998.14000002,
+      "fees_inr": 200794.99767499993,
+      "win_rate_pct": 51.30813953488372,
+      "closed_round_trips": 688,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 6.998083337500005,
+        "2016": -7.922739674934842,
+        "2017": 33.90693148761172,
+        "2018": -4.104953356333574,
+        "2019": 8.100505497963372,
+        "2020": 16.832559792502156,
+        "2021": 54.558190615165536,
+        "2022": -9.544332473691707,
+        "2023": 35.08297597245382,
+        "2024": -0.017241826441227737,
+        "2025": 2.6397483668863853,
+        "2026": 9.97248023319961
+      },
+      "return_quality": {
+        "underwater_pct": 94.86486486486487,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 650,
+        "longest_completed_recovery_sessions": 503,
+        "worst_252_session_return_pct": -23.82623773594956,
+        "positive_252_session_windows_pct": 64.2672572905131,
+        "annualized_downside_deviation_pct": 12.440416330162355
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.366598061289097
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.5136081936339676
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.939974549256387
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 8442904.898950005,
+      "net_profit_inr": 5942904.898950005,
+      "total_return_pct": 237.71619595800018,
+      "buy_fills": 3402,
+      "sell_fills": 3373,
+      "cagr": 10.717811739346828,
+      "dd": -26.67685039186064,
+      "sessions": 2960,
+      "mean_exposure_pct": 62.25747526204262,
+      "median_exposure_pct": 62.93183277759319,
+      "mean_cash_pct": 37.82034658203494,
+      "median_cash_pct": 37.1468320133788,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.928040540540541,
+      "new_entries": 703,
+      "turnover_inr": 401372169.39000016,
+      "fees_inr": 501715.21173750004,
+      "win_rate_pct": 51.01449275362319,
+      "closed_round_trips": 690,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 7.043601507500008,
+        "2016": -8.2648135039441,
+        "2017": 33.749898417802385,
+        "2018": -4.2165147473972375,
+        "2019": 7.8798538149580155,
+        "2020": 17.237005525440942,
+        "2021": 54.98361440860013,
+        "2022": -9.138117934728552,
+        "2023": 34.580592378048,
+        "2024": -0.004543622042418871,
+        "2025": 1.597198680462153,
+        "2026": 10.243785128295468
+      },
+      "return_quality": {
+        "underwater_pct": 94.86486486486487,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 650,
+        "longest_completed_recovery_sessions": 541,
+        "worst_252_session_return_pct": -24.3486924420501,
+        "positive_252_session_windows_pct": 63.82428940568475,
+        "annualized_downside_deviation_pct": 12.519966659948068
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 3.2994715421384373
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.518239335669613
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.936257165730692
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.077242832240508,
+          "win_rate_pct": -0.29364678126053,
+          "dd": -0.006992095435987
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 25,
+      "starting_equity": 1000000,
+      "ending_equity": 2593411.2376500033,
+      "net_profit_inr": 1593411.2376500033,
+      "total_return_pct": 159.34112376500033,
+      "buy_fills": 3604,
+      "sell_fills": 3805,
+      "cagr": 8.298782456497289,
+      "dd": -14.459742997935932,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.374574240085174,
+      "median_exposure_pct": 40.39620620923131,
+      "mean_cash_pct": 62.67214397771493,
+      "median_cash_pct": 59.65428904853023,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.670945945945945,
+      "new_entries": 742,
+      "turnover_inr": 84929740.78,
+      "fees_inr": 106162.17597499987,
+      "win_rate_pct": 49.862637362637365,
+      "closed_round_trips": 728,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 3.2873603562500797,
+        "2016": 0.3429547236255992,
+        "2017": 18.63945246751406,
+        "2018": -3.4268770831907602,
+        "2019": 3.3696935140756556,
+        "2020": 13.707347594664876,
+        "2021": 29.644818629610125,
+        "2022": -5.481500562222108,
+        "2023": 30.61593773032454,
+        "2024": 5.083935310579379,
+        "2025": 3.2280343083250562,
+        "2026": 7.020756446104692
+      },
+      "return_quality": {
+        "underwater_pct": 93.17567567567568,
+        "longest_underwater_sessions": 586,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 587,
+        "worst_252_session_return_pct": -11.142719338948726,
+        "positive_252_session_windows_pct": 68.77076411960132,
+        "annualized_downside_deviation_pct": 7.427292799736299
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.9563169825143338
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.7844540668803388
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.700362890510025
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 25,
+      "starting_equity": 2500000,
+      "ending_equity": 6430942.870050004,
+      "net_profit_inr": 3930942.8700500038,
+      "total_return_pct": 157.23771480200014,
+      "buy_fills": 3751,
+      "sell_fills": 3968,
+      "cagr": 8.225025728533698,
+      "dd": -14.728152397809923,
+      "sessions": 2960,
+      "mean_exposure_pct": 38.48396219355227,
+      "median_exposure_pct": 41.77043539766473,
+      "mean_cash_pct": 61.564142759189664,
+      "median_cash_pct": 58.281777646582356,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.82972972972973,
+      "new_entries": 753,
+      "turnover_inr": 216704948.21000007,
+      "fees_inr": 270881.1852625,
+      "win_rate_pct": 49.79702300405954,
+      "closed_round_trips": 739,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 2.809955422499999,
+        "2016": 0.09913728644381781,
+        "2017": 18.805053492512002,
+        "2018": -3.6817328705065044,
+        "2019": 3.3824606695494586,
+        "2020": 13.891655522512124,
+        "2021": 30.105951910108054,
+        "2022": -5.069227002968823,
+        "2023": 30.13307243199046,
+        "2024": 5.032752034003396,
+        "2025": 2.4765954719456973,
+        "2026": 7.237206738141966
+      },
+      "return_quality": {
+        "underwater_pct": 93.20945945945945,
+        "longest_underwater_sessions": 587,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 588,
+        "worst_252_session_return_pct": -11.504879302542204,
+        "positive_252_session_windows_pct": 68.43853820598007,
+        "annualized_downside_deviation_pct": 7.61232683276826
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.9419757542996534
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.670348863143968
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.745348259422203
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.073756727963591,
+          "win_rate_pct": -0.065614358577825,
+          "dd": -0.268409399873991
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": true,
+        "material_improvement": false,
+        "status": "pass"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 1859913.4688000102,
+      "net_profit_inr": 859913.4688000102,
+      "total_return_pct": 85.991346880001,
+      "buy_fills": 865,
+      "sell_fills": 858,
+      "cagr": 5.328323710333449,
+      "dd": -43.700667838936404,
+      "sessions": 2960,
+      "mean_exposure_pct": 69.55283002017411,
+      "median_exposure_pct": 85.12954370752742,
+      "mean_cash_pct": 30.62105205487632,
+      "median_cash_pct": 15.083280151741398,
+      "idle_sessions": 275,
+      "fully_deployed_sessions": 771,
+      "mean_holdings": 5.517567567567568,
+      "new_entries": 865,
+      "turnover_inr": 241091405.97999993,
+      "fees_inr": 602728.5149499999,
+      "win_rate_pct": 38.46153846153846,
+      "closed_round_trips": 858,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -7.359565618749908,
+        "2016": -11.610767186155302,
+        "2017": 12.788769595653203,
+        "2018": -17.614858266126532,
+        "2019": 6.440640810403231,
+        "2020": 3.4457638479238994,
+        "2021": 47.80768262664097,
+        "2022": -11.150622541120459,
+        "2023": 14.689988557781763,
+        "2024": 34.61369783431576,
+        "2025": 0.14103776564260428,
+        "2026": 9.340133544793572
+      },
+      "return_quality": {
+        "underwater_pct": 96.62162162162163,
+        "longest_underwater_sessions": 1521,
+        "current_underwater_sessions": 354,
+        "longest_completed_recovery_sessions": 1522,
+        "worst_252_session_return_pct": -26.21636554221857,
+        "positive_252_session_windows_pct": 48.80029531192322,
+        "annualized_downside_deviation_pct": 12.19002900329117
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.9615880848117355
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.6889542643850124
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.8004839004108075
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 4302621.691487527,
+      "net_profit_inr": 1802621.6914875275,
+      "total_return_pct": 72.10486765950111,
+      "buy_fills": 866,
+      "sell_fills": 859,
+      "cagr": 4.646796715848067,
+      "dd": -49.12361586414604,
+      "sessions": 2960,
+      "mean_exposure_pct": 69.42282411229755,
+      "median_exposure_pct": 84.86513594503178,
+      "mean_cash_pct": 30.750732947983195,
+      "median_cash_pct": 15.347026894830794,
+      "idle_sessions": 282,
+      "fully_deployed_sessions": 776,
+      "mean_holdings": 5.505405405405406,
+      "new_entries": 866,
+      "turnover_inr": 555958743.2550004,
+      "fees_inr": 1389896.8581374993,
+      "win_rate_pct": 38.30034924330617,
+      "closed_round_trips": 859,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -7.1164579424998875,
+        "2016": -18.87860670100706,
+        "2017": 12.828182380366071,
+        "2018": -17.280678438260423,
+        "2019": 4.200382429529048,
+        "2020": 3.2471269264011227,
+        "2021": 47.78582744665181,
+        "2022": -11.244869765106746,
+        "2023": 14.782640529951152,
+        "2024": 35.66434344009161,
+        "2025": 1.538640172030692,
+        "2026": 9.685094865990497
+      },
+      "return_quality": {
+        "underwater_pct": 97.22972972972973,
+        "longest_underwater_sessions": 1559,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 1560,
+        "worst_252_session_return_pct": -26.327145789553587,
+        "positive_252_session_windows_pct": 46.253229974160206,
+        "annualized_downside_deviation_pct": 12.42866746540213
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.121167323932292
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.6594390176135998
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.8622711243742383
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.681526994485382,
+          "win_rate_pct": -0.16118921823229,
+          "dd": -5.422948025209636
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 1278582.0695125072,
+      "net_profit_inr": 278582.0695125072,
+      "total_return_pct": 27.858206951250718,
+      "buy_fills": 780,
+      "sell_fills": 774,
+      "cagr": 2.0771842623429126,
+      "dd": -55.86072912594574,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.794935710030124,
+      "median_exposure_pct": 81.85799836209597,
+      "mean_cash_pct": 38.35955162924495,
+      "median_cash_pct": 18.346646633809264,
+      "idle_sessions": 595,
+      "fully_deployed_sessions": 702,
+      "mean_holdings": 4.91554054054054,
+      "new_entries": 780,
+      "turnover_inr": 160908609.595,
+      "fees_inr": 402271.52398750023,
+      "win_rate_pct": 37.46770025839793,
+      "closed_round_trips": 774,
+      "open_instruments": 6,
+      "annual_return_pct": {
+        "2015": -18.68795886874993,
+        "2016": -12.298201831028411,
+        "2017": -1.432485485616275,
+        "2018": -11.288358468581416,
+        "2019": -5.815720992129247,
+        "2020": 9.37760439609303,
+        "2021": 37.69537845578761,
+        "2022": -19.844345797798734,
+        "2023": 27.324643388144487,
+        "2024": 26.595098903374193,
+        "2025": 2.005855423431213,
+        "2026": 9.68216462331888
+      },
+      "return_quality": {
+        "underwater_pct": 98.68243243243244,
+        "longest_underwater_sessions": 2272,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 2273,
+        "worst_252_session_return_pct": -33.93824364456999,
+        "positive_252_session_windows_pct": 42.967884828349945,
+        "annualized_downside_deviation_pct": 11.934154223812001
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -0.0924668934510531
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.2602515578418938
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 3.187070242221796
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 3366237.34838752,
+      "net_profit_inr": 866237.3483875198,
+      "total_return_pct": 34.649493935500786,
+      "buy_fills": 780,
+      "sell_fills": 774,
+      "cagr": 2.5200913345959197,
+      "dd": -54.32896738974766,
+      "sessions": 2960,
+      "mean_exposure_pct": 62.07489534279825,
+      "median_exposure_pct": 82.26700947938659,
+      "mean_cash_pct": 38.080291895558744,
+      "median_cash_pct": 17.938658044311865,
+      "idle_sessions": 591,
+      "fully_deployed_sessions": 712,
+      "mean_holdings": 4.938175675675676,
+      "new_entries": 780,
+      "turnover_inr": 413358356.7049995,
+      "fees_inr": 1033395.8917624998,
+      "win_rate_pct": 37.855297157622736,
+      "closed_round_trips": 774,
+      "open_instruments": 6,
+      "annual_return_pct": {
+        "2015": -18.64884235749993,
+        "2016": -12.27458898480782,
+        "2017": 1.0751761497185486,
+        "2018": -13.227370051659882,
+        "2019": -3.1282238361965975,
+        "2020": 9.700154695073993,
+        "2021": 36.764391489333235,
+        "2022": -21.565992581470905,
+        "2023": 27.990574406992195,
+        "2024": 31.313180019739395,
+        "2025": 2.074227385373395,
+        "2026": 10.00285468100428
+      },
+      "return_quality": {
+        "underwater_pct": 98.47972972972973,
+        "longest_underwater_sessions": 2256,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 2257,
+        "worst_252_session_return_pct": -33.93016980804362,
+        "positive_252_session_windows_pct": 43.63233665559247,
+        "annualized_downside_deviation_pct": 12.062031104472384
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 0.8910722696680763
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.20229048546694678
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.9057386945049304
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": 0.4429070722530071,
+          "win_rate_pct": 0.387596899224806,
+          "dd": 1.53176173619808
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "improves"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": true,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 2628501.9359000074,
+      "net_profit_inr": 1628501.9359000074,
+      "total_return_pct": 162.8501935900007,
+      "buy_fills": 2862,
+      "sell_fills": 3380,
+      "cagr": 8.420617756920446,
+      "dd": -35.61279529616903,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.56144086216688,
+      "median_exposure_pct": 66.8674787745554,
+      "mean_cash_pct": 33.60496273998854,
+      "median_cash_pct": 33.299689922380985,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.397635135135134,
+      "new_entries": 807,
+      "turnover_inr": 150377058.79,
+      "fees_inr": 375942.64697499987,
+      "win_rate_pct": 43.45088161209068,
+      "closed_round_trips": 794,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -8.713452124999987,
+        "2016": -13.929570603230523,
+        "2017": 27.24347943390999,
+        "2018": -7.109198559667618,
+        "2019": 5.045464744185102,
+        "2020": 25.22321131258107,
+        "2021": 51.84872817192687,
+        "2022": -3.2750531848873665,
+        "2023": 52.8754122521395,
+        "2024": 9.333065469148384,
+        "2025": -13.781756201403706,
+        "2026": 1.6574381290295426
+      },
+      "return_quality": {
+        "underwater_pct": 95.57432432432432,
+        "longest_underwater_sessions": 1388,
+        "current_underwater_sessions": 604,
+        "longest_completed_recovery_sessions": 1389,
+        "worst_252_session_return_pct": -28.677949696788907,
+        "positive_252_session_windows_pct": 54.66961978589885,
+        "annualized_downside_deviation_pct": 14.440569965920986
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.8697647574584257
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.8677985887025644
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.016542801078185
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 6315750.474550021,
+      "net_profit_inr": 3815750.474550021,
+      "total_return_pct": 152.63001898200082,
+      "buy_fills": 2904,
+      "sell_fills": 3413,
+      "cagr": 8.061504561040223,
+      "dd": -35.87699408081193,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.56228215448921,
+      "median_exposure_pct": 67.0328684592725,
+      "mean_cash_pct": 33.60412355089701,
+      "median_cash_pct": 33.13471371187569,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.392567567567568,
+      "new_entries": 802,
+      "turnover_inr": 366615716.3800003,
+      "fees_inr": 916539.2909499996,
+      "win_rate_pct": 43.47275031685678,
+      "closed_round_trips": 789,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -9.145894839999935,
+        "2016": -14.894661216648931,
+        "2017": 27.625620936837358,
+        "2018": -8.237641195453648,
+        "2019": 4.990009854034594,
+        "2020": 25.053080737003874,
+        "2021": 50.8565112699839,
+        "2022": -2.8855497329536517,
+        "2023": 52.32826944069671,
+        "2024": 9.732997434286418,
+        "2025": -14.211101862010711,
+        "2026": 1.1444435402091946
+      },
+      "return_quality": {
+        "underwater_pct": 95.60810810810811,
+        "longest_underwater_sessions": 1388,
+        "current_underwater_sessions": 604,
+        "longest_completed_recovery_sessions": 1389,
+        "worst_252_session_return_pct": -28.51520761477041,
+        "positive_252_session_windows_pct": 53.11923218899963,
+        "annualized_downside_deviation_pct": 14.442835544472052
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.619545418951475
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.8059183981720901
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.918672226144362
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.359113195880223,
+          "win_rate_pct": 0.0218687047661,
+          "dd": -0.2641987846429
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 3035254.739675006,
+      "net_profit_inr": 2035254.739675006,
+      "total_return_pct": 203.52547396750057,
+      "buy_fills": 3318,
+      "sell_fills": 3294,
+      "cagr": 9.733540081670377,
+      "dd": -27.387332369263284,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.74353747450131,
+      "median_exposure_pct": 62.578567186997596,
+      "mean_cash_pct": 38.410821369184944,
+      "median_cash_pct": 37.5778792309699,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.884121621621622,
+      "new_entries": 699,
+      "turnover_inr": 150130467.83000004,
+      "fees_inr": 375326.1695750001,
+      "win_rate_pct": 50.14577259475219,
+      "closed_round_trips": 686,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 5.819303337500026,
+        "2016": -8.607720957062915,
+        "2017": 32.59188827232544,
+        "2018": -4.8431496800484535,
+        "2019": 6.91543816619169,
+        "2020": 15.88816213525497,
+        "2021": 53.21519953921929,
+        "2022": -10.29780049531891,
+        "2023": 33.697422407003444,
+        "2024": -1.107843022914623,
+        "2025": 1.2683802374539699,
+        "2026": 9.098942251409593
+      },
+      "return_quality": {
+        "underwater_pct": 95.16891891891892,
+        "longest_underwater_sessions": 692,
+        "current_underwater_sessions": 650,
+        "longest_completed_recovery_sessions": 693,
+        "worst_252_session_return_pct": -24.88579197561185,
+        "positive_252_session_windows_pct": 61.53562200073828,
+        "annualized_downside_deviation_pct": 12.453530248882947
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.962603865115614
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.1751729178668218
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.524860100211282
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 7614135.599450014,
+      "net_profit_inr": 5114135.599450014,
+      "total_return_pct": 204.56542397800055,
+      "buy_fills": 3387,
+      "sell_fills": 3370,
+      "cagr": 9.764943895891864,
+      "dd": -27.45756061884209,
+      "sessions": 2960,
+      "mean_exposure_pct": 62.30560030065584,
+      "median_exposure_pct": 62.95875458776422,
+      "mean_cash_pct": 37.8501637000958,
+      "median_cash_pct": 37.198642298705195,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.917905405405405,
+      "new_entries": 698,
+      "turnover_inr": 377347447.4199998,
+      "fees_inr": 943368.6185500002,
+      "win_rate_pct": 50.07299270072993,
+      "closed_round_trips": 685,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 6.154570125000025,
+        "2016": -8.88433412136147,
+        "2017": 32.478999688152484,
+        "2018": -4.964394514607362,
+        "2019": 6.893596989677886,
+        "2020": 16.144019802712517,
+        "2021": 53.961341163105224,
+        "2022": -10.056504171259185,
+        "2023": 33.23158658347407,
+        "2024": -0.9271375756967126,
+        "2025": 0.7762780692169402,
+        "2026": 9.361697828452087
+      },
+      "return_quality": {
+        "underwater_pct": 95.10135135135135,
+        "longest_underwater_sessions": 692,
+        "current_underwater_sessions": 650,
+        "longest_completed_recovery_sessions": 693,
+        "worst_252_session_return_pct": -24.967659967991317,
+        "positive_252_session_windows_pct": 61.05574012550757,
+        "annualized_downside_deviation_pct": 12.538327237073856
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.995762690584618
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.234801195017041
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 7.504391592479507
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": 0.031403814221487,
+          "win_rate_pct": -0.07277989402226,
+          "dd": -0.070228249578806
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 50,
+      "starting_equity": 1000000,
+      "ending_equity": 2423080.420275004,
+      "net_profit_inr": 1423080.420275004,
+      "total_return_pct": 142.30804202750042,
+      "buy_fills": 3577,
+      "sell_fills": 3791,
+      "cagr": 7.6850392997934724,
+      "dd": -14.97509534123429,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.33735583418377,
+      "median_exposure_pct": 40.46208489484998,
+      "mean_cash_pct": 62.75598755540169,
+      "median_cash_pct": 59.63907031738715,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.655743243243244,
+      "new_entries": 743,
+      "turnover_inr": 81491177.69000006,
+      "fees_inr": 203727.94422500004,
+      "win_rate_pct": 49.382716049382715,
+      "closed_round_trips": 729,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 2.7083199375000255,
+        "2016": -0.12472464507059522,
+        "2017": 17.920962881445934,
+        "2018": -3.8109698795680713,
+        "2019": 2.653338675885397,
+        "2020": 13.094570026534956,
+        "2021": 28.531222962032988,
+        "2022": -5.966636063194642,
+        "2023": 29.606053926748267,
+        "2024": 4.350323727659555,
+        "2025": 2.812043308565104,
+        "2026": 6.738016088569343
+      },
+      "return_quality": {
+        "underwater_pct": 93.61486486486487,
+        "longest_underwater_sessions": 649,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 650,
+        "worst_252_session_return_pct": -11.633852941650735,
+        "positive_252_session_windows_pct": 67.62643041712809,
+        "annualized_downside_deviation_pct": 7.43331212853693
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.7641614797626257
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.636945287789244
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.383276151102474
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 50,
+      "starting_equity": 2500000,
+      "ending_equity": 6040906.856200011,
+      "net_profit_inr": 3540906.8562000114,
+      "total_return_pct": 141.63627424800046,
+      "buy_fills": 3746,
+      "sell_fills": 3976,
+      "cagr": 7.660032075884904,
+      "dd": -15.115457484560213,
+      "sessions": 2960,
+      "mean_exposure_pct": 38.48318371143862,
+      "median_exposure_pct": 41.80389138560234,
+      "mean_cash_pct": 61.613024247839974,
+      "median_cash_pct": 58.300618342861654,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.822972972972973,
+      "new_entries": 753,
+      "turnover_inr": 208868457.97,
+      "fees_inr": 522171.1449250001,
+      "win_rate_pct": 49.12043301759134,
+      "closed_round_trips": 739,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 2.2349702250000547,
+        "2016": -0.40756508666552893,
+        "2017": 18.139898768634065,
+        "2018": -4.117967703186509,
+        "2019": 2.826001507935505,
+        "2020": 13.26863232765698,
+        "2021": 29.436221879254987,
+        "2022": -5.611626549696702,
+        "2023": 29.432659184148147,
+        "2024": 4.41032493461726,
+        "2025": 2.040776649193199,
+        "2026": 6.771284894766105
+      },
+      "return_quality": {
+        "underwater_pct": 93.75,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 651,
+        "worst_252_session_return_pct": -11.855356930857608,
+        "positive_252_session_windows_pct": 67.44186046511628,
+        "annualized_downside_deviation_pct": 7.6196386598347825
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.7510438043005394
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.5720984498671777
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 5.438633304773899
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.0250072239085684,
+          "win_rate_pct": -0.262283031791375,
+          "dd": -0.140362143325923
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": true,
+        "material_improvement": false,
+        "status": "pass"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 1118317.0456000087,
+      "net_profit_inr": 118317.04560000869,
+      "total_return_pct": 11.831704560000865,
+      "buy_fills": 864,
+      "sell_fills": 857,
+      "cagr": 0.9398922773909524,
+      "dd": -57.57654477872114,
+      "sessions": 2960,
+      "mean_exposure_pct": 69.76531551066901,
+      "median_exposure_pct": 85.05292295341621,
+      "mean_cash_pct": 30.58351106688434,
+      "median_cash_pct": 15.372341661350863,
+      "idle_sessions": 275,
+      "fully_deployed_sessions": 748,
+      "mean_holdings": 5.517567567567568,
+      "new_entries": 864,
+      "turnover_inr": 175812442.82999998,
+      "fees_inr": 879062.2141499995,
+      "win_rate_pct": 38.15635939323221,
+      "closed_round_trips": 857,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -10.907969324999932,
+        "2016": -21.745248652679173,
+        "2017": 7.369999376885783,
+        "2018": -20.311688730460574,
+        "2019": 2.899921073864875,
+        "2020": -1.0996749950601403,
+        "2021": 40.67392847894291,
+        "2022": -14.477043927299238,
+        "2023": 13.475881068225991,
+        "2024": 35.113885992099306,
+        "2025": -4.306608651114918,
+        "2026": 4.362199215251716
+      },
+      "return_quality": {
+        "underwater_pct": 98.88513513513513,
+        "longest_underwater_sessions": 2342,
+        "current_underwater_sessions": 360,
+        "longest_completed_recovery_sessions": 2343,
+        "worst_252_session_return_pct": -28.72473271255117,
+        "positive_252_session_windows_pct": 37.76301218161683,
+        "annualized_downside_deviation_pct": 12.657128438724488
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -2.0946971934032557
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.7500748377018729
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 2.7521635684763273
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 2245018.901150018,
+      "net_profit_inr": -254981.09884998202,
+      "total_return_pct": -10.199243953999282,
+      "buy_fills": 870,
+      "sell_fills": 863,
+      "cagr": -0.8959263284310071,
+      "dd": -58.81588385914653,
+      "sessions": 2960,
+      "mean_exposure_pct": 69.51792453595236,
+      "median_exposure_pct": 85.13548441844989,
+      "mean_cash_pct": 30.829665086727395,
+      "median_cash_pct": 15.290193003642369,
+      "idle_sessions": 276,
+      "fully_deployed_sessions": 784,
+      "mean_holdings": 5.506081081081081,
+      "new_entries": 870,
+      "turnover_inr": 408372409.6699995,
+      "fees_inr": 2041862.0483500003,
+      "win_rate_pct": 37.427578215527234,
+      "closed_round_trips": 863,
+      "open_instruments": 7,
+      "annual_return_pct": {
+        "2015": -11.322254259999898,
+        "2016": -21.995443442132657,
+        "2017": 7.187551085963562,
+        "2018": -20.547958722401326,
+        "2019": 1.0346830151410913,
+        "2020": -1.3403711300800536,
+        "2021": 40.23152376502694,
+        "2022": -14.779191683630833,
+        "2023": 9.304344226408134,
+        "2024": 21.20828675131714,
+        "2025": -8.022106403388484,
+        "2026": 5.012623848595532
+      },
+      "return_quality": {
+        "underwater_pct": 99.1891891891892,
+        "longest_underwater_sessions": 2894,
+        "current_underwater_sessions": 2894,
+        "longest_completed_recovery_sessions": 15,
+        "worst_252_session_return_pct": -29.378609131311684,
+        "positive_252_session_windows_pct": 35.06829088224437,
+        "annualized_downside_deviation_pct": 12.590563747198916
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -2.520460978933189
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.1713401688919571
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 1.6285188155368044
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -1.8358186058219594,
+          "win_rate_pct": -0.728781177704976,
+          "dd": -1.23933908042539
+        },
+        "comparisons": {
+          "cagr": "regresses",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 831240.240650006,
+      "net_profit_inr": -168759.759349994,
+      "total_return_pct": -16.8759759349994,
+      "buy_fills": 782,
+      "sell_fills": 776,
+      "cagr": -1.534407229747592,
+      "dd": -63.15862735133582,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.954821490532744,
+      "median_exposure_pct": 81.92372679032187,
+      "mean_cash_pct": 38.354952616919924,
+      "median_cash_pct": 18.485891843629737,
+      "idle_sessions": 594,
+      "fully_deployed_sessions": 684,
+      "mean_holdings": 4.947297297297298,
+      "new_entries": 782,
+      "turnover_inr": 128453770.82999998,
+      "fees_inr": 642268.8541499997,
+      "win_rate_pct": 38.402061855670105,
+      "closed_round_trips": 776,
+      "open_instruments": 6,
+      "annual_return_pct": {
+        "2015": -21.587465637499925,
+        "2016": -15.280139964115225,
+        "2017": -6.355215036708694,
+        "2018": -14.018674603200697,
+        "2019": -7.888420017912501,
+        "2020": 5.1455505361934994,
+        "2021": 31.765478411611568,
+        "2022": -24.19705480937856,
+        "2023": 22.830665773731027,
+        "2024": 31.132491147231576,
+        "2025": -1.6410980232144934,
+        "2026": 1.401519610632973
+      },
+      "return_quality": {
+        "underwater_pct": 99.32432432432432,
+        "longest_underwater_sessions": 2911,
+        "current_underwater_sessions": 2911,
+        "longest_completed_recovery_sessions": 11,
+        "worst_252_session_return_pct": -36.010013978249425,
+        "positive_252_session_windows_pct": 33.62864525655223,
+        "annualized_downside_deviation_pct": 12.164563746360948
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -2.4500185865532806
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.1579937978798756
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 1.531583736529366
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 1927937.8819250136,
+      "net_profit_inr": -572062.1180749864,
+      "total_return_pct": -22.88248472299945,
+      "buy_fills": 786,
+      "sell_fills": 780,
+      "cagr": -2.1503065449985037,
+      "dd": -62.82448004131326,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.946272920283434,
+      "median_exposure_pct": 82.1832635838139,
+      "mean_cash_pct": 38.363458444317985,
+      "median_cash_pct": 18.227652734105163,
+      "idle_sessions": 594,
+      "fully_deployed_sessions": 702,
+      "mean_holdings": 4.923648648648649,
+      "new_entries": 786,
+      "turnover_inr": 315007981.5949998,
+      "fees_inr": 1575039.9079749996,
+      "win_rate_pct": 37.17948717948718,
+      "closed_round_trips": 780,
+      "open_instruments": 6,
+      "annual_return_pct": {
+        "2015": -21.620082784999937,
+        "2016": -15.157509043306728,
+        "2017": -3.8738931201479976,
+        "2018": -15.137841945475683,
+        "2019": -8.208759863764248,
+        "2020": 4.893870301118164,
+        "2021": 30.722322004200354,
+        "2022": -24.94194147814126,
+        "2023": 22.99873434299076,
+        "2024": 17.467169371169632,
+        "2025": -1.620183492056837,
+        "2026": 5.8663182041039486
+      },
+      "return_quality": {
+        "underwater_pct": 99.32432432432432,
+        "longest_underwater_sessions": 2911,
+        "current_underwater_sessions": 2911,
+        "longest_completed_recovery_sessions": 11,
+        "worst_252_session_return_pct": -36.012642478476366,
+        "positive_252_session_windows_pct": 33.776301218161684,
+        "annualized_downside_deviation_pct": 12.16720758505309
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": -1.9078479628830165
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": -0.056364790572007197
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 0.6216844077676348
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.6158993152509117,
+          "win_rate_pct": -1.222574676182925,
+          "dd": 0.33414731002256
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "regresses",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 2071520.763800006,
+      "net_profit_inr": 1071520.763800006,
+      "total_return_pct": 107.1520763800006,
+      "buy_fills": 2830,
+      "sell_fills": 3380,
+      "cagr": 6.282085946053373,
+      "dd": -39.491417972783374,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.63495223752507,
+      "median_exposure_pct": 67.01127693656005,
+      "mean_cash_pct": 33.69822252366256,
+      "median_cash_pct": 33.32377944812276,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.358783783783784,
+      "new_entries": 798,
+      "turnover_inr": 130828734.1900001,
+      "fees_inr": 654143.6709499999,
+      "win_rate_pct": 41.40127388535032,
+      "closed_round_trips": 785,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -10.315791824999964,
+        "2016": -15.432131455064791,
+        "2017": 24.84256172919912,
+        "2018": -8.892369728312655,
+        "2019": 3.337703651229895,
+        "2020": 22.93385239474062,
+        "2021": 48.01368885910278,
+        "2022": -5.05407986406089,
+        "2023": 49.36031857498948,
+        "2024": 7.1319878911195955,
+        "2025": -15.800491861440625,
+        "2026": -0.16609283785129492
+      },
+      "return_quality": {
+        "underwater_pct": 96.04729729729729,
+        "longest_underwater_sessions": 1419,
+        "current_underwater_sessions": 604,
+        "longest_completed_recovery_sessions": 1420,
+        "worst_252_session_return_pct": -30.279232791506338,
+        "positive_252_session_windows_pct": 51.42118863049095,
+        "annualized_downside_deviation_pct": 14.488987165356527
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.1073070586184715
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.14037091748533864
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.122665890881591
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "fast",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 4994710.997050012,
+      "net_profit_inr": 2494710.9970500125,
+      "total_return_pct": 99.7884398820005,
+      "buy_fills": 2895,
+      "sell_fills": 3447,
+      "cagr": 5.960758341875172,
+      "dd": -41.22723667839621,
+      "sessions": 2960,
+      "mean_exposure_pct": 66.66795882756692,
+      "median_exposure_pct": 67.19119342575138,
+      "mean_cash_pct": 33.665380966570915,
+      "median_cash_pct": 33.14476254137739,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.401013513513513,
+      "new_entries": 803,
+      "turnover_inr": 318811253.64000016,
+      "fees_inr": 1594056.2682000005,
+      "win_rate_pct": 41.139240506329116,
+      "closed_round_trips": 790,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": -11.015922779999986,
+        "2016": -16.418046392592522,
+        "2017": 25.464856920093858,
+        "2018": -10.0655283620233,
+        "2019": 3.036601377818471,
+        "2020": 22.842583471933843,
+        "2021": 47.90516326748138,
+        "2022": -4.819751432280106,
+        "2023": 48.943373143268886,
+        "2024": 7.564546316901133,
+        "2025": -16.068505903056707,
+        "2026": -0.6400583728868758
+      },
+      "return_quality": {
+        "underwater_pct": 96.04729729729729,
+        "longest_underwater_sessions": 1423,
+        "current_underwater_sessions": 604,
+        "longest_completed_recovery_sessions": 1424,
+        "worst_252_session_return_pct": -29.88322605660465,
+        "positive_252_session_windows_pct": 50.055370985603545,
+        "annualized_downside_deviation_pct": 14.488169362163571
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.8561585028337817
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": -0.07528250639320959
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.160274041307563
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.321327604178201,
+          "win_rate_pct": -0.262033379021204,
+          "dd": -1.735818705612836
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "regresses"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 2482413.382150006,
+      "net_profit_inr": 1482413.382150006,
+      "total_return_pct": 148.2413382150006,
+      "buy_fills": 3289,
+      "sell_fills": 3285,
+      "cagr": 7.9031946541963105,
+      "dd": -28.993002221996377,
+      "sessions": 2960,
+      "mean_exposure_pct": 61.7528064591746,
+      "median_exposure_pct": 62.7536869043666,
+      "mean_cash_pct": 38.55595757312127,
+      "median_cash_pct": 37.56008153015523,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.857094594594594,
+      "new_entries": 697,
+      "turnover_inr": 132707446.17000014,
+      "fees_inr": 663537.2308500007,
+      "win_rate_pct": 47.953216374269005,
+      "closed_round_trips": 684,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 4.044329425000037,
+        "2016": -10.04783310419225,
+        "2017": 30.119038456693016,
+        "2018": -6.211521323363778,
+        "2019": 5.138269296464837,
+        "2020": 13.829988614408206,
+        "2021": 50.613650922012845,
+        "2022": -12.246383645719128,
+        "2023": 31.006570104192498,
+        "2024": -2.899570608671276,
+        "2025": 0.15984802448185675,
+        "2026": 7.844738821998765
+      },
+      "return_quality": {
+        "underwater_pct": 95.94594594594595,
+        "longest_underwater_sessions": 703,
+        "current_underwater_sessions": 650,
+        "longest_completed_recovery_sessions": 704,
+        "worst_252_session_return_pct": -25.993978634786686,
+        "positive_252_session_windows_pct": 57.65965300849022,
+        "annualized_downside_deviation_pct": 12.467559399337894
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.4324159586070397
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.6360687160496887
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.6230092057419725
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "breadth",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 6173723.5215500165,
+      "net_profit_inr": 3673723.5215500165,
+      "total_return_pct": 146.94894086200065,
+      "buy_fills": 3364,
+      "sell_fills": 3387,
+      "cagr": 7.856085977257221,
+      "dd": -28.752708929126282,
+      "sessions": 2960,
+      "mean_exposure_pct": 62.35778904119199,
+      "median_exposure_pct": 63.08832035657103,
+      "mean_cash_pct": 37.95399990401397,
+      "median_cash_pct": 37.22712124521183,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 13.938175675675677,
+      "new_entries": 700,
+      "turnover_inr": 333267107.19000006,
+      "fees_inr": 1666335.53595,
+      "win_rate_pct": 48.617176128093156,
+      "closed_round_trips": 687,
+      "open_instruments": 13,
+      "annual_return_pct": {
+        "2015": 3.980886890000046,
+        "2016": -10.335453727538379,
+        "2017": 30.116246164610704,
+        "2018": -6.371884327354527,
+        "2019": 4.926440030815549,
+        "2020": 14.059137200724248,
+        "2021": 51.43529734395018,
+        "2022": -11.734067592253073,
+        "2023": 30.76385147313847,
+        "2024": -2.698014554694761,
+        "2025": -0.7310455551040151,
+        "2026": 7.606123226420269
+      },
+      "return_quality": {
+        "underwater_pct": 95.8445945945946,
+        "longest_underwater_sessions": 703,
+        "current_underwater_sessions": 650,
+        "longest_completed_recovery_sessions": 704,
+        "worst_252_session_return_pct": -26.32585131298254,
+        "positive_252_session_windows_pct": 56.73680324843116,
+        "annualized_downside_deviation_pct": 12.56692129748989
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 2.3850486160542217
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 0.6685335086647571
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 6.6154254126206915
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.0471086769390895,
+          "win_rate_pct": 0.663959753824151,
+          "dd": 0.240293292870095
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": false,
+        "comfortable_margin": false,
+        "material_improvement": false,
+        "status": "fail"
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 100,
+      "starting_equity": 1000000,
+      "ending_equity": 2115193.9634500034,
+      "net_profit_inr": 1115193.9634500034,
+      "total_return_pct": 111.51939634500035,
+      "buy_fills": 3540,
+      "sell_fills": 3769,
+      "cagr": 6.467752217246825,
+      "dd": -16.319736611599645,
+      "sessions": 2960,
+      "mean_exposure_pct": 37.224509740447914,
+      "median_exposure_pct": 40.35646440918365,
+      "mean_cash_pct": 62.96161280825432,
+      "median_cash_pct": 59.84531791286227,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.62027027027027,
+      "new_entries": 740,
+      "turnover_inr": 75042960.85999998,
+      "fees_inr": 375214.80429999996,
+      "win_rate_pct": 48.07162534435262,
+      "closed_round_trips": 726,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 1.5533241000000197,
+        "2016": -1.0896755815794856,
+        "2017": 16.645947984146957,
+        "2018": -4.65361787898787,
+        "2019": 1.5808724436730426,
+        "2020": 11.54260044350126,
+        "2021": 27.053715142058966,
+        "2022": -6.8367581077648065,
+        "2023": 27.733666203474215,
+        "2024": 2.759699779141589,
+        "2025": 2.1925373182321017,
+        "2026": 5.246703377942619
+      },
+      "return_quality": {
+        "underwater_pct": 94.5945945945946,
+        "longest_underwater_sessions": 694,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 695,
+        "worst_252_session_return_pct": -12.606747783567151,
+        "positive_252_session_windows_pct": 65.41159099298635,
+        "annualized_downside_deviation_pct": 7.4257693202421775
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.2856878873293318
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.4432038296667455
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 4.7512358149910545
+        }
+      }
+    },
+    {
+      "universe": "nifty500",
+      "model": "defensive",
+      "bps": 100,
+      "starting_equity": 2500000,
+      "ending_equity": 5248203.932950001,
+      "net_profit_inr": 2748203.932950001,
+      "total_return_pct": 109.92815731800003,
+      "buy_fills": 3744,
+      "sell_fills": 3983,
+      "cagr": 6.40051474910841,
+      "dd": -16.843919280493623,
+      "sessions": 2960,
+      "mean_exposure_pct": 38.45002246078946,
+      "median_exposure_pct": 41.516808501673566,
+      "mean_cash_pct": 61.74222765151448,
+      "median_cash_pct": 58.69077554083479,
+      "idle_sessions": 1,
+      "fully_deployed_sessions": 0,
+      "mean_holdings": 14.816216216216215,
+      "new_entries": 752,
+      "turnover_inr": 192377516.15999985,
+      "fees_inr": 961887.5807999998,
+      "win_rate_pct": 47.42547425474255,
+      "closed_round_trips": 738,
+      "open_instruments": 14,
+      "annual_return_pct": {
+        "2015": 1.1192618099999718,
+        "2016": -1.4550000599929946,
+        "2017": 16.69210293665042,
+        "2018": -4.998684014759047,
+        "2019": 1.5811481971602426,
+        "2020": 11.837570934331044,
+        "2021": 27.96037172882262,
+        "2022": -6.80417853100278,
+        "2023": 27.534114046114656,
+        "2024": 3.0356135657487737,
+        "2025": 1.005163718637525,
+        "2026": 5.6820031935129744
+      },
+      "return_quality": {
+        "underwater_pct": 94.89864864864865,
+        "longest_underwater_sessions": 698,
+        "current_underwater_sessions": 3,
+        "longest_completed_recovery_sessions": 699,
+        "worst_252_session_return_pct": -12.96762523246089,
+        "positive_252_session_windows_pct": 64.00885935769656,
+        "annualized_downside_deviation_pct": 7.631965563103968
+      },
+      "daily_regimes": {
+        "sideways": {
+          "sessions": 944,
+          "mean_daily_bps": 1.301107636762362
+        },
+        "bear": {
+          "sessions": 823,
+          "mean_daily_bps": 1.2951703257553737
+        },
+        "rally": {
+          "sessions": 1193,
+          "mean_daily_bps": 4.803649689198967
+        }
+      },
+      "comparison_vs_10_lakh": {
+        "deltas_pp": {
+          "cagr": -0.067237468138415,
+          "win_rate_pct": -0.64615108961007,
+          "dd": -0.524182668893978
+        },
+        "comparisons": {
+          "cagr": "tie",
+          "win_rate_pct": "tie",
+          "dd": "tie"
+        },
+        "drawdown_ceiling_pass": true,
+        "comfortable_margin": true,
+        "material_improvement": false,
+        "status": "pass"
+      }
+    }
+  ]
+}

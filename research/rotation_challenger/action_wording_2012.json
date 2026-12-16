@@ -1,0 +1,88 @@
+{
+  "status": "offline_proposals_not_admitted",
+  "source": "5fd671f71f6b7b74a2391c6772774a019ac9b0027654672be2fa7098ef4d9620.json",
+  "categories": {
+    "proposed_split": 1,
+    "proposed_non_split_bonus": 8,
+    "unresolved": 2
+  },
+  "rows": [
+    {
+      "symbol": "SYMPHONY",
+      "ex_date": "15-Feb-2012",
+      "subject": "Face Value Split Rs.10/- To Rs.2/-",
+      "category": "proposed_split",
+      "factor": "0.2"
+    },
+    {
+      "symbol": "GODREJCP",
+      "ex_date": "22-Mar-2012",
+      "subject": "Annual Book Closure",
+      "category": "proposed_non_split_bonus",
+      "factor": null
+    },
+    {
+      "symbol": "BIMETAL",
+      "ex_date": "18-Jul-2012",
+      "subject": "Div Of Rs. 11/- Per Share",
+      "category": "proposed_non_split_bonus",
+      "factor": null
+    },
+    {
+      "symbol": "VSSL",
+      "ex_date": "16-Aug-2012",
+      "subject": "Annual Book Closure",
+      "category": "proposed_non_split_bonus",
+      "factor": null
+    },
+    {
+      "symbol": "MERCATOR",
+      "ex_date": "17-Aug-2012",
+      "subject": "Annual Closure",
+      "category": "proposed_non_split_bonus",
+      "factor": null
+    },
+    {
+      "symbol": "RMCL",
+      "ex_date": "06-Sep-2012",
+      "subject": "Annual Book Closure",
+      "category": "proposed_non_split_bonus",
+      "factor": null
+    },
+    {
+      "symbol": "SHREEASHTA",
+      "ex_date": "24-Sep-2012",
+      "subject": "Annual Book Closure",
+      "category": "proposed_non_split_bonus",
+      "factor": null
+    },
+    {
+      "symbol": "REFEX",
+      "ex_date": "27-Sep-2012",
+      "subject": "Annual Book Closure",
+      "category": "proposed_non_split_bonus",
+      "factor": null
+    },
+    {
+      "symbol": "VARUNSHIP",
+      "ex_date": "07-Dec-2012",
+      "subject": "Annual Book Closure",
+      "category": "proposed_non_split_bonus",
+      "factor": null
+    },
+    {
+      "symbol": "CCCL",
+      "ex_date": "12-Dec-2012",
+      "subject": "General Corporate Purposes",
+      "category": "unresolved",
+      "factor": null
+    },
+    {
+      "symbol": "KSERASERA",
+      "ex_date": "21-Dec-2012",
+      "subject": "General Purpose",
+      "category": "unresolved",
+      "factor": null
+    }
+  ]
+}

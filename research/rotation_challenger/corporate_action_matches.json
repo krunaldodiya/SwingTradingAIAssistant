@@ -1,0 +1,176 @@
+{
+  "status": "notice_matches_only_not_entitlement_reconciliation",
+  "events": [
+    {
+      "symbol": "ADANIENT",
+      "date": "2015-06-03",
+      "models": [
+        "breadth",
+        "fast",
+        "fast_guard",
+        "mixed_guard",
+        "reversal",
+        "vol_target"
+      ],
+      "notices": [
+        {
+          "subject": "Scheme Of Arrangement",
+          "file": "8c2343957868ba3df9d2d7f2bb7fafa68147aaa7c6171cfd48f65e3b98a10701.json"
+        },
+        {
+          "subject": "Scheme Of Arrangement",
+          "file": "cca9ac2b5d4b5f3270876b03efa0ec2c61df62e1c89ae851b08e34186e18e447.json"
+        }
+      ]
+    },
+    {
+      "symbol": "BAJFINANCE",
+      "date": "2016-09-08",
+      "models": [
+        "adjusted",
+        "breadth",
+        "mixed_guard",
+        "vol_target"
+      ],
+      "notices": [
+        {
+          "subject": " Bonus 1:1/Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share",
+          "file": "082a9dec86957448951e9c3d50c6e41cc08cc676ad555d8d97e8e38ba1e54104.json"
+        },
+        {
+          "subject": " Bonus 1:1/Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share",
+          "file": "2df745df5ea045781905b6e267da23f65da6892451cd1c3114ee3c4eef0efa4c.json"
+        }
+      ]
+    },
+    {
+      "symbol": "CANBK",
+      "date": "2017-10-25",
+      "models": [
+        "reversal"
+      ],
+      "notices": []
+    },
+    {
+      "symbol": "TECHM",
+      "date": "2015-03-19",
+      "models": [
+        "reversal"
+      ],
+      "notices": [
+        {
+          "subject": "Bonus 1:1 / Face Value Split - From Rs 10/- Per Share To Rs 5/- Per Share",
+          "file": "8c2343957868ba3df9d2d7f2bb7fafa68147aaa7c6171cfd48f65e3b98a10701.json"
+        },
+        {
+          "subject": "Bonus 1:1 / Face Value Split - From Rs 10/- Per Share To Rs 5/- Per Share",
+          "file": "cca9ac2b5d4b5f3270876b03efa0ec2c61df62e1c89ae851b08e34186e18e447.json"
+        }
+      ]
+    },
+    {
+      "symbol": "UNITDSPR",
+      "date": "2018-06-15",
+      "models": [
+        "reversal"
+      ],
+      "notices": [
+        {
+          "subject": " Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share",
+          "file": "040a50373282fffc44d650669169bfd9bd066531498bd2b60d415fa37f71420d.json"
+        },
+        {
+          "subject": " Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share",
+          "file": "bd74f8f87be3354796a78e2fb6357c66cb893865379837b37503990a7e66c28c.json"
+        }
+      ]
+    },
+    {
+      "symbol": "VEDL",
+      "date": "2026-04-30",
+      "models": [
+        "adjusted",
+        "breadth",
+        "fast",
+        "fast_guard",
+        "mixed_guard",
+        "reversal",
+        "vol_target"
+      ],
+      "notices": [
+        {
+          "subject": "Demerger",
+          "file": "18f22d2f89caf2ef0071d9394a0e741b4439e97ab099584e6b14be3e362bb896.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "207fc4b9734f9b34c1f03c2b9aac1097a63c4881b9b13dbc554a9e97be4892a6.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "250c0c3e1fc429134fbe920fca38a82c5be23118e8666922918e0969ad91c52f.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "2547c9d518c33c1b66f2c6685ff7d5cb182aa5192cc168007cd5233f2e3921a9.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "25ebca81f6d348e009ec155f97a02c956498fdd19e9ba96fca6c74dc25265e97.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "3854e1b9892ecdd2ee887fff3fbf0aa64125723ac068118b9e00aaa018a0fc55.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "3e5d29ce88e38ac07ac8d998086b3f7846fb5571aedc1ae3dd0b2cab42204f57.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "7bbddc8773c521b8e3585aa7e79aba5c19e72389888e3ffa488d0c84dd9bd97a.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "7d955dc7b178815f4b34ec87dfdb5199c6fcc44d47363bd144b3519ce269634b.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "809c387a5af157925e63cd953d58b204aa316538c2b33ebe82304607974d7bee.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "80d332f07ce0b90bab58e7d4ba2f74023cf04bb569a4311b04b461e570cc47ac.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "834babeb14cc7971edc12a04744dc91f6fea14945ff482cc22a5551497e88807.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "915fcaeddf812c49764d1178b096836c966f5ca25730db1be3e04a1a7e16fb4d.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "aaad99a037582e5b78b61bc4dd1ec9c20f028c0b5345383fb27a3dacdae9c98d.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "c415d89a548b9ce5828f2c09a032bac6385e6475229878a7ced9745d4610e1b7.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "e3feaecad0e311506fd5b3a8f16d6089283f669e671e09f051c69de5f825e0fe.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "e7294dcc6b66eee5e4c8fe17e962330f1f44d0fa8efc6686457466b1b1c736b1.json"
+        },
+        {
+          "subject": "Demerger",
+          "file": "f92925a2417d216f384135474fac1c475983c856f709463bda4849fcb6eb0648.json"
+        }
+      ]
+    }
+  ]
+}

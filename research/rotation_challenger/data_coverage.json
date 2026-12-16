@@ -1,0 +1,90 @@
+{
+  "status": "exploratory_current_cohort_not_point_in_time_complete",
+  "calendar": "observed union, not independently validated exchange sessions",
+  "years": {
+    "2015": {
+      "sessions": 248,
+      "no_membership_snapshot": 248,
+      "available_symbol_sessions": 35639,
+      "missing_member_bars": 13961,
+      "unknown_sector_member_sessions": 0
+    },
+    "2016": {
+      "sessions": 247,
+      "no_membership_snapshot": 247,
+      "available_symbol_sessions": 36221,
+      "missing_member_bars": 13179,
+      "unknown_sector_member_sessions": 0
+    },
+    "2017": {
+      "sessions": 248,
+      "no_membership_snapshot": 248,
+      "available_symbol_sessions": 37941,
+      "missing_member_bars": 11659,
+      "unknown_sector_member_sessions": 0
+    },
+    "2018": {
+      "sessions": 246,
+      "no_membership_snapshot": 246,
+      "available_symbol_sessions": 39758,
+      "missing_member_bars": 9442,
+      "unknown_sector_member_sessions": 0
+    },
+    "2019": {
+      "sessions": 245,
+      "no_membership_snapshot": 245,
+      "available_symbol_sessions": 40577,
+      "missing_member_bars": 8423,
+      "unknown_sector_member_sessions": 0
+    },
+    "2020": {
+      "sessions": 251,
+      "no_membership_snapshot": 251,
+      "available_symbol_sessions": 42906,
+      "missing_member_bars": 7294,
+      "unknown_sector_member_sessions": 0
+    },
+    "2021": {
+      "sessions": 248,
+      "no_membership_snapshot": 60,
+      "available_symbol_sessions": 41255,
+      "missing_member_bars": 1893,
+      "unknown_sector_member_sessions": 0
+    },
+    "2022": {
+      "sessions": 248,
+      "no_membership_snapshot": 0,
+      "available_symbol_sessions": 41798,
+      "missing_member_bars": 496,
+      "unknown_sector_member_sessions": 0
+    },
+    "2023": {
+      "sessions": 246,
+      "no_membership_snapshot": 0,
+      "available_symbol_sessions": 42802,
+      "missing_member_bars": 246,
+      "unknown_sector_member_sessions": 0
+    },
+    "2024": {
+      "sessions": 249,
+      "no_membership_snapshot": 0,
+      "available_symbol_sessions": 44572,
+      "missing_member_bars": 249,
+      "unknown_sector_member_sessions": 0
+    },
+    "2025": {
+      "sessions": 249,
+      "no_membership_snapshot": 0,
+      "available_symbol_sessions": 46085,
+      "missing_member_bars": 249,
+      "unknown_sector_member_sessions": 0
+    },
+    "2026": {
+      "sessions": 235,
+      "no_membership_snapshot": 0,
+      "available_symbol_sessions": 45975,
+      "missing_member_bars": 109,
+      "unknown_sector_member_sessions": 0
+    }
+  }
+}

@@ -5,7 +5,7 @@
 # planner needs an exact session list through the stamp. Sub-step 1 then writes
 # the raw session cache research reads. Sub-step 2 updates the adjusted-daily
 # benchmark store per 100-member cohort. Both read only the governed retained
-# Nifty 200 snapshot and the date; they do not read pair state, safety policy,
+# constituent snapshot and the date; they do not read pair state, safety policy,
 # or a research result. Existing data is
 # reused: a member whose newest retained session already reaches the requested
 # end is skipped without a provider request, and an adjusted cohort is skipped
@@ -27,8 +27,17 @@ DOWNLOADER=${SWING_CAPTURE_DOWNLOADER:-$REPO/.venv/bin/equity-data-download}
 START_DAYS=${SWING_CAPTURE_START_DAYS:-39}
 LOG=${SWING_LOG_DIR:-$STORE/daily-scan}
 STAMP=${SWING_DATE_OVERRIDE:-$(TZ=Asia/Kolkata date +%F)}
-UNIVERSE="$STORE/universe_snapshots/nifty-universe-v3.json"
-PROVIDER=${SWING_CAPTURE_PROVIDER:-bharatstock}
+SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
+case "$SCAN_UNIVERSE" in
+  nifty500) UNIVERSE="$STORE/universe_snapshots/nifty500-current.json" ;;
+  nifty200) UNIVERSE="$STORE/universe_snapshots/nifty-universe-v3.json" ;;
+  *) echo "capture_invalid: unknown universe" >&2; exit 2 ;;
+esac
+if [ "$SCAN_UNIVERSE" = nifty500 ]; then
+  PROVIDER=${SWING_CAPTURE_PROVIDER:-nse-bhavcopy}
+else
+  PROVIDER=${SWING_CAPTURE_PROVIDER:-bharatstock}
+fi
 CALENDAR=${SWING_CAPTURE_CALENDAR_SCRIPT:-$REPO/scripts/retain_current_calendar.py}
 
 STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -65,9 +74,14 @@ trap 'rm -f "$INSTRUMENTS" "$ADJ_RESULTS"' EXIT
 
 # Governed universe admission: schema, official URLs, digests, counts, and
 # membership consistency are validated before any provider effect.
-if ! "$PYTHON" "$ADJUSTED_COHORTS" members --storage-root "$STORE" \
+if ! "$PYTHON" "$ADJUSTED_COHORTS" members --storage-root "$STORE" --universe "$SCAN_UNIVERSE" \
     > "$INSTRUMENTS" 2> "$LOG/capture-universe-$STAMP.err"; then
-  echo "capture_invalid: governed Nifty 200 snapshot is unavailable or invalid" >&2
+  echo "capture_invalid: governed $SCAN_UNIVERSE snapshot is unavailable or invalid" >&2
+  exit 2
+fi
+
+if [ "$SCAN_UNIVERSE" = nifty500 ] && [ "$PROVIDER" != nse-bhavcopy ]; then
+  echo "capture_invalid: Nifty 500 scheduled capture requires nse-bhavcopy" >&2
   exit 2
 fi
 [ -s "$INSTRUMENTS" ] || { echo "capture_invalid: no universe instruments" >&2; exit 2; }
@@ -141,7 +155,7 @@ ADJ_ERR="$LOG/capture-adjusted-$STAMP.err"
 ADJ_ERROR=""
 : > "$ADJ_PLAN_TSV"
 : > "$ADJ_RESULTS"
-if ! "$PYTHON" "$ADJUSTED_COHORTS" plan --storage-root "$STORE" \
+if ! "$PYTHON" "$ADJUSTED_COHORTS" plan --storage-root "$STORE" --universe "$SCAN_UNIVERSE" \
     --stamp "$STAMP" --stage-start "$START" --provider "$PROVIDER" \
     --json-out "$ADJ_PLAN_JSON" --format tsv > "$ADJ_PLAN_TSV" 2>> "$ADJ_ERR"; then
   ADJ_ERROR="ADJUSTED_PLAN_FAILED"
@@ -214,7 +228,7 @@ except (OSError, ValueError):
 print(count if type(count) is int and count >= 0 else "")
 PY
 )
-    verify=$("$PYTHON" "$ADJUSTED_COHORTS" verify --storage-root "$STORE" \
+    verify=$("$PYTHON" "$ADJUSTED_COHORTS" verify --storage-root "$STORE" --universe "$SCAN_UNIVERSE" \
       --stamp "$STAMP" --cohort-index "$c_index" --provider "$PROVIDER" \
       --start "$c_start" --format tsv \
       2>> "$ADJ_ERR") || verify="|INCOMPLETE|0|"
@@ -400,14 +414,14 @@ adj_stage_code=$?
 # --- Composite receipt ------------------------------------------------------
 RECEIPT="$LOG/capture-$STAMP.json"
 RECEIPT_STATUS=$("$PYTHON" - "$RAW_OUT" "$ADJ_STAGE" "$RECEIPT" "$STAMP" "$raw_code" \
-  "$SCRIPT_PATH" "$STARTED_AT" "$PROVIDER" <<'PY'
+  "$SCRIPT_PATH" "$STARTED_AT" "$PROVIDER" "$SCAN_UNIVERSE" <<'PY'
 import hashlib
 import json
 import sys
 import time
 
-raw_path, adj_path, receipt_path, stamp, raw_code, script_path, started_at, provider = (
-    sys.argv[1:9]
+raw_path, adj_path, receipt_path, stamp, raw_code, script_path, started_at, provider, universe_name = (
+    sys.argv[1:10]
 )
 try:
     with open(raw_path, encoding="utf-8") as handle:
@@ -437,6 +451,14 @@ complete = (
     and adjusted_status in {"COMPLETE", "SKIPPED"}
     and failed == 0
     and remaining == 0
+    and (universe_name != "nifty500" or (
+        raw.get("latest_session") == stamp
+        and isinstance(raw.get("universe"), dict)
+        and isinstance(adjusted.get("universe"), dict)
+        and raw["universe"].get("nifty500_source_sha256") is not None
+        and raw["universe"]["nifty500_source_sha256"]
+        == adjusted["universe"].get("nifty500_source_sha256")
+    ))
 )
 try:
     script_sha256 = hashlib.sha256(open(script_path, "rb").read()).hexdigest()
@@ -477,6 +499,7 @@ receipt = {
     ),
     "failed_isins": failed_isins,
     "universe": raw.get("universe"),
+    "universe_name": universe_name,
     "universe_snapshot": raw.get("universe_snapshot"),
     "universe_snapshot_sha256": raw.get("universe_snapshot_sha256"),
     # Unlike units are never summed: the raw stage counts actual provider

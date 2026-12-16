@@ -1,0 +1,698 @@
+{
+  "status": "historical_comparison_not_promotion",
+  "results": [
+    {
+      "model": "fast_guard",
+      "baseline": "swing-growth-v3",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_guard",
+      "baseline": "swing-growth-v4",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_guard",
+      "baseline": "fast",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": false,
+        "lower_drawdown": true
+      },
+      "all_pass": false
+    },
+    {
+      "model": "fast_guard",
+      "baseline": "swing-growth-v3",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_guard",
+      "baseline": "swing-growth-v4",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_guard",
+      "baseline": "fast",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": false
+    },
+    {
+      "model": "fast_guard",
+      "baseline": "swing-growth-v3",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_guard",
+      "baseline": "swing-growth-v4",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_guard",
+      "baseline": "fast",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": false,
+        "lower_drawdown": true
+      },
+      "all_pass": false
+    },
+    {
+      "model": "fast_40",
+      "baseline": "swing-growth-v3",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_40",
+      "baseline": "swing-growth-v4",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_40",
+      "baseline": "fast",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": false
+    },
+    {
+      "model": "fast_40",
+      "baseline": "swing-growth-v3",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_40",
+      "baseline": "swing-growth-v4",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_40",
+      "baseline": "fast",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": false
+    },
+    {
+      "model": "fast_40",
+      "baseline": "swing-growth-v3",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_40",
+      "baseline": "swing-growth-v4",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "fast_40",
+      "baseline": "fast",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "swing-growth-v3",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "swing-growth-v4",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "breadth",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "swing-growth-v3",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "swing-growth-v4",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "breadth",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": false,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "swing-growth-v3",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "swing-growth-v4",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_buffer",
+      "baseline": "breadth",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": false,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "swing-growth-v3",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "swing-growth-v4",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "breadth",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "swing-growth-v3",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "swing-growth-v4",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "breadth",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "swing-growth-v3",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "swing-growth-v4",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_narrow75",
+      "baseline": "breadth",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": false,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "swing-growth-v3",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "swing-growth-v4",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "breadth",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "swing-growth-v3",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "swing-growth-v4",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "breadth",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "swing-growth-v3",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "swing-growth-v4",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "breadth_40",
+      "baseline": "breadth",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "swing-growth-v3",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "swing-growth-v4",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "defensive",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": false,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "swing-growth-v3",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "swing-growth-v4",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "defensive",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": false,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "swing-growth-v3",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "swing-growth-v4",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_recovery",
+      "baseline": "defensive",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": false,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "swing-growth-v3",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "swing-growth-v4",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": false,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": false
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "defensive",
+      "bps": 25,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "swing-growth-v3",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "swing-growth-v4",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "defensive",
+      "bps": 50,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "swing-growth-v3",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "swing-growth-v4",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": true
+      },
+      "all_pass": true
+    },
+    {
+      "model": "defensive_40",
+      "baseline": "defensive",
+      "bps": 100,
+      "criteria": {
+        "higher_cagr": true,
+        "higher_instrument_win_rate": true,
+        "lower_drawdown": false
+      },
+      "all_pass": false
+    }
+  ]
+}

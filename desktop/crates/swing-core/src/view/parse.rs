@@ -71,6 +71,8 @@ pub fn parse_scan(raw: &RawArtifact) -> Result<ScanView, String> {
             window_start: text_at(value, &["window_start"]),
             window_end: text_at(value, &["window_end"]),
             retrieved_at: text_at(value, &["retrieved_at"]),
+            nifty500_source_url: text_at(value, &["nifty500_source_url"]),
+            nifty500_source_sha256: text_at(value, &["nifty500_source_sha256"]),
             nifty200_source_url: text_at(value, &["nifty200_source_url"]),
             nifty200_source_sha256: text_at(value, &["nifty200_source_sha256"]),
             nifty100_source_url: text_at(value, &["nifty100_source_url"]),

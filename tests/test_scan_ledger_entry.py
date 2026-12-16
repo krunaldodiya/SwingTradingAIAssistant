@@ -787,3 +787,34 @@ def test_main_infers_the_provider_from_a_recorded_command(tmp_path: Path) -> Non
     entry = next((ledger / "entries" / "2026").glob("*.md")).read_text()
     assert "official NSE bhavcopy daily history" in entry
     assert "BharatStock daily history" not in entry
+
+
+def test_all_shared_watch_batches_are_independent_of_scan_candidates(tmp_path):
+    watch = [f"NEW{i}" for i in range(11)]
+    stamp = "2026-10-29"
+    paths = [
+        tmp_path / f"research-{stamp}.json",
+        tmp_path / f"research-{stamp}-batch-10.json",
+    ]
+    paths[1].write_text(
+        json.dumps(
+            {
+                "members": [
+                    {
+                        "canonical_stock": {"effective_symbol": "NEW10"},
+                        "selected_evidence_end_session": stamp,
+                        "research_status": "READY",
+                    }
+                ]
+            }
+        )
+    )
+    lines = writer._strategy_lines(
+        {"profile": "p", "digest": "a" * 64, "research_watch": watch},
+        [["2", str(paths[0])], ["0", str(paths[1])]],
+        stamp,
+    )
+    text = "\n".join(lines)
+    assert ", ".join(watch) in text and "a" * 64 in text
+    assert "exit 2" in text and "NEW10 · READY" in text
+    assert str(tmp_path) not in text

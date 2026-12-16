@@ -1,0 +1,674 @@
+{
+  "provider": "NSE corporate financial results (existing adapter)",
+  "probe_limit": 13,
+  "symbols": {
+    "RELIANCE": {
+      "status": "PROBED",
+      "list_rows": 39,
+      "audited_consolidated_list_rows": 19,
+      "first_audited_consolidated_result": "2005-03-31",
+      "last_audited_consolidated_result": "2024-03-31",
+      "audited_consolidated_xbrl": 5,
+      "admitted_quality_fact_period_ends": [],
+      "xbrl_status": {
+        "stored": 11,
+        "HTTP_404": 14
+      },
+      "list_provenance": [
+        {
+          "url": "https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=RELIANCE&period=Annual",
+          "sha256": "ee917690a8d6a7f2fff4101cd451a1cc73805c1ced5c5c3180600f5ad0e80162"
+        }
+      ]
+    },
+    "HDFCBANK": {
+      "status": "PROBED",
+      "list_rows": 34,
+      "audited_consolidated_list_rows": 15,
+      "first_audited_consolidated_result": "2009-03-31",
+      "last_audited_consolidated_result": "2024-03-31",
+      "audited_consolidated_xbrl": 5,
+      "admitted_quality_fact_period_ends": [],
+      "xbrl_status": {
+        "stored": 10,
+        "HTTP_404": 16
+      },
+      "list_provenance": [
+        {
+          "url": "https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=HDFCBANK&period=Annual",
+          "sha256": "2b2304f0bef500b3c7ee0b78f758ce36e15ff064b9fadc57ac2ab0cc9d733b4f"
+        }
+      ]
+    },
+    "INFY": {
+      "status": "PROBED",
+      "list_rows": 34,
+      "audited_consolidated_list_rows": 14,
+      "first_audited_consolidated_result": "2005-03-31",
+      "last_audited_consolidated_result": "2024-03-31",
+      "audited_consolidated_xbrl": 6,
+      "admitted_quality_fact_period_ends": [],
+      "xbrl_status": {
+        "stored": 12,
+        "HTTP_404": 9
+      },
+      "list_provenance": [
+        {
+          "url": "https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=INFY&period=Annual",
+          "sha256": "a8d49a39c5d867d3eaa602507040efa21208afd2ca37c5a5c060965af7b2ba52"
+        }
+      ]
+    },
+    "LT": {
+      "status": "PROBED",
+      "list_rows": 41,
+      "audited_consolidated_list_rows": 20,
+      "first_audited_consolidated_result": "2005-03-31",
+      "last_audited_consolidated_result": "2024-03-31",
+      "audited_consolidated_xbrl": 7,
+      "admitted_quality_fact_period_ends": [],
+      "xbrl_status": {
+        "stored": 14,
+        "HTTP_404": 13
+      },
+      "list_provenance": [
+        {
+          "url": "https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=LT&period=Annual",
+          "sha256": "cc49cff97e768436c1e569d26610d51d2b8dd81d5efdf1cb8d02195453f24aad"
+        }
+      ]
+    },
+    "BHARTIARTL": {
+      "status": "PROBED",
+      "list_rows": 32,
+      "audited_consolidated_list_rows": 12,
+      "first_audited_consolidated_result": "2008-03-31",
+      "last_audited_consolidated_result": "2024-03-31",
+      "audited_consolidated_xbrl": 6,
+      "admitted_quality_fact_period_ends": [],
+      "xbrl_status": {
+        "stored": 12,
+        "HTTP_404": 11
+      },
+      "list_provenance": [
+        {
+          "url": "https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=BHARTIARTL&period=Annual",
+          "sha256": "c1f1a4850ab1880aa46e0d27058e46bf9d0c6d8e637384f0906f1b2555e2082c"
+        }
+      ]
+    }
+  },
+  "official_followup_surfaces": [
+    {
+      "surface": "integrated_financials",
+      "symbol": "RELIANCE",
+      "url": "https://www.nseindia.in/api/integrated-filing-results?page=1&size=50&symbol=RELIANCE",
+      "http": 200,
+      "sha256": "d81860d2a230eff5665854639d3b151ad9a8f32daee36129550cbc168092b837",
+      "final_url": "https://www.nseindia.in/api/integrated-filing-results?page=1&size=50&symbol=RELIANCE",
+      "type": "application/json; charset=utf-8",
+      "rows": 22,
+      "total_records": 22,
+      "keys": [
+        "attFileSize",
+        "audited",
+        "broadcast_Date",
+        "cmName",
+        "consolidated",
+        "creation_Date",
+        "diff",
+        "ixbrl",
+        "ixbrlFileSize",
+        "pdf_attach",
+        "qe_Date",
+        "revised_Date",
+        "revision_Remark",
+        "seq_Id",
+        "smName",
+        "symbol",
+        "type",
+        "type_Sub",
+        "xbrl",
+        "xbrlFileSize"
+      ],
+      "dated_fields": {
+        "broadcast_Date": [
+          "13-Feb-2025 23:20:59",
+          "16-Jan-2026 19:38:13",
+          "16-Jan-2026 19:38:16",
+          "17-Jul-2026 19:49:04",
+          "17-Jul-2026 19:50:03",
+          "17-Oct-2025 19:36:07",
+          "17-Oct-2025 19:36:44",
+          "18-Jul-2025 20:15:17",
+          "18-Jul-2025 20:17:22",
+          "24-Apr-2026 22:56:47",
+          "24-Apr-2026 22:57:12",
+          "25-Apr-2025 21:56:50",
+          "25-Apr-2025 21:57:16",
+          "28-Jul-2026 18:43:22",
+          "29-Apr-2026 17:57:15",
+          "29-Oct-2025 11:16:40",
+          "30-Apr-2025 17:51:06",
+          "30-Jan-2026 15:54:56",
+          "30-Jul-2025 15:36:25",
+          "30-Oct-2026 19:59:07",
+          "30-Oct-2026 21:32:05",
+          "30-Oct-2026 21:32:55"
+        ],
+        "consolidated": [
+          "Consolidated",
+          "None",
+          "Standalone"
+        ],
+        "creation_Date": [
+          "13-Feb-2025 23:20:59",
+          "16-Jan-2026 19:38:14",
+          "16-Jan-2026 19:38:21",
+          "17-Jul-2026 19:49:06",
+          "17-Jul-2026 19:50:04",
+          "17-Oct-2025 19:36:07",
+          "17-Oct-2025 19:36:45",
+          "18-Jul-2025 20:15:17",
+          "18-Jul-2025 20:17:22",
+          "24-Apr-2026 22:56:58",
+          "24-Apr-2026 22:57:14",
+          "25-Apr-2025 21:56:50",
+          "25-Apr-2025 21:57:16",
+          "28-Jul-2026 18:43:23",
+          "29-Apr-2026 17:57:16",
+          "29-Oct-2025 11:16:40",
+          "30-Apr-2025 17:51:08",
+          "30-Jan-2026 15:54:56",
+          "30-Jul-2025 15:36:25",
+          "30-Oct-2026 19:59:07",
+          "30-Oct-2026 21:32:06",
+          "30-Oct-2026 21:32:55"
+        ],
+        "qe_Date": [
+          "30-JUN-2025",
+          "30-JUN-2026",
+          "30-SEP-2025",
+          "30-SEP-2026",
+          "31-DEC-2024",
+          "31-DEC-2025",
+          "31-MAR-2025",
+          "31-MAR-2026"
+        ],
+        "revised_Date": [
+          "None"
+        ]
+      },
+      "coverage_row_sha256": "d81860d2a230eff5665854639d3b151ad9a8f32daee36129550cbc168092b837",
+      "earliest_reported_period": "2024-12-31",
+      "latest_reported_period": "2026-09-30"
+    },
+    {
+      "surface": "integrated_financials",
+      "symbol": "HDFCBANK",
+      "url": "https://www.nseindia.in/api/integrated-filing-results?page=1&size=50&symbol=HDFCBANK",
+      "http": 200,
+      "sha256": "81df5981e444cfcb0013b05b5cb82c112e8750126ade46b46682ad1a7c405134",
+      "final_url": "https://www.nseindia.in/api/integrated-filing-results?page=1&size=50&symbol=HDFCBANK",
+      "type": "application/json; charset=utf-8",
+      "rows": 23,
+      "total_records": 23,
+      "keys": [
+        "attFileSize",
+        "audited",
+        "broadcast_Date",
+        "cmName",
+        "consolidated",
+        "creation_Date",
+        "diff",
+        "ixbrl",
+        "ixbrlFileSize",
+        "pdf_attach",
+        "qe_Date",
+        "revised_Date",
+        "revision_Remark",
+        "seq_Id",
+        "smName",
+        "symbol",
+        "type",
+        "type_Sub",
+        "xbrl",
+        "xbrlFileSize"
+      ],
+      "dated_fields": {
+        "broadcast_Date": [
+          "12-Feb-2025 12:18:02",
+          "17-Jan-2026 21:26:14",
+          "17-Jan-2026 21:26:15",
+          "17-Oct-2026 17:46:30",
+          "17-Oct-2026 17:47:13",
+          "18-Apr-2026 19:28:36",
+          "18-Apr-2026 19:30:49",
+          "18-Jul-2026 16:01:10",
+          "18-Jul-2026 16:01:12",
+          "18-Oct-2025 20:22:39",
+          "18-Oct-2025 20:23:22",
+          "19-Apr-2025 22:42:15",
+          "19-Jul-2025 18:46:45",
+          "19-Jul-2025 18:51:50",
+          "20-Oct-2025 12:42:16",
+          "21-Apr-2025 17:08:39",
+          "23-Jan-2026 14:51:32",
+          "25-Apr-2025 15:57:45",
+          "25-Jul-2025 15:52:11",
+          "27-Jul-2026 14:29:11",
+          "28-Apr-2026 10:44:49",
+          "29-Oct-2026 11:27:01",
+          "None"
+        ],
+        "consolidated": [
+          "Consolidated",
+          "None",
+          "Standalone"
+        ],
+        "creation_Date": [
+          "12-Feb-2025 12:18:03",
+          "16-Jan-2026 15:46:06",
+          "17-Jan-2026 21:26:17",
+          "17-Jan-2026 21:26:24",
+          "17-Oct-2026 17:48:07",
+          "17-Oct-2026 17:48:12",
+          "18-Apr-2026 19:28:37",
+          "18-Apr-2026 19:30:49",
+          "18-Jul-2026 16:01:26",
+          "18-Jul-2026 16:01:37",
+          "18-Oct-2025 20:22:40",
+          "18-Oct-2025 20:23:22",
+          "19-Apr-2025 22:42:16",
+          "19-Jul-2025 18:46:46",
+          "19-Jul-2025 18:51:51",
+          "20-Oct-2025 12:44:12",
+          "21-Apr-2025 17:08:39",
+          "23-Jan-2026 14:51:34",
+          "25-Apr-2025 16:26:00",
+          "25-Jul-2025 15:52:14",
+          "27-Jul-2026 14:29:22",
+          "28-Apr-2026 10:44:52",
+          "29-Oct-2026 11:28:06"
+        ],
+        "qe_Date": [
+          "30-JUN-2025",
+          "30-JUN-2026",
+          "30-SEP-2025",
+          "30-SEP-2026",
+          "31-DEC-2024",
+          "31-DEC-2025",
+          "31-MAR-2025",
+          "31-MAR-2026"
+        ],
+        "revised_Date": [
+          "16-JAN-2026 15:46:03",
+          "None"
+        ]
+      },
+      "coverage_row_sha256": "81df5981e444cfcb0013b05b5cb82c112e8750126ade46b46682ad1a7c405134",
+      "earliest_reported_period": "2024-12-31",
+      "latest_reported_period": "2026-09-30"
+    },
+    {
+      "surface": "integrated_financials",
+      "symbol": "INFY",
+      "url": "https://www.nseindia.in/api/integrated-filing-results?page=1&size=50&symbol=INFY",
+      "http": 200,
+      "sha256": "2962c95b99e565bd8915a3d7bd7a0586d472bef5fcc161be5b99950493b49c8f",
+      "final_url": "https://www.nseindia.in/api/integrated-filing-results?page=1&size=50&symbol=INFY",
+      "type": "application/json; charset=utf-8",
+      "rows": 24,
+      "total_records": 24,
+      "keys": [
+        "attFileSize",
+        "audited",
+        "broadcast_Date",
+        "cmName",
+        "consolidated",
+        "creation_Date",
+        "diff",
+        "ixbrl",
+        "ixbrlFileSize",
+        "pdf_attach",
+        "qe_Date",
+        "revised_Date",
+        "revision_Remark",
+        "seq_Id",
+        "smName",
+        "symbol",
+        "type",
+        "type_Sub",
+        "xbrl",
+        "xbrlFileSize"
+      ],
+      "dated_fields": {
+        "broadcast_Date": [
+          "14-Jan-2026 20:38:22",
+          "14-Jan-2026 20:38:27",
+          "16-Jan-2026 18:45:51",
+          "16-Oct-2025 21:39:13",
+          "16-Oct-2025 21:44:34",
+          "17-Apr-2025 23:30:35",
+          "17-Apr-2025 23:36:33",
+          "17-Oct-2025 21:13:38",
+          "20-Apr-2026 10:07:19",
+          "21-Jan-2025 15:31:05",
+          "23-Apr-2025 19:43:19",
+          "23-Apr-2026 20:47:17",
+          "23-Apr-2026 20:47:44",
+          "23-Jul-2025 20:42:22",
+          "23-Jul-2025 20:54:50",
+          "23-Jul-2025 20:55:51",
+          "23-Jul-2026 17:40:57",
+          "23-Jul-2026 17:41:05",
+          "23-Jul-2026 20:30:01",
+          "23-Oct-2026 20:16:14",
+          "23-Oct-2026 20:19:37",
+          "23-Oct-2026 20:42:52",
+          "None"
+        ],
+        "consolidated": [
+          "Consolidated",
+          "None",
+          "Standalone"
+        ],
+        "creation_Date": [
+          "14-Jan-2026 20:38:25",
+          "14-Jan-2026 20:38:32",
+          "16-Jan-2026 18:45:53",
+          "16-Oct-2025 21:39:15",
+          "16-Oct-2025 21:44:34",
+          "17-Apr-2025 23:30:35",
+          "17-Apr-2025 23:36:34",
+          "17-Oct-2025 21:15:20",
+          "20-Apr-2026 10:20:07",
+          "21-Jan-2025 15:31:05",
+          "23-Apr-2025 19:43:19",
+          "23-Apr-2026 21:01:54",
+          "23-Apr-2026 21:02:05",
+          "23-Jul-2025 20:42:24",
+          "23-Jul-2025 20:54:50",
+          "23-Jul-2025 20:55:51",
+          "23-Jul-2026 17:41:19",
+          "23-Jul-2026 17:44:46",
+          "23-Jul-2026 20:30:01",
+          "23-Oct-2026 20:21:12",
+          "23-Oct-2026 20:21:18",
+          "23-Oct-2026 20:43:16",
+          "29-Oct-2026 16:59:55",
+          "29-Oct-2026 17:05:35"
+        ],
+        "qe_Date": [
+          "30-JUN-2025",
+          "30-JUN-2026",
+          "30-SEP-2025",
+          "30-SEP-2026",
+          "31-DEC-2024",
+          "31-DEC-2025",
+          "31-MAR-2025",
+          "31-MAR-2026"
+        ],
+        "revised_Date": [
+          "29-OCT-2026 16:59:08",
+          "29-OCT-2026 17:05:14",
+          "None"
+        ]
+      },
+      "coverage_row_sha256": "2962c95b99e565bd8915a3d7bd7a0586d472bef5fcc161be5b99950493b49c8f",
+      "earliest_reported_period": "2024-12-31",
+      "latest_reported_period": "2026-09-30"
+    },
+    {
+      "surface": "annual_reports",
+      "symbol": "RELIANCE",
+      "url": "https://www.nseindia.in/api/annual-reports?index=equities&symbol=RELIANCE",
+      "http": 200,
+      "sha256": "69d22e8497613ecbd264d77f706d144e2b20f7a0e15dc0e6f7c3bcef48d00bb7",
+      "final_url": "https://www.nseindia.in/api/annual-reports?index=equities&symbol=RELIANCE",
+      "type": "application/json; charset=utf-8",
+      "rows": 17,
+      "total_records": null,
+      "keys": [
+        "attFileSize",
+        "broadcast_dttm",
+        "companyName",
+        "disseminationDateTime",
+        "fileName",
+        "fromYr",
+        "submission_type",
+        "timeTaken",
+        "toYr"
+      ],
+      "dated_fields": {
+        "disseminationDateTime": [
+          "-",
+          "01-AUG-2017 15:05:02",
+          "05-JUL-2018 18:05:02",
+          "07-AUG-2025 11:45:00",
+          "08-MAY-2013 18:05:01",
+          "09-SEP-2016 12:10:04",
+          "22-MAY-2014 12:05:02",
+          "25-MAY-2015 12:05:01",
+          "28-MAY-2026 13:39:48",
+          "30-AUG-2022 12:15:05"
+        ]
+      },
+      "coverage_row_sha256": "69d22e8497613ecbd264d77f706d144e2b20f7a0e15dc0e6f7c3bcef48d00bb7",
+      "fiscal_year_end_values": [
+        "2010",
+        "2011",
+        "2012",
+        "2013",
+        "2014",
+        "2015",
+        "2016",
+        "2017",
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "2024",
+        "2025",
+        "2026"
+      ]
+    },
+    {
+      "surface": "annual_reports",
+      "symbol": "HDFCBANK",
+      "url": "https://www.nseindia.in/api/annual-reports?index=equities&symbol=HDFCBANK",
+      "http": 200,
+      "sha256": "ba33e9ca1ce71d01bd36ead78cfa1a30c927b8a7254337a6c568fa1207851084",
+      "final_url": "https://www.nseindia.in/api/annual-reports?index=equities&symbol=HDFCBANK",
+      "type": "application/json; charset=utf-8",
+      "rows": 18,
+      "total_records": null,
+      "keys": [
+        "attFileSize",
+        "broadcast_dttm",
+        "companyName",
+        "disseminationDateTime",
+        "fileName",
+        "fromYr",
+        "submission_type",
+        "timeTaken",
+        "toYr"
+      ],
+      "dated_fields": {
+        "disseminationDateTime": [
+          "-",
+          "11-JUL-2026 00:10:56",
+          "11-JUN-2019 17:00:32",
+          "12-JUN-2014 13:05:02",
+          "14-JUL-2025 07:56:28",
+          "18-JUL-2024 00:00:00",
+          "18-JUN-2013 18:05:02",
+          "19-JUL-2018 16:05:02",
+          "24-JUN-2020 23:05:01",
+          "25-JUL-2017 17:05:02",
+          "25-JUL-2025 22:00:56",
+          "26-JUL-2016 12:05:03",
+          "29-JUN-2015 21:05:02"
+        ]
+      },
+      "coverage_row_sha256": "ba33e9ca1ce71d01bd36ead78cfa1a30c927b8a7254337a6c568fa1207851084",
+      "fiscal_year_end_values": [
+        "2010",
+        "2011",
+        "2012",
+        "2013",
+        "2014",
+        "2015",
+        "2016",
+        "2017",
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "2024",
+        "2025",
+        "2026"
+      ]
+    },
+    {
+      "surface": "annual_reports",
+      "symbol": "INFY",
+      "url": "https://www.nseindia.in/api/annual-reports?index=equities&symbol=INFY",
+      "http": 200,
+      "sha256": "96035c2d149a872297badfd564549a889bf0fe0515a8b22ebf07a0ff8ae0ab63",
+      "final_url": "https://www.nseindia.in/api/annual-reports?index=equities&symbol=INFY",
+      "type": "application/json; charset=utf-8",
+      "rows": 17,
+      "total_records": null,
+      "keys": [
+        "attFileSize",
+        "broadcast_dttm",
+        "companyName",
+        "disseminationDateTime",
+        "fileName",
+        "fromYr",
+        "submission_type",
+        "timeTaken",
+        "toYr"
+      ],
+      "dated_fields": {
+        "disseminationDateTime": [
+          "-",
+          "01-JUL-2024 19:30:39",
+          "02-JUN-2025 15:39:48",
+          "20-JUN-2013 12:05:03",
+          "24-JUN-2018 12:05:02",
+          "25-JUN-2017 12:05:01",
+          "25-MAY-2015 19:05:02",
+          "29-MAY-2026 20:09:28",
+          "30-MAY-2026 20:04:15"
+        ]
+      },
+      "coverage_row_sha256": "96035c2d149a872297badfd564549a889bf0fe0515a8b22ebf07a0ff8ae0ab63",
+      "fiscal_year_end_values": [
+        "2010",
+        "2012",
+        "2013",
+        "2014",
+        "2015",
+        "2016",
+        "2017",
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "2024",
+        "2025",
+        "2026"
+      ]
+    },
+    {
+      "surface": "annual_reports_xbrl",
+      "symbol": "RELIANCE",
+      "url": "https://www.nseindia.in/api/annual-reports-xbrl?index=equities&symbol=RELIANCE",
+      "http": 200,
+      "sha256": "58e5829b461a912d527d50eff70798a02f4f1f403950d64a7b1e159e51810be4",
+      "final_url": "https://www.nseindia.in/api/annual-reports-xbrl?index=equities&symbol=RELIANCE",
+      "type": "application/json; charset=utf-8",
+      "rows": 4,
+      "total_records": null,
+      "keys": [
+        "broadcast_dttm",
+        "companyName",
+        "disseminationDateTime",
+        "fileName",
+        "fromYr",
+        "report_type",
+        "submission_type",
+        "timeTaken",
+        "toYr"
+      ],
+      "dated_fields": {
+        "disseminationDateTime": [
+          "05-DEC-2025 13:43:21",
+          "05-DEC-2025 13:46:12",
+          "16-JUL-2026 20:48:53",
+          "16-JUL-2026 20:51:41"
+        ]
+      },
+      "coverage_row_sha256": "58e5829b461a912d527d50eff70798a02f4f1f403950d64a7b1e159e51810be4",
+      "fiscal_year_end_values": [
+        "2025",
+        "2026"
+      ]
+    },
+    {
+      "surface": "annual_reports_xbrl",
+      "symbol": "HDFCBANK",
+      "url": "https://www.nseindia.in/api/annual-reports-xbrl?index=equities&symbol=HDFCBANK",
+      "http": 200,
+      "sha256": "8fe32e407a1038ee38753b70e5374b3a46d6ae9d5f16cd5b73c53abaca8f5ed0",
+      "final_url": "https://www.nseindia.in/api/annual-reports-xbrl?index=equities&symbol=HDFCBANK",
+      "type": "application/json; charset=utf-8",
+      "rows": 0,
+      "total_records": null,
+      "coverage_row_sha256": "8fe32e407a1038ee38753b70e5374b3a46d6ae9d5f16cd5b73c53abaca8f5ed0",
+      "fiscal_year_end_values": []
+    },
+    {
+      "surface": "annual_reports_xbrl",
+      "symbol": "INFY",
+      "url": "https://www.nseindia.in/api/annual-reports-xbrl?index=equities&symbol=INFY",
+      "http": 200,
+      "sha256": "e7e796c316e0358124cbe30230456f5b762118f79f57eeaed2b30ab422c9f0ad",
+      "final_url": "https://www.nseindia.in/api/annual-reports-xbrl?index=equities&symbol=INFY",
+      "type": "application/json; charset=utf-8",
+      "rows": 3,
+      "total_records": null,
+      "keys": [
+        "broadcast_dttm",
+        "companyName",
+        "disseminationDateTime",
+        "fileName",
+        "fromYr",
+        "report_type",
+        "submission_type",
+        "timeTaken",
+        "toYr"
+      ],
+      "dated_fields": {
+        "disseminationDateTime": [
+          "09-AUG-2026 02:55:17",
+          "12-JAN-2026 19:33:11",
+          "12-JAN-2026 19:34:16"
+        ]
+      },
+      "coverage_row_sha256": "e7e796c316e0358124cbe30230456f5b762118f79f57eeaed2b30ab422c9f0ad",
+      "fiscal_year_end_values": [
+        "2025",
+        "2026"
+      ]
+    }
+  ]
+}

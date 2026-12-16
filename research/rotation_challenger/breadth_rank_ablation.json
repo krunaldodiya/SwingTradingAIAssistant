@@ -1,0 +1,191 @@
+{
+  "status": "retrospective_ordering_experiment_not_promotion",
+  "results": [
+    {
+      "ordering": "original",
+      "bps": 25,
+      "cagr": 15.894348574303319,
+      "dd": -21.151936004974104,
+      "win_rate_pct": 53.43716433941998,
+      "closed_episodes": 1862,
+      "quality": {
+        "underwater_pct": 91.45270270270271,
+        "longest_underwater_sessions": 650,
+        "current_underwater_sessions": 4,
+        "longest_completed_recovery_sessions": 651,
+        "worst_252_session_return_pct": -13.27868099883387,
+        "positive_252_session_windows_pct": 74.08637873754152,
+        "annualized_downside_deviation_pct": 10.541301106799596
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.8112406123723845
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.359206968656325
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.975659662682384
+        }
+      }
+    },
+    {
+      "ordering": "original",
+      "bps": 50,
+      "cagr": 14.90928315477975,
+      "dd": -22.689304517212072,
+      "win_rate_pct": 52.569593147751604,
+      "closed_episodes": 1868,
+      "quality": {
+        "underwater_pct": 92.0945945945946,
+        "longest_underwater_sessions": 682,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 683,
+        "worst_252_session_return_pct": -13.955613964560587,
+        "positive_252_session_windows_pct": 70.83794758213362,
+        "annualized_downside_deviation_pct": 10.55482667797553
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.475312066885694
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.1328091049119071
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.55270773045397
+        }
+      }
+    },
+    {
+      "ordering": "original",
+      "bps": 100,
+      "cagr": 12.988977180090867,
+      "dd": -25.4931461710455,
+      "win_rate_pct": 50.43010752688172,
+      "closed_episodes": 1860,
+      "quality": {
+        "underwater_pct": 92.97297297297297,
+        "longest_underwater_sessions": 695,
+        "current_underwater_sessions": 599,
+        "longest_completed_recovery_sessions": 696,
+        "worst_252_session_return_pct": -15.410617564012242,
+        "positive_252_session_windows_pct": 65.4485049833887,
+        "annualized_downside_deviation_pct": 10.585332671022847
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.845582431446034
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6224329180954958
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.730163046074853
+        }
+      }
+    },
+    {
+      "ordering": "reverse",
+      "bps": 25,
+      "cagr": 5.101628258886115,
+      "dd": -18.731108832643162,
+      "win_rate_pct": 51.95186380980335,
+      "closed_episodes": 3407,
+      "quality": {
+        "underwater_pct": 93.27702702702703,
+        "longest_underwater_sessions": 548,
+        "current_underwater_sessions": 548,
+        "longest_completed_recovery_sessions": 541,
+        "worst_252_session_return_pct": -14.261958714009337,
+        "positive_252_session_windows_pct": 66.9250645994832,
+        "annualized_downside_deviation_pct": 6.185176171028582
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 2.4030457033058807
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -0.19357855105280353
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.3238512069302772
+        }
+      }
+    },
+    {
+      "ordering": "reverse",
+      "bps": 50,
+      "cagr": 3.8431774696438215,
+      "dd": -20.27460770499697,
+      "win_rate_pct": 50.57505160719552,
+      "closed_episodes": 3391,
+      "quality": {
+        "underwater_pct": 94.5945945945946,
+        "longest_underwater_sessions": 552,
+        "current_underwater_sessions": 548,
+        "longest_completed_recovery_sessions": 553,
+        "worst_252_session_return_pct": -15.384815994183377,
+        "positive_252_session_windows_pct": 59.50535252860834,
+        "annualized_downside_deviation_pct": 6.219793971867026
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 1.9051010181112533
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -0.5551058847652052
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 2.7727371426789786
+        }
+      }
+    },
+    {
+      "ordering": "reverse",
+      "bps": 100,
+      "cagr": 1.223036374041353,
+      "dd": -25.144233820534158,
+      "win_rate_pct": 48.48306332842415,
+      "closed_episodes": 3395,
+      "quality": {
+        "underwater_pct": 96.85810810810811,
+        "longest_underwater_sessions": 1439,
+        "current_underwater_sessions": 548,
+        "longest_completed_recovery_sessions": 1440,
+        "worst_252_session_return_pct": -18.00315505209359,
+        "positive_252_session_windows_pct": 46.14248800295312,
+        "annualized_downside_deviation_pct": 6.312465337417593
+      },
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 0.96320454112184
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -1.5225444659727856
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.6339403772090124
+        }
+      }
+    }
+  ]
+}

@@ -56,6 +56,7 @@ _SOURCES: Final = (
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py",
     "src/swing_trading_ai_assistant/market_data/nse_capture.py",
     "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py",
+    "src/swing_trading_ai_assistant/historical_evaluation/fresh_universe.py",
     "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py",
 )
 _PARQUET: Any = cast(Any, _pyarrow_parquet)
@@ -349,12 +350,18 @@ def _read_parquet_bars_into(
     pq_file: Path,
     wanted: set[str],
     out: dict[str, dict[date, dict[str, Any]]],
+    expected_isins: dict[str, str] | None = None,
 ) -> None:
     try:
         table: Any = _PARQUET.read_table(pq_file)
         symbols_col = table["symbol"].to_pylist()
         if not any(sym in wanted for sym in symbols_col):
             return
+        isins = (
+            table["isin"].to_pylist()
+            if "isin" in table.column_names
+            else [None] * len(symbols_col)
+        )
         sessions = table["session"].to_pylist()
         opens = table["open"].to_pylist()
         highs = table["high"].to_pylist()
@@ -369,6 +376,7 @@ def _read_parquet_bars_into(
         for (
             s,
             row_symbol,
+            row_isin,
             bar_open,
             bar_high,
             bar_low,
@@ -378,6 +386,7 @@ def _read_parquet_bars_into(
         ) in zip(
             sessions,
             symbols_col,
+            isins,
             opens,
             highs,
             lows,
@@ -387,6 +396,8 @@ def _read_parquet_bars_into(
             strict=False,
         ):
             if row_symbol not in wanted or not isinstance(s, date):
+                continue
+            if expected_isins is not None and row_isin != expected_isins[row_symbol]:
                 continue
             factor = _parse_decimal_adjustment_factor(raw_fac)
             out[row_symbol][s] = {
@@ -437,7 +448,11 @@ def _drop_inexact_nse_series(
 
 
 def _load_historical_bars_by_symbol(
-    storage_root: Path, symbols: Iterable[str], *, provider: str = "bharatstock"
+    storage_root: Path,
+    symbols: Iterable[str],
+    *,
+    provider: str = "bharatstock",
+    expected_isins: dict[str, str] | None = None,
 ) -> dict[str, dict[date, dict[str, Any]]]:
     wanted = {symbol for symbol in symbols if symbol}
     bars_by_symbol: dict[str, dict[date, dict[str, Any]]] = {
@@ -448,7 +463,7 @@ def _load_historical_bars_by_symbol(
         return bars_by_symbol
 
     for pq_file in sorted(adjusted_dir.rglob("*.parquet")):
-        _read_parquet_bars_into(pq_file, wanted, bars_by_symbol)
+        _read_parquet_bars_into(pq_file, wanted, bars_by_symbol, expected_isins)
     if provider == "nse-bhavcopy":
         _drop_inexact_nse_series(storage_root, bars_by_symbol)
     return bars_by_symbol
@@ -1293,6 +1308,29 @@ def _resolve_target_symbols(
     if universe is not None:
         if symbols is not None:
             raise ValueError("cannot supply both explicit symbols and a universe flag")
+        if universe == "NIFTY_500":
+            from ..historical_evaluation.fresh_universe import (  # noqa: PLC0415
+                is_supported_eq,
+                read_nifty500,
+            )
+
+            members, source, _ = read_nifty500(storage_root)
+            return (
+                tuple(members),
+                universe,
+                frozenset(
+                    symbol
+                    for symbol, member in members.items()
+                    if is_supported_eq(member)
+                ),
+                {
+                    "universe": universe,
+                    "retrieved_at": source["retrieved_at"],
+                    "nifty500_source_url": source["nifty500_source_url"],
+                    "nifty500_source_sha256": source["nifty500_source_sha256"],
+                    "same_session_record_sha256": source["same_session_record_sha256"],
+                },
+            )
         if universe not in _UNIVERSE_SOURCE_LISTS:
             raise ValueError("invalid universe")
         retained = read_historic_nifty_universe(storage_root)
@@ -1874,9 +1912,15 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
     evidence_rows: list[dict[str, object]] | None = None,
     warnings: list[str] | None = None,
     sessions_back: int | None = None,
-    provider: str = "bharatstock",
+    provider: str | None = None,
 ) -> dict[str, object]:
     """Scan one exact retained universe or an explicit equity list."""
+    if symbols is None and universe is None:
+        universe = "NIFTY_500"
+    if provider is None:
+        provider = "nse-bhavcopy" if universe == "NIFTY_500" else "bharatstock"
+    if universe == "NIFTY_500" and provider != "nse-bhavcopy":
+        raise ValueError("Nifty 500 requires the NSE Bhavcopy provider")
     if provider not in {"bharatstock", "nse-bhavcopy"}:
         raise ValueError("unsupported price provider")
     if sessions_back is not None and (
@@ -1898,16 +1942,48 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
         storage_root=storage_root,
         provider=provider,
     )
-    industry_map = _load_industry_mapping(storage_root)
-    isin_by_symbol = _load_isin_by_symbol(storage_root, target_symbols)
+    blocked_series: frozenset[str] = frozenset()
+    if universe_type == "NIFTY_500":
+        from ..historical_evaluation.fresh_universe import (  # noqa: PLC0415
+            IST,
+            read_nifty500,
+        )
+
+        members, source, _ = read_nifty500(storage_root, day=now.astimezone(IST).date())
+        if (
+            universe_evidence is None
+            or source["same_session_record_sha256"]
+            != universe_evidence["same_session_record_sha256"]
+            or datetime.fromisoformat(source["retrieved_at"]) > now
+        ):
+            raise ValueError("Nifty 500 source changed during scan admission")
+        expected_source = os.environ.get("SWING_EXPECTED_NIFTY500_SOURCE_SHA256")
+        if (
+            expected_source is not None
+            and source["nifty500_source_sha256"] != expected_source
+        ):
+            raise ValueError("Nifty 500 source differs from capture receipt")
+        industry_map = {symbol: entry[2] for symbol, entry in members.items()}
+        isin_by_symbol = {symbol: entry[0] for symbol, entry in members.items()}
+        blocked_series = frozenset(set(target_symbols) - priority_symbols)
+    else:
+        industry_map = _load_industry_mapping(storage_root)
+        isin_by_symbol = _load_isin_by_symbol(storage_root, target_symbols)
     benchmark_symbols = (
         tuple(symbol for symbol in target_symbols if symbol in priority_symbols)
         if priority_symbols
         else target_symbols
     )
-    all_bar_symbols = tuple(dict.fromkeys([*benchmark_symbols, *target_symbols]))
+    all_bar_symbols = tuple(
+        x
+        for x in dict.fromkeys([*benchmark_symbols, *target_symbols])
+        if x not in blocked_series
+    )
+    exact_benchmark_identity = (
+        {"expected_isins": isin_by_symbol} if universe_type == "NIFTY_500" else {}
+    )
     bars_by_symbol = _load_historical_bars_by_symbol(
-        storage_root, all_bar_symbols, provider=provider
+        storage_root, all_bar_symbols, provider=provider, **exact_benchmark_identity
     )
     benchmark_median, breadth_v2 = _compute_breadth_and_benchmarks_v2(
         storage_root,
@@ -1933,11 +2009,11 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
     selected_back = 0 if sessions_back is None else sessions_back
     bootstrap_pair = False
     available = False
-    if sessions_back is None and refresh and target_symbols:
+    if sessions_back is None and refresh and all_bar_symbols:
         for candidate_back in range(0, 11):
             try:
                 probe = research_current_stock_v2(
-                    target_symbols[0],
+                    all_bar_symbols[0],
                     storage_root,
                     question="CURRENT_STRUCTURE",
                     refresh=True,
@@ -1955,7 +2031,7 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
                 break
         if available and selected_back < 10:
             missing: list[str] = []
-            for symbol in target_symbols:
+            for symbol in all_bar_symbols:
                 try:
                     state = read_scanner_pair_state_v1(storage_root, symbol)
                 except Exception:  # noqa: BLE001 - per-symbol boundary reports it
@@ -1983,6 +2059,28 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
 
     for symbol in target_symbols:
         ind = industry_map.get(symbol, "Unknown")
+        if symbol in blocked_series:
+            unknown_count += 1
+            other_stocks.append(
+                {
+                    "symbol": symbol,
+                    "industry": ind,
+                    "decision": "UNKNOWN",
+                    "safety_status": "UNKNOWN",
+                    "failed_rule": "UNSUPPORTED_CONSTITUENT_SERIES",
+                    "current_price_inr": None,
+                }
+            )
+            if evidence_rows is not None:
+                evidence_rows.append(
+                    {
+                        "symbol": symbol,
+                        "decision": "UNKNOWN",
+                        "safety_status": "UNKNOWN",
+                        "observation_handle": None,
+                    }
+                )
+            continue
         (
             brief,
             is_cand,
@@ -2032,7 +2130,11 @@ def scan_signal_decisions_v3(  # noqa: C901 - lifecycle orchestration
                     "NIFTY_100" if universe_type == "NIFTY_200" else universe_type
                 )
             else:
-                brief["universe_tier"] = "NIFTY_200_EX_NIFTY_100"
+                brief["universe_tier"] = (
+                    "NIFTY_200_EX_NIFTY_100"
+                    if universe_type == "NIFTY_200"
+                    else universe_type
+                )
             candidates.append(brief)
         else:
             other_stocks.append(

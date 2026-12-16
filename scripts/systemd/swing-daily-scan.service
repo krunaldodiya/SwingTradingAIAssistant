@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily after-close Nifty 200 capture, research pass and G09 diary page
+Description=Daily after-close Nifty 500 capture, research pass and G09 diary page
 Documentation=file://@REPO@/docs/workflows/automated-nifty100-scan.md
 After=network-online.target
 Wants=network-online.target
@@ -19,4 +19,4 @@ Environment=SWING_SCAN_PROVIDER=nse-bhavcopy
 Environment=SWING_LEDGER_ROOT=@LEDGER@
 # One run at a time. Capture starts at 16:45 and research targets 17:30; the
 # service covers the bounded preflight + scan + post-scan pass.
-TimeoutStartSec=7500
+TimeoutStartSec=11400

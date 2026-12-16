@@ -13,6 +13,7 @@
 #   SWING_PREMARKET_LEASE_STATE_COMMAND (lease probe: FREE or BUSY)
 #   SWING_PREMARKET_LEASE_PYTHON (interpreter for the default lease probe)
 set -u
+export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
@@ -146,7 +147,7 @@ if [ -n "${SWING_PORTFOLIO_HEAT_JSON:-}" ]; then
   ARGS+=(--portfolio-heat-json "$SWING_PORTFOLIO_HEAT_JSON")
 fi
 
-"$MARKET_DATA" "${ARGS[@]}" >> "$LOG" 2>&1
+SWING_REQUIRE_STRATEGY=1 "$MARKET_DATA" "${ARGS[@]}" >> "$LOG" 2>&1
 code=$?
 case "$code" in
   0) exit 0 ;;

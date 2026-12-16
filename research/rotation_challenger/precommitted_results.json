@@ -1,0 +1,363 @@
+{
+  "status": "exploratory_retrospective_no_independent_holdout",
+  "selection_by_bps": {
+    "25": {
+      "2021": "breadth",
+      "2022": "fast",
+      "2023": "fast",
+      "2024": "breadth",
+      "2025": "fast",
+      "2026": "breadth"
+    },
+    "50": {
+      "2021": "breadth",
+      "2022": "fast",
+      "2023": "fast",
+      "2024": "breadth",
+      "2025": "fast",
+      "2026": "breadth"
+    },
+    "100": {
+      "2021": "breadth",
+      "2022": "fast",
+      "2023": "fast",
+      "2024": "breadth",
+      "2025": "fast",
+      "2026": "breadth"
+    }
+  },
+  "results": [
+    {
+      "model": "fast",
+      "bps": 25,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.493083883072682
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.0085378814478125
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 10.46155766262182
+        }
+      },
+      "closed_episodes": 2025,
+      "closed_win_rate_pct": 50.666666666666664,
+      "closed_profit_factor": 1.9336437084346272,
+      "realized_sale_events": 3360,
+      "sale_win_rate_pct": 67.05357142857143,
+      "realized_profit_factor": 1.9313446021515248,
+      "cagr": 16.792010735207484,
+      "dd": -31.630488124339497
+    },
+    {
+      "model": "breadth",
+      "bps": 25,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.8112406123723845
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.359206968656325
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.975659662682384
+        }
+      },
+      "closed_episodes": 1862,
+      "closed_win_rate_pct": 53.43716433941998,
+      "closed_profit_factor": 1.982390244195684,
+      "realized_sale_events": 3203,
+      "sale_win_rate_pct": 63.81517327505463,
+      "realized_profit_factor": 1.968418399399384,
+      "cagr": 15.894348574303319,
+      "dd": -21.151936004974104
+    },
+    {
+      "model": "defensive",
+      "bps": 25,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.113072198258446
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.2673562298897008
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.2102685860758635
+        }
+      },
+      "closed_episodes": 2048,
+      "closed_win_rate_pct": 54.19921875,
+      "closed_profit_factor": 2.158133122144602,
+      "realized_sale_events": 3704,
+      "sale_win_rate_pct": 65.01079913606911,
+      "realized_profit_factor": 2.092386234276768,
+      "cagr": 9.66474349955082,
+      "dd": -13.734368659832475
+    },
+    {
+      "model": "annual_selector",
+      "bps": 25,
+      "start": "2021-01-01",
+      "regimes": {
+        "rally": {
+          "sessions": 659,
+          "mean_daily_bps": 13.323263333295124
+        },
+        "sideways": {
+          "sessions": 462,
+          "mean_daily_bps": 10.777144840683611
+        },
+        "bear": {
+          "sessions": 354,
+          "mean_daily_bps": 3.62044814925211
+        }
+      },
+      "closed_episodes": 940,
+      "closed_win_rate_pct": 55.638297872340424,
+      "closed_profit_factor": 2.2292328165330337,
+      "realized_sale_events": 1628,
+      "sale_win_rate_pct": 67.93611793611794,
+      "realized_profit_factor": 2.237570307610888,
+      "cagr": 27.0134666875554,
+      "dd": -21.8649995393849
+    },
+    {
+      "model": "fast",
+      "bps": 50,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.143255481618576
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.5965974204881644
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 10.12548308342851
+        }
+      },
+      "closed_episodes": 2028,
+      "closed_win_rate_pct": 49.65483234714004,
+      "closed_profit_factor": 1.8587061854406077,
+      "realized_sale_events": 3356,
+      "sale_win_rate_pct": 66.09058402860548,
+      "realized_profit_factor": 1.8569359527284477,
+      "cagr": 15.760288119806631,
+      "dd": -32.788973142445144
+    },
+    {
+      "model": "breadth",
+      "bps": 50,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.475312066885694
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.1328091049119071
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 8.55270773045397
+        }
+      },
+      "closed_episodes": 1868,
+      "closed_win_rate_pct": 52.569593147751604,
+      "closed_profit_factor": 1.9030506421130875,
+      "realized_sale_events": 3212,
+      "sale_win_rate_pct": 63.13823163138232,
+      "realized_profit_factor": 1.8956603966621077,
+      "cagr": 14.90928315477975,
+      "dd": -22.689304517212072
+    },
+    {
+      "model": "defensive",
+      "bps": 50,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.8890082905619656
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.1729564999592408
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.941365990559343
+        }
+      },
+      "closed_episodes": 2048,
+      "closed_win_rate_pct": 53.125,
+      "closed_profit_factor": 2.0694511433673943,
+      "realized_sale_events": 3682,
+      "sale_win_rate_pct": 63.95980445410103,
+      "realized_profit_factor": 2.0112145670705712,
+      "cagr": 9.096178535550203,
+      "dd": -14.634382922927735
+    },
+    {
+      "model": "annual_selector",
+      "bps": 50,
+      "start": "2021-01-01",
+      "regimes": {
+        "rally": {
+          "sessions": 659,
+          "mean_daily_bps": 12.872031375186543
+        },
+        "sideways": {
+          "sessions": 462,
+          "mean_daily_bps": 10.52408567222761
+        },
+        "bear": {
+          "sessions": 354,
+          "mean_daily_bps": 3.1173095134664175
+        }
+      },
+      "closed_episodes": 938,
+      "closed_win_rate_pct": 54.58422174840085,
+      "closed_profit_factor": 2.1388162742632155,
+      "realized_sale_events": 1626,
+      "sale_win_rate_pct": 67.28167281672816,
+      "realized_profit_factor": 2.1474015088782714,
+      "cagr": 25.760386035269267,
+      "dd": -22.056204489242546
+    },
+    {
+      "model": "fast",
+      "bps": 100,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.517196042766856
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -0.02051357039472243
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 9.416162845082251
+        }
+      },
+      "closed_episodes": 2042,
+      "closed_win_rate_pct": 47.45347698334966,
+      "closed_profit_factor": 1.7243726170057772,
+      "realized_sale_events": 3393,
+      "sale_win_rate_pct": 64.75095785440612,
+      "realized_profit_factor": 1.723278398855831,
+      "cagr": 13.880991789754571,
+      "dd": -35.04065411873365
+    },
+    {
+      "model": "breadth",
+      "bps": 100,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.845582431446034
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6224329180954958
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 7.730163046074853
+        }
+      },
+      "closed_episodes": 1860,
+      "closed_win_rate_pct": 50.43010752688172,
+      "closed_profit_factor": 1.755443178796502,
+      "realized_sale_events": 3188,
+      "sale_win_rate_pct": 61.480552070263485,
+      "realized_profit_factor": 1.7551617309546255,
+      "cagr": 12.988977180090867,
+      "dd": -25.4931461710455
+    },
+    {
+      "model": "defensive",
+      "bps": 100,
+      "start": "2015-01-01",
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.5085858437084423
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.9493895285290944
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.366170405294797
+        }
+      },
+      "closed_episodes": 2044,
+      "closed_win_rate_pct": 51.12524461839531,
+      "closed_profit_factor": 1.8890810947451868,
+      "realized_sale_events": 3685,
+      "sale_win_rate_pct": 62.82225237449118,
+      "realized_profit_factor": 1.8505056140206624,
+      "cagr": 7.959852384815536,
+      "dd": -16.54066123302901
+    },
+    {
+      "model": "annual_selector",
+      "bps": 100,
+      "start": "2021-01-01",
+      "regimes": {
+        "rally": {
+          "sessions": 659,
+          "mean_daily_bps": 12.05648703233702
+        },
+        "sideways": {
+          "sessions": 462,
+          "mean_daily_bps": 9.896853220841933
+        },
+        "bear": {
+          "sessions": 354,
+          "mean_daily_bps": 2.385785830623752
+        }
+      },
+      "closed_episodes": 935,
+      "closed_win_rate_pct": 51.97860962566845,
+      "closed_profit_factor": 1.99384127072925,
+      "realized_sale_events": 1618,
+      "sale_win_rate_pct": 65.45117428924598,
+      "realized_profit_factor": 2.0038581848079517,
+      "cagr": 23.490819874489265,
+      "dd": -22.333927491225392
+    }
+  ],
+  "limitations": [
+    "adjusted prices used for execution",
+    "survivorship and membership coverage gaps",
+    "no partial fills or market impact",
+    "selection uses precommitted shadow accounts and a retrospective fixed rule",
+    "all years have been inspected",
+    "sale-event wins include partial exits, are not independent trades and are not directly comparable to closed V3 trades"
+  ]
+}

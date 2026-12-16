@@ -1,0 +1,536 @@
+{
+  "status": "retrospective_exploratory_not_promotable",
+  "setup": "leadership_20d_bm20",
+  "data_sha256": "b3e3c88423d09a8e8deea6ced621e2e89ff56d214d4f5b1423e0e846e6715636",
+  "source_sha256": "71272d5785683a267a231ebcd28c985dfc9a7a8ca3e3476e6392c9e549050131",
+  "results": [
+    {
+      "profile": "swing-growth-v3",
+      "variant": "original",
+      "bps": 25,
+      "signal_counts": {
+        "ranked_rows": 7343,
+        "signal_sessions": 1637
+      },
+      "metrics": {
+        "return": 177.16,
+        "cagr": 8.902471601415796,
+        "dd": -33.039310393840246,
+        "closed": 857,
+        "open": 8,
+        "pf": 1.34,
+        "win_rate": 40.84014002333722,
+        "exposure": 70.2,
+        "large_moves": 0
+      },
+      "closed": 857,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.074093283365643
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6136014977370768
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.904111495174704
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 95.47297297297297,
+        "longest_underwater_sessions": 1497,
+        "current_underwater_sessions": 83,
+        "longest_completed_recovery_sessions": 1498,
+        "worst_252_session_return_pct": -25.200931758856036,
+        "positive_252_session_windows_pct": 69.5828719084533,
+        "annualized_downside_deviation_pct": 10.767124589276815
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "variant": "original",
+      "bps": 50,
+      "signal_counts": {
+        "ranked_rows": 7343,
+        "signal_sessions": 1637
+      },
+      "metrics": {
+        "return": 115.23,
+        "cagr": 6.622655750442208,
+        "dd": -40.71622909717909,
+        "closed": 863,
+        "open": 8,
+        "pf": 1.25,
+        "win_rate": 39.860950173812284,
+        "exposure": 70.3,
+        "large_moves": 0
+      },
+      "closed": 863,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.6966027166106787
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.5509039484723465
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.996987177718844
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 96.62162162162163,
+        "longest_underwater_sessions": 1574,
+        "current_underwater_sessions": 83,
+        "longest_completed_recovery_sessions": 1575,
+        "worst_252_session_return_pct": -26.589927122767286,
+        "positive_252_session_windows_pct": 63.049095607235145,
+        "annualized_downside_deviation_pct": 10.866773746913085
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "variant": "original",
+      "bps": 100,
+      "signal_counts": {
+        "ranked_rows": 7343,
+        "signal_sessions": 1637
+      },
+      "metrics": {
+        "return": 46.6,
+        "cagr": 3.2518503467449555,
+        "dd": -50.59151966610328,
+        "closed": 863,
+        "open": 8,
+        "pf": 1.12,
+        "win_rate": 39.97682502896871,
+        "exposure": 70.5,
+        "large_moves": 0
+      },
+      "closed": 863,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 2.3790870856281034
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.330673639050405
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.5237878627166566
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 97.9054054054054,
+        "longest_underwater_sessions": 2189,
+        "current_underwater_sessions": 83,
+        "longest_completed_recovery_sessions": 2190,
+        "worst_252_session_return_pct": -29.630942070223366,
+        "positive_252_session_windows_pct": 54.18973791066814,
+        "annualized_downside_deviation_pct": 11.047411151963285
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "variant": "leadership_breakout",
+      "bps": 25,
+      "signal_counts": {
+        "ranked_rows": 10705,
+        "signal_sessions": 1678
+      },
+      "metrics": {
+        "return": 80.36,
+        "cagr": 5.057849716702223,
+        "dd": -33.32766615179244,
+        "closed": 827,
+        "open": 8,
+        "pf": 1.19,
+        "win_rate": 40.7496977025393,
+        "exposure": 71.6,
+        "large_moves": 0
+      },
+      "closed": 827,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.762617583148271
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -1.627678841015965
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 2.9620801984923433
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 97.36486486486487,
+        "longest_underwater_sessions": 1450,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 1451,
+        "worst_252_session_return_pct": -31.59539764537912,
+        "positive_252_session_windows_pct": 56.33074935400517,
+        "annualized_downside_deviation_pct": 10.638375522691627
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "variant": "leadership_breakout",
+      "bps": 50,
+      "signal_counts": {
+        "ranked_rows": 10705,
+        "signal_sessions": 1678
+      },
+      "metrics": {
+        "return": 35.35,
+        "cagr": 2.5645208295053568,
+        "dd": -33.103310330550975,
+        "closed": 828,
+        "open": 8,
+        "pf": 1.09,
+        "win_rate": 39.97584541062802,
+        "exposure": 71.4,
+        "large_moves": 0
+      },
+      "closed": 828,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 2.7319189850321566
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -1.4347473171574794
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 2.1306607665730826
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 98.47972972972973,
+        "longest_underwater_sessions": 1561,
+        "current_underwater_sessions": 360,
+        "longest_completed_recovery_sessions": 1562,
+        "worst_252_session_return_pct": -31.589718254353915,
+        "positive_252_session_windows_pct": 50.3875968992248,
+        "annualized_downside_deviation_pct": 10.725383109879798
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "variant": "leadership_breakout",
+      "bps": 100,
+      "signal_counts": {
+        "ranked_rows": 10705,
+        "signal_sessions": 1678
+      },
+      "metrics": {
+        "return": -19.45,
+        "cagr": -1.7933031811558142,
+        "dd": -49.453572303679806,
+        "closed": 829,
+        "open": 8,
+        "pf": 0.93,
+        "win_rate": 38.96260554885404,
+        "exposure": 71.5,
+        "large_moves": 0
+      },
+      "closed": 829,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 0.3014541069812018
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -1.4349847024836722
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": -0.10568718361957612
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 99.45945945945945,
+        "longest_underwater_sessions": 2895,
+        "current_underwater_sessions": 2895,
+        "longest_completed_recovery_sessions": 44,
+        "worst_252_session_return_pct": -36.66906246339633,
+        "positive_252_session_windows_pct": 37.541528239202655,
+        "annualized_downside_deviation_pct": 10.93821893304707
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "variant": "original",
+      "bps": 25,
+      "signal_counts": {
+        "ranked_rows": 6833,
+        "signal_sessions": 1492
+      },
+      "metrics": {
+        "return": 219.28,
+        "cagr": 10.19910227193257,
+        "dd": -31.761661479982017,
+        "closed": 781,
+        "open": 8,
+        "pf": 1.45,
+        "win_rate": 40.71702944942381,
+        "exposure": 63.0,
+        "large_moves": 0
+      },
+      "closed": 781,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.87961737718306
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.37220117631512073
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.498750258286716
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 94.62837837837837,
+        "longest_underwater_sessions": 1457,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 1458,
+        "worst_252_session_return_pct": -30.22390611074797,
+        "positive_252_session_windows_pct": 69.8781838316722,
+        "annualized_downside_deviation_pct": 10.477328968032875
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "variant": "original",
+      "bps": 50,
+      "signal_counts": {
+        "ranked_rows": 6833,
+        "signal_sessions": 1492
+      },
+      "metrics": {
+        "return": 141.83,
+        "cagr": 7.667112507672602,
+        "dd": -40.41694942375492,
+        "closed": 772,
+        "open": 8,
+        "pf": 1.33,
+        "win_rate": 40.67357512953368,
+        "exposure": 63.1,
+        "large_moves": 0
+      },
+      "closed": 772,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.2557017674070154
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.3815901506928534
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.748482765858823
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 95.77702702702703,
+        "longest_underwater_sessions": 1573,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 1574,
+        "worst_252_session_return_pct": -31.040801229077076,
+        "positive_252_session_windows_pct": 58.656330749354005,
+        "annualized_downside_deviation_pct": 10.520405342945812
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "variant": "original",
+      "bps": 100,
+      "signal_counts": {
+        "ranked_rows": 6833,
+        "signal_sessions": 1492
+      },
+      "metrics": {
+        "return": 42.58,
+        "cagr": 3.0122314472632805,
+        "dd": -51.575681666258475,
+        "closed": 771,
+        "open": 8,
+        "pf": 1.12,
+        "win_rate": 39.81841763942931,
+        "exposure": 63.2,
+        "large_moves": 0
+      },
+      "closed": 771,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.0012919578417536
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.42570023132424
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.262926371441415
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 98.17567567567568,
+        "longest_underwater_sessions": 2184,
+        "current_underwater_sessions": 10,
+        "longest_completed_recovery_sessions": 2185,
+        "worst_252_session_return_pct": -34.109203163706894,
+        "positive_252_session_windows_pct": 46.62236987818383,
+        "annualized_downside_deviation_pct": 10.716273846475612
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "variant": "leadership_breakout",
+      "bps": 25,
+      "signal_counts": {
+        "ranked_rows": 9959,
+        "signal_sessions": 1532
+      },
+      "metrics": {
+        "return": 119.37,
+        "cagr": 6.792724478927226,
+        "dd": -30.49216687502542,
+        "closed": 755,
+        "open": 8,
+        "pf": 1.31,
+        "win_rate": 42.64900662251656,
+        "exposure": 64.8,
+        "large_moves": 1
+      },
+      "closed": 755,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 7.589094677781348
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -1.2377971915517023
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 2.0478754839592535
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 96.21621621621621,
+        "longest_underwater_sessions": 1558,
+        "current_underwater_sessions": 0,
+        "longest_completed_recovery_sessions": 1559,
+        "worst_252_session_return_pct": -29.171628530617443,
+        "positive_252_session_windows_pct": 61.424880029531195,
+        "annualized_downside_deviation_pct": 10.245124801827446
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "variant": "leadership_breakout",
+      "bps": 50,
+      "signal_counts": {
+        "ranked_rows": 9959,
+        "signal_sessions": 1532
+      },
+      "metrics": {
+        "return": 70.92,
+        "cagr": 4.586242315291278,
+        "dd": -35.82996557453914,
+        "closed": 754,
+        "open": 8,
+        "pf": 1.2,
+        "win_rate": 41.644562334217504,
+        "exposure": 64.8,
+        "large_moves": 1
+      },
+      "closed": 754,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 6.492348531964744
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -1.30552329719218
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 0.9501653098317757
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 97.56756756756756,
+        "longest_underwater_sessions": 2143,
+        "current_underwater_sessions": 0,
+        "longest_completed_recovery_sessions": 2144,
+        "worst_252_session_return_pct": -30.331500833680924,
+        "positive_252_session_windows_pct": 55.14950166112957,
+        "annualized_downside_deviation_pct": 10.361863362727341
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "variant": "leadership_breakout",
+      "bps": 100,
+      "signal_counts": {
+        "ranked_rows": 9959,
+        "signal_sessions": 1532
+      },
+      "metrics": {
+        "return": 8.48,
+        "cagr": 0.6835957678764437,
+        "dd": -46.58382195467967,
+        "closed": 756,
+        "open": 8,
+        "pf": 1.02,
+        "win_rate": 40.60846560846561,
+        "exposure": 64.8,
+        "large_moves": 1
+      },
+      "closed": 756,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 4.53495090039768
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": -1.2538926751039365
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": -1.1802696336982794
+        }
+      },
+      "return_quality": {
+        "underwater_pct": 99.1891891891892,
+        "longest_underwater_sessions": 2266,
+        "current_underwater_sessions": 0,
+        "longest_completed_recovery_sessions": 2267,
+        "worst_252_session_return_pct": -32.82307366934861,
+        "positive_252_session_windows_pct": 47.360649686231085,
+        "annualized_downside_deviation_pct": 10.494551272765573
+      }
+    }
+  ]
+}

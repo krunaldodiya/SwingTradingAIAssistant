@@ -371,6 +371,7 @@ def _run(
 ) -> subprocess.CompletedProcess[str]:
     env = os.environ | {
         "SWING_REPO": str(SCRIPT.parents[1]),
+        "SWING_SCAN_UNIVERSE": "nifty200",
         "SWING_STORAGE_ROOT": str(root / "store"),
         "SWING_LOG_DIR": str(root / "log"),
         "SWING_DATE_OVERRIDE": STAMP,
@@ -790,3 +791,24 @@ def test_nse_planner_detects_a_middle_session_gap(tmp_path: Path) -> None:
     )
     assert verified["status"] == "INCOMPLETE"
     assert verified["missing"] == [gap_key]
+
+
+def test_verified_member_absence_is_not_requested_as_an_adjusted_print():
+    absent = date(2026, 12, 8)
+    ambiguous = date(2026, 12, 9)
+    present = date(2026, 12, 10)
+    unverified = date(2026, 12, 11)
+    isin = "INE002A01018"
+    key = f"{isin}:NSE:RELIANCE"
+    records = {
+        absent: (frozenset({("INE009A01021", "INFY")}), frozenset()),
+        ambiguous: (frozenset(), frozenset({isin})),
+        present: (frozenset({(isin, "RELIANCE")}), frozenset()),
+    }
+    expected = (absent, ambiguous, present, unverified)
+    missing, starts = planner._nse_missing((key,), {key: {present}}, expected, records)
+    assert missing == [key]
+    assert starts == {key: ambiguous}
+    assert planner._nse_missing((key,), {key: {ambiguous, present}}, expected, records)[1] == {
+        key: unverified
+    }

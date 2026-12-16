@@ -3,7 +3,7 @@
 #
 # The research schedule lives here, owned by this repository:
 #   swing-premarket.timer      projects the prior completed session at 08:30 IST
-#   swing-daily-scan.timer     runs capture + the after-close Nifty 200 research
+#   swing-daily-scan.timer     runs capture + the after-close Nifty 500 research
 #                              pass at 16:45 IST (research target 17:30 IST)
 #   research-ledger-sync.timer mirrors the private ledger to Google Drive hourly
 #   swing-data-backup.timer    daily incremental restic backup of the data root

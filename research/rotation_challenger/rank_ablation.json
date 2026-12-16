@@ -1,0 +1,382 @@
+{
+  "status": "retrospective_hypothesis_not_promotable",
+  "results": [
+    {
+      "profile": "swing-growth-v3",
+      "ordering": "original",
+      "bps": 25,
+      "metrics": {
+        "return": 177.16,
+        "cagr": 8.902471601415796,
+        "dd": -33.039310393840246,
+        "closed": 857,
+        "open": 8,
+        "pf": 1.34,
+        "win_rate": 40.84014002333722,
+        "exposure": 70.2,
+        "large_moves": 0
+      },
+      "closed": 857,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.074093283365643
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.6136014977370768
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 4.904111495174704
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "ordering": "original",
+      "bps": 50,
+      "metrics": {
+        "return": 115.23,
+        "cagr": 6.622655750442208,
+        "dd": -40.71622909717909,
+        "closed": 863,
+        "open": 8,
+        "pf": 1.25,
+        "win_rate": 39.860950173812284,
+        "exposure": 70.3,
+        "large_moves": 0
+      },
+      "closed": 863,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.6966027166106787
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.5509039484723465
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.996987177718844
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "ordering": "original",
+      "bps": 100,
+      "metrics": {
+        "return": 46.6,
+        "cagr": 3.2518503467449555,
+        "dd": -50.59151966610328,
+        "closed": 863,
+        "open": 8,
+        "pf": 1.12,
+        "win_rate": 39.97682502896871,
+        "exposure": 70.5,
+        "large_moves": 0
+      },
+      "closed": 863,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 2.3790870856281034
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.330673639050405
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.5237878627166566
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "ordering": "reverse",
+      "bps": 25,
+      "metrics": {
+        "return": 106.4,
+        "cagr": 6.2495730804256855,
+        "dd": -42.1117086485722,
+        "closed": 848,
+        "open": 8,
+        "pf": 1.24,
+        "win_rate": 39.62264150943396,
+        "exposure": 70.0,
+        "large_moves": 0
+      },
+      "closed": 848,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.680764364260033
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.3270237015751623
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.1958756035436924
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "ordering": "reverse",
+      "bps": 50,
+      "metrics": {
+        "return": 43.67,
+        "cagr": 3.0779871829519134,
+        "dd": -48.97772106114709,
+        "closed": 856,
+        "open": 8,
+        "pf": 1.11,
+        "win_rate": 37.850467289719624,
+        "exposure": 69.9,
+        "large_moves": 0
+      },
+      "closed": 856,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 1.3700107490025686
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.009963662376334
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 2.2889589803662655
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v3",
+      "ordering": "reverse",
+      "bps": 100,
+      "metrics": {
+        "return": -13.81,
+        "cagr": -1.2352313183665031,
+        "dd": -57.82372665237558,
+        "closed": 854,
+        "open": 8,
+        "pf": 0.95,
+        "win_rate": 36.41686182669789,
+        "exposure": 70.1,
+        "large_moves": 0
+      },
+      "closed": 854,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": -1.1202111399522772
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.9375219192811889
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 0.20157097792103162
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "ordering": "original",
+      "bps": 25,
+      "metrics": {
+        "return": 219.28,
+        "cagr": 10.19910227193257,
+        "dd": -31.761661479982017,
+        "closed": 781,
+        "open": 8,
+        "pf": 1.45,
+        "win_rate": 40.71702944942381,
+        "exposure": 63.0,
+        "large_moves": 0
+      },
+      "closed": 781,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.87961737718306
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.37220117631512073
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 5.498750258286716
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "ordering": "original",
+      "bps": 50,
+      "metrics": {
+        "return": 141.83,
+        "cagr": 7.667112507672602,
+        "dd": -40.41694942375492,
+        "closed": 772,
+        "open": 8,
+        "pf": 1.33,
+        "win_rate": 40.67357512953368,
+        "exposure": 63.1,
+        "large_moves": 0
+      },
+      "closed": 772,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 5.2557017674070154
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.3815901506928534
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 3.748482765858823
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "ordering": "original",
+      "bps": 100,
+      "metrics": {
+        "return": 42.58,
+        "cagr": 3.0122314472632805,
+        "dd": -51.575681666258475,
+        "closed": 771,
+        "open": 8,
+        "pf": 1.12,
+        "win_rate": 39.81841763942931,
+        "exposure": 63.2,
+        "large_moves": 0
+      },
+      "closed": 771,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 3.0012919578417536
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 0.42570023132424
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 1.262926371441415
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "ordering": "reverse",
+      "bps": 25,
+      "metrics": {
+        "return": 56.73,
+        "cagr": 3.830826590304315,
+        "dd": -45.82576490704932,
+        "closed": 802,
+        "open": 8,
+        "pf": 1.14,
+        "win_rate": 37.406483790523694,
+        "exposure": 63.6,
+        "large_moves": 0
+      },
+      "closed": 802,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 1.9558380121345094
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.4976336049153607
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 2.178686973080871
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "ordering": "reverse",
+      "bps": 50,
+      "metrics": {
+        "return": 14.69,
+        "cagr": 1.1532270413850298,
+        "dd": -50.84566705099461,
+        "closed": 813,
+        "open": 8,
+        "pf": 1.03,
+        "win_rate": 36.039360393603936,
+        "exposure": 63.5,
+        "large_moves": 0
+      },
+      "closed": 813,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": 0.9979858347117132
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.6014931876167295
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": 0.38376779459045685
+        }
+      }
+    },
+    {
+      "profile": "swing-growth-v4",
+      "ordering": "reverse",
+      "bps": 100,
+      "metrics": {
+        "return": -26.69,
+        "cagr": -2.56414414537125,
+        "dd": -57.787992836782074,
+        "closed": 800,
+        "open": 8,
+        "pf": 0.9,
+        "win_rate": 35.5,
+        "exposure": 63.5,
+        "large_moves": 0
+      },
+      "closed": 800,
+      "regimes": {
+        "sideways": {
+          "sessions": 973,
+          "mean_daily_bps": -1.2919578820226327
+        },
+        "bear": {
+          "sessions": 732,
+          "mean_daily_bps": 1.2130896151514226
+        },
+        "rally": {
+          "sessions": 1255,
+          "mean_daily_bps": -1.1850350910168002
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "reversal chosen after inspection",
+    "same adjusted panel and precommitted execution",
+    "incomplete point-in-time membership and corporate actions"
+  ]
+}

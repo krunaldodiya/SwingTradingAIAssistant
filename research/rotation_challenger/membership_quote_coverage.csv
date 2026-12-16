@@ -1,0 +1,1034 @@
+universe,symbol,in_october_snapshot,archive_symbol_for_replay,status,archive_eq_isins,admitted_isin,industry
+nifty200,360ONE,True,360ONE,included,INE466L01020|INE466L01038,INE466L01038,Financial Services
+nifty200,AARTIIND,False,AARTIIND,included,INE769A01020,INE769A01020,Chemicals
+nifty200,ABB,True,ABB,included,INE117A01022,INE117A01022,Capital Goods
+nifty200,ABBOTINDIA,False,ABBOTINDIA,included,INE358A01014,INE358A01014,Healthcare
+nifty200,ABCAPITAL,True,ABCAPITAL,included,INE674K01013,INE674K01013,Financial Services
+nifty200,ABFRL,False,ABFRL,included,INE647O01011,INE647O01011,Unclassified
+nifty200,ABIRLANUVO,False,ABIRLANUVO,gaps_after_first_bar,INE069A01017,,Unclassified
+nifty200,ACC,False,ACC,included,INE012A01025,INE012A01025,Construction Materials
+nifty200,ADANIENT,True,ADANIENT,included,INE423A01024,INE423A01024,Metals & Mining
+nifty200,ADANIGAS,False,ATGL,included,INE399L01023,INE399L01023,Oil Gas & Consumable Fuels
+nifty200,ADANIGREEN,True,ADANIGREEN,included,INE364U01010,INE364U01010,Power
+nifty200,ADANIPOWER,True,ADANIPOWER,included,INE814H01011|INE814H01029,INE814H01029,Power
+nifty200,AIAENG,False,AIAENG,included,INE212H01026,INE212H01026,Capital Goods
+nifty200,AJANTPHARM,False,AJANTPHARM,multiple_archive_isins,INE031B01031|INE031B01049,,
+nifty200,ALBK,False,ALBK,gaps_after_first_bar,INE428A01015,,Unclassified
+nifty200,ALKEM,False,ALKEM,included,INE540L01014,INE540L01014,Healthcare
+nifty200,ALSTOMT&D,False,GVT&D,included,INE200A01026,INE200A01026,Capital Goods
+nifty200,AMARAJABAT,False,AMARAJABAT,included,INE885A01032,INE885A01032,Unclassified
+nifty200,AMTEKAUTO,False,AMTEKAUTO,gaps_after_first_bar,INE130C01021,,Unclassified
+nifty200,ANDHRABANK,False,ANDHRABANK,gaps_after_first_bar,INE434A01013,,Unclassified
+nifty200,APARINDS,True,APARINDS,included,INE372A01015,INE372A01015,Capital Goods
+nifty200,APLAPOLLO,True,APLAPOLLO,included,INE702C01019|INE702C01027,INE702C01027,Capital Goods
+nifty200,APLLTD,False,APLLTD,included,INE901L01018,INE901L01018,Unclassified
+nifty200,APOLLOTYRE,False,APOLLOTYRE,included,INE438A01022,INE438A01022,Automobile and Auto Components
+nifty200,ARVIND,False,ARVIND,included,INE034A01011,INE034A01011,Unclassified
+nifty200,AVANTIFEED,False,AVANTIFEED,multiple_archive_isins,INE871C01012|INE871C01020|INE871C01038,,
+nifty200,AWL,False,AWL,included,INE699H01024,INE699H01024,Fast Moving Consumer Goods
+nifty200,BAJAJHFL,False,BAJAJHFL,included,INE377Y01014,INE377Y01014,Financial Services
+nifty200,BAJAJHLDNG,True,BAJAJHLDNG,included,INE118A01012,INE118A01012,Financial Services
+nifty200,BALKRISIND,False,BALKRISIND,included,INE787D01026,INE787D01026,Automobile and Auto Components
+nifty200,BANDHANBNK,False,BANDHANBNK,included,INE545U01014,INE545U01014,Financial Services
+nifty200,BATAINDIA,False,BATAINDIA,multiple_archive_isins,INE176A01010|INE176A01028,,
+nifty200,BDL,True,BDL,included,INE171Z01018|INE171Z01026,INE171Z01026,Capital Goods
+nifty200,BEML,False,BEML,multiple_archive_isins,INE258A01016|INE258A01024,,
+nifty200,BERGEPAINT,False,BERGEPAINT,multiple_archive_isins,INE463A01020|INE463A01038,,
+nifty200,BHARTIHEXA,False,BHARTIHEXA,included,INE343G01021,INE343G01021,Telecommunication
+nifty200,BLUESTARCO,True,BLUESTARCO,included,INE472A01039,INE472A01039,Consumer Durables
+nifty200,BSE,True,BSE,included,INE118H01025,INE118H01025,Financial Services
+nifty200,CARERATING,False,CARERATING,included,INE752H01013,INE752H01013,Unclassified
+nifty200,CASTROLIND,False,CASTROLIND,included,INE172A01027,INE172A01027,Oil Gas & Consumable Fuels
+nifty200,CENTRALBK,False,CENTRALBK,included,INE483A01010,INE483A01010,Financial Services
+nifty200,CESC,False,CESC,multiple_archive_isins,INE486A01013|INE486A01021,,
+nifty200,CGPOWER,True,CGPOWER,gaps_after_first_bar,INE067A01029,,Capital Goods
+nifty200,CHOLAFIN,True,CHOLAFIN,included,INE121A01016|INE121A01024,INE121A01024,Financial Services
+nifty200,CLEAN,False,CLEAN,included,INE227W01023,INE227W01023,Chemicals
+nifty200,COCHINSHIP,True,COCHINSHIP,included,INE704P01017|INE704P01025,INE704P01025,Capital Goods
+nifty200,COROMANDEL,False,COROMANDEL,included,INE169A01031,INE169A01031,Chemicals
+nifty200,COX&KINGS,False,COX&KINGS,gaps_after_first_bar,INE008I01026,,Unclassified
+nifty200,CRISIL,False,CRISIL,included,INE007A01025,INE007A01025,Financial Services
+nifty200,CROMPGREAV,False,CGPOWER,gaps_after_first_bar,INE067A01029,,Capital Goods
+nifty200,CROMPTON,False,CROMPTON,included,INE299U01018,INE299U01018,Consumer Durables
+nifty200,CUB,False,CUB,included,INE491A01021,INE491A01021,Financial Services
+nifty200,DALBHARAT,False,DALBHARAT,included,INE00R701025,INE00R701025,Construction Materials
+nifty200,DALMIABHA,False,DALMIABHA,gaps_after_first_bar,INE439L01019,,Unclassified
+nifty200,DBL,False,DBL,included,INE917M01012,INE917M01012,Unclassified
+nifty200,DCBBANK,False,DCBBANK,included,INE503A01015,INE503A01015,Unclassified
+nifty200,DEEPAKNTR,False,DEEPAKNTR,multiple_archive_isins,INE288B01011|INE288B01029,,
+nifty200,DELHIVERY,False,DELHIVERY,included,INE148O01028,INE148O01028,Services
+nifty200,DELTACORP,False,DELTACORP,included,INE124G01033,INE124G01033,Unclassified
+nifty200,DEVYANI,False,DEVYANI,included,INE872J01023,INE872J01023,Consumer Services
+nifty200,DHANI,False,DHANI,gaps_after_first_bar,INE274G01010,,Unclassified
+nifty200,DHFL,False,DHFL,gaps_after_first_bar,INE202B01012,,Unclassified
+nifty200,DISHTV,False,DISHTV,gaps_after_first_bar,INE836F01026,,Unclassified
+nifty200,DIXON,True,DIXON,included,INE935N01012|INE935N01020,INE935N01020,Consumer Durables
+nifty200,DMART,True,DMART,included,INE192R01011,INE192R01011,Consumer Services
+nifty200,EDELWEISS,False,EDELWEISS,gaps_after_first_bar,INE532F01054,,Unclassified
+nifty200,EMAMILTD,False,EMAMILTD,included,INE548C01032,INE548C01032,Fast Moving Consumer Goods
+nifty200,ENDURANCE,False,ENDURANCE,included,INE913H01037,INE913H01037,Automobile and Auto Components
+nifty200,ENGINERSIN,False,ENGINERSIN,included,INE510A01028,INE510A01028,Construction
+nifty200,ENRIN,True,ENRIN,included,INE1NPP01017,INE1NPP01017,Capital Goods
+nifty200,ESCORTS,False,ESCORTS,included,INE042A01014,INE042A01014,Capital Goods
+nifty200,EXIDEIND,True,EXIDEIND,included,INE302A01020,INE302A01020,Automobile and Auto Components
+nifty200,FACT,False,FACT,included,INE188A01015,INE188A01015,Chemicals
+nifty200,FCONSUMER,False,FCONSUMER,gaps_after_first_bar,INE220J01025,,Unclassified
+nifty200,FLUOROCHEM,False,FLUOROCHEM,included,INE09N301011,INE09N301011,Chemicals
+nifty200,FORTIS,True,FORTIS,included,INE061F01013,INE061F01013,Healthcare
+nifty200,FRETAIL,False,FRETAIL,gaps_after_first_bar,INE752P01024,,Unclassified
+nifty200,GDL,False,GDL,gaps_after_first_bar,INE852F01015,,Unclassified
+nifty200,GESHIP,False,GESHIP,included,INE017A01032,INE017A01032,Services
+nifty200,GICRE,False,GICRE,included,INE481Y01014,INE481Y01014,Financial Services
+nifty200,GLAND,False,GLAND,included,INE068V01023,INE068V01023,Healthcare
+nifty200,GLAXO,False,GLAXO,included,INE159A01016,INE159A01016,Healthcare
+nifty200,GLENMARK,True,GLENMARK,included,INE935A01035,INE935A01035,Healthcare
+nifty200,GMRINFRA,False,GMRAIRPORT,included,INE776C01039,INE776C01039,Services
+nifty200,GODFRYPHLP,True,GODFRYPHLP,included,INE260B01010|INE260B01028,INE260B01028,Fast Moving Consumer Goods
+nifty200,GODREJAGRO,False,GODREJAGRO,included,INE850D01014,INE850D01014,Unclassified
+nifty200,GODREJIND,False,GODREJIND,included,INE233A01035,INE233A01035,Diversified
+nifty200,GODREJPROP,True,GODREJPROP,included,INE484J01027,INE484J01027,Realty
+nifty200,GPPL,False,GPPL,included,INE517F01014,INE517F01014,Unclassified
+nifty200,GRAPHITE,False,GRAPHITE,included,INE371A01025,INE371A01025,Capital Goods
+nifty200,GRASIM,True,GRASIM,included,INE047A01013|INE047A01021,INE047A01021,Construction Materials
+nifty200,GROWW,True,GROWW,included,INE0HOQ01053,INE0HOQ01053,Financial Services
+nifty200,GRUH,False,GRUH,gaps_after_first_bar,INE580B01029,,Unclassified
+nifty200,GSKCONS,False,GSKCONS,gaps_after_first_bar,INE264A01014,,Unclassified
+nifty200,GSPL,False,GSPL,gaps_after_first_bar,INE246F01010,,Unclassified
+nifty200,GUJFLUORO,False,GUJFLUORO,gaps_after_first_bar,INE538A01037,,Unclassified
+nifty200,GUJGASLTD,False,GUJGASLTD,multiple_archive_isins,INE844O01022|INE844O01030,,
+nifty200,GVT&D,True,GVT&D,included,INE200A01026,INE200A01026,Capital Goods
+nifty200,HAL,True,HAL,included,INE066F01012|INE066F01020,INE066F01020,Capital Goods
+nifty200,HDFCAMC,True,HDFCAMC,included,INE127D01025,INE127D01025,Financial Services
+nifty200,HDFCLIFE,True,HDFCLIFE,included,INE795G01014,INE795G01014,Financial Services
+nifty200,HDIL,False,HDIL,gaps_after_first_bar,INE191I01012,,Unclassified
+nifty200,HEG,False,HEG,multiple_archive_isins,INE545A01016|INE545A01024,,
+nifty200,HEXAWARE,False,HEXAWARE,gaps_after_first_bar,INE093A01033,,Unclassified
+nifty200,HINDCOPPER,True,HINDCOPPER,included,INE531E01026,INE531E01026,Metals & Mining
+nifty200,HINDZINC,True,HINDZINC,included,INE267A01025,INE267A01025,Metals & Mining
+nifty200,HONAUT,False,HONAUT,included,INE671A01010,INE671A01010,Capital Goods
+nifty200,HUDCO,False,HUDCO,included,INE031A01017,INE031A01017,Financial Services
+nifty200,HYUNDAI,True,HYUNDAI,included,INE0V6F01027,INE0V6F01027,Automobile and Auto Components
+nifty200,IBREALEST,False,IBREALEST,gaps_after_first_bar,INE069I01010,,Unclassified
+nifty200,IBVENTURES,False,IBVENTURES,archive_isin_already_bound,INE274G01010,,
+nifty200,ICICIAMC,True,ICICIAMC,included,INE346A01027,INE346A01027,Financial Services
+nifty200,ICICIGI,True,ICICIGI,included,INE765G01017,INE765G01017,Financial Services
+nifty200,ICICIPRULI,False,ICICIPRULI,included,INE726G01019,INE726G01019,Financial Services
+nifty200,IDBI,False,IDBI,included,INE008A01015,INE008A01015,Financial Services
+nifty200,IDEA,True,IDEA,included,INE669E01016,INE669E01016,Telecommunication
+nifty200,IDFC,False,IDFC,gaps_after_first_bar,INE043D01016,,Unclassified
+nifty200,IDFCBANK,False,IDFCFIRSTB,included,INE092T01019,INE092T01019,Financial Services
+nifty200,IEX,False,IEX,multiple_archive_isins,INE022Q01012|INE022Q01020,,
+nifty200,IFCI,False,IFCI,included,INE039A01010,INE039A01010,Financial Services
+nifty200,IGL,False,IGL,multiple_archive_isins,INE203G01019|INE203G01027,,
+nifty200,INDHOTEL,True,INDHOTEL,included,INE053A01029,INE053A01029,Consumer Services
+nifty200,INDIACEM,False,INDIACEM,included,INE383A01012,INE383A01012,Construction Materials
+nifty200,INDIAMART,False,INDIAMART,included,INE933S01016,INE933S01016,Consumer Services
+nifty200,INDIANB,True,INDIANB,included,INE562A01011,INE562A01011,Financial Services
+nifty200,INDIGO,True,INDIGO,included,INE646L01027,INE646L01027,Services
+nifty200,INOXWIND,False,INOXWIND,included,INE066P01011,INE066P01011,Capital Goods
+nifty200,IOB,False,IOB,included,INE565A01014,INE565A01014,Financial Services
+nifty200,IPCALAB,False,IPCALAB,multiple_archive_isins,INE571A01020|INE571A01038,,
+nifty200,IRB,False,IRB,multiple_archive_isins,INE821I01014|INE821I01022,,
+nifty200,IRCTC,True,IRCTC,included,INE335Y01012|INE335Y01020,INE335Y01020,Consumer Services
+nifty200,IREDA,True,IREDA,included,INE202E01016,INE202E01016,Financial Services
+nifty200,IRFC,True,IRFC,included,INE053F01010,INE053F01010,Financial Services
+nifty200,ISEC,False,ISEC,gaps_after_first_bar,INE763G01038,,Unclassified
+nifty200,ITCHOTELS,False,ITCHOTELS,included,INE379A01028,INE379A01028,Consumer Services
+nifty200,J&KBANK,False,J&KBANK,multiple_archive_isins,INE168A01017|INE168A01041,,
+nifty200,JETAIRWAYS,False,JETAIRWAYS,gaps_after_first_bar,INE802G01018,,Unclassified
+nifty200,JIOFIN,True,JIOFIN,included,INE758E01017,INE758E01017,Financial Services
+nifty200,JISLJALEQS,False,JISLJALEQS,gaps_after_first_bar,INE175A01038,,Unclassified
+nifty200,JKLAKSHMI,False,JKLAKSHMI,included,INE786A01032,INE786A01032,Unclassified
+nifty200,JPASSOCIAT,False,JPASSOCIAT,gaps_after_first_bar,INE455F01025,,Unclassified
+nifty200,JPPOWER,False,JPPOWER,included,INE351F01018,INE351F01018,Power
+nifty200,JSWINFRA,False,JSWINFRA,included,INE880J01026,INE880J01026,Services
+nifty200,JUBILANT,False,JUBILANT,gaps_after_first_bar,INE700A01033,,Unclassified
+nifty200,JUSTDIAL,False,JUSTDIAL,included,INE599M01018,INE599M01018,Unclassified
+nifty200,KAJARIACER,False,KAJARIACER,multiple_archive_isins,INE217B01028|INE217B01036,,
+nifty200,KALYANKJIL,True,KALYANKJIL,included,INE303R01014,INE303R01014,Consumer Durables
+nifty200,KARURVYSYA,False,KARURVYSYA,multiple_archive_isins,INE036D01010|INE036D01028,,
+nifty200,KEI,True,KEI,included,INE878B01027,INE878B01027,Capital Goods
+nifty200,KPIT,False,KPIT,included,INE836A01035,INE836A01035,Unclassified
+nifty200,KPITTECH,False,KPITTECH,included,INE04I401011,INE04I401011,Information Technology
+nifty200,KSCL,False,KSCL,multiple_archive_isins,INE455I01011|INE455I01029,,
+nifty200,KTKBANK,False,KTKBANK,included,INE614B01018,INE614B01018,Unclassified
+nifty200,LALPATHLAB,False,LALPATHLAB,included,INE600L01024,INE600L01024,Healthcare
+nifty200,LAURUSLABS,True,LAURUSLABS,included,INE947Q01010|INE947Q01028,INE947Q01028,Healthcare
+nifty200,LENSKART,True,LENSKART,included,INE956O01016,INE956O01016,Consumer Services
+nifty200,LGEINDIA,True,LGEINDIA,included,INE324D01010,INE324D01010,Consumer Durables
+nifty200,LICI,True,LICI,included,INE0J1Y01017,INE0J1Y01017,Financial Services
+nifty200,LINDEINDIA,False,LINDEINDIA,included,INE473A01011,INE473A01011,Chemicals
+nifty200,LODHA,True,LODHA,included,INE670K01029,INE670K01029,Realty
+nifty200,LTI,False,LTM,included,INE214T01019,INE214T01019,Information Technology
+nifty200,LTTS,False,LTTS,included,INE010V01017,INE010V01017,Information Technology
+nifty200,MAHABANK,True,MAHABANK,included,INE457A01014,INE457A01014,Financial Services
+nifty200,MANAPPURAM,False,MANAPPURAM,included,INE522D01027,INE522D01027,Financial Services
+nifty200,MAX,False,MFSL,included,INE180A01020,INE180A01020,Financial Services
+nifty200,MAXHEALTH,True,MAXHEALTH,included,INE027H01010,INE027H01010,Healthcare
+nifty200,MAZDOCK,True,MAZDOCK,included,INE249Z01012|INE249Z01020,INE249Z01020,Capital Goods
+nifty200,MCDOWELL-N,False,MCDOWELL-N,multiple_archive_isins,INE854D01016|INE854D01024,,
+nifty200,MCLEODRUSS,False,MCLEODRUSS,gaps_after_first_bar,INE942G01012,,Unclassified
+nifty200,MCX,True,MCX,insufficient_bars,INE745G01035|INE745G01043,,Financial Services
+nifty200,MEESHO,True,MEESHO,included,INE0VDM01015,INE0VDM01015,Consumer Services
+nifty200,METROPOLIS,False,METROPOLIS,included,INE112L01020,INE112L01020,Unclassified
+nifty200,MFSL,True,MFSL,included,INE180A01020,INE180A01020,Financial Services
+nifty200,MGL,False,MGL,included,INE002S01010,INE002S01010,Oil Gas & Consumable Fuels
+nifty200,MINDTREE,False,MINDTREE,gaps_after_first_bar,INE018I01017,,Unclassified
+nifty200,MMTC,False,MMTC,included,INE123F01029,INE123F01029,Services
+nifty200,MOTHERSON,True,MOTHERSON,included,INE775A01035,INE775A01035,Automobile and Auto Components
+nifty200,MOTILALOFS,True,MOTILALOFS,included,INE338I01027,INE338I01027,Financial Services
+nifty200,MPHASIS,True,MPHASIS,included,INE356A01018,INE356A01018,Information Technology
+nifty200,MRPL,False,MRPL,included,INE103A01014,INE103A01014,Oil Gas & Consumable Fuels
+nifty200,MSUMI,False,MSUMI,included,INE0FS801015,INE0FS801015,Automobile and Auto Components
+nifty200,MUTHOOTFIN,True,MUTHOOTFIN,included,INE414G01012,INE414G01012,Financial Services
+nifty200,NAM-INDIA,False,NAM-INDIA,included,INE298J01013,INE298J01013,Financial Services
+nifty200,NATCOPHARM,False,NATCOPHARM,multiple_archive_isins,INE987B01018|INE987B01026,,
+nifty200,NATIONALUM,True,NATIONALUM,included,INE139A01034,INE139A01034,Metals & Mining
+nifty200,NAVINFLUOR,False,NAVINFLUOR,multiple_archive_isins,INE048G01018|INE048G01026,,
+nifty200,NBCC,False,NBCC,multiple_archive_isins,INE095N01015|INE095N01023|INE095N01031,,
+nifty200,NCC,False,NCC,included,INE868B01028,INE868B01028,Construction
+nifty200,NESTLEIND,True,NESTLEIND,included,INE239A01016|INE239A01024,INE239A01024,Fast Moving Consumer Goods
+nifty200,NHPC,True,NHPC,included,INE848E01016,INE848E01016,Power
+nifty200,NIACL,False,NIACL,included,INE470Y01017,INE470Y01017,Financial Services
+nifty200,NIITTECH,False,NIITTECH,gaps_after_first_bar,INE591G01017,,Unclassified
+nifty200,NLCINDIA,True,NLCINDIA,included,INE589A01014,INE589A01014,Power
+nifty200,NMDC,True,NMDC,included,INE584A01023,INE584A01023,Metals & Mining
+nifty200,NTPCGREEN,False,NTPCGREEN,included,INE0ONG01011,INE0ONG01011,Power
+nifty200,NYKAA,True,NYKAA,included,INE388Y01029,INE388Y01029,Consumer Services
+nifty200,OFSS,True,OFSS,included,INE881D01027,INE881D01027,Information Technology
+nifty200,OLAELEC,False,OLAELEC,included,INE0LXG01040,INE0LXG01040,Automobile and Auto Components
+nifty200,ORIENTBANK,False,ORIENTBANK,gaps_after_first_bar,INE141A01014,,Unclassified
+nifty200,PATANJALI,True,PATANJALI,included,INE619A01035,INE619A01035,Fast Moving Consumer Goods
+nifty200,PAYTM,True,PAYTM,included,INE982J01020,INE982J01020,Financial Services
+nifty200,PCJEWELLER,False,PCJEWELLER,multiple_archive_isins,INE785M01013|INE785M01021,,
+nifty200,PEL,False,PEL,gaps_after_first_bar,INE140A01024,,Unclassified
+nifty200,PERSISTENT,True,PERSISTENT,included,INE262H01013|INE262H01021,INE262H01021,Information Technology
+nifty200,PETRONET,False,PETRONET,included,INE347G01014,INE347G01014,Oil Gas & Consumable Fuels
+nifty200,PFIZER,False,PFIZER,included,INE182A01018,INE182A01018,Unclassified
+nifty200,PGHH,False,PGHH,included,INE179A01014,INE179A01014,Unclassified
+nifty200,PHOENIXLTD,True,PHOENIXLTD,included,INE211B01039,INE211B01039,Realty
+nifty200,PIIND,True,PIIND,included,INE603J01030,INE603J01030,Chemicals
+nifty200,PIPAVAVDOC,False,PIPAVAVDOC,gaps_after_first_bar,INE542F01012,,Unclassified
+nifty200,PNBHOUSING,False,PNBHOUSING,included,INE572E01012,INE572E01012,Financial Services
+nifty200,POLICYBZR,True,POLICYBZR,included,INE417T01026,INE417T01026,Financial Services
+nifty200,POLYCAB,True,POLYCAB,included,INE455K01017,INE455K01017,Capital Goods
+nifty200,POONAWALLA,False,POONAWALLA,included,INE511C01022,INE511C01022,Financial Services
+nifty200,POWERINDIA,True,POWERINDIA,included,INE07Y701011,INE07Y701011,Capital Goods
+nifty200,PREMIERENE,True,PREMIERENE,included,INE0BS701011,INE0BS701011,Capital Goods
+nifty200,PTC,False,PTC,gaps_after_first_bar,INE877F01012,,Unclassified
+nifty200,QUESS,False,QUESS,gaps_after_first_bar,INE615P01015,,Unclassified
+nifty200,RADICO,True,RADICO,included,INE944F01028,INE944F01028,Fast Moving Consumer Goods
+nifty200,RAJESHEXPO,False,RAJESHEXPO,gaps_after_first_bar,INE343B01030,,Unclassified
+nifty200,RALLIS,False,RALLIS,included,INE613A01020,INE613A01020,Unclassified
+nifty200,RAMCOCEM,False,RAMCOCEM,included,INE331A01037,INE331A01037,Construction Materials
+nifty200,RAYMOND,False,RAYMOND,gaps_after_first_bar,INE301A01014,,Unclassified
+nifty200,RBLBANK,False,RBLBANK,included,INE976G01028,INE976G01028,Financial Services
+nifty200,RCOM,False,RCOM,gaps_after_first_bar,INE330H01018,,Unclassified
+nifty200,REDINGTON,False,REDINGTON,included,INE891D01026,INE891D01026,Services
+nifty200,RELCAPITAL,False,RELCAPITAL,gaps_after_first_bar,INE013A01015,,Unclassified
+nifty200,RELINFRA,False,RELINFRA,gaps_after_first_bar,INE036A01016,,Unclassified
+nifty200,REPCOHOME,False,REPCOHOME,included,INE612J01015,INE612J01015,Unclassified
+nifty200,RNAM,False,RNAM,archive_isin_already_bound,INE298J01013,,
+nifty200,RPOWER,False,RPOWER,included,INE614G01033,INE614G01033,Power
+nifty200,RVNL,True,RVNL,included,INE415G01027,INE415G01027,Construction
+nifty200,SADBHAV,False,SADBHAV,gaps_after_first_bar,INE226H01026,,Unclassified
+nifty200,SANOFI,False,SANOFI,gaps_after_first_bar,INE058A01010,,Unclassified
+nifty200,SBILIFE,True,SBILIFE,included,INE123W01016,INE123W01016,Financial Services
+nifty200,SHREECEM,False,SHREECEM,included,INE070A01015,INE070A01015,Construction Materials
+nifty200,SINTEX,False,SINTEX,gaps_after_first_bar,INE429C01035,,Unclassified
+nifty200,SJVN,False,SJVN,included,INE002L01015,INE002L01015,Power
+nifty200,SOBHA,False,SOBHA,included,INE671H01015,INE671H01015,Realty
+nifty200,SOLARINDS,True,SOLARINDS,included,INE343H01011|INE343H01029,INE343H01029,Chemicals
+nifty200,SONACOMS,False,SONACOMS,included,INE073K01018,INE073K01018,Automobile and Auto Components
+nifty200,SOUTHBANK,False,SOUTHBANK,included,INE683A01023,INE683A01023,Unclassified
+nifty200,SPARC,False,SPARC,gaps_after_first_bar,INE232I01014,,Unclassified
+nifty200,SRF,True,SRF,included,INE647A01010,INE647A01010,Chemicals
+nifty200,STRTECH,False,STRTECH,included,INE089C01029,INE089C01029,Unclassified
+nifty200,SUNDARMFIN,False,SUNDARMFIN,included,INE660A01013,INE660A01013,Financial Services
+nifty200,SUNTV,False,SUNTV,included,INE424H01027,INE424H01027,Media Entertainment & Publication
+nifty200,SUPREMEIND,True,SUPREMEIND,included,INE195A01028,INE195A01028,Capital Goods
+nifty200,SUZLON,True,SUZLON,included,INE040H01021,INE040H01021,Capital Goods
+nifty200,SWIGGY,True,SWIGGY,included,INE00H001014,INE00H001014,Consumer Services
+nifty200,SYNDIBANK,False,SYNDIBANK,gaps_after_first_bar,INE667A01018,,Unclassified
+nifty200,SYNGENE,False,SYNGENE,included,INE398R01022,INE398R01022,Healthcare
+nifty200,TATACAP,True,TATACAP,included,INE976I01016,INE976I01016,Financial Services
+nifty200,TATACHEM,False,TATACHEM,included,INE092A01019,INE092A01019,Chemicals
+nifty200,TATAELXSI,False,TATAELXSI,included,INE670A01012,INE670A01012,Information Technology
+nifty200,TATAINVEST,False,TATAINVEST,multiple_archive_isins,INE672A01018|INE672A01026,,
+nifty200,TATAMTRDVR,False,TATAMTRDVR,gaps_after_first_bar,IN9155A01020,,Unclassified
+nifty200,TATATECH,False,TATATECH,included,INE142M01025,INE142M01025,Information Technology
+nifty200,THERMAX,False,THERMAX,included,INE152A01029,INE152A01029,Capital Goods
+nifty200,TIINDIA,True,TIINDIA,included,INE974X01010,INE974X01010,Automobile and Auto Components
+nifty200,TMCV,True,TMCV,included,INE1TAE01010,INE1TAE01010,Capital Goods
+nifty200,TORNTPOWER,False,TORNTPOWER,included,INE813H01021,INE813H01021,Power
+nifty200,TRENT,True,TRENT,included,INE849A01012|INE849A01020,INE849A01020,Consumer Services
+nifty200,TRIDENT,False,TRIDENT,multiple_archive_isins,INE064C01014|INE064C01022,,
+nifty200,TTKPRESTIG,False,TTKPRESTIG,multiple_archive_isins,INE690A01010|INE690A01028,,
+nifty200,TTML,False,TTML,included,INE517B01013,INE517B01013,Telecommunication
+nifty200,TV18BRDCST,False,TV18BRDCST,gaps_after_first_bar,INE886H01027,,Unclassified
+nifty200,UBL,False,UBL,included,INE686F01025,INE686F01025,Fast Moving Consumer Goods
+nifty200,UCOBANK,False,UCOBANK,included,INE691A01018,INE691A01018,Financial Services
+nifty200,UNITECH,False,UNITECH,gaps_after_first_bar,INE694A01020,,Unclassified
+nifty200,VAKRANGEE,False,VAKRANGEE,gaps_after_first_bar,INE051B01021,,Unclassified
+nifty200,VAML,True,VAML,insufficient_bars,INE1CDF01017,,Metals & Mining
+nifty200,VARROC,False,VARROC,included,INE665L01035,INE665L01035,Unclassified
+nifty200,VEDL,True,VEDL,included,INE205A01025,INE205A01025,Metals & Mining
+nifty200,VIDEOIND,False,VIDEOIND,gaps_after_first_bar,INE703A01011,,Unclassified
+nifty200,VMM,True,VMM,included,INE01EA01019,INE01EA01019,Consumer Services
+nifty200,WAAREEENER,True,WAAREEENER,included,INE377N01017,INE377N01017,Capital Goods
+nifty200,WABAG,False,WABAG,gaps_after_first_bar,INE956G01038,,Unclassified
+nifty200,WELSPUNIND,False,WELSPUNIND,multiple_archive_isins,INE192B01023|INE192B01031,,
+nifty200,WHIRLPOOL,False,WHIRLPOOL,included,INE716A01013,INE716A01013,Consumer Durables
+nifty200,WOCKPHARMA,False,WOCKPHARMA,included,INE049B01025,INE049B01025,Healthcare
+nifty200,YESBANK,True,YESBANK,included,INE528G01019|INE528G01027|INE528G01035,INE528G01035,Financial Services
+nifty200,ZEEL,False,ZEEL,included,INE256A01028,INE256A01028,Media Entertainment & Publication
+nifty200,ZOMATO,False,ETERNAL,included,INE758T01015,INE758T01015,Consumer Services
+nifty500,3MINDIA,False,3MINDIA,included,INE470A01017,INE470A01017,Unclassified
+nifty500,8KMILES,False,8KMILES,multiple_archive_isins,INE650K01013|INE650K01021,,
+nifty500,AADHARHFC,True,AADHARHFC,included,INE883F01010,INE883F01010,Financial Services
+nifty500,AARTIDRUGS,False,AARTIDRUGS,included,INE767A01016,INE767A01016,Unclassified
+nifty500,AARTIIND,True,AARTIIND,included,INE769A01020,INE769A01020,Chemicals
+nifty500,AAVAS,True,AAVAS,included,INE216P01012,INE216P01012,Financial Services
+nifty500,ABAN,False,ABAN,gaps_after_first_bar,INE421A01028,,Unclassified
+nifty500,ABB,True,ABB,included,INE117A01022,INE117A01022,Capital Goods
+nifty500,ABBOTINDIA,True,ABBOTINDIA,included,INE358A01014,INE358A01014,Healthcare
+nifty500,ABCAPITAL,True,ABCAPITAL,included,INE674K01013,INE674K01013,Financial Services
+nifty500,ABDL,True,ABDL,included,INE552Z01027,INE552Z01027,Fast Moving Consumer Goods
+nifty500,ABFRL,False,ABFRL,included,INE647O01011,INE647O01011,Unclassified
+nifty500,ABGSHIP,False,ABGSHIP,gaps_after_first_bar,INE067H01016,,Unclassified
+nifty500,ABIRLANUVO,False,ABIRLANUVO,gaps_after_first_bar,INE069A01017,,Unclassified
+nifty500,ABLBL,False,ABLBL,included,INE14LE01019,INE14LE01019,Unclassified
+nifty500,ABSLAMC,True,ABSLAMC,included,INE404A01024,INE404A01024,Financial Services
+nifty500,ACE,True,ACE,included,INE731H01025,INE731H01025,Capital Goods
+nifty500,ACI,False,ACI,included,INE128X01021,INE128X01021,Unclassified
+nifty500,ACMESOLAR,True,ACMESOLAR,included,INE622W01025,INE622W01025,Power
+nifty500,ACUTAAS,True,ACUTAAS,included,INE00FF01025,INE00FF01025,Healthcare
+nifty500,ADANIENT,True,ADANIENT,included,INE423A01024,INE423A01024,Metals & Mining
+nifty500,ADANIGAS,False,ATGL,included,INE399L01023,INE399L01023,Oil Gas & Consumable Fuels
+nifty500,ADANIPOWER,True,ADANIPOWER,included,INE814H01011|INE814H01029,INE814H01029,Power
+nifty500,ADANITRANS,False,ADANIENSOL,included,INE931S01010,INE931S01010,Power
+nifty500,ADLABS,False,ADLABS,gaps_after_first_bar,INE172N01012,,Unclassified
+nifty500,ADVENZYMES,False,ADVENZYMES,multiple_archive_isins,INE837H01012|INE837H01020,,
+nifty500,AEGISCHEM,False,AEGISCHEM,multiple_archive_isins,INE208C01017|INE208C01025,,
+nifty500,AEGISVOPAK,True,AEGISVOPAK,included,INE0INX01018,INE0INX01018,Oil Gas & Consumable Fuels
+nifty500,AETHER,True,AETHER,included,INE0BWX01014,INE0BWX01014,Chemicals
+nifty500,AFCONS,True,AFCONS,included,INE101I01011,INE101I01011,Construction
+nifty500,AGARWALEYE,False,AGARWALEYE,included,INE943P01029,INE943P01029,Unclassified
+nifty500,AHLUCONT,False,AHLUCONT,included,INE758C01029,INE758C01029,Unclassified
+nifty500,AIIL,True,AIIL,included,INE206F01022,INE206F01022,Financial Services
+nifty500,AKUMS,False,AKUMS,included,INE09XN01023,INE09XN01023,Unclassified
+nifty500,AKZOINDIA,False,AKZOINDIA,gaps_after_first_bar,INE133A01011,,Unclassified
+nifty500,ALEMBICLTD,False,ALEMBICLTD,gaps_after_first_bar,INE426A01027,,Unclassified
+nifty500,ALIVUS,False,ALIVUS,included,INE03Q201024,INE03Q201024,Unclassified
+nifty500,ALKEM,True,ALKEM,included,INE540L01014,INE540L01014,Healthcare
+nifty500,ALKYLAMINE,False,ALKYLAMINE,multiple_archive_isins,INE150B01013|INE150B01021|INE150B01039,,
+nifty500,ALLCARGO,False,ALLCARGO,gaps_after_first_bar,INE418H01029,,Unclassified
+nifty500,ALOKINDS,False,ALOKINDS,gaps_after_first_bar,INE270A01029,,Unclassified
+nifty500,ALOKTEXT,False,ALOKTEXT,gaps_after_first_bar,INE270A01011,,Unclassified
+nifty500,AMBER,True,AMBER,included,INE371P01015,INE371P01015,Consumer Durables
+nifty500,AMTEKAUTO,False,AMTEKAUTO,gaps_after_first_bar,INE130C01021,,Unclassified
+nifty500,ANANDRATHI,True,ANANDRATHI,included,INE463V01026,INE463V01026,Financial Services
+nifty500,ANANTRAJ,True,ANANTRAJ,included,INE242C01024,INE242C01024,Realty
+nifty500,ANGELBRKG,False,ANGELBRKG,gaps_after_first_bar,INE732I01013,,Unclassified
+nifty500,ANSALAPI,False,ANSALAPI,gaps_after_first_bar,INE436A01026,,Unclassified
+nifty500,ANTHEM,True,ANTHEM,included,INE0CZ201020,INE0CZ201020,Healthcare
+nifty500,ANURAS,True,ANURAS,included,INE930P01018,INE930P01018,Chemicals
+nifty500,APARINDS,True,APARINDS,included,INE372A01015,INE372A01015,Capital Goods
+nifty500,APLAPOLLO,True,APLAPOLLO,included,INE702C01019|INE702C01027,INE702C01027,Capital Goods
+nifty500,APLLTD,False,APLLTD,included,INE901L01018,INE901L01018,Unclassified
+nifty500,APTUS,True,APTUS,included,INE852O01025,INE852O01025,Financial Services
+nifty500,ARVIND,False,ARVIND,included,INE034A01011,INE034A01011,Unclassified
+nifty500,ARVINDFASN,False,ARVINDFASN,included,INE955V01021,INE955V01021,Unclassified
+nifty500,ASAHIINDIA,True,ASAHIINDIA,included,INE439A01020,INE439A01020,Automobile and Auto Components
+nifty500,ASHIANA,False,ASHIANA,included,INE365D01021,INE365D01021,Unclassified
+nifty500,ASHOKA,False,ASHOKA,included,INE442H01029,INE442H01029,Unclassified
+nifty500,ASTRAZEN,False,ASTRAZEN,included,INE203A01020,INE203A01020,Unclassified
+nifty500,ATFL,False,ATFL,gaps_after_first_bar,INE209A01019,,Unclassified
+nifty500,ATHERENERG,True,ATHERENERG,included,INE0LEZ01016,INE0LEZ01016,Automobile and Auto Components
+nifty500,AUTOAXLES,False,AUTOAXLES,included,INE449A01011,INE449A01011,Unclassified
+nifty500,AVANTIFEED,True,AVANTIFEED,included,INE871C01012|INE871C01020|INE871C01038,INE871C01038,Fast Moving Consumer Goods
+nifty500,AWL,True,AWL,included,INE699H01024,INE699H01024,Fast Moving Consumer Goods
+nifty500,AZAD,True,AZAD,included,INE02IJ01035,INE02IJ01035,Capital Goods
+nifty500,BAGMANE,True,BAGMANE,snapshot_series_not_EQ,,,Realty
+nifty500,BAJAJCON,False,BAJAJCON,included,INE933K01021,INE933K01021,Unclassified
+nifty500,BAJAJHFL,True,BAJAJHFL,included,INE377Y01014,INE377Y01014,Financial Services
+nifty500,BAJAJHIND,False,BAJAJHIND,gaps_after_first_bar,INE306A01021,,Unclassified
+nifty500,BALAMINES,False,BALAMINES,included,INE050E01027,INE050E01027,Unclassified
+nifty500,BALKRISIND,True,BALKRISIND,included,INE787D01026,INE787D01026,Automobile and Auto Components
+nifty500,BALLARPUR,False,BALLARPUR,gaps_after_first_bar,INE294A01037,,Unclassified
+nifty500,BALMLAWRIE,False,BALMLAWRIE,included,INE164A01016,INE164A01016,Unclassified
+nifty500,BANDHANBNK,True,BANDHANBNK,included,INE545U01014,INE545U01014,Financial Services
+nifty500,BASF,False,BASF,included,INE373A01013,INE373A01013,Unclassified
+nifty500,BAYERCROP,False,BAYERCROP,included,INE462A01022,INE462A01022,Unclassified
+nifty500,BBOX,True,BBOX,included,INE676A01019|INE676A01027,INE676A01027,Information Technology
+nifty500,BBTC,False,BBTC,included,INE050A01025,INE050A01025,Unclassified
+nifty500,BCG,False,BCG,gaps_after_first_bar,INE425B01027,,Unclassified
+nifty500,BELRISE,True,BELRISE,included,INE894V01022,INE894V01022,Automobile and Auto Components
+nifty500,BFUTILITIE,False,BFUTILITIE,gaps_after_first_bar,INE243D01012,,Unclassified
+nifty500,BGRENERGY,False,BGRENERGY,gaps_after_first_bar,INE661I01014,,Unclassified
+nifty500,BHARATCOAL,True,BHARATCOAL,insufficient_bars,INE05XR01022,,Oil Gas & Consumable Fuels
+nifty500,BHARATRAS,False,BHARATRAS,multiple_archive_isins,INE838B01013|INE838B01021,,
+nifty500,BHARTIHEXA,True,BHARTIHEXA,included,INE343G01021,INE343G01021,Telecommunication
+nifty500,BHUSANSTL,False,BHUSANSTL,gaps_after_first_bar,INE824B01021,,Unclassified
+nifty500,BIKAJI,False,BIKAJI,included,INE00E101023,INE00E101023,Unclassified
+nifty500,BINDALAGRO,False,BINDALAGRO,gaps_after_first_bar,INE143A01010,,Unclassified
+nifty500,BIRET,True,BIRET,snapshot_series_not_EQ,,,Realty
+nifty500,BIRLACORPN,False,BIRLACORPN,included,INE340A01012,INE340A01012,Unclassified
+nifty500,BLISSGVS,False,BLISSGVS,gaps_after_first_bar,INE416D01022,,Unclassified
+nifty500,BLS,True,BLS,included,INE153T01019|INE153T01027,INE153T01027,Consumer Services
+nifty500,BLUEDART,False,BLUEDART,included,INE233B01017,INE233B01017,Unclassified
+nifty500,BLUEJET,False,BLUEJET,included,INE0KBH01020,INE0KBH01020,Unclassified
+nifty500,BOMDYEING,False,BOMDYEING,gaps_after_first_bar,INE032A01023,,Unclassified
+nifty500,BORORENEW,False,BORORENEW,gaps_after_first_bar,INE666D01022,,Unclassified
+nifty500,BRFL,False,BRFL,gaps_after_first_bar,INE589G01011,,Unclassified
+nifty500,BRIGADE,True,BRIGADE,included,INE791I01019,INE791I01019,Realty
+nifty500,BSE,True,BSE,included,INE118H01025,INE118H01025,Financial Services
+nifty500,BSOFT,True,BSOFT,included,INE836A01035,INE836A01035,Information Technology
+nifty500,CAMLINFINE,False,CAMLINFINE,gaps_after_first_bar,INE052I01032,,Unclassified
+nifty500,CAMPUS,False,CAMPUS,included,INE278Y01022,INE278Y01022,Unclassified
+nifty500,CAMS,True,CAMS,included,INE596I01012|INE596I01020,INE596I01020,Financial Services
+nifty500,CANHLIFE,True,CANHLIFE,included,INE01TY01017,INE01TY01017,Financial Services
+nifty500,CAPLIPOINT,True,CAPLIPOINT,included,INE475E01018|INE475E01026,INE475E01026,Healthcare
+nifty500,CARBORUNIV,True,CARBORUNIV,included,INE120A01034,INE120A01034,Capital Goods
+nifty500,CARERATING,False,CARERATING,included,INE752H01013,INE752H01013,Unclassified
+nifty500,CARTRADE,True,CARTRADE,included,INE290S01011,INE290S01011,Consumer Services
+nifty500,CASTEXTECH,False,CASTEXTECH,gaps_after_first_bar,INE068D01021,,Unclassified
+nifty500,CCL,True,CCL,included,INE421D01022,INE421D01022,Fast Moving Consumer Goods
+nifty500,CDSL,True,CDSL,included,INE736A01011,INE736A01011,Financial Services
+nifty500,CELLO,False,CELLO,included,INE0LMW01024,INE0LMW01024,Unclassified
+nifty500,CEMPRO,True,CEMPRO,included,INE686A01026,INE686A01026,Construction
+nifty500,CENTENKA,False,CENTENKA,included,INE485A01015,INE485A01015,Unclassified
+nifty500,CENTURYPLY,False,CENTURYPLY,included,INE348B01021,INE348B01021,Unclassified
+nifty500,CENTURYTEX,False,ABREL,included,INE055A01016,INE055A01016,Realty
+nifty500,CERA,False,CERA,included,INE739E01017,INE739E01017,Unclassified
+nifty500,CESC,True,CESC,included,INE486A01013|INE486A01021,INE486A01021,Power
+nifty500,CGCL,True,CGCL,included,INE180C01018|INE180C01026|INE180C01042,INE180C01042,Financial Services
+nifty500,CGPOWER,True,CGPOWER,gaps_after_first_bar,INE067A01029,,Capital Goods
+nifty500,CHALET,False,CHALET,included,INE427F01016,INE427F01016,Unclassified
+nifty500,CHEMPLASTS,False,CHEMPLASTS,included,INE488A01050,INE488A01050,Unclassified
+nifty500,CHENNPETRO,True,CHENNPETRO,included,INE178A01016,INE178A01016,Oil Gas & Consumable Fuels
+nifty500,CHOICEIN,True,CHOICEIN,included,INE102B01014,INE102B01014,Financial Services
+nifty500,CIEINDIA,True,CIEINDIA,included,INE536H01010,INE536H01010,Automobile and Auto Components
+nifty500,CLEAN,True,CLEAN,included,INE227W01023,INE227W01023,Chemicals
+nifty500,CLEANMAX,True,CLEANMAX,insufficient_bars,INE647U01026,,Power
+nifty500,CLNINDIA,False,CLNINDIA,gaps_after_first_bar,INE492A01029,,Unclassified
+nifty500,CMPDI,True,CMPDI,insufficient_bars,INE05HV01027,,Services
+nifty500,COFFEEDAY,False,COFFEEDAY,gaps_after_first_bar,INE335K01011,,Unclassified
+nifty500,CONCORDBIO,True,CONCORDBIO,included,INE338H01029,INE338H01029,Healthcare
+nifty500,CORPBANK,False,CORPBANK,multiple_archive_isins,INE112A01015|INE112A01023,,
+nifty500,COX&KINGS,False,COX&KINGS,gaps_after_first_bar,INE008I01026,,Unclassified
+nifty500,CPPLUS,True,CPPLUS,included,INE819V01029,INE819V01029,Capital Goods
+nifty500,CRAFTSMAN,True,CRAFTSMAN,included,INE00LO01017,INE00LO01017,Automobile and Auto Components
+nifty500,CROMPGREAV,False,CGPOWER,gaps_after_first_bar,INE067A01029,,Capital Goods
+nifty500,CSBBANK,False,CSBBANK,included,INE679A01013,INE679A01013,Unclassified
+nifty500,CUPID,True,CUPID,included,INE509F01011|INE509F01029,INE509F01029,Fast Moving Consumer Goods
+nifty500,DALMIABHA,False,DALMIABHA,gaps_after_first_bar,INE439L01019,,Unclassified
+nifty500,DATAPATTNS,True,DATAPATTNS,included,INE0IX101010,INE0IX101010,Capital Goods
+nifty500,DBCORP,False,DBCORP,gaps_after_first_bar,INE950I01011,,Unclassified
+nifty500,DBL,False,DBL,included,INE917M01012,INE917M01012,Unclassified
+nifty500,DBREALTY,False,DBREALTY,gaps_after_first_bar,INE879I01012,,Unclassified
+nifty500,DCAL,False,DCAL,gaps_after_first_bar,INE385W01011,,Unclassified
+nifty500,DCBBANK,False,DCBBANK,included,INE503A01015,INE503A01015,Unclassified
+nifty500,DCMSHRIRAM,False,DCMSHRIRAM,included,INE499A01024,INE499A01024,Unclassified
+nifty500,DCW,False,DCW,gaps_after_first_bar,INE500A01029,,Unclassified
+nifty500,DEEPAKFERT,True,DEEPAKFERT,included,INE501A01019,INE501A01019,Chemicals
+nifty500,DEEPAKNTR,True,DEEPAKNTR,included,INE288B01011|INE288B01029,INE288B01029,Chemicals
+nifty500,DELTACORP,False,DELTACORP,included,INE124G01033,INE124G01033,Unclassified
+nifty500,DEN,False,DEN,gaps_after_first_bar,INE947J01015,,Unclassified
+nifty500,DEVYANI,True,DEVYANI,included,INE872J01023,INE872J01023,Consumer Services
+nifty500,DHANBANK,False,DHANBANK,gaps_after_first_bar,INE680A01011,,Unclassified
+nifty500,DHANI,False,DHANI,gaps_after_first_bar,INE274G01010,,Unclassified
+nifty500,DHANUKA,False,DHANUKA,included,INE435G01025,INE435G01025,Unclassified
+nifty500,DHFL,False,DHFL,gaps_after_first_bar,INE202B01012,,Unclassified
+nifty500,DISHTV,False,DISHTV,gaps_after_first_bar,INE836F01026,,Unclassified
+nifty500,DIXON,True,DIXON,included,INE935N01012|INE935N01020,INE935N01020,Consumer Durables
+nifty500,DMART,True,DMART,included,INE192R01011,INE192R01011,Consumer Services
+nifty500,DOMS,True,DOMS,included,INE321T01012,INE321T01012,Fast Moving Consumer Goods
+nifty500,DREDGECORP,False,DREDGECORP,gaps_after_first_bar,INE506A01018,,Unclassified
+nifty500,DYNAMATECH,False,DYNAMATECH,gaps_after_first_bar,INE221B01012,,Unclassified
+nifty500,EASEMYTRIP,False,EASEMYTRIP,multiple_archive_isins,INE07O001018|INE07O001026,,
+nifty500,EDUCOMP,False,EDUCOMP,gaps_after_first_bar,INE216H01027,,Unclassified
+nifty500,ELDERPHARM,False,ELDERPHARM,gaps_after_first_bar,INE975A01015,,Unclassified
+nifty500,ELECON,True,ELECON,included,INE205B01023|INE205B01031,INE205B01031,Capital Goods
+nifty500,ELECTCAST,False,ELECTCAST,included,INE086A01029,INE086A01029,Unclassified
+nifty500,ELGIEQUIP,True,ELGIEQUIP,included,INE285A01027,INE285A01027,Capital Goods
+nifty500,EMBASSY,True,EMBASSY,snapshot_series_not_EQ,,,Realty
+nifty500,EMMVEE,True,EMMVEE,included,INE1C6T01020,INE1C6T01020,Capital Goods
+nifty500,ENDURANCE,True,ENDURANCE,included,INE913H01037,INE913H01037,Automobile and Auto Components
+nifty500,ENIL,False,ENIL,included,INE265F01028,INE265F01028,Unclassified
+nifty500,ENRIN,True,ENRIN,included,INE1NPP01017,INE1NPP01017,Capital Goods
+nifty500,EPIGRAL,False,EPIGRAL,included,INE071N01016,INE071N01016,Unclassified
+nifty500,EPL,False,EPL,included,INE255A01020,INE255A01020,Unclassified
+nifty500,EQUITAS,False,EQUITAS,gaps_after_first_bar,INE988K01017,,Unclassified
+nifty500,EQUITASBNK,False,EQUITASBNK,included,INE063P01018,INE063P01018,Unclassified
+nifty500,ERIS,False,ERIS,included,INE406M01024,INE406M01024,Unclassified
+nifty500,EROSMEDIA,False,EROSMEDIA,gaps_after_first_bar,INE416L01017,,Unclassified
+nifty500,ESABINDIA,False,ESABINDIA,gaps_after_first_bar,INE284A01012,,Unclassified
+nifty500,ESSDEE,False,ESSDEE,gaps_after_first_bar,INE825H01017,,Unclassified
+nifty500,ESSELPACK,False,ESSELPACK,archive_isin_already_bound,INE255A01020,,
+nifty500,EVEREADY,False,EVEREADY,gaps_after_first_bar,INE128A01029,,Unclassified
+nifty500,EXCELCROP,False,EXCELCROP,gaps_after_first_bar,INE223G01017,,Unclassified
+nifty500,FACT,True,FACT,included,INE188A01015,INE188A01015,Chemicals
+nifty500,FCEL,False,FCEL,gaps_after_first_bar,INE220J01025,,Unclassified
+nifty500,FCONSUMER,False,FCONSUMER,archive_isin_already_bound,INE220J01025,,
+nifty500,FDC,False,FDC,included,INE258B01022,INE258B01022,Unclassified
+nifty500,FINANTECH,False,FINANTECH,gaps_after_first_bar,INE111B01023,,Unclassified
+nifty500,FINEORG,False,FINEORG,included,INE686Y01026,INE686Y01026,Unclassified
+nifty500,FINPIPE,False,FINPIPE,multiple_archive_isins,INE183A01016|INE183A01024,,
+nifty500,FIRSTCRY,True,FIRSTCRY,included,INE02RE01045,INE02RE01045,Consumer Services
+nifty500,FIVESTAR,True,FIVESTAR,included,INE128S01021,INE128S01021,Financial Services
+nifty500,FLEXITUFF,False,FLEXITUFF,gaps_after_first_bar,INE060J01017,,Unclassified
+nifty500,FLFL,False,FLFL,gaps_after_first_bar,INE452O01016,,Unclassified
+nifty500,FLUOROCHEM,True,FLUOROCHEM,included,INE09N301011,INE09N301011,Chemicals
+nifty500,FMGOETZE,False,FMGOETZE,included,INE529A01010,INE529A01010,Unclassified
+nifty500,FORCEMOT,True,FORCEMOT,gaps_after_first_bar,INE451A01017,,Automobile and Auto Components
+nifty500,FRACTAL,True,FRACTAL,insufficient_bars,INE212S01015,,Information Technology
+nifty500,FRETAIL,False,FRETAIL,gaps_after_first_bar,INE752P01024,,Unclassified
+nifty500,FRL,False,FRL,gaps_after_first_bar,INE623B01027,,Unclassified
+nifty500,GABRIEL,True,GABRIEL,included,INE524A01029,INE524A01029,Automobile and Auto Components
+nifty500,GAEL,False,GAEL,multiple_archive_isins,INE036B01022|INE036B01030,,
+nifty500,GALAXYSURF,False,GALAXYSURF,included,INE600K01018,INE600K01018,Unclassified
+nifty500,GALLANTT,True,GALLANTT,gaps_after_first_bar,INE297H01019,,Capital Goods
+nifty500,GAMMNINFRA,False,GAMMNINFRA,gaps_after_first_bar,INE181G01025,,Unclassified
+nifty500,GAMMONIND,False,GAMMONIND,gaps_after_first_bar,INE259B01020,,Unclassified
+nifty500,GARFIBRES,False,GARFIBRES,included,INE276A01018,INE276A01018,Unclassified
+nifty500,GATI,False,GATI,gaps_after_first_bar,INE152B01027,,Unclassified
+nifty500,GAYAPROJ,False,GAYAPROJ,multiple_archive_isins,INE336H01015|INE336H01023,,
+nifty500,GDL,False,GDL,gaps_after_first_bar,INE852F01015,,Unclassified
+nifty500,GEOJITBNPP,False,GEOJITBNPP,gaps_after_first_bar,INE007B01023,,Unclassified
+nifty500,GEOMETRIC,False,GEOMETRIC,gaps_after_first_bar,INE797A01021,,Unclassified
+nifty500,GEPIL,False,GEPIL,gaps_after_first_bar,INE878A01011,,Unclassified
+nifty500,GET&D,False,GVT&D,included,INE200A01026,INE200A01026,Capital Goods
+nifty500,GHCL,False,GHCL,gaps_after_first_bar,INE539A01019,,Unclassified
+nifty500,GICRE,True,GICRE,included,INE481Y01014,INE481Y01014,Financial Services
+nifty500,GILLETTE,True,GILLETTE,included,INE322A01010,INE322A01010,Fast Moving Consumer Goods
+nifty500,GIPCL,False,GIPCL,included,INE162A01010,INE162A01010,Unclassified
+nifty500,GITANJALI,False,GITANJALI,gaps_after_first_bar,INE346H01014,,Unclassified
+nifty500,GLOBOFFS,False,GLOBOFFS,gaps_after_first_bar,INE446C01013,,Unclassified
+nifty500,GLS,False,GLS,archive_isin_already_bound,INE03Q201024,,
+nifty500,GMDCLTD,True,GMDCLTD,included,INE131A01031,INE131A01031,Metals & Mining
+nifty500,GMMPFAUDLR,False,GMMPFAUDLR,included,INE541A01023,INE541A01023,Unclassified
+nifty500,GNFC,False,GNFC,included,INE113A01013,INE113A01013,Unclassified
+nifty500,GOCOLORS,False,GOCOLORS,included,INE0BJS01011,INE0BJS01011,Unclassified
+nifty500,GODIGIT,False,GODIGIT,included,INE03JT01014,INE03JT01014,Unclassified
+nifty500,GODREJAGRO,False,GODREJAGRO,included,INE850D01014,INE850D01014,Unclassified
+nifty500,GPIL,True,GPIL,included,INE177H01013|INE177H01021|INE177H01039,INE177H01039,Capital Goods
+nifty500,GPPL,False,GPPL,included,INE517F01014,INE517F01014,Unclassified
+nifty500,GRANULES,True,GRANULES,included,INE101D01012|INE101D01020,INE101D01020,Healthcare
+nifty500,GRAPHITE,True,GRAPHITE,included,INE371A01025,INE371A01025,Capital Goods
+nifty500,GRASIM,True,GRASIM,included,INE047A01013|INE047A01021,INE047A01021,Construction Materials
+nifty500,GRAVITA,True,GRAVITA,included,INE024L01027,INE024L01027,Metals & Mining
+nifty500,GREAVESCOT,False,GREAVESCOT,included,INE224A01026,INE224A01026,Unclassified
+nifty500,GREENPANEL,False,GREENPANEL,gaps_after_first_bar,INE08ZM01014,,Unclassified
+nifty500,GREENPLY,False,GREENPLY,multiple_archive_isins,INE461C01020|INE461C01038,,
+nifty500,GRINDWELL,False,GRINDWELL,included,INE536A01023,INE536A01023,Unclassified
+nifty500,GRINFRA,False,GRINFRA,included,INE201P01022,INE201P01022,Unclassified
+nifty500,GROWW,True,GROWW,included,INE0HOQ01053,INE0HOQ01053,Financial Services
+nifty500,GRSE,True,GRSE,included,INE382Z01011,INE382Z01011,Capital Goods
+nifty500,GRUH,False,GRUH,gaps_after_first_bar,INE580B01029,,Unclassified
+nifty500,GSFC,False,GSFC,included,INE026A01025,INE026A01025,Unclassified
+nifty500,GSKCONS,False,GSKCONS,gaps_after_first_bar,INE264A01014,,Unclassified
+nifty500,GTLINFRA,False,GTLINFRA,gaps_after_first_bar,INE221H01019,,Unclassified
+nifty500,GUJALKALI,False,GUJALKALI,included,INE186A01019,INE186A01019,Unclassified
+nifty500,GUJGASLTD,False,GUJGASLTD,multiple_archive_isins,INE844O01022|INE844O01030,,
+nifty500,GUJNRECOKE,False,GUJNRECOKE,gaps_after_first_bar,INE110D01013,,Unclassified
+nifty500,GULFOILLUB,False,GULFOILLUB,included,INE635Q01029,INE635Q01029,Unclassified
+nifty500,GVKPIL,False,GVKPIL,gaps_after_first_bar,INE251H01024,,Unclassified
+nifty500,HAL,True,HAL,included,INE066F01012|INE066F01020,INE066F01020,Capital Goods
+nifty500,HAPPSTMNDS,False,HAPPSTMNDS,gaps_after_first_bar,INE419U01012,,Unclassified
+nifty500,HAPPYFORGE,False,HAPPYFORGE,included,INE330T01021,INE330T01021,Unclassified
+nifty500,HATHWAY,False,HATHWAY,multiple_archive_isins,INE982F01028|INE982F01036,,
+nifty500,HATSUN,False,HATSUN,included,INE473B01035,INE473B01035,Unclassified
+nifty500,HBLPOWER,False,HBLENGINE,included,INE292B01021,INE292B01021,Capital Goods
+nifty500,HCC,False,HCC,gaps_after_first_bar,INE549A01026,,Unclassified
+nifty500,HCL-INSYS,False,HCL-INSYS,gaps_after_first_bar,INE236A01020,,Unclassified
+nifty500,HDBFS,True,HDBFS,included,INE756I01012,INE756I01012,Financial Services
+nifty500,HDFCAMC,True,HDFCAMC,included,INE127D01025,INE127D01025,Financial Services
+nifty500,HDFCLIFE,True,HDFCLIFE,included,INE795G01014,INE795G01014,Financial Services
+nifty500,HDIL,False,HDIL,gaps_after_first_bar,INE191I01012,,Unclassified
+nifty500,HEG,False,HEG,multiple_archive_isins,INE545A01016|INE545A01024,,
+nifty500,HEIDELBERG,False,HEIDELBERG,gaps_after_first_bar,INE578A01017,,Unclassified
+nifty500,HEMIPROP,False,HEMIPROP,gaps_after_first_bar,INE0AJG01018,,Unclassified
+nifty500,HERITGFOOD,False,HERITGFOOD,multiple_archive_isins,INE978A01019|INE978A01027,,
+nifty500,HEXAWARE,False,HEXAWARE,gaps_after_first_bar,INE093A01033,,Unclassified
+nifty500,HEXT,True,HEXT,included,INE093A01041,INE093A01041,Information Technology
+nifty500,HGS,False,HGS,gaps_after_first_bar,INE170I01016,,Unclassified
+nifty500,HIKAL,False,HIKAL,multiple_archive_isins,INE475B01014|INE475B01022,,
+nifty500,HIMATSEIDE,False,HIMATSEIDE,gaps_after_first_bar,INE049A01027,,Unclassified
+nifty500,HINDOILEXP,False,HINDOILEXP,included,INE345A01011,INE345A01011,Unclassified
+nifty500,HITACHIHOM,False,HITACHIHOM,gaps_after_first_bar,INE782A01015,,Unclassified
+nifty500,HLEGLAS,False,HLEGLAS,multiple_archive_isins,INE461D01010|INE461D01028,,
+nifty500,HMT,False,HMT,gaps_after_first_bar,INE262A01018,,Unclassified
+nifty500,HMVL,False,HMVL,gaps_after_first_bar,INE871K01015,,Unclassified
+nifty500,HOMEFIRST,True,HOMEFIRST,included,INE481N01025,INE481N01025,Financial Services
+nifty500,HONASA,True,HONASA,included,INE0J5401028,INE0J5401028,Fast Moving Consumer Goods
+nifty500,HONAUT,True,HONAUT,included,INE671A01010,INE671A01010,Capital Goods
+nifty500,HOTELEELA,False,HOTELEELA,gaps_after_first_bar,INE102A01024,,Unclassified
+nifty500,HOTELLEELA,False,HOTELLEELA,no_archive_eq_identity,,,
+nifty500,HSCL,True,HSCL,included,INE019C01026,INE019C01026,Chemicals
+nifty500,HUBTOWN,False,HUBTOWN,gaps_after_first_bar,INE703H01016,,Unclassified
+nifty500,HUHTAMAKI,False,HUHTAMAKI,included,INE275B01026,INE275B01026,Unclassified
+nifty500,HYUNDAI,True,HYUNDAI,included,INE0V6F01027,INE0V6F01027,Automobile and Auto Components
+nifty500,IBREALEST,False,IBREALEST,gaps_after_first_bar,INE069I01010,,Unclassified
+nifty500,IBULISL,False,IBULISL,gaps_after_first_bar,INE126M01010,,Unclassified
+nifty500,IBVENTURES,False,IBVENTURES,archive_isin_already_bound,INE274G01010,,
+nifty500,ICICIAMC,True,ICICIAMC,included,INE346A01027,INE346A01027,Financial Services
+nifty500,ICICIGI,True,ICICIGI,included,INE765G01017,INE765G01017,Financial Services
+nifty500,ICICIPRULI,True,ICICIPRULI,included,INE726G01019,INE726G01019,Financial Services
+nifty500,ICIL,False,ICIL,multiple_archive_isins,INE483B01018|INE483B01026,,
+nifty500,ICRA,False,ICRA,included,INE725G01011,INE725G01011,Unclassified
+nifty500,IDEA,True,IDEA,included,INE669E01016,INE669E01016,Telecommunication
+nifty500,IDFC,False,IDFC,gaps_after_first_bar,INE043D01016,,Unclassified
+nifty500,IDFCBANK,False,IDFCFIRSTB,included,INE092T01019,INE092T01019,Financial Services
+nifty500,IEX,True,IEX,included,INE022Q01012|INE022Q01020,INE022Q01020,Financial Services
+nifty500,IFBIND,False,IFBIND,included,INE559A01017,INE559A01017,Unclassified
+nifty500,IFCI,True,IFCI,included,INE039A01010,INE039A01010,Financial Services
+nifty500,IGARASHI,False,IGARASHI,included,INE188B01013,INE188B01013,Unclassified
+nifty500,IGIL,True,IGIL,included,INE0Q9301021,INE0Q9301021,Services
+nifty500,IIFL,True,IIFL,included,INE530B01024,INE530B01024,Financial Services
+nifty500,IIFLWAM,False,IIFLWAM,gaps_after_first_bar,INE466L01020,,Unclassified
+nifty500,IKS,True,IKS,included,INE115Q01022,INE115Q01022,Information Technology
+nifty500,IL&FSENGG,False,IL&FSENGG,gaps_after_first_bar,INE369I01014,,Unclassified
+nifty500,IL&FSTRANS,False,IL&FSTRANS,gaps_after_first_bar,INE975G01012,,Unclassified
+nifty500,IMFA,False,IMFA,gaps_after_first_bar,INE919H01018,,Unclassified
+nifty500,INDGN,False,INDGN,included,INE065X01017,INE065X01017,Unclassified
+nifty500,INDIGO,True,INDIGO,included,INE646L01027,INE646L01027,Services
+nifty500,INDIGOPNTS,False,INDIGOPNTS,included,INE09VQ01012,INE09VQ01012,Unclassified
+nifty500,INDOCO,False,INDOCO,included,INE873D01024,INE873D01024,Unclassified
+nifty500,INDOSTAR,False,INDOSTAR,gaps_after_first_bar,INE896L01010,,Unclassified
+nifty500,INEOSSTYRO,False,INEOSSTYRO,gaps_after_first_bar,INE189B01011,,Unclassified
+nifty500,INFIBEAM,False,INFIBEAM,multiple_archive_isins,INE483S01012|INE483S01020,,
+nifty500,INGERRAND,False,INGERRAND,included,INE177A01018,INE177A01018,Unclassified
+nifty500,INOXINDIA,True,INOXINDIA,included,INE616N01034,INE616N01034,Capital Goods
+nifty500,INOXWIND,True,INOXWIND,included,INE066P01011,INE066P01011,Capital Goods
+nifty500,INTELLECT,True,INTELLECT,included,INE306R01017,INE306R01017,Information Technology
+nifty500,IOLCP,False,IOLCP,multiple_archive_isins,INE485C01011|INE485C01029,,
+nifty500,IPAPPM,False,IPAPPM,gaps_after_first_bar,INE435A01028,,Unclassified
+nifty500,IRCON,True,IRCON,included,INE962Y01013|INE962Y01021,INE962Y01021,Construction
+nifty500,IRCTC,True,IRCTC,included,INE335Y01012|INE335Y01020,INE335Y01020,Consumer Services
+nifty500,IREDA,True,IREDA,included,INE202E01016,INE202E01016,Financial Services
+nifty500,IRFC,True,IRFC,included,INE053F01010,INE053F01010,Financial Services
+nifty500,ISEC,False,ISEC,gaps_after_first_bar,INE763G01038,,Unclassified
+nifty500,ITCHOTELS,True,ITCHOTELS,included,INE379A01028,INE379A01028,Consumer Services
+nifty500,ITDC,False,ITDC,included,INE353K01014,INE353K01014,Unclassified
+nifty500,ITDCEM,False,ITDCEM,multiple_archive_isins,INE686A01018|INE686A01026,,
+nifty500,ITI,True,ITI,included,INE248A01017,INE248A01017,Telecommunication
+nifty500,IVRCLINFRA,False,IVRCLINFRA,gaps_after_first_bar,INE875A01025,,Unclassified
+nifty500,J&KBANK,True,J&KBANK,included,INE168A01017|INE168A01041,INE168A01041,Financial Services
+nifty500,JAGRAN,False,JAGRAN,included,INE199G01027,INE199G01027,Unclassified
+nifty500,JAIBALAJI,False,JAIBALAJI,multiple_archive_isins,INE091G01018|INE091G01026,,
+nifty500,JAICORPLTD,False,JAICORPLTD,included,INE070D01027,INE070D01027,Unclassified
+nifty500,JAINREC,True,JAINREC,included,INE0YD401026,INE0YD401026,Metals & Mining
+nifty500,JAMNAAUTO,False,JAMNAAUTO,multiple_archive_isins,INE039C01016|INE039C01024|INE039C01032,,
+nifty500,JBFIND,False,JBFIND,gaps_after_first_bar,INE187A01017,,Unclassified
+nifty500,JBMA,True,JBMA,included,INE927D01010|INE927D01028|INE927D01044|INE927D01051,INE927D01051,Automobile and Auto Components
+nifty500,JCHAC,False,JCHAC,archive_isin_already_bound,INE782A01015,,
+nifty500,JETAIRWAYS,False,JETAIRWAYS,gaps_after_first_bar,INE802G01018,,Unclassified
+nifty500,JINDALPOLY,False,JINDALPOLY,gaps_after_first_bar,INE197D01010,,Unclassified
+nifty500,JINDALSAW,True,JINDALSAW,included,INE324A01024|INE324A01032,INE324A01032,Capital Goods
+nifty500,JINDWORLD,False,JINDWORLD,multiple_archive_isins,INE247D01013|INE247D01021|INE247D01039,,
+nifty500,JIOFIN,True,JIOFIN,included,INE758E01017,INE758E01017,Financial Services
+nifty500,JISLJALEQS,False,JISLJALEQS,gaps_after_first_bar,INE175A01038,,Unclassified
+nifty500,JKCEMENT,True,JKCEMENT,included,INE823G01014,INE823G01014,Construction Materials
+nifty500,JKIL,False,JKIL,multiple_archive_isins,INE576I01014|INE576I01022,,
+nifty500,JKLAKSHMI,False,JKLAKSHMI,included,INE786A01032,INE786A01032,Unclassified
+nifty500,JKPAPER,False,JKPAPER,included,INE789E01012,INE789E01012,Unclassified
+nifty500,JKTYRE,True,JKTYRE,included,INE573A01034|INE573A01042,INE573A01042,Automobile and Auto Components
+nifty500,JMTAUTOLTD,False,JMTAUTOLTD,multiple_archive_isins,INE988E01010|INE988E01028|INE988E01036,,
+nifty500,JPASSOCIAT,False,JPASSOCIAT,gaps_after_first_bar,INE455F01025,,Unclassified
+nifty500,JPINFRATEC,False,JPINFRATEC,gaps_after_first_bar,INE099J01015,,Unclassified
+nifty500,JPPOWER,True,JPPOWER,included,INE351F01018,INE351F01018,Power
+nifty500,JSL,True,JSL,included,INE220G01021,INE220G01021,Metals & Mining
+nifty500,JSLHISAR,False,JSLHISAR,gaps_after_first_bar,INE455T01018,,Unclassified
+nifty500,JSWCEMENT,True,JSWCEMENT,included,INE718I01012,INE718I01012,Construction Materials
+nifty500,JSWDULUX,False,JSWDULUX,multiple_archive_isins,INE133A01011|INE133A01029,,
+nifty500,JSWHL,False,JSWHL,gaps_after_first_bar,INE824G01012,,Unclassified
+nifty500,JSWINFRA,True,JSWINFRA,included,INE880J01026,INE880J01026,Services
+nifty500,JTEKTINDIA,False,JTEKTINDIA,included,INE643A01035,INE643A01035,Unclassified
+nifty500,JUBILANT,False,JUBILANT,gaps_after_first_bar,INE700A01033,,Unclassified
+nifty500,JUBLINGREA,True,JUBLINGREA,included,INE0BY001018,INE0BY001018,Chemicals
+nifty500,JUBLPHARMA,False,JUBLPHARMA,archive_isin_already_bound,INE700A01033,,
+nifty500,JUSTDIAL,False,JUSTDIAL,included,INE599M01018,INE599M01018,Unclassified
+nifty500,JWL,True,JWL,included,INE209L01016,INE209L01016,Capital Goods
+nifty500,JYOTHYLAB,False,JYOTHYLAB,included,INE668F01031,INE668F01031,Unclassified
+nifty500,JYOTICNC,True,JYOTICNC,included,INE980O01024,INE980O01024,Capital Goods
+nifty500,JYOTISTRUC,False,JYOTISTRUC,gaps_after_first_bar,INE197A01024,,Unclassified
+nifty500,KALYANKJIL,True,KALYANKJIL,included,INE303R01014,INE303R01014,Consumer Durables
+nifty500,KANSAINER,False,KANSAINER,multiple_archive_isins,INE531A01016|INE531A01024,,
+nifty500,KAYNES,True,KAYNES,included,INE918Z01012,INE918Z01012,Capital Goods
+nifty500,KCP,False,KCP,included,INE805C01028,INE805C01028,Unclassified
+nifty500,KEI,True,KEI,included,INE878B01027,INE878B01027,Capital Goods
+nifty500,KENNAMET,False,KENNAMET,gaps_after_first_bar,INE717A01029,,Unclassified
+nifty500,KESORAMIND,False,KESORAMIND,gaps_after_first_bar,INE087A01019,,Unclassified
+nifty500,KFINTECH,True,KFINTECH,included,INE138Y01010,INE138Y01010,Financial Services
+nifty500,KIMS,True,KIMS,included,INE967H01017|INE967H01025,INE967H01025,Healthcare
+nifty500,KIOCL,False,KIOCL,gaps_after_first_bar,INE880L01014,,Unclassified
+nifty500,KIRLFER,False,KIRLFER,gaps_after_first_bar,INE884B01025,,Unclassified
+nifty500,KIRLOSBROS,True,KIRLOSBROS,included,INE732A01036,INE732A01036,Capital Goods
+nifty500,KIRLOSENG,True,KIRLOSENG,included,INE146L01010,INE146L01010,Capital Goods
+nifty500,KITEX,False,KITEX,gaps_after_first_bar,INE602G01020,,Unclassified
+nifty500,KKCL,False,KKCL,gaps_after_first_bar,INE401H01017,,Unclassified
+nifty500,KNRCON,False,KNRCON,multiple_archive_isins,INE634I01011|INE634I01029,,
+nifty500,KOLTEPATIL,False,KOLTEPATIL,included,INE094I01018,INE094I01018,Unclassified
+nifty500,KPITTECH,True,KPITTECH,included,INE04I401011,INE04I401011,Information Technology
+nifty500,KPRMILL,True,KPRMILL,included,INE930H01015|INE930H01023|INE930H01031,INE930H01031,Textiles
+nifty500,KRBL,False,KRBL,included,INE001B01026,INE001B01026,Unclassified
+nifty500,KSB,True,KSB,included,INE999A01015|INE999A01023,INE999A01023,Capital Goods
+nifty500,KSBPUMPS,False,KSBPUMPS,gaps_after_first_bar,INE999A01015,,Unclassified
+nifty500,KSCL,False,KSCL,multiple_archive_isins,INE455I01011|INE455I01029,,
+nifty500,KSK,False,KSK,gaps_after_first_bar,INE143H01015,,Unclassified
+nifty500,KTKBANK,False,KTKBANK,included,INE614B01018,INE614B01018,Unclassified
+nifty500,KWALITY,False,KWALITY,gaps_after_first_bar,INE775B01025,,Unclassified
+nifty500,LAKSHVILAS,False,LAKSHVILAS,gaps_after_first_bar,INE694C01018,,Unclassified
+nifty500,LALPATHLAB,True,LALPATHLAB,included,INE600L01024,INE600L01024,Healthcare
+nifty500,LAOPALA,False,LAOPALA,multiple_archive_isins,INE059D01012|INE059D01020,,
+nifty500,LATENTVIEW,False,LATENTVIEW,gaps_after_first_bar,INE0I7C01011,,Unclassified
+nifty500,LAXMIMACH,False,LAXMIMACH,gaps_after_first_bar,INE269B01029,,Unclassified
+nifty500,LEMONTREE,True,LEMONTREE,included,INE970X01018,INE970X01018,Consumer Services
+nifty500,LENSKART,True,LENSKART,included,INE956O01016,INE956O01016,Consumer Services
+nifty500,LGBBROSLTD,False,LGBBROSLTD,included,INE337A01034,INE337A01034,Unclassified
+nifty500,LGEINDIA,True,LGEINDIA,included,INE324D01010,INE324D01010,Consumer Durables
+nifty500,LINDEINDIA,True,LINDEINDIA,included,INE473A01011,INE473A01011,Chemicals
+nifty500,LITL,False,LITL,gaps_after_first_bar,INE785C01048,,Unclassified
+nifty500,LLOYDSME,True,LLOYDSME,included,INE281B01032,INE281B01032,Metals & Mining
+nifty500,LODHA,True,LODHA,included,INE670K01029,INE670K01029,Realty
+nifty500,LOVABLE,False,LOVABLE,gaps_after_first_bar,INE597L01014,,Unclassified
+nifty500,LTFOODS,True,LTFOODS,included,INE818H01020,INE818H01020,Fast Moving Consumer Goods
+nifty500,LTI,False,LTM,included,INE214T01019,INE214T01019,Information Technology
+nifty500,LTTS,True,LTTS,included,INE010V01017,INE010V01017,Information Technology
+nifty500,LUXIND,False,LUXIND,multiple_archive_isins,INE150G01012|INE150G01020,,
+nifty500,LXCHEM,False,LXCHEM,included,INE576O01020,INE576O01020,Unclassified
+nifty500,MAGMA,False,POONAWALLA,included,INE511C01022,INE511C01022,Financial Services
+nifty500,MAHABANK,True,MAHABANK,included,INE457A01014,INE457A01014,Financial Services
+nifty500,MAHINDCIE,False,CIEINDIA,included,INE536H01010,INE536H01010,Automobile and Auto Components
+nifty500,MAHLIFE,False,MAHLIFE,included,INE813A01018,INE813A01018,Unclassified
+nifty500,MAHLOG,False,MAHLOG,included,INE766P01016,INE766P01016,Unclassified
+nifty500,MAHSCOOTER,False,MAHSCOOTER,gaps_after_first_bar,INE288A01013,,Unclassified
+nifty500,MAHSEAMLES,False,MAHSEAMLES,included,INE271B01025,INE271B01025,Unclassified
+nifty500,MANAPPURAM,True,MANAPPURAM,included,INE522D01027,INE522D01027,Financial Services
+nifty500,MANDHANA,False,MANDHANA,gaps_after_first_bar,INE087J01010,,Unclassified
+nifty500,MANGCHEFER,False,MANGCHEFER,gaps_after_first_bar,INE558B01017,,Unclassified
+nifty500,MANPASAND,False,MANPASAND,gaps_after_first_bar,INE122R01018,,Unclassified
+nifty500,MANYAVAR,False,MANYAVAR,included,INE825V01034,INE825V01034,Unclassified
+nifty500,MAPMYINDIA,False,MAPMYINDIA,included,INE0BV301023,INE0BV301023,Unclassified
+nifty500,MARKSANS,False,MARKSANS,included,INE750C01026,INE750C01026,Unclassified
+nifty500,MASFIN,False,MASFIN,included,INE348L01012,INE348L01012,Unclassified
+nifty500,MASTEK,False,MASTEK,gaps_after_first_bar,INE759A01021,,Unclassified
+nifty500,MAX,False,MFSL,included,INE180A01020,INE180A01020,Financial Services
+nifty500,MAXHEALTH,True,MAXHEALTH,included,INE027H01010,INE027H01010,Healthcare
+nifty500,MAXINDIA,False,MAXINDIA,gaps_after_first_bar,INE153U01017,,Unclassified
+nifty500,MAYURUNIQ,False,MAYURUNIQ,included,INE040D01038,INE040D01038,Unclassified
+nifty500,MAZDOCK,True,MAZDOCK,included,INE249Z01012|INE249Z01020,INE249Z01020,Capital Goods
+nifty500,MBLINFRA,False,MBLINFRA,gaps_after_first_bar,INE912H01013,,Unclassified
+nifty500,MCDOWELL-N,False,MCDOWELL-N,multiple_archive_isins,INE854D01016|INE854D01024,,
+nifty500,MCLEODRUSS,False,MCLEODRUSS,gaps_after_first_bar,INE942G01012,,Unclassified
+nifty500,MCX,True,MCX,insufficient_bars,INE745G01035|INE745G01043,,Financial Services
+nifty500,MEDANTA,True,MEDANTA,included,INE474Q01031,INE474Q01031,Healthcare
+nifty500,MEDPLUS,False,MEDPLUS,included,INE804L01022,INE804L01022,Unclassified
+nifty500,MEESHO,True,MEESHO,included,INE0VDM01015,INE0VDM01015,Consumer Services
+nifty500,MERCATOR,False,MERCATOR,gaps_after_first_bar,INE934B01028,,Unclassified
+nifty500,METALFORGE,False,METALFORGE,gaps_after_first_bar,INE425A01011,,Unclassified
+nifty500,METROBRAND,False,METROBRAND,included,INE317I01021,INE317I01021,Unclassified
+nifty500,METROPOLIS,False,METROPOLIS,included,INE112L01020,INE112L01020,Unclassified
+nifty500,MFL,False,MFL,archive_isin_already_bound,INE071N01016,,
+nifty500,MFSL,True,MFSL,included,INE180A01020,INE180A01020,Financial Services
+nifty500,MGL,True,MGL,included,INE002S01010,INE002S01010,Oil Gas & Consumable Fuels
+nifty500,MHRIL,False,MHRIL,included,INE998I01010,INE998I01010,Unclassified
+nifty500,MIDHANI,False,MIDHANI,included,INE099Z01011,INE099Z01011,Unclassified
+nifty500,MINDACORP,True,MINDACORP,included,INE842C01021,INE842C01021,Automobile and Auto Components
+nifty500,MINDAIND,False,MINDAIND,multiple_archive_isins,INE405E01015|INE405E01023,,
+nifty500,MINDTREE,False,MINDTREE,gaps_after_first_bar,INE018I01017,,Unclassified
+nifty500,MOIL,False,MOIL,included,INE490G01020,INE490G01020,Unclassified
+nifty500,MONNETISPA,False,MONNETISPA,gaps_after_first_bar,INE743C01013,,Unclassified
+nifty500,MONSANTO,False,MONSANTO,gaps_after_first_bar,INE274B01011,,Unclassified
+nifty500,MOTHERSON,True,MOTHERSON,included,INE775A01035,INE775A01035,Automobile and Auto Components
+nifty500,MSUMI,True,MSUMI,included,INE0FS801015,INE0FS801015,Automobile and Auto Components
+nifty500,MTARTECH,True,MTARTECH,snapshot_series_not_EQ,INE864I01014,,Capital Goods
+nifty500,MTEDUCARE,False,MTEDUCARE,gaps_after_first_bar,INE472M01018,,Unclassified
+nifty500,MTNL,False,MTNL,gaps_after_first_bar,INE153A01019,,Unclassified
+nifty500,MUNJALSHOW,False,MUNJALSHOW,included,INE577A01027,INE577A01027,Unclassified
+nifty500,MYSOREBANK,False,MYSOREBANK,gaps_after_first_bar,INE651A01020,,Unclassified
+nifty500,NAVA,True,NAVA,included,INE725A01022|INE725A01030,INE725A01030,Power
+nifty500,NAVINFLUOR,True,NAVINFLUOR,included,INE048G01018|INE048G01026,INE048G01026,Chemicals
+nifty500,NAVKARCORP,False,NAVKARCORP,included,INE278M01019,INE278M01019,Unclassified
+nifty500,NAVNETEDUL,False,NAVNETEDUL,included,INE060A01024,INE060A01024,Unclassified
+nifty500,NAZARA,False,NAZARA,multiple_archive_isins,INE418L01021|INE418L01047,,
+nifty500,NBVENTURES,False,NBVENTURES,gaps_after_first_bar,INE725A01022,,Unclassified
+nifty500,NDTV,False,NDTV,gaps_after_first_bar,INE155G01029,,Unclassified
+nifty500,NESCO,False,NESCO,multiple_archive_isins,INE317F01027|INE317F01035,,
+nifty500,NESTLEIND,True,NESTLEIND,included,INE239A01016|INE239A01024,INE239A01024,Fast Moving Consumer Goods
+nifty500,NETWEB,True,NETWEB,included,INE0NT901020,INE0NT901020,Information Technology
+nifty500,NETWORK18,False,NETWORK18,gaps_after_first_bar,INE870H01013,,Unclassified
+nifty500,NEULANDLAB,True,NEULANDLAB,included,INE794A01010,INE794A01010,Healthcare
+nifty500,NEWGEN,False,NEWGEN,gaps_after_first_bar,INE619B01017,,Unclassified
+nifty500,NFL,False,NFL,included,INE870D01012,INE870D01012,Unclassified
+nifty500,NH,True,NH,included,INE410P01011,INE410P01011,Healthcare
+nifty500,NIACL,True,NIACL,included,INE470Y01017,INE470Y01017,Financial Services
+nifty500,NIITLTD,False,NIITLTD,gaps_after_first_bar,INE161A01038,,Unclassified
+nifty500,NILKAMAL,False,NILKAMAL,included,INE310A01015,INE310A01015,Unclassified
+nifty500,NITINFIRE,False,NITINFIRE,gaps_after_first_bar,INE489H01020,,Unclassified
+nifty500,NIVABUPA,False,NIVABUPA,included,INE995S01015,INE995S01015,Unclassified
+nifty500,NMDC,True,NMDC,included,INE584A01023,INE584A01023,Metals & Mining
+nifty500,NOCIL,False,NOCIL,included,INE163A01018,INE163A01018,Unclassified
+nifty500,NOIDATOLL,False,NOIDATOLL,gaps_after_first_bar,INE781B01015,,Unclassified
+nifty500,NTPCGREEN,True,NTPCGREEN,included,INE0ONG01011,INE0ONG01011,Power
+nifty500,NUVAMA,True,NUVAMA,insufficient_bars,INE531F01015|INE531F01023,,Financial Services
+nifty500,NUVOCO,True,NUVOCO,included,INE118D01016,INE118D01016,Construction Materials
+nifty500,NYKAA,True,NYKAA,included,INE388Y01029,INE388Y01029,Consumer Services
+nifty500,OCL,False,OCL,gaps_after_first_bar,INE290B01025,,Unclassified
+nifty500,OLAELEC,True,OLAELEC,included,INE0LXG01040,INE0LXG01040,Automobile and Auto Components
+nifty500,OLECTRA,True,OLECTRA,gaps_after_first_bar,INE260D01016,,Automobile and Auto Components
+nifty500,OMAXE,False,OMAXE,gaps_after_first_bar,INE800H01010,,Unclassified
+nifty500,ONESOURCE,True,ONESOURCE,included,INE013P01021,INE013P01021,Healthcare
+nifty500,OPTOCIRCUI,False,OPTOCIRCUI,gaps_after_first_bar,INE808B01016,,Unclassified
+nifty500,ORCHIDCHEM,False,ORCHIDCHEM,gaps_after_first_bar,INE191A01019,,Unclassified
+nifty500,ORIENTCEM,False,ORIENTCEM,included,INE876N01018,INE876N01018,Unclassified
+nifty500,ORIENTELEC,False,ORIENTELEC,included,INE142Z01019,INE142Z01019,Unclassified
+nifty500,ORIENTREF,False,RHIM,included,INE743M01012,INE743M01012,Capital Goods
+nifty500,ORISSAMINE,False,ORISSAMINE,gaps_after_first_bar,INE725E01024,,Unclassified
+nifty500,PAPERPROD,False,PAPERPROD,archive_isin_already_bound,INE275B01026,,
+nifty500,PARADEEP,True,PARADEEP,included,INE088F01024,INE088F01024,Chemicals
+nifty500,PARAGMILK,False,PARAGMILK,included,INE883N01014,INE883N01014,Unclassified
+nifty500,PARSVNATH,False,PARSVNATH,gaps_after_first_bar,INE561H01026,,Unclassified
+nifty500,PATANJALI,True,PATANJALI,included,INE619A01035,INE619A01035,Fast Moving Consumer Goods
+nifty500,PATELENG,False,PATELENG,gaps_after_first_bar,INE244B01030,,Unclassified
+nifty500,PAYTM,True,PAYTM,included,INE982J01020,INE982J01020,Financial Services
+nifty500,PCJEWELLER,False,PCJEWELLER,multiple_archive_isins,INE785M01013|INE785M01021,,
+nifty500,PEL,False,PEL,gaps_after_first_bar,INE140A01024,,Unclassified
+nifty500,PENIND,False,PENIND,gaps_after_first_bar,INE932A01024,,Unclassified
+nifty500,PENINLAND,False,PENINLAND,gaps_after_first_bar,INE138A01028,,Unclassified
+nifty500,PFIZER,False,PFIZER,included,INE182A01018,INE182A01018,Unclassified
+nifty500,PFOCUS,True,PFOCUS,included,INE367G01038,INE367G01038,Media Entertainment & Publication
+nifty500,PFS,False,PFS,gaps_after_first_bar,INE560K01014,,Unclassified
+nifty500,PGEL,True,PGEL,included,INE457L01011|INE457L01029,INE457L01029,Consumer Durables
+nifty500,PGHH,False,PGHH,included,INE179A01014,INE179A01014,Unclassified
+nifty500,PGHL,False,PGHL,included,INE199A01012,INE199A01012,Unclassified
+nifty500,PHILIPCARB,False,PHILIPCARB,multiple_archive_isins,INE602A01015|INE602A01023,,
+nifty500,PINELABS,True,PINELABS,included,INE15B701018,INE15B701018,Financial Services
+nifty500,PIRAMALFIN,True,PIRAMALFIN,included,INE202B01038,INE202B01038,Financial Services
+nifty500,PNCINFRA,False,PNCINFRA,multiple_archive_isins,INE195J01011|INE195J01029,,
+nifty500,POLARIS,False,POLARIS,gaps_after_first_bar,INE763A01023,,Unclassified
+nifty500,POLICYBZR,True,POLICYBZR,included,INE417T01026,INE417T01026,Financial Services
+nifty500,POLYCAB,True,POLYCAB,included,INE455K01017,INE455K01017,Capital Goods
+nifty500,POLYMED,True,POLYMED,included,INE205C01013|INE205C01021,INE205C01021,Healthcare
+nifty500,POLYPLEX,False,POLYPLEX,included,INE633B01018,INE633B01018,Unclassified
+nifty500,POONAWALLA,True,POONAWALLA,included,INE511C01022,INE511C01022,Financial Services
+nifty500,POWERINDIA,True,POWERINDIA,included,INE07Y701011,INE07Y701011,Capital Goods
+nifty500,PRAJIND,False,PRAJIND,gaps_after_first_bar,INE074A01025,,Unclassified
+nifty500,PRAKASH,False,PRAKASH,gaps_after_first_bar,INE603A01013,,Unclassified
+nifty500,PREMIERENE,True,PREMIERENE,included,INE0BS701011,INE0BS701011,Capital Goods
+nifty500,PRINCEPIPE,False,PRINCEPIPE,included,INE689W01016,INE689W01016,Unclassified
+nifty500,PRIVISCL,True,PRIVISCL,included,INE959A01019,INE959A01019,Chemicals
+nifty500,PSPPROJECT,False,PSPPROJECT,included,INE488V01015,INE488V01015,Unclassified
+nifty500,PTC,False,PTC,gaps_after_first_bar,INE877F01012,,Unclassified
+nifty500,PTCIL,True,PTCIL,included,INE596F01018,INE596F01018,Capital Goods
+nifty500,PUNJLLOYD,False,PUNJLLOYD,gaps_after_first_bar,INE701B01021,,Unclassified
+nifty500,PURVA,False,PURVA,gaps_after_first_bar,INE323I01011,,Unclassified
+nifty500,PWL,True,PWL,included,INE0LP301011,INE0LP301011,Consumer Services
+nifty500,QUESS,False,QUESS,gaps_after_first_bar,INE615P01015,,Unclassified
+nifty500,RAILTEL,True,RAILTEL,included,INE0DD101019,INE0DD101019,Telecommunication
+nifty500,RAIN,False,RAIN,gaps_after_first_bar,INE855B01025,,Unclassified
+nifty500,RAJESHEXPO,False,RAJESHEXPO,gaps_after_first_bar,INE343B01030,,Unclassified
+nifty500,RAJTV,False,RAJTV,multiple_archive_isins,INE952H01019|INE952H01027,,
+nifty500,RALLIS,False,RALLIS,included,INE613A01020,INE613A01020,Unclassified
+nifty500,RAMCOIND,False,RAMCOIND,gaps_after_first_bar,INE614A01028,,Unclassified
+nifty500,RAMCOSYS,False,RAMCOSYS,gaps_after_first_bar,INE246B01019,,Unclassified
+nifty500,RASOYPR,False,RASOYPR,gaps_after_first_bar,INE904G01038,,Unclassified
+nifty500,RATNAMANI,False,RATNAMANI,included,INE703B01027,INE703B01027,Unclassified
+nifty500,RAYMOND,False,RAYMOND,gaps_after_first_bar,INE301A01014,,Unclassified
+nifty500,RAYMONDLSL,False,RAYMONDLSL,included,INE02ID01020,INE02ID01020,Unclassified
+nifty500,RBA,False,RBA,included,INE07T201019,INE07T201019,Unclassified
+nifty500,RCF,False,RCF,included,INE027A01015,INE027A01015,Unclassified
+nifty500,RCOM,False,RCOM,gaps_after_first_bar,INE330H01018,,Unclassified
+nifty500,REIAGROLTD,False,REIAGROLTD,gaps_after_first_bar,INE385B01031,,Unclassified
+nifty500,RELAXO,False,RELAXO,included,INE131B01039,INE131B01039,Unclassified
+nifty500,RELCAPITAL,False,RELCAPITAL,gaps_after_first_bar,INE013A01015,,Unclassified
+nifty500,RELIGARE,False,RELIGARE,included,INE621H01010,INE621H01010,Unclassified
+nifty500,RELINFRA,False,RELINFRA,gaps_after_first_bar,INE036A01016,,Unclassified
+nifty500,RENUKA,False,RENUKA,gaps_after_first_bar,INE087H01022,,Unclassified
+nifty500,RESPONIND,False,RESPONIND,gaps_after_first_bar,INE688D01026,,Unclassified
+nifty500,RHFL,False,RHFL,gaps_after_first_bar,INE217K01011,,Unclassified
+nifty500,RICOAUTO,False,RICOAUTO,gaps_after_first_bar,INE209B01025,,Unclassified
+nifty500,RIIL,False,RIIL,included,INE046A01015,INE046A01015,Unclassified
+nifty500,RKFORGE,True,RKFORGE,included,INE399G01015|INE399G01023,INE399G01023,Automobile and Auto Components
+nifty500,RNAM,False,NAM-INDIA,included,INE298J01013,INE298J01013,Financial Services
+nifty500,RNAVAL,False,RNAVAL,gaps_after_first_bar,INE542F01012,,Unclassified
+nifty500,ROLTA,False,ROLTA,gaps_after_first_bar,INE293A01013,,Unclassified
+nifty500,ROSSARI,False,ROSSARI,included,INE02A801020,INE02A801020,Unclassified
+nifty500,ROUTE,False,ROUTE,included,INE450U01017,INE450U01017,Unclassified
+nifty500,RPOWER,True,RPOWER,included,INE614G01033,INE614G01033,Power
+nifty500,RRKABEL,True,RRKABEL,included,INE777K01022,INE777K01022,Capital Goods
+nifty500,RTNINDIA,False,RTNINDIA,gaps_after_first_bar,INE834M01019,,Unclassified
+nifty500,RTNPOWER,False,RTNPOWER,gaps_after_first_bar,INE399K01017,,Unclassified
+nifty500,RUBICON,True,RUBICON,included,INE506V01022,INE506V01022,Healthcare
+nifty500,RUCHISOYA,False,RUCHISOYA,gaps_after_first_bar,INE619A01027,,Unclassified
+nifty500,RUPA,False,RUPA,gaps_after_first_bar,INE895B01021,,Unclassified
+nifty500,RUSTOMJEE,False,RUSTOMJEE,included,INE263M01029,INE263M01029,Unclassified
+nifty500,RVNL,True,RVNL,included,INE415G01027,INE415G01027,Construction
+nifty500,SADBHAV,False,SADBHAV,gaps_after_first_bar,INE226H01026,,Unclassified
+nifty500,SADBHIN,False,SADBHIN,gaps_after_first_bar,INE764L01010,,Unclassified
+nifty500,SAFARI,False,SAFARI,included,INE429E01023,INE429E01023,Unclassified
+nifty500,SAGILITY,True,SAGILITY,included,INE0W2G01015,INE0W2G01015,Information Technology
+nifty500,SAILIFE,True,SAILIFE,included,INE570L01029,INE570L01029,Healthcare
+nifty500,SANOFI,False,SANOFI,gaps_after_first_bar,INE058A01010,,Unclassified
+nifty500,SANSERA,True,SANSERA,included,INE953O01021,INE953O01021,Automobile and Auto Components
+nifty500,SAPPHIRE,False,SAPPHIRE,multiple_archive_isins,INE806T01012|INE806T01020,,
+nifty500,SARDAEN,True,SARDAEN,included,INE385C01013|INE385C01021,INE385C01021,Metals & Mining
+nifty500,SAREGAMA,False,SAREGAMA,multiple_archive_isins,INE979A01017|INE979A01025,,
+nifty500,SBBJ,False,SBBJ,gaps_after_first_bar,INE648A01026,,Unclassified
+nifty500,SBFC,False,SBFC,included,INE423Y01016,INE423Y01016,Unclassified
+nifty500,SBILIFE,True,SBILIFE,included,INE123W01016,INE123W01016,Financial Services
+nifty500,SBT,False,SBT,gaps_after_first_bar,INE654A01024,,Unclassified
+nifty500,SCHNEIDER,True,SCHNEIDER,included,INE839M01018,INE839M01018,Capital Goods
+nifty500,SCI,True,SCI,included,INE109A01011,INE109A01011,Services
+nifty500,SEINV,False,SEINV,gaps_after_first_bar,INE420C01042,,Unclassified
+nifty500,SEQUENT,False,SEQUENT,gaps_after_first_bar,INE807F01027,,Unclassified
+nifty500,SFCL,False,SFCL,gaps_after_first_bar,INE935O01010,,Unclassified
+nifty500,SFL,False,SFL,included,INE916U01025,INE916U01025,Unclassified
+nifty500,SHANKARA,False,SHANKARA,gaps_after_first_bar,INE274V01019,,Unclassified
+nifty500,SHANTIGEAR,False,SHANTIGEAR,included,INE631A01022,INE631A01022,Unclassified
+nifty500,SHARDACROP,False,SHARDACROP,included,INE221J01015,INE221J01015,Unclassified
+nifty500,SHILPAMED,False,SHILPAMED,multiple_archive_isins,INE790G01023|INE790G01031,,
+nifty500,SHILPI,False,SHILPI,gaps_after_first_bar,INE510K01019,,Unclassified
+nifty500,SHK,False,SHK,included,INE500L01026,INE500L01026,Unclassified
+nifty500,SHOPERSTOP,False,SHOPERSTOP,included,INE498B01024,INE498B01024,Unclassified
+nifty500,SHRENUJ,False,SHRENUJ,gaps_after_first_bar,INE633A01028,,Unclassified
+nifty500,SHRIPISTON,True,SHRIPISTON,gaps_after_first_bar,INE526E01018,,Automobile and Auto Components
+nifty500,SHYAMMETL,True,SHYAMMETL,included,INE810G01011,INE810G01011,Capital Goods
+nifty500,SIGNATURE,True,SIGNATURE,included,INE903U01023,INE903U01023,Realty
+nifty500,SIMPLEXINF,False,SIMPLEXINF,gaps_after_first_bar,INE059B01024,,Unclassified
+nifty500,SINTEX,False,SINTEX,gaps_after_first_bar,INE429C01035,,Unclassified
+nifty500,SIS,False,SIS,multiple_archive_isins,INE285J01010|INE285J01028,,
+nifty500,SITICABLE,False,SITICABLE,gaps_after_first_bar,INE965H01011,,Unclassified
+nifty500,SITINET,False,SITINET,archive_isin_already_bound,INE965H01011,,
+nifty500,SJVN,True,SJVN,included,INE002L01015,INE002L01015,Power
+nifty500,SKFINDIA,False,SKFINDIA,gaps_after_first_bar,INE640A01023,,Unclassified
+nifty500,SMLISUZU,False,SMLISUZU,gaps_after_first_bar,INE294B01019,,Unclassified
+nifty500,SNOWMAN,False,SNOWMAN,included,INE734N01019,INE734N01019,Unclassified
+nifty500,SOLARA,False,SOLARA,gaps_after_first_bar,INE624Z01016,,Unclassified
+nifty500,SOLARINDS,True,SOLARINDS,included,INE343H01011|INE343H01029,INE343H01029,Chemicals
+nifty500,SOMANYCERA,False,SOMANYCERA,gaps_after_first_bar,INE355A01028,,Unclassified
+nifty500,SONASTEER,False,SONASTEER,archive_isin_already_bound,INE643A01035,,
+nifty500,SONATSOFTW,False,SONATSOFTW,gaps_after_first_bar,INE269A01021,,Unclassified
+nifty500,SOUTHBANK,False,SOUTHBANK,included,INE683A01023,INE683A01023,Unclassified
+nifty500,SPANDANA,False,SPANDANA,gaps_after_first_bar,INE572J01011,,Unclassified
+nifty500,SPARC,False,SPARC,gaps_after_first_bar,INE232I01014,,Unclassified
+nifty500,SPICEJET,False,SPICEJET,gaps_after_first_bar,INE285B01017,,Unclassified
+nifty500,SPLPETRO,False,SPLPETRO,multiple_archive_isins,INE663A01025|INE663A01033,,
+nifty500,SPTL,False,SPTL,gaps_after_first_bar,INE501W01021,,Unclassified
+nifty500,SREINFRA,False,SREINFRA,gaps_after_first_bar,INE872A01014,,Unclassified
+nifty500,SRIPIPES,False,SRIPIPES,gaps_after_first_bar,INE943C01027,,Unclassified
+nifty500,STAR,False,STAR,gaps_after_first_bar,INE939A01011,,Unclassified
+nifty500,STARCEMENT,False,STARCEMENT,included,INE460H01021,INE460H01021,Unclassified
+nifty500,STARHEALTH,True,STARHEALTH,included,INE575P01011,INE575P01011,Financial Services
+nifty500,STCINDIA,False,STCINDIA,gaps_after_first_bar,INE655A01013,,Unclassified
+nifty500,STLTECH,True,STLTECH,snapshot_series_not_EQ,INE089C01029,,Telecommunication
+nifty500,STRTECH,False,STRTECH,archive_isin_already_bound,INE089C01029,,
+nifty500,STYABS,False,STYABS,archive_isin_already_bound,INE189B01011,,
+nifty500,SUDARSCHEM,False,SUDARSCHEM,multiple_archive_isins,INE659A01015|INE659A01023,,
+nifty500,SUMICHEM,True,SUMICHEM,included,INE258G01013,INE258G01013,Chemicals
+nifty500,SUNCLAYLTD,False,SUNCLAYLTD,gaps_after_first_bar,INE105A01035,,Unclassified
+nifty500,SUNDARMFIN,True,SUNDARMFIN,included,INE660A01013,INE660A01013,Financial Services
+nifty500,SUNDRMFAST,False,SUNDRMFAST,included,INE387A01021,INE387A01021,Unclassified
+nifty500,SUNTECK,False,SUNTECK,multiple_archive_isins,INE805D01026|INE805D01034,,
+nifty500,SUPPETRO,False,SUPPETRO,gaps_after_first_bar,INE663A01017,,Unclassified
+nifty500,SUPRAJIT,False,SUPRAJIT,included,INE399C01030,INE399C01030,Unclassified
+nifty500,SUPREMEINF,False,SUPREMEINF,gaps_after_first_bar,INE550H01011,,Unclassified
+nifty500,SUVENPHAR,False,COHANCE,included,INE03QK01018,INE03QK01018,Healthcare
+nifty500,SWANENERGY,False,SWANENERGY,multiple_archive_isins,INE665A01020|INE665A01038,,
+nifty500,SWARAJENG,False,SWARAJENG,included,INE277A01016,INE277A01016,Unclassified
+nifty500,SWIGGY,True,SWIGGY,included,INE00H001014,INE00H001014,Consumer Services
+nifty500,SWSOLAR,False,SWSOLAR,gaps_after_first_bar,INE00M201021,,Unclassified
+nifty500,SYMPHONY,False,SYMPHONY,included,INE225D01027,INE225D01027,Unclassified
+nifty500,SYNGENE,True,SYNGENE,included,INE398R01022,INE398R01022,Healthcare
+nifty500,SYRMA,True,SYRMA,included,INE0DYJ01015,INE0DYJ01015,Capital Goods
+nifty500,TAKE,False,TAKE,gaps_after_first_bar,INE142I01023,,Unclassified
+nifty500,TANLA,False,TANLA,gaps_after_first_bar,INE483C01032,,Unclassified
+nifty500,TARIL,True,TARIL,included,INE763I01026,INE763I01026,Capital Goods
+nifty500,TASTYBITE,False,TASTYBITE,included,INE488B01017,INE488B01017,Unclassified
+nifty500,TATACAP,True,TATACAP,included,INE976I01016,INE976I01016,Financial Services
+nifty500,TATACHEM,True,TATACHEM,included,INE092A01019,INE092A01019,Chemicals
+nifty500,TATACOFFEE,False,TATACOFFEE,multiple_archive_isins,INE493A01019|INE493A01027,,
+nifty500,TATACOMM,True,TATACOMM,included,INE151A01013,INE151A01013,Telecommunication
+nifty500,TATAINVEST,True,TATAINVEST,included,INE672A01018|INE672A01026,INE672A01026,Financial Services
+nifty500,TATAMTRDVR,False,TATAMTRDVR,gaps_after_first_bar,IN9155A01020,,Unclassified
+nifty500,TATASPONGE,False,TATASPONGE,gaps_after_first_bar,INE674A01014,,Unclassified
+nifty500,TATASTLLP,False,TATASTLLP,archive_isin_already_bound,INE674A01014,,
+nifty500,TATATECH,True,TATATECH,included,INE142M01025,INE142M01025,Information Technology
+nifty500,TBOTEK,True,TBOTEK,included,INE673O01025,INE673O01025,Consumer Services
+nifty500,TBZ,False,TBZ,gaps_after_first_bar,INE760L01018,,Unclassified
+nifty500,TCI,False,TCI,gaps_after_first_bar,INE688A01022,,Unclassified
+nifty500,TCIEXP,False,TCIEXP,included,INE586V01016,INE586V01016,Unclassified
+nifty500,TCNSBRANDS,False,TCNSBRANDS,gaps_after_first_bar,INE778U01029,,Unclassified
+nifty500,TDPOWERSYS,True,TDPOWERSYS,insufficient_bars,INE419M01019|INE419M01027|INE419M01035,,Capital Goods
+nifty500,TEAMLEASE,False,TEAMLEASE,included,INE985S01024,INE985S01024,Unclassified
+nifty500,TECHNOE,True,TECHNOE,included,INE285K01026,INE285K01026,Construction
+nifty500,TEGA,True,TEGA,included,INE011K01018,INE011K01018,Capital Goods
+nifty500,TEJASNET,True,TEJASNET,included,INE010J01012,INE010J01012,Telecommunication
+nifty500,TENNIND,True,TENNIND,included,INE19RI01016,INE19RI01016,Automobile and Auto Components
+nifty500,TEXRAIL,False,TEXRAIL,gaps_after_first_bar,INE621L01012,,Unclassified
+nifty500,THANGAMAYL,True,THANGAMAYL,gaps_after_first_bar,INE085J01014,,Consumer Durables
+nifty500,THELEELA,False,THELEELA,included,INE0AQ201015,INE0AQ201015,Unclassified
+nifty500,THYROCARE,False,THYROCARE,included,INE594H01019,INE594H01019,Unclassified
+nifty500,TI,False,TI,gaps_after_first_bar,INE133E01013,,Unclassified
+nifty500,TIDEWATER,False,TIDEWATER,multiple_archive_isins,INE484C01014|INE484C01022|INE484C01030,,
+nifty500,TIMETECHNO,False,TIMETECHNO,included,INE508G01029,INE508G01029,Unclassified
+nifty500,TIMKEN,True,TIMKEN,included,INE325A01013,INE325A01013,Capital Goods
+nifty500,TITAGARH,True,TITAGARH,included,INE615H01020,INE615H01020,Capital Goods
+nifty500,TMB,False,TMB,included,INE668A01016,INE668A01016,Unclassified
+nifty500,TMCV,True,TMCV,included,INE1TAE01010,INE1TAE01010,Capital Goods
+nifty500,TNPL,False,TNPL,included,INE107A01015,INE107A01015,Unclassified
+nifty500,TRAVELFOOD,False,TRAVELFOOD,included,INE103V01028,INE103V01028,Unclassified
+nifty500,TREEHOUSE,False,TREEHOUSE,gaps_after_first_bar,INE040M01013,,Unclassified
+nifty500,TRITURBINE,True,TRITURBINE,included,INE152M01016,INE152M01016,Capital Goods
+nifty500,TRIVENI,False,TRIVENI,gaps_after_first_bar,INE256C01024,,Unclassified
+nifty500,TTKPRESTIG,False,TTKPRESTIG,multiple_archive_isins,INE690A01010|INE690A01028,,
+nifty500,TTML,True,TTML,included,INE517B01013,INE517B01013,Telecommunication
+nifty500,TVSSCS,False,TVSSCS,gaps_after_first_bar,INE395N01027,,Unclassified
+nifty500,TVSSRICHAK,False,TVSSRICHAK,gaps_after_first_bar,INE421C01016,,Unclassified
+nifty500,TVTODAY,False,TVTODAY,included,INE038F01029,INE038F01029,Unclassified
+nifty500,UCOBANK,True,UCOBANK,included,INE691A01018,INE691A01018,Financial Services
+nifty500,UFLEX,False,UFLEX,included,INE516A01017,INE516A01017,Unclassified
+nifty500,UJJIVAN,False,UJJIVAN,gaps_after_first_bar,INE334L01012,,Unclassified
+nifty500,UJJIVANSFB,False,UJJIVANSFB,included,INE551W01018,INE551W01018,Unclassified
+nifty500,UNICHEMLAB,False,UNICHEMLAB,included,INE351A01035,INE351A01035,Unclassified
+nifty500,UNITECH,False,UNITECH,gaps_after_first_bar,INE694A01020,,Unclassified
+nifty500,UNITEDBNK,False,UNITEDBNK,gaps_after_first_bar,INE695A01019,,Unclassified
+nifty500,URBANCO,True,URBANCO,included,INE0CAZ01013,INE0CAZ01013,Consumer Services
+nifty500,USHAMART,True,USHAMART,included,INE228A01035,INE228A01035,Capital Goods
+nifty500,UTIAMC,True,UTIAMC,included,INE094J01016,INE094J01016,Financial Services
+nifty500,UTTAMSTL,False,UTTAMSTL,gaps_after_first_bar,INE699A01011,,Unclassified
+nifty500,VAIBHAVGBL,False,VAIBHAVGBL,multiple_archive_isins,INE884A01019|INE884A01027,,
+nifty500,VAKRANGEE,False,VAKRANGEE,gaps_after_first_bar,INE051B01021,,Unclassified
+nifty500,VALIANTORG,False,VALIANTORG,gaps_after_first_bar,INE565V01010,,Unclassified
+nifty500,VAML,True,VAML,insufficient_bars,INE1CDF01017,,Metals & Mining
+nifty500,VARROC,False,VARROC,included,INE665L01035,INE665L01035,Unclassified
+nifty500,VEDL,True,VEDL,included,INE205A01025,INE205A01025,Metals & Mining
+nifty500,VEDPOWER,True,VEDPOWER,insufficient_bars,INE694L01019,,Power
+nifty500,VENKEYS,False,VENKEYS,included,INE398A01010,INE398A01010,Unclassified
+nifty500,VENTIVE,False,VENTIVE,included,INE781S01027,INE781S01027,Unclassified
+nifty500,VESUVIUS,False,VESUVIUS,multiple_archive_isins,INE386A01015|INE386A01023,,
+nifty500,VGUARD,False,VGUARD,multiple_archive_isins,INE951I01019|INE951I01027,,
+nifty500,VIDEOIND,False,VIDEOIND,gaps_after_first_bar,INE703A01011,,Unclassified
+nifty500,VIJAYA,True,VIJAYA,included,INE043W01024,INE043W01024,Healthcare
+nifty500,VINATIORGA,False,VINATIORGA,multiple_archive_isins,INE410B01029|INE410B01037,,
+nifty500,VIPIND,False,VIPIND,included,INE054A01027,INE054A01027,Unclassified
+nifty500,VISL,True,VISL,insufficient_bars,INE1CLE01013,,Metals & Mining
+nifty500,VIVIDHA,False,VIVIDHA,gaps_after_first_bar,INE370E01029,,Unclassified
+nifty500,VMART,False,VMART,included,INE665J01013,INE665J01013,Unclassified
+nifty500,VMM,True,VMM,included,INE01EA01019,INE01EA01019,Consumer Services
+nifty500,VOGL,True,VOGL,insufficient_bars,INE704J01044,,Oil Gas & Consumable Fuels
+nifty500,VRLLOG,False,VRLLOG,included,INE366I01010,INE366I01010,Unclassified
+nifty500,VSTIND,False,VSTIND,included,INE710A01016,INE710A01016,Unclassified
+nifty500,WAAREEENER,True,WAAREEENER,included,INE377N01017,INE377N01017,Capital Goods
+nifty500,WABAG,False,WABAG,gaps_after_first_bar,INE956G01038,,Unclassified
+nifty500,WESTLIFE,False,WESTLIFE,included,INE274F01020,INE274F01020,Unclassified
+nifty500,WHEELS,False,WHEELS,included,INE715A01015,INE715A01015,Unclassified
+nifty500,WOCKPHARMA,True,WOCKPHARMA,included,INE049B01025,INE049B01025,Healthcare
+nifty500,WONDERLA,False,WONDERLA,included,INE066O01014,INE066O01014,Unclassified
+nifty500,YESBANK,True,YESBANK,included,INE528G01019|INE528G01027|INE528G01035,INE528G01035,Financial Services
+nifty500,ZEELEARN,False,ZEELEARN,gaps_after_first_bar,INE565L01011,,Unclassified
+nifty500,ZENSARTECH,True,ZENSARTECH,included,INE520A01019|INE520A01027,INE520A01027,Information Technology
+nifty500,ZENTEC,True,ZENTEC,included,INE251B01027,INE251B01027,Capital Goods
+nifty500,ZOMATO,False,ETERNAL,included,INE758T01015,INE758T01015,Consumer Services
+nifty500,ZYDUSWELL,True,ZYDUSWELL,included,INE768C01010|INE768C01028,INE768C01028,Fast Moving Consumer Goods

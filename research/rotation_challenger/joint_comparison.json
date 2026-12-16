@@ -1,0 +1,203 @@
+{
+  "status": "historical_only_promotion_inconclusive",
+  "results": [
+    {
+      "candidate": "fast",
+      "control": "swing-growth-v3",
+      "bps": 25,
+      "differences": {
+        "cagr_pct_points": 7.889539133791688,
+        "win_rate_pct_points": 9.826526643329444,
+        "drawdown_pct_points": 1.4088222695007495
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "fast",
+      "control": "swing-growth-v4",
+      "bps": 25,
+      "differences": {
+        "cagr_pct_points": 6.592908463274913,
+        "win_rate_pct_points": 9.949637217242852,
+        "drawdown_pct_points": 0.1311733556425203
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "breadth",
+      "control": "swing-growth-v3",
+      "bps": 25,
+      "differences": {
+        "cagr_pct_points": 6.991876972887523,
+        "win_rate_pct_points": 12.59702431608276,
+        "drawdown_pct_points": 11.887374388866142
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "breadth",
+      "control": "swing-growth-v4",
+      "bps": 25,
+      "differences": {
+        "cagr_pct_points": 5.695246302370748,
+        "win_rate_pct_points": 12.720134889996167,
+        "drawdown_pct_points": 10.609725475007913
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "defensive",
+      "control": "swing-growth-v3",
+      "bps": 25,
+      "differences": {
+        "cagr_pct_points": 0.7622718981350243,
+        "win_rate_pct_points": 13.35907872666278,
+        "drawdown_pct_points": 19.30494173400777
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "defensive",
+      "control": "swing-growth-v4",
+      "bps": 25,
+      "differences": {
+        "cagr_pct_points": -0.5343587723817507,
+        "win_rate_pct_points": 13.482189300576188,
+        "drawdown_pct_points": 18.02729282014954
+      },
+      "all_improved": false
+    },
+    {
+      "candidate": "fast",
+      "control": "swing-growth-v3",
+      "bps": 50,
+      "differences": {
+        "cagr_pct_points": 9.137632369364423,
+        "win_rate_pct_points": 9.793882173327752,
+        "drawdown_pct_points": 7.927255954733944
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "fast",
+      "control": "swing-growth-v4",
+      "bps": 50,
+      "differences": {
+        "cagr_pct_points": 8.09317561213403,
+        "win_rate_pct_points": 8.981257217606355,
+        "drawdown_pct_points": 7.627976281309778
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "breadth",
+      "control": "swing-growth-v3",
+      "bps": 50,
+      "differences": {
+        "cagr_pct_points": 8.286627404337542,
+        "win_rate_pct_points": 12.70864297393932,
+        "drawdown_pct_points": 18.026924579967016
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "breadth",
+      "control": "swing-growth-v4",
+      "bps": 50,
+      "differences": {
+        "cagr_pct_points": 7.242170647107148,
+        "win_rate_pct_points": 11.896018018217923,
+        "drawdown_pct_points": 17.72764490654285
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "defensive",
+      "control": "swing-growth-v3",
+      "bps": 50,
+      "differences": {
+        "cagr_pct_points": 2.4735227851079955,
+        "win_rate_pct_points": 13.264049826187716,
+        "drawdown_pct_points": 26.081846174251353
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "defensive",
+      "control": "swing-growth-v4",
+      "bps": 50,
+      "differences": {
+        "cagr_pct_points": 1.4290660278776013,
+        "win_rate_pct_points": 12.451424870466319,
+        "drawdown_pct_points": 25.782566500827187
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "fast",
+      "control": "swing-growth-v3",
+      "bps": 100,
+      "differences": {
+        "cagr_pct_points": 10.629141443009615,
+        "win_rate_pct_points": 7.476651954380948,
+        "drawdown_pct_points": 15.550865547369632
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "fast",
+      "control": "swing-growth-v4",
+      "bps": 100,
+      "differences": {
+        "cagr_pct_points": 10.86876034249129,
+        "win_rate_pct_points": 7.6350593439203465,
+        "drawdown_pct_points": 16.535027547524827
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "breadth",
+      "control": "swing-growth-v3",
+      "bps": 100,
+      "differences": {
+        "cagr_pct_points": 9.737126833345911,
+        "win_rate_pct_points": 10.453282497913008,
+        "drawdown_pct_points": 25.098373495057782
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "breadth",
+      "control": "swing-growth-v4",
+      "bps": 100,
+      "differences": {
+        "cagr_pct_points": 9.976745732827586,
+        "win_rate_pct_points": 10.611689887452407,
+        "drawdown_pct_points": 26.082535495212976
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "defensive",
+      "control": "swing-growth-v3",
+      "bps": 100,
+      "differences": {
+        "cagr_pct_points": 4.70800203807058,
+        "win_rate_pct_points": 11.148419589426595,
+        "drawdown_pct_points": 34.05085843307427
+      },
+      "all_improved": true
+    },
+    {
+      "candidate": "defensive",
+      "control": "swing-growth-v4",
+      "bps": 100,
+      "differences": {
+        "cagr_pct_points": 4.947620937552255,
+        "win_rate_pct_points": 11.306826978965994,
+        "drawdown_pct_points": 35.03502043322946
+      },
+      "all_improved": true
+    }
+  ]
+}

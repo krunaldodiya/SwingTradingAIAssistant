@@ -45,6 +45,7 @@ DEFAULT_SPLIT_DATE: Final = date(2026, 7, 1)
 DEFAULT_COST_BPS: Final = 25.0
 DEFAULT_MAX_HOLD_SESSIONS: Final = 20
 DEFAULT_TARGET_R: Final = 2.0
+SCHEDULED_PROFILE: Final = "swing-growth-v3"
 DEFAULT_MAX_STOP_ATR: Final = 2.5
 _MAX_SINGLE_DAY_MOVE: Final = 0.35
 _MIN_PRICE_INR: Final = 50.0
@@ -269,6 +270,53 @@ _WALKFORWARD_PROFILES: Final[dict[str, dict[str, object]]] = {
         "max_position_pct": 15.0,
         "min_stop_pct": 1.0,
     },
+    "swing-growth-v4": {
+        "target_r": 3.0,
+        "max_hold": 35,
+        "trail_ema": None,
+        "trail_mode": "low15",
+        "strategies": ("pure_pa_smc_20d_pb",),
+        "breakeven_at_r": None,
+        "ranking": "low_extension",
+        "max_slots": 8,
+        "risk_per_trade": 1.5,
+        "max_sector_positions": 3,
+        "max_correlation": None,
+        "max_heat_pct": 15.0,
+        "risk_scaling": "fixed",
+        "dd_throttle_1": DEFAULT_DD_THROTTLE_1_PCT,
+        "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
+        "bull_trend_regime": True,
+        "allow_bull_trend": True,
+        "bear_sitout_regime": True,
+        "enforce_cash_cap": True,
+        "max_position_pct": 20.0,
+        "min_stop_pct": 1.0,
+    },
+    "swing-growth-v5": {
+        "target_r": 3.0,
+        "max_hold": 35,
+        "trail_ema": None,
+        "trail_mode": "low15",
+        "strategies": ("pure_pa_smc_20d_pb",),
+        "breakeven_at_r": None,
+        "ranking": "low_extension",
+        "max_slots": 8,
+        "risk_per_trade": 1.5,
+        "max_sector_positions": 3,
+        "max_correlation": None,
+        "max_heat_pct": 15.0,
+        "risk_scaling": "fixed",
+        "dd_throttle_1": DEFAULT_DD_THROTTLE_1_PCT,
+        "dd_throttle_2": DEFAULT_DD_THROTTLE_2_PCT,
+        "bull_trend_regime": True,
+        "allow_bull_trend": True,
+        "bear_sitout_regime": True,
+        "bear_sitout_slope_regime": True,
+        "enforce_cash_cap": True,
+        "max_position_pct": 20.0,
+        "min_stop_pct": 1.0,
+    },
 }
 _PROVIDER_IDS: Final = ("bharatstock", "nse-bhavcopy", "upstox")
 _ADJUSTMENT_BASIS: Final = {
@@ -376,6 +424,11 @@ def _parse_adjustment_factor(raw: object) -> float:
 def _read_parquet_rows(pq_file: Path) -> list[tuple[Any, ...]]:
     table: Any = _PARQUET.read_table(pq_file)
     syms = table["symbol"].to_pylist()
+    isins = (
+        table["isin"].to_pylist()
+        if "isin" in table.column_names
+        else [None] * len(syms)
+    )
     sessions = table["session"].to_pylist()
     opens = table["open"].to_pylist()
     highs = table["high"].to_pylist()
@@ -388,7 +441,18 @@ def _read_parquet_rows(pq_file: Path) -> list[tuple[Any, ...]]:
         else [None] * len(syms)
     )
     return list(
-        zip(syms, sessions, opens, highs, lows, closes, vols, factors, strict=False)
+        zip(
+            syms,
+            isins,
+            sessions,
+            opens,
+            highs,
+            lows,
+            closes,
+            vols,
+            factors,
+            strict=False,
+        )
     )
 
 
@@ -397,6 +461,7 @@ def _load_adjusted_daily_bars(
     symbols: set[str] | None = None,
     *,
     provider: str = "bharatstock",
+    expected_isins: dict[str, str] | None = None,
 ) -> dict[str, list[DailyBar]]:
     adjusted_dir = storage_root / "adjusted_daily" / f"provider={provider}"
     by_symbol: dict[str, dict[date, DailyBar]] = {}
@@ -411,10 +476,14 @@ def _load_adjusted_daily_bars(
             rows = _read_parquet_rows(pq_file)
         except (OSError, ValueError):
             continue
-        for sym, sess, op, hi, lo, cl, vol, raw_factor in rows:
+        for sym, isin, sess, op, hi, lo, cl, vol, raw_factor in rows:
             if not isinstance(sym, str) or not isinstance(sess, date):
                 continue
             if symbols is not None and sym not in symbols:
+                continue
+            if expected_isins is not None and (
+                sym not in expected_isins or isin != expected_isins[sym]
+            ):
                 continue
             factor = _parse_adjustment_factor(raw_factor)
             # Newest-retrieved exact provider data wins for duplicate keys.
@@ -437,14 +506,14 @@ _IST: Final = timezone(timedelta(hours=5, minutes=30))
 
 def _symbol_isin_map(storage_root: Path, symbols: set[str]) -> dict[str, str]:
     try:
-        universe = read_historic_nifty_universe(storage_root)
+        legacy_universe = read_historic_nifty_universe(storage_root)
     except Exception:  # noqa: BLE001 - optional 1m coverage may be absent
         return {}
     mapping: dict[str, str] = {}
     for raw_csv in (
-        universe.nifty50_source_csv,
-        universe.nifty100_source_csv,
-        universe.nifty200_source_csv,
+        legacy_universe.nifty50_source_csv,
+        legacy_universe.nifty100_source_csv,
+        legacy_universe.nifty200_source_csv,
     ):
         try:
             rows = csv.DictReader(raw_csv.decode("utf-8").splitlines())
@@ -695,7 +764,7 @@ def _compute_daily_cross_section(
 
 
 def _passes_common_safety(bars: Sequence[DailyBar], idx: int) -> bool:
-    if idx < 119 or idx + 1 >= len(bars):
+    if idx < 119 or idx >= len(bars):
         return False
     cur = bars[idx]
     if cur.close < _MIN_PRICE_INR:
@@ -1088,7 +1157,26 @@ def _regime_for_bar(
     bm20: float | None,
     *,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> tuple[str, bool]:
+    if bear_sitout_regime:
+        pct50 = pct50_by_date.get(all_dates[date_idx])
+        if pct50 is not None and pct50 < 50.0:
+            sit_out = True
+            if bear_sitout_slope_regime:
+                if date_idx < 20:
+                    sit_out = False
+                else:
+                    pct50_prev = pct50_by_date.get(all_dates[date_idx - 20])
+                    if (
+                        pct50_prev is None
+                        or not math.isfinite(pct50_prev)
+                        or pct50 >= pct50_prev
+                    ):
+                        sit_out = False
+            if sit_out:
+                return "WEAK_OR_DETERIORATING", False
     if bull_trend_regime:
         if bm20 is not None and bm20 > 0:
             return "BULL_TREND_POSITIVE", True
@@ -2367,6 +2455,8 @@ def _staged_confirmation(
     pct50_by_date: dict[date, float],
     bm20_by_date: dict[date, float] | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> tuple[int | None, str | None, bool]:
     """Scan the watch window; return (confirm_idx, confirm_label, touched)."""
     touched = False
@@ -2392,6 +2482,8 @@ def _staged_confirmation(
             pct50_by_date,
             None if bm20_by_date is None else bm20_by_date.get(bar_j.session),
             bull_trend_regime=bull_trend_regime,
+            bear_sitout_regime=bear_sitout_regime,
+            bear_sitout_slope_regime=bear_sitout_slope_regime,
         )
         if not healthy_j:
             continue
@@ -2450,6 +2542,8 @@ def _collect_staged_trades(
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
     """Staged lifecycle variant (Plan 93 §3.5): candidate → watch → investable."""
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
@@ -2476,6 +2570,8 @@ def _collect_staged_trades(
                 pct50_by_date,
                 bm20,
                 bull_trend_regime=bull_trend_regime,
+                bear_sitout_regime=bear_sitout_regime,
+                bear_sitout_slope_regime=bear_sitout_slope_regime,
             )
             if (
                 not healthy
@@ -2497,6 +2593,8 @@ def _collect_staged_trades(
                 pct50_by_date=pct50_by_date,
                 bm20_by_date=bm20_by_date,
                 bull_trend_regime=bull_trend_regime,
+                bear_sitout_regime=bear_sitout_regime,
+                bear_sitout_slope_regime=bear_sitout_slope_regime,
             )
             if touched:
                 touched_count += 1
@@ -2616,6 +2714,8 @@ def _collect_strategy_trades_with_counts(
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> tuple[list[SimulatedTrade], dict[str, int]]:
     if strategy_name == "leadership_20d_staged":
         return _collect_staged_trades(
@@ -2636,6 +2736,8 @@ def _collect_strategy_trades_with_counts(
             breakeven_at_r=breakeven_at_r,
             min_atr_pct=min_atr_pct,
             bull_trend_regime=bull_trend_regime,
+            bear_sitout_regime=bear_sitout_regime,
+            bear_sitout_slope_regime=bear_sitout_slope_regime,
         )
     all_dates, bm20_by_date, bm60_by_date, pct20_by_date, pct50_by_date = cross_section
     date_to_global_idx = {d: i for i, d in enumerate(all_dates)}
@@ -2664,15 +2766,21 @@ def _collect_strategy_trades_with_counts(
                 pct50_by_date,
                 bm20,
                 bull_trend_regime=bull_trend_regime,
+                bear_sitout_regime=bear_sitout_regime,
+                bear_sitout_slope_regime=bear_sitout_slope_regime,
             )
             warmup_excluded += _stage2_warmup_increment(strategy_name, idx)
             if strategy_name == "vcp_stage2_vol" and _stage2_insufficient_history(
                 sym_series, idx, bm20, bm60
             ):
                 insufficient_history += 1
-            if not _strategy_triggered(
-                strategy_name, sym_series, idx, bm20, bm60, healthy_regime
-            ) or not _passes_min_atr_pct(sym_series, idx, min_atr_pct):
+            if (
+                idx + 1 >= len(sym_series.bars)
+                or not _strategy_triggered(
+                    strategy_name, sym_series, idx, bm20, bm60, healthy_regime
+                )
+                or not _passes_min_atr_pct(sym_series, idx, min_atr_pct)
+            ):
                 continue
             raw_breakouts += 1
             rs_score = _signal_rs_score(sym_series, idx, bm20, bm60)
@@ -2750,6 +2858,8 @@ def _collect_strategy_trades(
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> list[SimulatedTrade]:
     trades, _counts = _collect_strategy_trades_with_counts(
         strategy_name,
@@ -2771,6 +2881,8 @@ def _collect_strategy_trades(
         breakeven_at_r=breakeven_at_r,
         min_atr_pct=min_atr_pct,
         bull_trend_regime=bull_trend_regime,
+        bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
     )
     return trades
 
@@ -2812,6 +2924,8 @@ def _evaluate_strategy(
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> dict[str, object]:
     intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
@@ -2834,6 +2948,8 @@ def _evaluate_strategy(
         breakeven_at_r=breakeven_at_r,
         min_atr_pct=min_atr_pct,
         bull_trend_regime=bull_trend_regime,
+        bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
     )
     trades = _window_exit_trades(
         trades,
@@ -2864,22 +2980,54 @@ def _evaluate_strategy(
 
 
 def _resolve_eval_symbols(
-    storage_root: Path, symbols: Sequence[str] | None
+    storage_root: Path, symbols: Sequence[str] | None, *, universe: str = "NIFTY_500"
 ) -> tuple[set[str] | None, str]:
     if symbols is not None:
         return set(symbols), "EXPLICIT"
+    if universe == "NIFTY_500":
+        from .fresh_universe import (  # noqa: PLC0415
+            NIFTY500_ARCHIVE,
+            NIFTY500_CURRENT,
+            is_supported_eq,
+            read_nifty500,
+        )
+
+        if not any(
+            (storage_root / path).exists()
+            for path in (NIFTY500_CURRENT, NIFTY500_ARCHIVE)
+        ):
+            return None, "ALL_ADJUSTED"
+        members, _, _ = read_nifty500(storage_root, allow_archive=True)
+        return {
+            symbol for symbol, row in members.items() if is_supported_eq(row)
+        }, "NIFTY_500"
+    if universe != "NIFTY_200":
+        raise ValueError("unsupported evaluation universe")
     try:
-        universe = read_historic_nifty_universe(storage_root)
+        legacy_universe = read_historic_nifty_universe(storage_root)
     except Exception:  # noqa: BLE001 - synthetic test stores may omit retained universe
         return None, "ALL_ADJUSTED"
-    return set(universe.nifty200), "NIFTY_200"
+    return set(legacy_universe.nifty200), "NIFTY_200"
+
+
+def evaluation_membership(
+    storage_root: Path, scope: str, *, start: date, end: date
+) -> MembershipEvidence:
+    """Keep the legacy dated lists out of a Nifty 500 replay."""
+    if scope == "NIFTY_500":
+        return MembershipEvidence(
+            basis="NIFTY_500_SNAPSHOT_ONLY",
+            snapshots=(),
+            reason="Dated Nifty 500 lists are unavailable in the generic replay",
+        )
+    return load_membership_evidence(storage_root, start=start, end=end)
 
 
 def resolve_evaluation_symbols(
-    storage_root: Path, symbols: Sequence[str] | None
+    storage_root: Path, symbols: Sequence[str] | None, *, universe: str = "NIFTY_500"
 ) -> tuple[set[str] | None, str]:
     """Public alias for resolving the evaluation universe."""
-    return _resolve_eval_symbols(storage_root, symbols)
+    return _resolve_eval_symbols(storage_root, symbols, universe=universe)
 
 
 def load_provider_daily_bars(
@@ -2887,9 +3035,12 @@ def load_provider_daily_bars(
     symbols: set[str] | None,
     *,
     provider: str,
+    expected_isins: dict[str, str] | None = None,
 ) -> dict[str, list[DailyBar]]:
     """Public alias for provider-scoped daily bar loading."""
-    return _load_adjusted_daily_bars(storage_root, symbols, provider=provider)
+    return _load_adjusted_daily_bars(
+        storage_root, symbols, provider=provider, expected_isins=expected_isins
+    )
 
 
 def compute_daily_cross_section(
@@ -2930,6 +3081,8 @@ def collect_strategy_trades(
     breakeven_at_r: float | None = None,
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
 ) -> list[SimulatedTrade]:
     """Public alias for strategy trade collection."""
     return _collect_strategy_trades(
@@ -2950,10 +3103,18 @@ def collect_strategy_trades(
         breakeven_at_r=breakeven_at_r,
         min_atr_pct=min_atr_pct,
         bull_trend_regime=bull_trend_regime,
+        bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
     )
 
 
 WALKFORWARD_PROFILES = _WALKFORWARD_PROFILES
+# Completed-close primitives for the scheduled report and causal replay.
+regime_for_bar = _regime_for_bar
+strategy_triggered = _strategy_triggered
+tight_measures = _tight_measures
+signal_rs_score = _signal_rs_score
+passes_common_safety = _passes_common_safety
 PROVIDER_IDS = _PROVIDER_IDS
 RANKING_KEYS = _RANKING_KEYS
 TRAIL_MODES = _TRAIL_MODES
@@ -2987,6 +3148,8 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
     require_top_sector_pct: float | None = None,
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
     profile: str | None = None,
     trail_mode: str | None = None,
 ) -> None:
@@ -3036,6 +3199,10 @@ def _validate_walkforward_options(  # noqa: C901 - explicit option validation
         raise ValueError("min_atr_pct must be finite and non-negative")
     if type(bull_trend_regime) is not bool:
         raise ValueError("bull_trend_regime must be boolean")
+    if type(bear_sitout_regime) is not bool:
+        raise ValueError("bear_sitout_regime must be boolean")
+    if type(bear_sitout_slope_regime) is not bool:
+        raise ValueError("bear_sitout_slope_regime must be boolean")
     if profile is not None and profile not in _WALKFORWARD_PROFILES:
         raise ValueError(f"unsupported profile: {profile}")
     unknown = [s for s in strategies if s not in STRATEGY_DESCRIPTIONS]
@@ -3049,10 +3216,10 @@ def _membership_basis(  # pyright: ignore[reportUnusedFunction]
     if symbols is not None:
         return "EXPLICIT_SELECTION"
     try:
-        universe = read_historic_nifty_universe(storage_root)
+        legacy_universe = read_historic_nifty_universe(storage_root)
     except Exception:  # noqa: BLE001 - current-snapshot fallback is explicit
         return "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED"
-    if start_date is not None and start_date < universe.window_start:
+    if start_date is not None and start_date < legacy_universe.window_start:
         return "CURRENT_SNAPSHOT_SURVIVORSHIP_BIASED"
     return "POINT_IN_TIME_SNAPSHOTS"
 
@@ -3071,6 +3238,8 @@ def _execution_assumptions(
     window_semantics: str,
     breakeven_at_r: float | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
     profile: str | None = None,
     trail_mode: str | None = None,
     strategies: Sequence[str] = (),
@@ -3092,6 +3261,8 @@ def _execution_assumptions(
         "splice_guard_max_daily_move": _MAX_SINGLE_DAY_MOVE,
         "intraday_tiebreak_1m": intraday_tiebreak_1m,
         "bull_trend_regime": bull_trend_regime,
+        "bear_sitout_regime": bear_sitout_regime,
+        "bear_sitout_slope_regime": bear_sitout_slope_regime,
     }
     if profile is not None:
         assumptions["profile"] = profile
@@ -3121,7 +3292,8 @@ def run_walkforward_evaluation(
     *,
     symbols: Sequence[str] | None = None,
     split_date: date = DEFAULT_SPLIT_DATE,
-    provider: str = "bharatstock",
+    provider: str | None = None,
+    universe: str = "NIFTY_500",
     cost_bps: float = DEFAULT_COST_BPS,
     slippage_bps: float = 0.0,
     target_r: float = DEFAULT_TARGET_R,
@@ -3144,10 +3316,17 @@ def run_walkforward_evaluation(
     require_top_sector_pct: float | None = None,
     min_atr_pct: float | None = None,
     bull_trend_regime: bool = False,
+    bear_sitout_regime: bool = False,
+    bear_sitout_slope_regime: bool = False,
     profile: str | None = None,
     trail_mode: str | None = None,
 ) -> dict[str, object]:
     """Run deterministic zero-look-ahead, cost-aware walk-forward evaluation."""
+    wanted_symbols, universe_scope = _resolve_eval_symbols(
+        storage_root, symbols, universe=universe
+    )
+    if provider is None:
+        provider = "nse-bhavcopy" if universe_scope == "NIFTY_500" else "bharatstock"
     _validate_walkforward_options(
         storage_root,
         provider=provider,
@@ -3171,10 +3350,11 @@ def run_walkforward_evaluation(
         require_top_sector_pct=require_top_sector_pct,
         min_atr_pct=min_atr_pct,
         bull_trend_regime=bull_trend_regime,
+        bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
         profile=profile,
     )
 
-    wanted_symbols, universe_scope = _resolve_eval_symbols(storage_root, symbols)
     bars_by_sym = _load_adjusted_daily_bars(
         storage_root, wanted_symbols, provider=provider
     )
@@ -3186,13 +3366,14 @@ def run_walkforward_evaluation(
     }
     cross_section = _compute_daily_cross_section(series_map)
     all_dates = cross_section[0]
-    membership = load_membership_evidence(
+    membership = evaluation_membership(
         storage_root,
+        universe_scope,
         start=start_date or all_dates[0],
         end=end_date or all_dates[-1],
     )
     sector_map = (
-        load_sector_map(storage_root)
+        load_sector_map(storage_root, universe=universe)
         if risk_policy is not None or require_top_sector_pct is not None
         else None
     )
@@ -3252,6 +3433,8 @@ def run_walkforward_evaluation(
             breakeven_at_r=breakeven_at_r,
             min_atr_pct=min_atr_pct,
             bull_trend_regime=bull_trend_regime,
+            bear_sitout_regime=bear_sitout_regime,
+            bear_sitout_slope_regime=bear_sitout_slope_regime,
         )
         if max_slots is not None:
             trades, collect_counts = _collect_strategy_trades_with_counts(
@@ -3273,6 +3456,8 @@ def run_walkforward_evaluation(
                 breakeven_at_r=breakeven_at_r,
                 min_atr_pct=min_atr_pct,
                 bull_trend_regime=bull_trend_regime,
+                bear_sitout_regime=bear_sitout_regime,
+                bear_sitout_slope_regime=bear_sitout_slope_regime,
             )
             trades = _window_exit_trades(
                 trades,
@@ -3382,6 +3567,8 @@ def run_walkforward_evaluation(
         ),
         breakeven_at_r=breakeven_at_r,
         bull_trend_regime=bull_trend_regime,
+        bear_sitout_regime=bear_sitout_regime,
+        bear_sitout_slope_regime=bear_sitout_slope_regime,
         profile=profile,
         strategies=strategies,
     )
@@ -3566,7 +3753,10 @@ def format_walkforward_table(report: dict[str, object]) -> str:
 def _build_cli_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--storage-root", required=True)
-    parser.add_argument("--provider", choices=_PROVIDER_IDS, default="bharatstock")
+    parser.add_argument("--provider", choices=_PROVIDER_IDS)
+    parser.add_argument(
+        "--universe", choices=("NIFTY_500", "NIFTY_200"), default="NIFTY_500"
+    )
     parser.add_argument(
         "--profile",
         choices=tuple(_WALKFORWARD_PROFILES.keys()),
@@ -3604,6 +3794,8 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     parser.add_argument("--allow-unfiltered", action="store_true")
     parser.add_argument("--allow-extended-breadth", action="store_true")
     parser.add_argument("--bull-trend-regime", action="store_true")
+    parser.add_argument("--bear-sitout-regime", action="store_true")
+    parser.add_argument("--bear-sitout-slope-regime", action="store_true")
     parser.add_argument("--disable-risk-controls", action="store_true")
     parser.add_argument("--risk-scaling", choices=("fixed", "dynamic"), default=None)
     parser.add_argument("--dd-throttle-1", type=float, default=None)
@@ -3632,6 +3824,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     profile_name = str(args.profile)
     cfg = _WALKFORWARD_PROFILES[profile_name]
     bull_trend = bool(args.bull_trend_regime) or bool(cfg["bull_trend_regime"])
+    bear_sitout = bool(args.bear_sitout_regime) or bool(
+        cfg.get("bear_sitout_regime", False)
+    )
+    bear_sitout_slope = bool(args.bear_sitout_slope_regime) or bool(
+        cfg.get("bear_sitout_slope_regime", False)
+    )
     allow_bull = bool(args.bull_trend_regime) or bool(cfg["allow_bull_trend"])
     risk_policy = (
         None
@@ -3677,6 +3875,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     report = run_walkforward_evaluation(
         Path(args.storage_root).resolve(),
         provider=args.provider,
+        universe=args.universe,
         split_date=date.fromisoformat(args.split_date),
         cost_bps=args.cost_bps,
         slippage_bps=args.slippage_bps,
@@ -3704,6 +3903,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         require_top_sector_pct=args.require_top_sector_pct,
         min_atr_pct=args.min_atr_pct,
         bull_trend_regime=bull_trend,
+        bear_sitout_regime=bear_sitout,
+        bear_sitout_slope_regime=bear_sitout_slope,
         profile=None if profile_name == "default" else profile_name,
         risk_policy=risk_policy,
     )

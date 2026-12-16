@@ -1,0 +1,22 @@
+rank,day,symbol,removed_price_move_inr,prior_qty,prior_market_value_inr,status,pre_ex_close,ex_close,verified_multiplier,matched_holder_market_move_inr,orders_resume
+1,2026-03-09,CUPID,-256245.0,825.0,331815.0,booked whole-share bonus with verified timing,402.2,91.6,5,46035.0,2026-03-11
+2,2025-09-16,GODFRYPHLP,-144870.0,22.0,225038.0,booked whole-share bonus with verified timing,10229.0,3644.0,3,15466.0,2025-09-18
+3,2021-12-03,IEX,-139771.0,295.0,215217.25,booked whole-share bonus with verified timing,729.55,255.75,3,11121.5,2021-12-13
+4,2022-12-08,BLS,-106732.99999999999,626.0,226236.4,booked whole-share bonus with verified timing,361.4,190.9,2,12770.4,2022-12-22
+5,2015-06-03,ADANIENT,-72760.5,138.0,87906.0,"confirmed in-kind distribution, listed children marked separately",,,,,
+6,2016-12-30,ENGINERSIN,-58385.25,315.0,105950.25,confirmed 1:1 bonus; trading release not verified,,,,,
+7,2022-05-13,BLS,-57498.19999999999,362.0,115025.5,booked whole-share bonus with verified timing,317.75,164.3,2,3927.7,2022-05-27
+8,2022-09-15,BEL,-46084.0,205.0,68859.5,confirmed 2:1 bonus; trading release not verified,,,,,
+9,2017-12-21,BALKRISIND,-45400.25,35.0,87815.0,confirmed 1:1 bonus; trading release not verified,,,,,
+10,2018-09-06,ADANIENT,-26743.5,566.0,119397.7,"confirmed in-kind distribution, ATGL marked separately",,,,,
+11,2015-07-20,AUROPHARMA,-23828.800000000003,32.0,48502.4,retained 1:1 bonus notice; official release verification incomplete,,,,,
+12,2016-12-15,ONGC,-16903.350000000006,171.0,52206.3,1:2 bonus; fractional settlement unresolved,,,,,
+13,2021-03-18,ASTRAL,-11828.8,16.0,39288.0,1:3 bonus; fractional settlement unresolved,,,,,
+14,2019-07-02,UPL,-7885.350000000002,27.0,25601.4,1:2 bonus; fractional settlement unresolved,,,,,
+15,2024-06-19,SOBHA,-6488.299999999988,46.0,99346.2,rights offer; no modeled subscription or rights sale,,,,,
+16,2021-11-11,INDHOTEL,-5638.799999999988,762.0,164058.6,rights offer; no modeled subscription or rights sale,,,,,
+17,2018-04-05,ADANIENT,-2361.5999999999985,128.0,19385.6,"confirmed AGEL distribution, ex-date parent execution requires sequencing review",,,,,
+18,2026-04-30,VEDL,-1004.1,2.0,1547.2,"confirmed in-kind distribution, four children marked separately where held",,,,,
+19,2017-03-09,GAIL,149.5,0.0,0.0,no position before open; exclude new-entry trading P&L from entitlement stress,,,,,
+20,2019-03-06,WIPRO,-86.15000000000003,1.0,363.6,fractional bonus; verified cash-in-lieu unavailable,,,,,
+21,2020-09-16,DEEPAKFERT,-8.400000000000006,1.0,173.4,rights and dividend notice; no verified settlement proceeds,,,,,

@@ -1,0 +1,447 @@
+{
+  "scope": "NIFTY_500",
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ],
+  "baseline_sha256": "8b0d69c8231c248cb6fee992951b0887bdb8d608beccab9e46169926293008b8",
+  "ranking": "50/50 absolute and same-industry momentum midrank, at least three peers",
+  "limitations": "October 2026 classifications; recently recovered names with unknown classification use baseline handling; incomplete historical membership",
+  "quality_coverage": {
+    "threshold": "At least 80% and 10 verified eligible names in every nonempty Fast/Breadth rank",
+    "status": "INSUFFICIENT_POINT_IN_TIME_COVERAGE",
+    "annual": {
+      "2015": {
+        "rank_dates": 100,
+        "momentum_opportunities": 3950,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 1124,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 2645,
+        "triple_AVAILABLE": 138,
+        "quality_opportunities": 138,
+        "single_year_opportunities": 138,
+        "blocked_rank_dates": 100,
+        "triple_CLASSIFICATION_UNKNOWN": 10,
+        "triple_STALE_LATEST_PERIOD": 33
+      },
+      "2016": {
+        "rank_dates": 98,
+        "momentum_opportunities": 4594,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 2792,
+        "triple_STALE_LATEST_PERIOD": 194,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 1594,
+        "triple_CLASSIFICATION_UNKNOWN": 14,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 0,
+        "blocked_rank_dates": 98
+      },
+      "2017": {
+        "rank_dates": 100,
+        "momentum_opportunities": 7275,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 2428,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 4605,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 0,
+        "blocked_rank_dates": 100,
+        "triple_STALE_LATEST_PERIOD": 242
+      },
+      "2018": {
+        "rank_dates": 98,
+        "momentum_opportunities": 4957,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 1636,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 3067,
+        "triple_STALE_LATEST_PERIOD": 247,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 0,
+        "blocked_rank_dates": 98,
+        "triple_CLASSIFICATION_UNKNOWN": 7
+      },
+      "2019": {
+        "rank_dates": 98,
+        "momentum_opportunities": 4787,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 2234,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 2309,
+        "triple_STALE_LATEST_PERIOD": 236,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 0,
+        "blocked_rank_dates": 98,
+        "triple_CLASSIFICATION_UNKNOWN": 8
+      },
+      "2020": {
+        "rank_dates": 100,
+        "momentum_opportunities": 6569,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 3422,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 2891,
+        "triple_STALE_LATEST_PERIOD": 214,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 0,
+        "blocked_rank_dates": 100,
+        "triple_CLASSIFICATION_UNKNOWN": 42
+      },
+      "2021": {
+        "rank_dates": 100,
+        "momentum_opportunities": 15008,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 8335,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 6399,
+        "triple_STALE_LATEST_PERIOD": 244,
+        "triple_CLASSIFICATION_UNKNOWN": 30,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 0,
+        "blocked_rank_dates": 100
+      },
+      "2022": {
+        "rank_dates": 100,
+        "momentum_opportunities": 8914,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 5060,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 3631,
+        "triple_STALE_LATEST_PERIOD": 145,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 0,
+        "blocked_rank_dates": 100,
+        "triple_CLASSIFICATION_UNKNOWN": 78
+      },
+      "2023": {
+        "rank_dates": 98,
+        "momentum_opportunities": 16141,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 7325,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 8685,
+        "triple_STALE_LATEST_PERIOD": 53,
+        "triple_CLASSIFICATION_UNKNOWN": 36,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 5761,
+        "blocked_rank_dates": 98,
+        "triple_NONCONSECUTIVE_PERIODS": 42,
+        "single_year_covered_rank_dates": 64,
+        "single_year_changed_ranks": 62
+      },
+      "2024": {
+        "rank_dates": 100,
+        "momentum_opportunities": 24104,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 12669,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 11229,
+        "triple_STALE_LATEST_PERIOD": 21,
+        "triple_CLASSIFICATION_UNKNOWN": 82,
+        "quality_opportunities": 0,
+        "single_year_opportunities": 11708,
+        "single_year_covered_rank_dates": 100,
+        "blocked_rank_dates": 100,
+        "triple_NONCONSECUTIVE_PERIODS": 103,
+        "single_year_changed_ranks": 100
+      },
+      "2025": {
+        "rank_dates": 98,
+        "momentum_opportunities": 13464,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 7133,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 6146,
+        "triple_CLASSIFICATION_UNKNOWN": 15,
+        "quality_opportunities": 53,
+        "single_year_opportunities": 3671,
+        "single_year_covered_rank_dates": 74,
+        "blocked_rank_dates": 98,
+        "single_year_changed_ranks": 61,
+        "triple_NONCONSECUTIVE_PERIODS": 55,
+        "triple_STALE_LATEST_PERIOD": 62,
+        "triple_AVAILABLE": 53
+      },
+      "2026": {
+        "rank_dates": 94,
+        "momentum_opportunities": 14167,
+        "triple_NO_FACTS_FOR_HISTORICAL_ISIN": 7605,
+        "triple_INSUFFICIENT_PUBLISHED_PERIODS": 6374,
+        "triple_STALE_LATEST_PERIOD": 72,
+        "triple_AVAILABLE": 111,
+        "quality_opportunities": 111,
+        "single_year_opportunities": 121,
+        "blocked_rank_dates": 94,
+        "triple_CLASSIFICATION_UNKNOWN": 5
+      }
+    },
+    "admitted_facts": 847,
+    "issuers_with_facts": 490,
+    "distinct_fiscal_periods_by_isin": {
+      "1": 164,
+      "2": 322,
+      "3": 4,
+      "5": 2,
+      "4": 2
+    },
+    "three_period_isins": [
+      "INE002A01018",
+      "INE021A01026",
+      "INE030A01027",
+      "INE040A01026",
+      "INE044A01036",
+      "INE200M01013",
+      "INE494B01023",
+      "INE855B01025"
+    ],
+    "three_period_replay_names": {
+      "ASIANPAINT": {
+        "isin": "INE021A01026",
+        "stage_counts": {
+          "AVAILABLE": 64,
+          "STALE_LATEST_PERIOD": 631
+        }
+      },
+      "HINDUNILVR": {
+        "isin": "INE030A01027",
+        "stage_counts": {
+          "AVAILABLE": 60,
+          "STALE_LATEST_PERIOD": 513,
+          "NONCONSECUTIVE_PERIODS": 68
+        }
+      },
+      "INE855B01025": {
+        "isin": "INE855B01025",
+        "stage_counts": {
+          "CLASSIFICATION_UNKNOWN": 4
+        }
+      },
+      "RELIANCE": {
+        "isin": "INE002A01018",
+        "stage_counts": {
+          "AVAILABLE": 14,
+          "STALE_LATEST_PERIOD": 597,
+          "NONCONSECUTIVE_PERIODS": 132
+        }
+      },
+      "SUNPHARMA": {
+        "isin": "INE044A01036",
+        "stage_counts": {
+          "INSUFFICIENT_PUBLISHED_PERIODS": 580,
+          "AVAILABLE": 68,
+          "STALE_LATEST_PERIOD": 4
+        }
+      },
+      "TVSMOTOR": {
+        "isin": "INE494B01023",
+        "stage_counts": {
+          "INSUFFICIENT_PUBLISHED_PERIODS": 701,
+          "AVAILABLE": 96,
+          "STALE_LATEST_PERIOD": 18
+        }
+      }
+    },
+    "filing_recovery_priority": {
+      "2015\u20132019": [
+        [
+          "RELIANCE",
+          350
+        ],
+        [
+          "INDUSINDBK",
+          334
+        ],
+        [
+          "DIVISLAB",
+          329
+        ],
+        [
+          "MARUTI",
+          326
+        ],
+        [
+          "VOLTAS",
+          320
+        ],
+        [
+          "HAVELLS",
+          317
+        ],
+        [
+          "TITAN",
+          311
+        ],
+        [
+          "HCLTECH",
+          306
+        ],
+        [
+          "ASIANPAINT",
+          304
+        ],
+        [
+          "PETRONET",
+          298
+        ],
+        [
+          "HINDUNILVR",
+          298
+        ],
+        [
+          "DABUR",
+          297
+        ],
+        [
+          "INFY",
+          292
+        ],
+        [
+          "PIDILITIND",
+          291
+        ],
+        [
+          "TCS",
+          288
+        ],
+        [
+          "UPL",
+          282
+        ],
+        [
+          "HINDPETRO",
+          279
+        ],
+        [
+          "ULTRACEMCO",
+          279
+        ],
+        [
+          "BPCL",
+          277
+        ],
+        [
+          "MRF",
+          277
+        ],
+        [
+          "ADANIPORTS",
+          273
+        ],
+        [
+          "TATAELXSI",
+          267
+        ],
+        [
+          "TVSMOTOR",
+          265
+        ],
+        [
+          "BIOCON",
+          265
+        ],
+        [
+          "ASHOKLEY",
+          262
+        ]
+      ],
+      "2020\u20132026": [
+        [
+          "TORNTPHARM",
+          535
+        ],
+        [
+          "JSWSTEEL",
+          514
+        ],
+        [
+          "APOLLOHOSP",
+          513
+        ],
+        [
+          "CUMMINSIND",
+          508
+        ],
+        [
+          "BHARTIARTL",
+          505
+        ],
+        [
+          "FEDERALBNK",
+          500
+        ],
+        [
+          "JINDALSTEL",
+          491
+        ],
+        [
+          "TITAN",
+          488
+        ],
+        [
+          "GRASIM",
+          487
+        ],
+        [
+          "ICICIBANK",
+          485
+        ],
+        [
+          "M&M",
+          479
+        ],
+        [
+          "SUNPHARMA",
+          474
+        ],
+        [
+          "CHOLAFIN",
+          473
+        ],
+        [
+          "DIVISLAB",
+          471
+        ],
+        [
+          "SIEMENS",
+          467
+        ],
+        [
+          "POLYCAB",
+          462
+        ],
+        [
+          "BEL",
+          461
+        ],
+        [
+          "MUTHOOTFIN",
+          461
+        ],
+        [
+          "INDHOTEL",
+          460
+        ],
+        [
+          "GLENMARK",
+          456
+        ],
+        [
+          "TVSMOTOR",
+          454
+        ],
+        [
+          "SBIN",
+          450
+        ],
+        [
+          "BOSCHLTD",
+          448
+        ],
+        [
+          "HINDALCO",
+          445
+        ],
+        [
+          "LT",
+          445
+        ]
+      ]
+    },
+    "single_year_overlay": {
+      "formula": "Baseline momentum midrank plus 0.20 times centered verified ROE midrank; missing facts leave baseline unchanged",
+      "minimum_rank_coverage": "At least 10 names and 20% per rank; other ranks use baseline",
+      "study_gate": "Coverage on at least half of nonempty ranks in four calendar years, including at least one before 2020",
+      "qualifying_years": [
+        2023,
+        2024,
+        2025
+      ],
+      "status": "INSUFFICIENT_HISTORICAL_COVERAGE"
+    }
+  },
+  "coverage_only": true,
+  "issuer_manifests_examined": 841,
+  "issuer_manifest_set_sha256": "a31124a801dbbd6de26dfb30b4016d01d56a4adf0a55511544601987ea8ef21e",
+  "pdf_ledger_sha256": "dcd00d7f94ec4e0a92a66d80b8d270bfd3060d686d6b5366dabae61a64651b27",
+  "results": []
+}

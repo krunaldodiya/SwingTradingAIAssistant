@@ -149,11 +149,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     scan = commands.add_parser("scan")
     scan.add_argument("--storage-root", type=Path, required=True)
-    scan_group = scan.add_mutually_exclusive_group(required=True)
+    scan_group = scan.add_mutually_exclusive_group()
     scan_group.add_argument("--nifty50", action="store_true")
     scan_group.add_argument("--niftynext50", action="store_true")
     scan_group.add_argument("--nifty100", action="store_true")
     scan_group.add_argument("--nifty200", action="store_true")
+    scan_group.add_argument("--nifty500", action="store_true")
     scan_group.add_argument("--symbol", action="append", dest="symbols")
     scan.add_argument("--output", choices=("json", "table"), default="json")
     scan.add_argument("--refresh", action="store_true")
@@ -163,7 +164,6 @@ def _parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--provider",
         choices=("bharatstock", "nse-bhavcopy"),
-        default="bharatstock",
     )
     read_evidence = commands.add_parser("read-decision-evidence")
     read_evidence.add_argument("--storage-root", type=Path, required=True)
@@ -237,6 +237,7 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
             ("NIFTY_NEXT_50", bool(getattr(args, "niftynext50", False))),
             ("NIFTY_100", bool(getattr(args, "nifty100", False))),
             ("NIFTY_200", bool(getattr(args, "nifty200", False))),
+            ("NIFTY_500", bool(getattr(args, "nifty500", False))),
         )
         selected = [name for name, enabled in universe_flags if enabled]
         symbols_raw: list[str] | None = getattr(args, "symbols", None)
@@ -254,7 +255,7 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
         if (
             output_format not in {"json", "table"}
             or len(selected) > 1
-            or (len(selected) == 1) == (symbols is not None)
+            or (bool(selected) and symbols is not None)
             or (
                 symbols is not None
                 and (
@@ -267,16 +268,20 @@ def _valid_request(  # noqa: C901 - command-specific closed request validation
             )
         ):
             raise ValueError("invalid scan request")
+        scope = selected[0] if selected else ("NIFTY_500" if symbols is None else None)
         return _ScanRequest(
             storage_root,
             symbols,
-            selected[0] if selected else None,
+            scope,
             cast(Literal["json", "table"], output_format),
             refresh,
             retain_decision_evidence,
             sessions_back,
             bool(getattr(args, "reuse_captured_terminal", False)),
-            str(getattr(args, "provider", "bharatstock")),
+            str(
+                getattr(args, "provider", None)
+                or ("nse-bhavcopy" if scope == "NIFTY_500" else "bharatstock")
+            ),
         )
     if command == "track":
         log_scan_raw: object = getattr(args, "log_scan", None)
@@ -516,7 +521,12 @@ def observation_layer_stopped(scan_result: dict[str, object]) -> bool:
     for key in ("candidates", "other_stocks"):
         value = scan_result.get(key)
         if isinstance(value, list):
-            rows.extend(cast(list[object], value))
+            rows.extend(
+                row
+                for row in cast(list[object], value)
+                if not isinstance(row, dict)
+                or row.get("failed_rule") != "UNSUPPORTED_CONSTITUENT_SERIES"
+            )
     if not rows:
         return False
     return all(

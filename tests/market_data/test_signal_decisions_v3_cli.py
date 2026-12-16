@@ -199,7 +199,7 @@ def test_installed_signal_decisions_command_hides_v3_missing_record_root(
     assert not root.exists()
 
 
-def test_retired_nifty500_scan_flag_is_rejected_before_root_access(
+def test_nifty500_scan_flag_requires_retained_membership(
     tmp_path: Path, capsys
 ) -> None:
     root = tmp_path / "private-root"
@@ -208,10 +208,10 @@ def test_retired_nifty500_scan_flag_is_rejected_before_root_access(
         ["scan", "--storage-root", str(root), "--nifty500", "--output", "json"]
     )
 
-    assert code == 2
+    assert code == 1
     captured = capsys.readouterr()
-    assert captured.out == ""
-    assert captured.err == "request_invalid\n"
+    assert json.loads(captured.out) == cli_module._unavailable(cli_module.SCAN_SCHEMA)
+    assert captured.err == ""
     assert not root.exists()
 
 

@@ -1,0 +1,442 @@
+{
+  "limitations": [
+    "Adjusted historical bars may embed later corporate-action information; this check cannot prove historical availability or entitlement completeness.",
+    "Absolute close-to-close jump proxy is not P&L sensitivity or a corrected replay; it can include ordinary price moves and overlap executions.",
+    "Intraday stop prices cannot be verified by comparison with daily opens.",
+    "Execution model skips absent opens and fails for absent held closing marks; available same-day bars do not establish real tradability."
+  ],
+  "results": [
+    {
+      "model": "breadth",
+      "bps": 100,
+      "fill_events": 6462,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 221230.425
+    },
+    {
+      "model": "breadth",
+      "bps": 25,
+      "fill_events": 6517,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 262009.20500000002
+    },
+    {
+      "model": "breadth",
+      "bps": 50,
+      "fill_events": 6509,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 246040.935
+    },
+    {
+      "model": "breadth_40",
+      "bps": 100,
+      "fill_events": 3544,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 205326.22
+    },
+    {
+      "model": "breadth_40",
+      "bps": 25,
+      "fill_events": 3558,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 226719.71000000002
+    },
+    {
+      "model": "breadth_40",
+      "bps": 50,
+      "fill_events": 3560,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 218233.52500000002
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 100,
+      "fill_events": 5124,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 217165.36
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 25,
+      "fill_events": 5105,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 235853.94
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 50,
+      "fill_events": 5123,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 232436.92
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 100,
+      "fill_events": 6267,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 147477.74
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 25,
+      "fill_events": 6287,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 157582.805
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 50,
+      "fill_events": 6309,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 146230.315
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 100,
+      "fill_events": 7231,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 4,
+      "absolute_prior_quantity_times_close_change_inr": 168218.685
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 25,
+      "fill_events": 7269,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 4,
+      "absolute_prior_quantity_times_close_change_inr": 196543.545
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 50,
+      "fill_events": 7232,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 4,
+      "absolute_prior_quantity_times_close_change_inr": 185142.39
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 100,
+      "fill_events": 6747,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 178347.635
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 25,
+      "fill_events": 6759,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 206623.83000000002
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 50,
+      "fill_events": 6767,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 196680.15999999997
+    },
+    {
+      "model": "defensive",
+      "bps": 100,
+      "fill_events": 7161,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 111679.70999999999
+    },
+    {
+      "model": "defensive",
+      "bps": 25,
+      "fill_events": 7220,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 124133.63
+    },
+    {
+      "model": "defensive",
+      "bps": 50,
+      "fill_events": 7181,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 119161.795
+    },
+    {
+      "model": "defensive_40",
+      "bps": 100,
+      "fill_events": 4109,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 121169.99500000001
+    },
+    {
+      "model": "defensive_40",
+      "bps": 25,
+      "fill_events": 4128,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 131567.05
+    },
+    {
+      "model": "defensive_40",
+      "bps": 50,
+      "fill_events": 4128,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 128554.75
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 100,
+      "fill_events": 7217,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 184804.225
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 25,
+      "fill_events": 7254,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 219202.35
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 50,
+      "fill_events": 7266,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 206246.38
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 100,
+      "fill_events": 7130,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 103117.59
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 25,
+      "fill_events": 7185,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 115425.51500000001
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 50,
+      "fill_events": 7191,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 3,
+      "absolute_prior_quantity_times_close_change_inr": 111506.445
+    },
+    {
+      "model": "fast",
+      "bps": 100,
+      "fill_events": 6227,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 70099.05
+    },
+    {
+      "model": "fast",
+      "bps": 25,
+      "fill_events": 6203,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 72157.65
+    },
+    {
+      "model": "fast",
+      "bps": 50,
+      "fill_events": 6200,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 1,
+      "absolute_prior_quantity_times_close_change_inr": 69597.0
+    },
+    {
+      "model": "fast_40",
+      "bps": 100,
+      "fill_events": 3326,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 74844.3
+    },
+    {
+      "model": "fast_40",
+      "bps": 25,
+      "fill_events": 3333,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 76928.1
+    },
+    {
+      "model": "fast_40",
+      "bps": 50,
+      "fill_events": 3325,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 77430.15
+    },
+    {
+      "model": "fast_guard",
+      "bps": 100,
+      "fill_events": 6909,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 126551.55
+    },
+    {
+      "model": "fast_guard",
+      "bps": 25,
+      "fill_events": 6920,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 155218.8
+    },
+    {
+      "model": "fast_guard",
+      "bps": 50,
+      "fill_events": 6915,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 144650.55
+    },
+    {
+      "model": "fast_selective",
+      "bps": 100,
+      "fill_events": 7110,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 100115.4
+    },
+    {
+      "model": "fast_selective",
+      "bps": 25,
+      "fill_events": 7137,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 121201.5
+    },
+    {
+      "model": "fast_selective",
+      "bps": 50,
+      "fill_events": 7147,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 2,
+      "absolute_prior_quantity_times_close_change_inr": 113168.7
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "fill_events": 1734,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 0,
+      "absolute_prior_quantity_times_close_change_inr": 0.0
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "fill_events": 1722,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 0,
+      "absolute_prior_quantity_times_close_change_inr": 0.0
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "fill_events": 1734,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 0,
+      "absolute_prior_quantity_times_close_change_inr": 0.0
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "fill_events": 1550,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 0,
+      "absolute_prior_quantity_times_close_change_inr": 0.0
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "fill_events": 1570,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 0,
+      "absolute_prior_quantity_times_close_change_inr": 0.0
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "fill_events": 1552,
+      "missing_same_day_bars_or_held_marks": 0,
+      "open_price_mismatches": 0,
+      "held_instrument_sessions_abs_close_jump_over_35pct": 0,
+      "absolute_prior_quantity_times_close_change_inr": 0.0
+    }
+  ]
+}

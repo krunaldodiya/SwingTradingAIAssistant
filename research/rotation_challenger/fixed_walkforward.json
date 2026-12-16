@@ -1,0 +1,82 @@
+{
+  "status": "retrospective_fixed_policy_not_independent",
+  "start": "2021-01-01",
+  "end": "2026-12-14",
+  "scored_complete_years": 5,
+  "partial_year": 2026,
+  "rules_selected_after_inspection": true,
+  "results": [
+    {
+      "model": "swing-growth-v3",
+      "bps": 25,
+      "cagr": 24.19006525340319,
+      "dd": -21.417854415351222
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 25,
+      "cagr": 22.837329140665208,
+      "dd": -22.203925471831766
+    },
+    {
+      "model": "fast",
+      "bps": 25,
+      "cagr": 34.96051925017931,
+      "dd": -24.993040352463147
+    },
+    {
+      "model": "breadth",
+      "bps": 25,
+      "cagr": 27.97238013676575,
+      "dd": -20.609146140282842
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 50,
+      "cagr": 20.06336919636422,
+      "dd": -22.66189869272418
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 50,
+      "cagr": 19.1937022777253,
+      "dd": -21.806116627834516
+    },
+    {
+      "model": "fast",
+      "bps": 50,
+      "cagr": 33.08573865958031,
+      "dd": -25.14797698614447
+    },
+    {
+      "model": "breadth",
+      "bps": 50,
+      "cagr": 26.5298230656271,
+      "dd": -21.213900542513684
+    },
+    {
+      "model": "swing-growth-v3",
+      "bps": 100,
+      "cagr": 13.1135211273943,
+      "dd": -26.705312498769818
+    },
+    {
+      "model": "swing-growth-v4",
+      "bps": 100,
+      "cagr": 13.661211354331716,
+      "dd": -24.153424935828593
+    },
+    {
+      "model": "fast",
+      "bps": 100,
+      "cagr": 29.3176146492077,
+      "dd": -25.687379484508664
+    },
+    {
+      "model": "breadth",
+      "bps": 100,
+      "cagr": 23.77289622524632,
+      "dd": -22.357984347949213
+    }
+  ]
+}

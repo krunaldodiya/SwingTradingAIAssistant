@@ -1,0 +1,4848 @@
+{
+  "absolute_tie_threshold_pp": 1.0,
+  "drawdown_ceiling_pct": 25.0,
+  "source_sha256": {
+    "portfolio_research.json": "84bb858126b1dc711dd914df0ff84ff8b49db643b67eb48a02aeea9bc1239ec7",
+    "selective_results.json": "8be9fe1020ee52eaabf3f051607ebabb264de3aed8146343925e9e6c8a36cb60",
+    "signal_exit_results.json": "12a5d76b6e14874795bd3e8e433f90e7390058c1b0963c8e4213491465f79d14",
+    "entry_ablation.json": "ece8fa7df6a18eb0a5ab547faf3039c9a4adca428ca1e3e6bf15c8bcfe7d49cb",
+    "setup_ablation.json": "31d1f7e17e45b19a21f59ba362b473225b2d03cd56cafaa4a9fec0a6fbef2722",
+    "breadth_buffer_study.json": "6ed5c502310d8f0a98a698f81bd12641d11043a9f5ef51a0800f4e0429adfd52",
+    "breadth_rank_ablation.json": "9844b9c15d48142634ac77ce65d5d462fc6fc0a91a1b9beb2250491303f21d43"
+  },
+  "results": [
+    {
+      "model": "fast",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 16.792010735207484,
+        "win_rate_pct": 47.0668485675307,
+        "dd": -31.630488124339497
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.889539133791688,
+            "win_rate_pct": 6.22670854419348,
+            "dd": 1.408822269500749
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.592908463274914,
+            "win_rate_pct": 6.34981911810689,
+            "dd": 0.13117335564252
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_guard",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 16.067550337829406,
+        "win_rate_pct": 45.247148288973385,
+        "dd": -26.008057127785555
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.16507873641361,
+            "win_rate_pct": 4.407008265636165,
+            "dd": 7.031253266054691
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.868448065896836,
+            "win_rate_pct": 4.530118839549575,
+            "dd": 5.753604352196462
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.724460397378078,
+            "win_rate_pct": -1.819700278557315,
+            "dd": 5.622430996553942
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_40",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 14.26939067725488,
+        "win_rate_pct": 47.722772277227726,
+        "dd": -30.849942350113256
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.366919075839084,
+            "win_rate_pct": 6.882632253890506,
+            "dd": 2.18936804372699
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.07028840532231,
+            "win_rate_pct": 7.005742827803916,
+            "dd": 0.911719129868761
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.522620057952604,
+            "win_rate_pct": 0.655923709697026,
+            "dd": 0.780545774226241
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 15.894348574303319,
+        "win_rate_pct": 53.333333333333336,
+        "dd": -21.151936004974104
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.991876972887523,
+            "win_rate_pct": 12.493193309996116,
+            "dd": 11.887374388866142
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.695246302370749,
+            "win_rate_pct": 12.616303883909525,
+            "dd": 10.609725475007913
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 16.001463414263874,
+        "win_rate_pct": 53.65853658536585,
+        "dd": -21.32083856627642
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.098991812848078,
+            "win_rate_pct": 12.81839656202863,
+            "dd": 11.718471827563826
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.802361142331304,
+            "win_rate_pct": 12.94150713594204,
+            "dd": 10.440822913705597
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.107114839960555,
+            "win_rate_pct": 0.325203252032514,
+            "dd": -0.168902561302316
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 17.082296931673824,
+        "win_rate_pct": 53.89718076285241,
+        "dd": -25.666857378829466
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.179825330258028,
+            "win_rate_pct": 13.05704073951519,
+            "dd": 7.37245301501078
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.883194659741254,
+            "win_rate_pct": 13.1801513134286,
+            "dd": 6.094804101152551
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 1.187948357370505,
+            "win_rate_pct": 0.563847429519074,
+            "dd": -4.514921373855362
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_40",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 15.576612097268526,
+        "win_rate_pct": 54.07925407925408,
+        "dd": -25.575116591927284
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.67414049585273,
+            "win_rate_pct": 13.23911405591686,
+            "dd": 7.464193801912962
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.377509825335956,
+            "win_rate_pct": 13.36222462983027,
+            "dd": 6.186544888054733
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.317736477034793,
+            "win_rate_pct": 0.745920745920744,
+            "dd": -4.42318058695318
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 9.66474349955082,
+        "win_rate_pct": 53.75,
+        "dd": -13.734368659832475
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.762271898135024,
+            "win_rate_pct": 12.90985997666278,
+            "dd": 19.30494173400777
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -0.53435877238175,
+            "win_rate_pct": 13.03297055057619,
+            "dd": 18.02729282014954
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 13.47798166539025,
+        "win_rate_pct": 53.35413416536662,
+        "dd": -17.01079970010082
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.575510063974454,
+            "win_rate_pct": 12.5139941420294,
+            "dd": 16.028510693739427
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.27887939345768,
+            "win_rate_pct": 12.63710471594281,
+            "dd": 14.750861779881197
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 3.81323816583943,
+            "win_rate_pct": -0.39586583463338,
+            "dd": -3.276431040268345
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_40",
+      "bps": 25,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 10.049447073912221,
+        "win_rate_pct": 54.80349344978166,
+        "dd": -16.70031925097729
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.146975472496425,
+            "win_rate_pct": 13.96335342644444,
+            "dd": 16.338991142862955
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -0.149655198020349,
+            "win_rate_pct": 14.08646400035785,
+            "dd": 15.061342229004728
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 0.384703574361401,
+            "win_rate_pct": 1.05349344978166,
+            "dd": -2.965950591144815
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 15.760288119806631,
+        "win_rate_pct": 45.3168044077135,
+        "dd": -32.788973142445144
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.137632369364423,
+            "win_rate_pct": 5.455854233901216,
+            "dd": 7.927255954733946
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.09317561213403,
+            "win_rate_pct": 4.64322927817982,
+            "dd": 7.627976281309776
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_guard",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 14.919436017404486,
+        "win_rate_pct": 45.362134688691235,
+        "dd": -27.43551883990888
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.296780266962278,
+            "win_rate_pct": 5.501184514878951,
+            "dd": 13.28071025727021
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.252323509731884,
+            "win_rate_pct": 4.688559559157555,
+            "dd": 12.98143058384604
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -0.840852102402145,
+            "win_rate_pct": 0.045330280977735,
+            "dd": 5.353454302536264
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_40",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 13.517453675464107,
+        "win_rate_pct": 47.60956175298805,
+        "dd": -31.61334227720345
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.894797925021899,
+            "win_rate_pct": 7.748611579175766,
+            "dd": 9.10288681997564
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.850341167791505,
+            "win_rate_pct": 6.93598662345437,
+            "dd": 8.80360714655147
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.242834444342524,
+            "win_rate_pct": 2.29275734527455,
+            "dd": 1.175630865241694
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 14.90928315477975,
+        "win_rate_pct": 52.5974025974026,
+        "dd": -22.689304517212072
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.286627404337542,
+            "win_rate_pct": 12.736452423590316,
+            "dd": 18.02692457996702
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.242170647107148,
+            "win_rate_pct": 11.92382746786892,
+            "dd": 17.72764490654285
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 15.06380766733546,
+        "win_rate_pct": 52.520325203252035,
+        "dd": -22.712218839534103
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.441151916893253,
+            "win_rate_pct": 12.659375029439751,
+            "dd": 18.004010257644985
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.396695159662858,
+            "win_rate_pct": 11.846750073718354,
+            "dd": 17.704730584220815
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.15452451255571,
+            "win_rate_pct": -0.077077394150565,
+            "dd": -0.022914322322031
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 16.100530539829027,
+        "win_rate_pct": 52.892561983471076,
+        "dd": -25.849464182172554
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.477874789386819,
+            "win_rate_pct": 13.031611809658791,
+            "dd": 14.866764915006536
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.433418032156425,
+            "win_rate_pct": 12.218986853937396,
+            "dd": 14.567485241582366
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 1.191247385049277,
+            "win_rate_pct": 0.295159386068476,
+            "dd": -3.160159664960482
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_40",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 14.892785034115708,
+        "win_rate_pct": 53.613053613053616,
+        "dd": -25.911579094005045
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.2701292836735,
+            "win_rate_pct": 13.752103439241331,
+            "dd": 14.804650003174045
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.225672526443106,
+            "win_rate_pct": 12.939478483519936,
+            "dd": 14.505370329749875
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.016498120664042,
+            "win_rate_pct": 1.015651015651016,
+            "dd": -3.222274576792973
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 9.096178535550203,
+        "win_rate_pct": 53.042121684867396,
+        "dd": -14.634382922927735
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.473522785107995,
+            "win_rate_pct": 13.181171511055112,
+            "dd": 26.081846174251353
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.429066027877601,
+            "win_rate_pct": 12.368546555333715,
+            "dd": 25.782566500827183
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 12.590056013264373,
+        "win_rate_pct": 52.64797507788162,
+        "dd": -18.360286222641864
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.967400262822165,
+            "win_rate_pct": 12.787024904069336,
+            "dd": 22.355942874537227
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.922943505591771,
+            "win_rate_pct": 11.97439994834794,
+            "dd": 22.056663201113057
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 3.49387747771417,
+            "win_rate_pct": -0.394146606985776,
+            "dd": -3.725903299714129
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_40",
+      "bps": 50,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 9.703895210364566,
+        "win_rate_pct": 54.248366013071895,
+        "dd": -16.73745944196594
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.081239459922358,
+            "win_rate_pct": 14.387415839259612,
+            "dd": 23.97876965521315
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.036782702691964,
+            "win_rate_pct": 13.574790883538215,
+            "dd": 23.67948998178898
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 0.607716674814363,
+            "win_rate_pct": 1.206244328204499,
+            "dd": -2.103076519038205
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 13.880991789754571,
+        "win_rate_pct": 43.419267299864316,
+        "dd": -35.04065411873365
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.629141443009615,
+            "win_rate_pct": 3.442442270895606,
+            "dd": 15.55086554736963
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 10.86876034249129,
+            "win_rate_pct": 3.600849660435006,
+            "dd": 16.535027547524827
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_guard",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 12.79904488170558,
+        "win_rate_pct": 41.392405063291136,
+        "dd": -30.297399876534026
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.547194534960624,
+            "win_rate_pct": 1.415580034322426,
+            "dd": 20.294119789569255
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.7868134344423,
+            "win_rate_pct": 1.573987423861826,
+            "dd": 21.27828178972445
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -1.081946908048991,
+            "win_rate_pct": -2.02686223657318,
+            "dd": 4.743254242199624
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_40",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 12.222090168401234,
+        "win_rate_pct": 46.2,
+        "dd": -32.968511914542646
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.970239821656278,
+            "win_rate_pct": 6.22317497103129,
+            "dd": 17.623007751560635
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.209858721137953,
+            "win_rate_pct": 6.38158236057069,
+            "dd": 18.60716975171583
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -1.658901621353337,
+            "win_rate_pct": 2.780732700135684,
+            "dd": 2.072142204191004
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 12.988977180090867,
+        "win_rate_pct": 50.80906148867314,
+        "dd": -25.4931461710455
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.737126833345911,
+            "win_rate_pct": 10.83223645970443,
+            "dd": 25.09837349505778
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.976745732827586,
+            "win_rate_pct": 10.99064384924383,
+            "dd": 26.082535495212976
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_buffer",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 13.174503752973932,
+        "win_rate_pct": 50.72463768115942,
+        "dd": -25.60803120546372
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.922653406228976,
+            "win_rate_pct": 10.74781265219071,
+            "dd": 24.98348846063956
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 10.162272305710651,
+            "win_rate_pct": 10.90622004173011,
+            "dd": 25.967650460794754
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.185526572883065,
+            "win_rate_pct": -0.08442380751372,
+            "dd": -0.11488503441822
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_narrow75",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 14.14824690705252,
+        "win_rate_pct": 50.751252086811355,
+        "dd": -28.669679451220944
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.896396560307565,
+            "win_rate_pct": 10.774427057842646,
+            "dd": 21.921840214882337
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 11.13601545978924,
+            "win_rate_pct": 10.932834447382046,
+            "dd": 22.90600221503753
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 1.159269726961653,
+            "win_rate_pct": -0.057809401861785,
+            "dd": -3.176533280175444
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_40",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 13.713920255600831,
+        "win_rate_pct": 52.764976958525345,
+        "dd": -26.339644479800807
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 10.462069908855876,
+            "win_rate_pct": 12.788151929556635,
+            "dd": 24.251875186302474
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 10.70168880833755,
+            "win_rate_pct": 12.946559319096036,
+            "dd": 25.23603718645767
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": 0.724943075509964,
+            "win_rate_pct": 1.955915469852205,
+            "dd": -0.846498308755307
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 7.959852384815536,
+        "win_rate_pct": 49.92175273865415,
+        "dd": -16.54066123302901
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.708002038070581,
+            "win_rate_pct": 9.94492770968544,
+            "dd": 34.05085843307427
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.947620937552255,
+            "win_rate_pct": 10.10333509922484,
+            "dd": 35.03502043322946
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "model": "defensive_recovery",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 10.884483461159178,
+        "win_rate_pct": 49.765990639625585,
+        "dd": -20.898946790025807
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.632633114414222,
+            "win_rate_pct": 9.789165610656875,
+            "dd": 29.692572876077474
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.872252013895897,
+            "win_rate_pct": 9.947573000196275,
+            "dd": 30.67673487623267
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 2.924631076343642,
+            "win_rate_pct": -0.155762099028565,
+            "dd": -4.358285556996797
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_40",
+      "bps": 100,
+      "source": "portfolio_research.json",
+      "metrics": {
+        "cagr": 8.886145568698623,
+        "win_rate_pct": 53.37690631808279,
+        "dd": -16.855832877878495
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.634295221953668,
+            "win_rate_pct": 13.40008128911408,
+            "dd": 33.73568678822478
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.873914121435343,
+            "win_rate_pct": 13.55848867865348,
+            "dd": 34.71984878837998
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 0.926293183883087,
+            "win_rate_pct": 3.45515357942864,
+            "dd": -0.315171644849485
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        }
+      }
+    },
+    {
+      "model": "fast_selective",
+      "bps": 25,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 14.49254806450282,
+        "win_rate_pct": 44.63840399002494,
+        "dd": -25.49899724822714
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.590076463087024,
+            "win_rate_pct": 3.79826396668772,
+            "dd": 7.540313145613106
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.29344579257025,
+            "win_rate_pct": 3.92137454060113,
+            "dd": 6.262664231754877
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.299462670704664,
+            "win_rate_pct": -2.42844457750576,
+            "dd": 6.131490876112357
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 25,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 13.300939983432848,
+        "win_rate_pct": 52.388535031847134,
+        "dd": -18.05994904168132
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.398468382017052,
+            "win_rate_pct": 11.548395008509914,
+            "dd": 14.979361352158927
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.101837711500278,
+            "win_rate_pct": 11.671505582423324,
+            "dd": 13.701712438300698
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -2.593408590870471,
+            "win_rate_pct": -0.944798301486202,
+            "dd": 3.091986963292784
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 25,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 11.223213629414008,
+        "win_rate_pct": 52.574102964118566,
+        "dd": -14.071510352146078
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.320742027998212,
+            "win_rate_pct": 11.733962940781346,
+            "dd": 18.96780004169417
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.024111357481438,
+            "win_rate_pct": 11.857073514694756,
+            "dd": 17.69015112783594
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 1.558470129863188,
+            "win_rate_pct": -1.175897035881434,
+            "dd": -0.337141692313603
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 25,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 10.936767250865387,
+        "win_rate_pct": 51.64930555555556,
+        "dd": -18.507521373313573
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.034295649449591,
+            "win_rate_pct": 10.80916553221834,
+            "dd": 14.531789020526674
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 0.737664978932817,
+            "win_rate_pct": 10.93227610613175,
+            "dd": 13.254140106668444
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -4.957581323437932,
+            "win_rate_pct": -1.684027777777776,
+            "dd": 2.644414631660531
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_selective",
+      "bps": 50,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 13.428809231006756,
+        "win_rate_pct": 43.78109452736319,
+        "dd": -26.92247360337221
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.806153480564548,
+            "win_rate_pct": 3.920144353550906,
+            "dd": 13.79375549380688
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.761696723334154,
+            "win_rate_pct": 3.10751939782951,
+            "dd": 13.49447582038271
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.331478888799875,
+            "win_rate_pct": -1.53570988035031,
+            "dd": 5.866499539072934
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 50,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 12.40543721137579,
+        "win_rate_pct": 51.44230769230769,
+        "dd": -19.406334265374635
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.782781460933582,
+            "win_rate_pct": 11.581357518495405,
+            "dd": 21.309894831804456
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.738324703703188,
+            "win_rate_pct": 10.76873256277401,
+            "dd": 21.010615158380286
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -2.50384594340396,
+            "win_rate_pct": -1.15509490509491,
+            "dd": 3.282970251837437
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 50,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 10.457076592297243,
+        "win_rate_pct": 50.77881619937695,
+        "dd": -15.178516503714656
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.834420841855035,
+            "win_rate_pct": 10.917866025564665,
+            "dd": 25.537712593464434
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.789964084624641,
+            "win_rate_pct": 10.10524106984327,
+            "dd": 25.238432920040264
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 1.36089805674704,
+            "win_rate_pct": -2.263305485490446,
+            "dd": -0.544133580786921
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 50,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 9.713957836949305,
+        "win_rate_pct": 51.78105994787142,
+        "dd": -19.268690851185443
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.091302086507097,
+            "win_rate_pct": 11.920109774059137,
+            "dd": 21.44753824599365
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.046845329276703,
+            "win_rate_pct": 11.10748481833774,
+            "dd": 21.14825857256948
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -5.195325317830445,
+            "win_rate_pct": -0.81634264953118,
+            "dd": 3.420613666026629
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_selective",
+      "bps": 100,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 11.554083105836455,
+        "win_rate_pct": 41.32334581772784,
+        "dd": -29.600886231503377
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.302232759091499,
+            "win_rate_pct": 1.34652078875913,
+            "dd": 20.990633434599903
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 8.541851658573174,
+            "win_rate_pct": 1.50492817829853,
+            "dd": 21.974795434755098
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.326908683918116,
+            "win_rate_pct": -2.095921482136476,
+            "dd": 5.439767887230273
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_selective",
+      "bps": 100,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 10.628508996459907,
+        "win_rate_pct": 49.681528662420384,
+        "dd": -21.901588139457807
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.376658649714951,
+            "win_rate_pct": 9.704703633451674,
+            "dd": 28.689931526645474
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.616277549196626,
+            "win_rate_pct": 9.863111022991074,
+            "dd": 29.674093526800668
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -2.36046818363096,
+            "win_rate_pct": -1.127532826252756,
+            "dd": 3.591558031587693
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_selective",
+      "bps": 100,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 8.916062919872502,
+        "win_rate_pct": 47.58942457231726,
+        "dd": -17.363227098596923
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.664212573127546,
+            "win_rate_pct": 7.61259954334855,
+            "dd": 33.22829256750636
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.903831472609221,
+            "win_rate_pct": 7.77100693288795,
+            "dd": 34.21245456766155
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": 0.956210535056966,
+            "win_rate_pct": -2.33232816633689,
+            "dd": -0.822565865567913
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_sector",
+      "bps": 100,
+      "source": "selective_results.json",
+      "metrics": {
+        "cagr": 7.281246504845074,
+        "win_rate_pct": 48.65100087032202,
+        "dd": -22.120579621942703
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.029396158100118,
+            "win_rate_pct": 8.67417584135331,
+            "dd": 28.470940044160578
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.269015057581793,
+            "win_rate_pct": 8.83258323089271,
+            "dd": 29.455102044315773
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -5.707730675245793,
+            "win_rate_pct": -2.15806061835112,
+            "dd": 3.372566549102797
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_downside_rank",
+      "bps": 25,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 14.17278442881711,
+        "win_rate_pct": 45.433526011560694,
+        "dd": -26.66806887000671
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.270312827401314,
+            "win_rate_pct": 4.593385988223474,
+            "dd": 6.371241523833536
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.97368215688454,
+            "win_rate_pct": 4.716496562136884,
+            "dd": 5.093592609975307
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.619226306390374,
+            "win_rate_pct": -1.633322555970006,
+            "dd": 4.962419254332787
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_sma_exit",
+      "bps": 25,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 13.901455067878498,
+        "win_rate_pct": 32.58527827648115,
+        "dd": -24.927616901407777
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.998983466462702,
+            "win_rate_pct": -8.25486174685607,
+            "dd": 8.111693492432469
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 3.702352795945928,
+            "win_rate_pct": -8.13175117294266,
+            "dd": 6.83404457857424
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.890555667328986,
+            "win_rate_pct": -14.48157029104955,
+            "dd": 6.70287122293172
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_downside_rank",
+      "bps": 25,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 15.698563689144018,
+        "win_rate_pct": 52.60804769001491,
+        "dd": -25.320838020963045
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.796092087728222,
+            "win_rate_pct": 11.76790766667769,
+            "dd": 7.718472372877201
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.499461417211448,
+            "win_rate_pct": 11.8910182405911,
+            "dd": 6.440823459018972
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.195784885159301,
+            "win_rate_pct": -0.725285643318426,
+            "dd": -4.168902015988941
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_sma_exit",
+      "bps": 25,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 11.171697751831356,
+        "win_rate_pct": 27.761485826001955,
+        "dd": -17.116465853836694
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.26922615041556,
+            "win_rate_pct": -13.078654197335265,
+            "dd": 15.922844540003553
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 0.972595479898786,
+            "win_rate_pct": -12.955543623421855,
+            "dd": 14.645195626145323
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -4.722650822471963,
+            "win_rate_pct": -25.57184750733138,
+            "dd": 4.03547015113741
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_downside_rank",
+      "bps": 25,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 9.303508416661032,
+        "win_rate_pct": 52.6243093922652,
+        "dd": -13.143416170687983
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.401036815245236,
+            "win_rate_pct": 11.78416936892798,
+            "dd": 19.89589422315226
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -0.895593855271538,
+            "win_rate_pct": 11.90727994284139,
+            "dd": 18.618245309294036
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.361235082889788,
+            "win_rate_pct": -1.1256906077348,
+            "dd": 0.590952489144492
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_sma_exit",
+      "bps": 25,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 5.638534557267749,
+        "win_rate_pct": 27.85923753665689,
+        "dd": -9.15540658632672
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -3.263937044148047,
+            "win_rate_pct": -12.98090248668033,
+            "dd": 23.883903807513526
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -4.560567714664821,
+            "win_rate_pct": -12.85779191276692,
+            "dd": 22.606254893655297
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -4.026208942283071,
+            "win_rate_pct": -25.89076246334311,
+            "dd": 4.578962073505755
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_downside_rank",
+      "bps": 50,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 13.05245020010608,
+        "win_rate_pct": 44.250871080139376,
+        "dd": -27.909432390871423
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.429794449663872,
+            "win_rate_pct": 4.389920906327092,
+            "dd": 12.806796706307667
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.385337692433478,
+            "win_rate_pct": 3.577295950605696,
+            "dd": 12.507517032883497
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -2.707837919700551,
+            "win_rate_pct": -1.065933327574124,
+            "dd": 4.879540751573721
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_sma_exit",
+      "bps": 50,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 12.322639327727614,
+        "win_rate_pct": 32.25516621743037,
+        "dd": -26.910100063972376
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 5.699983577285406,
+            "win_rate_pct": -7.605783956381914,
+            "dd": 13.806129033206714
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.655526820055012,
+            "win_rate_pct": -8.41840891210331,
+            "dd": 13.506849359782544
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -3.437648792079017,
+            "win_rate_pct": -13.06163819028313,
+            "dd": 5.878873078472768
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_downside_rank",
+      "bps": 50,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 14.700191786130802,
+        "win_rate_pct": 52.23880597014925,
+        "dd": -26.304153807665276
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.077536035688594,
+            "win_rate_pct": 12.377855796336966,
+            "dd": 14.412075289513814
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.0330792784582,
+            "win_rate_pct": 11.56523084061557,
+            "dd": 14.112795616089644
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.209091368648948,
+            "win_rate_pct": -0.35859662725335,
+            "dd": -3.614849290453204
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_sma_exit",
+      "bps": 50,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 9.96216698344561,
+        "win_rate_pct": 26.908023483365948,
+        "dd": -18.65160981151781
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 3.339511233003402,
+            "win_rate_pct": -12.952926690446336,
+            "dd": 22.06461928566128
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.295054475773008,
+            "win_rate_pct": -13.765551646167731,
+            "dd": 21.76533961223711
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -4.94711617133414,
+            "win_rate_pct": -25.68937911403665,
+            "dd": 4.037694705694262
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_downside_rank",
+      "bps": 50,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 8.690154945641314,
+        "win_rate_pct": 51.58620689655172,
+        "dd": -14.16219138563789
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.067499195199106,
+            "win_rate_pct": 11.725256722739436,
+            "dd": 26.5540377115412
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.023042437968712,
+            "win_rate_pct": 10.91263176701804,
+            "dd": 26.25475803811703
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.406023589908889,
+            "win_rate_pct": -1.455914788315676,
+            "dd": 0.472191537289845
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_sma_exit",
+      "bps": 50,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 5.038414082169518,
+        "win_rate_pct": 26.881720430107528,
+        "dd": -10.094833302470697
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -1.58424166827269,
+            "win_rate_pct": -12.979229743704757,
+            "dd": 30.62139579470839
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -2.628698425503084,
+            "win_rate_pct": -13.791854699426151,
+            "dd": 30.322116121284225
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -4.057764453380685,
+            "win_rate_pct": -26.16040125475987,
+            "dd": 4.539549620457038
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_downside_rank",
+      "bps": 100,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 10.75246145044575,
+        "win_rate_pct": 41.57955865272938,
+        "dd": -30.903287115414702
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.500611103700795,
+            "win_rate_pct": 1.60273362376067,
+            "dd": 19.68823255068858
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 7.74023000318247,
+            "win_rate_pct": 1.76114101330007,
+            "dd": 20.672394550843773
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -3.128530339308821,
+            "win_rate_pct": -1.839708647134936,
+            "dd": 4.137367003318948
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "fast_sma_exit",
+      "bps": 100,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 9.3298655139902,
+        "win_rate_pct": 30.00898472596586,
+        "dd": -37.17164852211435
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.078015167245245,
+            "win_rate_pct": -9.96784030300285,
+            "dd": 13.41987114398893
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.317634066726919,
+            "win_rate_pct": -9.80943291346345,
+            "dd": 14.404033144144124
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "fast": {
+          "deltas_pp": {
+            "cagr": -4.551126275764371,
+            "win_rate_pct": -13.410282573898456,
+            "dd": -2.1309944033807
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_downside_rank",
+      "bps": 100,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 12.674980572602879,
+        "win_rate_pct": 49.3993993993994,
+        "dd": -28.397335929608715
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.423130225857923,
+            "win_rate_pct": 9.42257437043069,
+            "dd": 22.194183736494566
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.662749125339598,
+            "win_rate_pct": 9.58098175997009,
+            "dd": 23.17834573664976
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.313996607487988,
+            "win_rate_pct": -1.40966208927374,
+            "dd": -2.904189758563215
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "breadth_sma_exit",
+      "bps": 100,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 7.545908531592427,
+        "win_rate_pct": 25.073457394711067,
+        "dd": -24.614760940729663
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.294058184847471,
+            "win_rate_pct": -14.903367634257643,
+            "dd": 25.976758725373617
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.533677084329146,
+            "win_rate_pct": -14.744960244718243,
+            "dd": 26.960920725528812
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -5.44306864849844,
+            "win_rate_pct": -25.735604093962074,
+            "dd": 0.878385230315837
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_downside_rank",
+      "bps": 100,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 7.517849675653365,
+        "win_rate_pct": 48.20441988950276,
+        "dd": -16.051574717032736
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.26599932890841,
+            "win_rate_pct": 8.22759486053405,
+            "dd": 34.539944949070545
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 4.505618228390085,
+            "win_rate_pct": 8.38600225007345,
+            "dd": 35.52410694922574
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "pass"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -0.442002709162171,
+            "win_rate_pct": -1.71733284915139,
+            "dd": 0.489086515996274
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "defensive_sma_exit",
+      "bps": 100,
+      "source": "signal_exit_results.json",
+      "metrics": {
+        "cagr": 3.799613946963465,
+        "win_rate_pct": 25.024437927663733,
+        "dd": -12.94833852698184
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 0.5477636002185094,
+            "win_rate_pct": -14.952387101304977,
+            "dd": 37.64318113912144
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 0.7873824997001845,
+            "win_rate_pct": -14.793979711765576,
+            "dd": 38.62734313927663
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "defensive": {
+          "deltas_pp": {
+            "cagr": -4.160238437852071,
+            "win_rate_pct": -24.897314810990416,
+            "dd": 3.59232270604717
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": true,
+          "comfortable_margin": true,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:relative60_5",
+      "bps": 25,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 7.960380258050459,
+        "win_rate_pct": 40.35087719298246,
+        "dd": -39.94121439164011
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -0.942091343365337,
+            "win_rate_pct": -0.48926283035476,
+            "dd": -6.901903997799864
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -2.238722013882111,
+            "win_rate_pct": -0.36615225644135,
+            "dd": -8.179552911658092
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:relative60_5",
+      "bps": 50,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 5.5304840739561545,
+        "win_rate_pct": 39.39393939393939,
+        "dd": -45.21851932448434
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -1.0921716764860534,
+            "win_rate_pct": -0.467010779872894,
+            "dd": -4.50229022730525
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -2.1366284337164476,
+            "win_rate_pct": -1.27963573559429,
+            "dd": -4.80156990072942
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:relative60_5",
+      "bps": 100,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 0.5726454111376844,
+        "win_rate_pct": 39.36915887850467,
+        "dd": -57.19774383445711
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -2.679204935607271,
+            "win_rate_pct": -0.60766615046404,
+            "dd": -6.60622416835383
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -2.439586036125596,
+            "win_rate_pct": -0.44925876092464,
+            "dd": -5.622062168198635
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:above200",
+      "bps": 25,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 11.235345646051996,
+        "win_rate_pct": 41.997593261131165,
+        "dd": -28.21938782001422
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.3328740446362,
+            "win_rate_pct": 1.157453237793945,
+            "dd": 4.819922573826026
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.036243374119426,
+            "win_rate_pct": 1.280563811707355,
+            "dd": 3.542273659967797
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:above200",
+      "bps": 50,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 9.569226338961911,
+        "win_rate_pct": 41.00119189511323,
+        "dd": -33.99374643829559
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.946570588519703,
+            "win_rate_pct": 1.140241721300946,
+            "dd": 6.7224826588835
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.902113831289309,
+            "win_rate_pct": 0.32761676557955,
+            "dd": 6.42320298545933
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:above200",
+      "bps": 100,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 4.427084768735701,
+        "win_rate_pct": 40.21608643457383,
+        "dd": -46.64230533098742
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.1752344219907456,
+            "win_rate_pct": 0.23926140560512,
+            "dd": 3.94921433511586
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.4148533214724206,
+            "win_rate_pct": 0.39766879514452,
+            "dd": 4.933376335271055
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:relative60_5",
+      "bps": 25,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 7.551493177475432,
+        "win_rate_pct": 39.64194373401534,
+        "dd": -37.76700581671055
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -1.350978423940364,
+            "win_rate_pct": -1.19819628932188,
+            "dd": -4.727695422870304
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -2.647609094457138,
+            "win_rate_pct": -1.07508571540847,
+            "dd": -6.005344336728533
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:relative60_5",
+      "bps": 50,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 5.924495355404313,
+        "win_rate_pct": 39.25831202046036,
+        "dd": -40.60526042897206
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -0.698160395037895,
+            "win_rate_pct": -0.602638153351924,
+            "dd": 0.11096866820703
+          },
+          "comparisons": {
+            "cagr": "tie",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -1.742617152268289,
+            "win_rate_pct": -1.41526310907332,
+            "dd": -0.18831100521714
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:relative60_5",
+      "bps": 100,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 1.420675323624776,
+        "win_rate_pct": 38.58064516129032,
+        "dd": -49.84879999641161
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -1.8311750231201795,
+            "win_rate_pct": -1.39617986767839,
+            "dd": 0.74271966969167
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -1.5915561236385045,
+            "win_rate_pct": -1.23777247813899,
+            "dd": 1.726881669846865
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:above200",
+      "bps": 25,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 11.877589580319349,
+        "win_rate_pct": 42.57555847568988,
+        "dd": -30.836036182361394
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 2.975117978903553,
+            "win_rate_pct": 1.73541845235266,
+            "dd": 2.203274211478852
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.678487308386779,
+            "win_rate_pct": 1.85852902626607,
+            "dd": 0.925625297620623
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:above200",
+      "bps": 50,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 10.651021147818884,
+        "win_rate_pct": 41.91852825229961,
+        "dd": -32.83333890429188
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 4.028365397376676,
+            "win_rate_pct": 2.057578078487326,
+            "dd": 7.88289019288721
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 2.983908640146282,
+            "win_rate_pct": 1.24495312276593,
+            "dd": 7.58361051946304
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:above200",
+      "bps": 100,
+      "source": "entry_ablation.json",
+      "metrics": {
+        "cagr": 4.572904611646211,
+        "win_rate_pct": 40.6578947368421,
+        "dd": -48.39577905492681
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 1.3210542649012555,
+            "win_rate_pct": 0.68106970787339,
+            "dd": 2.19574061117647
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 1.5606731643829306,
+            "win_rate_pct": 0.83947709741279,
+            "dd": 3.179902611331665
+          },
+          "comparisons": {
+            "cagr": "improves",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:leadership_breakout",
+      "bps": 25,
+      "source": "setup_ablation.json",
+      "metrics": {
+        "cagr": 5.057849716702223,
+        "win_rate_pct": 40.7496977025393,
+        "dd": -33.32766615179244
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -3.844621884713573,
+            "win_rate_pct": -0.09044232079792,
+            "dd": -0.288355757952194
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "tie"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -5.141252555230347,
+            "win_rate_pct": 0.03266825311549,
+            "dd": -1.566004671810423
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "regresses"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": false,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:leadership_breakout",
+      "bps": 50,
+      "source": "setup_ablation.json",
+      "metrics": {
+        "cagr": 2.5645208295053568,
+        "win_rate_pct": 39.97584541062802,
+        "dd": -33.103310330550975
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -4.058134920936851,
+            "win_rate_pct": 0.114895236815736,
+            "dd": 7.612918766628115
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -5.102591678167245,
+            "win_rate_pct": -0.69772971890566,
+            "dd": 7.313639093203945
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v3:leadership_breakout",
+      "bps": 100,
+      "source": "setup_ablation.json",
+      "metrics": {
+        "cagr": -1.7933031811558142,
+        "win_rate_pct": 38.96260554885404,
+        "dd": -49.453572303679806
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -5.045153527900769,
+            "win_rate_pct": -1.01421948011467,
+            "dd": 1.137947362423474
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "regresses",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -4.805534628419094,
+            "win_rate_pct": -0.85581209057527,
+            "dd": 2.122109362578669
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:leadership_breakout",
+      "bps": 25,
+      "source": "setup_ablation.json",
+      "metrics": {
+        "cagr": 6.792724478927226,
+        "win_rate_pct": 42.64900662251656,
+        "dd": -30.49216687502542
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -2.10974712248857,
+            "win_rate_pct": 1.80886659917934,
+            "dd": 2.547143518814826
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -3.406377793005344,
+            "win_rate_pct": 1.93197717309275,
+            "dd": 1.269494604956597
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:leadership_breakout",
+      "bps": 50,
+      "source": "setup_ablation.json",
+      "metrics": {
+        "cagr": 4.586242315291278,
+        "win_rate_pct": 41.644562334217504,
+        "dd": -35.82996557453914
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -2.03641343515093,
+            "win_rate_pct": 1.78361216040522,
+            "dd": 4.88626352263995
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "improves",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -3.080870192381324,
+            "win_rate_pct": 0.970987204683824,
+            "dd": 4.58698384921578
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "swing-growth-v4:leadership_breakout",
+      "bps": 100,
+      "source": "setup_ablation.json",
+      "metrics": {
+        "cagr": 0.6835957678764437,
+        "win_rate_pct": 40.60846560846561,
+        "dd": -46.58382195467967
+      },
+      "instrument_win_rate_comparable": true,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -2.568254578868512,
+            "win_rate_pct": 0.6316405794969,
+            "dd": 4.00769771142361
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -2.328635679386837,
+            "win_rate_pct": 0.7900479690363,
+            "dd": 4.991859711578805
+          },
+          "comparisons": {
+            "cagr": "regresses",
+            "win_rate_pct": "tie",
+            "dd": "improves"
+          },
+          "drawdown_ceiling_pass": false,
+          "comfortable_margin": false,
+          "material_improvement": true,
+          "status": "fail"
+        }
+      }
+    },
+    {
+      "model": "vol_rank",
+      "bps": 25,
+      "source": "breadth_buffer_study.json",
+      "metrics": {
+        "cagr": 15.574961582222024,
+        "win_rate_pct": 53.87972841901067,
+        "dd": -21.63637642913413
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.672489980806228,
+            "win_rate_pct": null,
+            "dd": 11.402933964706117
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.375859310289454,
+            "win_rate_pct": null,
+            "dd": 10.125285050847888
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.319386992081295,
+            "win_rate_pct": null,
+            "dd": -0.484440424160026
+          },
+          "status": "inconclusive"
+        }
+      }
+    },
+    {
+      "model": "vol_rank",
+      "bps": 50,
+      "source": "breadth_buffer_study.json",
+      "metrics": {
+        "cagr": 14.548547720301608,
+        "win_rate_pct": 52.76967930029154,
+        "dd": -23.04594162819129
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 7.9258919698594,
+            "win_rate_pct": null,
+            "dd": 17.6702874689878
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.881435212629006,
+            "win_rate_pct": null,
+            "dd": 17.37100779556363
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.360735434478142,
+            "win_rate_pct": null,
+            "dd": -0.356637110979218
+          },
+          "status": "inconclusive"
+        }
+      }
+    },
+    {
+      "model": "vol_rank",
+      "bps": 100,
+      "source": "breadth_buffer_study.json",
+      "metrics": {
+        "cagr": 12.517464082815488,
+        "win_rate_pct": 50.79903147699758,
+        "dd": -25.962789310697552
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.265613736070533,
+            "win_rate_pct": null,
+            "dd": 24.62873035540573
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.505232635552208,
+            "win_rate_pct": null,
+            "dd": 25.612892355560923
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.471513097275379,
+            "win_rate_pct": null,
+            "dd": -0.469643139652052
+          },
+          "status": "inconclusive"
+        }
+      }
+    },
+    {
+      "model": "vol_rank_buffer2",
+      "bps": 25,
+      "source": "breadth_buffer_study.json",
+      "metrics": {
+        "cagr": 15.626166586232483,
+        "win_rate_pct": 53.54901014002897,
+        "dd": -21.96665762079372
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "fallback",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 6.723694984816687,
+            "win_rate_pct": null,
+            "dd": 11.072652773046526
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 5.427064314299913,
+            "win_rate_pct": null,
+            "dd": 9.795003859188297
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.268181988070836,
+            "win_rate_pct": null,
+            "dd": -0.814721615819616
+          },
+          "status": "inconclusive"
+        }
+      }
+    },
+    {
+      "model": "vol_rank_buffer2",
+      "bps": 50,
+      "source": "breadth_buffer_study.json",
+      "metrics": {
+        "cagr": 14.64875301187185,
+        "win_rate_pct": 52.33960443801254,
+        "dd": -22.8655037207231
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 8.026097261429642,
+            "win_rate_pct": null,
+            "dd": 17.85072537645599
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 6.981640504199248,
+            "win_rate_pct": null,
+            "dd": 17.55144570303182
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.2605301429079,
+            "win_rate_pct": null,
+            "dd": -0.176199203511028
+          },
+          "status": "inconclusive"
+        }
+      }
+    },
+    {
+      "model": "vol_rank_buffer2",
+      "bps": 100,
+      "source": "breadth_buffer_study.json",
+      "metrics": {
+        "cagr": 12.613818816438283,
+        "win_rate_pct": 50.822050290135394,
+        "dd": -25.93159121639339
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": 9.361968469693327,
+            "win_rate_pct": null,
+            "dd": 24.65992844970989
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": 9.601587369175002,
+            "win_rate_pct": null,
+            "dd": 25.644090449865086
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -0.375158363652584,
+            "win_rate_pct": null,
+            "dd": -0.43844504534789
+          },
+          "status": "inconclusive"
+        }
+      }
+    },
+    {
+      "model": "breadth_reverse_rank",
+      "bps": 25,
+      "source": "breadth_rank_ablation.json",
+      "metrics": {
+        "cagr": 5.101628258886115,
+        "win_rate_pct": 51.95186380980335,
+        "dd": -18.731108832643162
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -3.800843342529681,
+            "win_rate_pct": null,
+            "dd": 14.308201561197084
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -5.097474013046455,
+            "win_rate_pct": null,
+            "dd": 13.030552647338855
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -10.792720315417204,
+            "win_rate_pct": null,
+            "dd": 2.420827172330942
+          },
+          "status": "inconclusive"
+        }
+      }
+    },
+    {
+      "model": "breadth_reverse_rank",
+      "bps": 50,
+      "source": "breadth_rank_ablation.json",
+      "metrics": {
+        "cagr": 3.8431774696438215,
+        "win_rate_pct": 50.57505160719552,
+        "dd": -20.27460770499697
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": true,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -2.7794782807983864,
+            "win_rate_pct": null,
+            "dd": 20.44162139218212
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -3.8239350380287807,
+            "win_rate_pct": null,
+            "dd": 20.14234171875795
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -11.066105685135929,
+            "win_rate_pct": null,
+            "dd": 2.414696812215102
+          },
+          "status": "inconclusive"
+        }
+      }
+    },
+    {
+      "model": "breadth_reverse_rank",
+      "bps": 100,
+      "source": "breadth_rank_ablation.json",
+      "metrics": {
+        "cagr": 1.223036374041353,
+        "win_rate_pct": 48.48306332842415,
+        "dd": -25.144233820534158
+      },
+      "instrument_win_rate_comparable": false,
+      "return_band": "below_target",
+      "absolute_drawdown_pass": false,
+      "comparisons": {
+        "swing-growth-v3": {
+          "deltas_pp": {
+            "cagr": -2.0288139727036025,
+            "win_rate_pct": null,
+            "dd": 25.447285845569123
+          },
+          "status": "inconclusive"
+        },
+        "swing-growth-v4": {
+          "deltas_pp": {
+            "cagr": -1.7891950732219275,
+            "win_rate_pct": null,
+            "dd": 26.431447845724318
+          },
+          "status": "inconclusive"
+        },
+        "breadth": {
+          "deltas_pp": {
+            "cagr": -11.765940806049514,
+            "win_rate_pct": null,
+            "dd": 0.348912350511342
+          },
+          "status": "inconclusive"
+        }
+      }
+    }
+  ]
+}

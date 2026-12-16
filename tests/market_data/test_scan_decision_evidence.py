@@ -2,15 +2,30 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import swing_trading_ai_assistant.market_data.scan_decision_evidence as evidence_module
+from scripts import pass_report
+from swing_trading_ai_assistant.historical_evaluation import (
+    walkforward_eval as walkforward,
+)
+from swing_trading_ai_assistant.historical_evaluation.fresh_universe import (
+    capture_nifty500,
+    read_nifty500,
+)
+from swing_trading_ai_assistant.market_data.corporate_actions import (
+    _valid_isin,
+)
+from swing_trading_ai_assistant.market_data.premarket_brief import (
+    build_premarket_brief,
+)
 from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
     ScanDecisionEvidenceUnavailable,
     _record_scan_decision_evidence_v1,
@@ -22,6 +37,9 @@ from swing_trading_ai_assistant.market_data.scan_decision_evidence import (
 from swing_trading_ai_assistant.market_data.signal_decisions_scan_v3 import (
     SCAN_SCHEMA,
     _runtime_identity,
+)
+from swing_trading_ai_assistant.market_data.storage_root_lease import (
+    StorageRootLease,
 )
 
 
@@ -478,3 +496,182 @@ def test_metadata_reader_omits_a_malformed_scanner_identity(tmp_path: Path) -> N
     )
 
     assert "scanner_runtime_code_identity_sha256" not in metadata
+
+
+def test_default_nifty500_evening_decision_projects_to_next_morning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tmp_path.chmod(0o700)
+    lease = StorageRootLease.try_acquire_private_empty(tmp_path).lease
+    assert lease is not None
+    lease.close()
+    monkeypatch.delenv("SWING_SCAN_UNIVERSE", raising=False)
+    monkeypatch.setenv("SWING_REQUIRE_STRATEGY", "1")
+    day, tomorrow = date(2026, 11, 30), date(2026, 12, 1)
+    symbols = [f"SIM{i:03}" for i in range(500)]
+    roster = ["Company Name,Industry,Symbol,Series,ISIN Code"]
+    for i, symbol in enumerate(symbols):
+        isin = next(
+            f"INE{i:08}{digit}"
+            for digit in range(10)
+            if _valid_isin(f"INE{i:08}{digit}")
+        )
+        roster.append(
+            f"{symbol},Sector {i % 10},{symbol},{'EQ' if i < 496 else 'RR'},{isin}"
+        )
+    capture_nifty500(
+        tmp_path,
+        day,
+        ("\n".join(roster) + "\n").encode(),
+        datetime(2026, 11, 30, 11, tzinfo=UTC),
+    )
+    members, source, _ = read_nifty500(tmp_path, day=day)
+    rows = [
+        {"symbol": symbol, "decision": "NO_TRADE", "safety_status": "ELIGIBLE"}
+        if i < 4
+        else {"symbol": symbol, "decision": "UNKNOWN", "safety_status": "UNKNOWN"}
+        for i, symbol in enumerate(symbols)
+    ]
+    envelope = _scan(SCAN_SCHEMA)
+    envelope.update(
+        {
+            "scan_timestamp": "2026-11-30T11:15:00.000000Z",
+            "universe_type": "NIFTY_500",
+            "universe_evidence": source,
+            "total_stocks_scanned": 500,
+            "evaluated_symbols": symbols,
+            "eligible_count": 4,
+            "unknown_count": 496,
+            "other_stocks": rows,
+        }
+    )
+    _reseal(envelope)
+    handles = {str(i + 1) * 64: symbol for i, symbol in enumerate(symbols[:4])}
+
+    def observation(_root, handle):
+        return SimpleNamespace(
+            question="CURRENT_STRUCTURE",
+            status="READY",
+            symbol=handles[handle],
+            packet=SimpleNamespace(
+                feature_slots=(
+                    SimpleNamespace(source=SimpleNamespace(requested_sessions=(day,))),
+                )
+            ),
+        )
+
+    monkeypatch.setattr(evidence_module, "read_stock_observation_v1", observation)
+    retained = _record_scan_decision_evidence_v1(
+        tmp_path,
+        envelope,
+        [
+            {**row, "observation_handle": str(i + 1) * 64 if i < 4 else None}
+            for i, row in enumerate(rows)
+        ],
+    )
+    sessions = [day - timedelta(days=119 - i) for i in range(120)]
+    normal = [walkforward.DailyBar(d, 100, 102, 98, 100, 4_000_000) for d in sessions]
+    normal[-1] = walkforward.DailyBar(day, 101, 103, 99, 101, 4_000_000)
+    ready = walkforward.DailyBar(day, 101, 106, 100, 105, 6_000_000)
+
+    def price_history(_root, wanted, *, provider, expected_isins):
+        assert provider == "nse-bhavcopy" and wanted == set(symbols[:496])
+        assert expected_isins == {key: row[0] for key, row in members.items()}
+        return {
+            key: [*normal[:-1], ready] if key in symbols[:4] else normal
+            for key in wanted
+        }
+
+    monkeypatch.setattr(walkforward, "load_provider_daily_bars", price_history)
+    captures = tmp_path / "daily-scan"
+    captures.mkdir()
+    scan_path = captures / f"scan-{day}.json"
+
+    def write_scan():
+        data = {
+            "schema": evidence_module.ENVELOPE_SCHEMA,
+            "decision_evidence_handle": retained,
+            "scan": envelope,
+        }
+        scan_path.write_text(
+            json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n"
+        )
+
+    write_scan()
+    report = {
+        "run_label": str(day),
+        "session": str(day),
+        "handle": retained,
+        "members": 500,
+        "candidates": 0,
+        "eligible": 4,
+        "ineligible": 0,
+        "unknown": 496,
+    }
+    monkeypatch.setattr(pass_report.outcome_monitor, "update", lambda *_: None)
+    pass_report._retain_strategy(
+        report,
+        tmp_path,
+        argparse.Namespace(artifacts_dir=None, provider="nse-bhavcopy"),
+        None,
+    )
+    evening = report["strategy"]
+    assert evening["research_watch"] == symbols[:4]
+    (captures / f"report-{day}.md").write_text(pass_report.render(report))
+    calendar = tmp_path / "calendar-schedules" / "sha256"
+    calendar.mkdir(parents=True)
+    (calendar / "fixture.json").write_text(
+        json.dumps(
+            {
+                "covered_from": str(day),
+                "covered_to": str(tomorrow),
+                "as_of": "2026-11-30T11:15:00Z",
+                "closures": [],
+                "sessions": [{"trade_date": str(day)}, {"trade_date": str(tomorrow)}],
+            }
+        )
+    )
+
+    def blocked_reader(*_args, **_kwargs):
+        raise AssertionError("morning must reuse the retained decision")
+
+    monkeypatch.setattr(walkforward, "load_provider_daily_bars", blocked_reader)
+    morning = build_premarket_brief(
+        tmp_path,
+        tomorrow,
+        watchlist_file=None,
+        generated_at="2026-12-01T03:00:00Z",
+    )
+    projection = morning["strategy"]
+    for key in (
+        "digest",
+        "profile",
+        "universe",
+        "signals",
+        "research_watch",
+        "shortlist",
+    ):
+        assert projection[key] == evening[key]
+    assert projection["ranking_coverage"]["aligned_120_session_bars"] == 496
+    assert projection["phase"] == "PRIOR_CLOSE_ONLY"
+
+    monkeypatch.setenv("SWING_SCAN_UNIVERSE", "nifty200")
+    wrong_scope = build_premarket_brief(
+        tmp_path,
+        tomorrow,
+        watchlist_file=None,
+        generated_at="2026-12-01T03:00:00Z",
+    )
+    assert wrong_scope.get("strategy", {}).get("research_watch", []) == []
+    assert "digest" not in wrong_scope.get("strategy", {})
+    monkeypatch.delenv("SWING_SCAN_UNIVERSE")
+    envelope["eligible_count"] = 5
+    write_scan()
+    corrupted = build_premarket_brief(
+        tmp_path,
+        tomorrow,
+        watchlist_file=None,
+        generated_at="2026-12-01T03:00:00Z",
+    )
+    assert corrupted["status"] == "BLOCKED"
+    assert "strategy" not in corrupted
