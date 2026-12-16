@@ -1,5 +1,11 @@
 # PRD evidence matrix · 15 December 2026
 
+## 16 December update · Bear-only daily additions
+
+The corrected 2,961-session Nifty 500 replay reproduced the native and unrestricted daily controls at 25 and 50 bps. The bear-only arm remained below the 15% CAGR floor at both costs and breached the 25% drawdown cap at 50 bps. It showed no material improvement versus native reviews at either cost. Keep native review entries. All six accounts reconciled under the retained data. The dated regime estimate still inherits incomplete Nifty 500 membership history. [Results and limitations](NIFTY500_BEAR_ONLY_DAILY_ENTRIES.md) · [Annual, regime and reservation evidence](nifty500_daily_fresh_entries_bear_only_2026-12-16.json)
+
+## 15 December matrix
+
 The retained evidence is exploratory and does not authorize profile promotion. All return figures use ₹1m and 25 bps round trip unless specified. Historical V5 and annual switching are excluded from this fixed-account comparison.
 
 | Requirement | Status | Evidence or remaining work |

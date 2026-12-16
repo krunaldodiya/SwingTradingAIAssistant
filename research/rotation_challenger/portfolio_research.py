@@ -8725,6 +8725,11 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
             ) from None
 
 
+def decision_close_is_bear(cross, day):
+    median = cross[1].get(day)
+    return median is not None and isfinite(median) and median < -2
+
+
 def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and cash gates
     states,
     raw,
@@ -8743,6 +8748,12 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
     if i % 20 in rotation.PHASES:
         events["native_review_days"] += 1
         return
+    events["off_review_days"] += 1
+    if "bear_only_decision_days" in events:
+        if day not in events["bear_only_decision_days"]:
+            events["regime_blocked_closes"] += 1
+            return
+        events["bear_eligible_closes"] += 1
     portfolio_held = set().union(
         *(set(state["book"]) | set(state["pending"][1]) for state in states)
     )
@@ -8765,7 +8776,6 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
                 "budget": min(cash_room, risk_room),
             }
         )
-    events["off_review_days"] += 1
     for name in orders[i]["breadth"]:
         events["assessment_counts"]["qualified"] += 1
         veto = precommitted.pullback_veto(day, name, actions, locks, blocked, announced)
@@ -8842,6 +8852,8 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
     bonus,
     uncertain,
     be_marks,
+    *,
+    bear_trial=False,
 ):
     days = panel[-1]
     timing = study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
@@ -8855,6 +8867,29 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
         i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
         for i in range(len(days))
     }
+    arms = ("reference", "daily_fresh_entries")
+    check = (
+        *practical_gates.METRICS,
+        "new_entries",
+        "closed_round_trips",
+        "fees_inr",
+        "turnover_inr",
+    )
+    frozen_path = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
+    frozen_source = frozen_path.read_bytes() if bear_trial else None
+    if bear_trial:
+        previous = json.loads(frozen_source)
+        if previous["source_timing_sha256"] != hashlib.sha256(source).hexdigest():
+            raise ValueError(
+                "bear trial does not share the frozen daily entry timing source"
+            )
+        frozen = {(row["arm"], row["bps"]): row for row in previous["results"]}
+        arms += ("bear_only",)
+        # Tomorrow's attribution uses today's observed median. Read that value
+        # directly at the decision close without any next-session market data.
+        bear_days = frozenset(
+            day for day in days if decision_close_is_bear(features[1], day)
+        )
     results = []
     for bps in (25, 50):
         original = next(
@@ -8862,13 +8897,20 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
             for row in reference["scores"]
             if row["bps"] == bps and row["arm"] == "offset_0"
         )
-        for arm in ("reference", "daily_fresh_entries"):
+        for arm in arms:
             events = {
                 "native_review_days": 0,
                 "off_review_days": 0,
                 "assessment_counts": Counter(),
                 "reservations": [],
             }
+            if arm == "bear_only":
+                events.update(
+                    bear_only_decision_days=bear_days,
+                    regime_blocked_closes=0,
+                    bear_eligible_closes=0,
+                )
+            annual = [] if bear_trial else None
             curve, fills = matrix_account(
                 panel,
                 features,
@@ -8886,9 +8928,7 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
                 position_transfers=transfers,
                 bonus_trade_restrictions=bonus,
                 whole_shares=True,
-                daily_entry_audit=(features, events)
-                if arm == "daily_fresh_entries"
-                else None,
+                daily_entry_audit=(features, events) if arm != "reference" else None,
             )
             metrics, _ = summarize(
                 panel,
@@ -8900,6 +8940,7 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
                 gap_marks=marks,
                 position_transfers=transfers,
                 verified_close_marks=be_marks,
+                audit_rows=annual,
             )
             unresolved = unresolved_positions_during_replay(
                 days, fills, actions, uncertain, transfers
@@ -8918,18 +8959,33 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
                         rel_tol=1e-10,
                         abs_tol=1e-8,
                     )
-                    for key in (
-                        *practical_gates.METRICS,
-                        "new_entries",
-                        "closed_round_trips",
-                        "fees_inr",
-                        "turnover_inr",
-                    )
+                    for key in check
                 )
             ):
                 raise ValueError(
                     "daily entry control differs from corrected Rank-first"
                 )
+            if bear_trial and arm != "bear_only":
+                control = frozen[arm, bps]
+                if (
+                    not valid
+                    or not control["valid"]
+                    or not isclose(
+                        curve[-1], control["ending_nav_inr"], rel_tol=0, abs_tol=0.01
+                    )
+                    or any(
+                        not isclose(
+                            metrics[key],
+                            control["metrics"][key],
+                            rel_tol=1e-10,
+                            abs_tol=1e-8,
+                        )
+                        for key in check
+                    )
+                ):
+                    raise ValueError(
+                        f"bear trial failed to reproduce {arm} at {bps} bps"
+                    )
             buys = {
                 (str(d), name, sleeve): (q, price)
                 for d, _, name, side, q, price, _, sleeve in fills
@@ -8938,6 +8994,13 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
             previously_reserved = set()
             for row in events["reservations"]:
                 date_at, name, sleeve = row["opening"], row["symbol"], row["sleeve"]
+                if (
+                    arm == "bear_only"
+                    and date.fromisoformat(row["review"]) not in bear_days
+                ):
+                    raise ValueError(
+                        "supplemental reservation lacked a prior-known bear signal"
+                    )
                 if (date_at, name) in previously_reserved:
                     raise ValueError(
                         "daily entry reserved the same security across sleeves"
@@ -8962,6 +9025,15 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
             events["supplemental_fill_days"] = len(
                 {r["opening"] for r in events["reservations"] if r["filled_shares"]}
             )
+            events.pop("bear_only_decision_days", None)
+            if (
+                bear_trial
+                and arm != "bear_only"
+                and events != frozen[arm, bps]["assessment"]
+            ):
+                raise ValueError(
+                    f"bear trial changed the frozen {arm} reservation ledger at {bps} bps"
+                )
             results.append(
                 {
                     "bps": bps,
@@ -8974,13 +9046,27 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
                     "ending_nav_inr": curve[-1] if valid else None,
                     "recovery": peak_drawdown_recovery(days, curve) if valid else None,
                     "assessment": events,
+                    **(
+                        {
+                            "annual": annual if valid else None,
+                            "dated_regime_activity": regime_metrics.summarize(
+                                days, curve, features[1]
+                            )
+                            if valid
+                            else None,
+                        }
+                        if bear_trial
+                        else {}
+                    ),
                 }
             )
             print(
                 f"daily fresh entry {arm} {bps} bps: accounting valid={valid}",
                 flush=True,
             )
-    out = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
+    out = frozen_path
+    if bear_trial:
+        out = study.HERE / "nifty500_daily_fresh_entries_bear_only_2026-12-16.json"
     payload = (
         json.dumps(
             {
@@ -8989,6 +9075,17 @@ def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls an
                 "capital_inr": 1_000_000,
                 "sleeve_phases": rotation.PHASES,
                 "results": results,
+                **(
+                    {
+                        "frozen_daily_sha256": hashlib.sha256(
+                            frozen_source
+                        ).hexdigest(),
+                        "gate": "dated corrected cohort median 20-session return < -2% at decision close",
+                        "exploratory": True,
+                    }
+                    if bear_trial
+                    else {}
+                ),
             },
             indent=2,
             allow_nan=False,
@@ -11523,13 +11620,28 @@ def paper_daily_entry_morning(root, for_day, retained):
         item["symbol"]: paper_action_observations(root, item["isin"], following, cutoff)
         for item in report.get("signal_candidates", [])
     }
+    notices = paper_followup_action_notices(root, following, following, cutoff)
+    exchange_matches = {
+        item["symbol"]: [
+            digest
+            for digest, terms in notices
+            if any(
+                ticker == item["symbol"] or code == item["isin"]
+                for _, ticker, code in terms
+            )
+        ]
+        for item in report["signal_candidates"]
+    }
     return {
         "status": "REUSED_SEALED_ENTRY_ASSESSMENT",
         "for_session": str(following),
         "action_check_cutoff": cutoff.isoformat(),
         "upstox_action_evidence": checks,
+        "nse_action_matches": exchange_matches,
         "action_vetoes": [
-            name for name, evidence in checks.items() if evidence["matching_snapshots"]
+            name
+            for name, evidence in checks.items()
+            if evidence["matching_snapshots"] or exchange_matches[name]
         ],
         "confirmed_next_open": open_at.isoformat(),
         "decision": watch,
@@ -12381,6 +12493,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "timing_be_vtl_eq_scale",
             "signed_volume",
             "daily_entry",
+            "daily_entry_bear",
         }
         else None
     )
@@ -12560,12 +12673,14 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "timing_be_vtl_eq_scale",
             "signed_volume",
             "daily_entry",
+            "daily_entry_bear",
         }:
             be_audit = successor_audit = feature_scale_audit = None
             scale_across_gaps = residual_trial in {
                 "timing_be_vtl_eq_scale",
                 "signed_volume",
                 "daily_entry",
+                "daily_entry_bear",
             }
             if be_candidates is not None:
                 expanded, features, removed, projected = timing_eq_feature_panel(
@@ -12613,6 +12728,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "timing_be_vtl_eq_scale",
                 "signed_volume",
                 "daily_entry",
+                "daily_entry_bear",
             }:
                 custody, action_locks, evidence = vtl_successor_evidence(
                     root,
@@ -12627,13 +12743,13 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     transfers.setdefault(day, {}).update(mapping)
                     old, new = next(iter(mapping.items()))
                 successor_audit = (old, new, evidence)
-            if residual_trial in {"signed_volume", "daily_entry"}:
+            if residual_trial in {"signed_volume", "daily_entry", "daily_entry_bear"}:
                 be_marks = be_audit[0]
                 merged = {
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
-                if residual_trial == "daily_entry":
+                if residual_trial in {"daily_entry", "daily_entry_bear"}:
                     expanded_daily_fresh_entries(
                         expanded,
                         features,
@@ -12648,6 +12764,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         bonus,
                         uncertain,
                         be_marks,
+                        bear_trial=residual_trial == "daily_entry_bear",
                     )
                 else:
                     expanded_volume_confirmation(
@@ -16280,6 +16397,7 @@ if __name__ == "__main__":
         "--nifty500-calendar-timing-be-vtl-eq-scale",
         "--nifty500-signed-volume-confirmation",
         "--nifty500-daily-fresh-entries",
+        "--nifty500-daily-fresh-entries-bear-only",
     }:
         run_historical_quote_recovery(
             Path(sys.argv[2]),
@@ -16296,6 +16414,7 @@ if __name__ == "__main__":
                 "--nifty500-calendar-timing-be-vtl-eq-scale": "timing_be_vtl_eq_scale",
                 "--nifty500-signed-volume-confirmation": "signed_volume",
                 "--nifty500-daily-fresh-entries": "daily_entry",
+                "--nifty500-daily-fresh-entries-bear-only": "daily_entry_bear",
             }.get(sys.argv[1], "timing"),
         )
     elif len(sys.argv) == 2 and sys.argv[1] == "--nifty500-shortlist-calibration":
@@ -16429,6 +16548,7 @@ if __name__ == "__main__":
                         for key in (
                             "action_check_cutoff",
                             "upstox_action_evidence",
+                            "nse_action_matches",
                             "action_vetoes",
                         )
                     }

@@ -2414,6 +2414,20 @@ def test_daily_entry_morning_reuses_exact_sealed_off_review_assessment(
     assert carried["decision"] == watch
     assert carried["assessment"] == original
     assert carried["action_vetoes"] == []
+    notice = json.dumps(
+        [{"symbol": "OLD", "isin": "INE002A01018", "exDate": "06-Jan-2026"}]
+    ).encode()
+    opening = datetime(2026, 1, 6, 4, tzinfo=UTC)
+    retain(tmp_path, following, following, notice, opening, None)
+    assert r.paper_daily_entry_morning(tmp_path, following, path)["action_vetoes"] == []
+    prior = retain(
+        tmp_path, following, following, notice, opening - timedelta(seconds=1), None
+    )
+    exchange = r.paper_daily_entry_morning(tmp_path, following, path)
+    assert exchange["action_vetoes"] == ["A"]
+    assert exchange["nse_action_matches"] == {"A": [prior["identity"]]}
+    assert exchange["assessment"] == original
+    assert json.loads(path.read_text()) == original
     monkeypatch.setattr(
         r, "paper_action_observations", lambda *_: {"matching_snapshots": ["a" * 64]}
     )
@@ -2657,3 +2671,56 @@ def test_daily_entry_counts_pending_names_once_for_industry_and_slots():
             [state], raw, features, orders, 1, 0.00125, events, {}, {}, {}, {}
         )
         assert ("NEW" in pending) is expected
+
+
+def test_bear_daily_additions_use_decision_close_only_and_leave_native_reviews_untouched():
+    days = [date(2021, 1, 1) + timedelta(days=i) for i in range(4)]
+    cross = (days, {days[1]: -2.01, days[2]: 8}, {}, {}, {days[1]: 48})
+    assert r.decision_close_is_bear(cross, days[1])
+    cross[1][days[2]] = -80
+    assert r.decision_close_is_bear(cross, days[1])
+    cross[1][days[1]] = -2
+    assert not r.decision_close_is_bear(cross, days[1])
+    assert not r.decision_close_is_bear(cross, days[0])
+
+    raw = {
+        "A": SimpleNamespace(
+            date_to_idx={days[1]: 0}, bars=[SimpleNamespace(close=100)]
+        )
+    }
+    panel = raw, cross, {"A": "sector"}, None, days
+    orders = {1: {"breadth": {"A": 0.05}}}
+    state = {
+        "sleeve": 0,
+        "book": {},
+        "pending": ({}, {}),
+        "cash": 5000.0,
+        "equity": 5000.0,
+        "gross_mark": 0.0,
+        "missing": False,
+    }
+    events = {
+        "native_review_days": 0,
+        "off_review_days": 0,
+        "assessment_counts": Counter(),
+        "reservations": [],
+        "regime_blocked_closes": 0,
+        "bear_eligible_closes": 0,
+        "bear_only_decision_days": set(),
+    }
+    r.reserve_daily_fresh_entries(
+        [state], raw, panel, orders, 0, 0.00125, events, {}, {}, {}, {}
+    )
+    assert events["native_review_days"] == 1
+    r.reserve_daily_fresh_entries(
+        [state], raw, panel, orders, 1, 0.00125, events, {}, {}, {}, {}
+    )
+    assert events["regime_blocked_closes"] == 1 and not state["pending"][1]
+    events["bear_only_decision_days"] = {days[1]}
+    r.reserve_daily_fresh_entries(
+        [state], raw, panel, orders, 1, 0.00125, events, {}, {}, {}, {}
+    )
+    assert events["bear_eligible_closes"] == 1
+    assert events["reservations"][0]["review"] == str(days[1])
+    assert events["reservations"][0]["opening"] == str(days[2])
+    assert state["pending"][1] == {"A": (2, 103.0)}
