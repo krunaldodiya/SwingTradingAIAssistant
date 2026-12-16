@@ -10,7 +10,7 @@ CURRENT_STOCK_RESEARCH_RUNTIME_SOURCE_SHA256_V2: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/current_event_notice_v2.py": "a2f630eb522f8a071464ffee73a1ec2785c1a7c6adc8f827aa0a4e3faf939a1c",
     "src/swing_trading_ai_assistant/market_data/current_event_notice_v2_runtime_identity_manifest.py": "c8d58451bf5d5a93a7502ec4c4a9652469736d804a02cf5d884df8b6e87e146f",
     "src/swing_trading_ai_assistant/market_data/current_stock_research.py": "8ba2dd95ba465509b801f250d0ccde2a436c293b464711f76eb1580d425ba0e0",
-    "src/swing_trading_ai_assistant/market_data/current_stock_research_runtime_identity_manifest.py": "f95da4f7ec155a36ac3ed34cb4dffb62ad98e50935353ad6fee162dafd0806c1",
+    "src/swing_trading_ai_assistant/market_data/current_stock_research_runtime_identity_manifest.py": "1a10feb236f8ab613e9ec86073710cab09fe85f32c6af6c67894c0d51dd610f9",
     "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py": "a3ad0a7dddf55e34d2a37337183d5c9f1b0c925be1ab087d34bf9b332db71925",
     "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "d8dbc00bfcb075301d27a53e0019c75fa70ffdaeaa3def900df4075fc217c6fe",
     "src/swing_trading_ai_assistant/market_data/nse_capture.py": "3f0081b931a1822e1ec26b8a090f2e0ae052c9670a05ec2628b511aa4c3a7a14",
@@ -21,7 +21,7 @@ CURRENT_STOCK_RESEARCH_RUNTIME_SOURCE_SHA256_V2: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/research_packet/bharatstock_v2.py": "e279d7ec9fea52b30b758ed234c2584ce27510a98d9f881a9ede1104acdc4598",
     "src/swing_trading_ai_assistant/research_packet/bharatstock_v2_runtime_identity_manifest.py": "98fbaf47b4ec4e485201b6502296c00b5ed8530d57dea9967c7d9316dfc24c36",
     "src/swing_trading_ai_assistant/research_packet/current_supplied_cohort_v5.py": "4dc0acce7c6f75a25b09d206b7245000e3545c42ab1d0eef0bc4a96c4bedced2",
-    "src/swing_trading_ai_assistant/research_packet/current_supplied_cohort_v5_runtime_identity_manifest.py": "6bab650458e5812affc4fbbcb129476f3d8e50059ad3515949a259130c1e9594",
+    "src/swing_trading_ai_assistant/research_packet/current_supplied_cohort_v5_runtime_identity_manifest.py": "654d9854976725cf7c092117e14cda43076b659d433125ae972a9dd3ffc8267b",
     "src/swing_trading_ai_assistant/sector_analysis/current_industry_participation_v4.py": "4e86510158c7d26c94c7a888af29a7b282cd6fa464a886fe4408d220f6fe53e5",
     "src/swing_trading_ai_assistant/sector_analysis/current_industry_participation_v4_runtime_identity_manifest.py": "9bff11114e44605c969bace68fdb666d0ec22157e5f54c37e49c8ac5be3416ac",
 }

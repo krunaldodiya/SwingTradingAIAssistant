@@ -54,3 +54,5 @@ PYTHONPATH=.:research/rotation_challenger .venv/bin/python research/rotation_cha
 Running from changed source bytes creates a separately identified freeze and result. A repeated run on the same source either reproduces the same bytes or reports a conflict. The archived runner decompresses to SHA-256 `bba2ff8b1247dc0fa505a61449f4959154040293bb7c8555df2c1a9f1e3f0555`, exactly matching the original freeze. Use the archived runner in an isolated copy of the derived evidence if reproducing the original run. [Exact original runner, gzip](portfolio_research.fixed_chronology_2026-12-16.py.gz)
 
 [Dated fold coverage and scored accounts](nifty500_fixed_chronology.json)
+
+The isolated daily-entry study added an optional close-state observer to the separate research execution source. The exact original chronology execution source remains available under its frozen hash, alongside the previously archived runner. [Exact original execution source, gzip](precommitted.fixed_chronology_2026-12-16.py.gz)

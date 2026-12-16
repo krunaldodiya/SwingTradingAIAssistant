@@ -16,6 +16,7 @@ from bisect import bisect_left, bisect_right
 from calendar import month_abbr
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
@@ -130,7 +131,10 @@ def run_rotation(
     bonus_trade_restrictions=None,
     selection_events=None,
     review_schedule=None,
+    daily_entry_audit=None,
 ):
+    if followup is not None and daily_entry_audit is not None:
+        raise ValueError("daily fresh entries and sale-proceeds follow-ups are separate trials")
     mapping = {
         "fast": "fast",
         "fast_guard": "fast_guard",
@@ -182,6 +186,7 @@ def run_rotation(
                 bonus_trade_restrictions=bonus_trade_restrictions,
                 selection_events=selection_events,
                 review_schedule=review_schedule,
+                observe_close=daily_entry_audit is not None,
             )
             for phase in rotation.PHASES
         ]
@@ -192,6 +197,13 @@ def run_rotation(
                     [next(sleeve) for sleeve in steps], panel[0], featured, i,
                     bps / 20000, mode, evidence, share_actions, locked_symbols,
                     entry_blocked, announced_exits,
+                )
+        if daily_entry_audit is not None:
+            featured, events = daily_entry_audit
+            for i in range(len(panel[-1])):
+                reserve_daily_fresh_entries(
+                    [next(sleeve) for sleeve in steps], panel[0], featured, orders, i, bps / 20_000,
+                    events, share_actions, locked_symbols, entry_blocked, announced_exits,
                 )
         parts = [precommitted.finish_simulation(sleeve) for sleeve in steps]
     return [sum(row) for row in zip(*(part[0] for part in parts), strict=True)]
@@ -456,8 +468,28 @@ def snapshot(root, label, filename, count):
     }
 
 
-def archived_prices(root, isins, expected, *, noticed_symbols=None, observations=None, eq_positive_only=False,
-                    include_warmup=True):
+def observe_equity_series_marks(archive, tracked, last_eq, candidates, observed_eq):
+    """Observe a same-identity BE print against the previously seen EQ line."""
+    counts_by_isin = Counter(row.isin for row in archive.rows)
+    counts_by_symbol = Counter(row.symbol for row in archive.rows)
+    for row in archive.rows:
+        if (row.isin not in tracked or row.isin in archive.invalid_keys or row.symbol in archive.invalid_keys
+                or counts_by_isin[row.isin] != 1 or counts_by_symbol[row.symbol] != 1):
+            continue
+        if row.series == "EQ":
+            observed_eq[row.isin].add(archive.session)
+            if row.volume > 0:
+                last_eq[row.isin] = row.symbol
+        elif row.series == "BE" and row.volume > 0 and last_eq.get(row.isin) == row.symbol and row.close > 0:
+            candidates[archive.session][row.isin] = {
+                "symbol": row.symbol, "close": float(row.close), "volume": row.volume, "sha256": archive.sha256,
+            }
+
+
+def archived_prices(  # noqa: C901 - shared verified archive admission
+    root, isins, expected, *, noticed_symbols=None, observations=None, eq_positive_only=False,
+    include_warmup=True, observe_series=None,
+):
     """Read the integrated adapter's digest-validated raw archive."""
     sessions = {}
     for path in (root / "bhavcopy-raw").rglob("*.json"):
@@ -468,13 +500,16 @@ def archived_prices(root, isins, expected, *, noticed_symbols=None, observations
     provider = NseBhavcopyProvider(storage_root=root)
     discovered = set(isins)
     prices = defaultdict(dict)
-    accepted, rejected = {}, {}
+    accepted, rejected, last_eq = {}, {}, {}
     for day, candidates in sorted(sessions.items()):
         source = provider._read_cached_session(day)
         if len(candidates) != 1 or source is None or {source.sha256} != candidates:
             rejected[str(day)] = "conflicting_or_unreadable_archive"
             continue
         accepted[day] = source.sha256
+        if observe_series is not None:
+            tracked, series_candidates, observed_eq = observe_series
+            observe_equity_series_marks(source, tracked, last_eq, series_candidates, observed_eq)
         for row in source.rows:
             valid = (
                 row.isin not in source.invalid_keys
@@ -715,6 +750,7 @@ def summarize(  # noqa: C901 - reconcile NAV and emit requested matched account 
     regime_audit=None,
     daily_audit=None,
     position_transfers=None,
+    verified_close_marks=None,
 ):
     data, cross, _, _, days = panel
     raw = [
@@ -746,6 +782,7 @@ def summarize(  # noqa: C901 - reconcile NAV and emit requested matched account 
         share_actions=share_actions,
         gap_marks=gap_marks,
         position_transfers=position_transfers,
+        verified_close_marks=verified_close_marks,
     )
     if any(
         abs(row["nav"] - nav) > 0.01 for row, nav in zip(daily, curve[1:], strict=True)
@@ -1747,6 +1784,7 @@ def matrix_account(
     bonus_trade_restrictions=None,
     selection_events=None,
     review_schedule=None,
+    daily_entry_audit=None,
 ):
     data, cross, industries, _, _ = panel
     fills = []
@@ -1802,6 +1840,7 @@ def matrix_account(
             bonus_trade_restrictions=bonus_trade_restrictions,
             selection_events=selection_events,
             review_schedule=review_schedule,
+            daily_entry_audit=daily_entry_audit,
         )
     for day, phase, symbol, side, _, price, _, _ in fills:
         series = data[symbol]
@@ -5052,6 +5091,42 @@ def irctc_successor_evidence(root, keys, panel, actions, locks):
     return verified_five_for_one_successor(root, keys, panel, actions, locks, "IRCTC", split, transition, notices, expected)
 
 
+def vtl_successor_evidence(root, keys, panel, actions, locks):
+    from legacy_asof_provider import LegacyAsOfProvider  # noqa: PLC0415
+
+    old_isin, new_isin = "INE825A01012", "INE825A01020"
+    split, transition = date(2022, 3, 24), date(2022, 3, 25)
+    notices = {"nse_listing_circular": "https://archives.nseindia.com/content/circulars/CML51707.pdf"}
+    actions_source = LegacyAsOfProvider(storage_root=root, as_of=study.END).retained_action_notices(2022)
+    receipts = []
+    for digest, rows in actions_source.items():
+        matches = [row for row in rows if row.get("symbol") == "VTL" and row.get("isin") == old_isin
+                   and row.get("exDate") == "24-Mar-2022" and row.get("recDate") == "26-Mar-2022"
+                   and row.get("subject") == "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share"]
+        if len(matches) != 1:
+            raise ValueError("VTL split notice differs from the verified March 2022 terms")
+        receipts.append(digest)
+    if not receipts:
+        raise ValueError("VTL split notices are missing")
+    expected = {date(2022, 3, 23): (old_isin, "2638.95"), split: (old_isin, "539.95"),
+                transition: (new_isin, "543.15")}
+    transfers, locks, evidence = verified_five_for_one_successor(
+        root, keys, panel, actions, locks, "VTL", split, transition, notices, expected,
+    )
+    return transfers, locks, {**evidence, "action_receipts": sorted(receipts)}
+
+
+def split_successor_units(fills, old, new, split, transition, factor):
+    """Diagnose units crossing the two verified sessions without inventing fills."""
+    quantity = sum((1 if side == "BUY" else -1) * shares for day, _, name, side, shares, *_ in fills
+                   if day < split and name == old)
+    during = [fill for fill in fills if split <= fill[0] <= transition and fill[2] in {old, new}]
+    if during:
+        raise ValueError("successor event had a fill while its identity was locked")
+    return {"old_isin": old, "successor_isin": new, "units_before_split": quantity,
+            "units_after_split": quantity * factor, "units_transferred_at_close": quantity * factor}
+
+
 def verified_five_for_one_successor(root, keys, panel, actions, locks, symbol, split, transition, notices, expected):
     predecessor, successor = (keys[expected[day][0]] for day in (split, transition))
     provider = NseBhavcopyProvider(storage_root=root)
@@ -5858,6 +5933,490 @@ def expanded_calendar_accounts(  # noqa: C901 - compare pinned and restored cale
     }, indent=2) + "\n")
 
 
+def timing_review_sleeves():
+    return {**{f"offset_{p}": tuple(range(p, 20, 5)) for p in range(5)}, "twenty_sleeves": tuple(range(20))}
+
+
+def opposite_open_fills(fills):
+    sides = defaultdict(Counter)
+    for day, phase, name, side, shares, price, _, _ in fills:
+        if phase == "OPEN":
+            sides[day, name, price][side] += shares
+    matched = [(price, min(row["SELL"], row["BUY"])) for (_, _, price), row in sides.items()
+               if row["SELL"] and row["BUY"]]
+    return {"security_open_collisions": len(matched), "opposing_gross_one_side_inr": sum(p * q for p, q in matched),
+            "opposing_shares": sum(q for _, q in matched)}
+
+
+def rebase_timing_feature_actions(acts, filtered):
+    """Carry an effective split across missing EQ dates for features only."""
+    updated = {day: factors.copy() for day, factors in acts.items()}
+    evidence = []
+    days_by_symbol = {name: tuple(bar.session for bar in series.bars) for name, series in filtered.items()}
+    for effective, factors in sorted(acts.items()):
+        for name, factor in sorted(factors.items()):
+            days = days_by_symbol.get(name, ())
+            index = bisect_left(days, effective)
+            if not 0 < index < len(days) or days[index] == effective:
+                continue
+            first_eq = days[index]
+            updated[effective].pop(name)
+            projected = updated.setdefault(first_eq, {})
+            projected[name] = projected.get(name, 1) * factor
+            evidence.append({"symbol": name, "effective_session": str(effective),
+                             "first_retained_eq_session": str(first_eq), "factor": factor})
+    return updated, evidence
+
+
+
+def timing_eq_feature_panel(raw_panel, features, key_by_isin, observed_eq, acts, *, scale_across_gaps=False):
+    """Keep the restored identities and membership while removing non-EQ bars."""
+    raw, cross, sectors, membership, days = raw_panel
+    removed = {}
+    eq_series, changed = dict(raw), dict(features[0])
+    for isin, key in key_by_isin.items():
+        if key not in raw:
+            continue
+        series = raw[key]
+        observed = observed_eq.get(isin, frozenset())
+        unavailable = sorted(series.date_to_idx.keys() - observed)
+        if unavailable:
+            kept = [bar for bar in series.bars if bar.session in observed]
+            removed[key] = unavailable
+            if kept:
+                eq_series[key] = study.w.prepare_symbol_series(kept)
+            else:
+                eq_series.pop(key)
+                changed.pop(key, None)
+    if removed:
+        filtered = {key: eq_series[key] for key in removed if key in eq_series}
+        feature_actions, projections = rebase_timing_feature_actions(acts, filtered) if scale_across_gaps else (acts, [])
+        rebuilt = causal_feature_panel(
+            (filtered, cross, sectors, membership, days), feature_actions, compute_cross=False,
+        )[0]
+        changed.update(rebuilt)
+        panel = eq_series, cross, sectors, membership, days
+        return panel, membership_cross_section((changed, *features[1:])), removed, projections
+    return raw_panel, features, removed, []
+
+
+def timing_be_valuation_marks(data, key_by_isin, candidates, days):
+    """Map proven closes onto missing valuation marks, outside the EQ panel."""
+    day_set = set(days)
+    audit = {}
+    for day, issues in candidates.items():
+        if day not in day_set:
+            continue
+        eligible = {key_by_isin[isin]: {**source, "isin": isin} for isin, source in issues.items()
+                    if isin in key_by_isin and key_by_isin[isin] in data
+                    and day not in data[key_by_isin[isin]].date_to_idx}
+        if eligible:
+            audit[day] = eligible
+    marks = {day: {key: record["close"] for key, record in rows.items()} for day, rows in audit.items()}
+    return marks, audit
+
+
+def expanded_timing_robustness(  # noqa: C901 - validate frozen account and all preregistered phases
+    panel, features, ranks, actions, locks, blocked, marks, announced, cross, transfers, bonus, uncertain, receipt,
+    *, unpriced_only=False, be_audit=None, successor_audit=None, feature_scale_audit=None,
+):
+    days = panel[-1]
+    baseline = study.HERE / "nifty500_expanded_calendar_restoration.json"
+    raw = baseline.read_bytes()
+    original = json.loads(raw)
+    if (hashlib.sha256(raw).hexdigest() != SWITCH_REFERENCE_SHA256 or original["archive_audit_receipt"] != receipt
+            or original["window"] != [str(days[0]), str(days[-1])] or len(days) != 2961):
+        raise ValueError("timing study requires the exact frozen restored calendar and baseline")
+    orders = {i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True) for i in range(len(days))}
+    results, phase_ranges = [], {}
+    timeline = {day: i for i, day in enumerate(days)}
+    scenarios = {"frozen_quantity_control": (0, 5, 10, 15), **timing_review_sleeves()}
+    comparison_keys = (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr")
+    original_timing = study.HERE / "nifty500_calendar_timing_robustness_2026-12-16.json"
+    prior_raw = original_timing.read_bytes() if unpriced_only or be_audit is not None else None
+    prior_scores = {(row["arm"], row["bps"]): row for row in json.loads(prior_raw)["scores"]} if prior_raw else {}
+    first_be_raw = (study.HERE / "nifty500_calendar_timing_be_marks_2026-12-16.json").read_bytes() if successor_audit else None
+    first_be = {(row["arm"], row["bps"]): row for row in json.loads(first_be_raw)["scores"]} if first_be_raw else {}
+    first_vtl_raw = (study.HERE / "nifty500_calendar_timing_be_vtl_custody_2026-12-16.json").read_bytes() if feature_scale_audit is not None else None
+    first_vtl = {(row["arm"], row["bps"]): row for row in json.loads(first_vtl_raw)["scores"]} if first_vtl_raw else {}
+    be_marks = None
+    if be_audit is not None:
+        be_marks, be_provenance, removed_bars = be_audit
+        marks = {day: {**marks.get(day, {}), **be_marks.get(day, {})} for day in days}
+    prior_unpriced = {
+        (row["arm"], row["bps"]): row["held_unpriced_sessions"]
+        for row in json.loads(prior_raw)["scores"] if row.get("held_unpriced_sessions", 0)
+    } if unpriced_only else {}
+    for bps in (25, 50):
+        reported = next(row for row in original["results"] if row["arm"] == "session_count_reviews" and row["bps"] == bps)
+        for arm, phases in scenarios.items():
+            if unpriced_only and (arm, bps) not in prior_unpriced:
+                continue
+            normal = arm == "frozen_quantity_control"
+            selection = []
+            row = {"bps": bps, "arm": arm, "phases": phases, "sleeve_capital_inr": 1_000_000 / len(phases)}
+            try:
+                with patch.object(rotation, "PHASES", phases):
+                    curve, fills = matrix_account(
+                        panel, features, ranks, orders, "breadth_buffer", bps, 1_000_000, actions, locks,
+                        entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
+                        position_transfers=transfers, bonus_trade_restrictions=bonus, whole_shares=not normal,
+                        selection_events=selection,
+                    )
+                reviews = {(r["review"], int(r["sleeve"])) for r in selection}
+                required = {(d, i % 20) for i, d in enumerate(days) if i % 20 in phases}
+                if reviews != required or len(selection) != len(required) or any(
+                    phase != "OPEN" or timeline[d] == 0 or (days[timeline[d] - 1], int(sleeve)) not in required
+                    for d, phase, _, side, _, _, _, sleeve in fills if side == "BUY"
+                ):
+                    raise ValueError("review schedule or prior-close next-open timing mismatch")
+                noninteger = sum(not isclose(fill[4] % 1, 0, abs_tol=1e-9) for fill in fills)
+                if noninteger and not normal:
+                    raise ValueError("whole-share arm contains a fractional fill")
+                daily = [] if unpriced_only or be_audit is not None else None
+                metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions,
+                                       gap_marks=marks, position_transfers=transfers, daily_audit=daily,
+                                       verified_close_marks=be_marks)
+                conflicts = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
+                valid = not conflicts and not metrics["held_unpriced_sessions"]
+                if be_audit is not None:
+                    supplemental = [
+                        {"date": close["day"], "marks": {
+                            symbol: {"shares": quantity, **be_provenance[date.fromisoformat(close["day"])][symbol]}
+                            for symbol, quantity in close["verified_close_positions"].items()
+                        }} for close in daily if close["verified_close_positions"]
+                    ]
+                    if any(name in be_marks.get(d, {}) for d, _, name, *_ in fills):
+                        raise ValueError("a BE valuation date was used for execution")
+                    if any(phase != "OPEN" for _, phase, *_ in fills):
+                        raise ValueError("timing engine filled away from the preserved EQ open")
+                    previous = prior_scores[arm, bps]
+                    same = previous["accounting_valid_for_comparison"] and all(
+                        isclose(metrics[key], previous["metrics"][key], abs_tol=1e-8, rel_tol=1e-10)
+                        for key in comparison_keys
+                    ) and isclose(curve[-1], previous["ending_nav_inr"], abs_tol=0.01)
+                    row.update(original_scored=previous["accounting_valid_for_comparison"], unchanged_from_original=same,
+                               changed_metric_deltas={key: metrics[key] - previous["metrics"][key] for key in comparison_keys}
+                               if previous["accounting_valid_for_comparison"] and valid else None,
+                               verified_be_mark_sessions=len(supplemental), verified_be_marks=supplemental,
+                               unpriced_symbols=metrics["ever_unpriced_symbols"],
+                               unpriced_days=[{"date": close["day"], "names": close["unpriced_positions"]}
+                                              for close in daily if close["unpriced_positions"]])
+                if successor_audit is not None:
+                    old, new, evidence = successor_audit
+                    trace = split_successor_units(
+                        fills, old, new, date.fromisoformat(evidence["already_booked_split"]),
+                        date.fromisoformat(evidence["successor_at_close"]), evidence["split_factor"],
+                    )
+                    before = first_be[arm, bps]
+                    unchanged = (before["accounting_valid_for_comparison"] and valid
+                                 and all(isclose(metrics[key], before["metrics"][key], rel_tol=1e-10, abs_tol=1e-8)
+                                         for key in comparison_keys)
+                                 and isclose(curve[-1], before["ending_nav_inr"], rel_tol=0, abs_tol=0.01))
+                    if (feature_scale_audit is None and before["accounting_valid_for_comparison"]
+                            and not trace["units_transferred_at_close"] and not unchanged):
+                        raise ValueError("custody-only replay changed an unaffected account")
+                    row.update(successor_units=trace, unchanged_from_first_be=unchanged)
+                if first_vtl:
+                    old = first_vtl[arm, bps]
+                    row["changed_metrics_vs_first_vtl"] = {
+                        key: metrics[key] - old["metrics"][key] for key in comparison_keys
+                    } if valid and old["accounting_valid_for_comparison"] else None
+                if unpriced_only:
+                    if metrics["held_unpriced_sessions"] != prior_unpriced[arm, bps]:
+                        raise ValueError("unpriced diagnosis did not reproduce the immutable timing result")
+                    row["unpriced_symbols"] = metrics["ever_unpriced_symbols"]
+                    row["terminal_unpriced_positions"] = metrics["terminal_unpriced_positions"]
+                    row["unpriced_days"] = [{"date": d["day"], "names": d["unpriced_positions"]}
+                                            for d in daily if d["unpriced_positions"]]
+                equal = valid and all(isclose(metrics[key], reported[key], abs_tol=1e-8, rel_tol=1e-10)
+                                      for key in comparison_keys) and isclose(curve[-1], reported["ending_nav_inr"], abs_tol=0.01)
+                if normal and not equal and be_audit is None:
+                    raise ValueError("unmodified phase-0 control failed saved-baseline reproduction")
+                row.update({
+                    "accounting_valid_for_comparison": valid, "unresolved_held_events": conflicts,
+                    "held_unpriced_sessions": metrics["held_unpriced_sessions"], "exact_restored_reference_match": equal,
+                    "review_count": len(reviews), "fill_count": len(fills), "fractional_fills": noninteger,
+                    "ending_nav_inr": curve[-1] if valid else None,
+                    "metrics": metrics if valid else None, "gross_fees_inr": sum(fill[6] for fill in fills),
+                    "gross_turnover_inr": sum(fill[4] * fill[5] for fill in fills), **opposite_open_fills(fills),
+                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve) if valid else None,
+                })
+            except (ArithmeticError, IndexError, KeyError, ValueError) as error:
+                if normal:
+                    raise
+                row.update(accounting_valid_for_comparison=False, unscored_error=str(error))
+            results.append(row)
+            print(f"timing {arm}, {bps} bps: accounting valid={row['accounting_valid_for_comparison']}", flush=True)
+        by_phase = [r for r in results if r["bps"] == bps and r["arm"].startswith("offset_")
+                    and r["accounting_valid_for_comparison"]]
+        phase_ranges[str(bps)] = {
+            "scored_phase_count": len(by_phase),
+            **{key: {"min": min(values), "median": statistics.median(values), "max": max(values)}
+               for key in (*practical_gates.METRICS, "fees_inr", "turnover_inr", "new_entries")
+               if (values := [r["metrics"][key] for r in by_phase])},
+        }
+    out = study.HERE / "nifty500_calendar_timing_unpriced_2026-12-16.json" if unpriced_only else original_timing
+    if be_audit is not None:
+        out = study.HERE / "nifty500_calendar_timing_be_marks_2026-12-16.json"
+    if successor_audit is not None:
+        out = study.HERE / "nifty500_calendar_timing_be_vtl_custody_2026-12-16.json"
+    if feature_scale_audit is not None:
+        out = study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
+    payload = json.dumps({
+        **({"original_matrix_sha256": hashlib.sha256(prior_raw).hexdigest()} if prior_raw else {}),
+        **({"first_be_sha256": hashlib.sha256(first_be_raw).hexdigest(), "vtl_custody_evidence": successor_audit[2]}
+           if successor_audit is not None else {}),
+        **({"first_vtl_sha256": hashlib.sha256(first_vtl_raw).hexdigest(), **feature_scale_audit}
+           if feature_scale_audit is not None else {}),
+        **({"valuation_policy": "verified_same_identity_BE_close_only",
+            "removed_non_eq_or_ambiguous_bars": {key: list(map(str, dates)) for key, dates in removed_bars.items()}}
+           if be_audit is not None else {}),
+        "window": original["window"], "baseline_sha256": SWITCH_REFERENCE_SHA256, "capital_inr": 1_000_000,
+        "scored_sessions": len(days), "scores": results, "four_sleeve_phase_ranges": phase_ranges,
+    }, indent=2, allow_nan=False) + "\n"
+    try:
+        with out.open("x") as output:
+            output.write(payload)
+    except FileExistsError:
+        if out.read_text() != payload:
+            raise ValueError("saved timing robustness evidence differs from this replay") from None
+
+
+def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with matched execution and continuous prefixes
+    panel, features, ranks, actions, locks, blocked, marks, announced, cross, transfers, bonus, uncertain, receipt, be_marks,
+):
+    days = panel[-1]
+    timing_path = study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
+    timing_bytes = timing_path.read_bytes()
+    timing = json.loads(timing_bytes)
+    restored = json.loads((study.HERE / "nifty500_expanded_calendar_restoration.json").read_bytes())
+    if (timing["baseline_sha256"] != SWITCH_REFERENCE_SHA256 or timing["window"] != [str(days[0]), str(days[-1])]
+            or timing["scored_sessions"] != len(days) or restored["archive_audit_receipt"] != receipt):
+        raise ValueError("volume trial requires the frozen corrected EQ-only timing account")
+    market_calendar = features[1][0]
+    scored_names = defaultdict(dict)
+    unavailable_value = {}
+    targets = {}
+    for mode in ("reference", "signed_traded_value"):
+        def rank(key, momentum, sectors, day, mode=mode):
+            ordinary = rotation.peer_relative_rank(momentum, sectors)
+            if key != "breadth":
+                return ordinary
+            scored_names[mode][day] = frozenset(ordinary)
+            if mode == "reference":
+                return ordinary
+            idx = bisect_left(market_calendar, day)
+            if market_calendar[idx] != day:
+                raise ValueError("signed turnover review date is absent from the corrected exchange calendar")
+            values = {
+                name: signal_funnel.signed_traded_value_balance(features[0][name], panel[0][name], market_calendar, idx)
+                for name in ordinary
+            }
+            unavailable_value[day] = sum(value is None for value in values.values())
+            value_rank = rotation.percentiles({name: value for name, value in values.items() if value is not None})
+            return {name: 0.75 * percentile + 0.25 * value_rank.get(name, 0.5)
+                    for name, percentile in rotation.percentiles(ordinary).items()}
+
+        targets[mode] = {i: rotation.targets(features, i, raw_series=panel[0], rank_overlay=rank)
+                         for i in range(0, len(days), 5)}
+    if scored_names["reference"] != scored_names["signed_traded_value"]:
+        raise ValueError("signed turnover changed the original ranking eligibility")
+    selection = [{
+        "review": str(days[i]), "rank_pool_count": len(scored_names["reference"][days[i]]),
+        "neutral_missing_value": unavailable_value[days[i]],
+        "reference": list(targets["reference"][i]["breadth"]),
+        "signed_traded_value": list(targets["signed_traded_value"][i]["breadth"]),
+    } for i in targets["reference"]]
+    split = next(i for i, day in enumerate(days) if day.year == 2026)
+    results = []
+    check = (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr")
+    for bps in (25, 50):
+        control = next(row for row in timing["scores"] if row["arm"] == "offset_0" and row["bps"] == bps)
+        records = {}
+        for mode, orders in targets.items():
+            curve, fills = matrix_account(
+                panel, features, ranks, orders, "breadth_buffer", bps, 1_000_000, actions, locks,
+                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
+                position_transfers=transfers, bonus_trade_restrictions=bonus, whole_shares=True,
+            )
+            if any(phase != "OPEN" or name in be_marks.get(day, {}) for day, phase, name, *_ in fills):
+                raise ValueError("volume trial used execution other than an admitted raw EQ open")
+            conflicts = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
+            metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions, gap_marks=marks,
+                                   verified_close_marks=be_marks, position_transfers=transfers)
+            valid = not conflicts and not metrics["held_unpriced_sessions"]
+            if mode == "reference" and (
+                not valid or not control["accounting_valid_for_comparison"]
+                or not isclose(curve[-1], control["ending_nav_inr"], rel_tol=0, abs_tol=0.01)
+                or any(not isclose(metrics[key], control["metrics"][key], rel_tol=1e-10, abs_tol=1e-8) for key in check)
+            ):
+                raise ValueError("volume trial reference differs from the frozen corrected offset-0 account")
+            prefix = days[:split]
+            prefix_fills = [f for f in fills if f[0] <= prefix[-1]]
+            with patch.object(study, "END", prefix[-1]):
+                earlier, _ = summarize(
+                    (*panel[:-1], prefix), curve[:split + 1], prefix_fills, bps, cross,
+                    share_actions={day: action for day, action in actions.items() if day <= prefix[-1]},
+                    gap_marks=marks, verified_close_marks=be_marks,
+                    position_transfers={day: items for day, items in transfers.items() if day <= prefix[-1]},
+                )
+            prefix_valid = not earlier["held_unpriced_sessions"] and not any(date.fromisoformat(d) <= prefix[-1]
+                                                                            for d, _ in conflicts)
+            records[mode] = {
+                "mode": mode, "bps": bps, "accounting_valid": valid, "held_unpriced_sessions": metrics["held_unpriced_sessions"],
+                "ever_unpriced_symbols": metrics["ever_unpriced_symbols"], "unresolved_held_events": conflicts,
+                "fill_count": len(fills), "ending_nav_inr": curve[-1] if valid else None,
+                "full": metrics if valid else None, "through_2025": earlier if prefix_valid else None,
+                "recovery": peak_drawdown_recovery(days, curve) if valid else None,
+                "through_2025_recovery": peak_drawdown_recovery(prefix, curve[:split + 1]) if prefix_valid else None,
+            }
+        variant = records["signed_traded_value"]
+        reference = records["reference"]
+        for period in ("full", "through_2025"):
+            variant[f"{period}_comparison"] = (
+                practical_gates.compare(variant[period], reference[period])
+                if variant[period] is not None and reference[period] is not None else None
+            )
+        results.extend(records.values())
+        print(f"signed traded value {bps} bps: accounting valid={variant['accounting_valid']}", flush=True)
+    out = study.HERE / "nifty500_volume_confirmation_2026-12-16.json"
+    payload = json.dumps({
+        "reference_sha256": hashlib.sha256(timing_bytes).hexdigest(), "window": timing["window"],
+        "capital_inr": 1_000_000, "scored_sessions": len(days), "scores": results, "selection": selection,
+    }, indent=2, allow_nan=False) + "\n"
+    try:
+        with out.open("x") as output:
+            output.write(payload)
+    except FileExistsError:
+        if out.read_text() != payload:
+            raise ValueError("saved signed traded-value result differs from this replay") from None
+
+
+def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and cash gates
+    states, raw, featured, orders, i, fee, events, actions, locks, blocked, announced,
+):
+    days = featured[-1]
+    day = days[i]
+    if i % 20 in rotation.PHASES:
+        events["native_review_days"] += 1
+        return
+    portfolio_held = set().union(*(set(state["book"]) | set(state["pending"][1]) for state in states))
+    breadth = 0.5 if featured[1][4][day] < 50 else 1.0
+    sectors = featured[2]
+    available = []
+    for state in states:
+        counts = Counter(sectors.get(name) for name in state["book"])
+        reserved = sum(qty * limit * (1 + fee) for qty, limit in state["pending"][1].values())
+        cash_room = max(0.0, state["cash"] - reserved)
+        risk_room = max(0.0, breadth * state["equity"] - state["gross_mark"] - reserved)
+        available.append({"state": state, "counts": counts, "slots": len(state["book"]) + len(state["pending"][1]),
+                          "budget": min(cash_room, risk_room)})
+    events["off_review_days"] += 1
+    for name in orders[i]["breadth"]:
+        events["assessment_counts"]["qualified"] += 1
+        veto = precommitted.pullback_veto(day, name, actions, locks, blocked, announced)
+        if veto:
+            events["assessment_counts"][veto] += 1
+            continue
+        if name in portfolio_held:
+            events["assessment_counts"]["already_held_or_reserved"] += 1
+            continue
+        if i + 1 == len(days):
+            events["assessment_counts"]["right_censored_next_open"] += 1
+            continue
+        industry = sectors[name]
+        options = sorted((option for option in available if not option["state"]["missing"]
+                          and option["slots"] < 10 and option["counts"][industry] < 2),
+                         key=lambda option: (-option["budget"], option["state"]["sleeve"]))
+        close = raw[name].bars[raw[name].date_to_idx[day]].close
+        for option in options:
+            state = option["state"]
+            _, plan = buffer.buffered_plan({}, option["budget"], {name: breadth / 10}, {name: close},
+                                           state["equity"], fee, reserve_by_rank=True, whole_shares=True)
+            if name not in plan:
+                continue
+            quantity, limit = plan[name]
+            reserve = quantity * limit * (1 + fee)
+            option["budget"] -= reserve
+            option["slots"] += 1
+            option["counts"][industry] += 1
+            portfolio_held.add(name)
+            state["pending"][1][name] = quantity, limit
+            events["assessment_counts"]["reserved"] += 1
+            events["reservations"].append({"review": str(day), "opening": str(days[i + 1]),
+                                           "sleeve": str(state["sleeve"]), "symbol": name,
+                                           "shares": quantity, "limit": limit, "reserved_inr": reserve})
+            break
+        else:
+            events["assessment_counts"]["no_slot_cash_or_exposure"] += 1
+
+
+def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls and incremental daily custody-safe entries
+    panel, features, ranks, actions, locks, blocked, marks, announced, cross, transfers, bonus, uncertain, be_marks,
+):
+    days = panel[-1]
+    timing = study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
+    source = timing.read_bytes()
+    reference = json.loads(source)
+    if reference["baseline_sha256"] != SWITCH_REFERENCE_SHA256 or reference["window"] != [str(days[0]), str(days[-1])]:
+        raise ValueError("daily entries need the frozen corrected timing grid")
+    orders = {i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True) for i in range(len(days))}
+    results = []
+    for bps in (25, 50):
+        original = next(row for row in reference["scores"] if row["bps"] == bps and row["arm"] == "offset_0")
+        for arm in ("reference", "daily_fresh_entries"):
+            events = {"native_review_days": 0, "off_review_days": 0, "assessment_counts": Counter(), "reservations": []}
+            curve, fills = matrix_account(
+                panel, features, ranks, orders, "breadth_buffer", bps, 1_000_000, actions, locks,
+                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
+                position_transfers=transfers, bonus_trade_restrictions=bonus, whole_shares=True,
+                daily_entry_audit=(features, events) if arm == "daily_fresh_entries" else None,
+            )
+            metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions, gap_marks=marks,
+                                   position_transfers=transfers, verified_close_marks=be_marks)
+            unresolved = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
+            valid = not unresolved and not metrics["held_unpriced_sessions"]
+            if arm == "reference" and (
+                not valid or not original["accounting_valid_for_comparison"]
+                or not isclose(curve[-1], original["ending_nav_inr"], rel_tol=0, abs_tol=0.01)
+                or any(not isclose(metrics[key], original["metrics"][key], rel_tol=1e-10, abs_tol=1e-8)
+                       for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr"))
+            ):
+                raise ValueError("daily entry control differs from corrected Rank-first")
+            buys = {(str(d), name, sleeve): (q, price) for d, _, name, side, q, price, _, sleeve in fills if side == "BUY"}
+            previously_reserved = set()
+            for row in events["reservations"]:
+                date_at, name, sleeve = row["opening"], row["symbol"], row["sleeve"]
+                if (date_at, name) in previously_reserved:
+                    raise ValueError("daily entry reserved the same security across sleeves")
+                previously_reserved.add((date_at, name))
+                filled = buys.get((date_at, name, sleeve))
+                if filled is not None and (row["shares"] != filled[0] or row["limit"] < filled[1]):
+                    raise ValueError("daily fill differs from the preceding-close reservation")
+                row["filled_shares"] = filled[0] if filled is not None else 0
+            if any(phase != "OPEN" or name in be_marks.get(day, {}) for day, phase, name, *_ in fills):
+                raise ValueError("daily entry trial used a non-EQ opening price")
+            events["filled_reservations"] = sum(row["filled_shares"] > 0 for row in events["reservations"])
+            events["supplemental_fill_days"] = len({r["opening"] for r in events["reservations"] if r["filled_shares"]})
+            results.append({"bps": bps, "arm": arm, "valid": valid, "held_unpriced_sessions": metrics["held_unpriced_sessions"],
+                            "unpriced_symbols": metrics["ever_unpriced_symbols"], "unresolved": unresolved,
+                            "metrics": metrics if valid else None, "ending_nav_inr": curve[-1] if valid else None,
+                            "recovery": peak_drawdown_recovery(days, curve) if valid else None, "assessment": events})
+            print(f"daily fresh entry {arm} {bps} bps: accounting valid={valid}", flush=True)
+    out = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
+    payload = json.dumps({
+        "window": reference["window"], "source_timing_sha256": hashlib.sha256(source).hexdigest(),
+        "capital_inr": 1_000_000, "sleeve_phases": rotation.PHASES, "results": results,
+    }, indent=2, allow_nan=False) + "\n"
+    try:
+        with out.open("x") as output:
+            output.write(payload)
+    except FileExistsError:
+        if out.read_text() != payload:
+            raise ValueError("saved daily-entry evidence differs from this replay") from None
+
+
 SWITCH_REFERENCE_SHA256 = "e4eb84cd8427ebed11e8ca4804f9bee55e1a858af3a6a161b8b1b38fffdd61eb"
 
 
@@ -6376,10 +6935,22 @@ def paper_replay_decision(day, following, targets, states, nav, sources, *, obse
     return {**row, "digest": paper_digest(row)}
 
 
+def paper_record_envelope(path):
+    record = json.loads(path.read_bytes())
+    decision = record["decision"]
+    session = decision.get("session") or decision["close_session"]
+    # Earlier files were sealed before the receipt timestamp was checksummed.
+    if "receipt_digest" in record or date.fromisoformat(session) > date(2026, 12, 16):
+        receipt = {"recorded_at": record["recorded_at"], "decision": decision}
+        if record.get("receipt_digest") != paper_digest(receipt):
+            raise ValueError("paper receipt digest mismatch")
+    return record
+
+
 def read_paper_replay(path):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 128_000:
         raise ValueError("paper decision unavailable or unsafe")
-    record = json.loads(path.read_bytes())
+    record = paper_record_envelope(path)
     row = record["decision"]
     raw = dict(row)
     received = raw.pop("digest")
@@ -6403,7 +6974,8 @@ def retain_paper_replay(directory, row):
 def retain_immutable_paper_record(target, row, existing):
     with NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as handle:
         try:
-            json.dump({"recorded_at": datetime.now(UTC).isoformat(), "decision": row}, handle, sort_keys=True, allow_nan=False)
+            receipt = {"recorded_at": datetime.now(UTC).isoformat(), "decision": row}
+            json.dump({**receipt, "receipt_digest": paper_digest(receipt)}, handle, sort_keys=True, allow_nan=False)
             handle.flush()
             os.fsync(handle.fileno())
             try:
@@ -6415,12 +6987,30 @@ def retain_immutable_paper_record(target, row, existing):
             Path(handle.name).unlink(missing_ok=True)
 
 
+def verify_paper_inception_link(directory, decision):
+    """Bind post-inception watchlists to the same sealed simulated cash book."""
+    if decision["status"] != "WATCHLIST_ONLY":
+        return None
+    path = directory / "paper-rank-first-inception.json"
+    linked = decision.get("inception_digest")
+    if linked is None and not path.exists() and not path.is_symlink():
+        return None
+    inception = read_paper_inception(path)
+    if linked is None and decision["session"] < inception["close_session"]:
+        return None
+    if (linked != inception["digest"] or decision["profile"] != inception["profile"]
+            or decision["session"] < inception["close_session"]):
+        raise ValueError("paper decision inception digest, profile or session mismatch")
+    return inception
+
+
 def paper_morning(directory, day, following):
     """Read a single close decision. No provider, ranking or portfolio execution."""
     row = read_paper_replay(directory / f"paper-rank-first-{day}.json")
     if (row["session"] != str(day) or (row["next_session"] != str(following)
             and not (row["status"] == "WATCHLIST_ONLY" and row["next_session"] is None))):
         raise ValueError("paper decision session mismatch")
+    verify_paper_inception_link(directory, row)
     return {"phase": "PRIOR_CLOSE_ONLY", "for_session": str(following), "decision": row}
 
 
@@ -6433,10 +7023,18 @@ def verified_paper_schedules(root):
 
 
 def paper_calendar_status(calendar, day):
-    for _, _, start, end, sessions in reversed(calendar):
+    # Equal-time releases cannot be ordered by filename to settle a conflict.
+    latest = None
+    state = "UNKNOWN"
+    for stamp, _, start, end, sessions in reversed(calendar):
+        if latest is not None and stamp < latest:
+            break
         if start <= day <= end:
-            return "TRADING" if day in sessions else "CLOSED"
-    return "UNKNOWN"
+            candidate = "TRADING" if day in sessions else "CLOSED"
+            if latest is not None and candidate != state:
+                return "UNKNOWN"
+            latest, state = stamp, candidate
+    return state
 
 
 def paper_calendar_pair(root, day, *, morning=False, calendar=None):
@@ -6580,7 +7178,7 @@ def paper_watch_decision(day, following, shortlist, sources, inception_digest=No
 def read_paper_inception(path):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 128_000:
         raise ValueError("paper inception unavailable or unsafe")
-    row = json.loads(path.read_bytes())["decision"]
+    row = paper_record_envelope(path)["decision"]
     digest = row["digest"]
     raw = {key: value for key, value in row.items() if key != "digest"}
     if (digest != paper_digest(raw) or raw["profile"] not in PAPER_PROFILES
@@ -6625,7 +7223,9 @@ def paper_watch_exposure(directory, profile, current, lag_date):
     if lag_path.exists():
         older = read_paper_replay(lag_path)
         if older["status"] == "WATCHLIST_ONLY" and older["session"] == lag_date:
-            lag = older["sources"]["breadth_pct"]
+            verify_paper_inception_link(directory, older)
+            if older["profile"] == profile:
+                lag = older["sources"]["breadth_pct"]
     base_target = {"weight": 0.5 if current < 50 else 1.0}
     policy = breadth_recovery_weights(base_target, current, lag) if profile == PAPER_RISK_PROFILE else base_target
     return {
@@ -6711,6 +7311,7 @@ def paper_watchlist(root, day, directory, *, initialize=False):
         retained = read_paper_replay(target)
         if retained["status"] != "WATCHLIST_ONLY" or retained["session"] != str(day):
             raise ValueError("requested close already has a different paper decision")
+        verify_paper_inception_link(directory, retained)
         if initialize and retained["inception_digest"] is None:
             raise ValueError("the retained watchlist predates paper inception and cannot be relabeled")
         return retained
@@ -6730,6 +7331,8 @@ def paper_watchlist(root, day, directory, *, initialize=False):
         _, following = paper_calendar_pair(root, day, calendar=calendar)
     except ValueError:
         following = None
+    picked = set(shortlist)
+    sources["shortlist_isins"] = {name: isin for isin, (name, _) in members.items() if name in picked}
     profile, inception = paper_watch_profile(directory, sources)
     target_exposure = paper_watch_exposure(directory, profile, coverage["breadth_pct"], warmup["warmup_sessions"][-21])
     if initialize:
@@ -6738,6 +7341,7 @@ def paper_watchlist(root, day, directory, *, initialize=False):
         day, following, shortlist, sources, inception["digest"] if inception is not None else None,
         profile=profile, target_exposure=target_exposure,
     )
+    verify_paper_inception_link(directory, row)
     retain_paper_replay(directory, row)
     return row
 
@@ -6842,6 +7446,576 @@ def paper_forward_actions(root, day, before=None):
     # The retained provider contract authenticates returned rows only. It has
     # no exchange-backed assertion that the exact-day response is exhaustive.
     raise ValueError(f"complete nonconflicting exchange action coverage is unavailable on {day}")
+
+
+def paper_followup_calendar(root, schedules, day, cutoff):
+    covering = [(stamp, digest, day in sessions) for stamp, digest, start, end, sessions in schedules
+                if stamp <= cutoff and start <= day <= end]
+    if not covering:
+        return {"state": "CALENDAR_UNKNOWN"}
+    latest = max(item[0] for item in covering)
+    records = [item for item in covering if item[0] == latest]
+    facts = set()
+    for _, digest, trades in records:
+        if not trades:
+            facts.add((None, None))
+            continue
+        path = root / "calendar-schedules" / "sha256" / f"{digest}.json"
+        if path.is_symlink():
+            return {"state": "CALENDAR_INVALID"}
+        raw = path.read_bytes()
+        matches = [row for row in json.loads(raw)["sessions"] if row["trade_date"] == str(day)]
+        if hashlib.sha256(raw).hexdigest() != digest or len(matches) != 1:
+            return {"state": "CALENDAR_INVALID"}
+        opening, closing = (datetime.fromisoformat(matches[0][key].replace("Z", "+00:00")) for key in ("open_at", "close_at"))
+        if opening.utcoffset() is None or closing.utcoffset() is None or not opening < closing:
+            return {"state": "CALENDAR_INVALID"}
+        facts.add((opening.astimezone(UTC), closing.astimezone(UTC)))
+    if len(facts) != 1:
+        return {"state": "CALENDAR_CONFLICT"}
+    opening, closing = facts.pop()
+    return {"state": "TRADING" if opening else "CLOSED", "open": opening, "close": closing,
+            "digests": sorted(digest for _, digest, _ in records)}
+
+
+def paper_followup_identities(root, decision, recorded, *, with_industry=False):
+    from swing_trading_ai_assistant.historical_evaluation.fresh_universe import (  # noqa: PLC0415
+        NIFTY500_URL,
+        is_supported_eq,
+        nifty500_rows,
+    )
+
+    digest = decision["sources"]["member_source_sha256"]
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("invalid sealed watchlist roster digest")
+    path = root / "universe_snapshots" / "same-session-nifty500" / f"{digest}.json"
+    if path.is_symlink() or path.stat().st_size > 2_000_000:
+        raise ValueError("unsafe sealed watchlist roster")
+    raw = path.read_bytes()
+    source = json.loads(raw)
+    blob = base64.b64decode(source["nifty500_source_csv_base64"], validate=True)
+    published = datetime.fromisoformat(source["retrieved_at"])
+    local = timezone(timedelta(hours=5, minutes=30))
+    if (hashlib.sha256(raw).hexdigest() != digest or source["schema"] != "same-session-nifty500-source@v1"
+            or source["session"] != decision["session"] or source["nifty500_source_url"] != NIFTY500_URL
+            or source["nifty500_source_sha256"] != hashlib.sha256(blob).hexdigest() or published.utcoffset() is None
+            or str(published.astimezone(local).date()) != decision["session"] or published > recorded):
+        raise ValueError("unbound or late sealed watchlist roster")
+    shortlist = decision["shortlist"]
+    if not isinstance(shortlist, list) or len(shortlist) > 10 or len(shortlist) != len(set(shortlist)):
+        raise ValueError("invalid sealed watchlist slots")
+    rows = nifty500_rows(blob)
+    symbols = {name: rows[name][0] for name in shortlist if name in rows and is_supported_eq(rows[name])}
+    if len(symbols) != len(shortlist) or ("shortlist_isins" in decision["sources"]
+                                         and decision["sources"]["shortlist_isins"] != symbols):
+        raise ValueError("sealed watchlist lacks exact dated symbol and ISIN identity")
+    if with_industry:
+        return {name: (isin, rows[name][2]) for name, isin in symbols.items()}
+    return symbols
+
+
+def paper_followup_archive(provider, day, closed, cutoff, pinned=None):  # noqa: C901 - original source and revision admission
+    from swing_trading_ai_assistant.market_data import nse_bhavcopy  # noqa: PLC0415
+
+    directory = provider._cache_directory(day)
+    admitted, premature, late = [], [], []
+    for path in directory.glob("*.json") if directory and not directory.is_symlink() else ():
+        if path.is_symlink() or path.stat().st_size > nse_bhavcopy._MAX_SIDECAR_BYTES:
+            continue
+        row = json.loads(path.read_bytes())
+        sha = row.get("sha256")
+        if (not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha) or path.stem != sha
+                or row.get("schema") != "nse-bhavcopy-raw@v1" or row.get("session") != str(day)
+                or row.get("format") != ("udiff" if day >= nse_bhavcopy.UDIFF_START else "legacy")
+                or row.get("url") != nse_bhavcopy._session_url(day) or pinned and sha != pinned):
+            continue
+        blob = directory / f"{sha}.zip"
+        if blob.is_symlink() or not blob.is_file() or blob.stat().st_size > nse_bhavcopy._MAX_RAW_ZIP_BYTES:
+            continue
+        retrieved = datetime.fromisoformat(row["retrieved_at"])
+        content = blob.read_bytes()
+        if retrieved.utcoffset() is None or sha != hashlib.sha256(content).hexdigest() or len(content) != row["bytes"]:
+            continue
+        if retrieved < closed:
+            premature.append(sha)
+        elif retrieved > cutoff:
+            late.append(sha)
+        else:
+            admitted.append((retrieved, sha, blob))
+    if not admitted:
+        return {"state": ("PRICE_RETAINED_AFTER_CUTOFF" if late else
+                          "PRICE_RETAINED_BEFORE_CLOSE" if premature else "PRICE_MISSING")}
+    latest = max(x[0] for x in admitted)
+    versions = sorted({x[1] for x in admitted})
+    if len({sha for stamp, sha, _ in admitted if stamp == latest}) != 1:
+        return {"state": "PRICE_REVISION_CONFLICT", "versions": versions}
+    stamp, sha, blob = max(admitted)
+    content = blob.read_bytes()
+    if hashlib.sha256(content).hexdigest() != sha:
+        return {"state": "PRICE_REVISION_CONFLICT", "versions": versions}
+    try:
+        archive = provider._parse_session(day, content)
+    except nse_bhavcopy.DailyProviderError:
+        return {"state": "PRICE_INVALID", "versions": versions}
+    return {"state": "PRICE_VERIFIED", "digest": sha, "available_revisions": versions,
+            "retrieved_at": stamp.isoformat(), "archive": archive}
+
+
+def paper_followup_quote(evidence, name, isin):
+    if evidence["state"] != "PRICE_VERIFIED":
+        return evidence["state"], None
+    archive = evidence["archive"]
+    if name in archive.invalid_keys or isin in archive.invalid_keys:
+        return "IDENTITY_AMBIGUOUS", None
+    related = [row for row in archive.rows if row.symbol == name or row.isin == isin]
+    exact = [row for row in related if (row.symbol, row.isin, row.series) == (name, isin, "EQ")]
+    if any(row.series == "EQ" and (row.symbol != name or row.isin != isin) for row in related):
+        return "IDENTITY_CHANGED", None
+    if len(exact) != 1:
+        return "IDENTITY_AMBIGUOUS" if exact else "INSTRUMENT_PRICE_MISSING", None
+    if exact[0].volume <= 0:
+        return "INSTRUMENT_NOT_TRADED", None
+    return "PRICE_VERIFIED", exact[0]
+
+
+def paper_followup_action_notices(root, first, last, cutoff):
+    """Admit matching notice rows. Empty bounded responses cannot prove coverage."""
+    from swing_trading_ai_assistant.historical_evaluation.bounded_actions import (  # noqa: PLC0415
+        request_url,
+    )
+    from swing_trading_ai_assistant.market_data import nse_bhavcopy  # noqa: PLC0415
+
+    directory = root / "strategy-action-evidence"
+    admitted = []
+    for path in sorted(directory.glob("*.json")) if not directory.is_symlink() else ():
+        if path.is_symlink() or path.stat().st_size > 12_000_000:
+            continue
+        try:
+            raw = path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != path.stem:
+                continue
+            evidence = json.loads(raw)
+            manifest = evidence["manifest"]
+            start, end = (date.fromisoformat(manifest[key]) for key in ("from", "through"))
+            stamp = datetime.fromisoformat(manifest["retrieved_at"])
+            if (manifest["schema"] != "nse-bounded-action-response@v1" or manifest["request_url"] != request_url(start, end)
+                    or start > last or end < first or stamp.utcoffset() is None or stamp > cutoff or stamp.date() < end):
+                continue
+            body = base64.b64decode(evidence["response_base64"], validate=True)
+            rows = json.loads(body)
+            if (manifest["response_sha256"] != hashlib.sha256(body).hexdigest()
+                    or manifest["response_bytes"] != len(body) or not isinstance(rows, list) or len(rows) != manifest["row_count"]):
+                continue
+            dated = [(nse_bhavcopy._parse_session_date(row["exDate"], ("%d-%b-%Y", "%d-%m-%Y")),
+                      row.get("symbol"), row.get("isin")) for row in rows]
+            if any(not start <= day <= end for day, _, _ in dated):
+                continue
+            admitted.append((path.stem, tuple(item for item in dated if first <= item[0] <= last)))
+        except (OSError, TypeError, KeyError, ValueError):
+            continue
+    return admitted
+
+
+def paper_followup_payoff(anchor, entry, terminal, action_state):
+    if action_state == "UNAVAILABLE_ACTION_IN_WINDOW":
+        return {"state": action_state}
+    limit = anchor.close * Decimal("1.03")
+    prices = {"entry_open": str(entry.open), "entry_limit": str(limit), "terminal_close": str(terminal.close)}
+    if action_state not in {"VERIFIED_NO_ACTION", "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN"}:
+        return {"state": action_state, **prices}
+    if entry.open > limit:
+        observation = {"state": "ENTRY_ABOVE_LIMIT", **prices}
+    else:
+        gross = terminal.close / entry.open
+        observation = {"state": "OBSERVED", **prices, "gross_price_ratio": float(gross), "net_return_pct": {
+            str(bps): float(100 * (gross * (1 - fee) / (1 + fee) - 1))
+            for bps in (25, 50) for fee in (Decimal(bps) / 20_000,)
+        }}
+    if action_state == "VERIFIED_NO_ACTION":
+        return observation
+    observation["state"] = f"PROVISIONAL_RAW_{observation['state']}"
+    return {"state": action_state, "provisional_raw_price_diagnostic": observation}
+
+
+def paper_absolute_phase(calendar, day, anchor, anchor_index):
+    if day < anchor or paper_calendar_status(calendar, anchor) != "TRADING":
+        raise ValueError("paper phase anchor lacks a verified exchange session")
+    index, classified = anchor_index, []
+    for offset in range(1, (day - anchor).days + 1):
+        current = anchor + timedelta(days=offset)
+        state = paper_calendar_status(calendar, current)
+        if state == "UNKNOWN":
+            raise ValueError(f"paper review phase lacks verified calendar evidence on {current}")
+        if state == "TRADING":
+            index += 1
+        classified.append({"session": str(current), "classification": state,
+                           "absolute_index": index if state == "TRADING" else None})
+    if paper_calendar_status(calendar, day) != "TRADING":
+        raise ValueError("paper review requires a verified trading close")
+    return index, classified
+
+
+def paper_sleeve_preview(shortlist, industries, closes, holdings, cash, target_pct, bps=25):
+    """Use the existing whole-share buffered plan and frozen ranking."""
+    if (not 0 <= target_pct <= 100 or not isfinite(cash) or cash < 0
+            or len(shortlist) > 10 or len(set(shortlist)) != len(shortlist)
+            or not (set(shortlist) | holdings.keys()) <= closes.keys()
+            or any(not isfinite(closes[name]) or closes[name] <= 0 for name in set(shortlist) | holdings.keys())
+            or max(Counter(industries.get(name) for name in shortlist).values(), default=0) > 2
+            or any(not industries.get(name) for name in shortlist)):
+        raise ValueError("paper sleeve preview lacks verified closes or exceeds its rank/exposure caps")
+    fee = bps / 20_000
+    equity = cash + sum(quantity * closes[name] * (1 - fee) for name, quantity in holdings.items())
+    weights = dict.fromkeys(shortlist, target_pct / 1000)
+    requested = {}
+    sells, buys = buffer.buffered_plan(
+        holdings, cash, weights, closes, equity, fee, reserve_by_rank=True, requested=requested, whole_shares=True,
+    )
+    reserved = sum(quantity * limit * (1 + fee) for quantity, limit in buys.values())
+    return {
+        "research_only": True, "modeled_round_trip_bps": bps,
+        "additions": [{"symbol": name, "shares": qty, "maximum_modeled_open_inr": limit,
+                       "maximum_reserved_inr": qty * limit * (1 + fee)}
+                      for name, (qty, limit) in buys.items()],
+        "reductions": [{"symbol": name, "shares": qty} for name, qty in sells.items()],
+        "unreserved_demand": {name: qty - buys.get(name, (0, None))[0] for name, (qty, _) in requested.items()
+                              if qty > buys.get(name, (0, None))[0]},
+        "sleeve_cash_before_inr": cash, "cash_reserved_inr": reserved,
+        "cash_after_reservation_inr": max(0.0, cash - reserved), "sale_proceeds_reserved_inr": 0,
+    }
+
+
+def paper_action_observations(root, isin, session, cutoff):
+    """Retained positive evidence only. Missing notices never certify a clear session."""
+    from swing_trading_ai_assistant.market_data.corporate_actions import (  # noqa: PLC0415
+        CorporateActionCorruptError, CorporateActionSnapshotV1,
+    )
+
+    if not re.fullmatch(r"INE[A-Z0-9]{9}", isin) or cutoff.utcoffset() is None:
+        raise ValueError("invalid paper action identity or observation cutoff")
+    base = root / "corporate_action_snapshots" / f"isin={isin}"
+    snapshots = []
+    if not base.is_symlink() and not base.parent.is_symlink():
+        for path in sorted(base.glob("sha256=*/snapshot.json")):
+            try:
+                if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > 4_000_000:
+                    continue
+                raw = path.read_bytes()
+                digest = hashlib.sha256(raw).hexdigest()
+                if path.parent.name != f"sha256={digest}":
+                    continue
+                snapshot = CorporateActionSnapshotV1.from_canonical_json_bytes(raw)
+                if snapshot.isin == isin and snapshot.retrieved_at <= cutoff:
+                    snapshots.append((snapshot.retrieved_at, digest, snapshot.events))
+            except (OSError, ValueError, TypeError, CorporateActionCorruptError):
+                continue
+    matches = sorted({digest for _, digest, events in snapshots
+                      if any(e.effective_date == session and e.announced_at <= cutoff for e in events)})
+    latest = max(snapshots, default=None, key=lambda s: s[:2])
+    return {"latest_snapshot": latest[1] if latest else None,
+            "retrieved_at": latest[0].isoformat() if latest else None,
+            "matching_snapshots": matches, "coverage_proven": False}
+
+
+def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed signal and separate order-readiness evidence
+    current = datetime.now(UTC) if now is None else now
+    local = timezone(timedelta(hours=5, minutes=30))
+    root = root.resolve()
+    directory = root / "paper-observations-v1" / "rank-first"
+    path = directory / f"paper-rank-first-{day}.json"
+    record = read_paper_replay(path)
+    header = paper_record_envelope(path)
+    recorded = datetime.fromisoformat(header["recorded_at"])
+    if (header["decision"] != record or record["status"] != "WATCHLIST_ONLY" or record["session"] != str(day)
+            or recorded.utcoffset() is None or recorded > current):
+        raise ValueError("daily entry assessment requires a prior sealed same-session watchlist")
+    seed = verify_paper_inception_link(directory, record)
+    timing_bytes = (study.HERE / "nifty500_expanded_calendar_restoration.json").read_bytes()
+    if hashlib.sha256(timing_bytes).hexdigest() != SWITCH_REFERENCE_SHA256:
+        raise ValueError("unverified absolute review calendar origin")
+    timing = json.loads(timing_bytes)
+    first_index = timing["archive_audit_receipt"]["candidate_grid_count_if_added"] - 1
+    anchor = date.fromisoformat(timing["window"][-1])
+    schedule = verified_paper_schedules(root)
+    # Restrict dated evidence to publications actually available by the cutoff.
+    schedule = tuple(item for item in schedule if item[0] <= current)
+    index, continuity = paper_absolute_phase(schedule, day, anchor, first_index)
+    phase = index % 20
+    today = current.astimezone(local).date()
+    evidence = paper_followup_calendar(root, schedule, day, recorded)
+    if evidence["state"] != "TRADING" or recorded < evidence["close"]:
+        raise ValueError("sealed paper decision was recorded before a verified completed close")
+    following = None
+    with suppress(ValueError):
+        _, following = paper_calendar_pair(root, day, calendar=schedule)
+    if following and record["next_session"] not in {None, str(following)}:
+        raise ValueError("adjacent calendar disagrees with sealed next session")
+    next_calendar = paper_followup_calendar(root, schedule, following, current) if following else None
+    symbols = paper_followup_identities(root, record, recorded, with_industry=True)
+    provider = NseBhavcopyProvider(storage_root=root)
+    raw = paper_followup_archive(provider, day, evidence["close"], recorded, record["sources"]["bhavcopy_sha256"])
+    rows, closes, industries = [], {}, {}
+    # A declared action can veto readiness. Absence of received notices is not
+    # promoted to authoritative proof of no event.
+    notices = paper_followup_action_notices(root, following, following, current) if following else ()
+    for slot, (name, (isin, industry)) in enumerate(symbols.items(), 1):
+        state, quote = paper_followup_quote(raw, name, isin)
+        observed = paper_action_observations(root, isin, following, current)
+        reasons = []
+        signal_state = "QUALIFIED" if quote is not None else "INSUFFICIENT_EVIDENCE"
+        if quote is None:
+            reasons.append(state)
+        else:
+            industries[name], closes[name] = industry, float(quote.close)
+        if next_calendar is None or next_calendar["state"] != "TRADING":
+            reasons.append("NEXT_SESSION_CALENDAR_UNVERIFIED")
+        elif observed["matching_snapshots"] or any(
+            ticker == name or code == isin for _, terms in notices for _, ticker, code in terms
+        ):
+            reasons.append("KNOWN_ACTION_ON_NEXT_SESSION")
+        elif recorded >= next_calendar["open"]:
+            reasons.append("LATE_WATCHLIST")
+        elif current >= next_calendar["open"]:
+            reasons.append("NEXT_OPEN_HAS_PASSED")
+        entry = ("BLOCKED" if any(reason in {"LATE_WATCHLIST", "KNOWN_ACTION_ON_NEXT_SESSION", "NEXT_OPEN_HAS_PASSED"}
+                                  for reason in reasons) else "INSUFFICIENT_EVIDENCE" if reasons else "QUALIFIED")
+        rows.append({"symbol": name, "isin": isin, "rank": slot, "industry": industry, "signal": signal_state,
+                     "upstox_action_evidence": observed,
+                     "next_open_entry": entry, "reasons": reasons,
+                     "maximum_modeled_open_inr": str(quote.close * Decimal("1.03")) if quote else None})
+    state = {"status": "NO_VERIFIED_INCEPTION", "holdings": None, "sleeve_cash_inr": None}
+    if seed is not None:
+        inception_day = date.fromisoformat(seed["close_session"])
+        inception_index, _ = paper_absolute_phase(schedule, inception_day, anchor, first_index)
+        earlier_due = any(i % 20 in rotation.PHASES for i in range(inception_index, index))
+        if earlier_due:
+            state["status"] = "PAPER_STATE_CHECKPOINT_REQUIRED"
+        else:
+            state = {"status": "VERIFIED_FRESH_INCEPTION_CASH", "holdings": seed["holdings"],
+                     "sleeve_cash_inr": seed["sleeve_cash_inr"]}
+    projection = None
+    if phase not in rotation.PHASES:
+        review = "NO_SCHEDULED_REBALANCE"
+    elif day != today:
+        review = "EARLIER_REVIEW_NO_RETROACTIVE_PLAN"
+    elif state["sleeve_cash_inr"] is None:
+        review = "REVIEW_DUE_CAPACITY_UNVERIFIED"
+    elif next_calendar is None or next_calendar["state"] != "TRADING":
+        review = "REVIEW_DUE_NEXT_SESSION_UNVERIFIED"
+    elif len(closes) != len(rows):
+        review = "REVIEW_DUE_PRICE_EVIDENCE_INCOMPLETE"
+    else:
+        review = "SIMULATED_REBALANCE_PREVIEW"
+        projection = paper_sleeve_preview(
+            [row["symbol"] for row in rows if row["next_open_entry"] == "QUALIFIED"],
+            industries, closes, {}, state["sleeve_cash_inr"][str(phase)],
+            record["policy_exposure"]["target_pct"],
+        )
+    result = {
+        "schema": "rank-first-paper-daily-entry@v1", "recorded_at": current.isoformat(), "session": str(day),
+        "watchlist_digest": record["digest"], "inception_digest": record.get("inception_digest"),
+        "profile": record["profile"], "universe": "NIFTY_500", "entry_assessment_frequency": "EVERY_VERIFIED_CLOSE",
+        "next_session": str(following) if following else None, "absolute_session_index": index,
+        "review_phase": phase, "review_due": phase in rotation.PHASES, "review_status": review,
+        "calendar_continuity": continuity, "signal_candidates": rows, "portfolio_capacity": state,
+        "scheduled_sleeve_preview": projection,
+        "daily_reservation_state": "NO_ACCOUNT_RESERVATION",
+    }
+    return {**result, "digest": paper_digest(result)}
+
+
+def read_paper_entry_assessment(path):
+    if path.is_symlink() or path.stat().st_size > 200_000:
+        raise ValueError("unsafe retained daily entry assessment")
+    raw = json.loads(path.read_bytes())
+    report = paper_record_envelope(path)["decision"] if "decision" in raw else raw
+    payload = {key: value for key, value in report.items() if key != "digest"}
+    if report.get("schema") != "rank-first-paper-daily-entry@v1" or report.get("digest") != paper_digest(payload):
+        raise ValueError("invalid sealed daily entry assessment")
+    return report
+
+
+def retain_current_paper_entry_assessment(root, directory, day):
+    local = timezone(timedelta(hours=5, minutes=30))
+    if day <= date(2026, 12, 16) or day != datetime.now(local).date():
+        return None
+    target = directory / f"paper-rank-first-entry-{day}.json"
+    if target.exists() or target.is_symlink():
+        report = read_paper_entry_assessment(target)
+        decision = read_paper_replay(directory / f"paper-rank-first-{day}.json")
+        if report["watchlist_digest"] != decision["digest"] or report["session"] != str(day):
+            raise ValueError("daily entry assessment differs from the existing sealed watchlist")
+        return report
+    report = paper_daily_entry_assessment(root, day)
+    retain_immutable_paper_record(target, report, read_paper_entry_assessment)
+    return report
+
+
+def paper_daily_entry_morning(root, for_day, retained):
+    directory = root / "paper-observations-v1" / "rank-first"
+    calendar = verified_paper_schedules(root)
+    day, following = paper_calendar_pair(root, for_day, morning=True, calendar=calendar)
+    watch = paper_morning(directory, day, following)["decision"]
+    report = read_paper_entry_assessment(retained)
+    stamp = datetime.fromisoformat(report["recorded_at"])
+    close_receipt = paper_record_envelope(directory / f"paper-rank-first-{day}.json")
+    watch_stamp = datetime.fromisoformat(close_receipt["recorded_at"])
+    open_at = paper_followup_calendar(root, calendar, following, datetime.now(UTC)).get("open")
+    if (report["watchlist_digest"] != watch["digest"] or report["inception_digest"] != watch.get("inception_digest")
+            or report["profile"] != watch["profile"] or report["session"] != str(day)
+            or report["next_session"] not in {None, str(following)} or close_receipt["decision"] != watch
+            or stamp.utcoffset() is None or watch_stamp.utcoffset() is None or open_at is None
+            or not watch_stamp <= stamp < open_at):
+        raise ValueError("morning requires the original timely, sealed evening entry assessment")
+    cutoff = min(datetime.now(UTC), open_at - timedelta(microseconds=1))
+    checks = {item["symbol"]: paper_action_observations(root, item["isin"], following, cutoff)
+              for item in report.get("signal_candidates", [])}
+    return {"status": "REUSED_SEALED_ENTRY_ASSESSMENT", "for_session": str(following),
+            "action_check_cutoff": cutoff.isoformat(), "upstox_action_evidence": checks,
+            "action_vetoes": [name for name, evidence in checks.items() if evidence["matching_snapshots"]],
+            "confirmed_next_open": open_at.isoformat(), "decision": watch, "assessment": report}
+
+
+def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evidence and explicit horizon states
+    from swing_trading_ai_assistant.historical_evaluation.outcome_evidence_adapter import (  # noqa: PLC0415
+        inspect_actions,
+    )
+
+    cutoff = datetime.now(UTC)
+    local = timezone(timedelta(hours=5, minutes=30))
+    if day > cutoff.astimezone(local).date():
+        raise ValueError("watchlist follow-up cannot read a future decision")
+    directory = root / "paper-observations-v1" / "rank-first"
+    path = directory / f"paper-rank-first-{day}.json"
+    decision = read_paper_replay(path)
+    if decision["status"] != "WATCHLIST_ONLY" or decision["session"] != str(day):
+        raise ValueError("prospective follow-up requires the same-date sealed watchlist")
+    verify_paper_inception_link(directory, decision)
+    header = paper_record_envelope(path)
+    if header["decision"] != decision:
+        raise ValueError("sealed watchlist changed during follow-up")
+    recorded = datetime.fromisoformat(header["recorded_at"])
+    if recorded.utcoffset() is None or recorded > cutoff:
+        raise ValueError("invalid watchlist recorded-at time")
+    symbols = paper_followup_identities(root, decision, recorded)
+    schedules = verified_paper_schedules(root)
+    anchor_session = paper_followup_calendar(root, schedules, day, recorded)
+    if anchor_session["state"] != "TRADING" or recorded < anchor_session["close"]:
+        raise ValueError("watchlist was not retained after a verified decision close")
+    future, calendar_facts = {}, {day: anchor_session}
+    gap = None
+    for offset in range(1, 61):
+        date_at = day + timedelta(days=offset)
+        if date_at > cutoff.astimezone(local).date():
+            break
+        info = paper_followup_calendar(root, schedules, date_at, cutoff)
+        calendar_facts[date_at] = info
+        if info["state"] == "CLOSED":
+            continue
+        if info["state"] != "TRADING":
+            gap = {"session": str(date_at), "state": info["state"]}
+            break
+        future[date_at] = info
+        if len(future) == 20:
+            break
+    entry_day = next(iter(future), None)
+    if entry_day and decision["next_session"] not in {None, str(entry_day)}:
+        raise ValueError("verified next open disagrees with the sealed scheduled date")
+    provider = NseBhavcopyProvider(storage_root=root)
+    prices = {day: paper_followup_archive(
+        provider, day, anchor_session["close"], recorded, decision["sources"]["bhavcopy_sha256"],
+    )}
+    for date_at, timing in future.items():
+        prices[date_at] = paper_followup_archive(provider, date_at, timing["close"], cutoff) if (
+            cutoff >= timing["close"]) else {"state": "SESSION_NOT_CLOSED"}
+    rows = []
+    for horizon in (5, 20):
+        window = tuple(future)[:horizon]
+        mature = len(window) == horizon and future[window[-1]]["close"] <= cutoff
+        notices = paper_followup_action_notices(
+            root, window[0], window[-1], cutoff,
+        ) if mature else ()
+        for name, isin in symbols.items():
+            row = {"symbol": name, "isin": isin, "horizon": horizon, "completed_sessions": sum(
+                future[d]["close"] <= cutoff for d in window), "entry_session": str(entry_day) if entry_day else None,
+                "terminal_session": str(window[-1]) if len(window) == horizon else None}
+            state, anchor = paper_followup_quote(prices[day], name, isin)
+            if anchor is None:
+                row["state"] = f"ANCHOR_{state}"
+            elif entry_day and recorded >= future[entry_day]["open"]:
+                row["state"] = "LATE_DECISION"
+            elif row["completed_sessions"] < horizon:
+                row["state"] = "PENDING_CALENDAR_EVIDENCE" if gap else "PENDING_SESSIONS"
+            else:
+                checks = [paper_followup_quote(prices[d], name, isin) for d in window]
+                missing = [{"session": str(d), "state": state} for d, (state, bar) in zip(window, checks, strict=True)
+                           if bar is None]
+                if missing:
+                    row.update(state="UNAVAILABLE_PRICE_OR_IDENTITY", missing=missing)
+                else:
+                    action = inspect_actions(root, isin, day, window[-1], future[window[-1]]["close"])
+                    matching = [
+                        {"digest": digest, "effective_sessions": sorted({str(d) for d, ticker, code in items
+                                                                         if ticker == name or code == isin})}
+                        for digest, items in notices if any(ticker == name or code == isin for _, ticker, code in items)
+                    ]
+                    if action.get("retrieved_at") and datetime.fromisoformat(action["retrieved_at"]) > cutoff:
+                        action = {"state": "UNAVAILABLE_ACTION_AT_CUTOFF"}
+                    earlier = inspect_actions(root, isin, day, window[-1], datetime.min.replace(tzinfo=UTC))
+                    if earlier.get("retrieved_at") and datetime.fromisoformat(earlier["retrieved_at"]) > cutoff:
+                        action = {"state": "UNAVAILABLE_ACTION_AT_CUTOFF"}
+                    elif earlier["state"] == "UNAVAILABLE_ACTION_IN_WINDOW":
+                        action.update(state="UNAVAILABLE_ACTION_IN_WINDOW",
+                                      observed_event_digests=earlier["observed_event_digests"])
+                    if matching:
+                        action.update(state="UNAVAILABLE_ACTION_IN_WINDOW", matching_bounded_notices=matching)
+                    row.update(paper_followup_payoff(anchor, checks[0][1], checks[-1][1], action["state"]))
+                    row["action_evidence"] = action
+            rows.append(row)
+    body = {
+        "schema": "rank-first-paper-followup@v1", "decision_digest": decision["digest"],
+        "inception_digest": decision.get("inception_digest"), "profile": decision["profile"], "decision_session": str(day),
+        "decision_recorded_at": recorded.isoformat(), "as_of": cutoff.isoformat(), "calendar_gap": gap,
+        "price_sources": {str(d): {k: v for k, v in item.items() if k != "archive"} for d, item in prices.items()},
+        "calendar_sources": {str(d): item["digests"] for d, item in calendar_facts.items() if "digests" in item},
+        "calendar_facts": {str(d): [item["state"], *(item[key].isoformat() if item.get(key) else None
+                                                   for key in ("open", "close"))] for d, item in calendar_facts.items()},
+        "counts": {str(h): dict(Counter(row["state"] for row in rows if row["horizon"] == h)) for h in (5, 20)},
+        "provisional_counts": {str(h): dict(Counter(
+            row["provisional_raw_price_diagnostic"]["state"] for row in rows
+            if row["horizon"] == h and "provisional_raw_price_diagnostic" in row
+        )) for h in (5, 20)},
+        "rows": rows,
+    }
+    if prior is not None:
+        old = json.loads(prior.read_bytes())
+        old_digest = old.pop("digest")
+        if (old_digest != paper_digest(old) or old["schema"] != body["schema"]
+                or old["decision_digest"] != body["decision_digest"]
+                or old["decision_recorded_at"] != body["decision_recorded_at"]
+                or datetime.fromisoformat(old["as_of"]) >= cutoff):
+            raise ValueError("previous paper follow-up is invalid or mismatched")
+        entries = {(row["symbol"], row["horizon"]): row for row in old["rows"]}
+        body["prior_followup_digest"] = old_digest
+        body["changes"] = [{
+            "symbol": row["symbol"], "horizon": row["horizon"], "prior": entries[row["symbol"], row["horizon"]]["state"],
+            "current": row["state"],
+        } for row in rows if entries[row["symbol"], row["horizon"]] != row]
+        body["corrected_price_sessions"] = [
+            d for d, item in body["price_sources"].items() if item.get("digest") and d in old["price_sources"]
+            and old["price_sources"][d].get("digest") not in {None, item["digest"]}
+        ]
+        body["calendar_evidence_changed"] = [d for d, item in body["calendar_sources"].items()
+                                             if d in old["calendar_sources"] and old["calendar_sources"][d] != item]
+        old_facts = old.get("calendar_facts", {})
+        body["corrected_calendar_sessions"] = [d for d, item in body["calendar_facts"].items()
+                                                if d in old_facts and old_facts[d][0] in {"TRADING", "CLOSED"}
+                                                and old_facts[d] != item]
+        body["revised_action_evidence"] = [{"symbol": row["symbol"], "horizon": row["horizon"]} for row in rows
+                                           if entries[row["symbol"], row["horizon"]].get("action_evidence") is not None
+                                           and entries[row["symbol"], row["horizon"]]["action_evidence"]
+                                           != row.get("action_evidence")]
+    return {**body, "digest": paper_digest(body)}
 
 
 def forward_paper_sources(root, baseline_close, completed, following=None):
@@ -7150,8 +8324,11 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
     forward_ids = set().union(*(entry["members"].keys() for entry in forward.values()))
     extra_ids = (universe | custody_ids | forward_ids) - set(keys)
     observed = defaultdict(dict)
+    be_candidates = defaultdict(dict) if residual_trial in {"timing_be", "timing_be_vtl", "timing_be_vtl_eq_scale", "signed_volume", "daily_entry"} else None
+    observed_eq = defaultdict(set)
     prices, receipts, rejected = archived_prices(
         root, extra_ids, {str(day) for day in days}, noticed_symbols={}, observations=observed, eq_positive_only=True,
+        observe_series=(set(keys) | extra_ids, be_candidates, observed_eq) if be_candidates is not None else None,
     )
     expected = json.loads((study.HERE / "universe_sources.json").read_text())["archive_digests"]
     if calendar_receipt is not None:
@@ -7229,6 +8406,61 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
         )
         return
     if calendar_receipt is not None:
+        if residual_trial in {"timing", "timing_unpriced", "timing_be", "timing_be_vtl",
+                              "timing_be_vtl_eq_scale", "signed_volume", "daily_entry"}:
+            be_audit = successor_audit = feature_scale_audit = None
+            scale_across_gaps = residual_trial in {"timing_be_vtl_eq_scale", "signed_volume", "daily_entry"}
+            if be_candidates is not None:
+                expanded, features, removed, projected = timing_eq_feature_panel(
+                    expanded, features, key_by_isin, observed_eq, combined_actions, scale_across_gaps=scale_across_gaps,
+                )
+                if scale_across_gaps:
+                    feature_scale_audit = {
+                        "feature_only_action_projections": projected,
+                        "removed_bar_action_intersections": [
+                            {"symbol": name, "effective_session": str(d), "factor": combined_actions[d][name]}
+                            for name, dropped in sorted(removed.items()) for d in dropped
+                            if name in combined_actions.get(d, {})
+                        ],
+                    }
+                if feature_scale_audit is not None:
+                    print(f"EQ feature repair: {len(feature_scale_audit['removed_bar_action_intersections'])} booked action intersections, "
+                          f"{len(projected)} projected to a first retained EQ close", flush=True)
+                data = expanded[0]
+                generated = historical_gap_marks({key: data[key] for key in removed if key in data}, days)
+                expanded_marks = {day: {**generated.get(day, {}), **expanded_marks.get(day, {})} for day in days}
+                be_audit = (*timing_be_valuation_marks(data, key_by_isin, be_candidates, days), removed)
+            if residual_trial in {"timing_be_vtl", "timing_be_vtl_eq_scale", "signed_volume", "daily_entry"}:
+                custody, action_locks, evidence = vtl_successor_evidence(
+                    root, key_by_isin, expanded, combined_actions, action_locks,
+                )
+                for day, mapping in custody.items():
+                    if transfers.get(day, {}).keys() & mapping.keys():
+                        raise ValueError("duplicate VTL custody booking")
+                    transfers.setdefault(day, {}).update(mapping)
+                    old, new = next(iter(mapping.items()))
+                successor_audit = (old, new, evidence)
+            if residual_trial in {"signed_volume", "daily_entry"}:
+                be_marks = be_audit[0]
+                merged = {day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})} for day in days}
+                if residual_trial == "daily_entry":
+                    expanded_daily_fresh_entries(
+                        expanded, features, ranks, combined_actions, action_locks, blocked, merged,
+                        announced, cross, transfers, bonus, uncertain, be_marks,
+                    )
+                else:
+                    expanded_volume_confirmation(
+                        expanded, features, ranks, combined_actions, action_locks, blocked, merged,
+                        announced, cross, transfers, bonus, uncertain, calendar_receipt, be_marks,
+                    )
+                return
+            expanded_timing_robustness(
+                expanded, features, ranks, combined_actions, action_locks, blocked, expanded_marks,
+                announced, cross, transfers, bonus, uncertain, calendar_receipt,
+                unpriced_only=residual_trial == "timing_unpriced",
+                be_audit=be_audit, successor_audit=successor_audit, feature_scale_audit=feature_scale_audit,
+            )
+            return
         if residual_trial == "volatility":
             expanded_volatility_diagnostic(
                 root, expanded, features, key_by_isin, combined_actions, action_locks,
@@ -9388,6 +10620,24 @@ if __name__ == "__main__":
             Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
             recovered_quotes_trial=True, custody_repair_trial=True, breadth_recovery_trial=True, calendar_restore=True,
         )
+    elif len(sys.argv) == 3 and sys.argv[1] in {
+        "--nifty500-calendar-timing-robustness", "--nifty500-calendar-timing-unpriced",
+        "--nifty500-calendar-timing-be-marks", "--nifty500-calendar-timing-be-vtl",
+        "--nifty500-calendar-timing-be-vtl-eq-scale", "--nifty500-signed-volume-confirmation",
+        "--nifty500-daily-fresh-entries",
+    }:
+        run_historical_quote_recovery(
+            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
+            recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True,
+            residual_trial={
+                "--nifty500-calendar-timing-unpriced": "timing_unpriced",
+                "--nifty500-calendar-timing-be-marks": "timing_be",
+                "--nifty500-calendar-timing-be-vtl": "timing_be_vtl",
+                "--nifty500-calendar-timing-be-vtl-eq-scale": "timing_be_vtl_eq_scale",
+                "--nifty500-signed-volume-confirmation": "signed_volume",
+                "--nifty500-daily-fresh-entries": "daily_entry",
+            }.get(sys.argv[1], "timing"),
+        )
     elif len(sys.argv) == 2 and sys.argv[1] == "--nifty500-shortlist-calibration":
         shortlist_calibration_audit(
             study.HERE / "nifty500_full_pool_volatility_diagnostic_2026-12-16.json",
@@ -9419,6 +10669,19 @@ if __name__ == "__main__":
             Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
             recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True,
         )
+    elif len(sys.argv) == 4 and sys.argv[1] == "--paper-entry-assessment":
+        print(json.dumps(paper_daily_entry_assessment(Path(sys.argv[2]), date.fromisoformat(sys.argv[3])), indent=2, allow_nan=False))
+    elif len(sys.argv) == 5 and sys.argv[1] == "--paper-entry-morning":
+        try:
+            paper = paper_daily_entry_morning(Path(sys.argv[2]), date.fromisoformat(sys.argv[3]), Path(sys.argv[4]))
+            print(json.dumps(paper, indent=2, allow_nan=False))
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            print(json.dumps({"status": "UNAVAILABLE", "reason": str(error)}))
+            sys.exit(1)
+    elif len(sys.argv) in {4, 5} and sys.argv[1] == "--paper-follow-up":
+        prior = Path(sys.argv[4]) if len(sys.argv) == 5 else None
+        evidence = paper_measure_watchlist(Path(sys.argv[2]), date.fromisoformat(sys.argv[3]), prior)
+        print(json.dumps(evidence, indent=2, allow_nan=False))
     elif len(sys.argv) == 4 and sys.argv[1] == "--paper-decision-parity":
         evidence = paper_parity_audit(Path(sys.argv[2]), date.fromisoformat(sys.argv[3]))
         print(json.dumps(evidence, indent=2, allow_nan=False))
@@ -9433,11 +10696,24 @@ if __name__ == "__main__":
                 raise ValueError("paper artifacts require an isolated directory outside the market-data root")
             if sys.argv[1] == "--paper-morning":
                 prior, following = paper_calendar_pair(root, day, morning=True)
-                print(json.dumps(paper_morning(destination, prior, following), indent=2))
+                candidate = destination / f"paper-rank-first-entry-{prior}.json"
+                projection = paper_morning(destination, prior, following)
+                if destination == dedicated and (candidate.exists() or candidate.is_symlink()):
+                    follow = paper_daily_entry_morning(root, day, candidate)
+                    projection["entry_assessment"] = follow["assessment"]
+                    projection["morning_action_check"] = {
+                        key: follow[key] for key in ("action_check_cutoff", "upstox_action_evidence", "action_vetoes")
+                    }
+                print(json.dumps(projection, indent=2))
             elif sys.argv[1] == "--paper-inception" or (sys.argv[1] == "--paper-evening" and day > study.END):
                 if destination == dedicated:
                     destination.mkdir(mode=0o700, exist_ok=True)
                 row = paper_watchlist(root, day, destination, initialize=sys.argv[1] == "--paper-inception")
+                if destination == dedicated:
+                    assessment = retain_current_paper_entry_assessment(root, destination, day)
+                    if assessment is not None:
+                        print(json.dumps({"decision": row, "entry_assessment": assessment}, indent=2))
+                        sys.exit(0)
                 print(json.dumps(row, indent=2))
             else:
                 if day < study.END:

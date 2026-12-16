@@ -1,0 +1,233 @@
+{
+  "schema": "rank-first-paper-followup@v1",
+  "decision_digest": "3aa440033fecac539120cffab2611e65267d2c65d4c7f83113eaf629e7172b8e",
+  "inception_digest": "e94322d34113b9d42551c7845c58f95593840f0ab257ea8490bf4fe9369524b9",
+  "profile": "nifty500-industry-buffered-breadth-rank-first",
+  "decision_session": "2026-12-16",
+  "decision_recorded_at": "2026-12-16T12:55:54.636317+00:00",
+  "as_of": "2026-12-16T13:20:47.566070+00:00",
+  "calendar_gap": null,
+  "price_sources": {
+    "2026-12-16": {
+      "state": "PRICE_VERIFIED",
+      "digest": "d2185b610a39f4ca1c5aeb6033b68610a16d6af9ba55c6d6f7e29ec7b526e0e4",
+      "available_revisions": [
+        "d2185b610a39f4ca1c5aeb6033b68610a16d6af9ba55c6d6f7e29ec7b526e0e4"
+      ],
+      "retrieved_at": "2026-12-16T11:15:34.513406+00:00"
+    }
+  },
+  "calendar_sources": {
+    "2026-12-16": [
+      "cdaa2719fbfc8152db7fcc00a6c52679ef20b4264424a2fb36cedbb6608dca07"
+    ]
+  },
+  "calendar_facts": {
+    "2026-12-16": [
+      "TRADING",
+      "2026-12-16T03:45:00+00:00",
+      "2026-12-16T10:00:00+00:00"
+    ]
+  },
+  "counts": {
+    "5": {
+      "PENDING_SESSIONS": 10
+    },
+    "20": {
+      "PENDING_SESSIONS": 10
+    }
+  },
+  "provisional_counts": {
+    "5": {},
+    "20": {}
+  },
+  "rows": [
+    {
+      "symbol": "CUPID",
+      "isin": "INE509F01029",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "ATHERENERG",
+      "isin": "INE0LEZ01016",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "WELCORP",
+      "isin": "INE191B01025",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "LAURUSLABS",
+      "isin": "INE947Q01028",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "RUBICON",
+      "isin": "INE506V01022",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "SANSERA",
+      "isin": "INE953O01021",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "CPPLUS",
+      "isin": "INE819V01029",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "KALYANKJIL",
+      "isin": "INE303R01014",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "PAYTM",
+      "isin": "INE982J01020",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "AETHER",
+      "isin": "INE0BWX01014",
+      "horizon": 5,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "CUPID",
+      "isin": "INE509F01029",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "ATHERENERG",
+      "isin": "INE0LEZ01016",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "WELCORP",
+      "isin": "INE191B01025",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "LAURUSLABS",
+      "isin": "INE947Q01028",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "RUBICON",
+      "isin": "INE506V01022",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "SANSERA",
+      "isin": "INE953O01021",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "CPPLUS",
+      "isin": "INE819V01029",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "KALYANKJIL",
+      "isin": "INE303R01014",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "PAYTM",
+      "isin": "INE982J01020",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "AETHER",
+      "isin": "INE0BWX01014",
+      "horizon": 20,
+      "completed_sessions": 0,
+      "entry_session": null,
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    }
+  ],
+  "prior_followup_digest": "0c7852506bdac7c97eda432d12a60340ffa7d45fa6a9655205aa7869504efe79",
+  "changes": [],
+  "corrected_price_sessions": [],
+  "calendar_evidence_changed": [],
+  "corrected_calendar_sessions": [],
+  "revised_action_evidence": [],
+  "digest": "10d9d1881e181ab3fc2c03393aac4cda87cadc422fb29f71fe6bbc92cfa5a4cb"
+}

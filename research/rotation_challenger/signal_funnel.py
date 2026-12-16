@@ -353,6 +353,23 @@ def selection_factor_at(raw, stock_returns, residual_returns, close_index):
     return raw / volatility, (long_growth + short_growth) / 2 - 1
 
 
+def signed_traded_value_balance(adjusted, raw, calendar, review):
+    """Return signed raw EQ traded value over 60 sessions ending 20 before review."""
+    cutoff = review - 20
+    if cutoff < 60:
+        raise ValueError("signed turnover lacks a complete lagged decision window")
+    days = calendar[cutoff - 60:cutoff + 1]
+    adjusted_closes = [adjusted.bars[adjusted.date_to_idx[day]].close for day in days]
+    total = signed = 0.0
+    for i, day in enumerate(days[1:], 1):
+        bar = raw.bars[raw.date_to_idx[day]]
+        traded = bar.close * bar.volume
+        before, after = adjusted_closes[i - 1:i + 1]
+        signed += traded * ((after > before) - (after < before))
+        total += traded
+    return signed / total if total > 0 else None
+
+
 def cutoff_stock_volatility(series, day):
     """Population volatility of the 60 returns ending 20 sessions before review."""
     i = series.date_to_idx[day]

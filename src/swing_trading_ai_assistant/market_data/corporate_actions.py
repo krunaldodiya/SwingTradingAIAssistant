@@ -801,6 +801,22 @@ def _parse_upstox_response(payload: bytes) -> tuple[CorporateActionEventV1, ...]
         raise CorporateActionCorruptError("corporate action response corrupt") from None
 
 
+def _noncash_amount_valid(
+    kind: CorporateActionKindV1, raw: dict[str, object], details: dict[str, str]
+) -> bool:
+    if raw["amount"] is None:
+        return True
+    # Some noncash events use zero. Require independent ratio and ex-date
+    # fields, already date-validated and subsequently reconciled to the ratio.
+    return (
+        kind in {CorporateActionKindV1.BONUS, CorporateActionKindV1.SPLIT}
+        and type(raw["amount"]) in {int, Decimal}
+        and raw["amount"] == 0
+        and "Ratio" in details
+        and f"Ex {kind.name.lower()} date" in details
+    )
+
+
 def _upstox_event(value: object) -> CorporateActionEventV1:
     """Convert only documented provider-data failures to the strict validator error."""
     if type(value) is not dict or set(cast(dict[str, object], value)) != {
@@ -836,7 +852,10 @@ def _upstox_event(value: object) -> CorporateActionEventV1:
             if raw["ratio"] is not None:
                 raise ValueError
         else:
-            if raw["amount"] is not None or type(raw["ratio"]) is not str:
+            if (
+                not _noncash_amount_valid(kind, raw, details)
+                or type(raw["ratio"]) is not str
+            ):
                 raise ValueError
             numerator, denominator = _ratio(raw["ratio"])
             detail_ratio = details.get("Ratio")
@@ -917,6 +936,9 @@ def _event_details(value: list[object]) -> dict[str, str]:
             raise ValueError
         raw = cast(dict[str, object], item)
         name, detail = raw["name"], raw["value"]
+        # Upstox emits both capitalizations. Normalize before duplicate checks.
+        if name == "Ex Bonus date":
+            name = "Ex bonus date"
         if (
             type(name) is not str
             or type(detail) is not str

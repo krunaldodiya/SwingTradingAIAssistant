@@ -4,7 +4,7 @@ from typing import Final
 
 CORPORATE_ACTION_SCREEN_RUNTIME_SOURCE_SHA256_V1: Final = {
     "catalog.py": "beeaef5bf4458710c43491cfb1187e77d000d625328891de4f990b388f0b4f03",
-    "corporate_actions.py": "65507d4b4dc08f33a871716c77b5b04fbfdc01fbc08ef1d224a620991c4973fb",
+    "corporate_actions.py": "4298b80bc71c10fd9d922554bab860e140e2d359dbc866fae90092c21e382f75",
     "current_cohort.py": "4408415c58284d10b14bfbe9e6bc4a2989209fc09ebe381c8558cab4f4457153",
     "current_corporate_action_screen.py": "0003170e207007bcc6fca6b2b2f5831d354b74344396ed98312676b41866ef69",
     "schedule_evidence.py": "2894a34356c7d12c71cf2a9cb133d0a5d7aaa83a83d7ac43549a13e7b9081801",

@@ -59,3 +59,42 @@ Breadth counts every eligible roster member with a same-session close and 50 obs
 PYTHONPATH=.:research/rotation_challenger .venv/bin/python research/rotation_challenger/portfolio_research.py \
   --paper-decision-parity "$HOME/SwingTradingAIAssistantData" 2026-12-16
 ```
+
+## Prospective follow-up of the sealed close
+
+Use the existing runner after later sessions have closed. It reads the original decision, sealed paper inception and exact dated symbol/ISIN evidence. No shortlist is recomputed. It checks the verified next open and the unadjusted 3% price ceiling, and requires every quote through the fifth or twentieth verified close. A later opening or calendar gap cannot be skipped to obtain an outcome. When comparing reports, pass the first report as the optional final argument and retain the new output separately. Calendar, price and action revisions remain visible.
+
+```sh
+PYTHONPATH=.:research/rotation_challenger .venv/bin/python research/rotation_challenger/portfolio_research.py \
+  --paper-follow-up "$HOME/SwingTradingAIAssistantData" 2026-12-16
+```
+
+The December 16 anchor and all ten ISINs verified. Each horizon has ten `PENDING_SESSIONS` rows, zero completed forward sessions and no provisional or verified return. Verified December 17 calendar coverage is still required before a morning projection. [Sealed pending report](nifty500_paper_followup_2026-12-16_verified_pending.json)
+
+A post-horizon action snapshot with no observed event can support a labeled provisional raw-price diagnostic at 25 and 50 bps when every calendar and price check passes. It does not establish full action coverage. A known action suppresses the diagnostic, including raw limit classification on a split. Missing or stale snapshots suppress it as well. The existing provider cannot affirm that there were no corporate actions, so the verified return stays unscored with today’s evidence sources. Provisional values remain outside calibration and portfolio accounting.
+
+## Independent schedule reconciliation for the first prospective watchlist
+
+The [corrected calendar replay](nifty500_calendar_timing_be_vtl_custody_2026-12-16.json) ended December 14 at zero-based session 2,960. The retained calendar reader admitted December 15 and 16 as the next two sessions. Applying the unchanged four reviews per 20 sessions gives the following chronology.
+
+| December 2026 close | Absolute session | Phase | Review under the historical schedule |
+|---|---:|---:|---|
+| 14 | 2,960 | 0 | Yes |
+| 15 | 2,961 | 1 | No |
+| 16 | 2,962 | 2 | No |
+
+The December 16 inception did not reset the historical review clock. The next scheduled phase is 5, three confirmed sessions after December 16. The date depends on retained exchange evidence. This independent calculation does not add a decision to the sealed watchlist, reserve any cash, or imply a trade on the next review.
+
+## Daily next-open assessment and absolute review timing
+
+The restored 14 December close is absolute exchange-session index 2960. Verified exchange sessions on 15 and 16 December advance it to 2961 and 2962. Phase 2 on the 16th is an off-review day for sleeves 0, 5, 10 and 15. The daily entry assessment still runs and reads the original ordered watchlist. All ten signals on 16 December had verified same-day EQ anchor prices and exact ISINs. All ten next-open assessments show `INSUFFICIENT_EVIDENCE` because the retained calendar still does not verify the adjacent trade date. No reductions, additions or cash reservations were retained. The separate inception remained ₹10 lakh cash. [16 December separate read-only entry assessment](nifty500_paper_daily_entries_2026-12-16.json)
+
+Subsequent completed evening paper runs retain a separate digest-bound daily assessment beside the same watchlist. The ordinary isolated morning runner can carry that exact companion when its official next opening is verified. The legacy December 16 watchlist is not amended, and its read-only report can be supplied explicitly to the isolated morning command. A prior simulated sleeve preview is only available when the same-close report, exact current quote, adjacent calendar and verified paper state support it. The research runner does not execute a preview. Past due closes do not get invented plans, and an unverified intervening review prevents another all-cash assumption. The morning path does not recompute the ranking or convert older insufficient evidence into a different sealed assessment.
+
+```sh
+PYTHONPATH=.:research/rotation_challenger .venv/bin/python research/rotation_challenger/portfolio_research.py \
+  --paper-entry-assessment "$HOME/SwingTradingAIAssistantData" 2026-12-16
+PYTHONPATH=.:research/rotation_challenger .venv/bin/python research/rotation_challenger/portfolio_research.py \
+  --paper-entry-morning "$HOME/SwingTradingAIAssistantData" 2026-12-17 \
+  research/rotation_challenger/nifty500_paper_daily_entries_2026-12-16.json
+```

@@ -1101,7 +1101,8 @@ def test_paper_policy_reports_target_without_inventing_a_lagged_breadth(tmp_path
     lag = date(2026, 11, 16)
     assert paper_watch_exposure(tmp_path, PAPER_RISK_PROFILE, 40, str(lag))["target_pct"] == 50
     assert paper_watch_exposure(tmp_path, PAPER_RISK_PROFILE, 55, str(lag))["target_pct"] == 100
-    retain_paper_replay(tmp_path, paper_watch_decision(lag, None, [], {"breadth_pct": 35}))
+    retain_paper_replay(tmp_path, paper_watch_decision(lag, None, [], {"breadth_pct": 35}, profile=PAPER_RISK_PROFILE))
+    assert paper_watch_exposure(tmp_path, PAPER_PROFILE, 40, str(lag))["lag_breadth_pct"] is None
     assert paper_watch_exposure(tmp_path, PAPER_RISK_PROFILE, 40, str(lag))["target_pct"] == 75
     assert paper_watch_exposure(tmp_path, PAPER_RISK_PROFILE, 25, str(lag))["target_pct"] == 25
     plain = paper_watch_exposure(tmp_path, PAPER_PROFILE, 40, str(lag))
@@ -1284,3 +1285,550 @@ def test_paper_breadth_includes_short_or_gapped_names_but_entry_requires_241_exa
     prices["GAP"][-1] = w.DailyBar(day, terminal.open, terminal.high, terminal.low, terminal.close, terminal.volume + 1)
     with pytest.raises(ValueError, match="closing volume"):
         research.paper_watch_selection(day, members, raw, prices, days)
+
+
+def test_followup_keeps_action_unknown_and_provisional_prices_separate(tmp_path):
+    import hashlib
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from portfolio_research import paper_followup_payoff
+    from swing_trading_ai_assistant.historical_evaluation.outcome_evidence_adapter import inspect_actions
+    from swing_trading_ai_assistant.market_data.corporate_actions import CorporateActionSnapshotV1
+
+    isin, first, end = "INE002A01018", date(2026, 1, 1), date(2026, 1, 6)
+    close = datetime(2026, 1, 6, 10, tzinfo=UTC)
+    anchor = SimpleNamespace(close=Decimal("100"))
+    entry = SimpleNamespace(open=Decimal("103"))
+    terminal = SimpleNamespace(close=Decimal("109"))
+    missing = inspect_actions(tmp_path, isin, first, end, close)
+    assert "provisional_raw_price_diagnostic" not in paper_followup_payoff(anchor, entry, terminal, missing["state"])
+    snapshot = CorporateActionSnapshotV1(1, isin, "upstox-fundamentals-v2", "corporate-actions-v1",
+                                        close + timedelta(hours=1), ())
+    raw = snapshot.canonical_json_bytes()
+    folder = tmp_path / "corporate_action_snapshots" / f"isin={isin}" / f"sha256={hashlib.sha256(raw).hexdigest()}"
+    folder.mkdir(parents=True)
+    (folder / "snapshot.json").write_bytes(raw)
+    unknown = inspect_actions(tmp_path, isin, first, end, close)
+    result = paper_followup_payoff(anchor, entry, terminal, unknown["state"])
+    assert result["state"] == "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN"
+    assert "net_return_pct" not in result
+    diagnostic = result["provisional_raw_price_diagnostic"]
+    assert diagnostic["state"] == "PROVISIONAL_RAW_OBSERVED"
+    assert diagnostic["net_return_pct"]["25"] == pytest.approx(100 * (109 * 0.99875 - 103 * 1.00125) / (103 * 1.00125))
+    assert diagnostic["net_return_pct"]["25"] > diagnostic["net_return_pct"]["50"]
+    above = SimpleNamespace(open=Decimal("103.01"))
+    assert paper_followup_payoff(anchor, above, terminal, unknown["state"])["provisional_raw_price_diagnostic"][
+        "state"] == "PROVISIONAL_RAW_ENTRY_ABOVE_LIMIT"
+    assert paper_followup_payoff(anchor, above, terminal, "UNAVAILABLE_ACTION_IN_WINDOW") == {
+        "state": "UNAVAILABLE_ACTION_IN_WINDOW",
+    }
+    stale = inspect_actions(tmp_path, isin, first, end, close + timedelta(hours=2))
+    assert "provisional_raw_price_diagnostic" not in paper_followup_payoff(anchor, entry, terminal, stale["state"])
+
+
+def test_followup_quote_distinguishes_identity_change_from_missing_and_duplicate():
+    from portfolio_research import paper_followup_quote
+
+    isin = "INE000A01000"
+    original = SimpleNamespace(symbol="ALPHA", isin=isin, series="EQ", volume=50)
+    renamed = SimpleNamespace(symbol="BETA", isin=isin, series="EQ", volume=50)
+    archive = SimpleNamespace(rows=[original], invalid_keys=set())
+    evidence = {"state": "PRICE_VERIFIED", "archive": archive}
+    assert paper_followup_quote(evidence, "ALPHA", isin) == ("PRICE_VERIFIED", original)
+    archive.rows[:] = [renamed]
+    assert paper_followup_quote(evidence, "ALPHA", isin) == ("IDENTITY_CHANGED", None)
+    archive.rows.clear()
+    assert paper_followup_quote(evidence, "ALPHA", isin) == ("INSTRUMENT_PRICE_MISSING", None)
+    archive.rows[:] = [original, original]
+    assert paper_followup_quote(evidence, "ALPHA", isin) == ("IDENTITY_AMBIGUOUS", None)
+
+
+def test_linked_watchlist_morning_refuses_missing_wrong_or_late_inception(tmp_path):
+    from portfolio_research import paper_morning, paper_watch_decision, retain_paper_inception, retain_paper_replay
+
+    day = date(2026, 12, 16)
+    decision = paper_watch_decision(day, None, ["ALPHA"], {}, "a" * 64)
+    retain_paper_replay(tmp_path, decision)
+    with pytest.raises(ValueError, match="inception unavailable"):
+        paper_morning(tmp_path, day, day + timedelta(days=1))
+    retain_paper_inception(tmp_path, day + timedelta(days=1), {})
+    with pytest.raises(ValueError, match="inception digest, profile or session mismatch"):
+        paper_morning(tmp_path, day, day + timedelta(days=1))
+
+
+def test_paper_morning_cannot_skip_a_disputed_session(tmp_path):
+    from datetime import UTC, datetime
+
+    from portfolio_research import paper_calendar_pair
+
+    day = date(2026, 12, 16)
+    stamp = datetime(2026, 12, 16, tzinfo=UTC)
+    first = day - timedelta(days=2)
+    trading = (stamp, "a", first, day, {first, first + timedelta(days=1), day})
+    closed = (stamp, "b", first, day, {first, day})
+    for pair in ((trading, closed), (closed, trading)):
+        with pytest.raises(ValueError, match="adjacent paper session"):
+            paper_calendar_pair(tmp_path, day, morning=True, calendar=pair)
+    updated = (stamp + timedelta(minutes=1), *closed[1:])
+    assert paper_calendar_pair(tmp_path, day, morning=True, calendar=(trading, closed, updated)) == (first, day)
+
+
+def test_followup_calendar_cutoff_and_bounded_action_revision(tmp_path):
+    import json
+    from datetime import UTC, datetime
+
+    from portfolio_research import paper_digest, paper_followup_action_notices, paper_followup_calendar
+    from swing_trading_ai_assistant.historical_evaluation.bounded_actions import retain
+
+    day = date(2026, 1, 5)
+    stamp = datetime(2026, 1, 5, 12, tzinfo=UTC)
+    start = datetime(2026, 1, 5, 4, tzinfo=UTC)
+    end = datetime(2026, 1, 5, 10, tzinfo=UTC)
+    directory = tmp_path / "calendar-schedules" / "sha256"
+    directory.mkdir(parents=True)
+    payload = {"sessions": [{"trade_date": str(day), "open_at": start.isoformat(), "close_at": end.isoformat()}]}
+    digest = paper_digest(payload)
+    (directory / f"{digest}.json").write_text(json.dumps(payload, sort_keys=True))
+    schedule = ((stamp, digest, day, day, frozenset({day})),)
+    assert paper_followup_calendar(tmp_path, schedule, day, stamp - timedelta(seconds=1))["state"] == "CALENDAR_UNKNOWN"
+    assert paper_followup_calendar(tmp_path, schedule, day + timedelta(days=1), stamp)["state"] == "CALENDAR_UNKNOWN"
+    assert paper_followup_calendar(tmp_path, schedule, day, stamp)["close"] == end
+    notice = [{"symbol": "ALPHA", "isin": "INE000A01000", "exDate": "05-Jan-2026", "subject": "Split"}]
+    receipt = retain(tmp_path, day, day, json.dumps(notice).encode(), stamp, None)
+    assert paper_followup_action_notices(tmp_path, day, day + timedelta(days=4), stamp) == [
+        (receipt["identity"], ((day, "ALPHA", "INE000A01000"),)),
+    ]
+    assert paper_followup_action_notices(tmp_path, day, day + timedelta(days=4), stamp - timedelta(seconds=1)) == []
+
+
+def test_followup_matures_without_crossing_calendar_gap_and_keeps_price_correction(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from datetime import UTC, datetime, time
+    from decimal import Decimal
+
+    import portfolio_research as r
+    from swing_trading_ai_assistant.market_data.corporate_actions import CorporateActionSnapshotV1
+
+    directory = tmp_path / "paper-observations-v1" / "rank-first"
+    directory.mkdir(parents=True)
+    day = date(2026, 1, 1)
+    name, isin = "ALPHA", "INE002A01018"
+    decision = r.paper_watch_decision(day, None, [name], {"bhavcopy_sha256": "a" * 64})
+    retained = directory / f"paper-rank-first-{day}.json"
+    retained.write_text(json.dumps({"decision": decision, "recorded_at": "2026-01-01T11:00:00+00:00"}))
+    days = [day + timedelta(days=n) for n in range(21)]
+    gap = set()
+    late = set()
+    correction = set()
+
+    def timing(_, _schedules, current, _cutoff):
+        if current in gap or current not in days:
+            return {"state": "CALENDAR_UNKNOWN"}
+        opening = datetime.combine(current, time(4), tzinfo=UTC)
+        if current in late:
+            opening = datetime.combine(day, time(10, 30), tzinfo=UTC)
+        return {"state": "TRADING", "open": opening, "close": datetime.combine(current, time(10), tzinfo=UTC),
+                "digests": ["d" * 64]}
+
+    def prices(_provider, current, _closed, _cutoff, pinned=None):
+        source = SimpleNamespace(symbol=name, isin=isin, series="EQ", volume=100, open=Decimal("100"),
+                                 close=Decimal("102" if current in correction or current != day else "100"))
+        return {"state": "PRICE_VERIFIED", "digest": pinned or ("f" if current in correction else "b") * 64,
+                "archive": SimpleNamespace(rows=[source], invalid_keys=set())}
+
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda _: ())
+    monkeypatch.setattr(r, "paper_followup_calendar", timing)
+    monkeypatch.setattr(r, "paper_followup_identities", lambda *_: {name: isin})
+    monkeypatch.setattr(r, "paper_followup_archive", prices)
+    gap.add(days[3])
+    pending = r.paper_measure_watchlist(tmp_path, day)
+    assert pending["counts"]["5"] == {"PENDING_CALENDAR_EVIDENCE": 1}
+    assert pending["rows"][0]["completed_sessions"] == 2
+    gap.clear()
+    late.add(days[1])
+    assert r.paper_measure_watchlist(tmp_path, day)["counts"]["5"] == {"LATE_DECISION": 1}
+    late.clear()
+    before = r.paper_measure_watchlist(tmp_path, day)
+    assert before["counts"]["5"] == {"UNAVAILABLE_ACTION_SNAPSHOT": 1}
+    assert before["provisional_counts"] == {"5": {}, "20": {}}
+    snapshot = CorporateActionSnapshotV1(1, isin, "upstox-fundamentals-v2", "corporate-actions-v1",
+                                        datetime(2026, 1, 21, 12, tzinfo=UTC), ())
+    raw = snapshot.canonical_json_bytes()
+    folder = tmp_path / "corporate_action_snapshots" / f"isin={isin}" / f"sha256={hashlib.sha256(raw).hexdigest()}"
+    folder.mkdir(parents=True)
+    (folder / "snapshot.json").write_bytes(raw)
+    previous = tmp_path / "first-followup.json"
+    previous.write_text(json.dumps(before))
+    correction.add(days[5])
+    after = r.paper_measure_watchlist(tmp_path, day, previous)
+    assert after["counts"] == {"5": {"UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN": 1},
+                                "20": {"UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN": 1}}
+    assert after["provisional_counts"] == {"5": {"PROVISIONAL_RAW_OBSERVED": 1}, "20": {"PROVISIONAL_RAW_OBSERVED": 1}}
+    assert after["corrected_price_sessions"] == [str(days[5])]
+    assert after["prior_followup_digest"] == before["digest"]
+    assert after["revised_action_evidence"] == [{"symbol": name, "horizon": h} for h in (5, 20)]
+    retained.write_text(json.dumps({"decision": decision, "recorded_at": "2026-01-01T11:01:00+00:00"}))
+    with pytest.raises(ValueError, match="previous paper follow-up"):
+        r.paper_measure_watchlist(tmp_path, day, previous)
+
+
+def test_all_timing_offsets_cover_each_session_phase_once_and_gross_opposing_fills():
+    from portfolio_research import opposite_open_fills, timing_review_sleeves
+
+    phases = timing_review_sleeves()
+    assert phases["offset_0"] == (0, 5, 10, 15)
+    assert sorted(phase for p in range(5) for phase in phases[f"offset_{p}"]) == list(range(20))
+    assert phases["twenty_sleeves"] == tuple(range(20))
+    day = date(2026, 1, 6)
+    fills = [(day, "OPEN", "A", "BUY", 5, 100, 0.5, "0"),
+             (day, "OPEN", "A", "SELL", 8, 100, 0.8, "5"),
+             (day, "OPEN", "B", "BUY", 12, 50, 0.6, "10"),
+             (day, "CLOSE", "A", "SELL", 2, 100, 0.2, "15")]
+    assert opposite_open_fills(fills) == {
+        "security_open_collisions": 1, "opposing_gross_one_side_inr": 500, "opposing_shares": 5,
+    }
+
+
+def test_new_paper_receipts_bind_recorded_at_and_refuse_downgrade(tmp_path):
+    import json
+
+    from portfolio_research import paper_watch_decision, read_paper_replay, retain_paper_replay
+
+    day = date(2026, 12, 17)
+    row = paper_watch_decision(day, None, ["ALPHA"], {})
+    retain_paper_replay(tmp_path, row)
+    path = tmp_path / f"paper-rank-first-{day}.json"
+    assert read_paper_replay(path) == row
+    record = json.loads(path.read_bytes())
+    record["recorded_at"] = "2026-12-17T01:00:00+00:00"
+    path.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="receipt digest"):
+        read_paper_replay(path)
+    del record["receipt_digest"]
+    path.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="receipt digest"):
+        read_paper_replay(path)
+
+
+def test_be_mark_requires_preceding_exact_unambiguous_eq_identity_and_current_volume():
+    from collections import defaultdict
+
+    from portfolio_research import observe_equity_series_marks, timing_be_valuation_marks
+
+    isin, other = "INE000A01000", "INE001B01000"
+    days = [date(2021, 6, 1) + timedelta(days=i) for i in range(7)]
+    observations = defaultdict(dict)
+    state = {}
+
+    def row(series, volume=10, symbol="A", identity=isin):
+        return SimpleNamespace(series=series, volume=volume, symbol=symbol, isin=identity, close=101)
+
+    candidates = (
+        [row("BE")], [row("EQ")], [row("BE", volume=0)], [row("BE", symbol="NEW")],
+        [row("BE"), row("EQ", identity=other)], [row("BE")], [row("BE")],
+    )
+    for day, quotes in zip(days, candidates, strict=True):
+        observe_equity_series_marks(
+            SimpleNamespace(rows=quotes, session=day, sha256=str(day), invalid_keys=set()),
+            {isin}, state, observations, defaultdict(set),
+        )
+    assert set(observations) == {days[5], days[6]}
+    series = SimpleNamespace(date_to_idx={days[1]: 0, days[6]: 1})
+    marks, audit = timing_be_valuation_marks({"A": series}, {isin: "A"}, observations, days)
+    assert marks == {days[5]: {"A": 101.0}}
+    assert audit[days[5]]["A"]["isin"] == isin
+    assert audit[days[5]]["A"]["sha256"] == str(days[5])
+
+
+def test_be_marks_only_revalue_existing_units_and_exit_stays_on_eq_open():
+    from portfolio_utilization import reconstruct
+    from precommitted import simulate
+    from study import w
+
+    days = [date(2021, 6, 1) + timedelta(days=i) for i in range(5)]
+    a = w.prepare_symbol_series([w.DailyBar(days[i], v, v, v, v, 200000) for i, v in ((0, 100), (1, 100), (4, 130))])
+    b = w.prepare_symbol_series([w.DailyBar(days[i], 100, 100, 100, 100, 200000) for i in (0, 1, 4)])
+    data = {"A": a, "B": b}
+    panel = data, (days, {}), {}, SimpleNamespace(), days
+    orders = {0: {"breadth": {"A": 0.2}}, 2: {"breadth": {"B": 0.2}}}
+    fills, reasons = [], []
+    marks = {days[2]: {"A": 120}, days[3]: {"A": 125, "B": 115}}
+    curve, *_ = simulate(
+        panel, orders, "breadth", 0, 25, {}, capital=1000, fills=fills, fill_reasons=reasons,
+        gap_marks=marks, whole_shares=True, review_schedule={days[0]: 0, days[2]: 0},
+    )
+    assert [(fill[0], fill[2], fill[3], fill[5]) for fill in fills] == [
+        (days[1], "A", "BUY", 100), (days[4], "A", "SELL", 130),
+    ]
+    assert reasons[-1][-1] == "mark_gap_exit"
+    raw = [dict(zip(("day", "phase", "symbol", "side", "quantity", "price", "fee", "sleeve"),
+                    (str(f[0]), *f[1:]), strict=True)) for f in fills]
+    reconciled = reconstruct(days, data, panel[1], raw, 25, starting_equity=1000,
+                              gap_marks=marks, verified_close_marks=marks)
+    assert [r["nav"] for r in reconciled] == pytest.approx(curve[1:])
+    assert reconciled[2]["verified_close_positions"] == {"A": 2}
+    assert reconciled[3]["verified_close_positions"] == {"A": 2}
+    assert reconciled[2]["unpriced_positions"] == {}
+    assert a.date_to_idx.keys() == {days[0], days[1], days[4]}
+
+
+def test_timing_removes_inherited_non_eq_bars_before_features_and_fills():
+    from portfolio_research import timing_eq_feature_panel
+    from study import w
+
+    days = [date(2021, 6, 1) + timedelta(days=i) for i in range(3)]
+    full = w.prepare_symbol_series([w.DailyBar(day, value, value, value, value, 1000)
+                                    for day, value in zip(days, (100, 900, 110), strict=True)])
+    data = {"A": full, "NOEQ": full}
+    cross = (days, {}, {}, {}, {})
+    panel = data, cross, {"A": "Industry", "NOEQ": "Industry"}, SimpleNamespace(snapshot_for=lambda _: None), days
+    cleaned, featured, removed, projections = timing_eq_feature_panel(
+        panel, panel, {"INE000A01000": "A", "INE001B01000": "NOEQ"},
+        {"INE000A01000": {days[0], days[-1]}}, {},
+    )
+    assert not projections
+    assert removed == {"A": [days[1]], "NOEQ": days}
+    assert list(cleaned[0]) == list(featured[0]) == ["A"]
+    assert tuple(bar.close for bar in cleaned[0]["A"].bars) == (100, 110)
+    assert tuple(bar.close for bar in featured[0]["A"].bars) == (100, 110)
+    assert len(panel[0]["A"].bars) == 3
+
+
+def test_timing_eq_feature_scale_carries_split_through_a_removed_bar_only_once():
+    from portfolio_research import split_successor_units, timing_eq_feature_panel
+    from study import w
+
+    days = [date(2021, 6, 1) + timedelta(days=i) for i in range(4)]
+    raw = w.prepare_symbol_series([w.DailyBar(day, value, value, value, value, 1000)
+                                   for day, value in zip(days, (100, 50, 55, 60), strict=True)])
+    panel = {"A": raw}, (days, {}, {}, {}, {}), {"A": "Industry"}, SimpleNamespace(snapshot_for=lambda _: None), days
+    actions = {days[1]: {"A": 2}}
+    inputs = panel, panel, {"ID": "A"}, {"ID": {days[0], days[2], days[3]}}, actions
+    cleaned, featured, _, moves = timing_eq_feature_panel(*inputs, scale_across_gaps=True)
+    assert moves == [{"symbol": "A", "effective_session": str(days[1]), "first_retained_eq_session": str(days[2]), "factor": 2}]
+    assert [bar.close for bar in cleaned[0]["A"].bars] == [100, 55, 60]
+    assert [bar.close for bar in featured[0]["A"].bars] == [100, 110, 120]
+    assert [bar.volume for bar in featured[0]["A"].bars] == [1000, 500, 500]
+    assert actions == {days[1]: {"A": 2}}
+    seven = [(days[0], "OPEN", "OLD", "BUY", 7, 100, 0, "0")]
+    evidence = split_successor_units(seven, "OLD", "NEW", days[1], days[2], 5)
+    assert evidence["units_before_split"] == 7
+    assert evidence["units_transferred_at_close"] == 35
+    with pytest.raises(ValueError, match="while its identity was locked"):
+        split_successor_units(seven + [(days[2], "OPEN", "NEW", "BUY", 1, 22, 0, "0")],
+                              "OLD", "NEW", days[1], days[2], 5)
+
+
+def test_timing_feature_scale_compounds_two_notices_at_first_possible_eq_only():
+    from portfolio_research import rebase_timing_feature_actions
+
+    days = [date(2021, 6, 1) + timedelta(days=i) for i in range(5)]
+    synthetic = {"A": SimpleNamespace(bars=[SimpleNamespace(session=d) for d in [days[0], days[3], days[4]]])}
+    actions = {days[1]: {"A": 2, "OTHER": 5}, days[2]: {"A": 3}, days[3]: {"A": 2}}
+    rebased, audit = rebase_timing_feature_actions(actions, synthetic)
+    assert rebased == {days[1]: {"OTHER": 5}, days[2]: {}, days[3]: {"A": 12}}
+    assert [row["factor"] for row in audit] == [2, 3]
+    assert actions[days[3]] == {"A": 2}
+
+
+def test_split_successor_preserves_cost_basis_and_books_only_two_eq_fills():
+    from portfolio_research import terminal_unit_fills
+    from precommitted import simulate
+    from round_trips import aggregate
+    from study import w
+
+    days = [date(2022, 3, 22) + timedelta(days=i) for i in range(5)]
+    def series(prices):
+        return w.prepare_symbol_series([w.DailyBar(days[i], px, px, px, px, 10000) for i, px in prices])
+    data = {"OLD": series([(0, 100), (1, 100), (2, 20)]), "NEW": series([(3, 21), (4, 22)])}
+    panel = data, (days, {}), {}, SimpleNamespace(), days
+    split = {days[2]: {"OLD": 5}}
+    transfers = {days[3]: {"OLD": "NEW"}}
+    locks = {days[2]: {"OLD", "NEW"}, days[3]: {"OLD", "NEW"}}
+    fills = []
+    equity, *_ = simulate(
+        panel, {0: {"breadth": {"OLD": 0.2}}, 3: {"breadth": {}}}, "breadth", 0, 0, {},
+        fills=fills, capital=1000, share_actions=split, position_transfers=transfers,
+        locked_symbols=locks, whole_shares=True, review_schedule={days[0]: 0, days[3]: 0},
+    )
+    assert [(f[0], f[2], f[3], f[4]) for f in fills] == [(days[1], "OLD", "BUY", 2), (days[4], "NEW", "SELL", 10)]
+    assert equity == pytest.approx([1000, 1000, 1000, 1000, 1010, 1020])
+    ledger = aggregate(terminal_unit_fills(fills, split, transfers), {}, 0, starting_equity=1000)
+    assert len(ledger["round_trips"]) == 1
+    assert ledger["round_trips"][0]["net_pnl"] == pytest.approx(20)
+
+
+def test_paper_absolute_phase_separates_daily_assessment_from_review_schedule():
+    from datetime import UTC, datetime
+
+    from portfolio_research import paper_absolute_phase
+
+    dates = [date(2026, 12, 14) + timedelta(days=i) for i in range(8)]
+    calendar = ((datetime(2026, 12, 21, 12, tzinfo=UTC), "e" * 64, dates[0], dates[-1],
+                 frozenset(dates[:5] + dates[7:])),)
+    index, sessions = paper_absolute_phase(calendar, dates[2], dates[0], 2960)
+    assert index == 2962
+    assert [x["absolute_index"] for x in sessions] == [2961, 2962]
+    index, _ = paper_absolute_phase(calendar, dates[-1], dates[0], 2960)
+    assert index == 2965
+    with pytest.raises(ValueError, match="lacks verified calendar"):
+        paper_absolute_phase(calendar, dates[-1] + timedelta(days=1), dates[0], 2960)
+
+
+def test_paper_sleeve_preview_reserves_before_fills_and_enforces_existing_industry_cap():
+    from portfolio_research import paper_sleeve_preview
+
+    preview = paper_sleeve_preview(
+        ["B", "C"], {"B": "one", "C": "one"}, {"A": 100.0, "B": 20.0, "C": 100.0},
+        {"A": 5}, 30, 100,
+    )
+    assert preview["sale_proceeds_reserved_inr"] == 0
+    assert preview["reductions"] == [{"symbol": "A", "shares": 5}]
+    assert [p["symbol"] for p in preview["additions"]] == ["B"]
+    assert preview["additions"][0]["shares"] == 1
+    assert preview["cash_after_reservation_inr"] > 0
+    with pytest.raises(ValueError, match="caps"):
+        paper_sleeve_preview(["A", "B", "C"], dict.fromkeys("ABC", "one"), dict.fromkeys("ABC", 20.0), {}, 10000, 100)
+
+
+def test_daily_entry_morning_reuses_exact_sealed_off_review_assessment(tmp_path, monkeypatch):
+    import json
+    from datetime import UTC, datetime
+
+    import portfolio_research as r
+
+    day, following = date(2026, 1, 5), date(2026, 1, 6)
+    directory = tmp_path / "paper-observations-v1" / "rank-first"
+    directory.mkdir(parents=True)
+    cash = r.retain_paper_inception(directory, day, {})
+    watch = r.paper_watch_decision(day, None, ["A"], {}, cash["digest"])
+    (directory / f"paper-rank-first-{day}.json").write_text(json.dumps({
+        "decision": watch, "recorded_at": "2026-01-05T10:30:00+00:00",
+    }))
+    report = {"schema": "rank-first-paper-daily-entry@v1", "recorded_at": "2026-01-05T11:00:00+00:00",
+              "session": str(day), "next_session": None, "profile": watch["profile"], "inception_digest": cash["digest"],
+              "watchlist_digest": watch["digest"], "review_status": "NO_SCHEDULED_REBALANCE",
+              "scheduled_sleeve_preview": None, "signal_candidates": [{"symbol": "A", "isin": "INE002A01018"}]}
+    original = {**report, "digest": r.paper_digest(report)}
+    path = tmp_path / "entry.json"
+    path.write_text(json.dumps(original))
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda _: ())
+    monkeypatch.setattr(r, "paper_calendar_pair", lambda *_a, **_k: (day, following))
+    monkeypatch.setattr(r, "paper_followup_calendar", lambda *_: {"open": datetime(2026, 1, 6, 4, tzinfo=UTC)})
+    carried = r.paper_daily_entry_morning(tmp_path, following, path)
+    assert carried["decision"] == watch
+    assert carried["assessment"] == original
+    assert carried["action_vetoes"] == []
+    monkeypatch.setattr(r, "paper_action_observations", lambda *_: {"matching_snapshots": ["a" * 64]})
+    revised = r.paper_daily_entry_morning(tmp_path, following, path)
+    assert revised["action_vetoes"] == ["A"]
+    assert revised["assessment"] == original and revised["decision"] == watch
+    report["recorded_at"] = "2026-01-06T04:00:00+00:00"
+    path.write_text(json.dumps({**report, "digest": r.paper_digest(report)}))
+    with pytest.raises(ValueError, match="original timely"):
+        r.paper_daily_entry_morning(tmp_path, following, path)
+
+
+def test_daily_fresh_entry_reserves_only_once_and_ignores_potential_sale_proceeds():
+    from collections import Counter
+
+    import portfolio_research as r
+
+    days = [date(2021, 1, 1) + timedelta(days=i) for i in range(4)]
+    series = SimpleNamespace(date_to_idx={d: i for i, d in enumerate(days)},
+                             bars=[SimpleNamespace(close=100) for _ in days])
+    symbols = ["HELD", "FRESH", "SLOW"]
+    raw = dict.fromkeys(symbols, series)
+    features = raw, (days, {}, {}, {}, {days[1]: 40}), dict.fromkeys(symbols, "one"), None, days
+    orders = {1: {"breadth": dict.fromkeys(symbols, 0.05)}}
+    states = [
+        {"sleeve": 0, "book": {"HELD": 15}, "pending": ({"HELD": 15}, {}), "cash": 0.0,
+         "equity": 1500.0, "gross_mark": 1500.0, "missing": False},
+        {"sleeve": 5, "book": {}, "pending": ({}, {}), "cash": 5000.0,
+         "equity": 5000.0, "gross_mark": 0.0, "missing": False},
+        {"sleeve": 10, "book": {}, "pending": ({}, {}), "cash": 3000.0,
+         "equity": 3000.0, "gross_mark": 0.0, "missing": False},
+    ]
+    events = {"native_review_days": 0, "off_review_days": 0, "assessment_counts": Counter(), "reservations": []}
+    r.reserve_daily_fresh_entries(states, raw, features, orders, 1, 0.00125, events, {}, {}, {}, {})
+    assert events["assessment_counts"] == {"qualified": 3, "already_held_or_reserved": 1, "reserved": 2}
+    assert states[0]["pending"][1] == {}
+    assert states[1]["pending"][1] == {"FRESH": (2, 103.0), "SLOW": (2, 103.0)}
+    assert states[2]["pending"][1] == {}
+    assert all(o["opening"] == str(days[2]) and o["review"] == str(days[1]) for o in events["reservations"])
+    assert sum(o["reserved_inr"] for o in events["reservations"]) <= 2500
+
+
+def test_due_day_preview_uses_fresh_cash_and_does_not_invent_overdue_plans(tmp_path, monkeypatch):
+    import json
+    from datetime import UTC, datetime, time
+    from decimal import Decimal
+
+    import portfolio_research as r
+
+    directory = tmp_path / "paper-observations-v1" / "rank-first"
+    directory.mkdir(parents=True)
+    anchor, inception, due, following = (date(2026, 12, d) for d in (14, 16, 21, 22))
+    cash = r.retain_paper_inception(directory, inception, {})
+    decision = r.paper_watch_decision(due, str(following), ["ALPHA"], {"bhavcopy_sha256": "a"*64},
+                                      cash["digest"], target_exposure={"target_pct": 100})
+    envelope = {"recorded_at": "2026-12-21T11:00:00+00:00", "decision": decision}
+    (directory / f"paper-rank-first-{due}.json").write_text(json.dumps({
+        **envelope, "receipt_digest": r.paper_digest(envelope),
+    }))
+    classified = [(anchor + timedelta(days=n)) for n in [0, 1, 2, 3, 4, 7, 8]]
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda _: (
+        (datetime(2026, 12, 14, 10, tzinfo=UTC), "e"*64, anchor, following, frozenset(classified)),
+    ))
+    monkeypatch.setattr(r, "paper_followup_calendar", lambda _r, _s, d, _c: {
+        "state": "TRADING", "open": datetime.combine(d, time(4), tzinfo=UTC),
+        "close": datetime.combine(d, time(10), tzinfo=UTC),
+    })
+    monkeypatch.setattr(r, "paper_followup_identities", lambda *a, **k: {"ALPHA": ("INE002A01018", "Industry")})
+    monkeypatch.setattr(r, "paper_followup_archive", lambda *a, **k: {})
+    monkeypatch.setattr(r, "paper_followup_quote", lambda *a, **k: ("PRICE_VERIFIED", SimpleNamespace(close=Decimal(100))))
+    day_result = r.paper_daily_entry_assessment(tmp_path, due, now=datetime(2026, 12, 21, 12, tzinfo=UTC))
+    assert day_result["absolute_session_index"] == 2965
+    assert day_result["review_due"]
+    assert day_result["signal_candidates"][0]["next_open_entry"] == "QUALIFIED"
+    assert day_result["scheduled_sleeve_preview"]["additions"][0]["shares"] == 250
+    assert day_result["portfolio_capacity"]["holdings"] == []
+    old_result = r.paper_daily_entry_assessment(tmp_path, due, now=datetime(2026, 12, 22, 12, tzinfo=UTC))
+    assert old_result["review_status"] == "EARLIER_REVIEW_NO_RETROACTIVE_PLAN"
+    assert old_result["scheduled_sleeve_preview"] is None
+
+
+def test_paper_action_cutoff_and_positive_only_veto(tmp_path):
+    import hashlib
+    from datetime import UTC, datetime
+
+    import portfolio_research as r
+    from swing_trading_ai_assistant.market_data import corporate_actions as ca
+
+    isin = "INE002A01018"
+    stamp = datetime(2026, 1, 5, 12, tzinfo=UTC)
+    session = date(2026, 1, 6)
+    fields = (ca.CorporateActionKindV1.BONUS, stamp, session, session, None, 1, 1)
+    event = ca.CorporateActionEventV1(ca._event_digest_fields(*fields), *fields)
+
+    def retain(at, events):
+        snapshot = ca.CorporateActionSnapshotV1(1, isin, "upstox-fundamentals-v2", "corporate-actions-v1", at, events)
+        raw = snapshot.canonical_json_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        directory = tmp_path / "corporate_action_snapshots" / f"isin={isin}" / f"sha256={digest}"
+        directory.mkdir(parents=True)
+        (directory / "snapshot.json").write_bytes(raw)
+        return digest
+
+    digest = retain(stamp, (event,))
+    late = stamp + timedelta(hours=1)
+    empty = retain(late, ())
+    check = r.paper_action_observations
+    assert check(tmp_path, isin, session, stamp - timedelta(seconds=1))["latest_snapshot"] is None
+    assert check(tmp_path, isin, session, stamp)["matching_snapshots"] == [digest]
+    assert check(tmp_path, isin, session, late)["latest_snapshot"] == empty
+    assert check(tmp_path, isin, session, late)["matching_snapshots"] == [digest]
+    assert not check(tmp_path, isin, session, late)["coverage_proven"]
+    assert not check(tmp_path, isin, session + timedelta(days=1), late)["matching_snapshots"]

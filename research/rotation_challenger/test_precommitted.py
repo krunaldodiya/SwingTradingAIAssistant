@@ -1239,3 +1239,24 @@ def test_volatility_screen_keeps_missing_count_and_common_winning_hits():
     assert result["complete_basket_hit_rate_pct"] == [100, 90]
     assert result["all_pair_hit_rate_pct"] == pytest.approx([100, 1800 / 19])
     assert result["missing_pair_break_even_mean_lift_pp"] == pytest.approx(-result["changed_mean_lift_pp"])
+
+
+def test_signed_traded_balance_uses_raw_value_with_adjusted_sign_and_fixed_lag():
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    from signal_funnel import signed_traded_value_balance
+
+    days = [date(2021, 1, 1) + timedelta(days=i) for i in range(101)]
+    idx = {day: i for i, day in enumerate(days)}
+    adjusted = SimpleNamespace(date_to_idx=idx, bars=[SimpleNamespace(close=100) for _ in days])
+    raw = SimpleNamespace(date_to_idx=idx, bars=[SimpleNamespace(close=10, volume=1) for _ in days])
+    adjusted.bars[21].close = 101
+    raw.bars[21].volume = 10
+    result = signed_traded_value_balance(adjusted, raw, days, 100)
+    assert result == pytest.approx((100 - 10) / (100 + 59 * 10))
+    for i in (0, 81, 100):
+        adjusted.bars[i].close = 50000
+        raw.bars[i].close = 50000
+        raw.bars[i].volume = 50000
+    assert signed_traded_value_balance(adjusted, raw, days, 100) == result

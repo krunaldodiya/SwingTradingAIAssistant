@@ -434,6 +434,7 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     bonus_trade_restrictions=None,
     selection_events=None,
     review_schedule=None,
+    observe_close=False,
 ):
     if position_transfers and (pullback_events is not None or retry_followup or downside_features is not None
                                or peak_exit_features is not None or exit_below_sma50 or liquidity is not None):
@@ -806,7 +807,7 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                 released[symbol] = order
             else:
                 pullback_events.append(order.record(status, symbol, phase, days))
-        if retry_followup:
+        if retry_followup or observe_close:
             yield {
                 "sleeve": phase, "book": book, "pending": pending, "events": retry_orders,
                 "review": completed_review, "cash": cash, "equity": equity,

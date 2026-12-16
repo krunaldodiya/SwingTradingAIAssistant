@@ -1,0 +1,162 @@
+{
+  "schema": "rank-first-paper-daily-entry@v1",
+  "recorded_at": "2026-12-16T14:09:20.464899+00:00",
+  "session": "2026-12-16",
+  "watchlist_digest": "3aa440033fecac539120cffab2611e65267d2c65d4c7f83113eaf629e7172b8e",
+  "inception_digest": "e94322d34113b9d42551c7845c58f95593840f0ab257ea8490bf4fe9369524b9",
+  "profile": "nifty500-industry-buffered-breadth-rank-first",
+  "universe": "NIFTY_500",
+  "entry_assessment_frequency": "EVERY_VERIFIED_CLOSE",
+  "next_session": null,
+  "absolute_session_index": 2962,
+  "review_phase": 2,
+  "review_due": false,
+  "review_status": "NO_SCHEDULED_REBALANCE",
+  "calendar_continuity": [
+    {
+      "session": "2026-12-15",
+      "classification": "TRADING",
+      "absolute_index": 2961
+    },
+    {
+      "session": "2026-12-16",
+      "classification": "TRADING",
+      "absolute_index": 2962
+    }
+  ],
+  "signal_candidates": [
+    {
+      "symbol": "CUPID",
+      "isin": "INE509F01029",
+      "rank": 1,
+      "industry": "Fast Moving Consumer Goods",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "459.2770"
+    },
+    {
+      "symbol": "ATHERENERG",
+      "isin": "INE0LEZ01016",
+      "rank": 2,
+      "industry": "Automobile and Auto Components",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "2111.6030"
+    },
+    {
+      "symbol": "WELCORP",
+      "isin": "INE191B01025",
+      "rank": 3,
+      "industry": "Capital Goods",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "2254.8760"
+    },
+    {
+      "symbol": "LAURUSLABS",
+      "isin": "INE947Q01028",
+      "rank": 4,
+      "industry": "Healthcare",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "2741.8600"
+    },
+    {
+      "symbol": "RUBICON",
+      "isin": "INE506V01022",
+      "rank": 5,
+      "industry": "Healthcare",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "2194.7240"
+    },
+    {
+      "symbol": "SANSERA",
+      "isin": "INE953O01021",
+      "rank": 6,
+      "industry": "Automobile and Auto Components",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "5429.8510"
+    },
+    {
+      "symbol": "CPPLUS",
+      "isin": "INE819V01029",
+      "rank": 7,
+      "industry": "Capital Goods",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "4482.0450"
+    },
+    {
+      "symbol": "KALYANKJIL",
+      "isin": "INE303R01014",
+      "rank": 8,
+      "industry": "Consumer Durables",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "723.9355"
+    },
+    {
+      "symbol": "PAYTM",
+      "isin": "INE982J01020",
+      "rank": 9,
+      "industry": "Financial Services",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "1699.9120"
+    },
+    {
+      "symbol": "AETHER",
+      "isin": "INE0BWX01014",
+      "rank": 10,
+      "industry": "Chemicals",
+      "signal": "QUALIFIED",
+      "next_open_entry": "INSUFFICIENT_EVIDENCE",
+      "reasons": [
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+      ],
+      "maximum_modeled_open_inr": "1979.8660"
+    }
+  ],
+  "portfolio_capacity": {
+    "status": "VERIFIED_FRESH_INCEPTION_CASH",
+    "holdings": [],
+    "sleeve_cash_inr": {
+      "0": 250000,
+      "10": 250000,
+      "15": 250000,
+      "5": 250000
+    }
+  },
+  "scheduled_sleeve_preview": null,
+  "daily_reservation_state": "NO_ACCOUNT_RESERVATION",
+  "digest": "023f57258c7a74470989433d307bfd668c29cddfb7f60dd2fb819b341b8d9e7c"
+}
