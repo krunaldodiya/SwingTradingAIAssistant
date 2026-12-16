@@ -1543,6 +1543,42 @@ def test_fixed_chronology_flags_missing_pre_window_and_partial_terminal_year():
     )
 
 
+def test_2021_chronology_requires_matched_price_history_to_add_warmup_dates():
+    first = date(2013, 12, 19)
+    added = [date(2013, 12, n) for n in r.CHRONOLOGY_2021_WARMUP]
+    days = [date(year, 1, 2) for year in range(2015, 2027)]
+    warmup_2014 = [date(2014, 1, 1) + timedelta(days=n) for n in range(244)]
+    calendar = [*added, *warmup_2014, *days]
+    receipts = {str(day): "a" * 64 for day in added}
+    raw = {
+        "A": SimpleNamespace(
+            date_to_idx={day: i for i, day in enumerate(added)},
+            bars=[SimpleNamespace(volume=100) for day in added],
+        ),
+    }
+    members = SimpleNamespace(
+        snapshot_for=lambda day: SimpleNamespace(members={"A"}),
+    )
+    panel = raw, (calendar,), {}, members, days
+    assert r.chronology_warmup_evidence(panel, panel, receipts)[
+        "matched_eq_feature_members"
+    ] == dict.fromkeys(receipts, 1)
+    expected = {
+        row["scored_year"]: row
+        for row in r.fixed_chronological_folds(days, calendar, {}, [])
+    }
+    assert expected[2021]["retrospective_price_supported"]
+    assert expected[2021]["feature_warmup_sessions_before_development"] == 252
+    assert expected[2020]["missing_full_matched_panel_years"] == [2014]
+    without_first = r.fixed_chronological_folds(days, calendar[1:], {}, [])
+    assert not next(row for row in without_first if row["scored_year"] == 2021)[
+        "retrospective_price_supported"
+    ]
+    raw["A"].date_to_idx.pop(first)
+    with pytest.raises(ValueError, match="lacks matched EQ feature bars"):
+        r.chronology_warmup_evidence(panel, panel, receipts)
+
+
 def test_eq_chronology_allows_control_stops_but_never_valuation_only_fills():
     day = date(2022, 6, 6)
     opening = (day, "OPEN", "EQ", "BUY", 10, 100.0, 1.25, "portfolio")
@@ -2441,6 +2477,9 @@ def test_daily_entry_morning_reuses_exact_sealed_off_review_assessment(
         "paper_followup_calendar",
         lambda *_: {"open": datetime(2026, 1, 6, 4, tzinfo=UTC)},
     )
+    monkeypatch.setattr(
+        r, "paper_followup_identities", lambda *_: {"A": "INE002A01018"}
+    )
     carried = r.paper_daily_entry_morning(tmp_path, following, path)
     assert carried["decision"] == watch
     assert carried["assessment"] == original
@@ -2449,6 +2488,19 @@ def test_daily_entry_morning_reuses_exact_sealed_off_review_assessment(
         [{"symbol": "OLD", "isin": "INE002A01018", "exDate": "06-Jan-2026"}]
     ).encode()
     opening = datetime(2026, 1, 6, 4, tzinfo=UTC)
+    with monkeypatch.context() as patch:
+        # The first schedule became available only at the opening bell.
+        patch.setattr(
+            r,
+            "paper_followup_calendar",
+            lambda _root, _calendar, _day, cutoff: (
+                {"open": opening}
+                if cutoff >= opening
+                else {"state": "CALENDAR_UNKNOWN"}
+            ),
+        )
+        with pytest.raises(ValueError, match="pre-open calendar"):
+            r.paper_daily_entry_morning(tmp_path, following, path)
     retain(tmp_path, following, following, notice, opening, None)
     assert r.paper_daily_entry_morning(tmp_path, following, path)["action_vetoes"] == []
     prior = retain(
@@ -2471,6 +2523,7 @@ def test_daily_entry_morning_reuses_exact_sealed_off_review_assessment(
         [first, first],
         [{**first, "rank": 2}],
         [{**first, "symbol": "B"}],
+        [{**first, "isin": "INE009A01021"}],
     ):
         changed = {**report, "signal_candidates": rows}
         path.write_text(json.dumps({**changed, "digest": r.paper_digest(changed)}))
@@ -2797,3 +2850,29 @@ def test_paper_summary_never_substitutes_for_vetoed_addition():
     report["portfolio_capacity"]["status"] = "PAPER_STATE_CHECKPOINT_REQUIRED"
     missing = r.paper_entry_summary(report)
     assert missing["cash_before_inr"] is None and missing["preview_count"] == 0
+
+
+def test_entry_assessment_requires_timely_receipt_after_legacy_cutoff(tmp_path):
+    target = tmp_path / "assessment.json"
+    payload = {
+        "schema": "rank-first-paper-daily-entry@v1",
+        "session": "2026-12-17",
+        "recorded_at": "2026-12-17T11:00:00+00:00",
+    }
+    report = {**payload, "digest": r.paper_digest(payload)}
+    target.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="missing evening receipt"):
+        r.read_paper_entry_assessment(target)
+    opening = datetime(2026, 12, 18, 3, 45, tzinfo=UTC)
+    for stamp in (opening, opening - timedelta(microseconds=1)):
+        receipt = {"decision": report, "recorded_at": stamp.isoformat()}
+        target.write_text(
+            json.dumps({**receipt, "receipt_digest": r.paper_digest(receipt)})
+        )
+        if stamp == opening:
+            with pytest.raises(ValueError, match="late evening receipt"):
+                r.read_paper_entry_assessment(
+                    target, available_by=opening - timedelta(microseconds=1)
+                )
+        else:
+            assert r.read_paper_entry_assessment(target, available_by=stamp) == report

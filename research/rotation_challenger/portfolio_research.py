@@ -1731,7 +1731,7 @@ def indicated_dividends(provider, symbols, sources, notices):  # noqa: C901 - co
     return accepted
 
 
-def matrix_inputs(
+def matrix_inputs(  # noqa: C901 - separately admitted extensions of the pinned archive
     root,
     *,
     extra_isins=(),
@@ -1740,6 +1740,7 @@ def matrix_inputs(
     append_session=None,
     restored_receipt=None,
     verified_forward=None,
+    warmup_archives=None,
 ):
     previous = json.loads((study.HERE / "universe_sources.json").read_text())
     snapshots = {
@@ -1783,11 +1784,16 @@ def matrix_inputs(
         previous["archive_digests"].update(
             {str(day): row["bhavcopy_sha256"] for day, row in verified_forward.items()}
         )
+    if warmup_archives:
+        if max(warmup_archives) >= str(min(sessions)):
+            raise ValueError("added warm-up archives must precede the pinned calendar")
+        sessions = sorted([*sessions, *map(date.fromisoformat, warmup_archives)])
+        previous["archive_digests"].update(warmup_archives)
     prices, accepted, rejected = archived_prices(
         root,
         {v[0] for symbols, _ in snapshots.values() for v in symbols.values()}
         | set(extra_isins),
-        {str(d) for d in sessions if d >= study.START},
+        {str(d) for d in sessions if d >= study.START} | set(warmup_archives or ()),
         noticed_symbols=noticed_symbols,
         observations=observations,
     )
@@ -11532,11 +11538,27 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
     return {**result, "digest": paper_digest(result)}
 
 
-def read_paper_entry_assessment(path):
+def read_paper_entry_assessment(path, *, available_by=None):
     if path.is_symlink() or path.stat().st_size > 200_000:
         raise ValueError("unsafe retained daily entry assessment")
     raw = json.loads(path.read_bytes())
-    report = paper_record_envelope(path)["decision"] if "decision" in raw else raw
+    if "decision" in raw:
+        receipt = paper_record_envelope(path)
+        report = receipt["decision"]
+        sealed = datetime.fromisoformat(receipt["recorded_at"])
+        assessed = datetime.fromisoformat(report["recorded_at"])
+        if (
+            sealed.utcoffset() is None
+            or assessed.utcoffset() is None
+            or sealed < assessed
+        ):
+            raise ValueError("invalid evening receipt chronology")
+        if available_by is not None and sealed > available_by:
+            raise ValueError("late evening receipt")
+    else:
+        report = raw
+        if date.fromisoformat(report["session"]) > date(2026, 12, 16):
+            raise ValueError("missing evening receipt")
     payload = {key: value for key, value in report.items() if key != "digest"}
     if report.get("schema") != "rank-first-paper-daily-entry@v1" or report.get(
         "digest"
@@ -11646,17 +11668,19 @@ def paper_entry_summary(report, vetoes=()):
 
 def paper_daily_entry_morning(root, for_day, retained):
     directory = root / "paper-observations-v1" / "rank-first"
-    calendar = verified_paper_schedules(root)
+    now = datetime.now(UTC)
+    calendar = tuple(row for row in verified_paper_schedules(root) if row[0] <= now)
     day, following = paper_calendar_pair(root, for_day, morning=True, calendar=calendar)
     watch = paper_morning(directory, day, following)["decision"]
-    report = read_paper_entry_assessment(retained)
+    open_at = paper_followup_calendar(root, calendar, following, now).get("open")
+    if open_at is None:
+        raise ValueError("missing pre-open calendar")
+    cutoff = min(now, open_at - timedelta(microseconds=1))
+    report = read_paper_entry_assessment(retained, available_by=cutoff)
     verify_entry_shortlist(report, watch)
     stamp = datetime.fromisoformat(report["recorded_at"])
     close_receipt = paper_record_envelope(directory / f"paper-rank-first-{day}.json")
     watch_stamp = datetime.fromisoformat(close_receipt["recorded_at"])
-    open_at = paper_followup_calendar(root, calendar, following, datetime.now(UTC)).get(
-        "open"
-    )
     if (
         report["watchlist_digest"] != watch["digest"]
         or report["inception_digest"] != watch.get("inception_digest")
@@ -11666,13 +11690,26 @@ def paper_daily_entry_morning(root, for_day, retained):
         or close_receipt["decision"] != watch
         or stamp.utcoffset() is None
         or watch_stamp.utcoffset() is None
-        or open_at is None
         or not watch_stamp <= stamp < open_at
     ):
         raise ValueError(
             "morning requires the original timely, sealed evening entry assessment"
         )
-    cutoff = min(datetime.now(UTC), open_at - timedelta(microseconds=1))
+    identities = paper_followup_identities(root, watch, watch_stamp)
+    if any(
+        item.get("isin") != identities[item["symbol"]]
+        for item in report["signal_candidates"]
+    ):
+        raise ValueError("security identity differs from the sealed evening shortlist")
+    preopen = tuple(row for row in calendar if row[0] <= cutoff)
+    if (
+        stamp > cutoff
+        or paper_followup_calendar(root, preopen, following, cutoff).get("open")
+        != open_at
+        or paper_calendar_pair(root, for_day, morning=True, calendar=preopen)
+        != (day, following)
+    ):
+        raise ValueError("morning requires matching pre-open calendar and assessment")
     checks = {
         item["symbol"]: paper_action_observations(root, item["isin"], following, cutoff)
         for item in report.get("signal_candidates", [])
@@ -12270,7 +12307,63 @@ def fixed_chronological_folds(days, feature_calendar, raw_by_year, coverage):
     return rows
 
 
-def freeze_chronological_policy(*, eq_scale=False):
+CHRONOLOGY_2021_WARMUP = (
+    19,
+    20,
+    23,
+    24,
+    26,
+    27,
+    30,
+    31,
+)
+
+
+def retained_2021_warmup(root):
+    """Bind the eight immediately preceding observed sessions to existing raw bytes."""
+    provider = NseBhavcopyProvider(storage_root=root)
+    receipts = {}
+    for day in (date(2013, 12, n) for n in CHRONOLOGY_2021_WARMUP):
+        archive = provider._read_cached_session(day)
+        if archive is None or not any(
+            row.series == "EQ"
+            and row.volume > 0
+            and _valid_isin(row.isin)
+            and row.isin not in archive.invalid_keys
+            and row.symbol not in archive.invalid_keys
+            for row in archive.rows
+        ):
+            raise ValueError(f"cannot admit retained 2021 warm-up archive for {day}")
+        receipts[str(day)] = archive.sha256
+    return receipts
+
+
+def chronology_warmup_evidence(panel, features, warmup_archives):
+    raw, _, _, membership, _ = panel
+    counts = {}
+    for label in warmup_archives:
+        day = date.fromisoformat(label)
+        cohort = membership.snapshot_for(day)
+        if day not in features[1][0] or cohort is None:
+            raise ValueError(f"warm-up session {day} is missing from the matched panel")
+        members = {
+            symbol
+            for symbol in cohort.members
+            if symbol in raw
+            and symbol in features[0]
+            and day in raw[symbol].date_to_idx
+            and day in features[0][symbol].date_to_idx
+            and raw[symbol].bars[raw[symbol].date_to_idx[day]].volume > 0
+        }
+        if not members:
+            raise ValueError(f"warm-up session {day} lacks matched EQ feature bars")
+        counts[label] = len(members)
+    return {"archive_digests": warmup_archives, "matched_eq_feature_members": counts}
+
+
+def freeze_chronological_policy(  # noqa: C901 - separately versioned chronology freezes
+    *, eq_scale=False, warmup_archives=None
+):
     risk = study.HERE / "nifty500_expanded_breadth_recovery_restored.json"
     restored = study.HERE / "nifty500_expanded_calendar_restoration.json"
     archive = study.HERE / "nifty500_pre2015_archive_readiness.json"
@@ -12332,7 +12425,17 @@ def freeze_chronological_policy(*, eq_scale=False):
             claim["source_sha256"][name] = hashlib.sha256(
                 (study.HERE / name).read_bytes()
             ).hexdigest()
-        suffix = f"_eq_scale_{paper_digest(claim)[:16]}"
+        if warmup_archives:
+            claim["warmup_archive_digests"] = warmup_archives
+            for name in (
+                "nifty500_fixed_chronology_eq_scale_3566596b3555f3e7.json",
+                "nifty500_fixed_chronology_freeze_eq_scale_3566596b3555f3e7.json",
+            ):
+                claim["source_sha256"][name] = hashlib.sha256(
+                    (study.HERE / name).read_bytes()
+                ).hexdigest()
+        prefix = "_eq_scale_2021" if warmup_archives else "_eq_scale"
+        suffix = f"{prefix}_{paper_digest(claim)[:16]}"
     else:
         suffix = (
             f"_{paper_digest(claim)[:16]}"
@@ -12436,16 +12539,15 @@ def verified_eq_long_reference(
             or unresolved_positions_during_replay(
                 days, fills, actions, uncertain, transfers
             )
-            or not isclose(
-                curve[-1], original["ending_nav_inr"], rel_tol=0, abs_tol=0.01
-            )
-            or any(
-                not isclose(
-                    metrics[key], original["metrics"][key], rel_tol=1e-10, abs_tol=1e-8
-                )
-                for key in comparisons
-            )
         ):
+            raise ValueError(f"EQ chronology long Rank-first unresolved at {bps} bps")
+        matches = isclose(
+            curve[-1], original["ending_nav_inr"], rel_tol=0, abs_tol=0.01
+        ) and all(
+            isclose(metrics[key], original["metrics"][key], rel_tol=1e-10, abs_tol=1e-8)
+            for key in comparisons
+        )
+        if not matches and not frozen.get("warmup_archive_digests"):
             raise ValueError(f"EQ chronology did not reproduce Rank-first at {bps} bps")
         check_eq_chronology_fills(fills, verified_marks)
         result.append(
@@ -12453,9 +12555,17 @@ def verified_eq_long_reference(
                 "bps": bps,
                 "ending_nav_inr": curve[-1],
                 **{key: metrics[key] for key in comparisons},
+                **(
+                    {"matches_original": matches}
+                    if frozen.get("warmup_archive_digests")
+                    else {}
+                ),
             }
         )
-        print(f"EQ chronology long Rank-first verified at {bps} bps", flush=True)
+        print(
+            f"EQ chronology long Rank-first at {bps} bps, original matched={matches}",
+            flush=True,
+        )
     return result
 
 
@@ -12704,6 +12814,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
         else set()
     )
     forward = verified_forward or {}
+    warmup_archives = (chronological_policy or {}).get("warmup_archive_digests", {})
     forward_ids = set().union(*(entry["members"].keys() for entry in forward.values()))
     extra_ids = (universe | custody_ids | forward_ids) - set(keys)
     observed = defaultdict(dict)
@@ -12725,7 +12836,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
     prices, receipts, rejected = archived_prices(
         root,
         extra_ids,
-        {str(day) for day in days},
+        {str(day) for day in days} | warmup_archives.keys(),
         noticed_symbols={},
         observations=observed,
         eq_positive_only=True,
@@ -12743,6 +12854,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
     expected.update(
         {str(day): entry["bhavcopy_sha256"] for day, entry in forward.items()}
     )
+    expected.update(warmup_archives)
     if rejected or {str(day): sha for day, sha in receipts.items()} != expected:
         raise ValueError("extra-identity quote receipts differ from the frozen archive")
     complete = defaultdict(dict)
@@ -13011,6 +13123,15 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         "be_mark_sessions": len(be_marks),
                         "be_marks": sum(map(len, be_marks.values())),
                         "vtl_transfer": successor_audit,
+                        **(
+                            {
+                                "added_warmup": chronology_warmup_evidence(
+                                    expanded, features, warmup_archives
+                                )
+                            }
+                            if warmup_archives
+                            else {}
+                        ),
                     },
                     long_reference=long_reference,
                 )
@@ -15099,6 +15220,7 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
         append_session=post_market_session,
         restored_receipt=calendar_receipt,
         verified_forward=verified_forward,
+        warmup_archives=(chronological_policy or {}).get("warmup_archive_digests"),
         extra_isins=set().union(
             *(row["members"].keys() for row in (verified_forward or {}).values())
         ),
@@ -16733,17 +16855,24 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in {
         "--nifty500-fixed-chronology",
         "--nifty500-fixed-chronology-eq-scale",
+        "--nifty500-fixed-chronology-eq-scale-2021",
     }:
-        eq_scale = sys.argv[1] == "--nifty500-fixed-chronology-eq-scale"
+        eq_scale = sys.argv[1] != "--nifty500-fixed-chronology"
+        root = Path(sys.argv[2])
+        warmup_archives = (
+            retained_2021_warmup(root) if sys.argv[1].endswith("-2021") else None
+        )
         run_historical_quote_recovery(
-            Path(sys.argv[2]),
+            root,
             announced=True,
             factor_study=True,
             membership_return_trial=True,
             recovered_quotes_trial=True,
             custody_repair_trial=True,
             calendar_restore=True,
-            chronological_policy=freeze_chronological_policy(eq_scale=eq_scale),
+            chronological_policy=freeze_chronological_policy(
+                eq_scale=eq_scale, warmup_archives=warmup_archives
+            ),
             residual_trial="chronology_eq_scale" if eq_scale else False,
         )
     elif (

@@ -98,3 +98,15 @@ PYTHONPATH=.:research/rotation_challenger .venv/bin/python research/rotation_cha
   --paper-entry-morning "$HOME/SwingTradingAIAssistantData" 2026-12-17 \
   research/rotation_challenger/nifty500_paper_daily_entries_2026-12-16.json
 ```
+
+### December 16, 2026 · Morning security identity check
+
+Before checking exchange notices or broker snapshots, the morning entry reader reconstructs each security identifier from the sealed evening Nifty 500 roster using the original watchlist timestamp. A substituted identifier with the same ticker and rank and a recomputed assessment digest previously passed. The reader now rejects that assessment. All ten December 16 identifiers matched in a read-only comparison. This verifies the identity input only. It does not confirm the next session or create a purchase.
+
+### December 16, 2026 · Pre-open calendar evidence
+
+The current calendar adapter ends coverage at the acquisition date in India. A December 16 refresh cannot establish December 17. Morning replay now checks the same adjacent pair and opening time against records available strictly before the open, and excludes future-dated assessments. A schedule first observed at the open previously passed retrospective replay. It now fails closed. A later confirmation cannot create a purchase missing from the evening assessment.
+
+### December 16, 2026 · Receipt availability
+
+An assessment timestamp alone cannot establish when the record was available. Starting with December 17 decisions, the reader requires the original checksummed receipt. The morning projection checks that the receipt follows or equals the assessment time and was available by the earlier of the morning check and the instant immediately before the opening bell. The December 16 standalone diagnostic remains readable. An assessment with a receipt first recorded at the open is rejected even if the underlying assessment carries an earlier timestamp.
