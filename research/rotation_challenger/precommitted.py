@@ -78,8 +78,17 @@ class LiquidityBudget:
 
 
 def plan(  # noqa: C901 - explicit sale, target, and cash reservation rules
-    book, cash, weights, close, equity, fee, limit_buffer=0.03, *,
-    reserve_by_rank=False, requested=None, whole_shares=False,
+    book,
+    cash,
+    weights,
+    close,
+    equity,
+    fee,
+    limit_buffer=0.03,
+    *,
+    reserve_by_rank=False,
+    requested=None,
+    whole_shares=False,
 ):
     """Reserve cash using a maximum buy price before the next open."""
     if any(x not in close for x in book):
@@ -117,23 +126,40 @@ def allocation_open(review, day, pending, opens, cash_after, fee, veto):
     for symbol, (qty, limit) in review.pop("placed").items():
         opening = opens.get(symbol)
         if symbol not in pending[1] or opening is None or opening > limit:
-            status = veto(symbol) or ("missing_open" if opening is None else "over_limit")
+            status = veto(symbol) or (
+                "missing_open" if opening is None else "over_limit"
+            )
             missed[status] += qty * limit * (1 + fee)
         else:
             price_improvement += qty * (limit - opening) * (1 + fee)
     review.update(
-        opening=str(day), post_open_cash_inr=cash_after, missed_buy_reserve_inr=dict(missed),
+        opening=str(day),
+        post_open_cash_inr=cash_after,
+        missed_buy_reserve_inr=dict(missed),
         opening_price_improvement_inr=price_improvement,
-        net_open_sales_inr=sum(qty * opens[s] * (1 - fee) for s, qty in pending[0].items() if s in opens),
+        net_open_sales_inr=sum(
+            qty * opens[s] * (1 - fee) for s, qty in pending[0].items() if s in opens
+        ),
     )
     return review
 
 
 def allocation_review_order(book, cash, weights, closes, equity, fee, reserve_by_rank):
     requested = {}
-    orders = plan(book, cash, weights, closes, equity, fee, reserve_by_rank=reserve_by_rank, requested=requested)
+    orders = plan(
+        book,
+        cash,
+        weights,
+        closes,
+        equity,
+        fee,
+        reserve_by_rank=reserve_by_rank,
+        requested=requested,
+    )
     buys = orders[1]
-    _, alternative = plan(book, cash, weights, closes, equity, fee, reserve_by_rank=not reserve_by_rank)
+    _, alternative = plan(
+        book, cash, weights, closes, equity, fee, reserve_by_rank=not reserve_by_rank
+    )
     if reserve_by_rank and list(buys) != [s for s in weights if s in buys]:
         raise ValueError("buy cash was not reserved in decision order")
     rounded, unrounded = 0.0, 0.0
@@ -148,15 +174,21 @@ def allocation_review_order(book, cash, weights, closes, equity, fee, reserve_by
     requested_cost = sum(qty * limit * (1 + fee) for qty, limit in requested.values())
     missing = {s: weight * equity for s, weight in weights.items() if s not in closes}
     return orders, {
-        "nav_inr": equity, "target_weight_sum": sum(weights.values()), "review_cash_inr": cash,
-        "differing_order_quantities": sum(buys.get(s) != alternative.get(s) for s in requested),
+        "nav_inr": equity,
+        "target_weight_sum": sum(weights.values()),
+        "review_cash_inr": cash,
+        "differing_order_quantities": sum(
+            buys.get(s) != alternative.get(s) for s in requested
+        ),
         "differing_review": buys != alternative,
         "reservation_changes": {
             s: [buys.get(s, (0, 0))[0], alternative.get(s, (0, 0))[0]]
-            for s in sorted(requested) if buys.get(s) != alternative.get(s)
+            for s in sorted(requested)
+            if buys.get(s) != alternative.get(s)
         },
         "rank_priority_order": list(weights),
-        "cash_clipped_at_limit_inr": requested_cost - sum(qty * limit * (1 + fee) for qty, limit in buys.values()),
+        "cash_clipped_at_limit_inr": requested_cost
+        - sum(qty * limit * (1 + fee) for qty, limit in buys.values()),
         "buy_demand_after_buffer_inr": requested_cost,
         "demand_removed_by_rounding_inr": unrounded - rounded,
         "demand_removed_by_buffer_inr": rounded - requested_cost,
@@ -193,8 +225,10 @@ PULLBACK_SESSIONS = 5
 
 def pullback_veto(day, symbol, actions, locks, blocked, announced):
     for status, events in (
-        ("share_action", actions), ("locked", locks),
-        ("entry_blocked", blocked), ("announced_exit", announced),
+        ("share_action", actions),
+        ("locked", locks),
+        ("entry_blocked", blocked),
+        ("announced_exit", announced),
     ):
         if symbol in (events or {}).get(day, ()):
             return status
@@ -233,8 +267,12 @@ class PullbackOrder:
 
     def record(self, status, symbol, phase, days, *, execution=None, filled=0):
         return {
-            "review": str(days[self.review]), "sleeve": phase, "symbol": symbol,
-            "quantity": self.quantity, "limit": self.limit, "status": status,
+            "review": str(days[self.review]),
+            "sleeve": phase,
+            "symbol": symbol,
+            "quantity": self.quantity,
+            "limit": self.limit,
+            "status": status,
             "decision": None if self.decision is None else str(days[self.decision]),
             "execution": None if execution is None else str(days[execution]),
             "filled_shares": filled,
@@ -244,7 +282,12 @@ class PullbackOrder:
 def downside_floor(series, days, i, breached):
     """Return a frozen prior-20-close floor and whether today's close confirms it."""
     idx = series.date_to_idx.get(days[i])
-    if idx is None or i < 20 or idx < 20 or series.bars[idx - 20].session != days[i - 20]:
+    if (
+        idx is None
+        or i < 20
+        or idx < 20
+        or series.bars[idx - 20].session != days[i - 20]
+    ):
         return None, False
     close = series.bars[idx].close
     if breached is not None:
@@ -266,7 +309,17 @@ def fresh_breakout(series, day):
 
 
 def reserve_sale_followups(  # noqa: C901 - ordered risk vetoes and one-session cash reservation
-    states, raw, featured, i, fee, mode, evidence, actions, locks, blocked, announced,
+    states,
+    raw,
+    featured,
+    i,
+    fee,
+    mode,
+    evidence,
+    actions,
+    locks,
+    blocked,
+    announced,
 ):
     day = featured[-1][i]
     occupied = set().union(*(set(s["book"]) | set(s["pending"][1]) for s in states))
@@ -276,11 +329,16 @@ def reserve_sale_followups(  # noqa: C901 - ordered risk vetoes and one-session 
         review = state["review"]
         if review is None:
             continue
-        evidence["reviews"].append({
-            "review": review["review"], "sleeve": state["sleeve"], "close": str(day),
-            "sale_proceeds_inr": review["sale_proceeds"], "shortlist_rows": review["shortlist_rows"],
-            "denied_names": len(review["denied"]),
-        })
+        evidence["reviews"].append(
+            {
+                "review": review["review"],
+                "sleeve": state["sleeve"],
+                "close": str(day),
+                "sale_proceeds_inr": review["sale_proceeds"],
+                "shortlist_rows": review["shortlist_rows"],
+                "denied_names": len(review["denied"]),
+            }
+        )
         target = sum(min(w, breadth / 10) for w in review["weights"].values())
         room = max(0, target * state["equity"] - state["gross_mark"])
         free_cash = max(0, state["cash"] - (1 - target) * state["equity"])
@@ -289,9 +347,14 @@ def reserve_sale_followups(  # noqa: C901 - ordered risk vetoes and one-session 
         slots = len(state["book"])
         for symbol, unreserved in review["denied"].items():
             event = {
-                "review": review["review"], "sleeve": state["sleeve"], "symbol": symbol, "decision": str(day),
-                "unreserved_shares": unreserved, "sale_proceeds_inr": review["sale_proceeds"],
-                "breakout": None, "filled_shares": 0,
+                "review": review["review"],
+                "sleeve": state["sleeve"],
+                "symbol": symbol,
+                "decision": str(day),
+                "unreserved_shares": unreserved,
+                "sale_proceeds_inr": review["sale_proceeds"],
+                "breakout": None,
+                "filled_shares": 0,
             }
             evidence["opportunities"].append(event)
             veto = pullback_veto(day, symbol, actions, locks, blocked, announced)
@@ -299,8 +362,14 @@ def reserve_sale_followups(  # noqa: C901 - ordered risk vetoes and one-session 
                 event["status"] = "no_completed_sales"
             elif veto:
                 event["status"] = veto
-            elif state["missing"] or not rotation.still_breadth_eligible(featured, raw, day, symbol):
-                event["status"] = "eligibility_unavailable" if state["missing"] else "no_longer_eligible"
+            elif state["missing"] or not rotation.still_breadth_eligible(
+                featured, raw, day, symbol
+            ):
+                event["status"] = (
+                    "eligibility_unavailable"
+                    if state["missing"]
+                    else "no_longer_eligible"
+                )
             elif symbol in occupied:
                 event["status"] = "already_held_or_queued"
             elif slots >= 10 or industry_counts[sectors[symbol]] >= 2:
@@ -311,8 +380,13 @@ def reserve_sale_followups(  # noqa: C901 - ordered risk vetoes and one-session 
                 series = raw[symbol]
                 limit = 1.03 * series.bars[series.date_to_idx[day]].close
                 qty = min(
-                    unreserved, int(budget / (limit * (1 + fee))),
-                    int(min(review["weights"][symbol], breadth / 10) * state["equity"] / limit),
+                    unreserved,
+                    int(budget / (limit * (1 + fee))),
+                    int(
+                        min(review["weights"][symbol], breadth / 10)
+                        * state["equity"]
+                        / limit
+                    ),
                 )
                 if not qty:
                     event["status"] = "cash_exposure_or_whole_share_limit"
@@ -323,8 +397,12 @@ def reserve_sale_followups(  # noqa: C901 - ordered risk vetoes and one-session 
                 elif i + 1 == len(featured[-1]):
                     event["status"] = "pending_at_cutoff"
                 else:
-                    event.update(status="reserved", limit=limit, shares=qty,
-                                 reserved_inr=qty * limit * (1 + fee))
+                    event.update(
+                        status="reserved",
+                        limit=limit,
+                        shares=qty,
+                        reserved_inr=qty * limit * (1 + fee),
+                    )
                     budget -= event["reserved_inr"]
                     occupied.add(symbol)
                     slots += 1
@@ -436,9 +514,17 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     review_schedule=None,
     observe_close=False,
 ):
-    if position_transfers and (pullback_events is not None or retry_followup or downside_features is not None
-                               or peak_exit_features is not None or exit_below_sma50 or liquidity is not None):
-        raise ValueError("position transfers are scoped to the buffered research replay")
+    if position_transfers and (
+        pullback_events is not None
+        or retry_followup
+        or downside_features is not None
+        or peak_exit_features is not None
+        or exit_below_sma50
+        or liquidity is not None
+    ):
+        raise ValueError(
+            "position transfers are scoped to the buffered research replay"
+        )
     data, cross, _, _, days = panel
     cash = capital
     book = {}
@@ -460,18 +546,31 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     allocation_review = None
     retry_review, retry_orders = None, {}
     for i, day in enumerate(days):
-        restricted = {symbol: value for symbol, value in restricted.items() if day < value[0]}
+        restricted = {
+            symbol: value for symbol, value in restricted.items() if day < value[0]
+        }
         # An ex-date changes the held unit count. Research treats orders
         # affected by the event as canceled, with no synthetic execution.
         if share_actions:
             for symbol, multiplier in share_actions.get(day, {}).items():
                 if symbol in book:
-                    restriction = (bonus_trade_restrictions or {}).get(day, {}).get(symbol)
+                    restriction = (
+                        (bonus_trade_restrictions or {}).get(day, {}).get(symbol)
+                    )
                     if restriction is not None:
                         listed, tradable_per_old = restriction
-                        if listed <= day or not 0 < tradable_per_old < multiplier or symbol in restricted:
-                            raise ValueError("invalid pending bonus quantity or listing date")
-                        restricted[symbol] = (listed, book[symbol] * (multiplier - tradable_per_old))
+                        if (
+                            listed <= day
+                            or not 0 < tradable_per_old < multiplier
+                            or symbol in restricted
+                        ):
+                            raise ValueError(
+                                "invalid pending bonus quantity or listing date"
+                            )
+                        restricted[symbol] = (
+                            listed,
+                            book[symbol] * (multiplier - tradable_per_old),
+                        )
                     book[symbol] *= multiplier
                     if symbol in deferred:
                         deferred[symbol] *= multiplier
@@ -500,7 +599,11 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                 pending[1].pop(symbol, None)
         if whole_shares:
             pending = (
-                {symbol: int(quantity) for symbol, quantity in pending[0].items() if quantity >= 1},
+                {
+                    symbol: int(quantity)
+                    for symbol, quantity in pending[0].items()
+                    if quantity >= 1
+                },
                 pending[1],
             )
         # Economic entitlement is part of NAV but cannot fill a sell until listing.
@@ -553,38 +656,73 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                         executed_buys[symbol] = (filled, limit)
             pending = executed_sells, executed_buys
         for symbol, order in released.items():
-            veto = pullback_veto(day, symbol, share_actions, locked_symbols, entry_blocked, announced_exits)
+            veto = pullback_veto(
+                day,
+                symbol,
+                share_actions,
+                locked_symbols,
+                entry_blocked,
+                announced_exits,
+            )
             status, _ = pullback_open(data[symbol], day, order.limit, veto)
-            qty = pending[1].get(symbol, (0, order.limit))[0] if status == "filled" else 0
+            qty = (
+                pending[1].get(symbol, (0, order.limit))[0] if status == "filled" else 0
+            )
             if status == "filled" and not qty:
                 status = "execution_unavailable"
-            pullback_events.append(order.record(status, symbol, phase, days, execution=i, filled=qty))
+            pullback_events.append(
+                order.record(status, symbol, phase, days, execution=i, filled=qty)
+            )
         released.clear()
         for symbol, event in retry_orders.items():
-            veto = pullback_veto(day, symbol, share_actions, locked_symbols, entry_blocked, announced_exits)
+            veto = pullback_veto(
+                day,
+                symbol,
+                share_actions,
+                locked_symbols,
+                entry_blocked,
+                announced_exits,
+            )
             status, price = pullback_open(data[symbol], day, event["limit"], veto)
             shares = pending[1].get(symbol, (0, 0))[0] if status == "filled" else 0
             if status == "filled" and (not shares or symbol in book):
-                raise ValueError("released follow-up order conflicts with actual sleeve state")
-            event.update(status=status, execution=str(day), filled_shares=shares, raw_open=price)
+                raise ValueError(
+                    "released follow-up order conflicts with actual sleeve state"
+                )
+            event.update(
+                status=status, execution=str(day), filled_shares=shares, raw_open=price
+            )
         retry_orders.clear()
         for symbol, qty in pending[0].items():
             if symbol in opens:
                 if symbol in downside_exits and downside_events is not None:
                     decision, floor = downside_exits[symbol]
-                    downside_events.append({
-                        "decision": str(decision), "floor": floor, "exit": str(day),
-                        "sleeve": phase, "symbol": symbol, "shares": qty, "raw_open": opens[symbol],
-                    })
+                    downside_events.append(
+                        {
+                            "decision": str(decision),
+                            "floor": floor,
+                            "exit": str(day),
+                            "sleeve": phase,
+                            "symbol": symbol,
+                            "shares": qty,
+                            "raw_open": opens[symbol],
+                        }
+                    )
                 if fill_reasons is not None:
                     reason = (
-                        "announced_exit" if symbol in (announced_exits or {}).get(day, ())
-                        else "mark_gap_exit" if symbol in gap_exits
-                        else "confirmed_floor_exit" if symbol in downside_exits
-                        else "basket_removal" if symbol not in review_targets
+                        "announced_exit"
+                        if symbol in (announced_exits or {}).get(day, ())
+                        else "mark_gap_exit"
+                        if symbol in gap_exits
+                        else "confirmed_floor_exit"
+                        if symbol in downside_exits
+                        else "basket_removal"
+                        if symbol not in review_targets
                         else "retained_trim"
                     )
-                    fill_reasons.append((day, symbol, "SELL", qty, opens[symbol], reason))
+                    fill_reasons.append(
+                        (day, symbol, "SELL", qty, opens[symbol], reason)
+                    )
                 if fills is not None:
                     fills.append(
                         (
@@ -610,7 +748,9 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
             if symbol in opens and opens[symbol] <= limit:
                 if fill_reasons is not None:
                     reason = "retained_add" if symbol in book else "sleeve_entry"
-                    fill_reasons.append((day, symbol, "BUY", qty, opens[symbol], reason))
+                    fill_reasons.append(
+                        (day, symbol, "BUY", qty, opens[symbol], reason)
+                    )
                 if fills is not None:
                     fills.append(
                         (
@@ -630,14 +770,24 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
         if completed_review is not None:
             completed_review["sale_proceeds"] = sum(
                 min(qty, completed_review["sells"].get(s, 0)) * opens[s] * (1 - fee)
-                for s, qty in pending[0].items() if s in opens
+                for s, qty in pending[0].items()
+                if s in opens
             )
         retry_review = None
         if allocation_review is not None:
-            allocation_events.append(allocation_open(
-                allocation_review, day, pending, opens, cash, fee,
-                lambda symbol, day=day: pullback_veto(day, symbol, share_actions, locked_symbols, entry_blocked, None),
-            ))
+            allocation_events.append(
+                allocation_open(
+                    allocation_review,
+                    day,
+                    pending,
+                    opens,
+                    cash,
+                    fee,
+                    lambda symbol, day=day: pullback_veto(
+                        day, symbol, share_actions, locked_symbols, entry_blocked, None
+                    ),
+                )
+            )
             allocation_review = None
         # The successor print is used at its close only. Any pending open
         # instructions on either code were canceled by the transition lock.
@@ -666,12 +816,16 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
         exit_names = set()
         if downside_features is not None:
             breaches = {x: floor for x, floor in breaches.items() if x in book}
-            downside_exits = {x: order for x, order in downside_exits.items() if x in book}
+            downside_exits = {
+                x: order for x, order in downside_exits.items() if x in book
+            }
             for symbol in book.keys() - downside_exits.keys():
                 if symbol in (locked_symbols or {}).get(day, ()):
                     breaches.pop(symbol, None)
                     continue
-                floor, confirmed = downside_floor(downside_features[symbol], days, i, breaches.get(symbol))
+                floor, confirmed = downside_floor(
+                    downside_features[symbol], days, i, breaches.get(symbol)
+                )
                 if confirmed:
                     downside_exits[symbol] = (day, floor)
                 elif floor is None:
@@ -689,7 +843,11 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
         if exit_below_sma50:
             exit_names = {x for x in book if below_sma50(data[x], day)}
         exit_names.update(downside_exits)
-        review_phase = i % rebalance_interval if review_schedule is None else review_schedule.get(day)
+        review_phase = (
+            i % rebalance_interval
+            if review_schedule is None
+            else review_schedule.get(day)
+        )
         if review_phase == phase:
             model = (
                 selected.get(day.year, "cash")
@@ -725,37 +883,76 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
             if retry_followup:
                 requested = {}
                 pending = plan(
-                    quoted_book, cash, weights, closes, equity, fee,
-                    reserve_by_rank=True, whole_shares=True, requested=requested,
+                    quoted_book,
+                    cash,
+                    weights,
+                    closes,
+                    equity,
+                    fee,
+                    reserve_by_rank=True,
+                    whole_shares=True,
+                    requested=requested,
                 )
                 retry_review = {
-                    "review": str(day), "sells": pending[0].copy(), "weights": weights,
-                    "denied": {s: requested[s][0] for s in weights if s in requested and s not in pending[1]
-                               and s not in book},
+                    "review": str(day),
+                    "sells": pending[0].copy(),
+                    "weights": weights,
+                    "denied": {
+                        s: requested[s][0]
+                        for s in weights
+                        if s in requested and s not in pending[1] and s not in book
+                    },
                     "shortlist_rows": len(weights),
                 }
             elif selection_events is not None:
                 requested = {}
                 pending = plan(
-                    quoted_book, cash, weights, closes, equity, fee,
-                    reserve_by_rank=reserve_by_rank, whole_shares=whole_shares, requested=requested,
+                    quoted_book,
+                    cash,
+                    weights,
+                    closes,
+                    equity,
+                    fee,
+                    reserve_by_rank=reserve_by_rank,
+                    whole_shares=whole_shares,
+                    requested=requested,
                 )
-                selection_events.append({
-                    "review": day, "sleeve": str(phase), "held": frozenset(book),
-                    "shortlist": tuple(weights),
-                    "requested": {name: qty for name, (qty, _) in requested.items()},
-                    "reserved": {name: qty for name, (qty, _) in pending[1].items()},
-                })
+                selection_events.append(
+                    {
+                        "review": day,
+                        "sleeve": str(phase),
+                        "held": frozenset(book),
+                        "shortlist": tuple(weights),
+                        "requested": {
+                            name: qty for name, (qty, _) in requested.items()
+                        },
+                        "reserved": {
+                            name: qty for name, (qty, _) in pending[1].items()
+                        },
+                    }
+                )
             elif allocation_events is None and (reserve_by_rank or whole_shares):
                 pending = plan(
-                    quoted_book, cash, weights, closes, equity, fee,
-                    reserve_by_rank=reserve_by_rank, whole_shares=whole_shares,
+                    quoted_book,
+                    cash,
+                    weights,
+                    closes,
+                    equity,
+                    fee,
+                    reserve_by_rank=reserve_by_rank,
+                    whole_shares=whole_shares,
                 )
             elif allocation_events is None:
                 pending = plan(quoted_book, cash, weights, closes, equity, fee)
             else:
                 pending, allocation_review = allocation_review_order(
-                    quoted_book, cash, weights, closes, equity, fee, reserve_by_rank,
+                    quoted_book,
+                    cash,
+                    weights,
+                    closes,
+                    equity,
+                    fee,
+                    reserve_by_rank,
                 )
                 allocation_review.update(review=str(day), sleeve=phase)
             if pullback_events is not None:
@@ -793,10 +990,20 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                 continue
             series = data[symbol]
             idx = series.date_to_idx.get(day)
-            veto = pullback_veto(day, symbol, share_actions, locked_symbols, entry_blocked, announced_exits)
+            veto = pullback_veto(
+                day,
+                symbol,
+                share_actions,
+                locked_symbols,
+                entry_blocked,
+                announced_exits,
+            )
             status, order.dipped = pullback_step(
-                order.anchor, i - order.review, order.dipped,
-                None if idx is None else series.bars[idx].close, veto,
+                order.anchor,
+                i - order.review,
+                order.dipped,
+                None if idx is None else series.bars[idx].close,
+                veto,
             )
             if status == "waiting":
                 continue
@@ -809,13 +1016,21 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                 pullback_events.append(order.record(status, symbol, phase, days))
         if retry_followup or observe_close:
             yield {
-                "sleeve": phase, "book": book, "pending": pending, "events": retry_orders,
-                "review": completed_review, "cash": cash, "equity": equity,
-                "gross_mark": sum(book[s] * price for s, price in marks.items()), "missing": bool(missing),
+                "sleeve": phase,
+                "book": book,
+                "pending": pending,
+                "events": retry_orders,
+                "review": completed_review,
+                "cash": cash,
+                "equity": equity,
+                "gross_mark": sum(book[s] * price for s, price in marks.items()),
+                "missing": bool(missing),
             }
     if pullback_events is not None:
         for symbol, order in (*waiting.items(), *released.items()):
-            pullback_events.append(order.record("pending_at_cutoff", symbol, phase, days))
+            pullback_events.append(
+                order.record("pending_at_cutoff", symbol, phase, days)
+            )
     if allocation_review is not None:
         allocation_events.append({**allocation_review, "opening": None})
     if liquidity is not None:

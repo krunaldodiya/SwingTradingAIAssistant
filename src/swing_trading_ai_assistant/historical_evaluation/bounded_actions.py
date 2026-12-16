@@ -9,8 +9,15 @@ import os
 import urllib.request
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any, TypeGuard, cast
 
 BASE = "https://www.nseindia.in/api/corporates-corporateActions"
+
+
+def _action_rows(value: object) -> TypeGuard[list[dict[str, object]]]:
+    return isinstance(value, list) and all(
+        isinstance(row, dict) for row in cast(list[object], value)
+    )
 
 
 def request_url(start: date, end: date) -> str:
@@ -26,7 +33,7 @@ def retain(  # noqa: C901 - explicit evidence checks
     body: bytes,
     retrieved: datetime,
     source_date: str | None,
-) -> dict:
+) -> dict[str, Any]:
     if (
         retrieved.utcoffset() is None
         or retrieved > datetime.now(UTC)
@@ -35,8 +42,8 @@ def retain(  # noqa: C901 - explicit evidence checks
         raise ValueError("invalid source timestamp")
     if not 1 <= len(body) <= 8_000_000:
         raise ValueError("invalid action response size")
-    rows = json.loads(body)
-    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+    rows: object = json.loads(body)
+    if not _action_rows(rows):
         raise ValueError("invalid action response")
     for row in rows:
         symbol = row.get("symbol")
@@ -52,7 +59,7 @@ def retain(  # noqa: C901 - explicit evidence checks
                 raise ValueError("invalid action date") from None
         if not start <= effective <= end:
             raise ValueError("action outside requested range")
-    manifest = {
+    manifest: dict[str, object] = {
         "schema": "nse-bounded-action-response@v1",
         "request_url": request_url(start, end),
         "from": str(start),
@@ -89,7 +96,7 @@ def retain(  # noqa: C901 - explicit evidence checks
     return {"identity": identity, "manifest": manifest, "rows": rows}
 
 
-def capture(root: Path, start: date, end: date) -> dict:
+def capture(root: Path, start: date, end: date) -> dict[str, Any]:
     url = request_url(start, end)
     request = urllib.request.Request(  # noqa: S310 - fixed NSE endpoint
         url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}

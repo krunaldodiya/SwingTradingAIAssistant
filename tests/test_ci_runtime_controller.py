@@ -338,7 +338,8 @@ from pathlib import Path
 p=Path({str(starts)!r})
 n=int(p.read_text()) if p.exists() else 0
 p.write_text(str(n+1))
-s=socket.socket(socket.AF_UNIX);s.bind({str(private / "podman.sock")!r});s.listen()
+os.chdir(p.parent)
+s=socket.socket(socket.AF_UNIX);s.bind("podman.sock");s.listen()
 time.sleep(.3)
 os._exit([int(v) for v in {exits!r}.split(',')][n])
 """)

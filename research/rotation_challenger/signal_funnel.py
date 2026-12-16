@@ -30,7 +30,9 @@ def consistency_rank(industry_rank, data, day):
         for name in industry_rank
     }
     ranks = rotation.percentiles(advances)
-    return {name: 0.75 * score + 0.25 * ranks[name] for name, score in industry_rank.items()}
+    return {
+        name: 0.75 * score + 0.25 * ranks[name] for name, score in industry_rank.items()
+    }
 
 
 def five_session_mark(panel, i, name, blocked, locks, announced, actions):
@@ -43,7 +45,9 @@ def five_session_mark(panel, i, name, blocked, locks, announced, actions):
         return "entry_blocked", None
     if name in actions.get(window[0], ()):
         return "entry_action_cancels_order", None
-    if any(name in locks.get(day, ()) or name in announced.get(day, ()) for day in window):
+    if any(
+        name in locks.get(day, ()) or name in announced.get(day, ()) for day in window
+    ):
         return "known_event_or_lock", None
     series = data[name]
     if any(day not in series.date_to_idx for day in window):
@@ -79,8 +83,17 @@ def shortlist_reason(name, ranks, selected, sectors):
 
 
 def audit_rank_reviews(  # noqa: C901 - matched research census and signal outcomes
-    panel, reference, challenger, ranks, blocked, locks, announced, actions,
-    *, filled, regimes,
+    panel,
+    reference,
+    challenger,
+    ranks,
+    blocked,
+    locks,
+    announced,
+    actions,
+    *,
+    filled,
+    regimes,
 ):
     days, sectors = panel[-1], panel[2]
     counters = defaultdict(Counter)
@@ -97,11 +110,15 @@ def audit_rank_reviews(  # noqa: C901 - matched research census and signal outco
         before, after = ranks[day]
         if before.keys() != after.keys():
             raise ValueError("a ranking-only study must not change eligibility")
-        for name, selected, ranking in (("reference", old, before), ("consistency", new, after)):
+        for name, selected, ranking in (
+            ("reference", old, before),
+            ("consistency", new, after),
+        ):
             members = set(selected)
             next_open = days[i + 1] if i + 1 < len(days) else None
             rejected = Counter(
-                shortlist_reason(s, ranking, selected, sectors) for s in ranking.keys() - members
+                shortlist_reason(s, ranking, selected, sectors)
+                for s in ranking.keys() - members
             )
             fresh = {s for s in members if i - last[name].get(s, -1000) > 20}
             last[name].update(dict.fromkeys(members, i))
@@ -109,10 +126,16 @@ def audit_rank_reviews(  # noqa: C901 - matched research census and signal outco
                 group = counters[(*scope, name)]
                 group.update(rejected)
                 group.update(
-                    reviews=1, empty_shortlist_reviews=not members, no_fresh_reviews=not fresh,
-                    eligible_rows=len(ranking), shortlist_rows=len(members), fresh_rows=len(fresh),
+                    reviews=1,
+                    empty_shortlist_reviews=not members,
+                    no_fresh_reviews=not fresh,
+                    eligible_rows=len(ranking),
+                    shortlist_rows=len(members),
+                    fresh_rows=len(fresh),
                     without_next_open=len(members) if next_open is None else 0,
-                    with_next_open_buy=sum((next_open, s) in filled[name] for s in members),
+                    with_next_open_buy=sum(
+                        (next_open, s) in filled[name] for s in members
+                    ),
                 )
                 gap_key = (*scope, name)
                 if last_review.get(gap_key) != i - 5:
@@ -120,17 +143,21 @@ def audit_rank_reviews(  # noqa: C901 - matched research census and signal outco
                 last_review[gap_key] = i
                 current_gap[gap_key] = 0 if fresh else current_gap[gap_key] + 1
                 group["longest_no_fresh_review_run"] = max(
-                    group["longest_no_fresh_review_run"], current_gap[gap_key],
+                    group["longest_no_fresh_review_run"],
+                    current_gap[gap_key],
                 )
             for s in sorted(fresh):
-                status, gross = five_session_mark(panel, i, s, blocked, locks, announced, actions)
+                status, gross = five_session_mark(
+                    panel, i, s, blocked, locks, announced, actions
+                )
                 for scope in scopes:
                     key = (*scope, name)
                     outcomes[key][status] += 1
                     if gross is not None:
                         returns[key].append(gross)
         changed_buckets = (
-            ("promoted", new.keys() - old.keys()), ("displaced", old.keys() - new.keys()),
+            ("promoted", new.keys() - old.keys()),
+            ("displaced", old.keys() - new.keys()),
             ("omitted_by_both", before.keys() - (old.keys() | new.keys())),
         )
         for label, names in changed_buckets:
@@ -139,33 +166,57 @@ def audit_rank_reviews(  # noqa: C901 - matched research census and signal outco
                 last[label][s] = i
                 if consecutive:
                     continue
-                status, gross = five_session_mark(panel, i, s, blocked, locks, announced, actions)
+                status, gross = five_session_mark(
+                    panel, i, s, blocked, locks, announced, actions
+                )
                 for scope in scopes:
                     key = (*scope, label)
                     outcomes[key][status] += 1
                     if gross is not None:
                         returns[key].append(gross)
                 if label != "omitted_by_both":
-                    rejected_rank, rejected_selection = (before, old) if label == "promoted" else (after, new)
-                    changes.append({
-                        "date": str(day), "symbol": s, "regime": regimes[day], "cohort": label,
-                        "reference_rank": before[s], "consistency_rank": after[s], "status": status,
-                        "omission_reason": shortlist_reason(s, rejected_rank, rejected_selection, sectors),
-                        "gross_mark_ratio": gross,
-                    })
+                    rejected_rank, rejected_selection = (
+                        (before, old) if label == "promoted" else (after, new)
+                    )
+                    changes.append(
+                        {
+                            "date": str(day),
+                            "symbol": s,
+                            "regime": regimes[day],
+                            "cohort": label,
+                            "reference_rank": before[s],
+                            "consistency_rank": after[s],
+                            "status": status,
+                            "omission_reason": shortlist_reason(
+                                s, rejected_rank, rejected_selection, sectors
+                            ),
+                            "gross_mark_ratio": gross,
+                        }
+                    )
     return {
         "census": [
-            {"dimension": dim, "value": val, "cohort": cohort, **counters[dim, val, cohort]}
+            {
+                "dimension": dim,
+                "value": val,
+                "cohort": cohort,
+                **counters[dim, val, cohort],
+            }
             for dim, val, cohort in sorted(counters)
         ],
         "outcomes": [
-            {"dimension": dim, "value": val, "cohort": cohort, "status": dict(status),
-             "net_by_round_trip_bps": cost_outcomes(returns[dim, val, cohort])}
+            {
+                "dimension": dim,
+                "value": val,
+                "cohort": cohort,
+                "status": dict(status),
+                "net_by_round_trip_bps": cost_outcomes(returns[dim, val, cohort]),
+            }
             for (dim, val, cohort), status in sorted(outcomes.items())
         ],
         "changed_setup_events": changes,
         "changed_basket_reviews": sum(
-            reference[i]["breadth"].keys() != challenger[i]["breadth"].keys() for i in reference
+            reference[i]["breadth"].keys() != challenger[i]["breadth"].keys()
+            for i in reference
         ),
     }
 
@@ -191,7 +242,11 @@ def pullback_entry_marks(days, review, series, veto):
         day = days[at]
         idx = series.date_to_idx.get(day)
         status, dipped = pullback_step(
-            anchor, age, dipped, None if idx is None else series.bars[idx].close, veto(day),
+            anchor,
+            age,
+            dipped,
+            None if idx is None else series.bars[idx].close,
+            veto(day),
         )
         if status == "confirmed":
             return immediate, opening(at + 1), at
@@ -221,13 +276,19 @@ def paired_timing_returns(group):
         result = {}
         for sample, marks in group.items():
             # A non-fill earns zero, with no transaction costs.
-            net = [[0.0 if price is None else 100 * (price * (1 - fee) / (1 + fee) - 1)
-                    for price in pair] for pair in marks]
+            net = [
+                [
+                    0.0 if price is None else 100 * (price * (1 - fee) / (1 + fee) - 1)
+                    for price in pair
+                ]
+                for pair in marks
+            ]
             result[sample] = {
                 "count": len(net),
                 "immediate_mean_net_pct": sum(x for x, _ in net) / len(net),
                 "pullback_mean_net_pct": sum(y for _, y in net) / len(net),
-                "pullback_minus_immediate_mean_pp": sum(y - x for x, y in net) / len(net),
+                "pullback_minus_immediate_mean_pp": sum(y - x for x, y in net)
+                / len(net),
                 "immediate_positive_pct": 100 * sum(x > 0 for x, _ in net) / len(net),
                 "pullback_positive_pct": 100 * sum(y > 0 for _, y in net) / len(net),
             }
@@ -236,7 +297,14 @@ def paired_timing_returns(group):
 
 
 def audit_pullback(  # noqa: C901 - matched timing and complete opportunity census
-    raw, featured, orders, actions, locks, blocked, announced, regimes,
+    raw,
+    featured,
+    orders,
+    actions,
+    locks,
+    blocked,
+    announced,
+    regimes,
 ):
     days = raw[-1]
     events = []
@@ -260,22 +328,35 @@ def audit_pullback(  # noqa: C901 - matched timing and complete opportunity cens
 
             early, late, confirmed = pullback_entry_marks(days, i, raw[0][symbol], veto)
             row = {
-                "review": str(day), "symbol": symbol, "regime": regimes[day],
+                "review": str(day),
+                "symbol": symbol,
+                "regime": regimes[day],
                 "confirmed": None if confirmed is None else str(days[confirmed]),
             }
             comparable = {}
-            for label, (status, at) in zip(("immediate", "pullback"), (early, late), strict=True):
-                row[label] = {"entry_status": status, "entry": None if at is None else str(days[at])}
+            for label, (status, at) in zip(
+                ("immediate", "pullback"), (early, late), strict=True
+            ):
+                row[label] = {
+                    "entry_status": status,
+                    "entry": None if at is None else str(days[at]),
+                }
                 comparable[label] = {}
                 for horizon in ("common_exit", "five_session_hold"):
                     if at is None:
                         mark, gross = status, None
                     else:
                         exit_at = i + 10 if horizon == "common_exit" else at + 4
-                        mark, gross = conditional_mark(days, featured[0][symbol], at, exit_at, veto)
+                        mark, gross = conditional_mark(
+                            days, featured[0][symbol], at, exit_at, veto
+                        )
                     row[label][horizon] = {"status": mark, "gross_mark_ratio": gross}
-                    comparable[label][horizon] = gross, (
-                        status != "pending_at_cutoff" and (at is None or gross is not None)
+                    comparable[label][horizon] = (
+                        gross,
+                        (
+                            status != "pending_at_cutoff"
+                            and (at is None or gross is not None)
+                        ),
                     )
             for scope in scopes:
                 counts = totals[scope]
@@ -294,8 +375,12 @@ def audit_pullback(  # noqa: C901 - matched timing and complete opportunity cens
     return {
         "opportunities": events,
         "summary": [
-            {"dimension": name, "value": value, "counts": dict(counts),
-             "by_round_trip_bps": paired_timing_returns(returns[name, value])}
+            {
+                "dimension": name,
+                "value": value,
+                "counts": dict(counts),
+                "by_round_trip_bps": paired_timing_returns(returns[name, value]),
+            }
             for (name, value), counts in sorted(totals.items())
         ],
     }
@@ -317,7 +402,10 @@ def market_residual_returns(stock, market, window=252):
                 variance = market_squares - market_sum * market_sum / window
                 if variance > 1e-12:
                     beta = (cross_products - market_sum * stock_sum / window) / variance
-                    residual = current_stock - (stock_sum / window + beta * (current_market - market_sum / window))
+                    residual = current_stock - (
+                        stock_sum / window
+                        + beta * (current_market - market_sum / window)
+                    )
                 prior_stock, prior_market = history.popleft()
                 market_sum -= prior_market
                 stock_sum -= prior_stock
@@ -336,8 +424,8 @@ def selection_factor_at(raw, stock_returns, residual_returns, close_index):
     cutoff = close_index - 20
     if cutoff < 219:
         return None
-    residual = residual_returns[cutoff - 219:cutoff + 1]
-    short_volatility = stock_returns[cutoff - 59:cutoff + 1]
+    residual = residual_returns[cutoff - 219 : cutoff + 1]
+    short_volatility = stock_returns[cutoff - 59 : cutoff + 1]
     if None in residual or None in short_volatility:
         return None
     long_growth = short_growth = 1.0
@@ -358,13 +446,13 @@ def signed_traded_value_balance(adjusted, raw, calendar, review):
     cutoff = review - 20
     if cutoff < 60:
         raise ValueError("signed turnover lacks a complete lagged decision window")
-    days = calendar[cutoff - 60:cutoff + 1]
+    days = calendar[cutoff - 60 : cutoff + 1]
     adjusted_closes = [adjusted.bars[adjusted.date_to_idx[day]].close for day in days]
     total = signed = 0.0
     for i, day in enumerate(days[1:], 1):
         bar = raw.bars[raw.date_to_idx[day]]
         traded = bar.close * bar.volume
-        before, after = adjusted_closes[i - 1:i + 1]
+        before, after = adjusted_closes[i - 1 : i + 1]
         signed += traded * ((after > before) - (after < before))
         total += traded
     return signed / total if total > 0 else None
@@ -375,7 +463,10 @@ def cutoff_stock_volatility(series, day):
     i = series.date_to_idx[day]
     if i < 80:
         return None
-    pct = [series.bars[j].close / series.bars[j - 1].close - 1 for j in range(i - 79, i - 19)]
+    pct = [
+        series.bars[j].close / series.bars[j - 1].close - 1
+        for j in range(i - 79, i - 19)
+    ]
     value = pstdev(pct)
     return value if value > 0 else None
 
@@ -394,10 +485,13 @@ def volatility_screen_statistics(rows, bps):  # noqa: C901 - predeclared paired 
         observations = row["outcomes"]
         before, after = row["raw"], row["volatility"]
         before_set, after_set = set(before), set(after)
-        pairs = list(zip(
-            [name for name in after if name not in before_set], [name for name in before if name not in after_set],
-            strict=False,
-        ))
+        pairs = list(
+            zip(
+                [name for name in after if name not in before_set],
+                [name for name in before if name not in after_set],
+                strict=False,
+            )
+        )
         lifts = []
         for new, old in pairs:
             new_mark, old_mark = observations[new][1], observations[old][1]
@@ -412,34 +506,73 @@ def volatility_screen_statistics(rows, bps):  # noqa: C901 - predeclared paired 
         changed.extend(lifts)
         if lifts:
             clamped_reviews.append(mean(max(-20.0, min(20.0, x)) for x in lifts))
-            review_points.append({
-                "review": row["review"], "year": int(row["review"][:4]), "matched_inr": 1,
-                "horizons": {"20": {"net_pp": mean(lifts), "gross_pp": mean(lifts),
-                                    "incoming_missing": {}, "incumbent_missing": {}}},
-            })
+            review_points.append(
+                {
+                    "review": row["review"],
+                    "year": int(row["review"][:4]),
+                    "matched_inr": 1,
+                    "horizons": {
+                        "20": {
+                            "net_pp": mean(lifts),
+                            "gross_pp": mean(lifts),
+                            "incoming_missing": {},
+                            "incumbent_missing": {},
+                        }
+                    },
+                }
+            )
         for new, old in pairs + [(name, name) for name in before if name in after_set]:
             new_mark, old_mark = observations[new][1], observations[old][1]
             if new_mark is not None and old_mark is not None:
                 paired_hits[0] += 1
                 paired_hits[1] += payoff(new_mark) > 0
                 paired_hits[2] += payoff(old_mark) > 0
-        if len(before) == len(after) == 10 and all(observations[name][1] is not None for name in before_set | after_set):
-            new, old = ([payoff(observations[name][1]) for name in side] for side in (after, before))
-            complete.append((mean(new) - mean(old), sum(x > 0 for x in new), sum(x > 0 for x in old)))
+        if len(before) == len(after) == 10 and all(
+            observations[name][1] is not None for name in before_set | after_set
+        ):
+            new, old = (
+                [payoff(observations[name][1]) for name in side]
+                for side in (after, before)
+            )
+            complete.append(
+                (
+                    mean(new) - mean(old),
+                    sum(x > 0 for x in new),
+                    sum(x > 0 for x in old),
+                )
+            )
     observed = summarize_switches(review_points, 20)
     return {
-        "reviews": len(rows), "changed_reviews_observed": len(review_points),
-        "changed_pairs_observed": len(changed), "changed_pairs_missing": missing,
+        "reviews": len(rows),
+        "changed_reviews_observed": len(review_points),
+        "changed_pairs_observed": len(changed),
+        "changed_pairs_missing": missing,
         "changed_mean_lift_pp": observed["mean_net_pp"],
         "changed_interval_95_pp": observed["quarter_block_interval_95_pp"],
-        "changed_clamped_mean_lift_pp": mean(clamped_reviews) if clamped_reviews else None,
-        "missing_pair_break_even_mean_lift_pp": -sum(changed) / missing if missing else None,
-        "changed_pair_hit_rate_pct": [100 * value / wins[0] for value in wins[1:]] if wins[0] else None,
-        "all_pair_hit_rate_pct": [100 * value / paired_hits[0] for value in paired_hits[1:]] if paired_hits[0] else None,
+        "changed_clamped_mean_lift_pp": mean(clamped_reviews)
+        if clamped_reviews
+        else None,
+        "missing_pair_break_even_mean_lift_pp": -sum(changed) / missing
+        if missing
+        else None,
+        "changed_pair_hit_rate_pct": [100 * value / wins[0] for value in wins[1:]]
+        if wins[0]
+        else None,
+        "all_pair_hit_rate_pct": [
+            100 * value / paired_hits[0] for value in paired_hits[1:]
+        ]
+        if paired_hits[0]
+        else None,
         "observed_pairs_including_shared": paired_hits[0],
         "complete_baskets": len(complete),
-        "complete_basket_mean_lift_pp": mean(row[0] for row in complete) if complete else None,
-        "complete_basket_hit_rate_pct": [mean(row[i] for row in complete) * 10 for i in (1, 2)] if complete else None,
+        "complete_basket_mean_lift_pp": mean(row[0] for row in complete)
+        if complete
+        else None,
+        "complete_basket_hit_rate_pct": [
+            mean(row[i] for row in complete) * 10 for i in (1, 2)
+        ]
+        if complete
+        else None,
     }
 
 
@@ -450,7 +583,9 @@ def switch_baskets(reviews, days, ranks, fills, reasons, eligible_at_open):  # n
     for fill, reason in zip(fills, reasons, strict=True):
         day, phase, name, side, quantity, price, fee, sleeve = fill
         if phase != "OPEN" or reason[:5] != (day, name, side, quantity, price):
-            raise ValueError("switch diagnostic fill reason differs from the raw ledger")
+            raise ValueError(
+                "switch diagnostic fill reason differs from the raw ledger"
+            )
         ledger[day, sleeve].append((name, quantity * price, fee, reason[-1]))
     census = Counter()
     baskets = []
@@ -478,14 +613,22 @@ def switch_baskets(reviews, days, ranks, fills, reasons, eligible_at_open):  # n
         fresh = review["requested"].keys() - review["held"]
         entered = {name for name, *_ in incoming}
         census["fresh_buy_requests"] += len(fresh)
-        census["fresh_buy_without_reservation"] += len(fresh - review["reserved"].keys())
-        census["fresh_buy_reserved_unfilled"] += len((fresh & review["reserved"].keys()) - entered)
+        census["fresh_buy_without_reservation"] += len(
+            fresh - review["reserved"].keys()
+        )
+        census["fresh_buy_reserved_unfilled"] += len(
+            (fresh & review["reserved"].keys()) - entered
+        )
         bought, sold = (sum(x[1] for x in side) for side in (incoming, outgoing))
         matched = min(bought, sold)
         census["unmatched_fresh_buy_inr"] += bought - matched
         census["unmatched_eligible_exit_inr"] += sold - matched
-        census["fresh_buys_without_eligible_exits"] += len(incoming) if not outgoing else 0
-        census["eligible_exits_without_fresh_buys"] += len(outgoing) if not incoming else 0
+        census["fresh_buys_without_eligible_exits"] += (
+            len(incoming) if not outgoing else 0
+        )
+        census["eligible_exits_without_fresh_buys"] += (
+            len(outgoing) if not incoming else 0
+        )
         if matched:
             baskets.append((day, opening, sleeve, matched, incoming, outgoing))
     for fills_without_review in ledger.values():
@@ -523,8 +666,12 @@ def switch_horizon(window, horizon, sides, series, actions, unsafe, dividends, f
         missing = Counter()
         for name, value, paid in side:
             if abs(paid / value - fee) > 1e-10:
-                raise ValueError("switch opening fees do not match the frozen cost model")
-            status, mark = switch_mark(series[name], name, window, horizon, actions, unsafe, dividends)
+                raise ValueError(
+                    "switch opening fees do not match the frozen cost model"
+                )
+            status, mark = switch_mark(
+                series[name], name, window, horizon, actions, unsafe, dividends
+            )
             if mark is None:
                 missing[status] += 1
                 continue
@@ -539,9 +686,13 @@ def switch_horizon(window, horizon, sides, series, actions, unsafe, dividends, f
     (new_close, new_income, buy_fee), (old_close, old_income, sell_fee) = basket_marks
     switched = (1 - sell_fee) * (new_close * (1 - fee) + new_income) / (1 + buy_fee)
     held = old_close * (1 - fee) + old_income
-    return {**row, "gross_pp": 100 * (new_close + new_income - old_close - old_income),
-            "net_pp": 100 * (switched - held), "switch_return_pct": 100 * (switched - 1),
-            "hold_return_pct": 100 * (held - 1)}
+    return {
+        **row,
+        "gross_pp": 100 * (new_close + new_income - old_close - old_income),
+        "net_pp": 100 * (switched - held),
+        "switch_return_pct": 100 * (switched - 1),
+        "hold_return_pct": 100 * (held - 1),
+    }
 
 
 def summarize_switches(rows, horizon):
@@ -560,7 +711,9 @@ def summarize_switches(rows, horizon):
         draws = []
         for _ in range(1000):
             resample = generator.choices(quarterly, k=len(quarterly))
-            draws.append(sum(pnl for pnl, _ in resample) / sum(cap for _, cap in resample))
+            draws.append(
+                sum(pnl for pnl, _ in resample) / sum(cap for _, cap in resample)
+            )
         percentiles = quantiles(draws, n=40)
         interval = [percentiles[0], percentiles[-1]]
     missing = {}
@@ -570,16 +723,26 @@ def summarize_switches(rows, horizon):
             reasons.update(result[side])
         missing[side] = dict(reasons)
     return {
-        "baskets": len(rows), "observed": len(observed), "observed_capital_inr": capital,
+        "baskets": len(rows),
+        "observed": len(observed),
+        "observed_capital_inr": capital,
         "matched_capital_inr": sum(row["matched_inr"] for row in rows),
         **missing,
-        "capital_weighted_net_pp": sum(pnl for pnl, _ in quarterly) / capital if capital else None,
+        "capital_weighted_net_pp": sum(pnl for pnl, _ in quarterly) / capital
+        if capital
+        else None,
         "capital_weighted_gross_pp": (
-            sum(row["matched_inr"] * result["gross_pp"] for row, result in observed) / capital if capital else None
+            sum(row["matched_inr"] * result["gross_pp"] for row, result in observed)
+            / capital
+            if capital
+            else None
         ),
-        "mean_net_pp": mean(result["net_pp"] for _, result in observed) if observed else None,
+        "mean_net_pp": mean(result["net_pp"] for _, result in observed)
+        if observed
+        else None,
         "positive_baskets": sum(result["net_pp"] > 0 for _, result in observed),
-        "observed_quarters": len(quarterly), "quarter_block_interval_95_pp": interval,
+        "observed_quarters": len(quarterly),
+        "quarter_block_interval_95_pp": interval,
     }
 
 

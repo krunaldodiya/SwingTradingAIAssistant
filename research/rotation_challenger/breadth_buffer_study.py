@@ -25,14 +25,20 @@ def buffered_plan(book, cash, weights, close, equity, fee, limit_buffer=0.03, **
                 adjusted[symbol] = (book[symbol] + 0.000001) * close[symbol] / equity
             else:
                 adjusted.pop(symbol, None)
-    return ORIGINAL_PLAN(book, cash, adjusted, close, equity, fee, limit_buffer, **kwargs)
+    return ORIGINAL_PLAN(
+        book, cash, adjusted, close, equity, fee, limit_buffer, **kwargs
+    )
 
 
 def retain_near_cutoff(ranking, held, sectors):
     """Prefer eligible sleeve incumbents by two rank places before applying caps."""
     ordered = sorted(
         enumerate(ranking),
-        key=lambda row: (row[0] - 2 if row[1] in held else row[0], row[1] not in held, row[0]),
+        key=lambda row: (
+            row[0] - 2 if row[1] in held else row[0],
+            row[1] not in held,
+            row[0],
+        ),
     )
     return rotation.choose([symbol for _, symbol in ordered], sectors)
 

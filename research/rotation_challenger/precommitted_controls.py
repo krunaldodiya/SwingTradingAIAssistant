@@ -26,13 +26,16 @@ def successor_trailing_lows(features, data, old, new, previous, day):
     new_idx = data[new].date_to_idx[day]
     old_scale = features[old].bars[old_idx].close / data[old].bars[old_idx].close
     new_scale = features[new].bars[new_idx].close / data[new].bars[new_idx].close
-    return [bar.low * new_scale / old_scale for bar in features[old].bars[max(0, old_idx - 14):old_idx + 1]]
+    return [
+        bar.low * new_scale / old_scale
+        for bar in features[old].bars[max(0, old_idx - 14) : old_idx + 1]
+    ]
 
 
 def trailing_floor(series, index, predecessor_lows):
-    lows = [bar.low for bar in series.bars[max(0, index - 15):index]]
+    lows = [bar.low for bar in series.bars[max(0, index - 15) : index]]
     if predecessor_lows and index < 15:
-        lows = predecessor_lows[-(15 - index):] + lows
+        lows = predecessor_lows[-(15 - index) :] + lows
     return min(lows)
 
 
@@ -76,7 +79,9 @@ def replay(  # noqa: C901 - chronological portfolio simulation
     for n, day in enumerate(days):
         if day < start or day > end:
             continue
-        restricted = {symbol: detail for symbol, detail in restricted.items() if day < detail[0]}
+        restricted = {
+            symbol: detail for symbol, detail in restricted.items() if day < detail[0]
+        }
         prior = days[n - 1]
         today_actions = (share_actions or {}).get(day, {})
         locked = (locked_symbols or {}).get(day, ())
@@ -191,8 +196,14 @@ def replay(  # noqa: C901 - chronological portfolio simulation
                 restriction = (bonus_trade_restrictions or {}).get(day, {}).get(x)
                 if restriction is not None:
                     listed, tradable_per_old = restriction
-                    if listed <= day or not 0 < tradable_per_old < multiplier or x in restricted:
-                        raise ValueError("invalid control bonus quantity or listing date")
+                    if (
+                        listed <= day
+                        or not 0 < tradable_per_old < multiplier
+                        or x in restricted
+                    ):
+                        raise ValueError(
+                            "invalid control bonus quantity or listing date"
+                        )
                     restricted[x] = (listed, h.qty * (multiplier - tradable_per_old))
                 h.qty *= multiplier
                 h.entry /= multiplier
@@ -203,8 +214,12 @@ def replay(  # noqa: C901 - chronological portfolio simulation
             successor = (position_transfers or {}).get(day, {}).get(x)
             if successor is not None:
                 if x not in locked or successor not in locked or multiplier is not None:
-                    raise ValueError("successor transition requires both raw codes locked and a separate split")
-                inherited_lows[successor] = successor_trailing_lows(features, data, x, successor, prior, day)
+                    raise ValueError(
+                        "successor transition requires both raw codes locked and a separate split"
+                    )
+                inherited_lows[successor] = successor_trailing_lows(
+                    features, data, x, successor, prior, day
+                )
                 transfer_position(portfolio, x, successor)
                 transfer_position(entry_regime, x, successor)
                 transfer_position(restricted, x, successor)
@@ -216,8 +231,15 @@ def replay(  # noqa: C901 - chronological portfolio simulation
                 h.sell = (
                     h.sell
                     or n - h.start + 1 >= s.RULES["max_hold"]
-                    or (h.armed and successor_features.bars[successor_index].close
-                        < trailing_floor(successor_features, successor_index, inherited_lows[successor]))
+                    or (
+                        h.armed
+                        and successor_features.bars[successor_index].close
+                        < trailing_floor(
+                            successor_features,
+                            successor_index,
+                            inherited_lows[successor],
+                        )
+                    )
                 )
                 continue
             series = data[x]

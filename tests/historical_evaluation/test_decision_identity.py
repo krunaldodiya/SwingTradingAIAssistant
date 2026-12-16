@@ -1,10 +1,17 @@
 import base64
 import hashlib
 import json
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 
+import pytest
+
+from swing_trading_ai_assistant.historical_evaluation import fresh_universe
 from swing_trading_ai_assistant.historical_evaluation.decision_identity import bind
 from swing_trading_ai_assistant.market_data.corporate_actions import _valid_isin
+from swing_trading_ai_assistant.market_data.signal_decisions_scan_v3 import (
+    _resolve_target_symbols,
+)
 
 
 def fixture(tmp_path):
@@ -77,12 +84,6 @@ def test_old_snapshot_is_explicitly_unavailable(tmp_path):
 def test_same_session_refresh_binds_old_scan_and_refuses_membership_drift(
     tmp_path, monkeypatch
 ):
-    from datetime import UTC, datetime
-    from types import SimpleNamespace
-
-    import pytest
-
-    from swing_trading_ai_assistant.historical_evaluation import fresh_universe
 
     path, scan = fixture(tmp_path)
     old = json.loads(path.read_text())
@@ -109,9 +110,6 @@ def test_same_session_refresh_binds_old_scan_and_refuses_membership_drift(
 
 
 def test_tampered_refresh_record_cannot_bind(tmp_path, monkeypatch):
-    from datetime import UTC, datetime
-    from types import SimpleNamespace
-    from swing_trading_ai_assistant.historical_evaluation import fresh_universe
 
     path, scan = fixture(tmp_path)
     source = base64.b64decode(
@@ -137,14 +135,6 @@ def test_tampered_refresh_record_cannot_bind(tmp_path, monkeypatch):
 
 
 def test_nifty500_current_501_rows_and_stale_scan_identity(tmp_path):
-    from datetime import UTC, datetime, timedelta
-
-    import pytest
-
-    from swing_trading_ai_assistant.historical_evaluation import fresh_universe
-    from swing_trading_ai_assistant.market_data.signal_decisions_scan_v3 import (
-        _resolve_target_symbols,
-    )
 
     retrieved = datetime.now(UTC) - timedelta(seconds=1)
     day = retrieved.astimezone(fresh_universe.IST).date()
@@ -164,12 +154,12 @@ def test_nifty500_current_501_rows_and_stale_scan_identity(tmp_path):
     symbols, scope, eq, evidence = _resolve_target_symbols(tmp_path, None, "NIFTY_500")
     assert len(symbols) == 501
     assert len(eq) == 498 and "S499" not in eq and "DUMMYHEG" not in eq
-    scan = dict(
-        universe_type=scope,
-        evaluated_symbols=list(symbols),
-        universe_evidence=evidence,
-        scan_timestamp=datetime.now(UTC).isoformat(),
-    )
+    scan = {
+        "universe_type": scope,
+        "evaluated_symbols": list(symbols),
+        "universe_evidence": evidence,
+        "scan_timestamp": datetime.now(UTC).isoformat(),
+    }
     assert bind(tmp_path, scan, day)["status"] == "VERIFIED_SAME_SESSION_SOURCE"
     scan["evaluated_symbols"].pop()
     assert bind(tmp_path, scan, day)["status"] == "UNAVAILABLE_IDENTITY_EVIDENCE"

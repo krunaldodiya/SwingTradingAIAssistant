@@ -134,7 +134,9 @@ def run_rotation(
     daily_entry_audit=None,
 ):
     if followup is not None and daily_entry_audit is not None:
-        raise ValueError("daily fresh entries and sale-proceeds follow-ups are separate trials")
+        raise ValueError(
+            "daily fresh entries and sale-proceeds follow-ups are separate trials"
+        )
     mapping = {
         "fast": "fast",
         "fast_guard": "fast_guard",
@@ -150,7 +152,11 @@ def run_rotation(
     selected = mapping[model]
     remapped = {i: {**r, "breadth": r[selected]} for i, r in orders.items()}
     policy = "defensive" if model in ("defensive", "defensive_40") else "breadth"
-    interval = review_interval if review_interval is not None else (40 if model.endswith("_40") else 20)
+    interval = (
+        review_interval
+        if review_interval is not None
+        else (40 if model.endswith("_40") else 20)
+    )
     plan = buffer.buffered_plan if model == "breadth_buffer" else buffer.ORIGINAL_PLAN
     with patch.object(precommitted, "plan", plan):
         steps = [
@@ -194,16 +200,33 @@ def run_rotation(
             mode, featured, evidence = followup
             for i in range(len(panel[-1])):
                 precommitted.reserve_sale_followups(
-                    [next(sleeve) for sleeve in steps], panel[0], featured, i,
-                    bps / 20000, mode, evidence, share_actions, locked_symbols,
-                    entry_blocked, announced_exits,
+                    [next(sleeve) for sleeve in steps],
+                    panel[0],
+                    featured,
+                    i,
+                    bps / 20000,
+                    mode,
+                    evidence,
+                    share_actions,
+                    locked_symbols,
+                    entry_blocked,
+                    announced_exits,
                 )
         if daily_entry_audit is not None:
             featured, events = daily_entry_audit
             for i in range(len(panel[-1])):
                 reserve_daily_fresh_entries(
-                    [next(sleeve) for sleeve in steps], panel[0], featured, orders, i, bps / 20_000,
-                    events, share_actions, locked_symbols, entry_blocked, announced_exits,
+                    [next(sleeve) for sleeve in steps],
+                    panel[0],
+                    featured,
+                    orders,
+                    i,
+                    bps / 20_000,
+                    events,
+                    share_actions,
+                    locked_symbols,
+                    entry_blocked,
+                    announced_exits,
                 )
         parts = [precommitted.finish_simulation(sleeve) for sleeve in steps]
     return [sum(row) for row in zip(*(part[0] for part in parts), strict=True)]
@@ -473,29 +496,51 @@ def observe_equity_series_marks(archive, tracked, last_eq, candidates, observed_
     counts_by_isin = Counter(row.isin for row in archive.rows)
     counts_by_symbol = Counter(row.symbol for row in archive.rows)
     for row in archive.rows:
-        if (row.isin not in tracked or row.isin in archive.invalid_keys or row.symbol in archive.invalid_keys
-                or counts_by_isin[row.isin] != 1 or counts_by_symbol[row.symbol] != 1):
+        if (
+            row.isin not in tracked
+            or row.isin in archive.invalid_keys
+            or row.symbol in archive.invalid_keys
+            or counts_by_isin[row.isin] != 1
+            or counts_by_symbol[row.symbol] != 1
+        ):
             continue
         if row.series == "EQ":
             observed_eq[row.isin].add(archive.session)
             if row.volume > 0:
                 last_eq[row.isin] = row.symbol
-        elif row.series == "BE" and row.volume > 0 and last_eq.get(row.isin) == row.symbol and row.close > 0:
+        elif (
+            row.series == "BE"
+            and row.volume > 0
+            and last_eq.get(row.isin) == row.symbol
+            and row.close > 0
+        ):
             candidates[archive.session][row.isin] = {
-                "symbol": row.symbol, "close": float(row.close), "volume": row.volume, "sha256": archive.sha256,
+                "symbol": row.symbol,
+                "close": float(row.close),
+                "volume": row.volume,
+                "sha256": archive.sha256,
             }
 
 
 def archived_prices(  # noqa: C901 - shared verified archive admission
-    root, isins, expected, *, noticed_symbols=None, observations=None, eq_positive_only=False,
-    include_warmup=True, observe_series=None,
+    root,
+    isins,
+    expected,
+    *,
+    noticed_symbols=None,
+    observations=None,
+    eq_positive_only=False,
+    include_warmup=True,
+    observe_series=None,
 ):
     """Read the integrated adapter's digest-validated raw archive."""
     sessions = {}
     for path in (root / "bhavcopy-raw").rglob("*.json"):
         metadata = json.loads(path.read_text())
         day = date.fromisoformat(metadata["session"])
-        if (include_warmup and date(2014, 1, 1) <= day < study.START) or str(day) in expected:
+        if (include_warmup and date(2014, 1, 1) <= day < study.START) or str(
+            day
+        ) in expected:
             sessions.setdefault(day, set()).add(metadata["sha256"])
     provider = NseBhavcopyProvider(storage_root=root)
     discovered = set(isins)
@@ -509,7 +554,9 @@ def archived_prices(  # noqa: C901 - shared verified archive admission
         accepted[day] = source.sha256
         if observe_series is not None:
             tracked, series_candidates, observed_eq = observe_series
-            observe_equity_series_marks(source, tracked, last_eq, series_candidates, observed_eq)
+            observe_equity_series_marks(
+                source, tracked, last_eq, series_candidates, observed_eq
+            )
         for row in source.rows:
             valid = (
                 row.isin not in source.invalid_keys
@@ -535,8 +582,10 @@ def archived_prices(  # noqa: C901 - shared verified archive admission
                     observations[day].setdefault(row.symbol, []).append(
                         (row.isin, row.series)
                     )
-            if (row.isin in isins or noticed or track) and valid and (
-                not eq_positive_only or (row.series == "EQ" and row.volume > 0)
+            if (
+                (row.isin in isins or noticed or track)
+                and valid
+                and (not eq_positive_only or (row.series == "EQ" and row.volume > 0))
             ):
                 prices[row.isin][day] = study.w.DailyBar(
                     day,
@@ -555,10 +604,15 @@ def build_panel(symbols, prices, sessions, *, coverage_sessions=None):
     for symbol, (isin, industry, series) in sorted(symbols.items()):
         bars = prices.get(isin, {})
         usable_dates = sorted(bars)
-        qualified_dates = usable_dates if coverage_sessions is None else [day for day in usable_dates if day in coverage_sessions]
+        qualified_dates = (
+            usable_dates
+            if coverage_sessions is None
+            else [day for day in usable_dates if day in coverage_sessions]
+        )
         first = qualified_dates[0] if qualified_dates else None
         missing = sum(
-            d >= first and d not in bars for d in (sessions if coverage_sessions is None else coverage_sessions)
+            d >= first and d not in bars
+            for d in (sessions if coverage_sessions is None else coverage_sessions)
             if first is not None
         )
         reason = (
@@ -645,17 +699,26 @@ def terminal_unit_fills(fills, actions, position_transfers=None):
     for day, changes in (actions or {}).items():
         for symbol, multiplier in changes.items():
             events[symbol].append((day, multiplier))
-    transitions = [(day, old, new) for day, changes in sorted((position_transfers or {}).items())
-                   for old, new in changes.items()]
+    transitions = [
+        (day, old, new)
+        for day, changes in sorted((position_transfers or {}).items())
+        for old, new in changes.items()
+    ]
     converted = []
     for day, phase, symbol, side, quantity, price, fee, sleeve in fills:
         scale = 1
         effective, instrument = day, symbol
         for transition, predecessor, successor in transitions:
             if instrument == predecessor and effective < transition:
-                scale *= prod(multiplier for event, multiplier in events[instrument] if effective < event <= transition)
+                scale *= prod(
+                    multiplier
+                    for event, multiplier in events[instrument]
+                    if effective < event <= transition
+                )
                 effective, instrument = transition, successor
-        scale *= prod(multiplier for event, multiplier in events[instrument] if effective < event)
+        scale *= prod(
+            multiplier for event, multiplier in events[instrument] if effective < event
+        )
         converted.append(
             (day, phase, instrument, side, quantity * scale, price / scale, fee, sleeve)
         )
@@ -719,7 +782,9 @@ def annual_fill_audit(daily, book, curve, annual):
         "buy_fills": sum(r["buy_fills"] for r in daily),
         "sell_fills": sum(r["sell_fills"] for r in daily),
         "independent_entry_count": sum(opening_counts.values()),
-        "annualized_turnover_pct": 100 * 365.25 / ((study.END - study.START).days + 1)
+        "annualized_turnover_pct": 100
+        * 365.25
+        / ((study.END - study.START).days + 1)
         * sum(row["turnover"] / curve[i] for i, row in enumerate(daily)),
     }
 
@@ -825,7 +890,8 @@ def summarize(  # noqa: C901 - reconcile NAV and emit requested matched account 
         for label, records in groups.items():
             regime_audit[label] = {
                 **utilization.summarize(records),
-                "compounded_labeled_daily_returns_pct": 100 * (prod(grouped_returns[label]) - 1),
+                "compounded_labeled_daily_returns_pct": 100
+                * (prod(grouped_returns[label]) - 1),
                 "buy_fills": sum(row["buy_fills"] for row in records),
                 "sell_fills": sum(row["sell_fills"] for row in records),
             }
@@ -1145,7 +1211,8 @@ def match_retained_actions(root, symbols, prices, sessions, *, retained_before=N
     for year in range(sessions[0].year, study.END.year + 1):
         revisions = (
             provider.retained_action_notices(year, retained_before=retained_before)
-            if retained_before is not None else provider.retained_action_notices(year)
+            if retained_before is not None
+            else provider.retained_action_notices(year)
         )
         sources[str(year)] = sorted(revisions)
         seen = defaultdict(set)
@@ -1664,8 +1731,16 @@ def indicated_dividends(provider, symbols, sources, notices):  # noqa: C901 - co
     return accepted
 
 
-def matrix_inputs(root, *, extra_isins=(), noticed_symbols=None, observations=None, append_session=None,
-                  restored_receipt=None, verified_forward=None):
+def matrix_inputs(
+    root,
+    *,
+    extra_isins=(),
+    noticed_symbols=None,
+    observations=None,
+    append_session=None,
+    restored_receipt=None,
+    verified_forward=None,
+):
     previous = json.loads((study.HERE / "universe_sources.json").read_text())
     snapshots = {
         label: snapshot(root, label, filename, count)
@@ -1679,14 +1754,24 @@ def matrix_inputs(root, *, extra_isins=(), noticed_symbols=None, observations=No
     sessions = [date.fromisoformat(value) for value in previous["archive_digests"]]
     if restored_receipt is not None:
         restored = date.fromisoformat(restored_receipt["candidate_session"])
-        if append_session is not None or restored in sessions or not min(sessions) < restored < max(sessions):
-            raise ValueError("restoration must add exactly one interior session to the frozen archive")
+        if (
+            append_session is not None
+            or restored in sessions
+            or not min(sessions) < restored < max(sessions)
+        ):
+            raise ValueError(
+                "restoration must add exactly one interior session to the frozen archive"
+            )
         sessions = sorted([*sessions, restored])
-        previous["archive_digests"][str(restored)] = restored_receipt["candidate_bhavcopy_sha256"]
+        previous["archive_digests"][str(restored)] = restored_receipt[
+            "candidate_bhavcopy_sha256"
+        ]
     if append_session is not None:
         if append_session <= max(sessions):
             raise ValueError("appended session must follow the frozen archive")
-        parsed = NseBhavcopyProvider(storage_root=root)._read_cached_session(append_session)
+        parsed = NseBhavcopyProvider(storage_root=root)._read_cached_session(
+            append_session
+        )
         if parsed is None or not parsed.rows:
             raise ValueError("missing verified Bhavcopy for appended session")
         sessions.append(append_session)
@@ -1695,7 +1780,9 @@ def matrix_inputs(root, *, extra_isins=(), noticed_symbols=None, observations=No
         if append_session is not None or min(verified_forward) <= max(sessions):
             raise ValueError("paper extension must follow the verified historical grid")
         sessions.extend(sorted(verified_forward))
-        previous["archive_digests"].update({str(day): row["bhavcopy_sha256"] for day, row in verified_forward.items()})
+        previous["archive_digests"].update(
+            {str(day): row["bhavcopy_sha256"] for day, row in verified_forward.items()}
+        )
     prices, accepted, rejected = archived_prices(
         root,
         {v[0] for symbols, _ in snapshots.values() for v in symbols.values()}
@@ -2009,7 +2096,14 @@ def worst_drawdown_indexes(curve):
 
 
 def marked_loss_attribution(  # noqa: C901 - independently reconcile marked P&L
-    panel, curve, fills, actions, bps, *, gap_marks=None, segments=(),
+    panel,
+    curve,
+    fills,
+    actions,
+    bps,
+    *,
+    gap_marks=None,
+    segments=(),
 ):
     raw, _, industries, _, days = panel
     westart, weend = worst_drawdown_indexes(curve)
@@ -2037,7 +2131,8 @@ def marked_loss_attribution(  # noqa: C901 - independently reconcile marked P&L
             if quantities[symbol] == 0:
                 del quantities[symbol]
         marks = {
-            s: q * (
+            s: q
+            * (
                 raw[s].bars[raw[s].date_to_idx[day]].close
                 if day in raw[s].date_to_idx
                 else (gap_marks or {})[day][s]
@@ -2073,7 +2168,11 @@ def marked_loss_attribution(  # noqa: C901 - independently reconcile marked P&L
     for symbol, pnl in drawdown.items():
         sector_drawdown[industries[symbol]] += pnl
     return {
-        **({"interval_pnl_inr": [dict(values) for values in intervals]} if segments else {}),
+        **(
+            {"interval_pnl_inr": [dict(values) for values in intervals]}
+            if segments
+            else {}
+        ),
         "nav_change_inr": curve[-1] - curve[0],
         "symbol_net_pnl_inr": dict(by_name),
         "industry_net_pnl_inr": dict(sectors),
@@ -2580,7 +2679,8 @@ MEMBER_REPORT_MAX = 16_000_000
 def parse_monthly_membership_pdf(text, year, month):
     headers = re.findall(
         r"Constituents of (?:CNX|NIFTY)\s*500[^\S\n]*\n\s*(\w+ \d{1,2}, \d{4})",
-        text, flags=re.IGNORECASE,
+        text,
+        flags=re.IGNORECASE,
     )
     dates = {datetime.strptime(value, "%B %d, %Y").date() for value in headers}
     if len(dates) != 1:
@@ -2590,21 +2690,33 @@ def parse_monthly_membership_pdf(text, year, month):
         raise ValueError("monthly Nifty 500 report does not match the requested period")
     pattern = re.compile(
         r"^[ \t]{0,10}([A-Z0-9][A-Z0-9.&_-]{0,39})[ \t]{2,}.+?[ \t]{2,}"
-        r"[\d,.]+\.\d+[ \t]{2,}[\d,]+(?:[ \t]{2,}\d+\.\d+)?[ \t]*$", re.MULTILINE,
+        r"[\d,.]+\.\d+[ \t]{2,}[\d,]+(?:[ \t]{2,}\d+\.\d+)?[ \t]*$",
+        re.MULTILINE,
     )
     # Wrapped issuer names sometimes place the weight above the ticker line.
-    weight_pattern = re.compile(r"^[ \t]*\S+[^\n]*?[ \t]{2,}(\d+\.\d{2})[ \t]*$", re.MULTILINE)
+    weight_pattern = re.compile(
+        r"^[ \t]*\S+[^\n]*?[ \t]{2,}(\d+\.\d{2})[ \t]*$", re.MULTILINE
+    )
     weights = weight_pattern.findall(text)
     pairs = pattern.findall(text)
     for block in re.split(r"\n[ \t]*\n", text):
         if len(weight_pattern.findall(block)) == len(pattern.findall(block)) + 1:
-            standalone = re.findall(r"^[ \t]{0,10}([A-Z0-9][A-Z0-9.&_-]{0,39})[ \t]*$", block, re.MULTILINE)
+            standalone = re.findall(
+                r"^[ \t]{0,10}([A-Z0-9][A-Z0-9.&_-]{0,39})[ \t]*$", block, re.MULTILINE
+            )
             if len(standalone) == 1:
                 pairs.extend(standalone)
     symbols = sorted(set(pairs))
     weight = sum(map(float, weights))
-    if len(pairs) != len(symbols) or len(weights) != len(symbols) or not 495 <= len(symbols) <= 510 or not 97 <= weight <= 103:
-        raise ValueError(f"monthly report does not look complete: {len(pairs)} rows, {len(symbols)} unique, {weight:.2f}% weight")
+    if (
+        len(pairs) != len(symbols)
+        or len(weights) != len(symbols)
+        or not 495 <= len(symbols) <= 510
+        or not 97 <= weight <= 103
+    ):
+        raise ValueError(
+            f"monthly report does not look complete: {len(pairs)} rows, {len(symbols)} unique, {weight:.2f}% weight"
+        )
     return as_of, symbols, weight
 
 
@@ -2616,25 +2728,45 @@ def recover_monthly_membership_report(root, year, month):  # noqa: C901 - source
         return "cached"
     url = MEMBER_REPORT_PREFIX + label + ".zip"
     result = {"source": url, "month": f"{year}-{month:02}"}
-    source = NseBhavcopyProvider(storage_root=root, max_requests=1, max_body_bytes=MEMBER_REPORT_MAX, cache_raw=False)
+    source = NseBhavcopyProvider(
+        storage_root=root,
+        max_requests=1,
+        max_body_bytes=MEMBER_REPORT_MAX,
+        cache_raw=False,
+    )
     try:
         response = source._get(url, "application/zip,*/*")
         result["retrieved_at"] = datetime.now(UTC).isoformat()
         result["http_status"] = response.status_code
-        result["http_evidence"] = {h.name.lower(): h.value for h in response.headers
-                                   if h.name.lower() in {"last-modified", "etag", "date"}}
+        result["http_evidence"] = {
+            h.name.lower(): h.value
+            for h in response.headers
+            if h.name.lower() in {"last-modified", "etag", "date"}
+        }
         if modified := result["http_evidence"].get("last-modified"):
-            result["origin_last_modified_at"] = parsedate_to_datetime(modified).isoformat()
+            result["origin_last_modified_at"] = parsedate_to_datetime(
+                modified
+            ).isoformat()
         if response.status_code == 404:
             result["status"] = "http_404"
         elif response.status_code != 200:
             return f"http_{response.status_code}"
         else:
             with ZipFile(io.BytesIO(response.body)) as archive:
-                files = [info for info in archive.infolist()
-                         if re.fullmatch(r"(?:cnx|nifty)[ _-]*500[_ -].+\.pdf", info.filename, re.IGNORECASE)]
+                files = [
+                    info
+                    for info in archive.infolist()
+                    if re.fullmatch(
+                        r"(?:cnx|nifty)[ _-]*500[_ -].+\.pdf",
+                        info.filename,
+                        re.IGNORECASE,
+                    )
+                ]
                 if not files:
-                    result.update(status="archive_without_nifty500_report", members=sorted(archive.namelist()))
+                    result.update(
+                        status="archive_without_nifty500_report",
+                        members=sorted(archive.namelist()),
+                    )
                 elif len(files) != 1 or not 0 < files[0].file_size <= MEMBER_REPORT_MAX:
                     result["status"] = "ambiguous_archive_member"
                 else:
@@ -2643,20 +2775,43 @@ def recover_monthly_membership_report(root, year, month):  # noqa: C901 - source
                     digest = hashlib.sha256(body).hexdigest()
                     pdf_path = directory / f"{digest}.pdf"
                     pdf_path.write_bytes(body)
-                    result.update(archive_member=info.filename, zip_member_timestamp=list(info.date_time),
-                                  archive_sha256=hashlib.sha256(response.body).hexdigest(), pdf_sha256=digest)
+                    result.update(
+                        archive_member=info.filename,
+                        zip_member_timestamp=list(info.date_time),
+                        archive_sha256=hashlib.sha256(response.body).hexdigest(),
+                        pdf_sha256=digest,
+                    )
                     parser, pdfinfo = which("pdftotext"), which("pdfinfo")
                     if not parser or not pdfinfo:
                         raise OSError("installed PDF extraction tools are unavailable")
                     layout = subprocess.run(  # noqa: S603 - fixed installed parser and flags
-                        [parser, "-layout", "-", "-"], input=body, capture_output=True, check=True, timeout=20,
+                        [parser, "-layout", "-", "-"],
+                        input=body,
+                        capture_output=True,
+                        check=True,
+                        timeout=20,
                     ).stdout.decode()
-                    as_of, symbols, weight = parse_monthly_membership_pdf(layout, year, month)
+                    as_of, symbols, weight = parse_monthly_membership_pdf(
+                        layout, year, month
+                    )
                     info_text = subprocess.run(  # noqa: S603 - fixed installed parser and flags
-                        [pdfinfo, "-isodates", "-"], input=body, capture_output=True, check=True, timeout=20,
+                        [pdfinfo, "-isodates", "-"],
+                        input=body,
+                        capture_output=True,
+                        check=True,
+                        timeout=20,
                     ).stdout.decode()
-                    result.update(status="full_dated_report", report_as_of=str(as_of), symbols=symbols, weights_sum=weight,
-                                  embedded_pdf_times=re.findall(r"^(?:CreationDate|ModDate):\s+(.+)$", info_text, re.MULTILINE))
+                    result.update(
+                        status="full_dated_report",
+                        report_as_of=str(as_of),
+                        symbols=symbols,
+                        weights_sum=weight,
+                        embedded_pdf_times=re.findall(
+                            r"^(?:CreationDate|ModDate):\s+(.+)$",
+                            info_text,
+                            re.MULTILINE,
+                        ),
+                    )
     except (ValueError, BadZipFile, OSError, subprocess.SubprocessError) as error:
         result.update(status="invalid_report", error=str(error)[:300])
     except RuntimeError as error:
@@ -2668,12 +2823,21 @@ def recover_monthly_membership_report(root, year, month):  # noqa: C901 - source
 def recover_monthly_membership_reports(root):
     directory = root / "universe_snapshots" / "official-nifty500-monthly"
     directory.mkdir(parents=True, exist_ok=True)
-    periods = [(2014, 12), *((year, month) for year in range(2015, 2027)
-                            for month in range(1, 13) if (year, month) < (2026, 12))]
+    periods = [
+        (2014, 12),
+        *(
+            (year, month)
+            for year in range(2015, 2027)
+            for month in range(1, 13)
+            if (year, month) < (2026, 12)
+        ),
+    ]
     summary = Counter()
     with ThreadPoolExecutor(max_workers=5) as pool:
         for (year, month), status in zip(
-            periods, pool.map(lambda ym: recover_monthly_membership_report(root, *ym), periods), strict=True,
+            periods,
+            pool.map(lambda ym: recover_monthly_membership_report(root, *ym), periods),
+            strict=True,
         ):
             summary[status] += 1
             if month == 12 or (year, month) == periods[-1]:
@@ -2690,7 +2854,10 @@ ARCHIVED_CONSTITUENT_URLS = (
 
 
 def verify_archived_constituent_payload(body, cdx_digest, captured, memento_header):
-    if base64.b32encode(hashlib.sha1(body, usedforsecurity=False).digest()).decode() != cdx_digest:
+    if (
+        base64.b32encode(hashlib.sha1(body, usedforsecurity=False).digest()).decode()
+        != cdx_digest
+    ):
         raise ValueError("archived constituent bytes differ from CDX digest")
     if parsedate_to_datetime(memento_header) != captured:
         raise ValueError("archive replay time differs from CDX capture")
@@ -2701,33 +2868,56 @@ def verify_archived_constituent_payload(body, cdx_digest, captured, memento_head
         raise ValueError("constituent replay text exceeds the byte limit")
     rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
     members = {
-        r["Symbol"].strip(): (r["ISIN Code"].strip(), r["Series"].strip(), r["Industry"].strip()) for r in rows
+        r["Symbol"].strip(): (
+            r["ISIN Code"].strip(),
+            r["Series"].strip(),
+            r["Industry"].strip(),
+        )
+        for r in rows
     }
     if (
-        not 495 <= len(rows) <= 510 or len(members) != len(rows)
+        not 495 <= len(rows) <= 510
+        or len(members) != len(rows)
         or len({v[0] for v in members.values()}) != len(rows)
-        or not all(_valid_isin(v[0]) and v[1] in {"EQ", "BE", "RR"} for v in members.values())
+        or not all(
+            _valid_isin(v[0]) and v[1] in {"EQ", "BE", "RR"} for v in members.values()
+        )
         or not all(re.fullmatch(r"[A-Z0-9][A-Z0-9.&_-]{0,31}", s) for s in members)
     ):
-        raise ValueError("archived Nifty 500 report does not contain a complete, unique roster")
+        raise ValueError(
+            "archived Nifty 500 report does not contain a complete, unique roster"
+        )
     return members
 
 
 def recover_archived_constituents(root):  # noqa: C901 - separate discovery, source validation, and receipt retention
     directory = root / "universe_snapshots" / "official-nifty500-archive"
     directory.mkdir(parents=True, exist_ok=True)
+
     def get(url, accept):
-        return NseBhavcopyProvider(storage_root=root, max_requests=1, max_body_bytes=1_000_000, cache_raw=False)._get(
-            url, accept,
+        return NseBhavcopyProvider(
+            storage_root=root, max_requests=1, max_body_bytes=1_000_000, cache_raw=False
+        )._get(
+            url,
+            accept,
         )
 
     def discovery(target):
-        query = urlencode({
-            "url": target, "from": "201412", "to": "20261214", "output": "json",
-            "filter": "statuscode:200", "collapse": "digest", "limit": 200,
-        })
+        query = urlencode(
+            {
+                "url": target,
+                "from": "201412",
+                "to": "20261214",
+                "output": "json",
+                "filter": "statuscode:200",
+                "collapse": "digest",
+                "limit": 200,
+            }
+        )
         try:
-            response = get(f"https://web.archive.org/cdx/search/cdx?{query}", "application/json")
+            response = get(
+                f"https://web.archive.org/cdx/search/cdx?{query}", "application/json"
+            )
             if response.status_code != 200:
                 raise ValueError(f"CDX HTTP {response.status_code}")
             records = json.loads(response.body)
@@ -2735,9 +2925,10 @@ def recover_archived_constituents(root):  # noqa: C901 - separate discovery, sou
             for _, stamp, original, _, _, sha1, _ in records[1:]:
                 parsed = urlsplit(original)
                 if (
-                    parsed.scheme in {"http", "https"} and
-                    f"{parsed.netloc}{parsed.path}" in ARCHIVED_CONSTITUENT_URLS
-                    and re.fullmatch(r"\d{14}", stamp) and re.fullmatch(r"[A-Z2-7]{32}", sha1)
+                    parsed.scheme in {"http", "https"}
+                    and f"{parsed.netloc}{parsed.path}" in ARCHIVED_CONSTITUENT_URLS
+                    and re.fullmatch(r"\d{14}", stamp)
+                    and re.fullmatch(r"[A-Z2-7]{32}", sha1)
                 ):
                     candidates.append((stamp, original, sha1))
             return candidates, None
@@ -2750,7 +2941,8 @@ def recover_archived_constituents(root):  # noqa: C901 - separate discovery, sou
         url = f"https://web.archive.org/web/{stamp}id_/{locator}"
         try:
             if any(
-                receipt.get("cdx_sha1_base32") == sha1 and receipt.get("original") == original
+                receipt.get("cdx_sha1_base32") == sha1
+                and receipt.get("original") == original
                 for path in directory.glob(f"{stamp}-*.json")
                 if (receipt := json.loads(path.read_text()))
             ):
@@ -2760,14 +2952,27 @@ def recover_archived_constituents(root):  # noqa: C901 - separate discovery, sou
             if response.status_code != 200:
                 raise ValueError(f"archive replay HTTP {response.status_code}")
             headers = {h.name.lower(): h.value for h in response.headers}
-            rows = verify_archived_constituent_payload(response.body, sha1, captured, headers["memento-datetime"])
+            rows = verify_archived_constituent_payload(
+                response.body, sha1, captured, headers["memento-datetime"]
+            )
             sha = hashlib.sha256(response.body).hexdigest()
             (directory / f"{sha}.raw").write_bytes(response.body)
-            (directory / f"{stamp}-{sha}.json").write_text(json.dumps({
-                "original": original, "archived_url": url, "captured_at": captured.isoformat(),
-                "cdx_sha1_base32": sha1, "memento_datetime": headers["memento-datetime"],
-                "body_sha256": sha, "raw_filename": f"{sha}.raw", "official_constituents": len(rows),
-            }, indent=2) + "\n")
+            (directory / f"{stamp}-{sha}.json").write_text(
+                json.dumps(
+                    {
+                        "original": original,
+                        "archived_url": url,
+                        "captured_at": captured.isoformat(),
+                        "cdx_sha1_base32": sha1,
+                        "memento_datetime": headers["memento-datetime"],
+                        "body_sha256": sha,
+                        "raw_filename": f"{sha}.raw",
+                        "official_constituents": len(rows),
+                    },
+                    indent=2,
+                )
+                + "\n"
+            )
             return None
         except (KeyError, ValueError, RuntimeError, OSError) as error:
             return {"target": url, "reason": str(error)[:250]}
@@ -2781,10 +2986,21 @@ def recover_archived_constituents(root):  # noqa: C901 - separate discovery, sou
         resolved = list(pool.map(retain, sorted(discovered)))
     accepted = sum(result is None for result in resolved)
     failed.extend(result for result in resolved if result is not None)
-    (directory / "archive-probe.json").write_text(json.dumps({
-        "discovered_revisions": len(discovered), "accepted_revisions": accepted, "failed": failed,
-    }, indent=2) + "\n")
-    print(f"{accepted} date-bound official CSV captures verified; {len(failed)} failed archive requests", flush=True)
+    (directory / "archive-probe.json").write_text(
+        json.dumps(
+            {
+                "discovered_revisions": len(discovered),
+                "accepted_revisions": accepted,
+                "failed": failed,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    print(
+        f"{accepted} date-bound official CSV captures verified; {len(failed)} failed archive requests",
+        flush=True,
+    )
 
 
 def admitted_archived_constituents(root, exchange_days, *, roster_history=None):
@@ -2800,17 +3016,31 @@ def admitted_archived_constituents(root, exchange_days, *, roster_history=None):
         if hashlib.sha256(payload).hexdigest() != row["body_sha256"]:
             raise ValueError("retained archived constituent digest mismatch")
         captured = datetime.fromisoformat(row["captured_at"])
-        members = verify_archived_constituent_payload(payload, row["cdx_sha1_base32"], captured, row["memento_datetime"])
+        members = verify_archived_constituent_payload(
+            payload, row["cdx_sha1_base32"], captured, row["memento_datetime"]
+        )
         local = captured.astimezone(ist)
         isins = {isin for isin, _, _ in members.values()}
         if roster_history is not None:
-            roster_history.append((local.date() + timedelta(days=1), local.date(), "archive_csv", isins, 0))
+            roster_history.append(
+                (
+                    local.date() + timedelta(days=1),
+                    local.date(),
+                    "archive_csv",
+                    isins,
+                    0,
+                )
+            )
         row["ist_capture_date"] = str(local.date())
-        row["same_session_before_decision"] = local.date() in days and local.time() <= time(15, 30)
+        row["same_session_before_decision"] = (
+            local.date() in days and local.time() <= time(15, 30)
+        )
         if row["same_session_before_decision"]:
             captured_by_close[local.date()].append(isins)
         receipts.append(row)
-    return receipts, {day: set.intersection(*rosters) for day, rosters in captured_by_close.items()}
+    return receipts, {
+        day: set.intersection(*rosters) for day, rosters in captured_by_close.items()
+    }
 
 
 def load_monthly_membership_reports(root):
@@ -2831,13 +3061,26 @@ def load_monthly_membership_reports(root):
             if record["status"] != "full_dated_report":
                 parser = which("pdftotext")
                 if not parser:
-                    raise ValueError("pdftotext is required for wrapped membership reports")
+                    raise ValueError(
+                        "pdftotext is required for wrapped membership reports"
+                    )
                 layout = subprocess.run(  # noqa: S603 - fixed installed parser and flags
-                    [parser, "-layout", "-", "-"], input=body, capture_output=True, check=True, timeout=20,
+                    [parser, "-layout", "-", "-"],
+                    input=body,
+                    capture_output=True,
+                    check=True,
+                    timeout=20,
                 ).stdout.decode()
-                as_of, symbols, weight = parse_monthly_membership_pdf(layout, year, month)
-                record.update(status="full_dated_report", report_as_of=str(as_of), symbols=symbols,
-                              weights_sum=weight, parsed_from_wrapped_rows=True)
+                as_of, symbols, weight = parse_monthly_membership_pdf(
+                    layout, year, month
+                )
+                record.update(
+                    status="full_dated_report",
+                    report_as_of=str(as_of),
+                    symbols=symbols,
+                    weights_sum=weight,
+                    parsed_from_wrapped_rows=True,
+                )
         output.append(record)
     return output
 
@@ -2849,7 +3092,11 @@ def verify_pdf_membership_columns(xml_bytes):
     weights = []
     for page in document.findall(".//{*}page"):
         words = page.findall(".//{*}word")
-        headers = {word.text: word.attrib for word in words if word.text in {"Symbol", "Weightage"}}
+        headers = {
+            word.text: word.attrib
+            for word in words
+            if word.text in {"Symbol", "Weightage"}
+        }
         if set(headers) != {"Symbol", "Weightage"}:
             raise ValueError("membership column markers unavailable")
         symbol_edge = float(headers["Symbol"]["xMax"])
@@ -2860,8 +3107,12 @@ def verify_pdf_membership_columns(xml_bytes):
             x = float(word.attrib["xMin"])
             if float(word.attrib["yMin"]) <= header_end:
                 continue
-            if x < symbol_edge and label.isascii() and label == label.upper() and label[:1].isalnum() and all(
-                c.isalnum() or c in "_&.-" for c in label
+            if (
+                x < symbol_edge
+                and label.isascii()
+                and label == label.upper()
+                and label[:1].isalnum()
+                and all(c.isalnum() or c in "_&.-" for c in label)
             ):
                 symbols.append(label)
             if x > weight_edge:
@@ -2875,28 +3126,51 @@ def verify_wrapped_membership_reports(root):
     directory = root / "universe_snapshots" / "official-nifty500-monthly"
     parser = which("pdftotext")
     if not parser:
-        raise ValueError("pdftotext is required for independent membership verification")
+        raise ValueError(
+            "pdftotext is required for independent membership verification"
+        )
     checks = []
     for row in load_monthly_membership_reports(root):
         if not row.get("parsed_from_wrapped_rows"):
             continue
         pdf = (directory / f"{row['pdf_sha256']}.pdf").read_bytes()
         content = subprocess.run(  # noqa: S603 - fixed installed parser and flags
-            [parser, "-bbox", "-", "-"], input=pdf, capture_output=True, check=True, timeout=20,
+            [parser, "-bbox", "-", "-"],
+            input=pdf,
+            capture_output=True,
+            check=True,
+            timeout=20,
         ).stdout
         symbols, weights = verify_pdf_membership_columns(content)
         if (
-            len(symbols) != len(set(symbols)) or sorted(symbols) != row["symbols"]
-            or len(weights) != len(symbols) or not isclose(float(sum(weights)), row["weights_sum"], abs_tol=1e-8)
+            len(symbols) != len(set(symbols))
+            or sorted(symbols) != row["symbols"]
+            or len(weights) != len(symbols)
+            or not isclose(float(sum(weights)), row["weights_sum"], abs_tol=1e-8)
         ):
-            raise ValueError(f"PDF coordinate and text-layout parsers disagree for {row['month']}")
-        checks.append({
-            "month": row["month"], "report_as_of": row["report_as_of"], "pdf_sha256": row["pdf_sha256"],
-            "symbols": len(symbols), "weights": len(weights), "weights_sum": float(sum(weights)),
-        })
-    (study.HERE / "nifty500_wrapped_report_verification.json").write_text(json.dumps({
-        "method": "independent PDF column coordinates against retained byte digests and text layout", "checks": checks,
-    }, indent=2) + "\n")
+            raise ValueError(
+                f"PDF coordinate and text-layout parsers disagree for {row['month']}"
+            )
+        checks.append(
+            {
+                "month": row["month"],
+                "report_as_of": row["report_as_of"],
+                "pdf_sha256": row["pdf_sha256"],
+                "symbols": len(symbols),
+                "weights": len(weights),
+                "weights_sum": float(sum(weights)),
+            }
+        )
+    (study.HERE / "nifty500_wrapped_report_verification.json").write_text(
+        json.dumps(
+            {
+                "method": "independent PDF column coordinates against retained byte digests and text layout",
+                "checks": checks,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     print(f"{len(checks)} retained PDFs independently verified", flush=True)
 
 
@@ -2908,11 +3182,17 @@ def monthly_report_identity(provider, market_day, symbols):
     candidates = defaultdict(set)
     for row in source.rows:
         if (
-            row.symbol in symbols and row.symbol not in source.invalid_keys
-            and row.isin not in source.invalid_keys and _valid_isin(row.isin)
+            row.symbol in symbols
+            and row.symbol not in source.invalid_keys
+            and row.isin not in source.invalid_keys
+            and _valid_isin(row.isin)
         ):
             candidates[row.symbol].add((row.isin, row.series))
-    return {symbol: next(iter(rows)) for symbol, rows in candidates.items() if len(rows) == 1}
+    return {
+        symbol: next(iter(rows))
+        for symbol, rows in candidates.items()
+        if len(rows) == 1
+    }
 
 
 def exact_notice_members(events, identity, day, following):
@@ -2922,13 +3202,24 @@ def exact_notice_members(events, identity, day, following):
     for (ticker, effective, _), (published, action, _) in events.items():
         if published >= day or ticker not in observed:
             continue
-        if (action == "add" and effective == day) or (action == "remove" and effective == following):
+        if (action == "add" and effective == day) or (
+            action == "remove" and effective == following
+        ):
             members[observed[ticker][0]] = action
     return members
 
 
 def monthly_membership_audit(  # noqa: C901 - fixed evidence regimes and independent diagnostics
-    root, panel, weights, symbols, identity, windows, active_events, notice_path, anchor_day, overlay_evidence,
+    root,
+    panel,
+    weights,
+    symbols,
+    identity,
+    windows,
+    active_events,
+    notice_path,
+    anchor_day,
+    overlay_evidence,
 ):
     reports = load_monthly_membership_reports(root)
     independent_path = study.HERE / "nifty500_wrapped_report_verification.json"
@@ -2937,10 +3228,14 @@ def monthly_membership_audit(  # noqa: C901 - fixed evidence regimes and indepen
         for r in json.loads(independent_path.read_text())["checks"]
     }
     if any(
-        (r["month"], r["pdf_sha256"], len(r["symbols"]), len(r["symbols"])) not in independently_checked
-        for r in reports if r.get("parsed_from_wrapped_rows")
+        (r["month"], r["pdf_sha256"], len(r["symbols"]), len(r["symbols"]))
+        not in independently_checked
+        for r in reports
+        if r.get("parsed_from_wrapped_rows")
     ):
-        raise ValueError("run --verify-wrapped-nifty500-membership-reports before admitting repaired PDFs")
+        raise ValueError(
+            "run --verify-wrapped-nifty500-membership-reports before admitting repaired PDFs"
+        )
     days = panel[-1]
     exchange_days = sorted(identity)
     provider = NseBhavcopyProvider(storage_root=root)
@@ -2957,13 +3252,18 @@ def monthly_membership_audit(  # noqa: C901 - fixed evidence regimes and indepen
             continue
         market = exchange_days[k]
         resolved = monthly_report_identity(provider, market, set(entry["symbols"]))
-        entry.update(identity_session=str(market), resolved_isins=len({v[0] for v in resolved.values()}),
-                     resolved_eq=sum(series == "EQ" for _, series in resolved.values()),
-                     origin_modification_is_publication_proof=False)
+        entry.update(
+            identity_session=str(market),
+            resolved_isins=len({v[0] for v in resolved.values()}),
+            resolved_eq=sum(series == "EQ" for _, series in resolved.values()),
+            origin_modification_is_publication_proof=False,
+        )
         if market == report_day:
             anchors.append((report_day, resolved))
             exact[report_day] = {isin for isin, _ in resolved.values()}
-            exact_eq[report_day] = {isin for isin, series in resolved.values() if series == "EQ"}
+            exact_eq[report_day] = {
+                isin for isin, series in resolved.values() if series == "EQ"
+            }
 
     adjacent = []
     doubly_observed = {}
@@ -2988,24 +3288,43 @@ def monthly_membership_audit(  # noqa: C901 - fixed evidence regimes and indepen
             # no evidence on the days strictly between its endpoint reports.
             if (right - left).days <= 35:
                 doubly_observed[day] = stable
-        adjacent.append({
-            "left": str(left), "right": str(right), "elapsed_days": (right - left).days,
-            "before_resolved": len(old), "after_resolved": len(new),
-            "net_added": len(new - old), "net_removed": len(old - new),
-            "added_with_matching_notice": len((new - old) & adds),
-            "removed_with_matching_notice": len((old - new) & removes),
-            "retained_effective_clauses": event_count,
-            "same_symbol_different_isin": [
-                {"symbol": s, "before_isin": before[s][0], "after_isin": after[s][0]}
-                for s in sorted(before.keys() & after.keys()) if before[s][0] != after[s][0]
-            ],
-            "same_isin_different_symbol": len({
-                before[s][0] for s in before.keys() - after.keys()
-            } & {after[s][0] for s in after.keys() - before.keys()}),
-        })
+        adjacent.append(
+            {
+                "left": str(left),
+                "right": str(right),
+                "elapsed_days": (right - left).days,
+                "before_resolved": len(old),
+                "after_resolved": len(new),
+                "net_added": len(new - old),
+                "net_removed": len(old - new),
+                "added_with_matching_notice": len((new - old) & adds),
+                "removed_with_matching_notice": len((old - new) & removes),
+                "retained_effective_clauses": event_count,
+                "same_symbol_different_isin": [
+                    {
+                        "symbol": s,
+                        "before_isin": before[s][0],
+                        "after_isin": after[s][0],
+                    }
+                    for s in sorted(before.keys() & after.keys())
+                    if before[s][0] != after[s][0]
+                ],
+                "same_isin_different_symbol": len(
+                    {before[s][0] for s in before.keys() - after.keys()}
+                    & {after[s][0] for s in after.keys() - before.keys()}
+                ),
+            }
+        )
 
     with notice_path.open(newline="") as stream:
-        publications = sorted({date.fromisoformat(r["published"]) for r in csv.DictReader(stream) if r["index"] == "nifty500"})
+        publications = sorted(
+            {
+                date.fromisoformat(r["published"])
+                for r in csv.DictReader(stream)
+                if r["index"] == "nifty500"
+            }
+        )
+
     @cache
     def prefix(at):
         visible = membership_notices(notice_path, as_of=at)["nifty500"]
@@ -3014,7 +3333,11 @@ def monthly_membership_audit(  # noqa: C901 - fixed evidence regimes and indepen
         return visible, bounded
 
     def active_windows(intervals, day):
-        return {s: (first, included, reason) for s, first, end, included, reason in intervals if first <= day < end}
+        return {
+            s: (first, included, reason)
+            for s, first, end, included, reason in intervals
+            if first <= day < end
+        }
 
     rows = []
     annual = defaultdict(Counter)
@@ -3026,16 +3349,30 @@ def monthly_membership_audit(  # noqa: C901 - fixed evidence regimes and indepen
         direct = set(exact_notice_members(visible, identity, day, following))
         captured = captured_by_close.get(day, set())
         live_ids = {isin for isin, _ in identity[day][0].values()}
-        causal = {ticker for ticker, (_, included, _) in active_windows(earlier_bounds, day).items() if included}
-        long = {ticker for ticker, (first, included, reason) in active_windows(windows, day).items()
-                if included and reason == "between_opposite_notices" and day >= first + timedelta(days=120)}
+        causal = {
+            ticker
+            for ticker, (_, included, _) in active_windows(earlier_bounds, day).items()
+            if included
+        }
+        long = {
+            ticker
+            for ticker, (first, included, reason) in active_windows(
+                windows, day
+            ).items()
+            if included
+            and reason == "between_opposite_notices"
+            and day >= first + timedelta(days=120)
+        }
         known = identity[day][1]
 
         def bind(names, known=known):
             return {known[s] for s in names if s in known}
+
         causal_ids, tail_ids = map(bind, (causal, long))
         _, positives = overlay_evidence[day]
-        legacy_ids = {symbols[name][0] for name in positives} if day != anchor_day else set()
+        legacy_ids = (
+            {symbols[name][0] for name in positives} if day != anchor_day else set()
+        )
         base = panel[3].snapshot_for(day).members
         groups = {"eligible_quote": base}
         if i in weights:
@@ -3044,25 +3381,48 @@ def monthly_membership_audit(  # noqa: C901 - fixed evidence regimes and indepen
             isins = {symbols[name][0] for name in cohort} & live_ids
             matched = exact.get(day, set())
             metrics = {
-                "prior_rows": len(cohort), "scanned_sessions": 1, "official_month_end_sessions": int(day in exact),
+                "prior_rows": len(cohort),
+                "scanned_sessions": 1,
+                "official_month_end_sessions": int(day in exact),
                 "exact_month_end_matches": len(isins & matched),
-                "exact_month_end_unmatched": len(isins - matched) if day in exact else 0,
-                "month_end_observed_eq_or_other_isins_outside_prior": len(matched - isins) if day in exact else 0,
-                "month_end_eq_isins_outside_prior": len(exact_eq[day] - isins) if day in exact_eq else 0,
+                "exact_month_end_unmatched": len(isins - matched)
+                if day in exact
+                else 0,
+                "month_end_observed_eq_or_other_isins_outside_prior": len(
+                    matched - isins
+                )
+                if day in exact
+                else 0,
+                "month_end_eq_isins_outside_prior": len(exact_eq[day] - isins)
+                if day in exact_eq
+                else 0,
                 "direct_notice_at_boundary": len(isins & direct),
                 "archive_capture_sessions": int(day in captured_by_close),
                 "verified_capture_before_decision": len(isins & captured),
                 "causal_notice_boundary_or_capture": len(isins & (direct | captured)),
                 "causal_notice_estimate": len(isins & causal_ids),
                 "legacy_notice_estimate": len(isins & legacy_ids),
-                "legacy_snapshot_fallback": len(cohort) - len(isins & legacy_ids) if day != anchor_day else 0,
+                "legacy_snapshot_fallback": len(cohort) - len(isins & legacy_ids)
+                if day != anchor_day
+                else 0,
                 "legacy_past_120_day_rows": len(isins & tail_ids),
-                "legacy_past_120_not_in_publication_prefix": len((isins & tail_ids) - causal_ids),
-                "legacy_not_in_publication_prefix": len((isins & legacy_ids) - causal_ids),
-                "retrospective_adjacent_report_matches": len(isins & doubly_observed.get(day, set())),
-                "all_month_end_match_or_notice_boundary": len(isins & (matched | direct)),
-                "retrospective_membership_anchor_rows": len(cohort) if day == anchor_day else 0,
-                "unresolved_before_decision": len(cohort) - len(isins & (direct | captured)),
+                "legacy_past_120_not_in_publication_prefix": len(
+                    (isins & tail_ids) - causal_ids
+                ),
+                "legacy_not_in_publication_prefix": len(
+                    (isins & legacy_ids) - causal_ids
+                ),
+                "retrospective_adjacent_report_matches": len(
+                    isins & doubly_observed.get(day, set())
+                ),
+                "all_month_end_match_or_notice_boundary": len(
+                    isins & (matched | direct)
+                ),
+                "retrospective_membership_anchor_rows": len(cohort)
+                if day == anchor_day
+                else 0,
+                "unresolved_before_decision": len(cohort)
+                - len(isins & (direct | captured)),
             }
             rows.append(dict(day=str(day), stage=scope, **metrics))
             annual[day.year, scope].update(metrics)
@@ -3071,36 +3431,75 @@ def monthly_membership_audit(  # noqa: C901 - fixed evidence regimes and indepen
         if not action.startswith("cancel_"):
             changes[ticker].append((effective, published, action, source))
     repeats = [
-        {"symbol": ticker, "previous": str(before[0]), "effective": str(after[0]), "direction": after[2]}
-        for ticker, timeline in changes.items() for before, after in zip(sorted(timeline), sorted(timeline)[1:], strict=False)
+        {
+            "symbol": ticker,
+            "previous": str(before[0]),
+            "effective": str(after[0]),
+            "direction": after[2],
+        }
+        for ticker, timeline in changes.items()
+        for before, after in zip(sorted(timeline), sorted(timeline)[1:], strict=False)
         if before[2] == after[2]
     ]
     identity_conflicts = [
-        {"symbol": ticker, "effective": str(effective), "previous": previous[0], "effective_isin": current[0]}
-        for ticker, timeline in changes.items() for effective, _, _, _ in timeline
+        {
+            "symbol": ticker,
+            "effective": str(effective),
+            "previous": previous[0],
+            "effective_isin": current[0],
+        }
+        for ticker, timeline in changes.items()
+        for effective, _, _, _ in timeline
         if 0 < (k := bisect_left(exchange_days, effective)) < len(exchange_days)
         and (previous := identity[exchange_days[k - 1]][0].get(ticker))
-        and (current := identity[exchange_days[k]][0].get(ticker)) and previous[0] != current[0]
+        and (current := identity[exchange_days[k]][0].get(ticker))
+        and previous[0] != current[0]
     ]
     study.write_csv(study.HERE / "nifty500_membership_evidence_by_session.csv", rows)
-    (study.HERE / "nifty500_membership_evidence.json").write_text(json.dumps({
-        "period": [str(days[0]), str(days[-1])], "scored_sessions": len(days),
-        "notice_ledger_sha256": hashlib.sha256(notice_path.read_bytes()).hexdigest(),
-        "analysis_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-        "method": "audit only; origin modification times are not treated as evidence of public release",
-        "monthly_reports": reports,
-        "wrapped_report_verification_sha256": hashlib.sha256(independent_path.read_bytes()).hexdigest(),
-        "archived_constituent_lists": archive_receipts,
-        "adjacent_monthly_pairs": adjacent,
-        "repeated_direction_notices": repeats,
-        "effective_date_identity_conflicts": identity_conflicts,
-        "canceled_changes": [
-            {"symbol": ticker, "effective": str(effective), "published": str(published), "action": action, "source": source}
-            for (ticker, effective, _), (published, action, source) in active_events.items()
-            if action.startswith("cancel_")
-        ],
-        "annual": [dict(year=year, stage=stage, **metrics) for (year, stage), metrics in sorted(annual.items())],
-    }, indent=2) + "\n")
+    (study.HERE / "nifty500_membership_evidence.json").write_text(
+        json.dumps(
+            {
+                "period": [str(days[0]), str(days[-1])],
+                "scored_sessions": len(days),
+                "notice_ledger_sha256": hashlib.sha256(
+                    notice_path.read_bytes()
+                ).hexdigest(),
+                "analysis_source_sha256": hashlib.sha256(
+                    Path(__file__).read_bytes()
+                ).hexdigest(),
+                "method": "audit only; origin modification times are not treated as evidence of public release",
+                "monthly_reports": reports,
+                "wrapped_report_verification_sha256": hashlib.sha256(
+                    independent_path.read_bytes()
+                ).hexdigest(),
+                "archived_constituent_lists": archive_receipts,
+                "adjacent_monthly_pairs": adjacent,
+                "repeated_direction_notices": repeats,
+                "effective_date_identity_conflicts": identity_conflicts,
+                "canceled_changes": [
+                    {
+                        "symbol": ticker,
+                        "effective": str(effective),
+                        "published": str(published),
+                        "action": action,
+                        "source": source,
+                    }
+                    for (ticker, effective, _), (
+                        published,
+                        action,
+                        source,
+                    ) in active_events.items()
+                    if action.startswith("cancel_")
+                ],
+                "annual": [
+                    dict(year=year, stage=stage, **metrics)
+                    for (year, stage), metrics in sorted(annual.items())
+                ],
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def membership_intervals(events, anchor_day, anchored):  # noqa: C901 - chronological evidence bounds
@@ -3569,8 +3968,17 @@ def historical_quote_panel(
 
 
 def sparse_membership_schedule(  # noqa: C901 - dated membership and exact quote admission
-    panel, keys, anchored, anchor_day, identity, windows, *, derived=None, membership_audit=None,
-    published_states=None, official_rosters=None,
+    panel,
+    keys,
+    anchored,
+    anchor_day,
+    identity,
+    windows,
+    *,
+    derived=None,
+    membership_audit=None,
+    published_states=None,
+    official_rosters=None,
 ):
     data, cross, sectors, _, days = panel
     states = defaultdict(dict)
@@ -3584,8 +3992,12 @@ def sparse_membership_schedule(  # noqa: C901 - dated membership and exact quote
         daily_series = dict(quoted.values())
         snapshot = derived.snapshot_for(day) if derived is not None else None
         use_derived = snapshot is not None and day != anchor_day
-        changes = states.get(day, {}) if published_states is None else published_states[day]
-        dated_roster = official_rosters.get(day) if official_rosters is not None else None
+        changes = (
+            states.get(day, {}) if published_states is None else published_states[day]
+        )
+        dated_roster = (
+            official_rosters.get(day) if official_rosters is not None else None
+        )
         if dated_roster is not None:
             positive, base = set(), dated_roster.copy()
         elif use_derived:
@@ -3610,7 +4022,9 @@ def sparse_membership_schedule(  # noqa: C901 - dated membership and exact quote
         if day != anchor_day:
             base |= set(bound.values())
         eligible = frozenset(
-            keys[isin] for isin in base if isin in keys and daily_series.get(isin) == "EQ"
+            keys[isin]
+            for isin in base
+            if isin in keys and daily_series.get(isin) == "EQ"
         )
         scheduled[day] = SimpleNamespace(members=eligible)
         if study.START <= day <= study.END:
@@ -3664,7 +4078,9 @@ def historical_gap_marks(data, days, carry=False):
     return marks
 
 
-def historical_verified_actions(root, panel, symbols, sessions, *, retained_before=None):
+def historical_verified_actions(
+    root, panel, symbols, sessions, *, retained_before=None
+):
     action_prices = {
         symbols[s][0]: series.date_to_idx for s, series in panel[0].items()
     }
@@ -3704,15 +4120,15 @@ def historical_verified_actions(root, panel, symbols, sessions, *, retained_befo
     )
 
 
-
-
 def official_nifty500_price_responses(responses, *, warmup=False):
     """Verify retained exchange responses before admitting a single observation."""
     quotes = {}
     for response in responses:
         raw = response["raw_response"].encode()
         if (
-            not response["url"].startswith("https://www.nseindia.com/api/historicalOr/indicesHistory?")
+            not response["url"].startswith(
+                "https://www.nseindia.com/api/historicalOr/indicesHistory?"
+            )
             or hashlib.sha256(raw).hexdigest() != response["sha256"]
         ):
             raise ValueError("official benchmark response provenance mismatch")
@@ -3720,18 +4136,31 @@ def official_nifty500_price_responses(responses, *, warmup=False):
         aliases = {"NIFTY 500", "CNX 500"}
         if warmup:
             aliases.add("S&P CNX 500")
-            start, stop = date.fromisoformat(response["start"]), date.fromisoformat(response["end"])
-            expected_query = {"indexType": ["NIFTY 500"], "from": [start.strftime("%d-%m-%Y")],
-                              "to": [stop.strftime("%d-%m-%Y")]}
-            if (parse_qs(urlsplit(response["url"]).query) != expected_query
-                    or not data or response["row_count"] != len(data)):
-                raise ValueError("price prehistory request or reported coverage differs")
+            start, stop = (
+                date.fromisoformat(response["start"]),
+                date.fromisoformat(response["end"]),
+            )
+            expected_query = {
+                "indexType": ["NIFTY 500"],
+                "from": [start.strftime("%d-%m-%Y")],
+                "to": [stop.strftime("%d-%m-%Y")],
+            }
+            if (
+                parse_qs(urlsplit(response["url"]).query) != expected_query
+                or not data
+                or response["row_count"] != len(data)
+            ):
+                raise ValueError(
+                    "price prehistory request or reported coverage differs"
+                )
         for row in data:
             if row["EOD_INDEX_NAME"].upper() not in aliases:
                 raise ValueError("official response contains a different benchmark")
             day = datetime.strptime(row["EOD_TIMESTAMP"], "%d-%b-%Y").date()
             if warmup and not start <= day <= stop:
-                raise ValueError("index prehistory close outside the official request window")
+                raise ValueError(
+                    "index prehistory close outside the official request window"
+                )
             close = float(row["EOD_CLOSE_INDEX_VAL"])
             if day in quotes or not isfinite(close) or close <= 0:
                 raise ValueError("duplicate or invalid official index closing value")
@@ -3739,18 +4168,25 @@ def official_nifty500_price_responses(responses, *, warmup=False):
     return quotes
 
 
-def official_nifty500_price(days, source, *, allowed_extra=frozenset({date(2020, 7, 13)})):
+def official_nifty500_price(
+    days, source, *, allowed_extra=frozenset({date(2020, 7, 13)})
+):
     """Admit the official price index on exactly the observed replay grid."""
     quotes = official_nifty500_price_responses(json.loads(source.read_bytes()))
     supplement = source.with_name("official_nifty500_special_session.json")
     payload = json.loads(supplement.read_text())
     raw = payload["raw_response"].encode()
     if (
-        payload["url"] != "https://nsearchives.nseindia.com/content/indices/ind_close_all_02032024.csv"
+        payload["url"]
+        != "https://nsearchives.nseindia.com/content/indices/ind_close_all_02032024.csv"
         or hashlib.sha256(raw).hexdigest() != payload["sha256"]
     ):
         raise ValueError("special session record provenance mismatch")
-    rows = [r for r in csv.DictReader(io.StringIO(raw.decode())) if r["Index Name"].upper() == "NIFTY 500"]
+    rows = [
+        r
+        for r in csv.DictReader(io.StringIO(raw.decode()))
+        if r["Index Name"].upper() == "NIFTY 500"
+    ]
     if len(rows) != 1:
         raise ValueError("ambiguous special-session price")
     day = datetime.strptime(rows[0]["Index Date"], "%d-%m-%Y").date()
@@ -3760,18 +4196,22 @@ def official_nifty500_price(days, source, *, allowed_extra=frozenset({date(2020,
     quotes[day] = close
     missing, extra = set(days) - quotes.keys(), quotes.keys() - set(days)
     if missing or extra != allowed_extra:
-        raise ValueError(f"unexpected benchmark coverage: {sorted(missing)} missing, {sorted(extra)} extra")
+        raise ValueError(
+            f"unexpected benchmark coverage: {sorted(missing)} missing, {sorted(extra)} extra"
+        )
     return quotes
 
 
-
-def official_nifty500_total_return(days, source, *, allowed_extra=frozenset({date(2020, 7, 13)})):
+def official_nifty500_total_return(
+    days, source, *, allowed_extra=frozenset({date(2020, 7, 13)})
+):
     """Admit the official gross return index with exact scored-session coverage."""
     quotes = {}
     for response in json.loads(source.read_bytes()):
         raw = response["raw_response"].encode()
         if (
-            response["url"] != "https://www.niftyindices.com/BackPage/getTotalReturnIndexString"
+            response["url"]
+            != "https://www.niftyindices.com/BackPage/getTotalReturnIndexString"
             or hashlib.sha256(raw).hexdigest() != response["sha256"]
         ):
             raise ValueError("official total-return response provenance mismatch")
@@ -3782,16 +4222,28 @@ def official_nifty500_total_return(days, source, *, allowed_extra=frozenset({dat
             raise ValueError("total-return response count mismatch")
         for row in rows:
             if row["Index Name"].upper() != "NIFTY 500":
-                raise ValueError("official total-return response contains a different index")
+                raise ValueError(
+                    "official total-return response contains a different index"
+                )
             day = datetime.strptime(row["Date"], "%d %b %Y").date()
             close = float(row["TotalReturnsIndex"])
-            if not start <= day <= end or day in quotes or not isfinite(close) or close <= 0:
-                raise ValueError("duplicate, out-of-window or invalid total-return index level")
+            if (
+                not start <= day <= end
+                or day in quotes
+                or not isfinite(close)
+                or close <= 0
+            ):
+                raise ValueError(
+                    "duplicate, out-of-window or invalid total-return index level"
+                )
             quotes[day] = close
     missing, extra = set(days) - quotes.keys(), quotes.keys() - set(days)
     if missing or extra != allowed_extra:
-        raise ValueError(f"unexpected total-return coverage: {sorted(missing)} missing, {sorted(extra)} extra")
+        raise ValueError(
+            f"unexpected total-return coverage: {sorted(missing)} missing, {sorted(extra)} extra"
+        )
     return [quotes[day] for day in days]
+
 
 def rolling_benchmark_excess(days, nav, index):
     """Close-to-close return differences over roughly three calendar years."""
@@ -3806,10 +4258,13 @@ def rolling_benchmark_excess(days, nav, index):
         start = bisect_right(days, anniversary) - 1
         if start >= 0:
             years = (day - days[start]).days / 365.2425
-            extremes.append(100 * (
-                (nav[stop] / nav[start]) ** (1 / years)
-                - (index[stop] / index[start]) ** (1 / years)
-            ))
+            extremes.append(
+                100
+                * (
+                    (nav[stop] / nav[start]) ** (1 / years)
+                    - (index[stop] / index[start]) ** (1 / years)
+                )
+            )
     span = (days[-1] - days[0]).days + 1
     return {
         "benchmark": rotation.summary(index, span),
@@ -3834,8 +4289,13 @@ def quality_rank_arms(momentum, sectors, quality):
         return None
     roe = rotation.percentiles({name: row[0] for name, row in eligible.items()})
     stable = rotation.percentiles({name: row[1] for name, row in eligible.items()})
-    strength = rotation.percentiles({name: row[2] for name, row in eligible.items() if row[2] is not None})
-    rank = {name: (roe[name] + stable[name] + strength.get(name, 0.5)) / 3 for name in eligible}
+    strength = rotation.percentiles(
+        {name: row[2] for name, row in eligible.items() if row[2] is not None}
+    )
+    rank = {
+        name: (roe[name] + stable[name] + strength.get(name, 0.5)) / 3
+        for name in eligible
+    }
     matched = {name: momentum[name] for name in eligible}
     industry = rotation.peer_relative_rank(matched, sectors)
     return {
@@ -3852,8 +4312,10 @@ def single_year_quality_rank(momentum, roe):
         return None
     baseline = rotation.percentiles(momentum)
     quality = rotation.percentiles(evidenced)
-    return {name: score + 0.20 * (quality.get(name, 0.5) - 0.5)
-            for name, score in baseline.items()}
+    return {
+        name: score + 0.20 * (quality.get(name, 0.5) - 0.5)
+        for name, score in baseline.items()
+    }
 
 
 def write_filing_rank_opportunities(featured, raw, orders, symbols, quotes, output):
@@ -3870,11 +4332,15 @@ def write_filing_rank_opportunities(featured, raw, orders, symbols, quotes, outp
             for name in momentum:
                 isin = symbols[name][0]
                 tickers = sorted(by_isin[isin])
-                rows.append({
-                    "date": str(rank_day), "rank": key, "isin": isin,
-                    "ticker": tickers[0] if len(tickers) == 1 else "",
-                    "classification": groups.get(name, "Unclassified"),
-                })
+                rows.append(
+                    {
+                        "date": str(rank_day),
+                        "rank": key,
+                        "isin": isin,
+                        "ticker": tickers[0] if len(tickers) == 1 else "",
+                        "classification": groups.get(name, "Unclassified"),
+                    }
+                )
             return momentum
 
         rotation.targets(featured, i, raw_series=raw, rank_overlay=capture)
@@ -3905,33 +4371,51 @@ def filing_source_periods(inventory, ticker):  # noqa: C901 - independent listin
         for row in data:
             if endpoint == "legacy":
                 if (row.get("symbol"), row.get("audited"), row.get("consolidated")) != (
-                    ticker, "Audited", "Consolidated",
+                    ticker,
+                    "Audited",
+                    "Consolidated",
                 ):
                     continue
-                published = public_filing_time(row.get("exchdisstime"), row.get("broadCastDate"))
+                published = public_filing_time(
+                    row.get("exchdisstime"), row.get("broadCastDate")
+                )
                 if published is None:
                     continue
-                start, end = (datetime.strptime(row[k], "%d-%b-%Y").date() for k in ("fromDate", "toDate"))
+                start, end = (
+                    datetime.strptime(row[k], "%d-%b-%Y").date()
+                    for k in ("fromDate", "toDate")
+                )
                 if not 360 <= (end - start).days <= 370 or end > published.date():
                     continue
                 dated_ends = (end,)
                 urls = (row.get("xbrl"), row.get("resultDetailedDataLink"))
             else:
-                if endpoint == "annual_xbrl" and row.get("submission_type") != "Consolidated":
+                if (
+                    endpoint == "annual_xbrl"
+                    and row.get("submission_type") != "Consolidated"
+                ):
                     continue
-                published = public_filing_time(row.get("disseminationDateTime"), row.get("broadcast_dttm"))
+                published = public_filing_time(
+                    row.get("disseminationDateTime"), row.get("broadcast_dttm")
+                )
                 year = int(row["toYr"])
                 if published is None or year > published.year:
                     continue
                 # Assume the latest possible year-end for staleness and include
                 # the preceding fiscal comparative optimistically. This is a ceiling only.
-                dated_ends = (min(date(year, 12, 31), published.date()), date(year - 1, 12, 31))
+                dated_ends = (
+                    min(date(year, 12, 31), published.date()),
+                    date(year - 1, 12, 31),
+                )
                 urls = (row.get("fileName"),)
             attach = any(
                 urlsplit(str(url)).hostname in ALLOWED_XBRL_HOSTS
                 and urlsplit(str(url)).scheme == "https"
-                and urlsplit(str(url)).path.casefold().endswith((".xml", ".pdf", ".zip"))
-                for url in urls if url
+                and urlsplit(str(url))
+                .path.casefold()
+                .endswith((".xml", ".pdf", ".zip"))
+                for url in urls
+                if url
             )
             for end in dated_ends:
                 periods["official_metadata"].add((end, published))
@@ -3946,8 +4430,12 @@ def filing_ceiling(source_csv, inventory, output):  # noqa: C901 - per-rank boun
     with source_csv.open(newline="") as stream:
         for row in csv.DictReader(stream):
             ranks[date.fromisoformat(row["date"]), row["rank"]].append(row)
-    symbols = {row["ticker"] for event in ranks.values() for row in event if row["ticker"]}
-    evidence = {ticker: filing_source_periods(inventory, ticker) for ticker in sorted(symbols)}
+    symbols = {
+        row["ticker"] for event in ranks.values() for row in event if row["ticker"]
+    }
+    evidence = {
+        ticker: filing_source_periods(inventory, ticker) for ticker in sorted(symbols)
+    }
     by_year = defaultdict(Counter)
     priority = defaultdict(Counter)
     limiting_events = {}
@@ -3970,7 +4458,8 @@ def filing_ceiling(source_csv, inventory, output):  # noqa: C901 - per-rank boun
                 continue
             for source, dated in evidence[ticker][0].items():
                 available = [
-                    end for end, published in dated
+                    end
+                    for end, published in dated
                     if published <= datetime.combine(day, time(15, 30), tzinfo=clock)
                 ]
                 if not available or (day - max(available)).days > 550:
@@ -3978,7 +4467,11 @@ def filing_ceiling(source_csv, inventory, output):  # noqa: C901 - per-rank boun
                 same[f"{source}_single"] += 1
                 years = {end.year for end in available}
                 year = max(years)
-                classified = candidate["classification"].strip().casefold() not in {"", "unknown", "unclassified"}
+                classified = candidate["classification"].strip().casefold() not in {
+                    "",
+                    "unknown",
+                    "unclassified",
+                }
                 if classified and {year, year - 1, year - 2} <= years:
                     same[f"{source}_triple"] += 1
         annual.update(same)
@@ -3989,20 +4482,36 @@ def filing_ceiling(source_csv, inventory, output):  # noqa: C901 - per-rank boun
                 annual[f"{label}_passing_ranks"] += available >= minimum
                 annual[f"{label}_min_extra_observations"] += max(0, minimum - available)
                 if available < minimum:
-                    limiting_events.setdefault(f"{day.year}_{label}", {
-                        "date": str(day), "rank": key, "observed_candidates": count,
-                        "optimistic_available": available, "required": minimum,
-                    })
-    output.write_text(json.dumps({
-        "input_sha256": hashlib.sha256(source_csv.read_bytes()).hexdigest(),
-        "listing_set_sha256": hashlib.sha256(json.dumps(
-            {k: v[1] for k, v in evidence.items()}, sort_keys=True
-        ).encode()).hexdigest(),
-        "annual": {year: dict(row) for year, row in sorted(by_year.items())},
-        "first_limiting_events": limiting_events,
-        "rank_frequency": {year: sorted(counts.items(), key=lambda row: (-row[1], row[0]))
-                           for year, counts in sorted(priority.items())},
-    }, indent=2) + "\n")
+                    limiting_events.setdefault(
+                        f"{day.year}_{label}",
+                        {
+                            "date": str(day),
+                            "rank": key,
+                            "observed_candidates": count,
+                            "optimistic_available": available,
+                            "required": minimum,
+                        },
+                    )
+    output.write_text(
+        json.dumps(
+            {
+                "input_sha256": hashlib.sha256(source_csv.read_bytes()).hexdigest(),
+                "listing_set_sha256": hashlib.sha256(
+                    json.dumps(
+                        {k: v[1] for k, v in evidence.items()}, sort_keys=True
+                    ).encode()
+                ).hexdigest(),
+                "annual": {year: dict(row) for year, row in sorted(by_year.items())},
+                "first_limiting_events": limiting_events,
+                "rank_frequency": {
+                    year: sorted(counts.items(), key=lambda row: (-row[1], row[0]))
+                    for year, counts in sorted(priority.items())
+                },
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def filing_gate_recheck(source_csv, inventory, ledger, market, output):  # noqa: C901 - audit on retained rank candidates
@@ -4038,24 +4547,46 @@ def filing_gate_recheck(source_csv, inventory, ledger, market, output):  # noqa:
             if group in {"", "unknown", "unclassified"}:
                 continue
             _, quality = explain_point_in_time_quality(
-                facts, isin, cutoff, financial=any(s in group for s in ("financial", "bank", "insurance")),
+                facts,
+                isin,
+                cutoff,
+                financial=any(s in group for s in ("financial", "bank", "insurance")),
             )
             triple += quality is not None
         counts["single_available"] += single
         counts["triple_available"] += triple
-        counts["single_passing"] += single >= minimum_filing_rank_names(len(candidates), three_year=False)
-        counts["triple_passing"] += triple >= minimum_filing_rank_names(len(candidates), three_year=True)
-    single_years = [year for year, row in sorted(years.items()) if row["ranks"] <= 2 * row["single_passing"]]
-    output.write_text(json.dumps({
-        "rank_csv_sha256": hashlib.sha256(source_csv.read_bytes()).hexdigest(),
-        "ledger_sha256": hashlib.sha256(ledger.read_bytes()).hexdigest(),
-        "reviewed_pdf_claims": sum(map(len, supplemental.values())),
-        "distinct_annual_sets_across_isins": sum(map(len, filings.values())),
-        "by_year": {year: dict(counts) for year, counts in sorted(years.items())},
-        "single_year_gate": len(single_years) >= 4 and min(single_years) < 2020,
-        "single_qualifying_years": single_years,
-        "three_year_gate": bool(years) and all(row["ranks"] == row["triple_passing"] for row in years.values()),
-    }, indent=2) + "\n")
+        counts["single_passing"] += single >= minimum_filing_rank_names(
+            len(candidates), three_year=False
+        )
+        counts["triple_passing"] += triple >= minimum_filing_rank_names(
+            len(candidates), three_year=True
+        )
+    single_years = [
+        year
+        for year, row in sorted(years.items())
+        if row["ranks"] <= 2 * row["single_passing"]
+    ]
+    output.write_text(
+        json.dumps(
+            {
+                "rank_csv_sha256": hashlib.sha256(source_csv.read_bytes()).hexdigest(),
+                "ledger_sha256": hashlib.sha256(ledger.read_bytes()).hexdigest(),
+                "reviewed_pdf_claims": sum(map(len, supplemental.values())),
+                "distinct_annual_sets_across_isins": sum(map(len, filings.values())),
+                "by_year": {
+                    year: dict(counts) for year, counts in sorted(years.items())
+                },
+                "single_year_gate": len(single_years) >= 4 and min(single_years) < 2020,
+                "single_qualifying_years": single_years,
+                "three_year_gate": bool(years)
+                and all(
+                    row["ranks"] == row["triple_passing"] for row in years.values()
+                ),
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def study_quality_orders(featured, raw, orders, identities, filings):  # noqa: C901, PLR0912, PLR0915 - matched ranks and evidence census
@@ -4070,7 +4601,11 @@ def study_quality_orders(featured, raw, orders, identities, filings):  # noqa: C
     clock = timezone(timedelta(hours=5, minutes=30))
     availability = defaultdict(Counter)
     sources_needed = defaultdict(Counter)
-    triple_isins = {isin for isin, facts in by_isin.items() if len({row.period_end for row in facts}) >= 3}
+    triple_isins = {
+        isin
+        for isin, facts in by_isin.items()
+        if len({row.period_end for row in facts}) >= 3
+    }
     triple_traces = defaultdict(Counter)
     single_year_orders = {}
     target_arms = ("matched_momentum", "quality", "combined")
@@ -4098,16 +4633,30 @@ def study_quality_orders(featured, raw, orders, identities, filings):  # noqa: C
                 reasons[name] = "CLASSIFICATION_UNKNOWN"
                 continue
             reason, facts = explain_point_in_time_quality(
-                available_facts, isin, cutoff,
-                financial=("financial" in group or "bank" in group or "insurance" in group))
+                available_facts,
+                isin,
+                cutoff,
+                financial=(
+                    "financial" in group or "bank" in group or "insurance" in group
+                ),
+            )
             reasons[name] = reason
             if facts is not None:
                 quality[name] = facts
         date_scores = {}
         overlay_scores = {}
 
-        def audit(key, momentum, sectors, rank_day, quality=quality, date_scores=date_scores,
-                  reasons=reasons, roe=roe, overlay_scores=overlay_scores):
+        def audit(
+            key,
+            momentum,
+            sectors,
+            rank_day,
+            quality=quality,
+            date_scores=date_scores,
+            reasons=reasons,
+            roe=roe,
+            overlay_scores=overlay_scores,
+        ):
             if not momentum:
                 date_scores[key], overlay_scores[key] = None, None
                 return momentum
@@ -4139,7 +4688,9 @@ def study_quality_orders(featured, raw, orders, identities, filings):  # noqa: C
             if scores is None:
                 continue
             scale = 0.5 if key == "breadth" and featured[1][4][day] < 50 else 1.0
-            names = rotation.choose(sorted(scores, key=lambda name: (-scores[name], name)), featured[2])
+            names = rotation.choose(
+                sorted(scores, key=lambda name: (-scores[name], name)), featured[2]
+            )
             single_year_orders[i][key] = dict.fromkeys(names, scale / 10)
             if single_year_orders[i][key] != orders[i][key]:
                 availability[day.year]["single_year_changed_ranks"] += 1
@@ -4152,35 +4703,49 @@ def study_quality_orders(featured, raw, orders, identities, filings):  # noqa: C
                     book[key] = {} if weights else weights
                     continue
                 scores = scored[arm]
-                selected = rotation.choose(sorted(scores, key=lambda name: (-scores[name], name)), featured[2])
+                selected = rotation.choose(
+                    sorted(scores, key=lambda name: (-scores[name], name)), featured[2]
+                )
                 book[key] = dict.fromkeys(selected, scale / 10)
             candidate_orders[arm][i] = book
 
     blocked = sum(year["blocked_rank_dates"] for year in availability.values())
-    overlay_years = [year for year, row in sorted(availability.items())
-                     if 2 * row["single_year_covered_rank_dates"] >= row["rank_dates"] > 0]
+    overlay_years = [
+        year
+        for year, row in sorted(availability.items())
+        if 2 * row["single_year_covered_rank_dates"] >= row["rank_dates"] > 0
+    ]
     overlay_available = len(overlay_years) >= 4 and min(overlay_years) < 2020
     report = {
         "threshold": "At least 80% and 10 verified eligible names in every nonempty Fast/Breadth rank",
         "status": "INSUFFICIENT_POINT_IN_TIME_COVERAGE" if blocked else "AVAILABLE",
-        "annual": {year: dict(summary) for year, summary in sorted(availability.items())},
+        "annual": {
+            year: dict(summary) for year, summary in sorted(availability.items())
+        },
         "admitted_facts": sum(map(len, filings.values())),
         "issuers_with_facts": sum(bool(facts) for facts in filings.values()),
-        "distinct_fiscal_periods_by_isin": dict(Counter(
-            len({row.period_end for row in facts}) for facts in by_isin.values()
-        )),
+        "distinct_fiscal_periods_by_isin": dict(
+            Counter(
+                len({row.period_end for row in facts}) for facts in by_isin.values()
+            )
+        ),
         "three_period_isins": sorted(triple_isins),
         "three_period_replay_names": {
             name: {"isin": value[0], "stage_counts": dict(triple_traces[name])}
-            for name, value in identities.items() if value[0] in triple_isins
+            for name, value in identities.items()
+            if value[0] in triple_isins
         },
-        "filing_recovery_priority": {label: counts.most_common(25) for label, counts in sources_needed.items()},
+        "filing_recovery_priority": {
+            label: counts.most_common(25) for label, counts in sources_needed.items()
+        },
         "single_year_overlay": {
             "formula": "Baseline momentum midrank plus 0.20 times centered verified ROE midrank; missing facts leave baseline unchanged",
             "minimum_rank_coverage": "At least 10 names and 20% per rank; other ranks use baseline",
             "study_gate": "Coverage on at least half of nonempty ranks in four calendar years, including at least one before 2020",
             "qualifying_years": overlay_years,
-            "status": "AVAILABLE" if overlay_available else "INSUFFICIENT_HISTORICAL_COVERAGE",
+            "status": "AVAILABLE"
+            if overlay_available
+            else "INSUFFICIENT_HISTORICAL_COVERAGE",
         },
     }
     ready = {} if blocked else candidate_orders
@@ -4201,13 +4766,19 @@ def peak_drawdown_recovery(days, curve):
             best_peak, trough, depth = peak, at, dd
     date_at = [None, *map(str, days)]
     recovery = next(
-        (i for i in range(trough + 1, len(curve)) if curve[i] >= curve[best_peak]), None,
+        (i for i in range(trough + 1, len(curve)) if curve[i] >= curve[best_peak]),
+        None,
     )
     return {
-        "peak": date_at[best_peak], "trough": date_at[trough],
+        "peak": date_at[best_peak],
+        "trough": date_at[trough],
         "recovery": date_at[recovery] if recovery is not None else None,
-        "trough_to_recovery_sessions": recovery - trough if recovery is not None else None,
-        "peak_to_recovery_sessions": recovery - best_peak if recovery is not None else None,
+        "trough_to_recovery_sessions": recovery - trough
+        if recovery is not None
+        else None,
+        "peak_to_recovery_sessions": recovery - best_peak
+        if recovery is not None
+        else None,
         "max_drawdown_pct": 100 * depth,
     }
 
@@ -4216,6 +4787,7 @@ def downside_episodes(panel, curve, fills, actions, bps, gap_marks):
     """Attribute five distinct drawdowns, plus the longest and strongest recovery."""
     days = [None, *map(str, panel[-1])]
     episodes = return_quality.drawdown_episodes(curve)
+
     def depths(episode):
         return 1 - curve[episode[1]] / curve[episode[0]]
 
@@ -4223,15 +4795,20 @@ def downside_episodes(panel, curve, fills, actions, bps, gap_marks):
         return {"episodes_count": 0, "drawdowns": [], "strongest_recovery": None}
     longest = max(episodes, key=lambda e: (e[2] or len(curve) - 1) - e[0])
     recovered = [e for e in episodes if e[2] is not None]
-    best = max(recovered, key=lambda e: curve[e[2]] / curve[e[1]]) if recovered else None
-    selected = list(dict.fromkeys([*sorted(episodes, key=depths, reverse=True)[:5], longest]))
+    best = (
+        max(recovered, key=lambda e: curve[e[2]] / curve[e[1]]) if recovered else None
+    )
+    selected = list(
+        dict.fromkeys([*sorted(episodes, key=depths, reverse=True)[:5], longest])
+    )
     if best is not None and best not in selected:
         selected.append(best)
     segments = [(start, trough) for start, trough, _ in selected]
     if best is not None:
         segments.append((best[1], best[2]))
-    pnl = marked_loss_attribution(panel, curve, fills, actions, bps, gap_marks=gap_marks,
-                                  segments=segments)["interval_pnl_inr"]
+    pnl = marked_loss_attribution(
+        panel, curve, fills, actions, bps, gap_marks=gap_marks, segments=segments
+    )["interval_pnl_inr"]
 
     def summarize_pnl(values, bounds):
         industries = defaultdict(float)
@@ -4240,27 +4817,35 @@ def downside_episodes(panel, curve, fills, actions, bps, gap_marks):
         a, z = bounds
         if abs(sum(values.values()) - (curve[z] - curve[a])) > 0.01:
             raise ValueError("drawdown interval does not reconcile to NAV")
-        return {"nav_change_inr": curve[z] - curve[a], "by_industry_inr": dict(industries),
-                "by_symbol_inr": values}
+        return {
+            "nav_change_inr": curve[z] - curve[a],
+            "by_industry_inr": dict(industries),
+            "by_symbol_inr": values,
+        }
 
     return {
         "episodes_count": len(episodes),
         "drawdowns": [
             {
-                "peak": days[a], "trough": days[t], "recovered": days[z] if z is not None else None,
+                "peak": days[a],
+                "trough": days[t],
+                "recovered": days[z] if z is not None else None,
                 "drawdown_pct": 100 * depths((a, t, z)),
                 "trough_to_recovery_sessions": z - t if z is not None else None,
                 "peak_to_recovery_sessions": z - a if z is not None else None,
                 "is_longest": (a, t, z) == longest,
                 **summarize_pnl(values, (a, t)),
             }
-            for (a, t, z), values in zip(selected, pnl[:len(selected)], strict=True)
+            for (a, t, z), values in zip(selected, pnl[: len(selected)], strict=True)
         ],
         "strongest_recovery": {
-            "trough": days[best[1]], "recovered": days[best[2]],
+            "trough": days[best[1]],
+            "recovered": days[best[2]],
             "gain_pct": 100 * (curve[best[2]] / curve[best[1]] - 1),
             **summarize_pnl(pnl[-1], (best[1], best[2])),
-        } if best is not None else None,
+        }
+        if best is not None
+        else None,
     }
 
 
@@ -4281,23 +4866,35 @@ def tri_attribution(daily, index, regimes, bps):
         log_active = log1p(account) - log1p(market)
         scale = log_active / active if abs(active) > 1e-12 else 1 / (1 + market)
         for key in ("all", regimes[date.fromisoformat(after["day"])]):
-            totals[key].update({
-                "sessions": 1, "prior_invested_sum": invested,
-                "cash_log_points": cash * scale * 100,
-                "invested_residual_log_points": stock * scale * 100,
-                "modeled_fill_cost_log_points": fee * scale * 100,
-                "liquidation_reserve_log_points": reserve * scale * 100,
-                "active_log_points": log_active * 100,
-                "tri_log_points": log1p(market) * 100,
-            })
+            totals[key].update(
+                {
+                    "sessions": 1,
+                    "prior_invested_sum": invested,
+                    "cash_log_points": cash * scale * 100,
+                    "invested_residual_log_points": stock * scale * 100,
+                    "modeled_fill_cost_log_points": fee * scale * 100,
+                    "liquidation_reserve_log_points": reserve * scale * 100,
+                    "active_log_points": log_active * 100,
+                    "tri_log_points": log1p(market) * 100,
+                }
+            )
     for values in totals.values():
-        components = sum(v for k, v in values.items() if k in {
-            "cash_log_points", "invested_residual_log_points", "modeled_fill_cost_log_points",
-            "liquidation_reserve_log_points",
-        })
+        components = sum(
+            v
+            for k, v in values.items()
+            if k
+            in {
+                "cash_log_points",
+                "invested_residual_log_points",
+                "modeled_fill_cost_log_points",
+                "liquidation_reserve_log_points",
+            }
+        )
         if abs(components - values["active_log_points"]) > 1e-8:
             raise ValueError("TRI attribution failed to reconcile")
-        values["mean_prior_invested_pct"] = 100 * values.pop("prior_invested_sum") / values["sessions"]
+        values["mean_prior_invested_pct"] = (
+            100 * values.pop("prior_invested_sum") / values["sessions"]
+        )
     return {key: dict(value) for key, value in totals.items()}
 
 
@@ -4318,16 +4915,20 @@ def audit_downside_reentry(featured, events, fills):
         after = bisect_right(buy_dates, exit_day)
         reentry = buy_dates[after] if after < len(buy_dates) else None
         event["reentry"] = str(reentry) if reentry is not None else None
-        event["sessions_to_reentry"] = grid[reentry] - at if reentry is not None else None
+        event["sessions_to_reentry"] = (
+            grid[reentry] - at if reentry is not None else None
+        )
         exit_open = series.bars[series.date_to_idx[exit_day]].open
         event["reentry_price_change_pct"] = (
             100 * (series.bars[series.date_to_idx[reentry]].open / exit_open - 1)
-            if reentry is not None else None
+            if reentry is not None
+            else None
         )
         horizon = days[at + 5 : at + 6]
         event["held_five_more_sessions_pct"] = (
             100 * (series.bars[series.date_to_idx[horizon[0]]].close / exit_open - 1)
-            if horizon and all(d in series.date_to_idx for d in days[at : at + 6]) else None
+            if horizon and all(d in series.date_to_idx for d in days[at : at + 6])
+            else None
         )
     return events
 
@@ -4344,7 +4945,10 @@ def audit_allocation_cash(events, breadth, regimes):
         split = {}
         for key, amount in (
             ("breadth_reserve", (1 - target) * event["nav_inr"]),
-            ("empty_slots", max(0, target - event["target_weight_sum"]) * event["nav_inr"]),
+            (
+                "empty_slots",
+                max(0, target - event["target_weight_sum"]) * event["nav_inr"],
+            ),
             ("missed_buy_reserve", sum(event["missed_buy_reserve_inr"].values())),
             ("same_open_sale_proceeds", event["net_open_sales_inr"]),
             ("buy_price_improvement", event["opening_price_improvement_inr"]),
@@ -4354,17 +4958,25 @@ def audit_allocation_cash(events, breadth, regimes):
         split["unassigned"] = available
         event["cash_split_inr"] = split
         for cohort in ("all", regimes[day]):
-            groups[cohort].update({
-                **split, "reviews": 1, "review_nav_inr": event["nav_inr"],
-                "post_open_cash_inr": event["post_open_cash_inr"],
-                "rank_sensitive_reviews": event["differing_review"],
-                "rank_sensitive_order_rows": event["differing_order_quantities"],
-                "cash_clipped_at_limit_inr": event["cash_clipped_at_limit_inr"],
-                "buy_demand_after_buffer_inr": event["buy_demand_after_buffer_inr"],
-                "demand_removed_by_rounding_inr": event["demand_removed_by_rounding_inr"],
-                "demand_removed_by_buffer_inr": event["demand_removed_by_buffer_inr"],
-                "missing_target_close_inr": event["missing_target_close_inr"],
-            })
+            groups[cohort].update(
+                {
+                    **split,
+                    "reviews": 1,
+                    "review_nav_inr": event["nav_inr"],
+                    "post_open_cash_inr": event["post_open_cash_inr"],
+                    "rank_sensitive_reviews": event["differing_review"],
+                    "rank_sensitive_order_rows": event["differing_order_quantities"],
+                    "cash_clipped_at_limit_inr": event["cash_clipped_at_limit_inr"],
+                    "buy_demand_after_buffer_inr": event["buy_demand_after_buffer_inr"],
+                    "demand_removed_by_rounding_inr": event[
+                        "demand_removed_by_rounding_inr"
+                    ],
+                    "demand_removed_by_buffer_inr": event[
+                        "demand_removed_by_buffer_inr"
+                    ],
+                    "missing_target_close_inr": event["missing_target_close_inr"],
+                }
+            )
     return {key: dict(value) for key, value in groups.items()}
 
 
@@ -4389,19 +5001,34 @@ def retained_current_industry_labels(root, official_bodies):
             or marker["receipt_sha256"] != hashlib.sha256(receipt_bytes).hexdigest()
             or hashlib.sha256(snapshot_bytes).hexdigest() != identity
             or receipt["snapshot_identity_sha256"] != identity
-            or hashlib.sha256((archive / f"raw-{sha}.csv").read_bytes()).hexdigest() != sha
-            or marker["known_at"] != receipt["known_at"] or known.utcoffset() is None
+            or hashlib.sha256((archive / f"raw-{sha}.csv").read_bytes()).hexdigest()
+            != sha
+            or marker["known_at"] != receipt["known_at"]
+            or known.utcoffset() is None
             or receipt["private_rows"] != projected["private_rows"]
         ):
             raise ValueError("retained current industry evidence does not reconcile")
-        labels = {r["isin"]: r["industry"] for r in receipt["private_rows"] if r["exchange"] == "NSE"}
-        if any(source.get(isin) != label for isin, label in labels.items()):
-            raise ValueError("retained industry projection differs from the verified official source")
-        yield known, labels, {
-            "kind": "completed_industry_projection", "path": str(marker_path.relative_to(root)),
-            "observed_at": str(known), "source_sha256": sha, "snapshot_sha256": identity,
-            "classified_isins": len(labels),
+        labels = {
+            r["isin"]: r["industry"]
+            for r in receipt["private_rows"]
+            if r["exchange"] == "NSE"
         }
+        if any(source.get(isin) != label for isin, label in labels.items()):
+            raise ValueError(
+                "retained industry projection differs from the verified official source"
+            )
+        yield (
+            known,
+            labels,
+            {
+                "kind": "completed_industry_projection",
+                "path": str(marker_path.relative_to(root)),
+                "observed_at": str(known),
+                "source_sha256": sha,
+                "snapshot_sha256": identity,
+                "classified_isins": len(labels),
+            },
+        )
 
 
 def retained_industry_history(root, snapshots):  # noqa: C901 - verify the retained source formats separately
@@ -4411,12 +5038,23 @@ def retained_industry_history(root, snapshots):  # noqa: C901 - verify the retai
     sources = []
     bodies = {}
     for label, (symbols, meta) in snapshots.items():
-        labels = {isin: industry for isin, industry, _ in symbols.values() if rotation.has_industry_label(industry)}
+        labels = {
+            isin: industry
+            for isin, industry, _ in symbols.values()
+            if rotation.has_industry_label(industry)
+        }
         observed = datetime.fromisoformat(meta["retrieved_at"])
         for isin, industry in labels.items():
             receipts[isin].append((observed, industry))
-        sources.append({"kind": "official_snapshot_receipt", "universe": label, "observed_at": str(observed),
-                        "classified_isins": len(labels), "source_sha256": meta["sha256"]})
+        sources.append(
+            {
+                "kind": "official_snapshot_receipt",
+                "universe": label,
+                "observed_at": str(observed),
+                "classified_isins": len(labels),
+                "source_sha256": meta["sha256"],
+            }
+        )
 
     accepted_urls = {
         f"https://nsearchives.nseindia.com/content/indices/ind_{label}list.csv"
@@ -4424,11 +5062,17 @@ def retained_industry_history(root, snapshots):  # noqa: C901 - verify the retai
     }
     accepted = set()
     rejected = Counter()
-    for manifest in sorted((root / "daily-capture").rglob("official-selection-responses.json")):
+    for manifest in sorted(
+        (root / "daily-capture").rglob("official-selection-responses.json")
+    ):
         for row in json.loads(manifest.read_bytes()):
             url = row.get("request_url")
             filename = row.get("body_file", "")
-            if url not in accepted_urls or row.get("response_url") != url or row.get("status") != 200:
+            if (
+                url not in accepted_urls
+                or row.get("response_url") != url
+                or row.get("status") != 200
+            ):
                 rejected["nonofficial_or_unsuccessful"] += 1
                 continue
             if not re.fullmatch(r"official-selection-\d+\.csv", filename):
@@ -4449,16 +5093,24 @@ def retained_industry_history(root, snapshots):  # noqa: C901 - verify the retai
                 continue
             accepted.add(key)
             labels = {
-                r["ISIN Code"]: r["Industry"] for r in csv.DictReader(data.decode("utf-8-sig").splitlines())
-                if _valid_isin(r.get("ISIN Code", "")) and rotation.has_industry_label(r.get("Industry"))
+                r["ISIN Code"]: r["Industry"]
+                for r in csv.DictReader(data.decode("utf-8-sig").splitlines())
+                if _valid_isin(r.get("ISIN Code", ""))
+                and rotation.has_industry_label(r.get("Industry"))
             }
             bodies[sha] = labels
             for isin, industry in labels.items():
                 receipts[isin].append((observed, industry))
-            sources.append({
-                "kind": "official_response_receipt", "url": url, "path": str(manifest.relative_to(root)),
-                "observed_at": str(observed), "source_sha256": sha, "classified_isins": len(labels),
-            })
+            sources.append(
+                {
+                    "kind": "official_response_receipt",
+                    "url": url,
+                    "path": str(manifest.relative_to(root)),
+                    "observed_at": str(observed),
+                    "source_sha256": sha,
+                    "classified_isins": len(labels),
+                }
+            )
 
     dated = defaultdict(list)
     for path in archive.glob("sha256=*/snapshot.json"):
@@ -4469,18 +5121,32 @@ def retained_industry_history(root, snapshots):  # noqa: C901 - verify the retai
         row = Nifty50UniverseSnapshotV1.from_canonical_json_bytes(payload)
         raw_labels = bodies.get(row.sector_release.removeprefix("sha256-"), {})
         labels = {stock.isin: stock.sector for stock in row.constituents}
-        matches = {isin: label for isin, label in labels.items() if raw_labels.get(isin) == label}
+        matches = {
+            isin: label
+            for isin, label in labels.items()
+            if raw_labels.get(isin) == label
+        }
         if len(matches) != len(labels):
-            raise ValueError("published sector snapshot differs from its retained official body")
+            raise ValueError(
+                "published sector snapshot differs from its retained official body"
+            )
         when = max(row.sector_retrieved_at, row.sector_published_at)
         for isin, label in matches.items():
             dated[isin].append((when, row.effective_from, row.effective_to, label))
-        sources.append({
-            "kind": "published_effective_snapshot", "universe": row.universe_id, "path": str(path.relative_to(root)),
-            "published_at": str(row.sector_published_at), "observed_at": str(row.sector_retrieved_at),
-            "effective_from": str(row.effective_from), "effective_to": str(row.effective_to),
-            "sector_release": row.sector_release, "snapshot_sha256": digest, "classified_isins": len(matches),
-        })
+        sources.append(
+            {
+                "kind": "published_effective_snapshot",
+                "universe": row.universe_id,
+                "path": str(path.relative_to(root)),
+                "published_at": str(row.sector_published_at),
+                "observed_at": str(row.sector_retrieved_at),
+                "effective_from": str(row.effective_from),
+                "effective_to": str(row.effective_to),
+                "sector_release": row.sector_release,
+                "snapshot_sha256": digest,
+                "classified_isins": len(matches),
+            }
+        )
     for seen, labels, descriptor in retained_current_industry_labels(root, bodies):
         for isin, label in labels.items():
             receipts[isin].append((seen, label))
@@ -4489,27 +5155,53 @@ def retained_industry_history(root, snapshots):  # noqa: C901 - verify the retai
 
 
 def historical_industry_flags(isin, industry, day, hour, minute, receipts, dated):
-    cutoff = datetime.combine(day, time(hour, minute), timezone(timedelta(hours=5, minutes=30)))
-    labels = [label for seen, start, end, label in dated.get(isin, ()) if seen <= cutoff and start <= day <= end]
-    captures = [(seen, label) for seen, label in receipts.get(isin, ()) if seen <= cutoff]
+    cutoff = datetime.combine(
+        day, time(hour, minute), timezone(timedelta(hours=5, minutes=30))
+    )
+    labels = [
+        label
+        for seen, start, end, label in dated.get(isin, ())
+        if seen <= cutoff and start <= day <= end
+    ]
+    captures = [
+        (seen, label) for seen, label in receipts.get(isin, ()) if seen <= cutoff
+    ]
     latest = max((seen for seen, _ in captures), default=None)
     captured_labels = {label for seen, label in captures if seen == latest}
     if len(set(labels)) > 1 or len(captured_labels) > 1:
         raise ValueError("simultaneous industry evidence conflicts")
     return {
-        "dated_label_rows": bool(labels), "dated_label_matches": industry in labels,
-        "receipt_seen_rows": bool(captured_labels), "receipt_label_matches": industry in captured_labels,
+        "dated_label_rows": bool(labels),
+        "dated_label_matches": industry in labels,
+        "receipt_seen_rows": bool(captured_labels),
+        "receipt_label_matches": industry in captured_labels,
     }
 
 
 def industry_sensitivity_accounts(  # noqa: C901 - audited rank, selection and fill scenarios
-    root, snapshots, panel, featured, ranks, orders, symbols, membership_audit, actions, locks,
-    blocked, marks, announced, report_cross,
+    root,
+    snapshots,
+    panel,
+    featured,
+    ranks,
+    orders,
+    symbols,
+    membership_audit,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    report_cross,
 ):
     days, sectors = panel[-1], featured[2]
     receipts, dated, sources, rejected = retained_industry_history(root, snapshots)
     source = study.HERE / "nifty500_buffered_allocation_study.json"
-    expected = {r["bps"]: r for r in json.loads(source.read_text())["results"] if r["arm"] == "industry_ranked_cash"}
+    expected = {
+        r["bps"]: r
+        for r in json.loads(source.read_text())["results"]
+        if r["arm"] == "industry_ranked_cash"
+    }
     grouped = defaultdict(Counter)
     annual = defaultdict(Counter)
     coverage_cache = {}
@@ -4519,15 +5211,20 @@ def industry_sensitivity_accounts(  # noqa: C901 - audited rank, selection and f
         cutoff = (9, 15) if stage.startswith("fill_") else (15, 30)
         key = (isin, day, cutoff)
         if key not in coverage_cache:
-            coverage_cache[key] = historical_industry_flags(isin, industry, day, *cutoff, receipts, dated)
+            coverage_cache[key] = historical_industry_flags(
+                isin, industry, day, *cutoff, receipts, dated
+            )
         reason, supported = membership_audit[day]
         if name not in panel[3].snapshot_for(day).members:
             reason = "outside_overlay"
         elif name not in supported:
             reason = "snapshot_fallback"
         values = {
-            "rows": 1, "missing_static_label_rows": not rotation.has_industry_label(industry),
-            **coverage_cache[key], f"{reason}_rows": 1, "notional_inr": notional,
+            "rows": 1,
+            "missing_static_label_rows": not rotation.has_industry_label(industry),
+            **coverage_cache[key],
+            f"{reason}_rows": 1,
+            "notional_inr": notional,
         }
         grouped[mode, bps, stage, day.year, isin, name, industry].update(values)
         annual[mode, bps, stage, day.year].update(values)
@@ -4535,84 +5232,196 @@ def industry_sensitivity_accounts(  # noqa: C901 - audited rank, selection and f
     results = []
     for mode in ("frozen", "missing_absolute", "strict_exclude"):
         strict = mode == "strict_exclude"
-        groups = sectors if mode == "frozen" else rotation.industry_sensitivity_map(sectors, strict=strict)
+        groups = (
+            sectors
+            if mode == "frozen"
+            else rotation.industry_sensitivity_map(sectors, strict=strict)
+        )
         candidate_panel = (*featured[:2], groups, *featured[3:])
 
         def rank_overlay(key, momentum, classification, day, mode=mode, strict=strict):
-            pool = {s: value for s, value in momentum.items() if classification[s]} if strict else momentum
+            pool = (
+                {s: value for s, value in momentum.items() if classification[s]}
+                if strict
+                else momentum
+            )
             if key == "breadth":
                 for name in pool:
                     record(mode, 0, "ranked", day, name)
             return rotation.peer_relative_rank(pool, classification)
 
         weights = {
-            i: rotation.targets(candidate_panel, i, raw_series=panel[0], rank_overlay=rank_overlay) for i in orders
+            i: rotation.targets(
+                candidate_panel, i, raw_series=panel[0], rank_overlay=rank_overlay
+            )
+            for i in orders
         }
         for i, targets in weights.items():
-            if mode != "frozen" and sum(not rotation.has_industry_label(sectors[s]) for s in targets["breadth"]) > (0 if strict else 2):
+            if mode != "frozen" and sum(
+                not rotation.has_industry_label(sectors[s]) for s in targets["breadth"]
+            ) > (0 if strict else 2):
                 raise ValueError("missing industry position cap failed")
             for name in targets["breadth"]:
                 record(mode, 0, "selected", days[i], name)
 
         for bps in (25, 35, 50, 100):
             curve, fills = matrix_account(
-                panel, candidate_panel, ranks, weights, "breadth_buffer", bps, 1_000_000,
-                actions, locks, entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
+                panel,
+                candidate_panel,
+                ranks,
+                weights,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
             )
             for day, _, name, side, qty, price, _, _ in fills:
                 record(mode, bps, f"fill_{side.lower()}", day, name, qty * price)
-            metrics, _ = summarize(panel, curve, fills, bps, report_cross, share_actions=actions, gap_marks=marks)
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                report_cross,
+                share_actions=actions,
+                gap_marks=marks,
+            )
             if mode == "frozen":
-                for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "turnover_inr", "fees_inr"):
-                    if not isclose(metrics[key], expected[bps][key], rel_tol=1e-10, abs_tol=1e-8):
-                        raise ValueError(f"industry sensitivity changed frozen {key} at {bps} bps")
-            contributions = marked_loss_attribution(panel, curve, fills, actions, bps, gap_marks=marks)
-            missing_pnl = {name: value for name, value in contributions["symbol_net_pnl_inr"].items()
-                           if not rotation.has_industry_label(sectors[name])}
-            results.append({
-                "mode": mode, "bps": bps, "ending_nav_inr": curve[-1], **metrics,
-                "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-                "comparison": practical_gates.compare(metrics, expected[bps]),
-                "return_band": practical_gates.return_band(metrics["cagr"]),
-                "missing_label_marked_pnl_by_symbol_inr": missing_pnl,
-                "missing_label_mean_exposure_pct": sum(
-                    value for label, value in contributions["industry_mean_exposure_pct"].items()
-                    if not rotation.has_industry_label(label)
-                ),
-            })
+                for key in (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "turnover_inr",
+                    "fees_inr",
+                ):
+                    if not isclose(
+                        metrics[key], expected[bps][key], rel_tol=1e-10, abs_tol=1e-8
+                    ):
+                        raise ValueError(
+                            f"industry sensitivity changed frozen {key} at {bps} bps"
+                        )
+            contributions = marked_loss_attribution(
+                panel, curve, fills, actions, bps, gap_marks=marks
+            )
+            missing_pnl = {
+                name: value
+                for name, value in contributions["symbol_net_pnl_inr"].items()
+                if not rotation.has_industry_label(sectors[name])
+            }
+            results.append(
+                {
+                    "mode": mode,
+                    "bps": bps,
+                    "ending_nav_inr": curve[-1],
+                    **metrics,
+                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+                    "comparison": practical_gates.compare(metrics, expected[bps]),
+                    "return_band": practical_gates.return_band(metrics["cagr"]),
+                    "missing_label_marked_pnl_by_symbol_inr": missing_pnl,
+                    "missing_label_mean_exposure_pct": sum(
+                        value
+                        for label, value in contributions[
+                            "industry_mean_exposure_pct"
+                        ].items()
+                        if not rotation.has_industry_label(label)
+                    ),
+                }
+            )
         print("industry classification sensitivity reconciled", mode, flush=True)
-    fields = ("rows", "missing_static_label_rows", "dated_label_rows", "dated_label_matches",
-              "receipt_seen_rows", "receipt_label_matches", "anchor_rows", "dated_notice_rows",
-              "snapshot_fallback_rows", "outside_overlay_rows", "notional_inr")
+    fields = (
+        "rows",
+        "missing_static_label_rows",
+        "dated_label_rows",
+        "dated_label_matches",
+        "receipt_seen_rows",
+        "receipt_label_matches",
+        "anchor_rows",
+        "dated_notice_rows",
+        "snapshot_fallback_rows",
+        "outside_overlay_rows",
+        "notional_inr",
+    )
 
     def coverage_values(counter):
-        return {**{k: int(counter[k]) for k in fields[:-1]}, "notional_inr": counter["notional_inr"]}
+        return {
+            **{k: int(counter[k]) for k in fields[:-1]},
+            "notional_inr": counter["notional_inr"],
+        }
 
-    study.write_csv(study.HERE / "nifty500_industry_coverage_by_isin.csv", [
-        {"mode": mode, "bps": bps, "stage": stage, "year": year, "isin": isin, "symbol": name,
-         "retrospective_label": industry, **coverage_values(values)}
-        for (mode, bps, stage, year, isin, name, industry), values in sorted(grouped.items())
-    ])
-    (study.HERE / "nifty500_industry_coverage_study.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000, "results": results,
-        "annual_coverage": [{"mode": mode, "bps": bps, "stage": stage, "year": year,
-                             **coverage_values(values)}
-                            for (mode, bps, stage, year), values in sorted(annual.items())],
-        "source_evidence": sources, "rejected_receipts": rejected,
-        "frozen_rank_first_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in map(
-            Path, (__file__, rotation.__file__, precommitted.__file__),
-        )},
-    }, indent=2) + "\n")
+    study.write_csv(
+        study.HERE / "nifty500_industry_coverage_by_isin.csv",
+        [
+            {
+                "mode": mode,
+                "bps": bps,
+                "stage": stage,
+                "year": year,
+                "isin": isin,
+                "symbol": name,
+                "retrospective_label": industry,
+                **coverage_values(values),
+            }
+            for (mode, bps, stage, year, isin, name, industry), values in sorted(
+                grouped.items()
+            )
+        ],
+    )
+    (study.HERE / "nifty500_industry_coverage_study.json").write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "results": results,
+                "annual_coverage": [
+                    {
+                        "mode": mode,
+                        "bps": bps,
+                        "stage": stage,
+                        "year": year,
+                        **coverage_values(values),
+                    }
+                    for (mode, bps, stage, year), values in sorted(annual.items())
+                ],
+                "source_evidence": sources,
+                "rejected_receipts": rejected,
+                "frozen_rank_first_sha256": hashlib.sha256(
+                    source.read_bytes()
+                ).hexdigest(),
+                "source_sha256": {
+                    p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in map(
+                        Path,
+                        (__file__, rotation.__file__, precommitted.__file__),
+                    )
+                },
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def audit_sale_followup(  # noqa: C901 - reconcile opportunities, orders, fills and outcomes
-    evidence, featured, fills, bps, locks, announced, regimes,
+    evidence,
+    featured,
+    fills,
+    bps,
+    locks,
+    announced,
+    regimes,
 ):
     days = featured[-1]
     positions = {str(day): i for i, day in enumerate(days)}
-    ledger = {(str(day), symbol, int(sleeve), qty, price)
-              for day, _, symbol, side, qty, price, _, sleeve in fills if side == "BUY"}
+    ledger = {
+        (str(day), symbol, int(sleeve), qty, price)
+        for day, _, symbol, side, qty, price, _, sleeve in fills
+        if side == "BUY"
+    }
     logged = set()
     spending = Counter()
     summaries = defaultdict(Counter)
@@ -4620,7 +5429,10 @@ def audit_sale_followup(  # noqa: C901 - reconcile opportunities, orders, fills 
         status = event["status"]
         decision, symbol, sleeve = event["decision"], event["symbol"], event["sleeve"]
         event["regime"] = regimes[decision]
-        if positions[decision] != positions[event["review"]] + 1 or status == "reserved":
+        if (
+            positions[decision] != positions[event["review"]] + 1
+            or status == "reserved"
+        ):
             raise ValueError("follow-up timing or final status did not reconcile")
         key = (event["review"], sleeve, symbol)
         if key in logged:
@@ -4635,20 +5447,34 @@ def audit_sale_followup(  # noqa: C901 - reconcile opportunities, orders, fills 
             execution = event["execution"]
             if positions[execution] != positions[decision] + 1:
                 raise ValueError("follow-up did not execute at the next open")
-            if (execution, symbol, sleeve, event["filled_shares"], event["raw_open"]) not in ledger:
+            if (
+                execution,
+                symbol,
+                sleeve,
+                event["filled_shares"],
+                event["raw_open"],
+            ) not in ledger:
                 raise ValueError("follow-up fill does not match the execution ledger")
             i = positions[execution]
             window = days[i : i + 5]
             series = featured[0][symbol]
             if len(window) == 5 and all(
-                d in series.date_to_idx and symbol not in locks.get(d, ()) and symbol not in announced.get(d, ())
+                d in series.date_to_idx
+                and symbol not in locks.get(d, ())
+                and symbol not in announced.get(d, ())
                 for d in window
             ):
                 begin = series.bars[series.date_to_idx[window[0]]].open
                 end = series.bars[series.date_to_idx[window[-1]]].close
                 fee = bps / 20000
-                event["five_session_net_pct"] = 100 * (end / begin * (1 - fee) / (1 + fee) - 1)
-        for scope in (("all", "all"), ("regime", event["regime"]), ("year", decision[:4])):
+                event["five_session_net_pct"] = 100 * (
+                    end / begin * (1 - fee) / (1 + fee) - 1
+                )
+        for scope in (
+            ("all", "all"),
+            ("regime", event["regime"]),
+            ("year", decision[:4]),
+        ):
             group = summaries[scope]
             group[status] += 1
             group["candidates"] += 1
@@ -4660,18 +5486,42 @@ def audit_sale_followup(  # noqa: C901 - reconcile opportunities, orders, fills 
     if sum(r["denied_names"] for r in evidence["reviews"]) != len(logged):
         raise ValueError("unaccounted follow-up opportunity")
     return [
-        {"dimension": dim, "value": val, **group, "mean_five_session_net_pct": (
-            group["net_pct_sum"] / group["marked"] if group["marked"] else None
-        )} for (dim, val), group in sorted(summaries.items())
+        {
+            "dimension": dim,
+            "value": val,
+            **group,
+            "mean_five_session_net_pct": (
+                group["net_pct_sum"] / group["marked"] if group["marked"] else None
+            ),
+        }
+        for (dim, val), group in sorted(summaries.items())
     ]
 
 
-def sale_followup_accounts(panel, featured, ranks, orders, actions, locks, blocked, marks, announced, report_cross):
+def sale_followup_accounts(
+    panel,
+    featured,
+    ranks,
+    orders,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    report_cross,
+):
     """Matched rank-first reference, mechanical retry and one conditional trigger."""
     days = panel[-1]
-    weights = {i: rotation.targets(featured, i, raw_series=panel[0], peer_relative=True) for i in orders}
+    weights = {
+        i: rotation.targets(featured, i, raw_series=panel[0], peer_relative=True)
+        for i in orders
+    }
     source = study.HERE / "nifty500_buffered_allocation_study.json"
-    expected = {r["bps"]: r for r in json.loads(source.read_text())["results"] if r["arm"] == "industry_ranked_cash"}
+    expected = {
+        r["bps"]: r
+        for r in json.loads(source.read_text())["results"]
+        if r["arm"] == "industry_ranked_cash"
+    }
     regimes = {str(day): regime_name(day, report_cross) for day in days}
     rows = []
     for bps in (25, 35, 50, 100):
@@ -4679,46 +5529,115 @@ def sale_followup_accounts(panel, featured, ranks, orders, actions, locks, block
         for mode in ("reference", "mechanical", "breakout"):
             evidence = {"reviews": [], "opportunities": []}
             curve, fills = matrix_account(
-                panel, featured, ranks, weights, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced,
+                panel,
+                featured,
+                ranks,
+                weights,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
                 followup=(mode, featured, evidence),
             )
             trade_audit = []
             result, _ = summarize(
-                panel, curve, fills, bps, report_cross, share_actions=actions, gap_marks=marks,
+                panel,
+                curve,
+                fills,
+                bps,
+                report_cross,
+                share_actions=actions,
+                gap_marks=marks,
                 audit_rows=trade_audit,
             )
             if mode == "reference":
-                for k in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "turnover_inr", "fees_inr"):
-                    if not isclose(result[k], expected[bps][k], rel_tol=1e-10, abs_tol=1e-8):
-                        raise ValueError(f"synchronized reference mismatch {k} at {bps} bps")
+                for k in (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "turnover_inr",
+                    "fees_inr",
+                ):
+                    if not isclose(
+                        result[k], expected[bps][k], rel_tol=1e-10, abs_tol=1e-8
+                    ):
+                        raise ValueError(
+                            f"synchronized reference mismatch {k} at {bps} bps"
+                        )
             matched[mode] = {
-                "mode": mode, "bps": bps, "ending_nav_inr": curve[-1],
-                "peak_drawdown_recovery": peak_drawdown_recovery(days, curve), **result,
+                "mode": mode,
+                "bps": bps,
+                "ending_nav_inr": curve[-1],
+                "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+                **result,
                 "entry_fill_audit": trade_audit,
-                "opportunity_summary": audit_sale_followup(evidence, featured, fills, bps, locks, announced, regimes),
+                "opportunity_summary": audit_sale_followup(
+                    evidence, featured, fills, bps, locks, announced, regimes
+                ),
                 **evidence,
-                "comparison": {key: practical_gates.compare(result, row) for key, row in matched.items()},
+                "comparison": {
+                    key: practical_gates.compare(result, row)
+                    for key, row in matched.items()
+                },
             }
             rows.append(matched[mode])
         print(f"follow-up accounts at {bps} bps reconciled", flush=True)
-    (study.HERE / "nifty500_buffered_sale_followup_study.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "rank_first_baseline_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in map(
-            Path, (__file__, rotation.__file__, precommitted.__file__, buffer.__file__, utilization.__file__),
-        )},
-        "results": rows,
-    }, indent=2) + "\n")
+    (study.HERE / "nifty500_buffered_sale_followup_study.json").write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "rank_first_baseline_sha256": hashlib.sha256(
+                    source.read_bytes()
+                ).hexdigest(),
+                "source_sha256": {
+                    p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in map(
+                        Path,
+                        (
+                            __file__,
+                            rotation.__file__,
+                            precommitted.__file__,
+                            buffer.__file__,
+                            utilization.__file__,
+                        ),
+                    )
+                },
+                "results": rows,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
-def industry_leadership_accounts(panel, featured, ranks, orders, actions, locks, blocked, marks, announced, report_cross):
+def industry_leadership_accounts(
+    panel,
+    featured,
+    ranks,
+    orders,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    report_cross,
+):
     days = panel[-1]
     weights = {
         arm: {
             i: rotation.targets(
-                featured, i, raw_series=panel[0], peer_relative=True, industry_leadership=(arm == "leadership"),
-            ) for i in orders
+                featured,
+                i,
+                raw_series=panel[0],
+                peer_relative=True,
+                industry_leadership=(arm == "leadership"),
+            )
+            for i in orders
         }
         for arm in ("reference", "leadership")
     }
@@ -4726,48 +5645,116 @@ def industry_leadership_accounts(panel, featured, ranks, orders, actions, locks,
     for i in orders:
         reference = list(weights["reference"][i]["breadth"])
         candidate = list(weights["leadership"][i]["breadth"])
-        reviews.append({
-            "day": str(days[i]), "regime": regime_name(days[i], report_cross),
-            "reference": reference, "candidate": candidate,
-            "added": [name for name in candidate if name not in reference],
-            "removed": [name for name in reference if name not in candidate],
-        })
+        reviews.append(
+            {
+                "day": str(days[i]),
+                "regime": regime_name(days[i], report_cross),
+                "reference": reference,
+                "candidate": candidate,
+                "added": [name for name in candidate if name not in reference],
+                "removed": [name for name in reference if name not in candidate],
+            }
+        )
     source = study.HERE / "nifty500_buffered_allocation_study.json"
-    expected = {r["bps"]: r for r in json.loads(source.read_text())["results"] if r["arm"] == "industry_ranked_cash"}
+    expected = {
+        r["bps"]: r
+        for r in json.loads(source.read_text())["results"]
+        if r["arm"] == "industry_ranked_cash"
+    }
     results = []
     for bps in (25, 35, 50, 100):
         reference = None
         for arm, targets in weights.items():
             curve, fills = matrix_account(
-                panel, featured, ranks, targets, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
+                panel,
+                featured,
+                ranks,
+                targets,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
             )
-            metrics, _ = summarize(panel, curve, fills, bps, report_cross, share_actions=actions, gap_marks=marks)
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                report_cross,
+                share_actions=actions,
+                gap_marks=marks,
+            )
             if arm == "reference":
-                for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "turnover_inr", "fees_inr"):
-                    if not isclose(metrics[key], expected[bps][key], rel_tol=1e-10, abs_tol=1e-8):
-                        raise ValueError(f"industry leadership changed frozen {key} at {bps} bps")
+                for key in (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "turnover_inr",
+                    "fees_inr",
+                ):
+                    if not isclose(
+                        metrics[key], expected[bps][key], rel_tol=1e-10, abs_tol=1e-8
+                    ):
+                        raise ValueError(
+                            f"industry leadership changed frozen {key} at {bps} bps"
+                        )
                 reference = metrics
-            results.append({
-                "arm": arm, "bps": bps, "ending_nav_inr": curve[-1], **metrics,
-                "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-                "comparison": practical_gates.compare(metrics, reference),
-                "return_band": practical_gates.return_band(metrics["cagr"]),
-            })
+            results.append(
+                {
+                    "arm": arm,
+                    "bps": bps,
+                    "ending_nav_inr": curve[-1],
+                    **metrics,
+                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+                    "comparison": practical_gates.compare(metrics, reference),
+                    "return_band": practical_gates.return_band(metrics["cagr"]),
+                }
+            )
         print(f"industry leadership accounts at {bps} bps reconciled", flush=True)
-    (study.HERE / "nifty500_buffered_industry_leadership.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "rank_first_baseline_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in map(
-            Path, (__file__, rotation.__file__, precommitted.__file__, buffer.__file__, utilization.__file__),
-        )},
-        "reviews": reviews, "results": results,
-    }, indent=2) + "\n")
+    (study.HERE / "nifty500_buffered_industry_leadership.json").write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "rank_first_baseline_sha256": hashlib.sha256(
+                    source.read_bytes()
+                ).hexdigest(),
+                "source_sha256": {
+                    p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in map(
+                        Path,
+                        (
+                            __file__,
+                            rotation.__file__,
+                            precommitted.__file__,
+                            buffer.__file__,
+                            utilization.__file__,
+                        ),
+                    )
+                },
+                "reviews": reviews,
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def published_nifty500_notices(path, days, aliases):
     with path.open(newline="") as stream:
-        publications = sorted({date.fromisoformat(r["published"]) for r in csv.DictReader(stream) if r["index"] == "nifty500"})
+        publications = sorted(
+            {
+                date.fromisoformat(r["published"])
+                for r in csv.DictReader(stream)
+                if r["index"] == "nifty500"
+            }
+        )
     current = None
     events, windows = {}, []
     for day in days:
@@ -4776,11 +5763,19 @@ def published_nifty500_notices(path, days, aliases):
             current = publications[k]
             events = {
                 (aliases.get(ticker, ticker), effective, kind): evidence
-                for (ticker, effective, kind), evidence in membership_notices(path, as_of=current)["nifty500"].items()
+                for (ticker, effective, kind), evidence in membership_notices(
+                    path, as_of=current
+                )["nifty500"].items()
             }
             windows, _ = membership_intervals(events, date.max, {})
         state = {"CUPID": False} if date(2026, 3, 31) <= day < date(2026, 9, 30) else {}
-        state.update({ticker: included for ticker, start, end, included, _ in windows if start <= day < end})
+        state.update(
+            {
+                ticker: included
+                for ticker, start, end, included, _ in windows
+                if start <= day < end
+            }
+        )
         yield day, events, state
 
 
@@ -4796,23 +5791,51 @@ def lagged_official_rosters(root, exchange_days):
         if k < 0:
             continue
         zip_day = date(*row["zip_member_timestamp"][:3])
-        metadata_day = max([zip_day, *(datetime.fromisoformat(t).date() for t in row.get("embedded_pdf_times", []))])
-        activate = max(report_day + timedelta(days=35), metadata_day + timedelta(days=1))
+        metadata_day = max(
+            [
+                zip_day,
+                *(
+                    datetime.fromisoformat(t).date()
+                    for t in row.get("embedded_pdf_times", [])
+                ),
+            ]
+        )
+        activate = max(
+            report_day + timedelta(days=35), metadata_day + timedelta(days=1)
+        )
         bound = monthly_report_identity(provider, exchange_days[k], set(row["symbols"]))
         ids = {isin for isin, _ in bound.values()}
-        rosters.append((activate, report_day, "assumed_pdf_lag", ids, len(row["symbols"]) - len(bound)))
+        rosters.append(
+            (
+                activate,
+                report_day,
+                "assumed_pdf_lag",
+                ids,
+                len(row["symbols"]) - len(bound),
+            )
+        )
     return rosters
 
 
 def apply_roster_transitions(roster, roster_day, day, visible, identity, exchange_days):
     updated = set(roster)
     unresolved = 0
-    for (ticker, effective, _), (published, action, _) in sorted(visible.items(), key=lambda item: item[0][1]):
-        if published >= day or not roster_day < effective <= day or action.startswith("cancel_"):
+    for (ticker, effective, _), (published, action, _) in sorted(
+        visible.items(), key=lambda item: item[0][1]
+    ):
+        if (
+            published >= day
+            or not roster_day < effective <= day
+            or action.startswith("cancel_")
+        ):
             continue
         index = bisect_left(exchange_days, effective)
         before = identity[exchange_days[index - 1]][0].get(ticker) if index else None
-        after = identity[exchange_days[index]][0].get(ticker) if index < len(exchange_days) else None
+        after = (
+            identity[exchange_days[index]][0].get(ticker)
+            if index < len(exchange_days)
+            else None
+        )
         quote = after if action == "add" else before
         if quote is None or (action == "add" and exchange_days[index] > day):
             unresolved += 1
@@ -4824,41 +5847,78 @@ def apply_roster_transitions(roster, roster_day, day, visible, identity, exchang
     return updated, unresolved
 
 
-def membership_integrity_schedules(root, raw, keys, anchored, anchor_day, identity, notice_path, aliases):
+def membership_integrity_schedules(
+    root, raw, keys, anchored, anchor_day, identity, notice_path, aliases
+):
     exchange_days = sorted(identity)
     rosters = lagged_official_rosters(root, exchange_days)
     published_states, official_by_day = {}, {}
     prior, coverage = {}, []
     prior_panel_members = set(keys)
-    for day, visible, state in published_nifty500_notices(notice_path, exchange_days, aliases):
+    for day, visible, state in published_nifty500_notices(
+        notice_path, exchange_days, aliases
+    ):
         published_states[day] = state
         active = max(
             (r for r in rosters if r[0] <= day < r[0] + timedelta(days=35)),
-            key=lambda r: (r[1], r[2] == "archive_csv", r[0]), default=None,
+            key=lambda r: (r[1], r[2] == "archive_csv", r[0]),
+            default=None,
         )
         if active is None or day == anchor_day:
             if study.START <= day <= study.END:
-                coverage.append({"day": str(day), "source": "october_anchor" if day == anchor_day else "unresolved_prefix_fallback"})
+                coverage.append(
+                    {
+                        "day": str(day),
+                        "source": "october_anchor"
+                        if day == anchor_day
+                        else "unresolved_prefix_fallback",
+                    }
+                )
             continue
         activate, roster_day, source, roster, unbound = active
-        ids, unresolved = apply_roster_transitions(roster, roster_day, day, visible, identity, exchange_days)
-        if state.get("CUPID") is False and (cupid := identity[day][1].get("CUPID")) is not None:
+        ids, unresolved = apply_roster_transitions(
+            roster, roster_day, day, visible, identity, exchange_days
+        )
+        if (
+            state.get("CUPID") is False
+            and (cupid := identity[day][1].get("CUPID")) is not None
+        ):
             ids.discard(cupid)
         official_by_day[day] = ids
         if study.START <= day <= study.END:
-            quoted = {isin for isin, series in identity[day][0].values() if series == "EQ"}
-            coverage.append({
-                "day": str(day), "source": source, "roster_day": str(roster_day), "activation": str(activate),
-                "original_roster_rows": len(roster) + unbound, "unbound_source_tickers": unbound,
-                "notice_additions": len(ids - roster), "notice_removals": len(roster - ids),
-                "unresolved_notice_changes": unresolved, "roster_isins_after_notices": len(ids),
-                "outside_retained_panel": len(ids - prior_panel_members),
-                "in_panel_no_eq_quote": len((ids & prior_panel_members) - quoted),
-                "eligible_with_eq": len(ids & prior_panel_members & quoted),
-            })
-    for arm, roster_days in (("notice_prefix", None), ("lagged_rosters", official_by_day)):
+            quoted = {
+                isin for isin, series in identity[day][0].values() if series == "EQ"
+            }
+            coverage.append(
+                {
+                    "day": str(day),
+                    "source": source,
+                    "roster_day": str(roster_day),
+                    "activation": str(activate),
+                    "original_roster_rows": len(roster) + unbound,
+                    "unbound_source_tickers": unbound,
+                    "notice_additions": len(ids - roster),
+                    "notice_removals": len(roster - ids),
+                    "unresolved_notice_changes": unresolved,
+                    "roster_isins_after_notices": len(ids),
+                    "outside_retained_panel": len(ids - prior_panel_members),
+                    "in_panel_no_eq_quote": len((ids & prior_panel_members) - quoted),
+                    "eligible_with_eq": len(ids & prior_panel_members & quoted),
+                }
+            )
+    for arm, roster_days in (
+        ("notice_prefix", None),
+        ("lagged_rosters", official_by_day),
+    ):
         candidate, blocked, _, _ = sparse_membership_schedule(
-            raw, keys, anchored, anchor_day, identity, [], published_states=published_states, official_rosters=roster_days,
+            raw,
+            keys,
+            anchored,
+            anchor_day,
+            identity,
+            [],
+            published_states=published_states,
+            official_rosters=roster_days,
         )
         prior[arm] = candidate, blocked
     return prior, coverage, Counter(source for _, _, source, _, _ in rosters)
@@ -4867,13 +5927,20 @@ def membership_integrity_schedules(root, raw, keys, anchored, anchor_day, identi
 def audit_legacy_session_calendar(root):  # noqa: C901 - validate retained bytes and separate potential calendar additions
     pinned = study.HERE / "universe_sources.json"
     price = study.HERE / "official_nifty500_price.json"
-    hashes = {date.fromisoformat(day): digest for day, digest in json.loads(pinned.read_text())["archive_digests"].items()}
+    hashes = {
+        date.fromisoformat(day): digest
+        for day, digest in json.loads(pinned.read_text())["archive_digests"].items()
+    }
     added_day = date(2020, 7, 13)
     provider = NseBhavcopyProvider(storage_root=root)
     added = provider._read_cached_session(added_day)
     if added is None or added_day in hashes:
-        raise ValueError("July 13 archive missing or observed original calendar changed")
-    official = official_nifty500_price([day for day in sorted(hashes) if day >= study.START], price)
+        raise ValueError(
+            "July 13 archive missing or observed original calendar changed"
+        )
+    official = official_nifty500_price(
+        [day for day in sorted(hashes) if day >= study.START], price
+    )
     hits = []
     legacy = {day: digest for day, digest in hashes.items() if day.year < 2024}
     for day, digest in {**legacy, added_day: added.sha256}.items():
@@ -4883,7 +5950,10 @@ def audit_legacy_session_calendar(root):  # noqa: C901 - validate retained bytes
             raise ValueError(f"raw calendar archive changed on {day}")
         with ZipFile(io.BytesIO(body)) as archive:
             member = archive.namelist()[0]
-            if member.rsplit("/", 1)[-1].casefold() != _session_url(day).rsplit("/", 1)[-1].removesuffix(".zip").casefold():
+            if (
+                member.rsplit("/", 1)[-1].casefold()
+                != _session_url(day).rsplit("/", 1)[-1].removesuffix(".zip").casefold()
+            ):
                 continue
             payload = archive.read(member)
         stamp = day.strftime("%d-%b-%y").casefold()
@@ -4891,14 +5961,30 @@ def audit_legacy_session_calendar(root):  # noqa: C901 - validate retained bytes
         if not any(label.encode() in payload.lower() for label in labels):
             continue
         short_rows = [
-            row for row in csv.DictReader(io.StringIO(payload.decode("utf-8-sig")))
-            if str(row.get("TIMESTAMP", "")).strip().casefold() in labels and row.get("SERIES") in {"EQ", "BE"}
+            row
+            for row in csv.DictReader(io.StringIO(payload.decode("utf-8-sig")))
+            if str(row.get("TIMESTAMP", "")).strip().casefold() in labels
+            and row.get("SERIES") in {"EQ", "BE"}
         ]
         if short_rows:
-            hits.append({"session": str(day), "pinned": day in hashes, "raw_sha256": digest,
-                         "eligible_series_short_timestamps": len(short_rows)})
-    active_rows = [r for r in added.rows if r.isin not in added.invalid_keys and r.symbol not in added.invalid_keys]
-    reliance = [r for r in active_rows if r.isin == "INE002A01018" and r.symbol == "RELIANCE" and r.series == "EQ"]
+            hits.append(
+                {
+                    "session": str(day),
+                    "pinned": day in hashes,
+                    "raw_sha256": digest,
+                    "eligible_series_short_timestamps": len(short_rows),
+                }
+            )
+    active_rows = [
+        r
+        for r in added.rows
+        if r.isin not in added.invalid_keys and r.symbol not in added.invalid_keys
+    ]
+    reliance = [
+        r
+        for r in active_rows
+        if r.isin == "INE002A01018" and r.symbol == "RELIANCE" and r.series == "EQ"
+    ]
     payload = {
         "pinned_sources_sha256": hashlib.sha256(pinned.read_bytes()).hexdigest(),
         "pinned_archive_sessions": len(hashes),
@@ -4910,40 +5996,73 @@ def audit_legacy_session_calendar(root):  # noqa: C901 - validate retained bytes
         "candidate_index_price_present": added_day in official,
         "candidate_rows_parsed": len(added.rows),
         "candidate_unambiguous_rows": len(active_rows),
-        "candidate_unambiguous_positive_volume_eq": sum(row.series == "EQ" and row.volume > 0 for row in active_rows),
+        "candidate_unambiguous_positive_volume_eq": sum(
+            row.series == "EQ" and row.volume > 0 for row in active_rows
+        ),
         "candidate_reliance_eq_identity_confirmed": len(reliance) == 1,
         "candidate_grid_count_if_added": sum(day >= study.START for day in hashes) + 1,
         "pinned_grid_changed": False,
     }
-    (study.HERE / "nifty500_legacy_timestamp_calendar_audit.json").write_text(json.dumps(payload, indent=2) + "\n")
-    print(f"{len(legacy)} pinned legacy archives checked; candidate admitted EQ rows: {payload['candidate_unambiguous_positive_volume_eq']}", flush=True)
+    (study.HERE / "nifty500_legacy_timestamp_calendar_audit.json").write_text(
+        json.dumps(payload, indent=2) + "\n"
+    )
+    print(
+        f"{len(legacy)} pinned legacy archives checked; candidate admitted EQ rows: {payload['candidate_unambiguous_positive_volume_eq']}",
+        flush=True,
+    )
 
 
 def calendar_restoration_receipt(root):
     pinned = study.HERE / "universe_sources.json"
-    receipt = json.loads((study.HERE / "nifty500_legacy_timestamp_calendar_audit.json").read_text())
+    receipt = json.loads(
+        (study.HERE / "nifty500_legacy_timestamp_calendar_audit.json").read_text()
+    )
     day = date(2020, 7, 13)
     parsed = NseBhavcopyProvider(storage_root=root)._read_cached_session(day)
-    if (receipt["candidate_session"] != str(day)
-            or receipt["pinned_sources_sha256"] != hashlib.sha256(pinned.read_bytes()).hexdigest()
-            or parsed is None or parsed.sha256 != receipt["candidate_bhavcopy_sha256"]
-            or len(parsed.rows) != receipt["candidate_rows_parsed"]):
+    if (
+        receipt["candidate_session"] != str(day)
+        or receipt["pinned_sources_sha256"]
+        != hashlib.sha256(pinned.read_bytes()).hexdigest()
+        or parsed is None
+        or parsed.sha256 != receipt["candidate_bhavcopy_sha256"]
+        or len(parsed.rows) != receipt["candidate_rows_parsed"]
+    ):
         raise ValueError("restored session differs from the audited archive")
     return receipt
 
 
 def retained_roster_bar_recovery(root):  # noqa: C901 - scoped provenance, identity, and coverage reconciliation
     source = study.HERE / "universe_sources.json"
-    digests = {date.fromisoformat(day): sha for day, sha in json.loads(source.read_text())["archive_digests"].items()}
+    digests = {
+        date.fromisoformat(day): sha
+        for day, sha in json.loads(source.read_text())["archive_digests"].items()
+    }
     days = sorted(digests)
     roster_source = study.HERE / "nifty500_membership_return_sensitivity.json"
-    covered = [row for row in json.loads(roster_source.read_text())["coverage_by_session"] if "roster_day" in row]
+    covered = [
+        row
+        for row in json.loads(roster_source.read_text())["coverage_by_session"]
+        if "roster_day" in row
+    ]
     anchor, _ = snapshot(root, "nifty500", "nifty100-nifty500.json", 501)
     frozen_ids = {row[0] for row in anchor.values()}
-    by_key = {(str(start), str(report), kind): ids for start, report, kind, ids, _ in lagged_official_rosters(root, days)}
-    window_ids = {date.fromisoformat(row["day"]): by_key[row["activation"], row["roster_day"], row["source"]] for row in covered}
+    by_key = {
+        (str(start), str(report), kind): ids
+        for start, report, kind, ids, _ in lagged_official_rosters(root, days)
+    }
+    window_ids = {
+        date.fromisoformat(row["day"]): by_key[
+            row["activation"], row["roster_day"], row["source"]
+        ]
+        for row in covered
+    }
     roster_ids = set().union(*window_ids.values()) - frozen_ids
-    notice_names = {ticker for ticker, _, _ in membership_notices(study.HERE / "historical_membership_notices.csv")["nifty500"]}
+    notice_names = {
+        ticker
+        for ticker, _, _ in membership_notices(
+            study.HERE / "historical_membership_notices.csv"
+        )["nifty500"]
+    }
     provider = NseBhavcopyProvider(storage_root=root)
     histories = defaultdict(list)
     ticker_labels = defaultdict(set)
@@ -4955,8 +6074,13 @@ def retained_roster_bar_recovery(root):  # noqa: C901 - scoped provenance, ident
         seen = Counter(row.symbol for row in saved.rows if row.volume > 0)
         daily = defaultdict(list)
         for row in saved.rows:
-            if (row.isin in roster_ids and row.volume > 0 and row.symbol not in saved.invalid_keys
-                    and row.isin not in saved.invalid_keys and seen[row.symbol] == 1):
+            if (
+                row.isin in roster_ids
+                and row.volume > 0
+                and row.symbol not in saved.invalid_keys
+                and row.isin not in saved.invalid_keys
+                and seen[row.symbol] == 1
+            ):
                 daily[row.isin].append(row)
         for isin, rows in daily.items():
             if len(rows) != 1:
@@ -4977,21 +6101,39 @@ def retained_roster_bar_recovery(root):  # noqa: C901 - scoped provenance, ident
         quoted = histories[isin]
         lookup = {index: n for n, index in enumerate(quoted)}
         overlap = [index for index in eligible if index in lookup]
-        history_ready = sum(lookup[index] >= 240 and quoted[lookup[index] - 240] == index - 240 for index in overlap)
-        counts.append({
-            "isin": isin, "observed_tickers": sorted(ticker_labels[isin]),
-            "source_roster_sessions": len(eligible), "verified_eq_roster_sessions": len(overlap),
-            "with_consecutive_241_session_history": history_ready,
-            "first_verified_eq_session": str(days[quoted[0]]) if quoted else None,
-            "last_verified_eq_session": str(days[quoted[-1]]) if quoted else None,
-        })
-    (study.HERE / "nifty500_retained_roster_bar_recovery.json").write_text(json.dumps({
-        "freeze_receipt_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "input_coverage_sha256": hashlib.sha256(roster_source.read_bytes()).hexdigest(),
-        "sessions_checked_including_warmup": len(days), "dated_roster_sessions": len(window_ids),
-        "basis": "source roster before notice transitions; disjoint from October snapshot and any recognized notice ticker",
-        "scope": counts,
-    }, indent=2) + "\n")
+        history_ready = sum(
+            lookup[index] >= 240 and quoted[lookup[index] - 240] == index - 240
+            for index in overlap
+        )
+        counts.append(
+            {
+                "isin": isin,
+                "observed_tickers": sorted(ticker_labels[isin]),
+                "source_roster_sessions": len(eligible),
+                "verified_eq_roster_sessions": len(overlap),
+                "with_consecutive_241_session_history": history_ready,
+                "first_verified_eq_session": str(days[quoted[0]]) if quoted else None,
+                "last_verified_eq_session": str(days[quoted[-1]]) if quoted else None,
+            }
+        )
+    (study.HERE / "nifty500_retained_roster_bar_recovery.json").write_text(
+        json.dumps(
+            {
+                "freeze_receipt_sha256": hashlib.sha256(
+                    source.read_bytes()
+                ).hexdigest(),
+                "input_coverage_sha256": hashlib.sha256(
+                    roster_source.read_bytes()
+                ).hexdigest(),
+                "sessions_checked_including_warmup": len(days),
+                "dated_roster_sessions": len(window_ids),
+                "basis": "source roster before notice transitions; disjoint from October snapshot and any recognized notice ticker",
+                "scope": counts,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def probe_pre_2015_nifty500_membership(root):
@@ -5002,7 +6144,9 @@ def probe_pre_2015_nifty500_membership(root):
     ]
     with ThreadPoolExecutor(max_workers=3) as pool:
         for (year, month), outcome in zip(
-            periods, pool.map(lambda ym: recover_monthly_membership_report(root, *ym), periods), strict=True,
+            periods,
+            pool.map(lambda ym: recover_monthly_membership_report(root, *ym), periods),
+            strict=True,
         ):
             print(f"{year}-{month:02d} {outcome}", flush=True)
 
@@ -5016,7 +6160,10 @@ def recover_pre_2015_archive(root):  # noqa: C901 - bounded extraction, provenan
         day = date.fromisoformat(Path(relative).stem)
         if not date(2011, 1, 1) <= day < date(2013, 12, 2):
             continue
-        with ZipFile(import_dir / relative) as archive, archive.open(archive.namelist()[0]) as rows:
+        with (
+            ZipFile(import_dir / relative) as archive,
+            archive.open(archive.namelist()[0]) as rows,
+        ):
             header = rows.readline().decode().strip().split(",")
         if "ISIN" not in header:
             legacy_without_isin[day.year] += 1
@@ -5029,7 +6176,11 @@ def recover_pre_2015_archive(root):  # noqa: C901 - bounded extraction, provenan
         try:
             cached = provider._read_cached_session(day)
             if cached is not None:
-                status = "verified_existing" if cached.sha256 == digest else "cached_digest_mismatch"
+                status = (
+                    "verified_existing"
+                    if cached.sha256 == digest
+                    else "cached_digest_mismatch"
+                )
                 return day, status
             response = provider._get(_session_url(day), "application/zip")
             if response.status_code != 200:
@@ -5047,21 +6198,43 @@ def recover_pre_2015_archive(root):  # noqa: C901 - bounded extraction, provenan
     # Extend the continuous retained history backwards in bounded batches.
     with ThreadPoolExecutor(max_workers=4) as pool:
         for offset in range(0, len(items), 30):
-            batch = dict(pool.map(recover, items[offset:offset + 30]))
+            batch = dict(pool.map(recover, items[offset : offset + 30]))
             receipts.update(batch)
             if any(reason == "RATE_LIMITED" for reason in batch.values()):
                 break
-            if sum(r in {"downloaded_verified", "verified_existing"} for r in batch.values()) < len(batch) / 2:
+            if (
+                sum(
+                    r in {"downloaded_verified", "verified_existing"}
+                    for r in batch.values()
+                )
+                < len(batch) / 2
+            ):
                 break
-    (study.HERE / "nifty500_pre2015_archive_readiness.json").write_text(json.dumps({
-        "inventory_sha256": hashlib.sha256((import_dir / "inventory.json").read_bytes()).hexdigest(),
-        "candidate_observed_sessions_with_isin_by_year": Counter(day.year for day in candidates),
-        "local_legacy_sessions_without_isin_by_year": legacy_without_isin,
-        "not_attempted": len(candidates) - len(receipts),
-        "receipt_status_by_date": {str(day): status for day, status in receipts.items()},
-        "requires_authoritative_calendar_and_point_in_time_membership": True,
-    }, indent=2) + "\n")
-    print(dict(Counter(receipts.values())), "archive records verified or attempted", flush=True)
+    (study.HERE / "nifty500_pre2015_archive_readiness.json").write_text(
+        json.dumps(
+            {
+                "inventory_sha256": hashlib.sha256(
+                    (import_dir / "inventory.json").read_bytes()
+                ).hexdigest(),
+                "candidate_observed_sessions_with_isin_by_year": Counter(
+                    day.year for day in candidates
+                ),
+                "local_legacy_sessions_without_isin_by_year": legacy_without_isin,
+                "not_attempted": len(candidates) - len(receipts),
+                "receipt_status_by_date": {
+                    str(day): status for day, status in receipts.items()
+                },
+                "requires_authoritative_calendar_and_point_in_time_membership": True,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    print(
+        dict(Counter(receipts.values())),
+        "archive records verified or attempted",
+        flush=True,
+    )
 
 
 def dixon_successor_evidence(root, keys, panel, actions, locks):
@@ -5073,9 +6246,14 @@ def dixon_successor_evidence(root, keys, panel, actions, locks):
         "exchange_16_march": "https://www.msei.in/SX-Content/Circulars/2021/March/Circular-10209.pdf",
         "nse_actions": "https://www.nseindia.in/companies-listing/corporate-filings-actions?symbol=DIXON",
     }
-    expected = {date(2021, 3, 17): (old_isin, "20074.95"), split: (old_isin, "4240.30"),
-                transition: (new_isin, "4267.25")}
-    return verified_five_for_one_successor(root, keys, panel, actions, locks, "DIXON", split, transition, notices, expected)
+    expected = {
+        date(2021, 3, 17): (old_isin, "20074.95"),
+        split: (old_isin, "4240.30"),
+        transition: (new_isin, "4267.25"),
+    }
+    return verified_five_for_one_successor(
+        root, keys, panel, actions, locks, "DIXON", split, transition, notices, expected
+    )
 
 
 def irctc_successor_evidence(root, keys, panel, actions, locks):
@@ -5086,9 +6264,14 @@ def irctc_successor_evidence(root, keys, panel, actions, locks):
         "mse_corporate_record": "https://www.msei.in/corporates/corporate-securities-information/corporate-update/default?symbol=IRCTC&type=4&vmode=f",
         "nse_issuer_identity": "https://nsearchives.nseindia.com/corporate/ixbrl/INTEGRATED_FILING_GOVERNANCE_202349_19102026173335_iXBRL_WEB.html",
     }
-    expected = {date(2021, 10, 27): (old_isin, "4130.15"), split: (old_isin, "913.50"),
-                transition: (new_isin, "845.70")}
-    return verified_five_for_one_successor(root, keys, panel, actions, locks, "IRCTC", split, transition, notices, expected)
+    expected = {
+        date(2021, 10, 27): (old_isin, "4130.15"),
+        split: (old_isin, "913.50"),
+        transition: (new_isin, "845.70"),
+    }
+    return verified_five_for_one_successor(
+        root, keys, panel, actions, locks, "IRCTC", split, transition, notices, expected
+    )
 
 
 def vtl_successor_evidence(root, keys, panel, actions, locks):
@@ -5096,74 +6279,154 @@ def vtl_successor_evidence(root, keys, panel, actions, locks):
 
     old_isin, new_isin = "INE825A01012", "INE825A01020"
     split, transition = date(2022, 3, 24), date(2022, 3, 25)
-    notices = {"nse_listing_circular": "https://archives.nseindia.com/content/circulars/CML51707.pdf"}
-    actions_source = LegacyAsOfProvider(storage_root=root, as_of=study.END).retained_action_notices(2022)
+    notices = {
+        "nse_listing_circular": "https://archives.nseindia.com/content/circulars/CML51707.pdf"
+    }
+    actions_source = LegacyAsOfProvider(
+        storage_root=root, as_of=study.END
+    ).retained_action_notices(2022)
     receipts = []
     for digest, rows in actions_source.items():
-        matches = [row for row in rows if row.get("symbol") == "VTL" and row.get("isin") == old_isin
-                   and row.get("exDate") == "24-Mar-2022" and row.get("recDate") == "26-Mar-2022"
-                   and row.get("subject") == "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share"]
+        matches = [
+            row
+            for row in rows
+            if row.get("symbol") == "VTL"
+            and row.get("isin") == old_isin
+            and row.get("exDate") == "24-Mar-2022"
+            and row.get("recDate") == "26-Mar-2022"
+            and row.get("subject")
+            == "Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share"
+        ]
         if len(matches) != 1:
-            raise ValueError("VTL split notice differs from the verified March 2022 terms")
+            raise ValueError(
+                "VTL split notice differs from the verified March 2022 terms"
+            )
         receipts.append(digest)
     if not receipts:
         raise ValueError("VTL split notices are missing")
-    expected = {date(2022, 3, 23): (old_isin, "2638.95"), split: (old_isin, "539.95"),
-                transition: (new_isin, "543.15")}
+    expected = {
+        date(2022, 3, 23): (old_isin, "2638.95"),
+        split: (old_isin, "539.95"),
+        transition: (new_isin, "543.15"),
+    }
     transfers, locks, evidence = verified_five_for_one_successor(
-        root, keys, panel, actions, locks, "VTL", split, transition, notices, expected,
+        root,
+        keys,
+        panel,
+        actions,
+        locks,
+        "VTL",
+        split,
+        transition,
+        notices,
+        expected,
     )
     return transfers, locks, {**evidence, "action_receipts": sorted(receipts)}
 
 
 def split_successor_units(fills, old, new, split, transition, factor):
     """Diagnose units crossing the two verified sessions without inventing fills."""
-    quantity = sum((1 if side == "BUY" else -1) * shares for day, _, name, side, shares, *_ in fills
-                   if day < split and name == old)
-    during = [fill for fill in fills if split <= fill[0] <= transition and fill[2] in {old, new}]
+    quantity = sum(
+        (1 if side == "BUY" else -1) * shares
+        for day, _, name, side, shares, *_ in fills
+        if day < split and name == old
+    )
+    during = [
+        fill
+        for fill in fills
+        if split <= fill[0] <= transition and fill[2] in {old, new}
+    ]
     if during:
         raise ValueError("successor event had a fill while its identity was locked")
-    return {"old_isin": old, "successor_isin": new, "units_before_split": quantity,
-            "units_after_split": quantity * factor, "units_transferred_at_close": quantity * factor}
+    return {
+        "old_isin": old,
+        "successor_isin": new,
+        "units_before_split": quantity,
+        "units_after_split": quantity * factor,
+        "units_transferred_at_close": quantity * factor,
+    }
 
 
-def verified_five_for_one_successor(root, keys, panel, actions, locks, symbol, split, transition, notices, expected):
+def verified_five_for_one_successor(
+    root, keys, panel, actions, locks, symbol, split, transition, notices, expected
+):
     predecessor, successor = (keys[expected[day][0]] for day in (split, transition))
     provider = NseBhavcopyProvider(storage_root=root)
     quotes = []
     for day, (isin, close) in expected.items():
         archive = provider._read_cached_session(day)
-        rows = [row for row in archive.rows if row.symbol == symbol and row.series == "EQ"] if archive else []
-        if (len(rows) != 1 or rows[0].isin != isin or Decimal(str(rows[0].close)) != Decimal(close)
-                or symbol in archive.invalid_keys or isin in archive.invalid_keys):
+        rows = (
+            [row for row in archive.rows if row.symbol == symbol and row.series == "EQ"]
+            if archive
+            else []
+        )
+        if (
+            len(rows) != 1
+            or rows[0].isin != isin
+            or Decimal(str(rows[0].close)) != Decimal(close)
+            or symbol in archive.invalid_keys
+            or isin in archive.invalid_keys
+        ):
             raise ValueError(f"{symbol} successor quote evidence differs on {day}")
-        quotes.append({"day": str(day), "isin": isin, "close_inr": close, "sha256": archive.sha256})
-    old_quotes, new_quotes = panel[0][predecessor].date_to_idx, panel[0][successor].date_to_idx
-    if (split not in old_quotes or transition in old_quotes
-            or transition not in new_quotes or any(day < transition for day in new_quotes)
-            or actions.get(split, {}).get(predecessor) != 5
-            or any((day != split or key != predecessor) and key in {predecessor, successor}
-                   for day in (split, transition) for key in actions.get(day, {}))):
-        raise ValueError(f"{symbol} needs a single already-booked five-for-one split and nonoverlapping raw identities")
+        quotes.append(
+            {
+                "day": str(day),
+                "isin": isin,
+                "close_inr": close,
+                "sha256": archive.sha256,
+            }
+        )
+    old_quotes, new_quotes = (
+        panel[0][predecessor].date_to_idx,
+        panel[0][successor].date_to_idx,
+    )
+    if (
+        split not in old_quotes
+        or transition in old_quotes
+        or transition not in new_quotes
+        or any(day < transition for day in new_quotes)
+        or actions.get(split, {}).get(predecessor) != 5
+        or any(
+            (day != split or key != predecessor) and key in {predecessor, successor}
+            for day in (split, transition)
+            for key in actions.get(day, {})
+        )
+    ):
+        raise ValueError(
+            f"{symbol} needs a single already-booked five-for-one split and nonoverlapping raw identities"
+        )
     transfer_locks = {day: set(names) for day, names in locks.items()}
     for day in (split, transition):
         transfer_locks.setdefault(day, set()).update((predecessor, successor))
-    return {transition: {predecessor: successor}}, transfer_locks, {
-        "notices": notices, "quotes": quotes, "already_booked_split": str(split), "split_factor": 5,
-        "successor_at_close": str(transition), "first_successor_trade_after_transition": True,
-    }
+    return (
+        {transition: {predecessor: successor}},
+        transfer_locks,
+        {
+            "notices": notices,
+            "quotes": quotes,
+            "already_booked_split": str(split),
+            "split_factor": 5,
+            "successor_at_close": str(transition),
+            "first_successor_trade_after_transition": True,
+        },
+    )
 
 
 def market_volatility_schedule(days, quotes):
     """Annualized close-to-close volatility on the exact observed decision calendar."""
     if list(days) != sorted(set(days)) or any(
-        day not in quotes or not isfinite(quotes[day]) or quotes[day] <= 0 for day in days
+        day not in quotes or not isfinite(quotes[day]) or quotes[day] <= 0
+        for day in days
     ):
-        raise ValueError("volatility needs ordered sessions with a real positive index close")
+        raise ValueError(
+            "volatility needs ordered sessions with a real positive index close"
+        )
     closes = [quotes[day] for day in days]
-    returns = [after / before - 1 for before, after in zip(closes, closes[1:], strict=False)]
+    returns = [
+        after / before - 1 for before, after in zip(closes, closes[1:], strict=False)
+    ]
     return {
-        day: (statistics.stdev(returns[i - 20:i]) * sqrt(252) if i >= 20 else None)
+        day: (statistics.stdev(returns[i - 20 : i]) * sqrt(252) if i >= 20 else None)
         for i, day in enumerate(days)
     }
 
@@ -5182,64 +6445,126 @@ def volatility_execution_windows(days, schedule):
     for i, day in enumerate(days):
         previous = schedule[days[i - 1]] if i else None
         earlier = schedule[days[i - 2]] if i > 1 else None
-        states[day] = "warmup" if previous is None else ("elevated" if previous > 0.25 else "ordinary")
+        states[day] = (
+            "warmup"
+            if previous is None
+            else ("elevated" if previous > 0.25 else "ordinary")
+        )
         if earlier is not None and earlier > 0.25 and states[day] == "ordinary":
-            rebounds.update(days[i:i + 10])
+            rebounds.update(days[i : i + 10])
     return states, rebounds
 
 
-def volatility_attribution(days, reference, capped, daily_reference, daily_capped, schedule, quotes, cross):
+def volatility_attribution(
+    days, reference, capped, daily_reference, daily_capped, schedule, quotes, cross
+):
     states, rebounds = volatility_execution_windows(days, schedule)
     previous = dict(zip(days[1:], days[:-1], strict=True))
     groups = defaultdict(list)
     for i, day in enumerate(days):
-        group_keys = [("year", str(day.year)), ("regime", regime_name(day, cross)), ("risk", states[day])]
+        group_keys = [
+            ("year", str(day.year)),
+            ("regime", regime_name(day, cross)),
+            ("risk", states[day]),
+        ]
         if day in rebounds:
             group_keys.append(("subset", "rebound_10_sessions"))
         if states[day] == "elevated" and quotes[day] > quotes[previous[day]]:
             group_keys.append(("subset", "positive_index_during_elevated_volatility"))
         row = (
-            reference[i + 1] / reference[i] - 1, capped[i + 1] / capped[i] - 1,
-            daily_reference[i]["exposure_pct"], daily_capped[i]["exposure_pct"],
+            reference[i + 1] / reference[i] - 1,
+            capped[i + 1] / capped[i] - 1,
+            daily_reference[i]["exposure_pct"],
+            daily_capped[i]["exposure_pct"],
         )
         for key in group_keys:
             groups[key].append(row)
     result = []
     for (dimension, label), rows in sorted(groups.items()):
         a, b, ea, eb = zip(*rows, strict=True)
-        result.append({
-            "dimension": dimension, "label": label, "sessions": len(rows),
-            "reference_compounded_pct": 100 * (prod(1 + r for r in a) - 1),
-            "cap_compounded_pct": 100 * (prod(1 + r for r in b) - 1),
-            "capped_minus_reference_log_return_points": 100 * sum(log1p(y) - log1p(x) for x, y in zip(a, b, strict=True)),
-            "reference_mean_exposure_pct": statistics.mean(ea), "cap_mean_exposure_pct": statistics.mean(eb),
-        })
+        result.append(
+            {
+                "dimension": dimension,
+                "label": label,
+                "sessions": len(rows),
+                "reference_compounded_pct": 100 * (prod(1 + r for r in a) - 1),
+                "cap_compounded_pct": 100 * (prod(1 + r for r in b) - 1),
+                "capped_minus_reference_log_return_points": 100
+                * sum(log1p(y) - log1p(x) for x, y in zip(a, b, strict=True)),
+                "reference_mean_exposure_pct": statistics.mean(ea),
+                "cap_mean_exposure_pct": statistics.mean(eb),
+            }
+        )
     return result
 
 
 def volatility_cap_accounts(  # noqa: C901 - fixed treatments, paired attribution and ledger reconciliation
-    root, panel, raw, featured, ranks, orders, keys, alternatives, actions, locks, blocked, marks, announced, report_cross,
+    root,
+    panel,
+    raw,
+    featured,
+    ranks,
+    orders,
+    keys,
+    alternatives,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    report_cross,
 ):
     days = panel[-1]
     price_source = study.HERE / "official_nifty500_price.json"
     quotes = official_nifty500_price(days, price_source)
     schedule = market_volatility_schedule(days, quotes)
     states, rebounds = volatility_execution_windows(days, schedule)
-    transfers, corrected_locks, _ = dixon_successor_evidence(root, keys, panel, actions, locks)
+    transfers, corrected_locks, _ = dixon_successor_evidence(
+        root, keys, panel, actions, locks
+    )
     replay_source = study.HERE / "nifty500_membership_successor_replay.json"
-    expected = {(row["arm"], row["bps"]): row for row in json.loads(replay_source.read_text())["results"]}
+    expected = {
+        (row["arm"], row["bps"]): row
+        for row in json.loads(replay_source.read_text())["results"]
+    }
     lagged, lagged_blocked = alternatives["lagged_rosters"]
     lagged_features = membership_cross_section((*featured[:3], lagged[3], days))
     scenarios = {
         "original": (panel, featured, blocked, locks, None, "reference"),
-        "lagged_dixon": (lagged, lagged_features, lagged_blocked, corrected_locks, transfers, "lagged_rosters"),
+        "lagged_dixon": (
+            lagged,
+            lagged_features,
+            lagged_blocked,
+            corrected_locks,
+            transfers,
+            "lagged_rosters",
+        ),
     }
     results = []
-    for name, (candidate, features, exclusions, mode_locks, mode_transfers, expected_arm) in scenarios.items():
-        weights = {i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True) for i in orders}
+    for name, (
+        candidate,
+        features,
+        exclusions,
+        mode_locks,
+        mode_transfers,
+        expected_arm,
+    ) in scenarios.items():
+        weights = {
+            i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True)
+            for i in orders
+        }
         changed = {
-            days[i]: (sum(row["breadth"].values()), sum(cap_market_volatility_weights(row["breadth"], schedule[days[i]]).values()))
-            for i, row in weights.items() if cap_market_volatility_weights(row["breadth"], schedule[days[i]]) is not row["breadth"]
+            days[i]: (
+                sum(row["breadth"].values()),
+                sum(
+                    cap_market_volatility_weights(
+                        row["breadth"], schedule[days[i]]
+                    ).values()
+                ),
+            )
+            for i, row in weights.items()
+            if cap_market_volatility_weights(row["breadth"], schedule[days[i]])
+            is not row["breadth"]
         }
         for bps in (25, 35, 50, 100):
             baseline = None
@@ -5253,51 +6578,130 @@ def volatility_cap_accounts(  # noqa: C901 - fixed treatments, paired attributio
                     return capped
 
                 curve, fills = matrix_account(
-                    candidate, features, ranks, weights, "breadth_buffer", bps, 1_000_000, actions, mode_locks,
-                    entry_blocked=exclusions, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                    position_transfers=mode_transfers, rebalance_weights=cap if mode == "volatility_cap" else None,
+                    candidate,
+                    features,
+                    ranks,
+                    weights,
+                    "breadth_buffer",
+                    bps,
+                    1_000_000,
+                    actions,
+                    mode_locks,
+                    entry_blocked=exclusions,
+                    gap_marks=marks,
+                    announced_exits=announced,
+                    reserve_by_rank=True,
+                    position_transfers=mode_transfers,
+                    rebalance_weights=cap if mode == "volatility_cap" else None,
                 )
                 daily = []
                 metrics, _ = summarize(
-                    candidate, curve, fills, bps, report_cross, share_actions=actions, gap_marks=marks,
-                    position_transfers=mode_transfers, daily_audit=daily,
+                    candidate,
+                    curve,
+                    fills,
+                    bps,
+                    report_cross,
+                    share_actions=actions,
+                    gap_marks=marks,
+                    position_transfers=mode_transfers,
+                    daily_audit=daily,
                 )
                 crash = [i for i, day in enumerate(days) if day.year == 2020]
-                crash_curve = curve[crash[0]:crash[-1] + 2]
+                crash_curve = curve[crash[0] : crash[-1] + 2]
                 record = {
-                    "membership": name, "mode": mode, "bps": bps, **metrics, "ending_nav_inr": curve[-1],
-                    "drawdown_2020_pct": peak_drawdown_recovery([days[i] for i in crash], crash_curve)["max_drawdown_pct"],
+                    "membership": name,
+                    "mode": mode,
+                    "bps": bps,
+                    **metrics,
+                    "ending_nav_inr": curve[-1],
+                    "drawdown_2020_pct": peak_drawdown_recovery(
+                        [days[i] for i in crash], crash_curve
+                    )["max_drawdown_pct"],
                     "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
                 }
                 if mode == "reference":
                     saved = expected[expected_arm, bps]
-                    for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr"):
-                        if not isclose(metrics[key], saved[key], rel_tol=1e-10, abs_tol=1e-8):
-                            raise ValueError(f"volatility trial changed frozen {name} {key} at {bps} bps")
+                    for key in (
+                        *practical_gates.METRICS,
+                        "new_entries",
+                        "closed_round_trips",
+                        "fees_inr",
+                        "turnover_inr",
+                    ):
+                        if not isclose(
+                            metrics[key], saved[key], rel_tol=1e-10, abs_tol=1e-8
+                        ):
+                            raise ValueError(
+                                f"volatility trial changed frozen {name} {key} at {bps} bps"
+                            )
                     baseline = curve, metrics, daily
                 else:
                     if review_log != changed:
-                        raise ValueError("executed review calendar differs from the predeclared cap opportunities")
+                        raise ValueError(
+                            "executed review calendar differs from the predeclared cap opportunities"
+                        )
                     base_curve, base_metrics, base_daily = baseline
                     record.update(
                         comparison=practical_gates.compare(metrics, base_metrics),
                         return_band=practical_gates.return_band(metrics["cagr"]),
-                        adjusted_reviews={str(day): targets for day, targets in review_log.items()},
-                        attribution=volatility_attribution(days, base_curve, curve, base_daily, daily, schedule, quotes, report_cross),
+                        adjusted_reviews={
+                            str(day): targets for day, targets in review_log.items()
+                        },
+                        attribution=volatility_attribution(
+                            days,
+                            base_curve,
+                            curve,
+                            base_daily,
+                            daily,
+                            schedule,
+                            quotes,
+                            report_cross,
+                        ),
                     )
                 results.append(record)
-            print(f"{name} volatility control and cap at {bps} bps reconciled", flush=True)
-    (study.HERE / "nifty500_volatility_cap_study.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "policy": {"daily_returns": 20, "annualization_sessions": 252, "trigger_above": 0.25, "max_total_target": 0.5},
-        "price_source_sha256": hashlib.sha256(price_source.read_bytes()).hexdigest(),
-        "special_session_sha256": hashlib.sha256(price_source.with_name("official_nifty500_special_session.json").read_bytes()).hexdigest(),
-        "reference_source_sha256": hashlib.sha256(replay_source.read_bytes()).hexdigest(),
-        "omitted_index_only_sessions": sorted(map(str, set(quotes) - set(days))),
-        "session_schedule": [{"day": str(day), "annualized_close_volatility": schedule[day],
-                              "execution_risk": states[day], "in_rebound": day in rebounds} for day in days],
-        "results": results,
-    }, indent=2) + "\n")
+            print(
+                f"{name} volatility control and cap at {bps} bps reconciled", flush=True
+            )
+    (study.HERE / "nifty500_volatility_cap_study.json").write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "policy": {
+                    "daily_returns": 20,
+                    "annualization_sessions": 252,
+                    "trigger_above": 0.25,
+                    "max_total_target": 0.5,
+                },
+                "price_source_sha256": hashlib.sha256(
+                    price_source.read_bytes()
+                ).hexdigest(),
+                "special_session_sha256": hashlib.sha256(
+                    price_source.with_name(
+                        "official_nifty500_special_session.json"
+                    ).read_bytes()
+                ).hexdigest(),
+                "reference_source_sha256": hashlib.sha256(
+                    replay_source.read_bytes()
+                ).hexdigest(),
+                "omitted_index_only_sessions": sorted(
+                    map(str, set(quotes) - set(days))
+                ),
+                "session_schedule": [
+                    {
+                        "day": str(day),
+                        "annualized_close_volatility": schedule[day],
+                        "execution_risk": states[day],
+                        "in_rebound": day in rebounds,
+                    }
+                    for day in days
+                ],
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def lagged_high_proximity(series, calendar, decision_index):
@@ -5307,8 +6711,8 @@ def lagged_high_proximity(series, calendar, decision_index):
     end = series.date_to_idx.get(calendar[decision_index - 20])
     if end is None or end < 251:
         return None
-    bars = series.bars[end - 251:end + 1]
-    window = calendar[decision_index - 271:decision_index - 19]
+    bars = series.bars[end - 251 : end + 1]
+    window = calendar[decision_index - 271 : decision_index - 19]
     if any(bar.session != day for bar, day in zip(bars, window, strict=True)):
         return None
     peak = max(bar.close for bar in bars)
@@ -5317,13 +6721,30 @@ def lagged_high_proximity(series, calendar, decision_index):
 
 def rank_with_high_proximity(existing, proximity):
     base = rotation.percentiles(existing)
-    secondary = rotation.percentiles({name: v for name, v in proximity.items() if name in base and v is not None})
-    return {name: 0.75 * value + 0.25 * secondary[name] if name in secondary else value
-            for name, value in base.items()}
+    secondary = rotation.percentiles(
+        {name: v for name, v in proximity.items() if name in base and v is not None}
+    )
+    return {
+        name: 0.75 * value + 0.25 * secondary[name] if name in secondary else value
+        for name, value in base.items()
+    }
 
 
 def high_proximity_accounts(  # noqa: C901 - bounded paired replay and ranking audit
-    root, panel, raw, featured, ranks, orders, keys, alternatives, actions, locks, blocked, marks, announced, report_cross,
+    root,
+    panel,
+    raw,
+    featured,
+    ranks,
+    orders,
+    keys,
+    alternatives,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    report_cross,
 ):
     days = panel[-1]
     transfers, locks, _ = dixon_successor_evidence(root, keys, panel, actions, locks)
@@ -5332,9 +6753,18 @@ def high_proximity_accounts(  # noqa: C901 - bounded paired replay and ranking a
     lagged, lagged_blocked = alternatives["lagged_rosters"]
     lagged_features = membership_cross_section((*featured[:3], lagged[3], days))
     primary_source = study.HERE / "nifty500_irctc_corrected_profile_matrix.json"
-    primary = {r["bps"]: r for r in json.loads(primary_source.read_text())["results"] if r["profile"] == "industry_rank_first"}
-    secondary = {r["bps"]: r for r in json.loads((study.HERE / "nifty500_membership_successor_replay.json").read_text())["results"]
-                 if r["arm"] == "reference"}
+    primary = {
+        r["bps"]: r
+        for r in json.loads(primary_source.read_text())["results"]
+        if r["profile"] == "industry_rank_first"
+    }
+    secondary = {
+        r["bps"]: r
+        for r in json.loads(
+            (study.HERE / "nifty500_membership_successor_replay.json").read_text()
+        )["results"]
+        if r["arm"] == "reference"
+    }
     prices = official_nifty500_price(days, study.HERE / "official_nifty500_price.json")
     results, reviews = [], {}
     for label, candidate, features, exclusions, expected in (
@@ -5345,20 +6775,44 @@ def high_proximity_accounts(  # noqa: C901 - bounded paired replay and ranking a
         positions = {day: i for i, day in enumerate(calendar)}
         observed = {}
 
-        def overlay(key, momentum, sectors, day, features=features, calendar=calendar, positions=positions, observed=observed):
+        def overlay(
+            key,
+            momentum,
+            sectors,
+            day,
+            features=features,
+            calendar=calendar,
+            positions=positions,
+            observed=observed,
+        ):
             baseline = rotation.peer_relative_rank(momentum, sectors)
             if key != "breadth":
                 return baseline
-            proximity = {name: lagged_high_proximity(features[0][name], calendar, positions[day]) for name in momentum}
-            observed[day] = (len(proximity), sum(value is not None for value in proximity.values()))
+            proximity = {
+                name: lagged_high_proximity(features[0][name], calendar, positions[day])
+                for name in momentum
+            }
+            observed[day] = (
+                len(proximity),
+                sum(value is not None for value in proximity.values()),
+            )
             return rank_with_high_proximity(baseline, proximity)
 
-        reference = {i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True) for i in orders}
-        variant = {i: rotation.targets(features, i, raw_series=raw[0], rank_overlay=overlay) for i in orders}
+        reference = {
+            i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True)
+            for i in orders
+        }
+        variant = {
+            i: rotation.targets(features, i, raw_series=raw[0], rank_overlay=overlay)
+            for i in orders
+        }
         reviews[label] = [
             {
-                "day": str(days[i]), "eligible": observed[days[i]][0], "proximity_available": observed[days[i]][1],
-                "reference": list(reference[i]["breadth"]), "candidate": list(variant[i]["breadth"]),
+                "day": str(days[i]),
+                "eligible": observed[days[i]][0],
+                "proximity_available": observed[days[i]][1],
+                "reference": list(reference[i]["breadth"]),
+                "candidate": list(variant[i]["breadth"]),
             }
             for i in orders
         ]
@@ -5366,38 +6820,106 @@ def high_proximity_accounts(  # noqa: C901 - bounded paired replay and ranking a
             baseline = None
             for arm, targets in (("reference", reference), ("high_proximity", variant)):
                 curve, fills = matrix_account(
-                    candidate, features, ranks, targets, "breadth_buffer", bps, 1_000_000, actions, locks,
-                    entry_blocked=exclusions, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
+                    candidate,
+                    features,
+                    ranks,
+                    targets,
+                    "breadth_buffer",
+                    bps,
+                    1_000_000,
+                    actions,
+                    locks,
+                    entry_blocked=exclusions,
+                    gap_marks=marks,
+                    announced_exits=announced,
+                    reserve_by_rank=True,
                     position_transfers=transfers,
                 )
                 daily = []
                 metrics, _ = summarize(
-                    candidate, curve, fills, bps, report_cross, share_actions=actions, gap_marks=marks,
-                    position_transfers=transfers, daily_audit=daily,
+                    candidate,
+                    curve,
+                    fills,
+                    bps,
+                    report_cross,
+                    share_actions=actions,
+                    gap_marks=marks,
+                    position_transfers=transfers,
+                    daily_audit=daily,
                 )
-                record = {"membership": label, "bps": bps, "arm": arm, **metrics, "ending_nav_inr": curve[-1],
-                          "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-                          "return_band": practical_gates.return_band(metrics["cagr"])}
+                record = {
+                    "membership": label,
+                    "bps": bps,
+                    "arm": arm,
+                    **metrics,
+                    "ending_nav_inr": curve[-1],
+                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+                    "return_band": practical_gates.return_band(metrics["cagr"]),
+                }
                 if arm == "reference":
-                    for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr"):
-                        if not isclose(metrics[key], expected[bps][key], rel_tol=1e-10, abs_tol=1e-8):
-                            raise ValueError(f"high-proximity study changed matched {label} {key} at {bps} bps")
+                    for key in (
+                        *practical_gates.METRICS,
+                        "new_entries",
+                        "closed_round_trips",
+                        "fees_inr",
+                        "turnover_inr",
+                    ):
+                        if not isclose(
+                            metrics[key],
+                            expected[bps][key],
+                            rel_tol=1e-10,
+                            abs_tol=1e-8,
+                        ):
+                            raise ValueError(
+                                f"high-proximity study changed matched {label} {key} at {bps} bps"
+                            )
                     baseline = curve, metrics, daily
                 else:
                     base_curve, base_metrics, base_daily = baseline
                     # Use the same calendar-year and prior-close regime grouping as the other paired studies.
-                    record.update(comparison=practical_gates.compare(metrics, base_metrics),
-                                  attribution=[row for row in volatility_attribution(
-                                      days, base_curve, curve, base_daily, daily, dict.fromkeys(days), prices, report_cross,
-                                  ) if row["dimension"] in {"year", "regime"}])
+                    record.update(
+                        comparison=practical_gates.compare(metrics, base_metrics),
+                        attribution=[
+                            row
+                            for row in volatility_attribution(
+                                days,
+                                base_curve,
+                                curve,
+                                base_daily,
+                                daily,
+                                dict.fromkeys(days),
+                                prices,
+                                report_cross,
+                            )
+                            if row["dimension"] in {"year", "regime"}
+                        ],
+                    )
                 results.append(record)
-            print(f"{label} high-proximity control and candidate at {bps} bps reconciled", flush=True)
-    (study.HERE / "nifty500_high_proximity_study.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "primary_reference_sha256": hashlib.sha256(primary_source.read_bytes()).hexdigest(),
-        "policy": {"close_history": 252, "skip_sessions": 20, "existing_weight": 0.75, "high_proximity_weight": 0.25},
-        "reviews": reviews, "results": results,
-    }, indent=2) + "\n")
+            print(
+                f"{label} high-proximity control and candidate at {bps} bps reconciled",
+                flush=True,
+            )
+    (study.HERE / "nifty500_high_proximity_study.json").write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "primary_reference_sha256": hashlib.sha256(
+                    primary_source.read_bytes()
+                ).hexdigest(),
+                "policy": {
+                    "close_history": 252,
+                    "skip_sessions": 20,
+                    "existing_weight": 0.75,
+                    "high_proximity_weight": 0.25,
+                },
+                "reviews": reviews,
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def recovered_roster_eligibility(days, roster_by_day, verified_eq_by_day):
@@ -5407,7 +6929,11 @@ def recovered_roster_eligibility(days, roster_by_day, verified_eq_by_day):
     for day in days:
         exact = verified_eq_by_day.get(day, frozenset())
         streak = {isin: streak.get(isin, 0) + 1 for isin in exact}
-        eligible[day] = {isin for isin in roster_by_day.get(day, frozenset()) if streak.get(isin, 0) >= 241}
+        eligible[day] = {
+            isin
+            for isin in roster_by_day.get(day, frozenset())
+            if streak.get(isin, 0) >= 241
+        }
     return eligible
 
 
@@ -5419,7 +6945,11 @@ def unresolved_positions_during_replay(days, fills, actions, uncertain, transfer
     conflicts = []
     for day in days:
         affected = uncertain.get(day, set())
-        conflicts.extend((str(day), name) for name in sorted(affected & holdings.keys()) if holdings[name] > 0)
+        conflicts.extend(
+            (str(day), name)
+            for name in sorted(affected & holdings.keys())
+            if holdings[name] > 0
+        )
         for name, factor in actions.get(day, {}).items():
             holdings[name] *= factor
         for _, _, name, side, qty, *_ in by_day[day]:
@@ -5433,36 +6963,86 @@ def unresolved_positions_during_replay(days, fills, actions, uncertain, transfer
 
 def expanded_successor_specs():
     return (
-        ("BAJFINANCE", "INE296A01016", "INE296A01024",
-         ("2016-09-07", "11393.30"), ("2016-09-08", "1162.80"), ("2016-09-09", "1153.55"),
-         ("2016-09-19", "1075.90"), 10, 5,
-         ("https://nsearchives.nseindia.com/content/circulars/FAOP33107.pdf",
-          "https://www.msei.in/SX-Content/Circulars/2016/September/Circular-4496.pdf",
-          "https://cms-assets.bajajfinserv.in/is/content/bajajfinance/bajaj-finance-30th-annual-reportpdf?fmt=pdf&scl=1")),
-        ("LAURUSLABS", "INE947Q01010", "INE947Q01028",
-         ("2020-09-28", "1460.85"), ("2020-09-29", "289.20"), ("2020-09-30", "287.15"),
-         None, 5, 5,
-         ("https://www.lauruslabs.com/Investors/PDF/Disclosures/LaurusLabsSplitCorporateAction.pdf",
-          "https://www.smifs.com/files/downloads/637348203275074119_CML45582%2003Sep20%20Face%20Value%20Split%20%E2%80%93%20Laurus%20Labs%20Limited%20%28LAURUSLABS%29.pdf")),
-        ("BAJFINANCE", "INE296A01024", "INE296A01032",
-         ("2025-06-13", "9331.00"), ("2025-06-16", "938.00"), ("2025-06-16", "938.00"),
-         ("2025-06-18", "919.00"), 10, 2,
-         ("https://nsearchives.nseindia.com/content/circulars/FAOP68547.pdf",
-          "https://nsearchives.nseindia.com/content/circulars/CML68472.pdf",
-          "https://nsearchives.nseindia.com/content/circulars/CML68455.pdf",
-          "https://nsearchives.nseindia.com/content/circulars/CML68469.pdf")),
+        (
+            "BAJFINANCE",
+            "INE296A01016",
+            "INE296A01024",
+            ("2016-09-07", "11393.30"),
+            ("2016-09-08", "1162.80"),
+            ("2016-09-09", "1153.55"),
+            ("2016-09-19", "1075.90"),
+            10,
+            5,
+            (
+                "https://nsearchives.nseindia.com/content/circulars/FAOP33107.pdf",
+                "https://www.msei.in/SX-Content/Circulars/2016/September/Circular-4496.pdf",
+                "https://cms-assets.bajajfinserv.in/is/content/bajajfinance/bajaj-finance-30th-annual-reportpdf?fmt=pdf&scl=1",
+            ),
+        ),
+        (
+            "LAURUSLABS",
+            "INE947Q01010",
+            "INE947Q01028",
+            ("2020-09-28", "1460.85"),
+            ("2020-09-29", "289.20"),
+            ("2020-09-30", "287.15"),
+            None,
+            5,
+            5,
+            (
+                "https://www.lauruslabs.com/Investors/PDF/Disclosures/LaurusLabsSplitCorporateAction.pdf",
+                "https://www.smifs.com/files/downloads/637348203275074119_CML45582%2003Sep20%20Face%20Value%20Split%20%E2%80%93%20Laurus%20Labs%20Limited%20%28LAURUSLABS%29.pdf",
+            ),
+        ),
+        (
+            "BAJFINANCE",
+            "INE296A01024",
+            "INE296A01032",
+            ("2025-06-13", "9331.00"),
+            ("2025-06-16", "938.00"),
+            ("2025-06-16", "938.00"),
+            ("2025-06-18", "919.00"),
+            10,
+            2,
+            (
+                "https://nsearchives.nseindia.com/content/circulars/FAOP68547.pdf",
+                "https://nsearchives.nseindia.com/content/circulars/CML68472.pdf",
+                "https://nsearchives.nseindia.com/content/circulars/CML68455.pdf",
+                "https://nsearchives.nseindia.com/content/circulars/CML68469.pdf",
+            ),
+        ),
     )
 
 
 def apply_expanded_custody_evidence(  # noqa: C901 - bounded split, entitlement, and successor admission
-    root, key_by_isin, data, actions, locks, transfers, uncertain,
+    root,
+    key_by_isin,
+    data,
+    actions,
+    locks,
+    transfers,
+    uncertain,
 ):
     provider = NseBhavcopyProvider(storage_root=root)
     bonus = defaultdict(dict)
     evidence = []
-    for symbol, old_isin, new_isin, before, ex, successor_day, release, factor, tradable, sources in expanded_successor_specs():
+    for (
+        symbol,
+        old_isin,
+        new_isin,
+        before,
+        ex,
+        successor_day,
+        release,
+        factor,
+        tradable,
+        sources,
+    ) in expanded_successor_specs():
         old, new = key_by_isin[old_isin], key_by_isin[new_isin]
-        ex_day, transition = date.fromisoformat(ex[0]), date.fromisoformat(successor_day[0])
+        ex_day, transition = (
+            date.fromisoformat(ex[0]),
+            date.fromisoformat(successor_day[0]),
+        )
         ex_isin = old_isin if ex_day < transition else new_isin
         days = {before: old_isin, ex: ex_isin, successor_day: new_isin}
         if release:
@@ -5471,20 +7051,44 @@ def apply_expanded_custody_evidence(  # noqa: C901 - bounded split, entitlement,
         for (day_text, close), isin in days.items():
             dated = date.fromisoformat(day_text)
             archive = provider._read_cached_session(dated)
-            rows = [r for r in archive.rows if r.symbol == symbol and r.series == "EQ"] if archive else []
-            if (len(rows) != 1 or rows[0].isin != isin or Decimal(str(rows[0].close)) != Decimal(close)
-                    or rows[0].volume <= 0 or symbol in archive.invalid_keys or isin in archive.invalid_keys
-                    or dated not in data[key_by_isin[isin]].date_to_idx):
+            rows = (
+                [r for r in archive.rows if r.symbol == symbol and r.series == "EQ"]
+                if archive
+                else []
+            )
+            if (
+                len(rows) != 1
+                or rows[0].isin != isin
+                or Decimal(str(rows[0].close)) != Decimal(close)
+                or rows[0].volume <= 0
+                or symbol in archive.invalid_keys
+                or isin in archive.invalid_keys
+                or dated not in data[key_by_isin[isin]].date_to_idx
+            ):
                 raise ValueError(f"{symbol} exact custody quote differs on {day_text}")
-            quotes.append({"day": day_text, "isin": isin, "close_inr": close, "raw_sha256": archive.sha256})
-        if transition in data[old].date_to_idx or transition not in data[new].date_to_idx:
-            raise ValueError(f"{symbol} successor and predecessor overlap or successor is missing")
+            quotes.append(
+                {
+                    "day": day_text,
+                    "isin": isin,
+                    "close_inr": close,
+                    "raw_sha256": archive.sha256,
+                }
+            )
+        if (
+            transition in data[old].date_to_idx
+            or transition not in data[new].date_to_idx
+        ):
+            raise ValueError(
+                f"{symbol} successor and predecessor overlap or successor is missing"
+            )
         permitted = {tradable, factor, factor // tradable}
         for date_at in {ex_day, transition}:
             line = actions.setdefault(date_at, {})
             for key in (old, new):
                 if key in line and line[key] not in permitted:
-                    raise ValueError(f"{symbol} custodied units conflict with an unexpected factor on {date_at}")
+                    raise ValueError(
+                        f"{symbol} custodied units conflict with an unexpected factor on {date_at}"
+                    )
                 line.pop(key, None)
             locks.setdefault(date_at, set()).update((old, new))
         actions[ex_day][old] = factor
@@ -5495,11 +7099,17 @@ def apply_expanded_custody_evidence(  # noqa: C901 - bounded split, entitlement,
             bonus[ex_day][old] = (date.fromisoformat(release[0]), tradable)
         for date_at in {ex_day, transition}:
             uncertain.setdefault(date_at, set()).difference_update((old, new))
-        evidence.append({
-            "symbol": symbol, "sources": sources, "quotes": quotes, "economic_factor": factor,
-            "tradable_factor_before_listing": tradable, "bonus_listing": release[0] if release else None,
-            "custody_close": str(transition),
-        })
+        evidence.append(
+            {
+                "symbol": symbol,
+                "sources": sources,
+                "quotes": quotes,
+                "economic_factor": factor,
+                "tradable_factor_before_listing": tradable,
+                "bonus_listing": release[0] if release else None,
+                "custody_close": str(transition),
+            }
+        )
     return bonus, evidence
 
 
@@ -5514,10 +7124,16 @@ def blended_medium_momentum(momentum, data, calendar, day):
     for name in momentum:
         series = data[name]
         current = series.date_to_idx[day]
-        if (series.bars[current - 80].session != calendar[index - 80]
-                or series.bars[current - 20].session != calendar[index - 20]):
-            raise ValueError(f"momentum cutoff mismatches the market calendar for {name} on {day}")
-        medium[name] = series.bars[current - 20].close / series.bars[current - 80].close - 1
+        if (
+            series.bars[current - 80].session != calendar[index - 80]
+            or series.bars[current - 20].session != calendar[index - 20]
+        ):
+            raise ValueError(
+                f"momentum cutoff mismatches the market calendar for {name} on {day}"
+            )
+        medium[name] = (
+            series.bars[current - 20].close / series.bars[current - 80].close - 1
+        )
     slow_rank = rotation.percentiles(momentum)
     medium_rank = rotation.percentiles(medium)
     return {name: (value + medium_rank[name]) / 2 for name, value in slow_rank.items()}
@@ -5540,12 +7156,21 @@ def selection_stage(name, review, fresh_fills):
 
 
 def expanded_selection_attribution(  # noqa: C901 - reconcile a complete funnel and immutable matched pairs
-    days, rankings, reviews, fills, bps, outcomes, cross, sectors,
+    days,
+    rankings,
+    reviews,
+    fills,
+    bps,
+    outcomes,
+    cross,
+    sectors,
 ):
     fee = bps / 20_000
     positions = {day: i for i, day in enumerate(days)}
     opening_buys = {
-        (day, sleeve, name): qty for day, phase, name, side, qty, _, _, sleeve in fills if side == "BUY" and phase == "OPEN"
+        (day, sleeve, name): qty
+        for day, phase, name, side, qty, _, _, sleeve in fills
+        if side == "BUY" and phase == "OPEN"
     }
     grouped = defaultdict(Counter)
     paired = defaultdict(Counter)
@@ -5560,21 +7185,39 @@ def expanded_selection_attribution(  # noqa: C901 - reconcile a complete funnel 
         if shortlist - set(ranked):
             raise ValueError("shortlist contains a name outside the eligible ranking")
         entered = {
-            name for name in shortlist - review["held"] if (opening, sleeve, name) in opening_buys
+            name
+            for name in shortlist - review["held"]
+            if (opening, sleeve, name) in opening_buys
         }
-        if any(opening_buys[opening, sleeve, name] > review["reserved"].get(name, 0) for name in entered):
+        if any(
+            opening_buys[opening, sleeve, name] > review["reserved"].get(name, 0)
+            for name in entered
+        ):
             raise ValueError("fresh fill exceeds its prior-close reservation")
-        scopes = (("all", "all"), ("regime", regime_name(day, cross)), ("year", str(day.year)))
+        scopes = (
+            ("all", "all"),
+            ("regime", regime_name(day, cross)),
+            ("year", str(day.year)),
+        )
 
         def net_outcome(name, i=i):
             status, gross = outcomes[i, name]
-            return status, 100 * (gross * (1 - fee) / (1 + fee) - 1) if gross is not None else None
+            return status, 100 * (
+                gross * (1 - fee) / (1 + fee) - 1
+            ) if gross is not None else None
 
         for name in ranked:
             stage = selection_stage(name, review, entered)
             state, net = net_outcome(name)
-            stages = ["eligible", "shortlisted" if name in shortlist else "omitted", stage]
-            requested, placed = review["requested"].get(name, 0), review["reserved"].get(name, 0)
+            stages = [
+                "eligible",
+                "shortlisted" if name in shortlist else "omitted",
+                stage,
+            ]
+            requested, placed = (
+                review["requested"].get(name, 0),
+                review["reserved"].get(name, 0),
+            )
             if stage == "entered" and placed < requested:
                 stages.append("entered_partially_reserved")
             if stage == "reserved_unfilled" and placed < requested:
@@ -5588,14 +7231,30 @@ def expanded_selection_attribution(  # noqa: C901 - reconcile a complete funnel 
                         counts["net_pct_sum"] += net
                         counts["positive"] += net > 0
         ranked_entered = [name for name in ranked if name in entered]
-        near = [name for name in ranked if name not in shortlist and name not in review["held"]]
+        near = [
+            name
+            for name in ranked
+            if name not in shortlist and name not in review["held"]
+        ]
         for taken, omitted in zip(ranked_entered, near, strict=False):
             t_status, t_net = net_outcome(taken)
             o_status, o_net = net_outcome(omitted)
-            reason = signal_funnel.shortlist_reason(omitted, rank_position, shortlist, sectors)
-            pairs.append({"review": str(day), "sleeve": sleeve, "entered": taken, "near_miss": omitted,
-                          "near_miss_constraint": reason, "entered_status": t_status, "near_miss_status": o_status,
-                          "entered_net_pct": t_net, "near_miss_net_pct": o_net})
+            reason = signal_funnel.shortlist_reason(
+                omitted, rank_position, shortlist, sectors
+            )
+            pairs.append(
+                {
+                    "review": str(day),
+                    "sleeve": sleeve,
+                    "entered": taken,
+                    "near_miss": omitted,
+                    "near_miss_constraint": reason,
+                    "entered_status": t_status,
+                    "near_miss_status": o_status,
+                    "entered_net_pct": t_net,
+                    "near_miss_net_pct": o_net,
+                }
+            )
             for scope in scopes:
                 s = paired[scope]
                 s["pairs"] += 1
@@ -5606,24 +7265,65 @@ def expanded_selection_attribution(  # noqa: C901 - reconcile a complete funnel 
                     s["entered_net_pct_sum"] += t_net
                     s["near_miss_net_pct_sum"] += o_net
         for scope in scopes:
-            paired[scope]["no_near_miss_available"] += max(len(ranked_entered) - len(near), 0)
+            paired[scope]["no_near_miss_available"] += max(
+                len(ranked_entered) - len(near), 0
+            )
 
-    rows = [{
-        "dimension": dim, "label": label, "stage": stage, **counts,
-        "mean_net_pct": counts["net_pct_sum"] / counts["observed"] if counts["observed"] else None,
-        "positive_pct": 100 * counts["positive"] / counts["observed"] if counts["observed"] else None,
-    } for (dim, label, stage), counts in sorted(grouped.items())]
-    comparisons = [{
-        "dimension": dim, "label": label, **counts,
-        "entered_mean_net_pct": counts["entered_net_pct_sum"] / counts["both_observed"] if counts["both_observed"] else None,
-        "near_miss_mean_net_pct": counts["near_miss_net_pct_sum"] / counts["both_observed"] if counts["both_observed"] else None,
-    } for (dim, label), counts in sorted(paired.items())]
-    return {"stage_outcomes": rows, "pair_outcomes": comparisons, "paired_review_events": pairs}
+    rows = [
+        {
+            "dimension": dim,
+            "label": label,
+            "stage": stage,
+            **counts,
+            "mean_net_pct": counts["net_pct_sum"] / counts["observed"]
+            if counts["observed"]
+            else None,
+            "positive_pct": 100 * counts["positive"] / counts["observed"]
+            if counts["observed"]
+            else None,
+        }
+        for (dim, label, stage), counts in sorted(grouped.items())
+    ]
+    comparisons = [
+        {
+            "dimension": dim,
+            "label": label,
+            **counts,
+            "entered_mean_net_pct": counts["entered_net_pct_sum"]
+            / counts["both_observed"]
+            if counts["both_observed"]
+            else None,
+            "near_miss_mean_net_pct": counts["near_miss_net_pct_sum"]
+            / counts["both_observed"]
+            if counts["both_observed"]
+            else None,
+        }
+        for (dim, label), counts in sorted(paired.items())
+    ]
+    return {
+        "stage_outcomes": rows,
+        "pair_outcomes": comparisons,
+        "paired_review_events": pairs,
+    }
 
 
 def expanded_selection_accounts(  # noqa: C901 - one paired rank and an audited opportunity funnel
-    root, panel, features, ranks, orders, identity, key_by_isin, actions, locks, blocked,
-    marks, announced, cross, transfers, bonus, uncertain,
+    root,
+    panel,
+    features,
+    ranks,
+    orders,
+    identity,
+    key_by_isin,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
 ):
     days, calendar = panel[-1], features[1][0]
     ranked_names = {"reference": {}, "momentum_blend": {}}
@@ -5632,29 +7332,57 @@ def expanded_selection_accounts(  # noqa: C901 - one paired rank and an audited 
         def overlay(key, momentum, sectors, day):
             if key != "breadth":
                 return rotation.peer_relative_rank(momentum, sectors)
-            blended = blended_medium_momentum(momentum, features[0], calendar, day) if mode == "momentum_blend" else momentum
+            blended = (
+                blended_medium_momentum(momentum, features[0], calendar, day)
+                if mode == "momentum_blend"
+                else momentum
+            )
             scored = rotation.peer_relative_rank(blended, sectors)
             ranked_names[mode][day] = tuple(
-                name for name in sorted(scored, key=lambda name: (-scored[name], name)) if sectors.get(name)
+                name
+                for name in sorted(scored, key=lambda name: (-scored[name], name))
+                if sectors.get(name)
             )
             return scored
-        return {i: rotation.targets(features, i, raw_series=panel[0], rank_overlay=overlay) for i in orders}
+
+        return {
+            i: rotation.targets(features, i, raw_series=panel[0], rank_overlay=overlay)
+            for i in orders
+        }
 
     targets = {mode: weights_for(mode) for mode in ranked_names}
-    if any(set(ranked_names["reference"][day]) != set(ranked_names["momentum_blend"][day]) for day in ranked_names["reference"]):
+    if any(
+        set(ranked_names["reference"][day]) != set(ranked_names["momentum_blend"][day])
+        for day in ranked_names["reference"]
+    ):
         raise ValueError("candidate changed the eligible rank pool")
-    symbols = {key: (isin, panel[2].get(key), "EQ") for isin, key in key_by_isin.items() if key in panel[0]}
+    symbols = {
+        key: (isin, panel[2].get(key), "EQ")
+        for isin, key in key_by_isin.items()
+        if key in panel[0]
+    }
     _, unmodeled, action_sources, audit = match_retained_actions(
-        root, symbols, {v[0]: panel[0][k].date_to_idx for k, v in symbols.items()}, sorted(identity),
+        root,
+        symbols,
+        {v[0]: panel[0][k].date_to_idx for k, v in symbols.items()},
+        sorted(identity),
     )
-    action_days = {day: set(actions.get(day, {})) | set(unmodeled.get(day, {})) for day in days}
+    action_days = {
+        day: set(actions.get(day, {})) | set(unmodeled.get(day, {})) for day in days
+    }
     undated = {r["symbol"] for r in audit if r["date"] is None}
-    missing_action_years = {int(y) for y, sources in action_sources.items() if not sources}
+    missing_action_years = {
+        int(y) for y, sources in action_sources.items() if not sources
+    }
     gross_outcomes = {}
     for i in orders:
         for name in ranked_names["reference"][days[i]]:
-            mark = price_outcome_mark_20(panel, i, name, blocked, locks, announced, action_days, undated)
-            if mark[0] == "observed" and any(d.year in missing_action_years for d in days[i + 1:i + 21]):
+            mark = price_outcome_mark_20(
+                panel, i, name, blocked, locks, announced, action_days, undated
+            )
+            if mark[0] == "observed" and any(
+                d.year in missing_action_years for d in days[i + 1 : i + 21]
+            ):
                 mark = ("action_archive_missing_year", None)
             gross_outcomes[i, name] = mark
 
@@ -5665,41 +7393,111 @@ def expanded_selection_accounts(  # noqa: C901 - one paired rank and an audited 
         for mode, weights in targets.items():
             reviews = [] if mode == "reference" else None
             curve, fills = matrix_account(
-                panel, features, ranks, weights, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                position_transfers=transfers, bonus_trade_restrictions=bonus, selection_events=reviews,
+                panel,
+                features,
+                ranks,
+                weights,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                selection_events=reviews,
             )
-            metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions,
-                                   gap_marks=marks, position_transfers=transfers)
-            conflicts = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+            )
+            conflicts = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
             valid = not conflicts and not metrics["held_unpriced_sessions"]
             if mode == "reference":
-                exact_keys = (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr")
-                if not valid or any(not isclose(metrics[k], expected[bps][k], rel_tol=1e-10, abs_tol=1e-8) for k in exact_keys):
-                    raise ValueError(f"selection instrumentation changed the expanded repaired baseline at {bps} bps")
-                if len(reviews) != len(orders):
-                    raise ValueError("selection replay did not capture all scheduled reviews")
-                funnel[bps] = expanded_selection_attribution(
-                    days, ranked_names[mode], reviews, fills, bps, gross_outcomes, cross, panel[2],
+                exact_keys = (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "fees_inr",
+                    "turnover_inr",
                 )
-            results.append({
-                "arm": mode, "bps": bps, **metrics, "ending_nav_inr": curve[-1],
-                "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-                "accounting_valid_for_comparison": valid, "unresolved_held_events": conflicts,
-                "comparison": practical_gates.compare(metrics, expected[bps]) if valid else None,
-                "return_band": practical_gates.return_band(metrics["cagr"]),
-            })
+                if not valid or any(
+                    not isclose(
+                        metrics[k], expected[bps][k], rel_tol=1e-10, abs_tol=1e-8
+                    )
+                    for k in exact_keys
+                ):
+                    raise ValueError(
+                        f"selection instrumentation changed the expanded repaired baseline at {bps} bps"
+                    )
+                if len(reviews) != len(orders):
+                    raise ValueError(
+                        "selection replay did not capture all scheduled reviews"
+                    )
+                funnel[bps] = expanded_selection_attribution(
+                    days,
+                    ranked_names[mode],
+                    reviews,
+                    fills,
+                    bps,
+                    gross_outcomes,
+                    cross,
+                    panel[2],
+                )
+            results.append(
+                {
+                    "arm": mode,
+                    "bps": bps,
+                    **metrics,
+                    "ending_nav_inr": curve[-1],
+                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+                    "accounting_valid_for_comparison": valid,
+                    "unresolved_held_events": conflicts,
+                    "comparison": practical_gates.compare(metrics, expected[bps])
+                    if valid
+                    else None,
+                    "return_band": practical_gates.return_band(metrics["cagr"]),
+                }
+            )
             print(f"expanded selection {mode} at {bps} bps reconciled", flush=True)
     changed = [
-        {"day": str(days[i]), "reference": list(targets["reference"][i]["breadth"]),
-         "momentum_blend": list(targets["momentum_blend"][i]["breadth"])} for i in orders
+        {
+            "day": str(days[i]),
+            "reference": list(targets["reference"][i]["breadth"]),
+            "momentum_blend": list(targets["momentum_blend"][i]["breadth"]),
+        }
+        for i in orders
     ]
-    (study.HERE / "nifty500_expanded_selection_study.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "matched_repaired_baseline_sha256": hashlib.sha256(saved.read_bytes()).hexdigest(),
-        "review_orders": changed, "outcome_price_status_counts": Counter(status for status, _ in gross_outcomes.values()),
-        "reference_funnel_by_cost": funnel, "results": results,
-    }, indent=2) + "\n")
+    (study.HERE / "nifty500_expanded_selection_study.json").write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "matched_repaired_baseline_sha256": hashlib.sha256(
+                    saved.read_bytes()
+                ).hexdigest(),
+                "review_orders": changed,
+                "outcome_price_status_counts": Counter(
+                    status for status, _ in gross_outcomes.values()
+                ),
+                "reference_funnel_by_cost": funnel,
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def breadth_recovery_weights(weights, current, prior):
@@ -5732,33 +7530,60 @@ def breadth_review_schedule(calendar, orders, days, breadth):
     return result
 
 
-def breadth_recovery_attribution(days, schedule, reference, candidate, reference_daily, candidate_daily, cross):
+def breadth_recovery_attribution(
+    days, schedule, reference, candidate, reference_daily, candidate_daily, cross
+):
     rows = []
     for i, day in enumerate(days):
         if day not in schedule:
             continue
         state, lag_day, current, prior = schedule[day]
         row = {
-            "review": str(day), "opening": str(days[i + 1]) if i + 1 < len(days) else None,
-            "lag_session": str(lag_day) if lag_day else None, "state": state, "breadth_pct": current,
-            "lag_breadth_pct": prior, "prior_regime": regime_name(day, cross),
-            "reference_next20_return_pct": None, "candidate_next20_return_pct": None,
-            "reference_next20_exposure_pct": None, "candidate_next20_exposure_pct": None,
+            "review": str(day),
+            "opening": str(days[i + 1]) if i + 1 < len(days) else None,
+            "lag_session": str(lag_day) if lag_day else None,
+            "state": state,
+            "breadth_pct": current,
+            "lag_breadth_pct": prior,
+            "prior_regime": regime_name(day, cross),
+            "reference_next20_return_pct": None,
+            "candidate_next20_return_pct": None,
+            "reference_next20_exposure_pct": None,
+            "candidate_next20_exposure_pct": None,
         }
         if i + 20 < len(days):
             row.update(
-                reference_next20_return_pct=100 * (reference[i + 21] / reference[i + 1] - 1),
-                candidate_next20_return_pct=100 * (candidate[i + 21] / candidate[i + 1] - 1),
-                reference_next20_exposure_pct=statistics.mean(v["exposure_pct"] for v in reference_daily[i + 1:i + 21]),
-                candidate_next20_exposure_pct=statistics.mean(v["exposure_pct"] for v in candidate_daily[i + 1:i + 21]),
+                reference_next20_return_pct=100
+                * (reference[i + 21] / reference[i + 1] - 1),
+                candidate_next20_return_pct=100
+                * (candidate[i + 21] / candidate[i + 1] - 1),
+                reference_next20_exposure_pct=statistics.mean(
+                    v["exposure_pct"] for v in reference_daily[i + 1 : i + 21]
+                ),
+                candidate_next20_exposure_pct=statistics.mean(
+                    v["exposure_pct"] for v in candidate_daily[i + 1 : i + 21]
+                ),
             )
         rows.append(row)
     return rows
 
 
 def expanded_breadth_recovery_accounts(
-    panel, features, ranks, orders, actions, locks, blocked, marks, announced, cross, transfers, bonus, uncertain,
-    *, restored=False,
+    panel,
+    features,
+    ranks,
+    orders,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    *,
+    restored=False,
 ):
     days, calendar = panel[-1], features[1][0]
     breadth = features[1][4]
@@ -5767,10 +7592,18 @@ def expanded_breadth_recovery_accounts(
     # The pinned reference has a current breadth observation at every review.
     feature_cross = (*features[1][:4], {**dict.fromkeys(schedule, 0.0), **breadth})
     target_features = (features[0], feature_cross, *features[2:])
-    weights = {i: rotation.targets(target_features, i, raw_series=panel[0], peer_relative=True) for i in orders}
-    saved = study.HERE / ("nifty500_expanded_calendar_restoration.json" if restored else "nifty500_recovered_successor_baseline.json")
+    weights = {
+        i: rotation.targets(target_features, i, raw_series=panel[0], peer_relative=True)
+        for i in orders
+    }
+    saved = study.HERE / (
+        "nifty500_expanded_calendar_restoration.json"
+        if restored
+        else "nifty500_recovered_successor_baseline.json"
+    )
     expected = {
-        row["bps"]: row for row in json.loads(saved.read_text())["results"]
+        row["bps"]: row
+        for row in json.loads(saved.read_text())["results"]
         if not restored or row["arm"] == "session_count_reviews"
     }
     results = []
@@ -5780,74 +7613,177 @@ def expanded_breadth_recovery_accounts(
 
             def recover(day, _book, targets, mode=mode, reviewed=reviewed):
                 _, _, current, prior = schedule[day]
-                adjusted = breadth_recovery_weights(targets, current, prior) if mode == "breadth_recovery" else targets
+                adjusted = (
+                    breadth_recovery_weights(targets, current, prior)
+                    if mode == "breadth_recovery"
+                    else targets
+                )
                 if day in reviewed:
                     raise ValueError(f"duplicate breadth review on {day}")
                 reviewed[day] = (sum(targets.values()), sum(adjusted.values()))
                 return adjusted
 
             curve, fills = matrix_account(
-                panel, features, ranks, weights, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                position_transfers=transfers, bonus_trade_restrictions=bonus, rebalance_weights=recover,
+                panel,
+                features,
+                ranks,
+                weights,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                rebalance_weights=recover,
             )
             opening_to_review = {days[i + 1]: i for i in orders if i + 1 < len(days)}
             if reviewed.keys() != schedule.keys() or any(
-                phase != "OPEN" or day not in opening_to_review or opening_to_review[day] % 20 != int(sleeve)
-                for day, phase, _, side, _, _, _, sleeve in fills if side == "BUY"
+                phase != "OPEN"
+                or day not in opening_to_review
+                or opening_to_review[day] % 20 != int(sleeve)
+                for day, phase, _, side, _, _, _, sleeve in fills
+                if side == "BUY"
             ):
-                raise ValueError("breadth recovery violated the scheduled prior-close timeline")
+                raise ValueError(
+                    "breadth recovery violated the scheduled prior-close timeline"
+                )
             daily = []
-            metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions,
-                                   gap_marks=marks, position_transfers=transfers, daily_audit=daily)
-            conflicts = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                daily_audit=daily,
+            )
+            conflicts = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
             valid = not conflicts and not metrics["held_unpriced_sessions"]
             record = {
-                "arm": mode, "bps": bps, **metrics, "ending_nav_inr": curve[-1],
+                "arm": mode,
+                "bps": bps,
+                **metrics,
+                "ending_nav_inr": curve[-1],
                 "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-                "accounting_valid_for_comparison": valid, "unresolved_held_events": conflicts,
+                "accounting_valid_for_comparison": valid,
+                "unresolved_held_events": conflicts,
                 "return_band": practical_gates.return_band(metrics["cagr"]),
             }
             if mode == "reference":
-                exact = (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr",
-                         "ending_nav_inr", "mean_exposure_pct")
-                if not valid or any(not isclose(record[k], expected[bps][k], rel_tol=1e-10, abs_tol=1e-8) for k in exact):
-                    raise ValueError(f"breadth recovery changed the repaired baseline at {bps} bps")
+                exact = (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "fees_inr",
+                    "turnover_inr",
+                    "ending_nav_inr",
+                    "mean_exposure_pct",
+                )
+                if not valid or any(
+                    not isclose(
+                        record[k], expected[bps][k], rel_tol=1e-10, abs_tol=1e-8
+                    )
+                    for k in exact
+                ):
+                    raise ValueError(
+                        f"breadth recovery changed the repaired baseline at {bps} bps"
+                    )
                 reference = curve, daily
             else:
-                rows = breadth_recovery_attribution(days, schedule, reference[0], curve, reference[1], daily, cross)
+                rows = breadth_recovery_attribution(
+                    days, schedule, reference[0], curve, reference[1], daily, cross
+                )
                 record["review_windows"] = [
-                    {**row, "reference_target_pct": 100 * reviewed[date.fromisoformat(row["review"])][0],
-                     "candidate_target_pct": 100 * reviewed[date.fromisoformat(row["review"])][1]} for row in rows
+                    {
+                        **row,
+                        "reference_target_pct": 100
+                        * reviewed[date.fromisoformat(row["review"])][0],
+                        "candidate_target_pct": 100
+                        * reviewed[date.fromisoformat(row["review"])][1],
+                    }
+                    for row in rows
                 ]
-                record["comparison"] = practical_gates.compare(metrics, expected[bps]) if valid else None
+                record["comparison"] = (
+                    practical_gates.compare(metrics, expected[bps]) if valid else None
+                )
             results.append(record)
-            print(f"expanded breadth recovery {mode} at {bps} bps reconciled", flush=True)
-    filename = "nifty500_expanded_breadth_recovery_restored.json" if restored else "nifty500_expanded_breadth_recovery.json"
-    (study.HERE / filename).write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "matched_repaired_baseline_sha256": hashlib.sha256(saved.read_bytes()).hexdigest(),
-        "review_states": Counter(row[0] for row in schedule.values()), "results": results,
-    }, indent=2) + "\n")
+            print(
+                f"expanded breadth recovery {mode} at {bps} bps reconciled", flush=True
+            )
+    filename = (
+        "nifty500_expanded_breadth_recovery_restored.json"
+        if restored
+        else "nifty500_expanded_breadth_recovery.json"
+    )
+    (study.HERE / filename).write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "matched_repaired_baseline_sha256": hashlib.sha256(
+                    saved.read_bytes()
+                ).hexdigest(),
+                "review_states": Counter(row[0] for row in schedule.values()),
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def calendar_review_schedules(days, restored):
     old_days = [day for day in days if day != restored]
-    if len(old_days) != len(days) - 1 or days != sorted(set(days)) or restored in (days[0], days[-1]):
-        raise ValueError("calendar experiment requires exactly one restored interior session")
+    if (
+        len(old_days) != len(days) - 1
+        or days != sorted(set(days))
+        or restored in (days[0], days[-1])
+    ):
+        raise ValueError(
+            "calendar experiment requires exactly one restored interior session"
+        )
     return {
-        arm: {day: i % 20 for i, day in enumerate(calendar) if i % 20 in rotation.PHASES}
-        for arm, calendar in (("frozen_review_dates", old_days), ("session_count_reviews", days))
+        arm: {
+            day: i % 20 for i, day in enumerate(calendar) if i % 20 in rotation.PHASES
+        }
+        for arm, calendar in (
+            ("frozen_review_dates", old_days),
+            ("session_count_reviews", days),
+        )
     }
 
 
 def expanded_calendar_accounts(  # noqa: C901 - compare pinned and restored calendars with ledger and timing checks
-    panel, features, ranks, identity, actions, locks, blocked, marks, announced, cross,
-    transfers, bonus, uncertain, coverage, receipt,
+    panel,
+    features,
+    ranks,
+    identity,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    coverage,
+    receipt,
 ):
     days = panel[-1]
     restored = date.fromisoformat(receipt["candidate_session"])
-    if len(days) != receipt["candidate_grid_count_if_added"] or list(cross[0]) != sorted(identity):
+    if len(days) != receipt["candidate_grid_count_if_added"] or list(
+        cross[0]
+    ) != sorted(identity):
         raise ValueError("restored replay, identity and regime calendars do not align")
     price_source = study.HERE / "official_nifty500_price.json"
     tri_source = study.HERE / "official_nifty500_tri.json"
@@ -5857,16 +7793,21 @@ def expanded_calendar_accounts(  # noqa: C901 - compare pinned and restored cale
     i = position[restored]
     schedules = calendar_review_schedules(days, restored)
     targets = {
-        position[day]: rotation.targets(features, position[day], raw_series=panel[0], peer_relative=True)
+        position[day]: rotation.targets(
+            features, position[day], raw_series=panel[0], peer_relative=True
+        )
         for day in sorted(set().union(*schedules.values()))
     }
     pinned = study.HERE / "nifty500_recovered_successor_baseline.json"
     archived = json.loads(pinned.read_text())
     if archived["window"] != [str(days[0]), str(days[-1])] or any(
-        row["sessions"] + 1 != len(days) or not row["accounting_valid_for_comparison"] for row in archived["results"]
+        row["sessions"] + 1 != len(days) or not row["accounting_valid_for_comparison"]
+        for row in archived["results"]
     ):
-        raise ValueError("comparison needs the preserved repaired baseline on the original calendar")
-    around = days[i - 2:i + 3]
+        raise ValueError(
+            "comparison needs the preserved repaired baseline on the original calendar"
+        )
+    around = days[i - 2 : i + 3]
     results = []
     for original in archived["results"]:
         bps = original["bps"]
@@ -5879,62 +7820,134 @@ def expanded_calendar_accounts(  # noqa: C901 - compare pinned and restored cale
                 return weights
 
             curve, fills = matrix_account(
-                panel, features, ranks, targets, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                position_transfers=transfers, bonus_trade_restrictions=bonus,
-                review_schedule=schedule, rebalance_weights=track,
+                panel,
+                features,
+                ranks,
+                targets,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                review_schedule=schedule,
+                rebalance_weights=track,
             )
-            opening_phases = {days[position[day] + 1]: phase for day, phase in schedule.items() if position[day] + 1 < len(days)}
+            opening_phases = {
+                days[position[day] + 1]: phase
+                for day, phase in schedule.items()
+                if position[day] + 1 < len(days)
+            }
             if schedule.keys() != reviewed or any(
                 phase != "OPEN" or opening_phases.get(day) != int(sleeve)
-                for day, phase, _, side, _, _, _, sleeve in fills if side == "BUY"
+                for day, phase, _, side, _, _, _, sleeve in fills
+                if side == "BUY"
             ):
-                raise ValueError(f"{arm} violated the prior-close review and next-open timeline")
+                raise ValueError(
+                    f"{arm} violated the prior-close review and next-open timeline"
+                )
             daily = []
-            metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions,
-                                   gap_marks=marks, position_transfers=transfers, daily_audit=daily)
-            conflicts = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                daily_audit=daily,
+            )
+            conflicts = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
             valid = not conflicts and not metrics["held_unpriced_sessions"]
             record = {
-                "arm": arm, "bps": bps, **metrics, "ending_nav_inr": curve[-1],
+                "arm": arm,
+                "bps": bps,
+                **metrics,
+                "ending_nav_inr": curve[-1],
                 "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-                "accounting_valid_for_comparison": valid, "unresolved_held_events": conflicts,
-                "comparison_to_pinned": practical_gates.compare(metrics, original) if valid else None,
-                "restoration_window_ledger": daily[i - 2:i + 3],
-                "restoration_window_fills": [[str(day), *fill] for day, *fill in fills if day in around],
+                "accounting_valid_for_comparison": valid,
+                "unresolved_held_events": conflicts,
+                "comparison_to_pinned": practical_gates.compare(metrics, original)
+                if valid
+                else None,
+                "restoration_window_ledger": daily[i - 2 : i + 3],
+                "restoration_window_fills": [
+                    [str(day), *fill] for day, *fill in fills if day in around
+                ],
                 "return_band": practical_gates.return_band(metrics["cagr"]),
             }
             if arm == "frozen_review_dates":
                 frozen_metrics = metrics if valid else None
             elif valid and frozen_metrics is not None:
-                record["paired_schedule_comparison"] = practical_gates.compare(metrics, frozen_metrics)
+                record["paired_schedule_comparison"] = practical_gates.compare(
+                    metrics, frozen_metrics
+                )
             results.append(record)
             print(f"restored calendar {arm} at {bps} bps reconciled", flush=True)
-    (study.HERE / "nifty500_expanded_calendar_restoration.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "archive_audit_receipt": receipt, "matched_repaired_baseline_sha256": hashlib.sha256(pinned.read_bytes()).hexdigest(),
-        "pinned_reference": archived["results"],
-        "review_schedules": {
-            arm: [{"review": str(day), "sleeve": phase,
-                   "open": str(days[position[day] + 1]) if position[day] + 1 < len(days) else None}
-                  for day, phase in schedule.items()] for arm, schedule in schedules.items()
-        },
-        "restoration_window_sources": [
+    (study.HERE / "nifty500_expanded_calendar_restoration.json").write_text(
+        json.dumps(
             {
-                "date": str(day), "official_price_close": prices[day], "official_tri_close": tri[position[day]],
-                "tracked_equity_identities": sum(series == "EQ" for _, series in identity[day][0].values()),
-                "eligible_roster_quotes": len(panel[3].snapshot_for(day).members),
-                "baseline_membership_source": next(row for row in coverage if row["day"] == str(day)),
-                "booked_actions": actions.get(day, {}), "custody_transfers": transfers.get(day, {}),
-                "trade_locks": sorted(locks.get(day, ())),
-            } for day in around
-        ],
-        "results": results,
-    }, indent=2) + "\n")
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "archive_audit_receipt": receipt,
+                "matched_repaired_baseline_sha256": hashlib.sha256(
+                    pinned.read_bytes()
+                ).hexdigest(),
+                "pinned_reference": archived["results"],
+                "review_schedules": {
+                    arm: [
+                        {
+                            "review": str(day),
+                            "sleeve": phase,
+                            "open": str(days[position[day] + 1])
+                            if position[day] + 1 < len(days)
+                            else None,
+                        }
+                        for day, phase in schedule.items()
+                    ]
+                    for arm, schedule in schedules.items()
+                },
+                "restoration_window_sources": [
+                    {
+                        "date": str(day),
+                        "official_price_close": prices[day],
+                        "official_tri_close": tri[position[day]],
+                        "tracked_equity_identities": sum(
+                            series == "EQ" for _, series in identity[day][0].values()
+                        ),
+                        "eligible_roster_quotes": len(
+                            panel[3].snapshot_for(day).members
+                        ),
+                        "baseline_membership_source": next(
+                            row for row in coverage if row["day"] == str(day)
+                        ),
+                        "booked_actions": actions.get(day, {}),
+                        "custody_transfers": transfers.get(day, {}),
+                        "trade_locks": sorted(locks.get(day, ())),
+                    }
+                    for day in around
+                ],
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def timing_review_sleeves():
-    return {**{f"offset_{p}": tuple(range(p, 20, 5)) for p in range(5)}, "twenty_sleeves": tuple(range(20))}
+    return {
+        **{f"offset_{p}": tuple(range(p, 20, 5)) for p in range(5)},
+        "twenty_sleeves": tuple(range(20)),
+    }
 
 
 def opposite_open_fills(fills):
@@ -5942,17 +7955,26 @@ def opposite_open_fills(fills):
     for day, phase, name, side, shares, price, _, _ in fills:
         if phase == "OPEN":
             sides[day, name, price][side] += shares
-    matched = [(price, min(row["SELL"], row["BUY"])) for (_, _, price), row in sides.items()
-               if row["SELL"] and row["BUY"]]
-    return {"security_open_collisions": len(matched), "opposing_gross_one_side_inr": sum(p * q for p, q in matched),
-            "opposing_shares": sum(q for _, q in matched)}
+    matched = [
+        (price, min(row["SELL"], row["BUY"]))
+        for (_, _, price), row in sides.items()
+        if row["SELL"] and row["BUY"]
+    ]
+    return {
+        "security_open_collisions": len(matched),
+        "opposing_gross_one_side_inr": sum(p * q for p, q in matched),
+        "opposing_shares": sum(q for _, q in matched),
+    }
 
 
 def rebase_timing_feature_actions(acts, filtered):
     """Carry an effective split across missing EQ dates for features only."""
     updated = {day: factors.copy() for day, factors in acts.items()}
     evidence = []
-    days_by_symbol = {name: tuple(bar.session for bar in series.bars) for name, series in filtered.items()}
+    days_by_symbol = {
+        name: tuple(bar.session for bar in series.bars)
+        for name, series in filtered.items()
+    }
     for effective, factors in sorted(acts.items()):
         for name, factor in sorted(factors.items()):
             days = days_by_symbol.get(name, ())
@@ -5963,13 +7985,20 @@ def rebase_timing_feature_actions(acts, filtered):
             updated[effective].pop(name)
             projected = updated.setdefault(first_eq, {})
             projected[name] = projected.get(name, 1) * factor
-            evidence.append({"symbol": name, "effective_session": str(effective),
-                             "first_retained_eq_session": str(first_eq), "factor": factor})
+            evidence.append(
+                {
+                    "symbol": name,
+                    "effective_session": str(effective),
+                    "first_retained_eq_session": str(first_eq),
+                    "factor": factor,
+                }
+            )
     return updated, evidence
 
 
-
-def timing_eq_feature_panel(raw_panel, features, key_by_isin, observed_eq, acts, *, scale_across_gaps=False):
+def timing_eq_feature_panel(
+    raw_panel, features, key_by_isin, observed_eq, acts, *, scale_across_gaps=False
+):
     """Keep the restored identities and membership while removing non-EQ bars."""
     raw, cross, sectors, membership, days = raw_panel
     removed = {}
@@ -5990,13 +8019,24 @@ def timing_eq_feature_panel(raw_panel, features, key_by_isin, observed_eq, acts,
                 changed.pop(key, None)
     if removed:
         filtered = {key: eq_series[key] for key in removed if key in eq_series}
-        feature_actions, projections = rebase_timing_feature_actions(acts, filtered) if scale_across_gaps else (acts, [])
+        feature_actions, projections = (
+            rebase_timing_feature_actions(acts, filtered)
+            if scale_across_gaps
+            else (acts, [])
+        )
         rebuilt = causal_feature_panel(
-            (filtered, cross, sectors, membership, days), feature_actions, compute_cross=False,
+            (filtered, cross, sectors, membership, days),
+            feature_actions,
+            compute_cross=False,
         )[0]
         changed.update(rebuilt)
         panel = eq_series, cross, sectors, membership, days
-        return panel, membership_cross_section((changed, *features[1:])), removed, projections
+        return (
+            panel,
+            membership_cross_section((changed, *features[1:])),
+            removed,
+            projections,
+        )
     return raw_panel, features, removed, []
 
 
@@ -6007,198 +8047,483 @@ def timing_be_valuation_marks(data, key_by_isin, candidates, days):
     for day, issues in candidates.items():
         if day not in day_set:
             continue
-        eligible = {key_by_isin[isin]: {**source, "isin": isin} for isin, source in issues.items()
-                    if isin in key_by_isin and key_by_isin[isin] in data
-                    and day not in data[key_by_isin[isin]].date_to_idx}
+        eligible = {
+            key_by_isin[isin]: {**source, "isin": isin}
+            for isin, source in issues.items()
+            if isin in key_by_isin
+            and key_by_isin[isin] in data
+            and day not in data[key_by_isin[isin]].date_to_idx
+        }
         if eligible:
             audit[day] = eligible
-    marks = {day: {key: record["close"] for key, record in rows.items()} for day, rows in audit.items()}
+    marks = {
+        day: {key: record["close"] for key, record in rows.items()}
+        for day, rows in audit.items()
+    }
     return marks, audit
 
 
 def expanded_timing_robustness(  # noqa: C901 - validate frozen account and all preregistered phases
-    panel, features, ranks, actions, locks, blocked, marks, announced, cross, transfers, bonus, uncertain, receipt,
-    *, unpriced_only=False, be_audit=None, successor_audit=None, feature_scale_audit=None,
+    panel,
+    features,
+    ranks,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    receipt,
+    *,
+    unpriced_only=False,
+    be_audit=None,
+    successor_audit=None,
+    feature_scale_audit=None,
 ):
     days = panel[-1]
     baseline = study.HERE / "nifty500_expanded_calendar_restoration.json"
     raw = baseline.read_bytes()
     original = json.loads(raw)
-    if (hashlib.sha256(raw).hexdigest() != SWITCH_REFERENCE_SHA256 or original["archive_audit_receipt"] != receipt
-            or original["window"] != [str(days[0]), str(days[-1])] or len(days) != 2961):
-        raise ValueError("timing study requires the exact frozen restored calendar and baseline")
-    orders = {i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True) for i in range(len(days))}
+    if (
+        hashlib.sha256(raw).hexdigest() != SWITCH_REFERENCE_SHA256
+        or original["archive_audit_receipt"] != receipt
+        or original["window"] != [str(days[0]), str(days[-1])]
+        or len(days) != 2961
+    ):
+        raise ValueError(
+            "timing study requires the exact frozen restored calendar and baseline"
+        )
+    orders = {
+        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+        for i in range(len(days))
+    }
     results, phase_ranges = [], {}
     timeline = {day: i for i, day in enumerate(days)}
     scenarios = {"frozen_quantity_control": (0, 5, 10, 15), **timing_review_sleeves()}
-    comparison_keys = (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr")
+    comparison_keys = (
+        *practical_gates.METRICS,
+        "new_entries",
+        "closed_round_trips",
+        "fees_inr",
+        "turnover_inr",
+    )
     original_timing = study.HERE / "nifty500_calendar_timing_robustness_2026-12-16.json"
-    prior_raw = original_timing.read_bytes() if unpriced_only or be_audit is not None else None
-    prior_scores = {(row["arm"], row["bps"]): row for row in json.loads(prior_raw)["scores"]} if prior_raw else {}
-    first_be_raw = (study.HERE / "nifty500_calendar_timing_be_marks_2026-12-16.json").read_bytes() if successor_audit else None
-    first_be = {(row["arm"], row["bps"]): row for row in json.loads(first_be_raw)["scores"]} if first_be_raw else {}
-    first_vtl_raw = (study.HERE / "nifty500_calendar_timing_be_vtl_custody_2026-12-16.json").read_bytes() if feature_scale_audit is not None else None
-    first_vtl = {(row["arm"], row["bps"]): row for row in json.loads(first_vtl_raw)["scores"]} if first_vtl_raw else {}
+    prior_raw = (
+        original_timing.read_bytes() if unpriced_only or be_audit is not None else None
+    )
+    prior_scores = (
+        {(row["arm"], row["bps"]): row for row in json.loads(prior_raw)["scores"]}
+        if prior_raw
+        else {}
+    )
+    first_be_raw = (
+        (study.HERE / "nifty500_calendar_timing_be_marks_2026-12-16.json").read_bytes()
+        if successor_audit
+        else None
+    )
+    first_be = (
+        {(row["arm"], row["bps"]): row for row in json.loads(first_be_raw)["scores"]}
+        if first_be_raw
+        else {}
+    )
+    first_vtl_raw = (
+        (
+            study.HERE / "nifty500_calendar_timing_be_vtl_custody_2026-12-16.json"
+        ).read_bytes()
+        if feature_scale_audit is not None
+        else None
+    )
+    first_vtl = (
+        {(row["arm"], row["bps"]): row for row in json.loads(first_vtl_raw)["scores"]}
+        if first_vtl_raw
+        else {}
+    )
     be_marks = None
     if be_audit is not None:
         be_marks, be_provenance, removed_bars = be_audit
         marks = {day: {**marks.get(day, {}), **be_marks.get(day, {})} for day in days}
-    prior_unpriced = {
-        (row["arm"], row["bps"]): row["held_unpriced_sessions"]
-        for row in json.loads(prior_raw)["scores"] if row.get("held_unpriced_sessions", 0)
-    } if unpriced_only else {}
+    prior_unpriced = (
+        {
+            (row["arm"], row["bps"]): row["held_unpriced_sessions"]
+            for row in json.loads(prior_raw)["scores"]
+            if row.get("held_unpriced_sessions", 0)
+        }
+        if unpriced_only
+        else {}
+    )
     for bps in (25, 50):
-        reported = next(row for row in original["results"] if row["arm"] == "session_count_reviews" and row["bps"] == bps)
+        reported = next(
+            row
+            for row in original["results"]
+            if row["arm"] == "session_count_reviews" and row["bps"] == bps
+        )
         for arm, phases in scenarios.items():
             if unpriced_only and (arm, bps) not in prior_unpriced:
                 continue
             normal = arm == "frozen_quantity_control"
             selection = []
-            row = {"bps": bps, "arm": arm, "phases": phases, "sleeve_capital_inr": 1_000_000 / len(phases)}
+            row = {
+                "bps": bps,
+                "arm": arm,
+                "phases": phases,
+                "sleeve_capital_inr": 1_000_000 / len(phases),
+            }
             try:
                 with patch.object(rotation, "PHASES", phases):
                     curve, fills = matrix_account(
-                        panel, features, ranks, orders, "breadth_buffer", bps, 1_000_000, actions, locks,
-                        entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                        position_transfers=transfers, bonus_trade_restrictions=bonus, whole_shares=not normal,
+                        panel,
+                        features,
+                        ranks,
+                        orders,
+                        "breadth_buffer",
+                        bps,
+                        1_000_000,
+                        actions,
+                        locks,
+                        entry_blocked=blocked,
+                        gap_marks=marks,
+                        announced_exits=announced,
+                        reserve_by_rank=True,
+                        position_transfers=transfers,
+                        bonus_trade_restrictions=bonus,
+                        whole_shares=not normal,
                         selection_events=selection,
                     )
                 reviews = {(r["review"], int(r["sleeve"])) for r in selection}
                 required = {(d, i % 20) for i, d in enumerate(days) if i % 20 in phases}
-                if reviews != required or len(selection) != len(required) or any(
-                    phase != "OPEN" or timeline[d] == 0 or (days[timeline[d] - 1], int(sleeve)) not in required
-                    for d, phase, _, side, _, _, _, sleeve in fills if side == "BUY"
+                if (
+                    reviews != required
+                    or len(selection) != len(required)
+                    or any(
+                        phase != "OPEN"
+                        or timeline[d] == 0
+                        or (days[timeline[d] - 1], int(sleeve)) not in required
+                        for d, phase, _, side, _, _, _, sleeve in fills
+                        if side == "BUY"
+                    )
                 ):
-                    raise ValueError("review schedule or prior-close next-open timing mismatch")
-                noninteger = sum(not isclose(fill[4] % 1, 0, abs_tol=1e-9) for fill in fills)
+                    raise ValueError(
+                        "review schedule or prior-close next-open timing mismatch"
+                    )
+                noninteger = sum(
+                    not isclose(fill[4] % 1, 0, abs_tol=1e-9) for fill in fills
+                )
                 if noninteger and not normal:
                     raise ValueError("whole-share arm contains a fractional fill")
                 daily = [] if unpriced_only or be_audit is not None else None
-                metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions,
-                                       gap_marks=marks, position_transfers=transfers, daily_audit=daily,
-                                       verified_close_marks=be_marks)
-                conflicts = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
+                metrics, _ = summarize(
+                    panel,
+                    curve,
+                    fills,
+                    bps,
+                    cross,
+                    share_actions=actions,
+                    gap_marks=marks,
+                    position_transfers=transfers,
+                    daily_audit=daily,
+                    verified_close_marks=be_marks,
+                )
+                conflicts = unresolved_positions_during_replay(
+                    days, fills, actions, uncertain, transfers
+                )
                 valid = not conflicts and not metrics["held_unpriced_sessions"]
                 if be_audit is not None:
                     supplemental = [
-                        {"date": close["day"], "marks": {
-                            symbol: {"shares": quantity, **be_provenance[date.fromisoformat(close["day"])][symbol]}
-                            for symbol, quantity in close["verified_close_positions"].items()
-                        }} for close in daily if close["verified_close_positions"]
+                        {
+                            "date": close["day"],
+                            "marks": {
+                                symbol: {
+                                    "shares": quantity,
+                                    **be_provenance[date.fromisoformat(close["day"])][
+                                        symbol
+                                    ],
+                                }
+                                for symbol, quantity in close[
+                                    "verified_close_positions"
+                                ].items()
+                            },
+                        }
+                        for close in daily
+                        if close["verified_close_positions"]
                     ]
                     if any(name in be_marks.get(d, {}) for d, _, name, *_ in fills):
                         raise ValueError("a BE valuation date was used for execution")
                     if any(phase != "OPEN" for _, phase, *_ in fills):
-                        raise ValueError("timing engine filled away from the preserved EQ open")
+                        raise ValueError(
+                            "timing engine filled away from the preserved EQ open"
+                        )
                     previous = prior_scores[arm, bps]
-                    same = previous["accounting_valid_for_comparison"] and all(
-                        isclose(metrics[key], previous["metrics"][key], abs_tol=1e-8, rel_tol=1e-10)
-                        for key in comparison_keys
-                    ) and isclose(curve[-1], previous["ending_nav_inr"], abs_tol=0.01)
-                    row.update(original_scored=previous["accounting_valid_for_comparison"], unchanged_from_original=same,
-                               changed_metric_deltas={key: metrics[key] - previous["metrics"][key] for key in comparison_keys}
-                               if previous["accounting_valid_for_comparison"] and valid else None,
-                               verified_be_mark_sessions=len(supplemental), verified_be_marks=supplemental,
-                               unpriced_symbols=metrics["ever_unpriced_symbols"],
-                               unpriced_days=[{"date": close["day"], "names": close["unpriced_positions"]}
-                                              for close in daily if close["unpriced_positions"]])
+                    same = (
+                        previous["accounting_valid_for_comparison"]
+                        and all(
+                            isclose(
+                                metrics[key],
+                                previous["metrics"][key],
+                                abs_tol=1e-8,
+                                rel_tol=1e-10,
+                            )
+                            for key in comparison_keys
+                        )
+                        and isclose(curve[-1], previous["ending_nav_inr"], abs_tol=0.01)
+                    )
+                    row.update(
+                        original_scored=previous["accounting_valid_for_comparison"],
+                        unchanged_from_original=same,
+                        changed_metric_deltas={
+                            key: metrics[key] - previous["metrics"][key]
+                            for key in comparison_keys
+                        }
+                        if previous["accounting_valid_for_comparison"] and valid
+                        else None,
+                        verified_be_mark_sessions=len(supplemental),
+                        verified_be_marks=supplemental,
+                        unpriced_symbols=metrics["ever_unpriced_symbols"],
+                        unpriced_days=[
+                            {"date": close["day"], "names": close["unpriced_positions"]}
+                            for close in daily
+                            if close["unpriced_positions"]
+                        ],
+                    )
                 if successor_audit is not None:
                     old, new, evidence = successor_audit
                     trace = split_successor_units(
-                        fills, old, new, date.fromisoformat(evidence["already_booked_split"]),
-                        date.fromisoformat(evidence["successor_at_close"]), evidence["split_factor"],
+                        fills,
+                        old,
+                        new,
+                        date.fromisoformat(evidence["already_booked_split"]),
+                        date.fromisoformat(evidence["successor_at_close"]),
+                        evidence["split_factor"],
                     )
                     before = first_be[arm, bps]
-                    unchanged = (before["accounting_valid_for_comparison"] and valid
-                                 and all(isclose(metrics[key], before["metrics"][key], rel_tol=1e-10, abs_tol=1e-8)
-                                         for key in comparison_keys)
-                                 and isclose(curve[-1], before["ending_nav_inr"], rel_tol=0, abs_tol=0.01))
-                    if (feature_scale_audit is None and before["accounting_valid_for_comparison"]
-                            and not trace["units_transferred_at_close"] and not unchanged):
-                        raise ValueError("custody-only replay changed an unaffected account")
+                    unchanged = (
+                        before["accounting_valid_for_comparison"]
+                        and valid
+                        and all(
+                            isclose(
+                                metrics[key],
+                                before["metrics"][key],
+                                rel_tol=1e-10,
+                                abs_tol=1e-8,
+                            )
+                            for key in comparison_keys
+                        )
+                        and isclose(
+                            curve[-1], before["ending_nav_inr"], rel_tol=0, abs_tol=0.01
+                        )
+                    )
+                    if (
+                        feature_scale_audit is None
+                        and before["accounting_valid_for_comparison"]
+                        and not trace["units_transferred_at_close"]
+                        and not unchanged
+                    ):
+                        raise ValueError(
+                            "custody-only replay changed an unaffected account"
+                        )
                     row.update(successor_units=trace, unchanged_from_first_be=unchanged)
                 if first_vtl:
                     old = first_vtl[arm, bps]
-                    row["changed_metrics_vs_first_vtl"] = {
-                        key: metrics[key] - old["metrics"][key] for key in comparison_keys
-                    } if valid and old["accounting_valid_for_comparison"] else None
+                    row["changed_metrics_vs_first_vtl"] = (
+                        {
+                            key: metrics[key] - old["metrics"][key]
+                            for key in comparison_keys
+                        }
+                        if valid and old["accounting_valid_for_comparison"]
+                        else None
+                    )
                 if unpriced_only:
                     if metrics["held_unpriced_sessions"] != prior_unpriced[arm, bps]:
-                        raise ValueError("unpriced diagnosis did not reproduce the immutable timing result")
+                        raise ValueError(
+                            "unpriced diagnosis did not reproduce the immutable timing result"
+                        )
                     row["unpriced_symbols"] = metrics["ever_unpriced_symbols"]
-                    row["terminal_unpriced_positions"] = metrics["terminal_unpriced_positions"]
-                    row["unpriced_days"] = [{"date": d["day"], "names": d["unpriced_positions"]}
-                                            for d in daily if d["unpriced_positions"]]
-                equal = valid and all(isclose(metrics[key], reported[key], abs_tol=1e-8, rel_tol=1e-10)
-                                      for key in comparison_keys) and isclose(curve[-1], reported["ending_nav_inr"], abs_tol=0.01)
+                    row["terminal_unpriced_positions"] = metrics[
+                        "terminal_unpriced_positions"
+                    ]
+                    row["unpriced_days"] = [
+                        {"date": d["day"], "names": d["unpriced_positions"]}
+                        for d in daily
+                        if d["unpriced_positions"]
+                    ]
+                equal = (
+                    valid
+                    and all(
+                        isclose(
+                            metrics[key], reported[key], abs_tol=1e-8, rel_tol=1e-10
+                        )
+                        for key in comparison_keys
+                    )
+                    and isclose(curve[-1], reported["ending_nav_inr"], abs_tol=0.01)
+                )
                 if normal and not equal and be_audit is None:
-                    raise ValueError("unmodified phase-0 control failed saved-baseline reproduction")
-                row.update({
-                    "accounting_valid_for_comparison": valid, "unresolved_held_events": conflicts,
-                    "held_unpriced_sessions": metrics["held_unpriced_sessions"], "exact_restored_reference_match": equal,
-                    "review_count": len(reviews), "fill_count": len(fills), "fractional_fills": noninteger,
-                    "ending_nav_inr": curve[-1] if valid else None,
-                    "metrics": metrics if valid else None, "gross_fees_inr": sum(fill[6] for fill in fills),
-                    "gross_turnover_inr": sum(fill[4] * fill[5] for fill in fills), **opposite_open_fills(fills),
-                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve) if valid else None,
-                })
+                    raise ValueError(
+                        "unmodified phase-0 control failed saved-baseline reproduction"
+                    )
+                row.update(
+                    {
+                        "accounting_valid_for_comparison": valid,
+                        "unresolved_held_events": conflicts,
+                        "held_unpriced_sessions": metrics["held_unpriced_sessions"],
+                        "exact_restored_reference_match": equal,
+                        "review_count": len(reviews),
+                        "fill_count": len(fills),
+                        "fractional_fills": noninteger,
+                        "ending_nav_inr": curve[-1] if valid else None,
+                        "metrics": metrics if valid else None,
+                        "gross_fees_inr": sum(fill[6] for fill in fills),
+                        "gross_turnover_inr": sum(fill[4] * fill[5] for fill in fills),
+                        **opposite_open_fills(fills),
+                        "peak_drawdown_recovery": peak_drawdown_recovery(days, curve)
+                        if valid
+                        else None,
+                    }
+                )
             except (ArithmeticError, IndexError, KeyError, ValueError) as error:
                 if normal:
                     raise
-                row.update(accounting_valid_for_comparison=False, unscored_error=str(error))
+                row.update(
+                    accounting_valid_for_comparison=False, unscored_error=str(error)
+                )
             results.append(row)
-            print(f"timing {arm}, {bps} bps: accounting valid={row['accounting_valid_for_comparison']}", flush=True)
-        by_phase = [r for r in results if r["bps"] == bps and r["arm"].startswith("offset_")
-                    and r["accounting_valid_for_comparison"]]
+            print(
+                f"timing {arm}, {bps} bps: accounting valid={row['accounting_valid_for_comparison']}",
+                flush=True,
+            )
+        by_phase = [
+            r
+            for r in results
+            if r["bps"] == bps
+            and r["arm"].startswith("offset_")
+            and r["accounting_valid_for_comparison"]
+        ]
         phase_ranges[str(bps)] = {
             "scored_phase_count": len(by_phase),
-            **{key: {"min": min(values), "median": statistics.median(values), "max": max(values)}
-               for key in (*practical_gates.METRICS, "fees_inr", "turnover_inr", "new_entries")
-               if (values := [r["metrics"][key] for r in by_phase])},
+            **{
+                key: {
+                    "min": min(values),
+                    "median": statistics.median(values),
+                    "max": max(values),
+                }
+                for key in (
+                    *practical_gates.METRICS,
+                    "fees_inr",
+                    "turnover_inr",
+                    "new_entries",
+                )
+                if (values := [r["metrics"][key] for r in by_phase])
+            },
         }
-    out = study.HERE / "nifty500_calendar_timing_unpriced_2026-12-16.json" if unpriced_only else original_timing
+    out = (
+        study.HERE / "nifty500_calendar_timing_unpriced_2026-12-16.json"
+        if unpriced_only
+        else original_timing
+    )
     if be_audit is not None:
         out = study.HERE / "nifty500_calendar_timing_be_marks_2026-12-16.json"
     if successor_audit is not None:
         out = study.HERE / "nifty500_calendar_timing_be_vtl_custody_2026-12-16.json"
     if feature_scale_audit is not None:
         out = study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
-    payload = json.dumps({
-        **({"original_matrix_sha256": hashlib.sha256(prior_raw).hexdigest()} if prior_raw else {}),
-        **({"first_be_sha256": hashlib.sha256(first_be_raw).hexdigest(), "vtl_custody_evidence": successor_audit[2]}
-           if successor_audit is not None else {}),
-        **({"first_vtl_sha256": hashlib.sha256(first_vtl_raw).hexdigest(), **feature_scale_audit}
-           if feature_scale_audit is not None else {}),
-        **({"valuation_policy": "verified_same_identity_BE_close_only",
-            "removed_non_eq_or_ambiguous_bars": {key: list(map(str, dates)) for key, dates in removed_bars.items()}}
-           if be_audit is not None else {}),
-        "window": original["window"], "baseline_sha256": SWITCH_REFERENCE_SHA256, "capital_inr": 1_000_000,
-        "scored_sessions": len(days), "scores": results, "four_sleeve_phase_ranges": phase_ranges,
-    }, indent=2, allow_nan=False) + "\n"
+    payload = (
+        json.dumps(
+            {
+                **(
+                    {"original_matrix_sha256": hashlib.sha256(prior_raw).hexdigest()}
+                    if prior_raw
+                    else {}
+                ),
+                **(
+                    {
+                        "first_be_sha256": hashlib.sha256(first_be_raw).hexdigest(),
+                        "vtl_custody_evidence": successor_audit[2],
+                    }
+                    if successor_audit is not None
+                    else {}
+                ),
+                **(
+                    {
+                        "first_vtl_sha256": hashlib.sha256(first_vtl_raw).hexdigest(),
+                        **feature_scale_audit,
+                    }
+                    if feature_scale_audit is not None
+                    else {}
+                ),
+                **(
+                    {
+                        "valuation_policy": "verified_same_identity_BE_close_only",
+                        "removed_non_eq_or_ambiguous_bars": {
+                            key: list(map(str, dates))
+                            for key, dates in removed_bars.items()
+                        },
+                    }
+                    if be_audit is not None
+                    else {}
+                ),
+                "window": original["window"],
+                "baseline_sha256": SWITCH_REFERENCE_SHA256,
+                "capital_inr": 1_000_000,
+                "scored_sessions": len(days),
+                "scores": results,
+                "four_sleeve_phase_ranges": phase_ranges,
+            },
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
+    )
     try:
         with out.open("x") as output:
             output.write(payload)
     except FileExistsError:
         if out.read_text() != payload:
-            raise ValueError("saved timing robustness evidence differs from this replay") from None
+            raise ValueError(
+                "saved timing robustness evidence differs from this replay"
+            ) from None
 
 
 def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with matched execution and continuous prefixes
-    panel, features, ranks, actions, locks, blocked, marks, announced, cross, transfers, bonus, uncertain, receipt, be_marks,
+    panel,
+    features,
+    ranks,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    receipt,
+    be_marks,
 ):
     days = panel[-1]
-    timing_path = study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
+    timing_path = (
+        study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
+    )
     timing_bytes = timing_path.read_bytes()
     timing = json.loads(timing_bytes)
-    restored = json.loads((study.HERE / "nifty500_expanded_calendar_restoration.json").read_bytes())
-    if (timing["baseline_sha256"] != SWITCH_REFERENCE_SHA256 or timing["window"] != [str(days[0]), str(days[-1])]
-            or timing["scored_sessions"] != len(days) or restored["archive_audit_receipt"] != receipt):
-        raise ValueError("volume trial requires the frozen corrected EQ-only timing account")
+    restored = json.loads(
+        (study.HERE / "nifty500_expanded_calendar_restoration.json").read_bytes()
+    )
+    if (
+        timing["baseline_sha256"] != SWITCH_REFERENCE_SHA256
+        or timing["window"] != [str(days[0]), str(days[-1])]
+        or timing["scored_sessions"] != len(days)
+        or restored["archive_audit_receipt"] != receipt
+    ):
+        raise ValueError(
+            "volume trial requires the frozen corrected EQ-only timing account"
+        )
     market_calendar = features[1][0]
     scored_names = defaultdict(dict)
     unavailable_value = {}
     targets = {}
     for mode in ("reference", "signed_traded_value"):
+
         def rank(key, momentum, sectors, day, mode=mode):
             ordinary = rotation.peer_relative_rank(momentum, sectors)
             if key != "breadth":
@@ -6208,111 +8533,238 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
                 return ordinary
             idx = bisect_left(market_calendar, day)
             if market_calendar[idx] != day:
-                raise ValueError("signed turnover review date is absent from the corrected exchange calendar")
+                raise ValueError(
+                    "signed turnover review date is absent from the corrected exchange calendar"
+                )
             values = {
-                name: signal_funnel.signed_traded_value_balance(features[0][name], panel[0][name], market_calendar, idx)
+                name: signal_funnel.signed_traded_value_balance(
+                    features[0][name], panel[0][name], market_calendar, idx
+                )
                 for name in ordinary
             }
             unavailable_value[day] = sum(value is None for value in values.values())
-            value_rank = rotation.percentiles({name: value for name, value in values.items() if value is not None})
-            return {name: 0.75 * percentile + 0.25 * value_rank.get(name, 0.5)
-                    for name, percentile in rotation.percentiles(ordinary).items()}
+            value_rank = rotation.percentiles(
+                {name: value for name, value in values.items() if value is not None}
+            )
+            return {
+                name: 0.75 * percentile + 0.25 * value_rank.get(name, 0.5)
+                for name, percentile in rotation.percentiles(ordinary).items()
+            }
 
-        targets[mode] = {i: rotation.targets(features, i, raw_series=panel[0], rank_overlay=rank)
-                         for i in range(0, len(days), 5)}
+        targets[mode] = {
+            i: rotation.targets(features, i, raw_series=panel[0], rank_overlay=rank)
+            for i in range(0, len(days), 5)
+        }
     if scored_names["reference"] != scored_names["signed_traded_value"]:
         raise ValueError("signed turnover changed the original ranking eligibility")
-    selection = [{
-        "review": str(days[i]), "rank_pool_count": len(scored_names["reference"][days[i]]),
-        "neutral_missing_value": unavailable_value[days[i]],
-        "reference": list(targets["reference"][i]["breadth"]),
-        "signed_traded_value": list(targets["signed_traded_value"][i]["breadth"]),
-    } for i in targets["reference"]]
+    selection = [
+        {
+            "review": str(days[i]),
+            "rank_pool_count": len(scored_names["reference"][days[i]]),
+            "neutral_missing_value": unavailable_value[days[i]],
+            "reference": list(targets["reference"][i]["breadth"]),
+            "signed_traded_value": list(targets["signed_traded_value"][i]["breadth"]),
+        }
+        for i in targets["reference"]
+    ]
     split = next(i for i, day in enumerate(days) if day.year == 2026)
     results = []
-    check = (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr")
+    check = (
+        *practical_gates.METRICS,
+        "new_entries",
+        "closed_round_trips",
+        "fees_inr",
+        "turnover_inr",
+    )
     for bps in (25, 50):
-        control = next(row for row in timing["scores"] if row["arm"] == "offset_0" and row["bps"] == bps)
+        control = next(
+            row
+            for row in timing["scores"]
+            if row["arm"] == "offset_0" and row["bps"] == bps
+        )
         records = {}
         for mode, orders in targets.items():
             curve, fills = matrix_account(
-                panel, features, ranks, orders, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                position_transfers=transfers, bonus_trade_restrictions=bonus, whole_shares=True,
+                panel,
+                features,
+                ranks,
+                orders,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                whole_shares=True,
             )
-            if any(phase != "OPEN" or name in be_marks.get(day, {}) for day, phase, name, *_ in fills):
-                raise ValueError("volume trial used execution other than an admitted raw EQ open")
-            conflicts = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
-            metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions, gap_marks=marks,
-                                   verified_close_marks=be_marks, position_transfers=transfers)
+            if any(
+                phase != "OPEN" or name in be_marks.get(day, {})
+                for day, phase, name, *_ in fills
+            ):
+                raise ValueError(
+                    "volume trial used execution other than an admitted raw EQ open"
+                )
+            conflicts = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                verified_close_marks=be_marks,
+                position_transfers=transfers,
+            )
             valid = not conflicts and not metrics["held_unpriced_sessions"]
             if mode == "reference" and (
-                not valid or not control["accounting_valid_for_comparison"]
-                or not isclose(curve[-1], control["ending_nav_inr"], rel_tol=0, abs_tol=0.01)
-                or any(not isclose(metrics[key], control["metrics"][key], rel_tol=1e-10, abs_tol=1e-8) for key in check)
+                not valid
+                or not control["accounting_valid_for_comparison"]
+                or not isclose(
+                    curve[-1], control["ending_nav_inr"], rel_tol=0, abs_tol=0.01
+                )
+                or any(
+                    not isclose(
+                        metrics[key],
+                        control["metrics"][key],
+                        rel_tol=1e-10,
+                        abs_tol=1e-8,
+                    )
+                    for key in check
+                )
             ):
-                raise ValueError("volume trial reference differs from the frozen corrected offset-0 account")
+                raise ValueError(
+                    "volume trial reference differs from the frozen corrected offset-0 account"
+                )
             prefix = days[:split]
             prefix_fills = [f for f in fills if f[0] <= prefix[-1]]
             with patch.object(study, "END", prefix[-1]):
                 earlier, _ = summarize(
-                    (*panel[:-1], prefix), curve[:split + 1], prefix_fills, bps, cross,
-                    share_actions={day: action for day, action in actions.items() if day <= prefix[-1]},
-                    gap_marks=marks, verified_close_marks=be_marks,
-                    position_transfers={day: items for day, items in transfers.items() if day <= prefix[-1]},
+                    (*panel[:-1], prefix),
+                    curve[: split + 1],
+                    prefix_fills,
+                    bps,
+                    cross,
+                    share_actions={
+                        day: action
+                        for day, action in actions.items()
+                        if day <= prefix[-1]
+                    },
+                    gap_marks=marks,
+                    verified_close_marks=be_marks,
+                    position_transfers={
+                        day: items
+                        for day, items in transfers.items()
+                        if day <= prefix[-1]
+                    },
                 )
-            prefix_valid = not earlier["held_unpriced_sessions"] and not any(date.fromisoformat(d) <= prefix[-1]
-                                                                            for d, _ in conflicts)
+            prefix_valid = not earlier["held_unpriced_sessions"] and not any(
+                date.fromisoformat(d) <= prefix[-1] for d, _ in conflicts
+            )
             records[mode] = {
-                "mode": mode, "bps": bps, "accounting_valid": valid, "held_unpriced_sessions": metrics["held_unpriced_sessions"],
-                "ever_unpriced_symbols": metrics["ever_unpriced_symbols"], "unresolved_held_events": conflicts,
-                "fill_count": len(fills), "ending_nav_inr": curve[-1] if valid else None,
-                "full": metrics if valid else None, "through_2025": earlier if prefix_valid else None,
+                "mode": mode,
+                "bps": bps,
+                "accounting_valid": valid,
+                "held_unpriced_sessions": metrics["held_unpriced_sessions"],
+                "ever_unpriced_symbols": metrics["ever_unpriced_symbols"],
+                "unresolved_held_events": conflicts,
+                "fill_count": len(fills),
+                "ending_nav_inr": curve[-1] if valid else None,
+                "full": metrics if valid else None,
+                "through_2025": earlier if prefix_valid else None,
                 "recovery": peak_drawdown_recovery(days, curve) if valid else None,
-                "through_2025_recovery": peak_drawdown_recovery(prefix, curve[:split + 1]) if prefix_valid else None,
+                "through_2025_recovery": peak_drawdown_recovery(
+                    prefix, curve[: split + 1]
+                )
+                if prefix_valid
+                else None,
             }
         variant = records["signed_traded_value"]
         reference = records["reference"]
         for period in ("full", "through_2025"):
             variant[f"{period}_comparison"] = (
                 practical_gates.compare(variant[period], reference[period])
-                if variant[period] is not None and reference[period] is not None else None
+                if variant[period] is not None and reference[period] is not None
+                else None
             )
         results.extend(records.values())
-        print(f"signed traded value {bps} bps: accounting valid={variant['accounting_valid']}", flush=True)
+        print(
+            f"signed traded value {bps} bps: accounting valid={variant['accounting_valid']}",
+            flush=True,
+        )
     out = study.HERE / "nifty500_volume_confirmation_2026-12-16.json"
-    payload = json.dumps({
-        "reference_sha256": hashlib.sha256(timing_bytes).hexdigest(), "window": timing["window"],
-        "capital_inr": 1_000_000, "scored_sessions": len(days), "scores": results, "selection": selection,
-    }, indent=2, allow_nan=False) + "\n"
+    payload = (
+        json.dumps(
+            {
+                "reference_sha256": hashlib.sha256(timing_bytes).hexdigest(),
+                "window": timing["window"],
+                "capital_inr": 1_000_000,
+                "scored_sessions": len(days),
+                "scores": results,
+                "selection": selection,
+            },
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
+    )
     try:
         with out.open("x") as output:
             output.write(payload)
     except FileExistsError:
         if out.read_text() != payload:
-            raise ValueError("saved signed traded-value result differs from this replay") from None
+            raise ValueError(
+                "saved signed traded-value result differs from this replay"
+            ) from None
 
 
 def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and cash gates
-    states, raw, featured, orders, i, fee, events, actions, locks, blocked, announced,
+    states,
+    raw,
+    featured,
+    orders,
+    i,
+    fee,
+    events,
+    actions,
+    locks,
+    blocked,
+    announced,
 ):
     days = featured[-1]
     day = days[i]
     if i % 20 in rotation.PHASES:
         events["native_review_days"] += 1
         return
-    portfolio_held = set().union(*(set(state["book"]) | set(state["pending"][1]) for state in states))
+    portfolio_held = set().union(
+        *(set(state["book"]) | set(state["pending"][1]) for state in states)
+    )
     breadth = 0.5 if featured[1][4][day] < 50 else 1.0
     sectors = featured[2]
     available = []
     for state in states:
         occupied = set(state["book"]).union(state["pending"][1])
         counts = Counter(sectors.get(name) for name in occupied)
-        reserved = sum(qty * limit * (1 + fee) for qty, limit in state["pending"][1].values())
+        reserved = sum(
+            qty * limit * (1 + fee) for qty, limit in state["pending"][1].values()
+        )
         cash_room = max(0.0, state["cash"] - reserved)
         risk_room = max(0.0, breadth * state["equity"] - state["gross_mark"] - reserved)
-        available.append({"state": state, "counts": counts, "slots": len(occupied),
-                          "budget": min(cash_room, risk_room)})
+        available.append(
+            {
+                "state": state,
+                "counts": counts,
+                "slots": len(occupied),
+                "budget": min(cash_room, risk_room),
+            }
+        )
     events["off_review_days"] += 1
     for name in orders[i]["breadth"]:
         events["assessment_counts"]["qualified"] += 1
@@ -6327,14 +8779,29 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
             events["assessment_counts"]["right_censored_next_open"] += 1
             continue
         industry = sectors[name]
-        options = sorted((option for option in available if not option["state"]["missing"]
-                          and option["slots"] < 10 and option["counts"][industry] < 2),
-                         key=lambda option: (-option["budget"], option["state"]["sleeve"]))
+        options = sorted(
+            (
+                option
+                for option in available
+                if not option["state"]["missing"]
+                and option["slots"] < 10
+                and option["counts"][industry] < 2
+            ),
+            key=lambda option: (-option["budget"], option["state"]["sleeve"]),
+        )
         close = raw[name].bars[raw[name].date_to_idx[day]].close
         for option in options:
             state = option["state"]
-            _, plan = buffer.buffered_plan({}, option["budget"], {name: breadth / 10}, {name: close},
-                                           state["equity"], fee, reserve_by_rank=True, whole_shares=True)
+            _, plan = buffer.buffered_plan(
+                {},
+                option["budget"],
+                {name: breadth / 10},
+                {name: close},
+                state["equity"],
+                fee,
+                reserve_by_rank=True,
+                whole_shares=True,
+            )
             if name not in plan:
                 continue
             quantity, limit = plan[name]
@@ -6345,91 +8812,232 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
             portfolio_held.add(name)
             state["pending"][1][name] = quantity, limit
             events["assessment_counts"]["reserved"] += 1
-            events["reservations"].append({"review": str(day), "opening": str(days[i + 1]),
-                                           "sleeve": str(state["sleeve"]), "symbol": name,
-                                           "shares": quantity, "limit": limit, "reserved_inr": reserve})
+            events["reservations"].append(
+                {
+                    "review": str(day),
+                    "opening": str(days[i + 1]),
+                    "sleeve": str(state["sleeve"]),
+                    "symbol": name,
+                    "shares": quantity,
+                    "limit": limit,
+                    "reserved_inr": reserve,
+                }
+            )
             break
         else:
             events["assessment_counts"]["no_slot_cash_or_exposure"] += 1
 
 
 def expanded_daily_fresh_entries(  # noqa: C901 - frozen four-sleeve controls and incremental daily custody-safe entries
-    panel, features, ranks, actions, locks, blocked, marks, announced, cross, transfers, bonus, uncertain, be_marks,
+    panel,
+    features,
+    ranks,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    be_marks,
 ):
     days = panel[-1]
     timing = study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
     source = timing.read_bytes()
     reference = json.loads(source)
-    if reference["baseline_sha256"] != SWITCH_REFERENCE_SHA256 or reference["window"] != [str(days[0]), str(days[-1])]:
+    if reference["baseline_sha256"] != SWITCH_REFERENCE_SHA256 or reference[
+        "window"
+    ] != [str(days[0]), str(days[-1])]:
         raise ValueError("daily entries need the frozen corrected timing grid")
-    orders = {i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True) for i in range(len(days))}
+    orders = {
+        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+        for i in range(len(days))
+    }
     results = []
     for bps in (25, 50):
-        original = next(row for row in reference["scores"] if row["bps"] == bps and row["arm"] == "offset_0")
+        original = next(
+            row
+            for row in reference["scores"]
+            if row["bps"] == bps and row["arm"] == "offset_0"
+        )
         for arm in ("reference", "daily_fresh_entries"):
-            events = {"native_review_days": 0, "off_review_days": 0, "assessment_counts": Counter(), "reservations": []}
+            events = {
+                "native_review_days": 0,
+                "off_review_days": 0,
+                "assessment_counts": Counter(),
+                "reservations": [],
+            }
             curve, fills = matrix_account(
-                panel, features, ranks, orders, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                position_transfers=transfers, bonus_trade_restrictions=bonus, whole_shares=True,
-                daily_entry_audit=(features, events) if arm == "daily_fresh_entries" else None,
+                panel,
+                features,
+                ranks,
+                orders,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                whole_shares=True,
+                daily_entry_audit=(features, events)
+                if arm == "daily_fresh_entries"
+                else None,
             )
-            metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions, gap_marks=marks,
-                                   position_transfers=transfers, verified_close_marks=be_marks)
-            unresolved = unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                verified_close_marks=be_marks,
+            )
+            unresolved = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
             valid = not unresolved and not metrics["held_unpriced_sessions"]
             if arm == "reference" and (
-                not valid or not original["accounting_valid_for_comparison"]
-                or not isclose(curve[-1], original["ending_nav_inr"], rel_tol=0, abs_tol=0.01)
-                or any(not isclose(metrics[key], original["metrics"][key], rel_tol=1e-10, abs_tol=1e-8)
-                       for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr"))
+                not valid
+                or not original["accounting_valid_for_comparison"]
+                or not isclose(
+                    curve[-1], original["ending_nav_inr"], rel_tol=0, abs_tol=0.01
+                )
+                or any(
+                    not isclose(
+                        metrics[key],
+                        original["metrics"][key],
+                        rel_tol=1e-10,
+                        abs_tol=1e-8,
+                    )
+                    for key in (
+                        *practical_gates.METRICS,
+                        "new_entries",
+                        "closed_round_trips",
+                        "fees_inr",
+                        "turnover_inr",
+                    )
+                )
             ):
-                raise ValueError("daily entry control differs from corrected Rank-first")
-            buys = {(str(d), name, sleeve): (q, price) for d, _, name, side, q, price, _, sleeve in fills if side == "BUY"}
+                raise ValueError(
+                    "daily entry control differs from corrected Rank-first"
+                )
+            buys = {
+                (str(d), name, sleeve): (q, price)
+                for d, _, name, side, q, price, _, sleeve in fills
+                if side == "BUY"
+            }
             previously_reserved = set()
             for row in events["reservations"]:
                 date_at, name, sleeve = row["opening"], row["symbol"], row["sleeve"]
                 if (date_at, name) in previously_reserved:
-                    raise ValueError("daily entry reserved the same security across sleeves")
+                    raise ValueError(
+                        "daily entry reserved the same security across sleeves"
+                    )
                 previously_reserved.add((date_at, name))
                 filled = buys.get((date_at, name, sleeve))
-                if filled is not None and (row["shares"] != filled[0] or row["limit"] < filled[1]):
-                    raise ValueError("daily fill differs from the preceding-close reservation")
+                if filled is not None and (
+                    row["shares"] != filled[0] or row["limit"] < filled[1]
+                ):
+                    raise ValueError(
+                        "daily fill differs from the preceding-close reservation"
+                    )
                 row["filled_shares"] = filled[0] if filled is not None else 0
-            if any(phase != "OPEN" or name in be_marks.get(day, {}) for day, phase, name, *_ in fills):
+            if any(
+                phase != "OPEN" or name in be_marks.get(day, {})
+                for day, phase, name, *_ in fills
+            ):
                 raise ValueError("daily entry trial used a non-EQ opening price")
-            events["filled_reservations"] = sum(row["filled_shares"] > 0 for row in events["reservations"])
-            events["supplemental_fill_days"] = len({r["opening"] for r in events["reservations"] if r["filled_shares"]})
-            results.append({"bps": bps, "arm": arm, "valid": valid, "held_unpriced_sessions": metrics["held_unpriced_sessions"],
-                            "unpriced_symbols": metrics["ever_unpriced_symbols"], "unresolved": unresolved,
-                            "metrics": metrics if valid else None, "ending_nav_inr": curve[-1] if valid else None,
-                            "recovery": peak_drawdown_recovery(days, curve) if valid else None, "assessment": events})
-            print(f"daily fresh entry {arm} {bps} bps: accounting valid={valid}", flush=True)
+            events["filled_reservations"] = sum(
+                row["filled_shares"] > 0 for row in events["reservations"]
+            )
+            events["supplemental_fill_days"] = len(
+                {r["opening"] for r in events["reservations"] if r["filled_shares"]}
+            )
+            results.append(
+                {
+                    "bps": bps,
+                    "arm": arm,
+                    "valid": valid,
+                    "held_unpriced_sessions": metrics["held_unpriced_sessions"],
+                    "unpriced_symbols": metrics["ever_unpriced_symbols"],
+                    "unresolved": unresolved,
+                    "metrics": metrics if valid else None,
+                    "ending_nav_inr": curve[-1] if valid else None,
+                    "recovery": peak_drawdown_recovery(days, curve) if valid else None,
+                    "assessment": events,
+                }
+            )
+            print(
+                f"daily fresh entry {arm} {bps} bps: accounting valid={valid}",
+                flush=True,
+            )
     out = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
-    payload = json.dumps({
-        "window": reference["window"], "source_timing_sha256": hashlib.sha256(source).hexdigest(),
-        "capital_inr": 1_000_000, "sleeve_phases": rotation.PHASES, "results": results,
-    }, indent=2, allow_nan=False) + "\n"
+    payload = (
+        json.dumps(
+            {
+                "window": reference["window"],
+                "source_timing_sha256": hashlib.sha256(source).hexdigest(),
+                "capital_inr": 1_000_000,
+                "sleeve_phases": rotation.PHASES,
+                "results": results,
+            },
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
+    )
     try:
         with out.open("x") as output:
             output.write(payload)
     except FileExistsError:
         if out.read_text() != payload:
-            raise ValueError("saved daily-entry evidence differs from this replay") from None
+            raise ValueError(
+                "saved daily-entry evidence differs from this replay"
+            ) from None
 
 
-SWITCH_REFERENCE_SHA256 = "e4eb84cd8427ebed11e8ca4804f9bee55e1a858af3a6a161b8b1b38fffdd61eb"
+SWITCH_REFERENCE_SHA256 = (
+    "e4eb84cd8427ebed11e8ca4804f9bee55e1a858af3a6a161b8b1b38fffdd61eb"
+)
 
 
-def switch_action_evidence(root, panel, calendar, key_by_isin, actions, locks, announced, transfers, uncertain, bonus):
+def switch_action_evidence(
+    root,
+    panel,
+    calendar,
+    key_by_isin,
+    actions,
+    locks,
+    announced,
+    transfers,
+    uncertain,
+    bonus,
+):
     from legacy_asof_provider import LegacyAsOfProvider  # noqa: PLC0415
 
     symbols = {key: (isin, panel[2][key], "EQ") for isin, key in key_by_isin.items()}
     _, notices, sources, audit = match_retained_actions(
-        root, symbols, {item[0]: panel[0][key].date_to_idx for key, item in symbols.items()}, calendar,
+        root,
+        symbols,
+        {item[0]: panel[0][key].date_to_idx for key, item in symbols.items()},
+        calendar,
     )
     provider = LegacyAsOfProvider(storage_root=root, as_of=study.END)
-    amounts = {key: float(amount) for key, amount in indicated_dividends(provider, symbols, sources, notices).items()}
+    amounts = {
+        key: float(amount)
+        for key, amount in indicated_dividends(
+            provider, symbols, sources, notices
+        ).items()
+    }
     undated = {row["symbol"] for row in audit if row["date"] is None}
     uncovered = {int(year) for year, receipts in sources.items() if not receipts}
     unsafe = {}
@@ -6438,12 +9046,17 @@ def switch_action_evidence(root, panel, calendar, key_by_isin, actions, locks, a
         # Confirmed simple splits retain economic continuity. Successor
         # changes, pending bonuses and any unmatched notice stay unscored.
         unsafe[day] = (
-            (set(locks.get(day, ())) - actions.get(day, {}).keys()) | set(uncertain.get(day, ()))
-            | set(announced.get(day, ())) | custody.keys() | set(custody.values())
-            | bonus.get(day, {}).keys() | undated
+            (set(locks.get(day, ())) - actions.get(day, {}).keys())
+            | set(uncertain.get(day, ()))
+            | set(announced.get(day, ()))
+            | custody.keys()
+            | set(custody.values())
+            | bonus.get(day, {}).keys()
+            | undated
         )
         unsafe[day].update(
-            name for name, reason in notices.get(day, {}).items()
+            name
+            for name, reason in notices.get(day, {}).items()
             if (reason != "dividend" and name not in actions.get(day, {}))
             or (reason == "dividend" and (day, name) not in amounts)
         )
@@ -6453,29 +9066,63 @@ def switch_action_evidence(root, panel, calendar, key_by_isin, actions, locks, a
 
 
 def expanded_switch_accounts(  # noqa: C901 - one frozen replay and paired switch evidence
-    root, panel, features, ranks, actions, locks, blocked, marks, announced, cross,
-    transfers, bonus, uncertain, receipt, key_by_isin,
+    root,
+    panel,
+    features,
+    ranks,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    receipt,
+    key_by_isin,
 ):
     days = panel[-1]
     reference_path = study.HERE / "nifty500_expanded_calendar_restoration.json"
     baseline_bytes = reference_path.read_bytes()
     if hashlib.sha256(baseline_bytes).hexdigest() != SWITCH_REFERENCE_SHA256:
-        raise ValueError("discretionary switch freeze requires the exact original restored result")
+        raise ValueError(
+            "discretionary switch freeze requires the exact original restored result"
+        )
     baseline = json.loads(baseline_bytes)
-    if baseline["archive_audit_receipt"] != receipt or baseline["window"] != [str(days[0]), str(days[-1])]:
-        raise ValueError("discretionary switch archive or evaluation dates differ from the freeze")
+    if baseline["archive_audit_receipt"] != receipt or baseline["window"] != [
+        str(days[0]),
+        str(days[-1]),
+    ]:
+        raise ValueError(
+            "discretionary switch archive or evaluation dates differ from the freeze"
+        )
     position = {day: i for i, day in enumerate(days)}
     ranks_by_day = {}
+
     def capture_rank(key, scores, sectors, day):
         ranking = rotation.peer_relative_rank(scores, sectors)
         if key == "breadth":
-            ranks_by_day[day] = rotation.percentiles({name: score for name, score in ranking.items() if sectors.get(name)})
+            ranks_by_day[day] = rotation.percentiles(
+                {name: score for name, score in ranking.items() if sectors.get(name)}
+            )
         return ranking
 
-    targets = {i: rotation.targets(features, i, raw_series=panel[0], rank_overlay=capture_rank)
-               for i in range(0, len(days), 5)}
+    targets = {
+        i: rotation.targets(features, i, raw_series=panel[0], rank_overlay=capture_rank)
+        for i in range(0, len(days), 5)
+    }
     unsafe, dividends, sources = switch_action_evidence(
-        root, panel, features[1][0], key_by_isin, actions, locks, announced, transfers, uncertain, bonus,
+        root,
+        panel,
+        features[1][0],
+        key_by_isin,
+        actions,
+        locks,
+        announced,
+        transfers,
+        uncertain,
+        bonus,
     )
     liquidity = precommitted.prior_traded_value(panel[0], features[1][0])
 
@@ -6485,68 +9132,174 @@ def expanded_switch_accounts(  # noqa: C901 - one frozen replay and paired switc
     def event(basket, bps):
         review, opening, sleeve, matched, incoming, outgoing = basket
         rank = ranks_by_day[review]
-        in_rank, out_rank = (sum(rank[name] * value for name, value, _ in side) / sum(x[1] for x in side)
-                             for side in (incoming, outgoing))
+        in_rank, out_rank = (
+            sum(rank[name] * value for name, value, _ in side) / sum(x[1] for x in side)
+            for side in (incoming, outgoing)
+        )
         gap = 100 * (in_rank - out_rank)
-        turnover = min(liquidity(name, opening) for side in (incoming, outgoing) for name, _, _ in side)
-        window = days[position[opening]:position[opening] + 60]
+        turnover = min(
+            liquidity(name, opening)
+            for side in (incoming, outgoing)
+            for name, _, _ in side
+        )
+        window = days[position[opening] : position[opening] + 60]
         # Opening-day entitlements differ between a new purchase and an
         # incumbent. Leave those rare mixed observations explicitly unscored.
         opening_actions = set(actions.get(opening, {})) | {
             name for name, *_ in incoming + outgoing if (opening, name) in dividends
         }
-        event_unsafe = {**unsafe, opening: unsafe[opening] | opening_actions} if opening_actions else unsafe
+        event_unsafe = (
+            {**unsafe, opening: unsafe[opening] | opening_actions}
+            if opening_actions
+            else unsafe
+        )
         return {
-            "review": str(review), "opening": str(opening), "sleeve": sleeve, "matched_inr": matched,
-            "year": review.year, "regime": regime_name(review, cross), "rank_gap_pp": gap,
-            "rank_gap": "nonpositive" if gap <= 0 else "up_to_10_pp" if gap <= 10 else "above_10_pp",
+            "review": str(review),
+            "opening": str(opening),
+            "sleeve": sleeve,
+            "matched_inr": matched,
+            "year": review.year,
+            "regime": regime_name(review, cross),
+            "rank_gap_pp": gap,
+            "rank_gap": "nonpositive"
+            if gap <= 0
+            else "up_to_10_pp"
+            if gap <= 10
+            else "above_10_pp",
             "minimum_prior_turnover_inr": turnover,
-            "liquidity": "below_10_crore" if turnover < 100_000_000 else "at_least_10_crore",
-            "incoming": incoming, "outgoing": outgoing,
-            "horizons": {str(h): signal_funnel.switch_horizon(
-                window[:h], h, (incoming, outgoing), panel[0], actions, event_unsafe, dividends, bps / 20_000,
-            ) for h in (5, 20, 60)},
+            "liquidity": "below_10_crore"
+            if turnover < 100_000_000
+            else "at_least_10_crore",
+            "incoming": incoming,
+            "outgoing": outgoing,
+            "horizons": {
+                str(h): signal_funnel.switch_horizon(
+                    window[:h],
+                    h,
+                    (incoming, outgoing),
+                    panel[0],
+                    actions,
+                    event_unsafe,
+                    dividends,
+                    bps / 20_000,
+                )
+                for h in (5, 20, 60)
+            },
         }
 
     results = []
     for bps in (25, 50):
         reasons, reviews = [], []
         curve, fills = matrix_account(
-            panel, features, ranks, targets, "breadth_buffer", bps, 1_000_000, actions, locks,
-            entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-            position_transfers=transfers, bonus_trade_restrictions=bonus, fill_reasons=reasons,
+            panel,
+            features,
+            ranks,
+            targets,
+            "breadth_buffer",
+            bps,
+            1_000_000,
+            actions,
+            locks,
+            entry_blocked=blocked,
+            gap_marks=marks,
+            announced_exits=announced,
+            reserve_by_rank=True,
+            position_transfers=transfers,
+            bonus_trade_restrictions=bonus,
+            fill_reasons=reasons,
             selection_events=reviews,
         )
-        expected = next(row for row in baseline["results"] if row["bps"] == bps and row["arm"] == "session_count_reviews")
-        metrics, _ = summarize(panel, curve, fills, bps, cross, share_actions=actions,
-                               gap_marks=marks, position_transfers=transfers)
-        if (not expected["accounting_valid_for_comparison"] or metrics["held_unpriced_sessions"]
-                or unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
-                or not isclose(curve[-1], expected["ending_nav_inr"], abs_tol=0.01, rel_tol=0)
-                or any(not isclose(metrics[key], expected[key], abs_tol=1e-8, rel_tol=1e-10)
-                       for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr"))):
-            raise ValueError("switch diagnostic must reproduce the frozen rank-first ledger")
-        census, baskets = signal_funnel.switch_baskets(reviews, days, ranks_by_day, fills, reasons, opening_members)
+        expected = next(
+            row
+            for row in baseline["results"]
+            if row["bps"] == bps and row["arm"] == "session_count_reviews"
+        )
+        metrics, _ = summarize(
+            panel,
+            curve,
+            fills,
+            bps,
+            cross,
+            share_actions=actions,
+            gap_marks=marks,
+            position_transfers=transfers,
+        )
+        if (
+            not expected["accounting_valid_for_comparison"]
+            or metrics["held_unpriced_sessions"]
+            or unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
+            or not isclose(
+                curve[-1], expected["ending_nav_inr"], abs_tol=0.01, rel_tol=0
+            )
+            or any(
+                not isclose(metrics[key], expected[key], abs_tol=1e-8, rel_tol=1e-10)
+                for key in (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "fees_inr",
+                    "turnover_inr",
+                )
+            )
+        ):
+            raise ValueError(
+                "switch diagnostic must reproduce the frozen rank-first ledger"
+            )
+        census, baskets = signal_funnel.switch_baskets(
+            reviews, days, ranks_by_day, fills, reasons, opening_members
+        )
         rows = [event(basket, bps) for basket in baskets]
         groups = defaultdict(list)
         for row in rows:
             for dimension in ("year", "regime", "rank_gap", "liquidity"):
                 groups[dimension, row[dimension]].append(row)
-        results.append({
-            "bps": bps, "baseline": {**metrics, "ending_nav_inr": curve[-1], "fills": len(fills)},
-            "census": dict(census),
-            "overall": {str(h): signal_funnel.summarize_switches(rows, h) for h in (5, 20, 60)},
-            "groups_20": [{"dimension": k, "group": v, **signal_funnel.summarize_switches(group, 20)}
-                          for (k, v), group in sorted(groups.items())],
-            "observations": rows,
-        })
-        print(f"switch study {bps} bps: {len(rows)} matched baskets, frozen ledger reconciled", flush=True)
+        results.append(
+            {
+                "bps": bps,
+                "baseline": {
+                    **metrics,
+                    "ending_nav_inr": curve[-1],
+                    "fills": len(fills),
+                },
+                "census": dict(census),
+                "overall": {
+                    str(h): signal_funnel.summarize_switches(rows, h)
+                    for h in (5, 20, 60)
+                },
+                "groups_20": [
+                    {
+                        "dimension": k,
+                        "group": v,
+                        **signal_funnel.summarize_switches(group, 20),
+                    }
+                    for (k, v), group in sorted(groups.items())
+                ],
+                "observations": rows,
+            }
+        )
+        print(
+            f"switch study {bps} bps: {len(rows)} matched baskets, frozen ledger reconciled",
+            flush=True,
+        )
     artifact = study.HERE / "nifty500_discretionary_switches_2026-12-16.json"
-    evidence = json.dumps({
-        "window": baseline["window"], "sessions": len(days), "capital_inr": 1_000_000,
-        "baseline_sha256": SWITCH_REFERENCE_SHA256, "action_notice_sources": sources,
-        "verified_dividend_event_count": len(dividends), "results": results,
-    }, indent=2, allow_nan=False) + "\n"
+    evidence = (
+        json.dumps(
+            {
+                "window": baseline["window"],
+                "sessions": len(days),
+                "capital_inr": 1_000_000,
+                "baseline_sha256": SWITCH_REFERENCE_SHA256,
+                "action_notice_sources": sources,
+                "verified_dividend_event_count": len(dividends),
+                "results": results,
+            },
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
+    )
     try:
         with artifact.open("x") as output:
             output.write(evidence)
@@ -6559,15 +9312,24 @@ def residual_price_prehistory(root, days):
     source = root / "backfill" / "nifty500-index-price-2012-2014-verified.json"
     raw = source.read_bytes()
     envelope = json.loads(raw)
-    if envelope["schema"] != "official-nifty500-price-warmup@v1" or envelope["market"] != "NIFTY 500":
+    if (
+        envelope["schema"] != "official-nifty500-price-warmup@v1"
+        or envelope["market"] != "NIFTY 500"
+    ):
         raise ValueError("unsupported market residual prehistory receipt")
     warmup = official_nifty500_price_responses(envelope["responses"], warmup=True)
     if len(warmup) < 492 or max(warmup) >= days[0]:
-        raise ValueError("market residual index prehistory must precede the scored calendar")
+        raise ValueError(
+            "market residual index prehistory must precede the scored calendar"
+        )
     prior = sorted(warmup)[-492:]
     if [str(prior[0]), str(prior[-1])] != envelope["required_first_review_prefix"]:
-        raise ValueError("market residual prehistory cannot recreate its required prefix")
-    prices = official_nifty500_price(days, study.HERE / "official_nifty500_price.json", allowed_extra=frozenset())
+        raise ValueError(
+            "market residual prehistory cannot recreate its required prefix"
+        )
+    prices = official_nifty500_price(
+        days, study.HERE / "official_nifty500_price.json", allowed_extra=frozenset()
+    )
     return prior, {**warmup, **prices}, hashlib.sha256(raw).hexdigest()
 
 
@@ -6576,8 +9338,16 @@ def residual_stock_returns(grid, series, actions, unavailable):
     previous = None
     for day in grid:
         bar = series.get(day)
-        close = bar.close if bar is not None and bar.volume > 0 and day not in unavailable else None
-        yield close * actions.get(day, 1) / previous - 1 if close is not None and previous is not None else None
+        close = (
+            bar.close
+            if bar is not None and bar.volume > 0 and day not in unavailable
+            else None
+        )
+        yield (
+            close * actions.get(day, 1) / previous - 1
+            if close is not None and previous is not None
+            else None
+        )
         previous = close
 
 
@@ -6585,21 +9355,41 @@ def residual_input_panel(root, panel, key_by_isin, days, prior, actions):
     receipt_isins = {isin for isin, key in key_by_isin.items() if key in panel[0]}
     observed = defaultdict(dict)
     prices, receipts, rejected = archived_prices(
-        root, receipt_isins, {str(day) for day in prior}, include_warmup=False, eq_positive_only=True,
-        noticed_symbols={}, observations=observed,
+        root,
+        receipt_isins,
+        {str(day) for day in prior},
+        include_warmup=False,
+        eq_positive_only=True,
+        noticed_symbols={},
+        observations=observed,
     )
     if rejected or set(receipts) != set(prior):
-        raise ValueError("market residual Bhavcopy calendar prefix still has an archive gap")
+        raise ValueError(
+            "market residual Bhavcopy calendar prefix still has an archive gap"
+        )
     for day, tickers in observed.items():
         counts = Counter(isin for rows in tickers.values() for isin, _ in rows)
         for isin, count in counts.items():
             if count != 1 and day in prices[isin]:
                 prices[isin].pop(day)
     grid = prior + days
-    symbols = {key: (isin, panel[2][key], "EQ") for isin, key in key_by_isin.items() if isin in receipt_isins}
-    closes = {isin: {**prices[isin], **{bar.session: bar for bar in panel[0][key].bars if bar.session >= days[0]}}
-              for key, (isin, _, _) in symbols.items()}
-    verified, unresolved, revisions, audit = match_retained_actions(root, symbols, closes, grid)
+    symbols = {
+        key: (isin, panel[2][key], "EQ")
+        for isin, key in key_by_isin.items()
+        if isin in receipt_isins
+    }
+    closes = {
+        isin: {
+            **prices[isin],
+            **{
+                bar.session: bar for bar in panel[0][key].bars if bar.session >= days[0]
+            },
+        }
+        for key, (isin, _, _) in symbols.items()
+    }
+    verified, unresolved, revisions, audit = match_retained_actions(
+        root, symbols, closes, grid
+    )
     no_archive = {int(year) for year, receipts in revisions.items() if not receipts}
     undated = {row["symbol"] for row in audit if row["date"] is None}
     scale_by_name, ambiguity_by_name = defaultdict(dict), defaultdict(set)
@@ -6611,10 +9401,18 @@ def residual_input_panel(root, panel, key_by_isin, days, prior, actions):
             if kind != "dividend" and name not in valid:
                 ambiguity_by_name[name].add(day)
     missing_action_days = {day for day in grid if day.year in no_archive}
-    streams = {key: tuple(residual_stock_returns(
-        grid, closes[isin], scale_by_name[key],
-        ambiguity_by_name[key] | (set(grid) if key in undated else missing_action_days),
-    )) for key, (isin, _, _) in symbols.items()}
+    streams = {
+        key: tuple(
+            residual_stock_returns(
+                grid,
+                closes[isin],
+                scale_by_name[key],
+                ambiguity_by_name[key]
+                | (set(grid) if key in undated else missing_action_days),
+            )
+        )
+        for key, (isin, _, _) in symbols.items()
+    }
     return streams, unresolved, undated, missing_action_days, receipts
 
 
@@ -6627,34 +9425,73 @@ def residual_shortlists(momentum, standardized, residual, sectors, strict):
     else:
         raw = rotation.percentiles(momentum)
         scores = {"raw": raw}
-        for name, alternative in (("standardized", standardized), ("residual", residual)):
+        for name, alternative in (
+            ("standardized", standardized),
+            ("residual", residual),
+        ):
             scores[name] = {**raw, **rotation.percentiles(alternative)}
     result = {}
     for name, scores_one in scores.items():
         peer = rotation.peer_relative_rank(scores_one, sectors)
-        result[name] = rotation.choose(sorted(peer, key=lambda symbol: (-peer[symbol], symbol)), sectors)
+        result[name] = rotation.choose(
+            sorted(peer, key=lambda symbol: (-peer[symbol], symbol)), sectors
+        )
     return result
 
 
 def expanded_market_residual_diagnostic(  # noqa: C901 - matched, retrospective signal evidence
-    root, panel, features, key_by_isin, actions, locks, blocked, announced, cross, receipt,
+    root,
+    panel,
+    features,
+    key_by_isin,
+    actions,
+    locks,
+    blocked,
+    announced,
+    cross,
+    receipt,
 ):
     days = panel[-1]
     baseline = study.HERE / "nifty500_expanded_calendar_restoration.json"
     if hashlib.sha256(baseline.read_bytes()).hexdigest() != SWITCH_REFERENCE_SHA256:
-        raise ValueError("market residual diagnostic requires the frozen restored baseline")
+        raise ValueError(
+            "market residual diagnostic requires the frozen restored baseline"
+        )
     saved = json.loads(baseline.read_bytes())
-    if saved["archive_audit_receipt"] != receipt or saved["window"] != [str(days[0]), str(days[-1])]:
-        raise ValueError("market residual diagnostic cannot change the historical benchmark grid")
+    if saved["archive_audit_receipt"] != receipt or saved["window"] != [
+        str(days[0]),
+        str(days[-1]),
+    ]:
+        raise ValueError(
+            "market residual diagnostic cannot change the historical benchmark grid"
+        )
     prior, prices, price_digest = residual_price_prehistory(root, days)
     grid = prior + days
-    index_returns = (None, *(prices[day] / prices[previous] - 1 for previous, day in zip(grid[:-1], grid[1:], strict=True)))
-    stock_returns, unresolved, undated, missing_action_days, archives = residual_input_panel(
-        root, panel, key_by_isin, days, prior, actions,
+    index_returns = (
+        None,
+        *(
+            prices[day] / prices[previous] - 1
+            for previous, day in zip(grid[:-1], grid[1:], strict=True)
+        ),
     )
-    residuals = {name: tuple(signal_funnel.market_residual_returns(stock, index_returns))
-                 for name, stock in stock_returns.items()}
-    action_days = {day: actions.get(day, {}).keys() | unresolved.get(day, {}).keys() for day in days}
+    stock_returns, unresolved, undated, missing_action_days, archives = (
+        residual_input_panel(
+            root,
+            panel,
+            key_by_isin,
+            days,
+            prior,
+            actions,
+        )
+    )
+    residuals = {
+        name: tuple(signal_funnel.market_residual_returns(stock, index_returns))
+        for name, stock in stock_returns.items()
+    }
+    action_days = {
+        day: actions.get(day, {}).keys() | unresolved.get(day, {}).keys()
+        for day in days
+    }
     cohorts = []
     outcomes = defaultdict(list)
     buckets = defaultdict(Counter)
@@ -6662,16 +9499,30 @@ def expanded_market_residual_diagnostic(  # noqa: C901 - matched, retrospective 
         day = days[i]
         # Capture the exact eligibility and scores of the original model.
         momentum = {}
+
         def capture(key, scores, sectors, _day, momentum=momentum):
             if key == "breadth":
-                momentum.update((name, score) for name, score in scores.items() if sectors.get(name))
+                momentum.update(
+                    (name, score) for name, score in scores.items() if sectors.get(name)
+                )
             return rotation.peer_relative_rank(scores, sectors)
 
-        reference = rotation.targets(features, i, raw_series=panel[0], rank_overlay=capture)["breadth"]
-        factors = {name: signal_funnel.selection_factor_at(raw, stock_returns[name], residuals[name], len(prior) + i)
-                   for name, raw in momentum.items() if name in residuals}
-        standardized = {name: marks[0] for name, marks in factors.items() if marks is not None}
-        residual = {name: marks[1] for name, marks in factors.items() if marks is not None}
+        reference = rotation.targets(
+            features, i, raw_series=panel[0], rank_overlay=capture
+        )["breadth"]
+        factors = {
+            name: signal_funnel.selection_factor_at(
+                raw, stock_returns[name], residuals[name], len(prior) + i
+            )
+            for name, raw in momentum.items()
+            if name in residuals
+        }
+        standardized = {
+            name: marks[0] for name, marks in factors.items() if marks is not None
+        }
+        residual = {
+            name: marks[1] for name, marks in factors.items() if marks is not None
+        }
         regime = regime_name(day, cross)
         scopes = (("all", "all"), ("year", str(day.year)), ("regime", regime))
         for scope in scopes:
@@ -6681,12 +9532,18 @@ def expanded_market_residual_diagnostic(  # noqa: C901 - matched, retrospective 
             bucket["residual_covered"] += len(residual)
             bucket["reviews_with_residual"] += bool(residual)
             bucket["reference_shortlist"] += len(reference)
-            bucket["reference_shortlist_covered"] += len(reference.keys() & residual.keys())
+            bucket["reference_shortlist_covered"] += len(
+                reference.keys() & residual.keys()
+            )
         shortlists = {}
         for tracked, strict in (("strict", True), ("raw_fallback", False)):
-            picks = residual_shortlists(momentum, standardized, residual, features[2], strict)
+            picks = residual_shortlists(
+                momentum, standardized, residual, features[2], strict
+            )
             if not strict and picks["raw"] != list(reference):
-                raise ValueError("residual scoring reference differs from the frozen shortlist")
+                raise ValueError(
+                    "residual scoring reference differs from the frozen shortlist"
+                )
             shortlists[tracked] = picks
             for arm in ("standardized", "residual"):
                 keep = set(picks["raw"]) & set(picks[arm])
@@ -6696,165 +9553,382 @@ def expanded_market_residual_diagnostic(  # noqa: C901 - matched, retrospective 
                     legs = []
                     for name in (entered, removed):
                         status, gross = price_outcome_mark_20(
-                            panel, i, name, blocked, locks, announced, action_days, undated,
+                            panel,
+                            i,
+                            name,
+                            blocked,
+                            locks,
+                            announced,
+                            action_days,
+                            undated,
                         )
-                        if gross is not None and any(d in missing_action_days for d in days[i + 1:i + 21]):
+                        if gross is not None and any(
+                            d in missing_action_days for d in days[i + 1 : i + 21]
+                        ):
                             status, gross = "action_archive_missing_year", None
                         legs.append((status, gross))
-                    outcomes[tracked, arm].append({
-                        "review": str(day), "year": day.year, "regime": regime, "entered": entered, "removed": removed,
-                        "entered_status": legs[0][0], "removed_status": legs[1][0],
-                        "entered_gross": legs[0][1], "removed_gross": legs[1][1],
-                    })
+                    outcomes[tracked, arm].append(
+                        {
+                            "review": str(day),
+                            "year": day.year,
+                            "regime": regime,
+                            "entered": entered,
+                            "removed": removed,
+                            "entered_status": legs[0][0],
+                            "removed_status": legs[1][0],
+                            "entered_gross": legs[0][1],
+                            "removed_gross": legs[1][1],
+                        }
+                    )
                 for scope in scopes:
-                    buckets[scope][f"{tracked}_{arm}_unpaired_removed"] += max(len(old) - len(new), 0)
-                    buckets[scope][f"{tracked}_{arm}_unpaired_entered"] += max(len(new) - len(old), 0)
-        cohorts.append({"review": str(day), "native_ranked": len(momentum), "covered": len(residual),
-                        "regime": regime, "shortlists": shortlists})
+                    buckets[scope][f"{tracked}_{arm}_unpaired_removed"] += max(
+                        len(old) - len(new), 0
+                    )
+                    buckets[scope][f"{tracked}_{arm}_unpaired_entered"] += max(
+                        len(new) - len(old), 0
+                    )
+        cohorts.append(
+            {
+                "review": str(day),
+                "native_ranked": len(momentum),
+                "covered": len(residual),
+                "regime": regime,
+                "shortlists": shortlists,
+            }
+        )
     summaries = []
     for (tracked, arm), pairs in sorted(outcomes.items()):
-        observed = [row for row in pairs if row["entered_gross"] is not None and row["removed_gross"] is not None]
+        observed = [
+            row
+            for row in pairs
+            if row["entered_gross"] is not None and row["removed_gross"] is not None
+        ]
         for bps in (25, 50):
             fee = bps / 20_000
             # Each pair compares two buys and terminal sales on equal capital.
             per_review = defaultdict(list)
             for row in observed:
-                lift = (row["entered_gross"] - row["removed_gross"]) * (1 - fee) / (1 + fee) * 100
+                lift = (
+                    (row["entered_gross"] - row["removed_gross"])
+                    * (1 - fee)
+                    / (1 + fee)
+                    * 100
+                )
                 per_review[row["review"]].append(lift)
             report_groups = defaultdict(list)
             for day, lifts in per_review.items():
-                sample = {"review": day, "year": int(day[:4]), "matched_inr": 1,
-                          "horizons": {"20": {"net_pp": statistics.mean(lifts), "gross_pp": statistics.mean(lifts),
-                                              "incoming_missing": {}, "incumbent_missing": {}}}}
+                sample = {
+                    "review": day,
+                    "year": int(day[:4]),
+                    "matched_inr": 1,
+                    "horizons": {
+                        "20": {
+                            "net_pp": statistics.mean(lifts),
+                            "gross_pp": statistics.mean(lifts),
+                            "incoming_missing": {},
+                            "incumbent_missing": {},
+                        }
+                    },
+                }
                 context = next(row for row in cohorts if row["review"] == day)
-                for scope in (("all", "all"), ("year", day[:4]), ("regime", context["regime"])):
+                for scope in (
+                    ("all", "all"),
+                    ("year", day[:4]),
+                    ("regime", context["regime"]),
+                ):
                     report_groups[scope].append(sample)
                 if day[:4] != "2026":
                     report_groups["sensitivity", "exclude_2026"].append(sample)
-            summaries.append({
-                "arm": arm, "comparison": tracked, "bps": bps, "pairs": len(pairs), "observed": len(observed),
-                "groups": [{"dimension": k, "group": v, "reviews": len(group),
-                            "mean_net_lift_pp": statistics.mean(row["horizons"]["20"]["net_pp"] for row in group),
-                            "quarter_block_interval_95_pp": signal_funnel.summarize_switches(group, 20)["quarter_block_interval_95_pp"]}
-                           for (k, v), group in sorted(report_groups.items())],
-            })
+            summaries.append(
+                {
+                    "arm": arm,
+                    "comparison": tracked,
+                    "bps": bps,
+                    "pairs": len(pairs),
+                    "observed": len(observed),
+                    "groups": [
+                        {
+                            "dimension": k,
+                            "group": v,
+                            "reviews": len(group),
+                            "mean_net_lift_pp": statistics.mean(
+                                row["horizons"]["20"]["net_pp"] for row in group
+                            ),
+                            "quarter_block_interval_95_pp": signal_funnel.summarize_switches(
+                                group, 20
+                            )["quarter_block_interval_95_pp"],
+                        }
+                        for (k, v), group in sorted(report_groups.items())
+                    ],
+                }
+            )
     full = buckets["all", "all"]
-    coverage = full["residual_covered"] / full["ranked_observations"] if full["ranked_observations"] else 0.0
-    gates = [row for row in summaries if row["comparison"] == "strict" and row["arm"] == "residual"]
-    screen = (coverage >= 0.90 and bool(gates) and all(
-        all(next((r["mean_net_lift_pp"] for r in row["groups"] if r["group"] == group), 0) > 0
-            for group in ("all", "exclude_2026"))
-        for row in gates
-    ))
+    coverage = (
+        full["residual_covered"] / full["ranked_observations"]
+        if full["ranked_observations"]
+        else 0.0
+    )
+    gates = [
+        row
+        for row in summaries
+        if row["comparison"] == "strict" and row["arm"] == "residual"
+    ]
+    screen = (
+        coverage >= 0.90
+        and bool(gates)
+        and all(
+            all(
+                next(
+                    (
+                        r["mean_net_lift_pp"]
+                        for r in row["groups"]
+                        if r["group"] == group
+                    ),
+                    0,
+                )
+                > 0
+                for group in ("all", "exclude_2026")
+            )
+            for row in gates
+        )
+    )
     out = study.HERE / "nifty500_market_residual_diagnostic_2026-12-16.json"
-    payload = json.dumps({
-        "window": saved["window"], "review_dates": len(cohorts), "frozen_baseline_sha256": SWITCH_REFERENCE_SHA256,
-        "warmup_index_receipt_sha256": price_digest, "warmup_archive_digests": {str(day): sha for day, sha in archives.items()},
-        "min_coverage": 0.90, "actual_ranked_coverage": coverage, "screen_passes": screen,
-        "coverage": [{"dimension": k, "group": v, **counts} for (k, v), counts in sorted(buckets.items())],
-        "summary": summaries, "reviews": cohorts,
-        "outcome_pairs": [{"comparison": tracked, "arm": arm, "pairs": pairs} for (tracked, arm), pairs in sorted(outcomes.items())],
-    }, indent=2, allow_nan=False) + "\n"
+    payload = (
+        json.dumps(
+            {
+                "window": saved["window"],
+                "review_dates": len(cohorts),
+                "frozen_baseline_sha256": SWITCH_REFERENCE_SHA256,
+                "warmup_index_receipt_sha256": price_digest,
+                "warmup_archive_digests": {
+                    str(day): sha for day, sha in archives.items()
+                },
+                "min_coverage": 0.90,
+                "actual_ranked_coverage": coverage,
+                "screen_passes": screen,
+                "coverage": [
+                    {"dimension": k, "group": v, **counts}
+                    for (k, v), counts in sorted(buckets.items())
+                ],
+                "summary": summaries,
+                "reviews": cohorts,
+                "outcome_pairs": [
+                    {"comparison": tracked, "arm": arm, "pairs": pairs}
+                    for (tracked, arm), pairs in sorted(outcomes.items())
+                ],
+            },
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
+    )
     try:
         with out.open("x") as stream:
             stream.write(payload)
     except FileExistsError:
         if out.read_text() != payload:
-            raise ValueError("saved residual diagnostic differs from this replay") from None
-    print(f"market residual screen: ranked coverage {coverage:.2%}; passed={screen}", flush=True)
+            raise ValueError(
+                "saved residual diagnostic differs from this replay"
+            ) from None
+    print(
+        f"market residual screen: ranked coverage {coverage:.2%}; passed={screen}",
+        flush=True,
+    )
 
 
 def expanded_volatility_diagnostic(  # noqa: C901 - one matched predeclared full-universe signal diagnostic
-    root, panel, features, key_by_isin, actions, locks, blocked, announced, cross, receipt,
+    root,
+    panel,
+    features,
+    key_by_isin,
+    actions,
+    locks,
+    blocked,
+    announced,
+    cross,
+    receipt,
 ):
     days = panel[-1]
     baseline = study.HERE / "nifty500_expanded_calendar_restoration.json"
     raw = baseline.read_bytes()
     saved = json.loads(raw)
-    if (hashlib.sha256(raw).hexdigest() != SWITCH_REFERENCE_SHA256 or saved["archive_audit_receipt"] != receipt
-            or saved["window"] != [str(days[0]), str(days[-1])]):
+    if (
+        hashlib.sha256(raw).hexdigest() != SWITCH_REFERENCE_SHA256
+        or saved["archive_audit_receipt"] != receipt
+        or saved["window"] != [str(days[0]), str(days[-1])]
+    ):
         raise ValueError("volatility diagnostic requires the exact restored baseline")
-    symbols = {key: (isin, panel[2][key], "EQ") for isin, key in key_by_isin.items() if key in panel[0]}
+    symbols = {
+        key: (isin, panel[2][key], "EQ")
+        for isin, key in key_by_isin.items()
+        if key in panel[0]
+    }
     _, unresolved, revisions, audit = match_retained_actions(
-        root, symbols, {item[0]: panel[0][key].date_to_idx for key, item in symbols.items()}, features[1][0],
+        root,
+        symbols,
+        {item[0]: panel[0][key].date_to_idx for key, item in symbols.items()},
+        features[1][0],
     )
-    missing_action_years = {int(year) for year, annual in revisions.items() if not annual}
+    missing_action_years = {
+        int(year) for year, annual in revisions.items() if not annual
+    }
     undated = {row["symbol"] for row in audit if row["date"] is None}
-    action_days = {day: actions.get(day, {}).keys() | unresolved.get(day, {}).keys() for day in days}
+    action_days = {
+        day: actions.get(day, {}).keys() | unresolved.get(day, {}).keys()
+        for day in days
+    }
     rows = []
     sectors = features[2]
     for i in range(0, len(days), 5):
         day = days[i]
         momentum = {}
+
         def capture(key, scores, labels, _day, momentum=momentum):
             if key == "breadth":
                 momentum.update(scores)
             return rotation.peer_relative_rank(scores, labels)
 
-        reference = list(rotation.targets(features, i, raw_series=panel[0], rank_overlay=capture)["breadth"])
-        volatility = {name: signal_funnel.cutoff_stock_volatility(features[0][name], day) for name in momentum}
-        scaled = {name: raw_score / volatility[name] for name, raw_score in momentum.items() if volatility[name] is not None}
-        score = scaled if len(scaled) == len(momentum) else {**rotation.percentiles(momentum), **rotation.percentiles(scaled)}
+        reference = list(
+            rotation.targets(features, i, raw_series=panel[0], rank_overlay=capture)[
+                "breadth"
+            ]
+        )
+        volatility = {
+            name: signal_funnel.cutoff_stock_volatility(features[0][name], day)
+            for name in momentum
+        }
+        scaled = {
+            name: raw_score / volatility[name]
+            for name, raw_score in momentum.items()
+            if volatility[name] is not None
+        }
+        score = (
+            scaled
+            if len(scaled) == len(momentum)
+            else {**rotation.percentiles(momentum), **rotation.percentiles(scaled)}
+        )
         peer_rank = rotation.peer_relative_rank(score, sectors)
-        scored = rotation.choose(sorted(peer_rank, key=lambda name: (-peer_rank[name], name)), sectors)
+        scored = rotation.choose(
+            sorted(peer_rank, key=lambda name: (-peer_rank[name], name)), sectors
+        )
         outcomes = {}
         for name in sorted(set(reference) | set(scored)):
-            status, gross = price_outcome_mark_20(panel, i, name, blocked, locks, announced, action_days, undated)
-            if gross is not None and any(d.year in missing_action_years for d in days[i + 1:i + 21]):
+            status, gross = price_outcome_mark_20(
+                panel, i, name, blocked, locks, announced, action_days, undated
+            )
+            if gross is not None and any(
+                d.year in missing_action_years for d in days[i + 1 : i + 21]
+            ):
                 status, gross = "action_archive_missing_year", None
             outcomes[name] = (status, gross)
         regime = regime_name(day, cross)
         for_day = {
-            "review": str(day), "regime": regime, "maturity": str(days[i + 20]) if i + 20 < len(days) else None,
-            "native_eligible": len(momentum), "volatility_available": len(scaled), "raw": reference,
-            "volatility": scored, "outcomes": outcomes, "shortlist_slots": [],
+            "review": str(day),
+            "regime": regime,
+            "maturity": str(days[i + 20]) if i + 20 < len(days) else None,
+            "native_eligible": len(momentum),
+            "volatility_available": len(scaled),
+            "raw": reference,
+            "volatility": scored,
+            "outcomes": outcomes,
+            "shortlist_slots": [],
         }
         for arm, picks, ranking in (
-            ("raw", reference, rotation.peer_relative_rank(momentum, sectors)), ("volatility", scored, peer_rank),
+            ("raw", reference, rotation.peer_relative_rank(momentum, sectors)),
+            ("volatility", scored, peer_rank),
         ):
             percentiles = rotation.percentiles(ranking)
             for slot, name in enumerate(picks, 1):
                 status, gross = outcomes[name]
-                for_day["shortlist_slots"].append({
-                    "arm": arm, "rank": slot, "name": name, "rank_percentile": percentiles[name],
-                    "raw_momentum": momentum[name], "eligibility": "volatility" if name in scaled else "raw_fallback",
-                    "gross": gross, "status": status, "regime": regime, "review": str(day),
-                    "entry_session": str(days[i + 1]) if i + 1 < len(days) else None,
-                    "outcome_session": for_day["maturity"] if status == "observed" else None,
-                })
+                for_day["shortlist_slots"].append(
+                    {
+                        "arm": arm,
+                        "rank": slot,
+                        "name": name,
+                        "rank_percentile": percentiles[name],
+                        "raw_momentum": momentum[name],
+                        "eligibility": "volatility"
+                        if name in scaled
+                        else "raw_fallback",
+                        "gross": gross,
+                        "status": status,
+                        "regime": regime,
+                        "review": str(day),
+                        "entry_session": str(days[i + 1])
+                        if i + 1 < len(days)
+                        else None,
+                        "outcome_session": for_day["maturity"]
+                        if status == "observed"
+                        else None,
+                    }
+                )
         rows.append(for_day)
     scopes = defaultdict(list)
     for row in rows:
-        for scope in (("all", "all"), ("regime", row["regime"]), ("year", row["review"][:4])):
+        for scope in (
+            ("all", "all"),
+            ("regime", row["regime"]),
+            ("year", row["review"][:4]),
+        ):
             scopes[scope].append(row)
         if row["review"][:4] != "2026":
             scopes["sensitivity", "exclude_2026"].append(row)
-    results = {str(bps): [
-        {"dimension": dim, "group": name, **signal_funnel.volatility_screen_statistics(part, bps)}
-        for (dim, name), part in sorted(scopes.items())
-    ] for bps in (25, 50)}
+    results = {
+        str(bps): [
+            {
+                "dimension": dim,
+                "group": name,
+                **signal_funnel.volatility_screen_statistics(part, bps),
+            }
+            for (dim, name), part in sorted(scopes.items())
+        ]
+        for bps in (25, 50)
+    }
     pass_by_cost = {}
     for bps, result in results.items():
         all_rows = next(row for row in result if row["group"] == "all")
         complete_hit = all_rows["complete_basket_hit_rate_pct"]
-        pass_by_cost[bps] = bool(complete_hit and complete_hit[0] > complete_hit[1]
-                                 and (all_rows["complete_basket_mean_lift_pp"] or 0) > 0
-                                 and all((row["changed_mean_lift_pp"] or 0) > 0
-                                         and (row["changed_clamped_mean_lift_pp"] or 0) > 0
-                                         for row in result if row["group"] in {"all", "exclude_2026"}))
+        pass_by_cost[bps] = bool(
+            complete_hit
+            and complete_hit[0] > complete_hit[1]
+            and (all_rows["complete_basket_mean_lift_pp"] or 0) > 0
+            and all(
+                (row["changed_mean_lift_pp"] or 0) > 0
+                and (row["changed_clamped_mean_lift_pp"] or 0) > 0
+                for row in result
+                if row["group"] in {"all", "exclude_2026"}
+            )
+        )
     out = study.HERE / "nifty500_full_pool_volatility_diagnostic_2026-12-16.json"
-    payload = json.dumps({
-        "window": saved["window"], "sessions": len(days), "baseline_sha256": SWITCH_REFERENCE_SHA256,
-        "screen_passes": all(pass_by_cost.values()), "pass_by_cost": pass_by_cost, "summary": results, "reviews": rows,
-        "action_notice_sources": revisions,
-    }, indent=2, allow_nan=False) + "\n"
+    payload = (
+        json.dumps(
+            {
+                "window": saved["window"],
+                "sessions": len(days),
+                "baseline_sha256": SWITCH_REFERENCE_SHA256,
+                "screen_passes": all(pass_by_cost.values()),
+                "pass_by_cost": pass_by_cost,
+                "summary": results,
+                "reviews": rows,
+                "action_notice_sources": revisions,
+            },
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
+    )
     try:
         with out.open("x") as target:
             target.write(payload)
     except FileExistsError:
         if out.read_text() != payload:
-            raise ValueError("saved full-pool volatility diagnostic differs from this replay") from None
-    print(f"full-pool volatility diagnostic: passed={all(pass_by_cost.values())}", flush=True)
+            raise ValueError(
+                "saved full-pool volatility diagnostic differs from this replay"
+            ) from None
+    print(
+        f"full-pool volatility diagnostic: passed={all(pass_by_cost.values())}",
+        flush=True,
+    )
 
 
 PAPER_PROFILE = "nifty500-industry-buffered-breadth-rank-first"
@@ -6864,27 +9938,42 @@ PAPER_SCHEMA = "isolated-swing-paper-close@v1"
 
 
 def paper_digest(payload):
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
 
 
 def paper_risk_tradeoff(rows):
     by_arm = {(row["bps"], row["arm"]): row for row in rows}
-    required = {(bps, arm) for bps in (25, 50) for arm in ("reference", "breadth_recovery")}
+    required = {
+        (bps, arm) for bps in (25, 50) for arm in ("reference", "breadth_recovery")
+    }
     if len(rows) != len(required) or by_arm.keys() != required:
         return None
     changes = {}
     for bps in (25, 50):
-        reference, candidate = (by_arm[bps, arm] for arm in ("reference", "breadth_recovery"))
-        if (not reference["accounting_valid_for_comparison"] or not candidate["accounting_valid_for_comparison"]
-                or reference["sessions"] != 2961 or candidate["sessions"] != 2961):
+        reference, candidate = (
+            by_arm[bps, arm] for arm in ("reference", "breadth_recovery")
+        )
+        if (
+            not reference["accounting_valid_for_comparison"]
+            or not candidate["accounting_valid_for_comparison"]
+            or reference["sessions"] != 2961
+            or candidate["sessions"] != 2961
+        ):
             return None
         cagr = candidate["cagr"] - reference["cagr"]
         win = candidate["win_rate_pct"] - reference["win_rate_pct"]
         drawdown = candidate["dd"] - reference["dd"]
         changes[str(bps)] = {
-            "cagr_delta_pp": cagr, "win_delta_pp": win, "drawdown_improvement_pp": drawdown,
+            "cagr_delta_pp": cagr,
+            "win_delta_pp": win,
+            "drawdown_improvement_pp": drawdown,
             "candidate_max_drawdown_pct": -candidate["dd"],
-            "qualifies": cagr >= -1.5 and win >= -1.5 and drawdown >= 4 and -candidate["dd"] < 25,
+            "qualifies": cagr >= -1.5
+            and win >= -1.5
+            and drawdown >= 4
+            and -candidate["dd"] < 25,
         }
     return changes
 
@@ -6896,7 +9985,10 @@ def paper_preferred_profile():
         return PAPER_PROFILE, None
     raw = source.read_bytes()
     observed = json.loads(raw)
-    if observed["matched_repaired_baseline_sha256"] != hashlib.sha256(restored.read_bytes()).hexdigest():
+    if (
+        observed["matched_repaired_baseline_sha256"]
+        != hashlib.sha256(restored.read_bytes()).hexdigest()
+    ):
         return PAPER_PROFILE, None
     change = paper_risk_tradeoff(observed["results"])
     if change and all(row["qualifies"] for row in change.values()):
@@ -6904,14 +9996,27 @@ def paper_preferred_profile():
     return PAPER_PROFILE, None
 
 
-def paper_replay_decision(day, following, targets, states, nav, sources, *, observed=False):
+def paper_replay_decision(
+    day, following, targets, states, nav, sources, *, observed=False
+):
     """Project an already-computed rank-first book into research-only display fields."""
     if following <= day:
         raise ValueError("invalid paper session order")
-    if (states.keys() != {str(p) for p in rotation.PHASES}
-            or any(state["unpriced"] or not isfinite(state["cash_inr"]) or state["cash_inr"] < -0.01
-                   for state in states.values())
-            or not isclose(sum(state["close_nav_inr"] for state in states.values()), nav, rel_tol=0, abs_tol=0.01)):
+    if (
+        states.keys() != {str(p) for p in rotation.PHASES}
+        or any(
+            state["unpriced"]
+            or not isfinite(state["cash_inr"])
+            or state["cash_inr"] < -0.01
+            for state in states.values()
+        )
+        or not isclose(
+            sum(state["close_nav_inr"] for state in states.values()),
+            nav,
+            rel_tol=0,
+            abs_tol=0.01,
+        )
+    ):
         raise ValueError("paper sleeve state missing, unpriced or unreconciled")
     reviewed = [state for state in states.values() if state["rebalance_at_close"]]
     if len(reviewed) > 1:
@@ -6923,15 +10028,29 @@ def paper_replay_decision(day, following, targets, states, nav, sources, *, obse
             raise ValueError("retained proposal is outside the reviewed selection")
         review = {
             "sleeve": next(key for key, value in states.items() if value is state),
-            "new_names": [name for name in targets if name in state["buy_plan"] and name not in state["holdings"]],
-            "increase_names": [name for name in targets if name in state["buy_plan"] and name in state["holdings"]],
+            "new_names": [
+                name
+                for name in targets
+                if name in state["buy_plan"] and name not in state["holdings"]
+            ],
+            "increase_names": [
+                name
+                for name in targets
+                if name in state["buy_plan"] and name in state["holdings"]
+            ],
             "reduce_names": sorted(state["sell_plan"]),
         }
     row = {
-        "schema": PAPER_SCHEMA, "profile": PAPER_PROFILE, "status": "OBSERVED_PAPER_CLOSE" if observed else "REPLAY_ONLY",
+        "schema": PAPER_SCHEMA,
+        "profile": PAPER_PROFILE,
+        "status": "OBSERVED_PAPER_CLOSE" if observed else "REPLAY_ONLY",
         "universe": "NIFTY_500",
-        "session": str(day), "next_session": str(following), "closing_nav_inr": nav,
-        "shortlist": list(targets) if review is not None else [], "review": review, "sources": sources,
+        "session": str(day),
+        "next_session": str(following),
+        "closing_nav_inr": nav,
+        "shortlist": list(targets) if review is not None else [],
+        "review": review,
+        "sources": sources,
     }
     return {**row, "digest": paper_digest(row)}
 
@@ -6957,15 +10076,23 @@ def read_paper_replay(path):
     received = raw.pop("digest")
     if not isinstance(received, str) or received != paper_digest(raw):
         raise ValueError("paper decision digest mismatch")
-    if (raw["schema"] != PAPER_SCHEMA or raw["profile"] not in PAPER_PROFILES
-            or raw["universe"] != "NIFTY_500"
-            or raw["status"] not in {"REPLAY_ONLY", "OBSERVED_PAPER_CLOSE", "WATCHLIST_ONLY"}):
+    if (
+        raw["schema"] != PAPER_SCHEMA
+        or raw["profile"] not in PAPER_PROFILES
+        or raw["universe"] != "NIFTY_500"
+        or raw["status"]
+        not in {"REPLAY_ONLY", "OBSERVED_PAPER_CLOSE", "WATCHLIST_ONLY"}
+    ):
         raise ValueError("incompatible paper decision profile")
     return row
 
 
 def retain_paper_replay(directory, row):
-    if directory.is_symlink() or not directory.is_dir() or directory.stat().st_uid != os.geteuid():
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or directory.stat().st_uid != os.geteuid()
+    ):
         raise ValueError("unsafe paper artifact directory")
     day = date.fromisoformat(row["session"])
     target = directory / f"paper-rank-first-{day}.json"
@@ -6976,7 +10103,12 @@ def retain_immutable_paper_record(target, row, existing):
     with NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as handle:
         try:
             receipt = {"recorded_at": datetime.now(UTC).isoformat(), "decision": row}
-            json.dump({**receipt, "receipt_digest": paper_digest(receipt)}, handle, sort_keys=True, allow_nan=False)
+            json.dump(
+                {**receipt, "receipt_digest": paper_digest(receipt)},
+                handle,
+                sort_keys=True,
+                allow_nan=False,
+            )
             handle.flush()
             os.fsync(handle.fileno())
             try:
@@ -6999,8 +10131,11 @@ def verify_paper_inception_link(directory, decision):
     inception = read_paper_inception(path)
     if linked is None and decision["session"] < inception["close_session"]:
         return None
-    if (linked != inception["digest"] or decision["profile"] != inception["profile"]
-            or decision["session"] < inception["close_session"]):
+    if (
+        linked != inception["digest"]
+        or decision["profile"] != inception["profile"]
+        or decision["session"] < inception["close_session"]
+    ):
         raise ValueError("paper decision inception digest, profile or session mismatch")
     return inception
 
@@ -7008,8 +10143,10 @@ def verify_paper_inception_link(directory, decision):
 def paper_morning(directory, day, following):
     """Read a single close decision. No provider, ranking or portfolio execution."""
     row = read_paper_replay(directory / f"paper-rank-first-{day}.json")
-    if (row["session"] != str(day) or (row["next_session"] != str(following)
-            and not (row["status"] == "WATCHLIST_ONLY" and row["next_session"] is None))):
+    if row["session"] != str(day) or (
+        row["next_session"] != str(following)
+        and not (row["status"] == "WATCHLIST_ONLY" and row["next_session"] is None)
+    ):
         raise ValueError("paper decision session mismatch")
     verify_paper_inception_link(directory, row)
     return {"phase": "PRIOR_CLOSE_ONLY", "for_session": str(following), "decision": row}
@@ -7054,8 +10191,14 @@ def paper_calendar_pair(root, day, *, morning=False, calendar=None):
 
 def paper_watch_selection(day, members, raw, bars, calendar):
     calendar = tuple(calendar)
-    if len(calendar) != 241 or tuple(sorted(set(calendar))) != calendar or calendar[-1] != day:
-        raise ValueError("paper watchlist requires the exact 241-session verified exchange calendar")
+    if (
+        len(calendar) != 241
+        or tuple(sorted(set(calendar))) != calendar
+        or calendar[-1] != day
+    ):
+        raise ValueError(
+            "paper watchlist requires the exact 241-session verified exchange calendar"
+        )
     admitted = frozenset(calendar)
     expected = {symbol for symbol, _ in members.values()}
     if raw.keys() != expected or bars.keys() != expected:
@@ -7066,31 +10209,66 @@ def paper_watch_selection(day, members, raw, bars, calendar):
         if not prices or prices[-1].session != day or current.session != day:
             raise ValueError(f"paper watchlist has stale or future prices for {symbol}")
         shared.validate(prices)
-        if any(not isclose(getattr(prices[-1], name), getattr(current, name), rel_tol=0, abs_tol=0.01)
-               for name in ("open", "high", "low", "close")):
-            raise ValueError(f"paper watchlist close cannot be reconciled against NSE for {symbol}")
+        if any(
+            not isclose(
+                getattr(prices[-1], name),
+                getattr(current, name),
+                rel_tol=0,
+                abs_tol=0.01,
+            )
+            for name in ("open", "high", "low", "close")
+        ):
+            raise ValueError(
+                f"paper watchlist close cannot be reconciled against NSE for {symbol}"
+            )
         if prices[-1].volume != current.volume:
-            raise ValueError(f"paper watchlist closing volume cannot be reconciled against NSE for {symbol}")
+            raise ValueError(
+                f"paper watchlist closing volume cannot be reconciled against NSE for {symbol}"
+            )
         trailing = [bar for bar in prices if bar.session >= calendar[0]]
         if any(bar.session not in admitted for bar in trailing):
-            raise ValueError(f"paper watchlist contains off-calendar adjusted history for {symbol}")
+            raise ValueError(
+                f"paper watchlist contains off-calendar adjusted history for {symbol}"
+            )
         features[symbol] = study.w.prepare_symbol_series(trailing)
     sectors = dict(members.values())
-    membership = SimpleNamespace(snapshot_for=lambda _day: SimpleNamespace(members=expected))
+    membership = SimpleNamespace(
+        snapshot_for=lambda _day: SimpleNamespace(members=expected)
+    )
     dated = membership_cross_section((features, ((day,),), sectors, membership, (day,)))
     cross = (calendar, *dated[1][1:])
     if day not in cross[4]:
         raise ValueError("paper watchlist lacks aligned breadth and momentum history")
     panel = features, cross, sectors, membership, (day,)
-    shortlist = list(rotation.targets(panel, 0, raw_series=raw, peer_relative=True)["breadth"])
-    identity = paper_digest([
-        (symbol, [(str(bar.session), bar.open, bar.high, bar.low, bar.close, bar.volume) for bar in bars[symbol]])
-        for symbol in sorted(features)
-    ])
-    return shortlist, {"expected_eq": len(expected), "verified_terminal_bars": len(features),
-                       "breadth_pct": cross[4][day],
-                       "aligned_241_session_bars": sum(len(s.bars) == 241 for s in features.values()),
-                       "adjusted_bar_series_sha256": identity}
+    shortlist = list(
+        rotation.targets(panel, 0, raw_series=raw, peer_relative=True)["breadth"]
+    )
+    identity = paper_digest(
+        [
+            (
+                symbol,
+                [
+                    (
+                        str(bar.session),
+                        bar.open,
+                        bar.high,
+                        bar.low,
+                        bar.close,
+                        bar.volume,
+                    )
+                    for bar in bars[symbol]
+                ],
+            )
+            for symbol in sorted(features)
+        ]
+    )
+    return shortlist, {
+        "expected_eq": len(expected),
+        "verified_terminal_bars": len(features),
+        "breadth_pct": cross[4][day],
+        "aligned_241_session_bars": sum(len(s.bars) == 241 for s in features.values()),
+        "adjusted_bar_series_sha256": identity,
+    }
 
 
 def paper_warmup_row(isin, symbol, audit_days, warmup, observed_dates, available):
@@ -7100,14 +10278,19 @@ def paper_warmup_row(isin, symbol, audit_days, warmup, observed_dates, available
         status = "aligned"
     elif not raw_missing:
         status = "recoverable_from_verified_raw"
-    elif observed_dates and observed_dates == [session for session in audit_days if session >= observed_dates[0]]:
+    elif observed_dates and observed_dates == [
+        session for session in audit_days if session >= observed_dates[0]
+    ]:
         status = "short_observed_history"
     else:
         status = "raw_history_gap"
     return {
-        "isin": isin, "symbol": symbol, "status": status,
+        "isin": isin,
+        "symbol": symbol,
+        "status": status,
         "first_observed_raw": str(observed_dates[0]) if observed_dates else None,
-        "raw_missing_sessions": list(map(str, raw_missing)), "adjusted_missing_sessions": list(map(str, missing)),
+        "raw_missing_sessions": list(map(str, raw_missing)),
+        "adjusted_missing_sessions": list(map(str, missing)),
     }
 
 
@@ -7124,8 +10307,10 @@ def paper_warmup_audit(root, day):
     roster, evidence, _ = read_nifty500(root, day=day)
     members = {row[0]: symbol for symbol, row in roster.items() if is_supported_eq(row)}
     expected = {
-        date.fromisoformat(key): digest for key, digest in
-        json.loads((study.HERE / "universe_sources.json").read_text())["archive_digests"].items()
+        date.fromisoformat(key): digest
+        for key, digest in json.loads(
+            (study.HERE / "universe_sources.json").read_text()
+        )["archive_digests"].items()
         if date.fromisoformat(key) <= day
     }
     provider = NseBhavcopyProvider(storage_root=root)
@@ -7133,23 +10318,40 @@ def paper_warmup_audit(root, day):
         for session in paper_extension_sessions(root, max(expected), day):
             archive = provider._read_cached_session(session)
             if archive is None or not archive.rows:
-                raise ValueError(f"warm-up audit missing a verified Bhavcopy for {session}")
+                raise ValueError(
+                    f"warm-up audit missing a verified Bhavcopy for {session}"
+                )
             expected[session] = archive.sha256
     audit_days = sorted(expected)[-301:]
     warmup = audit_days[-241:]
     if len(audit_days) != 301 or audit_days[-1] != day:
         raise ValueError("warm-up audit lacks 301 completed archive sessions")
     prices, accepted, rejected = archived_prices(
-        root, set(members), {str(d) for d in audit_days}, eq_positive_only=True, include_warmup=False,
+        root,
+        set(members),
+        {str(d) for d in audit_days},
+        eq_positive_only=True,
+        include_warmup=False,
     )
     if rejected or accepted != {d: expected[d] for d in audit_days}:
-        raise ValueError("warm-up audit raw archive does not match the verified receipts")
+        raise ValueError(
+            "warm-up audit raw archive does not match the verified receipts"
+        )
     bars = study.w.load_provider_daily_bars(
-        root, set(members.values()), provider="nse-bhavcopy", expected_isins={symbol: isin for isin, symbol in members.items()},
+        root,
+        set(members.values()),
+        provider="nse-bhavcopy",
+        expected_isins={symbol: isin for isin, symbol in members.items()},
     )
     rows = [
-        paper_warmup_row(isin, symbol, audit_days, warmup, sorted(prices.get(isin, {})),
-                         {bar.session for bar in bars.get(symbol, ()) if bar.session <= day})
+        paper_warmup_row(
+            isin,
+            symbol,
+            audit_days,
+            warmup,
+            sorted(prices.get(isin, {})),
+            {bar.session for bar in bars.get(symbol, ()) if bar.session <= day},
+        )
         for isin, symbol in sorted(members.items(), key=lambda item: item[1])
     ]
     try:
@@ -7158,19 +10360,38 @@ def paper_warmup_audit(root, day):
     except ValueError:
         calendar_status = "INCOMPLETE"
     return {
-        "session": str(day), "universe": "NIFTY_500", "roster_sha256": evidence["same_session_record_sha256"],
-        "archive_sessions_checked": len(audit_days), "warmup_sessions": list(map(str, warmup)),
-        "retained_schedule_admission": calendar_status, "status_counts": Counter(row["status"] for row in rows),
+        "session": str(day),
+        "universe": "NIFTY_500",
+        "roster_sha256": evidence["same_session_record_sha256"],
+        "archive_sessions_checked": len(audit_days),
+        "warmup_sessions": list(map(str, warmup)),
+        "retained_schedule_admission": calendar_status,
+        "status_counts": Counter(row["status"] for row in rows),
         "members": rows,
     }
 
 
-def paper_watch_decision(day, following, shortlist, sources, inception_digest=None, *,
-                         profile=PAPER_PROFILE, target_exposure=None):
+def paper_watch_decision(
+    day,
+    following,
+    shortlist,
+    sources,
+    inception_digest=None,
+    *,
+    profile=PAPER_PROFILE,
+    target_exposure=None,
+):
     row = {
-        "schema": PAPER_SCHEMA, "profile": profile, "status": "WATCHLIST_ONLY", "universe": "NIFTY_500",
-        "session": str(day), "next_session": str(following) if following else None, "review": None,
-        "shortlist": shortlist, "sources": sources, "inception_digest": inception_digest,
+        "schema": PAPER_SCHEMA,
+        "profile": profile,
+        "status": "WATCHLIST_ONLY",
+        "universe": "NIFTY_500",
+        "session": str(day),
+        "next_session": str(following) if following else None,
+        "review": None,
+        "shortlist": shortlist,
+        "sources": sources,
+        "inception_digest": inception_digest,
         "policy_exposure": target_exposure,
     }
     return {**row, "digest": paper_digest(row)}
@@ -7182,33 +10403,49 @@ def read_paper_inception(path):
     row = paper_record_envelope(path)["decision"]
     digest = row["digest"]
     raw = {key: value for key, value in row.items() if key != "digest"}
-    if (digest != paper_digest(raw) or raw["profile"] not in PAPER_PROFILES
-            or raw["schema"] != "rank-first-paper-inception@v1"
-            or raw["status"] != "NEW_SIMULATED_CASH_BOOK" or raw["starting_cash_inr"] != 1_000_000
-            or raw["holdings"] != []
-            or raw["sleeve_cash_inr"] != {str(phase): 250_000 for phase in rotation.PHASES}):
+    if (
+        digest != paper_digest(raw)
+        or raw["profile"] not in PAPER_PROFILES
+        or raw["schema"] != "rank-first-paper-inception@v1"
+        or raw["status"] != "NEW_SIMULATED_CASH_BOOK"
+        or raw["starting_cash_inr"] != 1_000_000
+        or raw["holdings"] != []
+        or raw["sleeve_cash_inr"] != {str(phase): 250_000 for phase in rotation.PHASES}
+    ):
         raise ValueError("invalid paper inception record")
     return row
 
 
 def retain_paper_inception(directory, day, sources, *, profile=PAPER_PROFILE):
-    if directory.is_symlink() or not directory.is_dir() or directory.stat().st_uid != os.geteuid():
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or directory.stat().st_uid != os.geteuid()
+    ):
         raise ValueError("unsafe paper inception directory")
     row = {
-        "schema": "rank-first-paper-inception@v1", "profile": profile, "status": "NEW_SIMULATED_CASH_BOOK",
-        "close_session": str(day), "starting_cash_inr": 1_000_000, "sleeve_cash_inr": {
-            str(phase): 250_000 for phase in rotation.PHASES
-        }, "holdings": [], "sources": sources,
+        "schema": "rank-first-paper-inception@v1",
+        "profile": profile,
+        "status": "NEW_SIMULATED_CASH_BOOK",
+        "close_session": str(day),
+        "starting_cash_inr": 1_000_000,
+        "sleeve_cash_inr": {str(phase): 250_000 for phase in rotation.PHASES},
+        "holdings": [],
+        "sources": sources,
     }
     sealed = {**row, "digest": paper_digest(row)}
-    retain_immutable_paper_record(directory / "paper-rank-first-inception.json", sealed, read_paper_inception)
+    retain_immutable_paper_record(
+        directory / "paper-rank-first-inception.json", sealed, read_paper_inception
+    )
     return sealed
 
 
 def paper_watch_profile(directory, sources):
     inception_path = directory / "paper-rank-first-inception.json"
     profile, evidence = paper_preferred_profile()
-    inception = read_paper_inception(inception_path) if inception_path.exists() else None
+    inception = (
+        read_paper_inception(inception_path) if inception_path.exists() else None
+    )
     if inception is not None:
         profile = inception["profile"]
     if profile == PAPER_RISK_PROFILE:
@@ -7228,10 +10465,18 @@ def paper_watch_exposure(directory, profile, current, lag_date):
             if older["profile"] == profile:
                 lag = older["sources"]["breadth_pct"]
     base_target = {"weight": 0.5 if current < 50 else 1.0}
-    policy = breadth_recovery_weights(base_target, current, lag) if profile == PAPER_RISK_PROFILE else base_target
+    policy = (
+        breadth_recovery_weights(base_target, current, lag)
+        if profile == PAPER_RISK_PROFILE
+        else base_target
+    )
     return {
-        "status": "POLICY_TARGET_ONLY", "scope": "reviewed sleeve", "target_pct": 100 * policy["weight"],
-        "current_breadth_pct": current, "lag_session": lag_date, "lag_breadth_pct": lag,
+        "status": "POLICY_TARGET_ONLY",
+        "scope": "reviewed sleeve",
+        "target_pct": 100 * policy["weight"],
+        "current_breadth_pct": current,
+        "lag_session": lag_date,
+        "lag_breadth_pct": lag,
     }
 
 
@@ -7242,23 +10487,48 @@ def paper_watch_inputs(root, day):
     )
 
     roster, _, _ = read_nifty500(root, day=day)
-    members = {row[0]: (symbol, row[2]) for symbol, row in roster.items() if is_supported_eq(row)}
+    members = {
+        row[0]: (symbol, row[2])
+        for symbol, row in roster.items()
+        if is_supported_eq(row)
+    }
     warmup = paper_warmup_audit(root, day)
     missing = warmup["status_counts"].get("recoverable_from_verified_raw", 0)
     if missing:
-        raise ValueError(f"paper watchlist withheld until {missing} raw-backed adjusted warm-up gaps are recovered")
+        raise ValueError(
+            f"paper watchlist withheld until {missing} raw-backed adjusted warm-up gaps are recovered"
+        )
     archive = NseBhavcopyProvider(storage_root=root)._read_cached_session(day)
     if archive is None:
         raise ValueError("paper watchlist is missing the completed Bhavcopy")
     raw = {
-        row.symbol: study.w.prepare_symbol_series([
-            study.w.DailyBar(day, float(row.open), float(row.high), float(row.low), float(row.close), row.volume)
-        ]) for row in archive.rows
-        if row.isin in members and row.symbol == members[row.isin][0] and row.series == "EQ" and row.volume > 0
-        and row.isin not in archive.invalid_keys and row.symbol not in archive.invalid_keys
+        row.symbol: study.w.prepare_symbol_series(
+            [
+                study.w.DailyBar(
+                    day,
+                    float(row.open),
+                    float(row.high),
+                    float(row.low),
+                    float(row.close),
+                    row.volume,
+                )
+            ]
+        )
+        for row in archive.rows
+        if row.isin in members
+        and row.symbol == members[row.isin][0]
+        and row.series == "EQ"
+        and row.volume > 0
+        and row.isin not in archive.invalid_keys
+        and row.symbol not in archive.invalid_keys
     }
     expected_isins = {symbol: isin for isin, (symbol, _) in members.items()}
-    bars = study.w.load_provider_daily_bars(root, set(expected_isins), provider="nse-bhavcopy", expected_isins=expected_isins)
+    bars = study.w.load_provider_daily_bars(
+        root,
+        set(expected_isins),
+        provider="nse-bhavcopy",
+        expected_isins=expected_isins,
+    )
     return members, raw, bars, warmup, archive
 
 
@@ -7270,38 +10540,84 @@ def paper_parity_audit(root, day):
     grid = tuple(date.fromisoformat(value) for value in warmup["warmup_sessions"])
     shortlist, coverage = paper_watch_selection(day, members, raw, bars, grid)
     supported = dict(members.values())
-    prepared = {symbol: study.w.prepare_symbol_series([bar for bar in rows if bar.session >= grid[0]])
-                for symbol, rows in bars.items()}
+    prepared = {
+        symbol: study.w.prepare_symbol_series(
+            [bar for bar in rows if bar.session >= grid[0]]
+        )
+        for symbol, rows in bars.items()
+    }
     snapshot = SimpleNamespace(members=frozenset(supported))
-    history = membership_cross_section((
-        prepared, (grid,), supported, SimpleNamespace(snapshot_for=lambda _day: snapshot), (day,),
-    ))
-    prior_target = rotation.targets(history, 0, raw_series=raw, peer_relative=True)["breadth"]
-    aligned = {name for name, features in prepared.items() if tuple(bar.session for bar in features.bars) == grid}
-    eligible = {name for name in prepared if rotation.still_breadth_eligible(history, raw, day, name)}
-    closes = {name: [bar.close for bar in features.bars[-50:]] for name, features in prepared.items()
-              if len(features.bars) >= 50}
-    above = {name for name, values in closes.items() if values[-1] > statistics.mean(values)}
+    history = membership_cross_section(
+        (
+            prepared,
+            (grid,),
+            supported,
+            SimpleNamespace(snapshot_for=lambda _day: snapshot),
+            (day,),
+        )
+    )
+    prior_target = rotation.targets(history, 0, raw_series=raw, peer_relative=True)[
+        "breadth"
+    ]
+    aligned = {
+        name
+        for name, features in prepared.items()
+        if tuple(bar.session for bar in features.bars) == grid
+    }
+    eligible = {
+        name
+        for name in prepared
+        if rotation.still_breadth_eligible(history, raw, day, name)
+    }
+    closes = {
+        name: [bar.close for bar in features.bars[-50:]]
+        for name, features in prepared.items()
+        if len(features.bars) >= 50
+    }
+    above = {
+        name for name, values in closes.items() if values[-1] > statistics.mean(values)
+    }
     industries = Counter(supported[name] for name in shortlist)
-    if (shortlist != record["shortlist"] or shortlist != list(prior_target)
-            or coverage["adjusted_bar_series_sha256"] != record["sources"]["adjusted_bar_series_sha256"]
-            or record["sources"]["member_source_sha256"] != warmup["roster_sha256"]
-            or record["sources"]["bhavcopy_sha256"] != archive.sha256
-            or not isclose(coverage["breadth_pct"], 100 * len(above) / len(closes), abs_tol=1e-9)
-            or not isclose(coverage["breadth_pct"], record["sources"]["breadth_pct"], abs_tol=1e-9)
-            or not eligible <= aligned or max(industries.values(), default=0) > 2):
-        raise ValueError("current paper selector disagrees with immutable inputs or historical ranking")
+    if (
+        shortlist != record["shortlist"]
+        or shortlist != list(prior_target)
+        or coverage["adjusted_bar_series_sha256"]
+        != record["sources"]["adjusted_bar_series_sha256"]
+        or record["sources"]["member_source_sha256"] != warmup["roster_sha256"]
+        or record["sources"]["bhavcopy_sha256"] != archive.sha256
+        or not isclose(
+            coverage["breadth_pct"], 100 * len(above) / len(closes), abs_tol=1e-9
+        )
+        or not isclose(
+            coverage["breadth_pct"], record["sources"]["breadth_pct"], abs_tol=1e-9
+        )
+        or not eligible <= aligned
+        or max(industries.values(), default=0) > 2
+    ):
+        raise ValueError(
+            "current paper selector disagrees with immutable inputs or historical ranking"
+        )
     return {
-        "session": str(day), "retained_decision_sha256": record["digest"], "cohort_count": len(supported),
-        "paper_shortlist": shortlist, "historical_shortlist": list(prior_target),
+        "session": str(day),
+        "retained_decision_sha256": record["digest"],
+        "cohort_count": len(supported),
+        "paper_shortlist": shortlist,
+        "historical_shortlist": list(prior_target),
         "adjusted_price_basis": "same-session NSE closing-price basis; exact terminal volume",
         "membership_basis": "same-session verified Nifty 500 roster passed to both paths",
-        "breadth": {"above_sma50": len(above), "with_sma50": len(closes),
-                    "aligned_above_sma50": len(above & aligned), "aligned_with_sma50": len(closes.keys() & aligned),
-                    "paper_breadth_pct": coverage["breadth_pct"], "historical_breadth_pct": history[1][4][day],
-                    "per_review_target_pct": 50 if history[1][4][day] < 50 else 100},
-        "warmup_status_counts": warmup["status_counts"], "strict_240_return_eligible_positive": len(eligible),
-        "ranked_sector_counts": dict(industries), "matched": True,
+        "breadth": {
+            "above_sma50": len(above),
+            "with_sma50": len(closes),
+            "aligned_above_sma50": len(above & aligned),
+            "aligned_with_sma50": len(closes.keys() & aligned),
+            "paper_breadth_pct": coverage["breadth_pct"],
+            "historical_breadth_pct": history[1][4][day],
+            "per_review_target_pct": 50 if history[1][4][day] < 50 else 100,
+        },
+        "warmup_status_counts": warmup["status_counts"],
+        "strict_240_return_eligible_positive": len(eligible),
+        "ranked_sector_counts": dict(industries),
+        "matched": True,
     }
 
 
@@ -7314,33 +10630,52 @@ def paper_watchlist(root, day, directory, *, initialize=False):
             raise ValueError("requested close already has a different paper decision")
         verify_paper_inception_link(directory, retained)
         if initialize and retained["inception_digest"] is None:
-            raise ValueError("the retained watchlist predates paper inception and cannot be relabeled")
+            raise ValueError(
+                "the retained watchlist predates paper inception and cannot be relabeled"
+            )
         return retained
     if day != local_now.date() or local_now.time() < time(15, 30):
         raise ValueError("new paper watchlist requires today's completed close")
     calendar = verified_paper_schedules(root)
     if paper_calendar_status(calendar, day) != "TRADING":
-        raise ValueError("paper watchlist close lacks retained trading-calendar evidence")
+        raise ValueError(
+            "paper watchlist close lacks retained trading-calendar evidence"
+        )
     members, raw, bars, warmup, archive = paper_watch_inputs(root, day)
-    warmup_calendar = tuple(date.fromisoformat(value) for value in warmup["warmup_sessions"])
-    shortlist, coverage = paper_watch_selection(day, members, raw, bars, warmup_calendar)
+    warmup_calendar = tuple(
+        date.fromisoformat(value) for value in warmup["warmup_sessions"]
+    )
+    shortlist, coverage = paper_watch_selection(
+        day, members, raw, bars, warmup_calendar
+    )
     sources = {
-        "member_source_sha256": warmup["roster_sha256"], "bhavcopy_sha256": archive.sha256,
-        "warmup_status_counts": warmup["status_counts"], **coverage,
+        "member_source_sha256": warmup["roster_sha256"],
+        "bhavcopy_sha256": archive.sha256,
+        "warmup_status_counts": warmup["status_counts"],
+        **coverage,
     }
     try:
         _, following = paper_calendar_pair(root, day, calendar=calendar)
     except ValueError:
         following = None
     picked = set(shortlist)
-    sources["shortlist_isins"] = {name: isin for isin, (name, _) in members.items() if name in picked}
+    sources["shortlist_isins"] = {
+        name: isin for isin, (name, _) in members.items() if name in picked
+    }
     profile, inception = paper_watch_profile(directory, sources)
-    target_exposure = paper_watch_exposure(directory, profile, coverage["breadth_pct"], warmup["warmup_sessions"][-21])
+    target_exposure = paper_watch_exposure(
+        directory, profile, coverage["breadth_pct"], warmup["warmup_sessions"][-21]
+    )
     if initialize:
         inception = retain_paper_inception(directory, day, sources, profile=profile)
     row = paper_watch_decision(
-        day, following, shortlist, sources, inception["digest"] if inception is not None else None,
-        profile=profile, target_exposure=target_exposure,
+        day,
+        following,
+        shortlist,
+        sources,
+        inception["digest"] if inception is not None else None,
+        profile=profile,
+        target_exposure=target_exposure,
     )
     verify_paper_inception_link(directory, row)
     retain_paper_replay(directory, row)
@@ -7379,37 +10714,62 @@ def paper_member_evidence(root, day):
     snapshot = path.read_bytes()
     scan = admit_retained_scan_document_v1(snapshot)
     if scan["universe_type"] != "NIFTY_500":
-        raise ValueError(f"completed scan on {day} used {scan['universe_type']}, expected NIFTY_500")
+        raise ValueError(
+            f"completed scan on {day} used {scan['universe_type']}, expected NIFTY_500"
+        )
     handle = json.loads(snapshot)["decision_evidence_handle"]
     retained = read_scan_decision_evidence_completed_session_v1(root, handle)
     if retained["completed_session"] != str(day) or retained["scan"] != scan:
         raise ValueError(f"completed scan evidence is unbound on {day}")
     evidence = scan["universe_evidence"]
     reference = evidence["same_session_record_sha256"]
-    roster_path = root / "universe_snapshots" / "same-session-nifty500" / f"{reference}.json"
-    if (re.fullmatch(r"[0-9a-f]{64}", reference) is None or roster_path.is_symlink()
-            or not roster_path.is_file() or roster_path.stat().st_size > 2_000_000):
+    roster_path = (
+        root / "universe_snapshots" / "same-session-nifty500" / f"{reference}.json"
+    )
+    if (
+        re.fullmatch(r"[0-9a-f]{64}", reference) is None
+        or roster_path.is_symlink()
+        or not roster_path.is_file()
+        or roster_path.stat().st_size > 2_000_000
+    ):
         raise ValueError(f"unverified same-session Nifty 500 roster on {day}")
     raw = roster_path.read_bytes()
     record = json.loads(raw)
     source = base64.b64decode(record["nifty500_source_csv_base64"], validate=True)
-    stamp, scan_time = (datetime.fromisoformat(value) for value in (record["retrieved_at"], scan["scan_timestamp"]))
+    stamp, scan_time = (
+        datetime.fromisoformat(value)
+        for value in (record["retrieved_at"], scan["scan_timestamp"])
+    )
     ist = timezone(timedelta(hours=5, minutes=30))
-    if (hashlib.sha256(raw).hexdigest() != reference or record["schema"] != "same-session-nifty500-source@v1"
-            or record["session"] != str(day) or record["nifty500_source_url"] != NIFTY500_URL
-            or record["nifty500_source_sha256"] != hashlib.sha256(source).hexdigest()
-            or any(record[key] != evidence[key] for key in ("nifty500_source_url", "nifty500_source_sha256", "retrieved_at"))
-            or stamp.utcoffset() is None or scan_time.utcoffset() is None
-            or stamp.astimezone(ist).date() != day or scan_time.astimezone(ist).date() != day
-            or not stamp <= scan_time <= datetime.now(UTC)):
+    if (
+        hashlib.sha256(raw).hexdigest() != reference
+        or record["schema"] != "same-session-nifty500-source@v1"
+        or record["session"] != str(day)
+        or record["nifty500_source_url"] != NIFTY500_URL
+        or record["nifty500_source_sha256"] != hashlib.sha256(source).hexdigest()
+        or any(
+            record[key] != evidence[key]
+            for key in ("nifty500_source_url", "nifty500_source_sha256", "retrieved_at")
+        )
+        or stamp.utcoffset() is None
+        or scan_time.utcoffset() is None
+        or stamp.astimezone(ist).date() != day
+        or scan_time.astimezone(ist).date() != day
+        or not stamp <= scan_time <= datetime.now(UTC)
+    ):
         raise ValueError(f"same-session Nifty 500 roster evidence mismatch on {day}")
     members = nifty500_rows(source)
     if set(members) != set(scan["evaluated_symbols"]):
         raise ValueError(f"completed scan and official roster differ on {day}")
-    return ({
-        isin: (symbol, industry) for symbol, (isin, series, industry) in members.items()
-        if is_supported_eq((isin, series, industry))
-    }, reference, scan["result_identity_sha256"])
+    return (
+        {
+            isin: (symbol, industry)
+            for symbol, (isin, series, industry) in members.items()
+            if is_supported_eq((isin, series, industry))
+        },
+        reference,
+        scan["result_identity_sha256"],
+    )
 
 
 def paper_forward_actions(root, day, before=None):
@@ -7433,25 +10793,45 @@ def paper_forward_actions(root, day, before=None):
         body = base64.b64decode(record["response_base64"], validate=True)
         rows = json.loads(body)
         captured = datetime.fromisoformat(manifest["retrieved_at"])
-        market_close = datetime.combine(day, time(15, 30), tzinfo=timezone(timedelta(hours=5, minutes=30)))
-        if (manifest["schema"] != "nse-bounded-action-response@v1" or manifest["request_url"] != request_url(day, day)
-                or manifest["response_sha256"] != hashlib.sha256(body).hexdigest()
-                or manifest["response_bytes"] != len(body) or not isinstance(rows, list)
-                or type(manifest["row_count"]) is not int or manifest["row_count"] != len(rows)
-                or captured.utcoffset() is None or not market_close <= captured <= datetime.now(UTC)
-                or (before is not None and captured >= before)):
+        market_close = datetime.combine(
+            day, time(15, 30), tzinfo=timezone(timedelta(hours=5, minutes=30))
+        )
+        if (
+            manifest["schema"] != "nse-bounded-action-response@v1"
+            or manifest["request_url"] != request_url(day, day)
+            or manifest["response_sha256"] != hashlib.sha256(body).hexdigest()
+            or manifest["response_bytes"] != len(body)
+            or not isinstance(rows, list)
+            or type(manifest["row_count"]) is not int
+            or manifest["row_count"] != len(rows)
+            or captured.utcoffset() is None
+            or not market_close <= captured <= datetime.now(UTC)
+            or (before is not None and captured >= before)
+        ):
             raise ValueError(f"invalid authenticated action coverage receipt on {day}")
         for row in rows:
-            if nse_bhavcopy._parse_session_date(row["exDate"], ("%d-%b-%Y", "%d-%m-%Y")) != day:
-                raise ValueError(f"corporate-action row falls outside the evidence window on {day}")
+            if (
+                nse_bhavcopy._parse_session_date(
+                    row["exDate"], ("%d-%b-%Y", "%d-%m-%Y")
+                )
+                != day
+            ):
+                raise ValueError(
+                    f"corporate-action row falls outside the evidence window on {day}"
+                )
     # The retained provider contract authenticates returned rows only. It has
     # no exchange-backed assertion that the exact-day response is exhaustive.
-    raise ValueError(f"complete nonconflicting exchange action coverage is unavailable on {day}")
+    raise ValueError(
+        f"complete nonconflicting exchange action coverage is unavailable on {day}"
+    )
 
 
 def paper_followup_calendar(root, schedules, day, cutoff):
-    covering = [(stamp, digest, day in sessions) for stamp, digest, start, end, sessions in schedules
-                if stamp <= cutoff and start <= day <= end]
+    covering = [
+        (stamp, digest, day in sessions)
+        for stamp, digest, start, end, sessions in schedules
+        if stamp <= cutoff and start <= day <= end
+    ]
     if not covering:
         return {"state": "CALENDAR_UNKNOWN"}
     latest = max(item[0] for item in covering)
@@ -7465,18 +10845,31 @@ def paper_followup_calendar(root, schedules, day, cutoff):
         if path.is_symlink():
             return {"state": "CALENDAR_INVALID"}
         raw = path.read_bytes()
-        matches = [row for row in json.loads(raw)["sessions"] if row["trade_date"] == str(day)]
+        matches = [
+            row for row in json.loads(raw)["sessions"] if row["trade_date"] == str(day)
+        ]
         if hashlib.sha256(raw).hexdigest() != digest or len(matches) != 1:
             return {"state": "CALENDAR_INVALID"}
-        opening, closing = (datetime.fromisoformat(matches[0][key].replace("Z", "+00:00")) for key in ("open_at", "close_at"))
-        if opening.utcoffset() is None or closing.utcoffset() is None or not opening < closing:
+        opening, closing = (
+            datetime.fromisoformat(matches[0][key].replace("Z", "+00:00"))
+            for key in ("open_at", "close_at")
+        )
+        if (
+            opening.utcoffset() is None
+            or closing.utcoffset() is None
+            or not opening < closing
+        ):
             return {"state": "CALENDAR_INVALID"}
         facts.add((opening.astimezone(UTC), closing.astimezone(UTC)))
     if len(facts) != 1:
         return {"state": "CALENDAR_CONFLICT"}
     opening, closing = facts.pop()
-    return {"state": "TRADING" if opening else "CLOSED", "open": opening, "close": closing,
-            "digests": sorted(digest for _, digest, _ in records)}
+    return {
+        "state": "TRADING" if opening else "CLOSED",
+        "open": opening,
+        "close": closing,
+        "digests": sorted(digest for _, digest, _ in records),
+    }
 
 
 def paper_followup_identities(root, decision, recorded, *, with_industry=False):
@@ -7497,18 +10890,34 @@ def paper_followup_identities(root, decision, recorded, *, with_industry=False):
     blob = base64.b64decode(source["nifty500_source_csv_base64"], validate=True)
     published = datetime.fromisoformat(source["retrieved_at"])
     local = timezone(timedelta(hours=5, minutes=30))
-    if (hashlib.sha256(raw).hexdigest() != digest or source["schema"] != "same-session-nifty500-source@v1"
-            or source["session"] != decision["session"] or source["nifty500_source_url"] != NIFTY500_URL
-            or source["nifty500_source_sha256"] != hashlib.sha256(blob).hexdigest() or published.utcoffset() is None
-            or str(published.astimezone(local).date()) != decision["session"] or published > recorded):
+    if (
+        hashlib.sha256(raw).hexdigest() != digest
+        or source["schema"] != "same-session-nifty500-source@v1"
+        or source["session"] != decision["session"]
+        or source["nifty500_source_url"] != NIFTY500_URL
+        or source["nifty500_source_sha256"] != hashlib.sha256(blob).hexdigest()
+        or published.utcoffset() is None
+        or str(published.astimezone(local).date()) != decision["session"]
+        or published > recorded
+    ):
         raise ValueError("unbound or late sealed watchlist roster")
     shortlist = decision["shortlist"]
-    if not isinstance(shortlist, list) or len(shortlist) > 10 or len(shortlist) != len(set(shortlist)):
+    if (
+        not isinstance(shortlist, list)
+        or len(shortlist) > 10
+        or len(shortlist) != len(set(shortlist))
+    ):
         raise ValueError("invalid sealed watchlist slots")
     rows = nifty500_rows(blob)
-    symbols = {name: rows[name][0] for name in shortlist if name in rows and is_supported_eq(rows[name])}
-    if len(symbols) != len(shortlist) or ("shortlist_isins" in decision["sources"]
-                                         and decision["sources"]["shortlist_isins"] != symbols):
+    symbols = {
+        name: rows[name][0]
+        for name in shortlist
+        if name in rows and is_supported_eq(rows[name])
+    }
+    if len(symbols) != len(shortlist) or (
+        "shortlist_isins" in decision["sources"]
+        and decision["sources"]["shortlist_isins"] != symbols
+    ):
         raise ValueError("sealed watchlist lacks exact dated symbol and ISIN identity")
     if with_industry:
         return {name: (isin, rows[name][2]) for name, isin in symbols.items()}
@@ -7520,22 +10929,40 @@ def paper_followup_archive(provider, day, closed, cutoff, pinned=None):  # noqa:
 
     directory = provider._cache_directory(day)
     admitted, premature, late = [], [], []
-    for path in directory.glob("*.json") if directory and not directory.is_symlink() else ():
+    for path in (
+        directory.glob("*.json") if directory and not directory.is_symlink() else ()
+    ):
         if path.is_symlink() or path.stat().st_size > nse_bhavcopy._MAX_SIDECAR_BYTES:
             continue
         row = json.loads(path.read_bytes())
         sha = row.get("sha256")
-        if (not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha) or path.stem != sha
-                or row.get("schema") != "nse-bhavcopy-raw@v1" or row.get("session") != str(day)
-                or row.get("format") != ("udiff" if day >= nse_bhavcopy.UDIFF_START else "legacy")
-                or row.get("url") != nse_bhavcopy._session_url(day) or pinned and sha != pinned):
+        if (
+            not isinstance(sha, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", sha)
+            or path.stem != sha
+            or row.get("schema") != "nse-bhavcopy-raw@v1"
+            or row.get("session") != str(day)
+            or row.get("format")
+            != ("udiff" if day >= nse_bhavcopy.UDIFF_START else "legacy")
+            or row.get("url") != nse_bhavcopy._session_url(day)
+            or pinned
+            and sha != pinned
+        ):
             continue
         blob = directory / f"{sha}.zip"
-        if blob.is_symlink() or not blob.is_file() or blob.stat().st_size > nse_bhavcopy._MAX_RAW_ZIP_BYTES:
+        if (
+            blob.is_symlink()
+            or not blob.is_file()
+            or blob.stat().st_size > nse_bhavcopy._MAX_RAW_ZIP_BYTES
+        ):
             continue
         retrieved = datetime.fromisoformat(row["retrieved_at"])
         content = blob.read_bytes()
-        if retrieved.utcoffset() is None or sha != hashlib.sha256(content).hexdigest() or len(content) != row["bytes"]:
+        if (
+            retrieved.utcoffset() is None
+            or sha != hashlib.sha256(content).hexdigest()
+            or len(content) != row["bytes"]
+        ):
             continue
         if retrieved < closed:
             premature.append(sha)
@@ -7544,8 +10971,15 @@ def paper_followup_archive(provider, day, closed, cutoff, pinned=None):  # noqa:
         else:
             admitted.append((retrieved, sha, blob))
     if not admitted:
-        return {"state": ("PRICE_RETAINED_AFTER_CUTOFF" if late else
-                          "PRICE_RETAINED_BEFORE_CLOSE" if premature else "PRICE_MISSING")}
+        return {
+            "state": (
+                "PRICE_RETAINED_AFTER_CUTOFF"
+                if late
+                else "PRICE_RETAINED_BEFORE_CLOSE"
+                if premature
+                else "PRICE_MISSING"
+            )
+        }
     latest = max(x[0] for x in admitted)
     versions = sorted({x[1] for x in admitted})
     if len({sha for stamp, sha, _ in admitted if stamp == latest}) != 1:
@@ -7558,8 +10992,13 @@ def paper_followup_archive(provider, day, closed, cutoff, pinned=None):  # noqa:
         archive = provider._parse_session(day, content)
     except nse_bhavcopy.DailyProviderError:
         return {"state": "PRICE_INVALID", "versions": versions}
-    return {"state": "PRICE_VERIFIED", "digest": sha, "available_revisions": versions,
-            "retrieved_at": stamp.isoformat(), "archive": archive}
+    return {
+        "state": "PRICE_VERIFIED",
+        "digest": sha,
+        "available_revisions": versions,
+        "retrieved_at": stamp.isoformat(),
+        "archive": archive,
+    }
 
 
 def paper_followup_quote(evidence, name, isin):
@@ -7569,8 +11008,15 @@ def paper_followup_quote(evidence, name, isin):
     if name in archive.invalid_keys or isin in archive.invalid_keys:
         return "IDENTITY_AMBIGUOUS", None
     related = [row for row in archive.rows if row.symbol == name or row.isin == isin]
-    exact = [row for row in related if (row.symbol, row.isin, row.series) == (name, isin, "EQ")]
-    if any(row.series == "EQ" and (row.symbol != name or row.isin != isin) for row in related):
+    exact = [
+        row
+        for row in related
+        if (row.symbol, row.isin, row.series) == (name, isin, "EQ")
+    ]
+    if any(
+        row.series == "EQ" and (row.symbol != name or row.isin != isin)
+        for row in related
+    ):
         return "IDENTITY_CHANGED", None
     if len(exact) != 1:
         return "IDENTITY_AMBIGUOUS" if exact else "INSTRUMENT_PRICE_MISSING", None
@@ -7597,21 +11043,44 @@ def paper_followup_action_notices(root, first, last, cutoff):
                 continue
             evidence = json.loads(raw)
             manifest = evidence["manifest"]
-            start, end = (date.fromisoformat(manifest[key]) for key in ("from", "through"))
+            start, end = (
+                date.fromisoformat(manifest[key]) for key in ("from", "through")
+            )
             stamp = datetime.fromisoformat(manifest["retrieved_at"])
-            if (manifest["schema"] != "nse-bounded-action-response@v1" or manifest["request_url"] != request_url(start, end)
-                    or start > last or end < first or stamp.utcoffset() is None or stamp > cutoff or stamp.date() < end):
+            if (
+                manifest["schema"] != "nse-bounded-action-response@v1"
+                or manifest["request_url"] != request_url(start, end)
+                or start > last
+                or end < first
+                or stamp.utcoffset() is None
+                or stamp > cutoff
+                or stamp.date() < end
+            ):
                 continue
             body = base64.b64decode(evidence["response_base64"], validate=True)
             rows = json.loads(body)
-            if (manifest["response_sha256"] != hashlib.sha256(body).hexdigest()
-                    or manifest["response_bytes"] != len(body) or not isinstance(rows, list) or len(rows) != manifest["row_count"]):
+            if (
+                manifest["response_sha256"] != hashlib.sha256(body).hexdigest()
+                or manifest["response_bytes"] != len(body)
+                or not isinstance(rows, list)
+                or len(rows) != manifest["row_count"]
+            ):
                 continue
-            dated = [(nse_bhavcopy._parse_session_date(row["exDate"], ("%d-%b-%Y", "%d-%m-%Y")),
-                      row.get("symbol"), row.get("isin")) for row in rows]
+            dated = [
+                (
+                    nse_bhavcopy._parse_session_date(
+                        row["exDate"], ("%d-%b-%Y", "%d-%m-%Y")
+                    ),
+                    row.get("symbol"),
+                    row.get("isin"),
+                )
+                for row in rows
+            ]
             if any(not start <= day <= end for day, _, _ in dated):
                 continue
-            admitted.append((path.stem, tuple(item for item in dated if first <= item[0] <= last)))
+            admitted.append(
+                (path.stem, tuple(item for item in dated if first <= item[0] <= last))
+            )
         except (OSError, TypeError, KeyError, ValueError):
             continue
     return admitted
@@ -7621,17 +11090,30 @@ def paper_followup_payoff(anchor, entry, terminal, action_state):
     if action_state == "UNAVAILABLE_ACTION_IN_WINDOW":
         return {"state": action_state}
     limit = anchor.close * Decimal("1.03")
-    prices = {"entry_open": str(entry.open), "entry_limit": str(limit), "terminal_close": str(terminal.close)}
-    if action_state not in {"VERIFIED_NO_ACTION", "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN"}:
+    prices = {
+        "entry_open": str(entry.open),
+        "entry_limit": str(limit),
+        "terminal_close": str(terminal.close),
+    }
+    if action_state not in {
+        "VERIFIED_NO_ACTION",
+        "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+    }:
         return {"state": action_state, **prices}
     if entry.open > limit:
         observation = {"state": "ENTRY_ABOVE_LIMIT", **prices}
     else:
         gross = terminal.close / entry.open
-        observation = {"state": "OBSERVED", **prices, "gross_price_ratio": float(gross), "net_return_pct": {
-            str(bps): float(100 * (gross * (1 - fee) / (1 + fee) - 1))
-            for bps in (25, 50) for fee in (Decimal(bps) / 20_000,)
-        }}
+        observation = {
+            "state": "OBSERVED",
+            **prices,
+            "gross_price_ratio": float(gross),
+            "net_return_pct": {
+                str(bps): float(100 * (gross * (1 - fee) / (1 + fee) - 1))
+                for bps in (25, 50)
+                for fee in (Decimal(bps) / 20_000,)
+            },
+        }
     if action_state == "VERIFIED_NO_ACTION":
         return observation
     observation["state"] = f"PROVISIONAL_RAW_{observation['state']}"
@@ -7646,50 +11128,93 @@ def paper_absolute_phase(calendar, day, anchor, anchor_index):
         current = anchor + timedelta(days=offset)
         state = paper_calendar_status(calendar, current)
         if state == "UNKNOWN":
-            raise ValueError(f"paper review phase lacks verified calendar evidence on {current}")
+            raise ValueError(
+                f"paper review phase lacks verified calendar evidence on {current}"
+            )
         if state == "TRADING":
             index += 1
-        classified.append({"session": str(current), "classification": state,
-                           "absolute_index": index if state == "TRADING" else None})
+        classified.append(
+            {
+                "session": str(current),
+                "classification": state,
+                "absolute_index": index if state == "TRADING" else None,
+            }
+        )
     if paper_calendar_status(calendar, day) != "TRADING":
         raise ValueError("paper review requires a verified trading close")
     return index, classified
 
 
-def paper_sleeve_preview(shortlist, industries, closes, holdings, cash, target_pct, bps=25):
+def paper_sleeve_preview(
+    shortlist, industries, closes, holdings, cash, target_pct, bps=25
+):
     """Use the existing whole-share buffered plan and frozen ranking."""
-    if (not 0 <= target_pct <= 100 or not isfinite(cash) or cash < 0
-            or len(shortlist) > 10 or len(set(shortlist)) != len(shortlist)
-            or not (set(shortlist) | holdings.keys()) <= closes.keys()
-            or any(not isfinite(closes[name]) or closes[name] <= 0 for name in set(shortlist) | holdings.keys())
-            or max(Counter(industries.get(name) for name in shortlist).values(), default=0) > 2
-            or any(not industries.get(name) for name in shortlist)):
-        raise ValueError("paper sleeve preview lacks verified closes or exceeds its rank/exposure caps")
+    if (
+        not 0 <= target_pct <= 100
+        or not isfinite(cash)
+        or cash < 0
+        or len(shortlist) > 10
+        or len(set(shortlist)) != len(shortlist)
+        or not (set(shortlist) | holdings.keys()) <= closes.keys()
+        or any(
+            not isfinite(closes[name]) or closes[name] <= 0
+            for name in set(shortlist) | holdings.keys()
+        )
+        or max(Counter(industries.get(name) for name in shortlist).values(), default=0)
+        > 2
+        or any(not industries.get(name) for name in shortlist)
+    ):
+        raise ValueError(
+            "paper sleeve preview lacks verified closes or exceeds its rank/exposure caps"
+        )
     fee = bps / 20_000
-    equity = cash + sum(quantity * closes[name] * (1 - fee) for name, quantity in holdings.items())
+    equity = cash + sum(
+        quantity * closes[name] * (1 - fee) for name, quantity in holdings.items()
+    )
     weights = dict.fromkeys(shortlist, target_pct / 1000)
     requested = {}
     sells, buys = buffer.buffered_plan(
-        holdings, cash, weights, closes, equity, fee, reserve_by_rank=True, requested=requested, whole_shares=True,
+        holdings,
+        cash,
+        weights,
+        closes,
+        equity,
+        fee,
+        reserve_by_rank=True,
+        requested=requested,
+        whole_shares=True,
     )
     reserved = sum(quantity * limit * (1 + fee) for quantity, limit in buys.values())
     return {
-        "research_only": True, "modeled_round_trip_bps": bps,
-        "additions": [{"symbol": name, "shares": qty, "maximum_modeled_open_inr": limit,
-                       "maximum_reserved_inr": qty * limit * (1 + fee)}
-                      for name, (qty, limit) in buys.items()],
+        "research_only": True,
+        "modeled_round_trip_bps": bps,
+        "additions": [
+            {
+                "symbol": name,
+                "shares": qty,
+                "maximum_modeled_open_inr": limit,
+                "maximum_reserved_inr": qty * limit * (1 + fee),
+            }
+            for name, (qty, limit) in buys.items()
+        ],
         "reductions": [{"symbol": name, "shares": qty} for name, qty in sells.items()],
-        "unreserved_demand": {name: qty - buys.get(name, (0, None))[0] for name, (qty, _) in requested.items()
-                              if qty > buys.get(name, (0, None))[0]},
-        "sleeve_cash_before_inr": cash, "cash_reserved_inr": reserved,
-        "cash_after_reservation_inr": max(0.0, cash - reserved), "sale_proceeds_reserved_inr": 0,
+        "unreserved_demand": {
+            name: qty - buys.get(name, (0, None))[0]
+            for name, (qty, _) in requested.items()
+            if qty > buys.get(name, (0, None))[0]
+        },
+        "sleeve_cash_before_inr": cash,
+        "cash_reserved_inr": reserved,
+        "cash_after_reservation_inr": max(0.0, cash - reserved),
+        "sale_proceeds_reserved_inr": 0,
     }
 
 
 def paper_action_observations(root, isin, session, cutoff):
     """Retained positive evidence only. Missing notices never certify a clear session."""
     from swing_trading_ai_assistant.market_data.corporate_actions import (  # noqa: PLC0415
-        CorporateActionCorruptError, CorporateActionSnapshotV1,
+        CorporateActionCorruptError,
+        CorporateActionSnapshotV1,
     )
 
     if not re.fullmatch(r"INE[A-Z0-9]{9}", isin) or cutoff.utcoffset() is None:
@@ -7699,7 +11224,11 @@ def paper_action_observations(root, isin, session, cutoff):
     if not base.is_symlink() and not base.parent.is_symlink():
         for path in sorted(base.glob("sha256=*/snapshot.json")):
             try:
-                if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > 4_000_000:
+                if (
+                    path.is_symlink()
+                    or path.parent.is_symlink()
+                    or path.stat().st_size > 4_000_000
+                ):
                     continue
                 raw = path.read_bytes()
                 digest = hashlib.sha256(raw).hexdigest()
@@ -7710,12 +11239,22 @@ def paper_action_observations(root, isin, session, cutoff):
                     snapshots.append((snapshot.retrieved_at, digest, snapshot.events))
             except (OSError, ValueError, TypeError, CorporateActionCorruptError):
                 continue
-    matches = sorted({digest for _, digest, events in snapshots
-                      if any(e.effective_date == session and e.announced_at <= cutoff for e in events)})
+    matches = sorted(
+        {
+            digest
+            for _, digest, events in snapshots
+            if any(
+                e.effective_date == session and e.announced_at <= cutoff for e in events
+            )
+        }
+    )
     latest = max(snapshots, default=None, key=lambda s: s[:2])
-    return {"latest_snapshot": latest[1] if latest else None,
-            "retrieved_at": latest[0].isoformat() if latest else None,
-            "matching_snapshots": matches, "coverage_proven": False}
+    return {
+        "latest_snapshot": latest[1] if latest else None,
+        "retrieved_at": latest[0].isoformat() if latest else None,
+        "matching_snapshots": matches,
+        "coverage_proven": False,
+    }
 
 
 def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed signal and separate order-readiness evidence
@@ -7727,11 +11266,20 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
     record = read_paper_replay(path)
     header = paper_record_envelope(path)
     recorded = datetime.fromisoformat(header["recorded_at"])
-    if (header["decision"] != record or record["status"] != "WATCHLIST_ONLY" or record["session"] != str(day)
-            or recorded.utcoffset() is None or recorded > current):
-        raise ValueError("daily entry assessment requires a prior sealed same-session watchlist")
+    if (
+        header["decision"] != record
+        or record["status"] != "WATCHLIST_ONLY"
+        or record["session"] != str(day)
+        or recorded.utcoffset() is None
+        or recorded > current
+    ):
+        raise ValueError(
+            "daily entry assessment requires a prior sealed same-session watchlist"
+        )
     seed = verify_paper_inception_link(directory, record)
-    timing_bytes = (study.HERE / "nifty500_expanded_calendar_restoration.json").read_bytes()
+    timing_bytes = (
+        study.HERE / "nifty500_expanded_calendar_restoration.json"
+    ).read_bytes()
     if hashlib.sha256(timing_bytes).hexdigest() != SWITCH_REFERENCE_SHA256:
         raise ValueError("unverified absolute review calendar origin")
     timing = json.loads(timing_bytes)
@@ -7745,20 +11293,32 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
     today = current.astimezone(local).date()
     evidence = paper_followup_calendar(root, schedule, day, recorded)
     if evidence["state"] != "TRADING" or recorded < evidence["close"]:
-        raise ValueError("sealed paper decision was recorded before a verified completed close")
+        raise ValueError(
+            "sealed paper decision was recorded before a verified completed close"
+        )
     following = None
     with suppress(ValueError):
         _, following = paper_calendar_pair(root, day, calendar=schedule)
     if following and record["next_session"] not in {None, str(following)}:
         raise ValueError("adjacent calendar disagrees with sealed next session")
-    next_calendar = paper_followup_calendar(root, schedule, following, current) if following else None
+    next_calendar = (
+        paper_followup_calendar(root, schedule, following, current)
+        if following
+        else None
+    )
     symbols = paper_followup_identities(root, record, recorded, with_industry=True)
     provider = NseBhavcopyProvider(storage_root=root)
-    raw = paper_followup_archive(provider, day, evidence["close"], recorded, record["sources"]["bhavcopy_sha256"])
+    raw = paper_followup_archive(
+        provider, day, evidence["close"], recorded, record["sources"]["bhavcopy_sha256"]
+    )
     rows, closes, industries = [], {}, {}
     # A declared action can veto readiness. Absence of received notices is not
     # promoted to authoritative proof of no event.
-    notices = paper_followup_action_notices(root, following, following, current) if following else ()
+    notices = (
+        paper_followup_action_notices(root, following, following, current)
+        if following
+        else ()
+    )
     for slot, (name, (isin, industry)) in enumerate(symbols.items(), 1):
         state, quote = paper_followup_quote(raw, name, isin)
         observed = paper_action_observations(root, isin, following, current)
@@ -7771,29 +11331,66 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
         if next_calendar is None or next_calendar["state"] != "TRADING":
             reasons.append("NEXT_SESSION_CALENDAR_UNVERIFIED")
         elif observed["matching_snapshots"] or any(
-            ticker == name or code == isin for _, terms in notices for _, ticker, code in terms
+            ticker == name or code == isin
+            for _, terms in notices
+            for _, ticker, code in terms
         ):
             reasons.append("KNOWN_ACTION_ON_NEXT_SESSION")
         elif recorded >= next_calendar["open"]:
             reasons.append("LATE_WATCHLIST")
         elif current >= next_calendar["open"]:
             reasons.append("NEXT_OPEN_HAS_PASSED")
-        entry = ("BLOCKED" if any(reason in {"LATE_WATCHLIST", "KNOWN_ACTION_ON_NEXT_SESSION", "NEXT_OPEN_HAS_PASSED"}
-                                  for reason in reasons) else "INSUFFICIENT_EVIDENCE" if reasons else "QUALIFIED")
-        rows.append({"symbol": name, "isin": isin, "rank": slot, "industry": industry, "signal": signal_state,
-                     "upstox_action_evidence": observed,
-                     "next_open_entry": entry, "reasons": reasons,
-                     "maximum_modeled_open_inr": str(quote.close * Decimal("1.03")) if quote else None})
-    state = {"status": "NO_VERIFIED_INCEPTION", "holdings": None, "sleeve_cash_inr": None}
+        entry = (
+            "BLOCKED"
+            if any(
+                reason
+                in {
+                    "LATE_WATCHLIST",
+                    "KNOWN_ACTION_ON_NEXT_SESSION",
+                    "NEXT_OPEN_HAS_PASSED",
+                }
+                for reason in reasons
+            )
+            else "INSUFFICIENT_EVIDENCE"
+            if reasons
+            else "QUALIFIED"
+        )
+        rows.append(
+            {
+                "symbol": name,
+                "isin": isin,
+                "rank": slot,
+                "industry": industry,
+                "signal": signal_state,
+                "upstox_action_evidence": observed,
+                "next_open_entry": entry,
+                "reasons": reasons,
+                "maximum_modeled_open_inr": str(quote.close * Decimal("1.03"))
+                if quote
+                else None,
+            }
+        )
+    state = {
+        "status": "NO_VERIFIED_INCEPTION",
+        "holdings": None,
+        "sleeve_cash_inr": None,
+    }
     if seed is not None:
         inception_day = date.fromisoformat(seed["close_session"])
-        inception_index, _ = paper_absolute_phase(schedule, inception_day, anchor, first_index)
-        earlier_due = any(i % 20 in rotation.PHASES for i in range(inception_index, index))
+        inception_index, _ = paper_absolute_phase(
+            schedule, inception_day, anchor, first_index
+        )
+        earlier_due = any(
+            i % 20 in rotation.PHASES for i in range(inception_index, index)
+        )
         if earlier_due:
             state["status"] = "PAPER_STATE_CHECKPOINT_REQUIRED"
         else:
-            state = {"status": "VERIFIED_FRESH_INCEPTION_CASH", "holdings": seed["holdings"],
-                     "sleeve_cash_inr": seed["sleeve_cash_inr"]}
+            state = {
+                "status": "VERIFIED_FRESH_INCEPTION_CASH",
+                "holdings": seed["holdings"],
+                "sleeve_cash_inr": seed["sleeve_cash_inr"],
+            }
     projection = None
     if phase not in rotation.PHASES:
         review = "NO_SCHEDULED_REBALANCE"
@@ -7809,16 +11406,29 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
         review = "SIMULATED_REBALANCE_PREVIEW"
         projection = paper_sleeve_preview(
             [row["symbol"] for row in rows if row["next_open_entry"] == "QUALIFIED"],
-            industries, closes, {}, state["sleeve_cash_inr"][str(phase)],
+            industries,
+            closes,
+            {},
+            state["sleeve_cash_inr"][str(phase)],
             record["policy_exposure"]["target_pct"],
         )
     result = {
-        "schema": "rank-first-paper-daily-entry@v1", "recorded_at": current.isoformat(), "session": str(day),
-        "watchlist_digest": record["digest"], "inception_digest": record.get("inception_digest"),
-        "profile": record["profile"], "universe": "NIFTY_500", "entry_assessment_frequency": "EVERY_VERIFIED_CLOSE",
-        "next_session": str(following) if following else None, "absolute_session_index": index,
-        "review_phase": phase, "review_due": phase in rotation.PHASES, "review_status": review,
-        "calendar_continuity": continuity, "signal_candidates": rows, "portfolio_capacity": state,
+        "schema": "rank-first-paper-daily-entry@v1",
+        "recorded_at": current.isoformat(),
+        "session": str(day),
+        "watchlist_digest": record["digest"],
+        "inception_digest": record.get("inception_digest"),
+        "profile": record["profile"],
+        "universe": "NIFTY_500",
+        "entry_assessment_frequency": "EVERY_VERIFIED_CLOSE",
+        "next_session": str(following) if following else None,
+        "absolute_session_index": index,
+        "review_phase": phase,
+        "review_due": phase in rotation.PHASES,
+        "review_status": review,
+        "calendar_continuity": continuity,
+        "signal_candidates": rows,
+        "portfolio_capacity": state,
         "scheduled_sleeve_preview": projection,
         "daily_reservation_state": "NO_ACCOUNT_RESERVATION",
     }
@@ -7831,9 +11441,32 @@ def read_paper_entry_assessment(path):
     raw = json.loads(path.read_bytes())
     report = paper_record_envelope(path)["decision"] if "decision" in raw else raw
     payload = {key: value for key, value in report.items() if key != "digest"}
-    if report.get("schema") != "rank-first-paper-daily-entry@v1" or report.get("digest") != paper_digest(payload):
+    if report.get("schema") != "rank-first-paper-daily-entry@v1" or report.get(
+        "digest"
+    ) != paper_digest(payload):
         raise ValueError("invalid sealed daily entry assessment")
     return report
+
+
+def verify_entry_shortlist(report, watch):
+    """Require the original ordered names even when the companion was re-sealed."""
+    candidates = report.get("signal_candidates")
+    names = watch["shortlist"]
+    if (
+        report.get("universe") != watch["universe"]
+        or report.get("profile") != watch["profile"]
+        or report.get("inception_digest") != watch.get("inception_digest")
+        or not isinstance(candidates, list)
+        or len(candidates) != len(names)
+        or any(
+            not isinstance(row, dict)
+            or row.get("symbol") != symbol
+            or type(row.get("rank")) is not int
+            or row["rank"] != rank
+            for rank, (row, symbol) in enumerate(zip(candidates, names, strict=True), 1)
+        )
+    ):
+        raise ValueError("daily assessment differs from the sealed evening shortlist")
 
 
 def retain_current_paper_entry_assessment(root, directory, day):
@@ -7844,8 +11477,13 @@ def retain_current_paper_entry_assessment(root, directory, day):
     if target.exists() or target.is_symlink():
         report = read_paper_entry_assessment(target)
         decision = read_paper_replay(directory / f"paper-rank-first-{day}.json")
-        if report["watchlist_digest"] != decision["digest"] or report["session"] != str(day):
-            raise ValueError("daily entry assessment differs from the existing sealed watchlist")
+        verify_entry_shortlist(report, decision)
+        if report["watchlist_digest"] != decision["digest"] or report["session"] != str(
+            day
+        ):
+            raise ValueError(
+                "daily entry assessment differs from the existing sealed watchlist"
+            )
         return report
     report = paper_daily_entry_assessment(root, day)
     retain_immutable_paper_record(target, report, read_paper_entry_assessment)
@@ -7858,23 +11496,45 @@ def paper_daily_entry_morning(root, for_day, retained):
     day, following = paper_calendar_pair(root, for_day, morning=True, calendar=calendar)
     watch = paper_morning(directory, day, following)["decision"]
     report = read_paper_entry_assessment(retained)
+    verify_entry_shortlist(report, watch)
     stamp = datetime.fromisoformat(report["recorded_at"])
     close_receipt = paper_record_envelope(directory / f"paper-rank-first-{day}.json")
     watch_stamp = datetime.fromisoformat(close_receipt["recorded_at"])
-    open_at = paper_followup_calendar(root, calendar, following, datetime.now(UTC)).get("open")
-    if (report["watchlist_digest"] != watch["digest"] or report["inception_digest"] != watch.get("inception_digest")
-            or report["profile"] != watch["profile"] or report["session"] != str(day)
-            or report["next_session"] not in {None, str(following)} or close_receipt["decision"] != watch
-            or stamp.utcoffset() is None or watch_stamp.utcoffset() is None or open_at is None
-            or not watch_stamp <= stamp < open_at):
-        raise ValueError("morning requires the original timely, sealed evening entry assessment")
+    open_at = paper_followup_calendar(root, calendar, following, datetime.now(UTC)).get(
+        "open"
+    )
+    if (
+        report["watchlist_digest"] != watch["digest"]
+        or report["inception_digest"] != watch.get("inception_digest")
+        or report["profile"] != watch["profile"]
+        or report["session"] != str(day)
+        or report["next_session"] not in {None, str(following)}
+        or close_receipt["decision"] != watch
+        or stamp.utcoffset() is None
+        or watch_stamp.utcoffset() is None
+        or open_at is None
+        or not watch_stamp <= stamp < open_at
+    ):
+        raise ValueError(
+            "morning requires the original timely, sealed evening entry assessment"
+        )
     cutoff = min(datetime.now(UTC), open_at - timedelta(microseconds=1))
-    checks = {item["symbol"]: paper_action_observations(root, item["isin"], following, cutoff)
-              for item in report.get("signal_candidates", [])}
-    return {"status": "REUSED_SEALED_ENTRY_ASSESSMENT", "for_session": str(following),
-            "action_check_cutoff": cutoff.isoformat(), "upstox_action_evidence": checks,
-            "action_vetoes": [name for name, evidence in checks.items() if evidence["matching_snapshots"]],
-            "confirmed_next_open": open_at.isoformat(), "decision": watch, "assessment": report}
+    checks = {
+        item["symbol"]: paper_action_observations(root, item["isin"], following, cutoff)
+        for item in report.get("signal_candidates", [])
+    }
+    return {
+        "status": "REUSED_SEALED_ENTRY_ASSESSMENT",
+        "for_session": str(following),
+        "action_check_cutoff": cutoff.isoformat(),
+        "upstox_action_evidence": checks,
+        "action_vetoes": [
+            name for name, evidence in checks.items() if evidence["matching_snapshots"]
+        ],
+        "confirmed_next_open": open_at.isoformat(),
+        "decision": watch,
+        "assessment": report,
+    }
 
 
 def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evidence and explicit horizon states
@@ -7890,7 +11550,9 @@ def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evi
     path = directory / f"paper-rank-first-{day}.json"
     decision = read_paper_replay(path)
     if decision["status"] != "WATCHLIST_ONLY" or decision["session"] != str(day):
-        raise ValueError("prospective follow-up requires the same-date sealed watchlist")
+        raise ValueError(
+            "prospective follow-up requires the same-date sealed watchlist"
+        )
     verify_paper_inception_link(directory, decision)
     header = paper_record_envelope(path)
     if header["decision"] != decision:
@@ -7923,99 +11585,206 @@ def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evi
     if entry_day and decision["next_session"] not in {None, str(entry_day)}:
         raise ValueError("verified next open disagrees with the sealed scheduled date")
     provider = NseBhavcopyProvider(storage_root=root)
-    prices = {day: paper_followup_archive(
-        provider, day, anchor_session["close"], recorded, decision["sources"]["bhavcopy_sha256"],
-    )}
+    prices = {
+        day: paper_followup_archive(
+            provider,
+            day,
+            anchor_session["close"],
+            recorded,
+            decision["sources"]["bhavcopy_sha256"],
+        )
+    }
     for date_at, timing in future.items():
-        prices[date_at] = paper_followup_archive(provider, date_at, timing["close"], cutoff) if (
-            cutoff >= timing["close"]) else {"state": "SESSION_NOT_CLOSED"}
+        prices[date_at] = (
+            paper_followup_archive(provider, date_at, timing["close"], cutoff)
+            if (cutoff >= timing["close"])
+            else {"state": "SESSION_NOT_CLOSED"}
+        )
     rows = []
     for horizon in (5, 20):
         window = tuple(future)[:horizon]
         mature = len(window) == horizon and future[window[-1]]["close"] <= cutoff
-        notices = paper_followup_action_notices(
-            root, window[0], window[-1], cutoff,
-        ) if mature else ()
+        notices = (
+            paper_followup_action_notices(
+                root,
+                window[0],
+                window[-1],
+                cutoff,
+            )
+            if mature
+            else ()
+        )
         for name, isin in symbols.items():
-            row = {"symbol": name, "isin": isin, "horizon": horizon, "completed_sessions": sum(
-                future[d]["close"] <= cutoff for d in window), "entry_session": str(entry_day) if entry_day else None,
-                "terminal_session": str(window[-1]) if len(window) == horizon else None}
+            row = {
+                "symbol": name,
+                "isin": isin,
+                "horizon": horizon,
+                "completed_sessions": sum(future[d]["close"] <= cutoff for d in window),
+                "entry_session": str(entry_day) if entry_day else None,
+                "terminal_session": str(window[-1]) if len(window) == horizon else None,
+            }
             state, anchor = paper_followup_quote(prices[day], name, isin)
             if anchor is None:
                 row["state"] = f"ANCHOR_{state}"
             elif entry_day and recorded >= future[entry_day]["open"]:
                 row["state"] = "LATE_DECISION"
             elif row["completed_sessions"] < horizon:
-                row["state"] = "PENDING_CALENDAR_EVIDENCE" if gap else "PENDING_SESSIONS"
+                row["state"] = (
+                    "PENDING_CALENDAR_EVIDENCE" if gap else "PENDING_SESSIONS"
+                )
             else:
                 checks = [paper_followup_quote(prices[d], name, isin) for d in window]
-                missing = [{"session": str(d), "state": state} for d, (state, bar) in zip(window, checks, strict=True)
-                           if bar is None]
+                missing = [
+                    {"session": str(d), "state": state}
+                    for d, (state, bar) in zip(window, checks, strict=True)
+                    if bar is None
+                ]
                 if missing:
                     row.update(state="UNAVAILABLE_PRICE_OR_IDENTITY", missing=missing)
                 else:
-                    action = inspect_actions(root, isin, day, window[-1], future[window[-1]]["close"])
+                    action = inspect_actions(
+                        root, isin, day, window[-1], future[window[-1]]["close"]
+                    )
                     matching = [
-                        {"digest": digest, "effective_sessions": sorted({str(d) for d, ticker, code in items
-                                                                         if ticker == name or code == isin})}
-                        for digest, items in notices if any(ticker == name or code == isin for _, ticker, code in items)
+                        {
+                            "digest": digest,
+                            "effective_sessions": sorted(
+                                {
+                                    str(d)
+                                    for d, ticker, code in items
+                                    if ticker == name or code == isin
+                                }
+                            ),
+                        }
+                        for digest, items in notices
+                        if any(
+                            ticker == name or code == isin for _, ticker, code in items
+                        )
                     ]
-                    if action.get("retrieved_at") and datetime.fromisoformat(action["retrieved_at"]) > cutoff:
+                    if (
+                        action.get("retrieved_at")
+                        and datetime.fromisoformat(action["retrieved_at"]) > cutoff
+                    ):
                         action = {"state": "UNAVAILABLE_ACTION_AT_CUTOFF"}
-                    earlier = inspect_actions(root, isin, day, window[-1], datetime.min.replace(tzinfo=UTC))
-                    if earlier.get("retrieved_at") and datetime.fromisoformat(earlier["retrieved_at"]) > cutoff:
+                    earlier = inspect_actions(
+                        root, isin, day, window[-1], datetime.min.replace(tzinfo=UTC)
+                    )
+                    if (
+                        earlier.get("retrieved_at")
+                        and datetime.fromisoformat(earlier["retrieved_at"]) > cutoff
+                    ):
                         action = {"state": "UNAVAILABLE_ACTION_AT_CUTOFF"}
                     elif earlier["state"] == "UNAVAILABLE_ACTION_IN_WINDOW":
-                        action.update(state="UNAVAILABLE_ACTION_IN_WINDOW",
-                                      observed_event_digests=earlier["observed_event_digests"])
+                        action.update(
+                            state="UNAVAILABLE_ACTION_IN_WINDOW",
+                            observed_event_digests=earlier["observed_event_digests"],
+                        )
                     if matching:
-                        action.update(state="UNAVAILABLE_ACTION_IN_WINDOW", matching_bounded_notices=matching)
-                    row.update(paper_followup_payoff(anchor, checks[0][1], checks[-1][1], action["state"]))
+                        action.update(
+                            state="UNAVAILABLE_ACTION_IN_WINDOW",
+                            matching_bounded_notices=matching,
+                        )
+                    row.update(
+                        paper_followup_payoff(
+                            anchor, checks[0][1], checks[-1][1], action["state"]
+                        )
+                    )
                     row["action_evidence"] = action
             rows.append(row)
     body = {
-        "schema": "rank-first-paper-followup@v1", "decision_digest": decision["digest"],
-        "inception_digest": decision.get("inception_digest"), "profile": decision["profile"], "decision_session": str(day),
-        "decision_recorded_at": recorded.isoformat(), "as_of": cutoff.isoformat(), "calendar_gap": gap,
-        "price_sources": {str(d): {k: v for k, v in item.items() if k != "archive"} for d, item in prices.items()},
-        "calendar_sources": {str(d): item["digests"] for d, item in calendar_facts.items() if "digests" in item},
-        "calendar_facts": {str(d): [item["state"], *(item[key].isoformat() if item.get(key) else None
-                                                   for key in ("open", "close"))] for d, item in calendar_facts.items()},
-        "counts": {str(h): dict(Counter(row["state"] for row in rows if row["horizon"] == h)) for h in (5, 20)},
-        "provisional_counts": {str(h): dict(Counter(
-            row["provisional_raw_price_diagnostic"]["state"] for row in rows
-            if row["horizon"] == h and "provisional_raw_price_diagnostic" in row
-        )) for h in (5, 20)},
+        "schema": "rank-first-paper-followup@v1",
+        "decision_digest": decision["digest"],
+        "inception_digest": decision.get("inception_digest"),
+        "profile": decision["profile"],
+        "decision_session": str(day),
+        "decision_recorded_at": recorded.isoformat(),
+        "as_of": cutoff.isoformat(),
+        "calendar_gap": gap,
+        "price_sources": {
+            str(d): {k: v for k, v in item.items() if k != "archive"}
+            for d, item in prices.items()
+        },
+        "calendar_sources": {
+            str(d): item["digests"]
+            for d, item in calendar_facts.items()
+            if "digests" in item
+        },
+        "calendar_facts": {
+            str(d): [
+                item["state"],
+                *(
+                    item[key].isoformat() if item.get(key) else None
+                    for key in ("open", "close")
+                ),
+            ]
+            for d, item in calendar_facts.items()
+        },
+        "counts": {
+            str(h): dict(Counter(row["state"] for row in rows if row["horizon"] == h))
+            for h in (5, 20)
+        },
+        "provisional_counts": {
+            str(h): dict(
+                Counter(
+                    row["provisional_raw_price_diagnostic"]["state"]
+                    for row in rows
+                    if row["horizon"] == h and "provisional_raw_price_diagnostic" in row
+                )
+            )
+            for h in (5, 20)
+        },
         "rows": rows,
     }
     if prior is not None:
         old = json.loads(prior.read_bytes())
         old_digest = old.pop("digest")
-        if (old_digest != paper_digest(old) or old["schema"] != body["schema"]
-                or old["decision_digest"] != body["decision_digest"]
-                or old["decision_recorded_at"] != body["decision_recorded_at"]
-                or datetime.fromisoformat(old["as_of"]) >= cutoff):
+        if (
+            old_digest != paper_digest(old)
+            or old["schema"] != body["schema"]
+            or old["decision_digest"] != body["decision_digest"]
+            or old["decision_recorded_at"] != body["decision_recorded_at"]
+            or datetime.fromisoformat(old["as_of"]) >= cutoff
+        ):
             raise ValueError("previous paper follow-up is invalid or mismatched")
         entries = {(row["symbol"], row["horizon"]): row for row in old["rows"]}
         body["prior_followup_digest"] = old_digest
-        body["changes"] = [{
-            "symbol": row["symbol"], "horizon": row["horizon"], "prior": entries[row["symbol"], row["horizon"]]["state"],
-            "current": row["state"],
-        } for row in rows if entries[row["symbol"], row["horizon"]] != row]
+        body["changes"] = [
+            {
+                "symbol": row["symbol"],
+                "horizon": row["horizon"],
+                "prior": entries[row["symbol"], row["horizon"]]["state"],
+                "current": row["state"],
+            }
+            for row in rows
+            if entries[row["symbol"], row["horizon"]] != row
+        ]
         body["corrected_price_sessions"] = [
-            d for d, item in body["price_sources"].items() if item.get("digest") and d in old["price_sources"]
+            d
+            for d, item in body["price_sources"].items()
+            if item.get("digest")
+            and d in old["price_sources"]
             and old["price_sources"][d].get("digest") not in {None, item["digest"]}
         ]
-        body["calendar_evidence_changed"] = [d for d, item in body["calendar_sources"].items()
-                                             if d in old["calendar_sources"] and old["calendar_sources"][d] != item]
+        body["calendar_evidence_changed"] = [
+            d
+            for d, item in body["calendar_sources"].items()
+            if d in old["calendar_sources"] and old["calendar_sources"][d] != item
+        ]
         old_facts = old.get("calendar_facts", {})
-        body["corrected_calendar_sessions"] = [d for d, item in body["calendar_facts"].items()
-                                                if d in old_facts and old_facts[d][0] in {"TRADING", "CLOSED"}
-                                                and old_facts[d] != item]
-        body["revised_action_evidence"] = [{"symbol": row["symbol"], "horizon": row["horizon"]} for row in rows
-                                           if entries[row["symbol"], row["horizon"]].get("action_evidence") is not None
-                                           and entries[row["symbol"], row["horizon"]]["action_evidence"]
-                                           != row.get("action_evidence")]
+        body["corrected_calendar_sessions"] = [
+            d
+            for d, item in body["calendar_facts"].items()
+            if d in old_facts
+            and old_facts[d][0] in {"TRADING", "CLOSED"}
+            and old_facts[d] != item
+        ]
+        body["revised_action_evidence"] = [
+            {"symbol": row["symbol"], "horizon": row["horizon"]}
+            for row in rows
+            if entries[row["symbol"], row["horizon"]].get("action_evidence") is not None
+            and entries[row["symbol"], row["horizon"]]["action_evidence"]
+            != row.get("action_evidence")
+        ]
     return {**body, "digest": paper_digest(body)}
 
 
@@ -8028,23 +11797,40 @@ def forward_paper_sources(root, baseline_close, completed, following=None):
         archive = provider._read_cached_session(day)
         if archive is None or not archive.rows:
             raise ValueError(f"verified closing Bhavcopy missing on {day}")
-        quotes = {(r.isin, r.symbol) for r in archive.rows if
-                  r.series == "EQ" and r.volume > 0 and r.isin not in archive.invalid_keys and r.symbol not in archive.invalid_keys}
+        quotes = {
+            (r.isin, r.symbol)
+            for r in archive.rows
+            if r.series == "EQ"
+            and r.volume > 0
+            and r.isin not in archive.invalid_keys
+            and r.symbol not in archive.invalid_keys
+        }
         if any((isin, values[0]) not in quotes for isin, values in members.items()):
-            raise ValueError(f"same-session EQ roster has missing or ambiguous closing prices on {day}")
+            raise ValueError(
+                f"same-session EQ roster has missing or ambiguous closing prices on {day}"
+            )
         before = (
-            datetime.combine(next_day, time(9, 15), tzinfo=timezone(timedelta(hours=5, minutes=30)))
-            if next_day is not None else None
+            datetime.combine(
+                next_day, time(9, 15), tzinfo=timezone(timedelta(hours=5, minutes=30))
+            )
+            if next_day is not None
+            else None
         )
         action_sha256, event_rows = paper_forward_actions(root, day, before)
         admitted[day] = {
-            "members": members, "member_source_sha256": universe_digest, "scan_sha256": scan_digest,
-            "bhavcopy_sha256": archive.sha256, "action_sha256": action_sha256, "events": event_rows,
+            "members": members,
+            "member_source_sha256": universe_digest,
+            "scan_sha256": scan_digest,
+            "bhavcopy_sha256": archive.sha256,
+            "action_sha256": action_sha256,
+            "events": event_rows,
         }
     return admitted
 
 
-def apply_paper_forward_actions(forward, identity, data, keys, actions, uncertain, locks):
+def apply_paper_forward_actions(
+    forward, identity, data, keys, actions, uncertain, locks
+):
     from swing_trading_ai_assistant.market_data import nse_bhavcopy  # noqa: PLC0415
 
     calendar = sorted(identity)
@@ -8076,8 +11862,14 @@ def apply_paper_forward_actions(forward, identity, data, keys, actions, uncertai
         for key, events in grouped.items():
             category, multiplier, exact_identity = sorted(events, key=str)[0]
             quotes = data[key].date_to_idx
-            if (len(events) == 1 and category == "verified_share_candidate" and exact_identity
-                    and day in quotes and previous[day] in quotes and key not in uncertain[day]):
+            if (
+                len(events) == 1
+                and category == "verified_share_candidate"
+                and exact_identity
+                and day in quotes
+                and previous[day] in quotes
+                and key not in uncertain[day]
+            ):
                 actions[day][key] = multiplier
             else:
                 uncertain[day].add(key)
@@ -8085,15 +11877,36 @@ def apply_paper_forward_actions(forward, identity, data, keys, actions, uncertai
 
 
 def expanded_paper_replay(  # noqa: C901 - matched account and immutable prefix checks
-    panel, features, ranks, actions, locks, blocked, marks, announced, cross, transfers, bonus, uncertain,
-    receipt, directory, following, forward, key_by_isin,
+    panel,
+    features,
+    ranks,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    receipt,
+    directory,
+    following,
+    forward,
+    key_by_isin,
 ):
     days = panel[-1]
     source = study.HERE / "nifty500_expanded_calendar_restoration.json"
     prior = json.loads(source.read_text())
-    reference = next(row for row in prior["results"] if row["arm"] == "session_count_reviews" and row["bps"] == 25)
+    reference = next(
+        row
+        for row in prior["results"]
+        if row["arm"] == "session_count_reviews" and row["bps"] == 25
+    )
     baseline = date.fromisoformat(prior["window"][-1])
-    if prior["archive_audit_receipt"] != receipt or list(forward) != [day for day in days if day > baseline]:
+    if prior["archive_audit_receipt"] != receipt or list(forward) != [
+        day for day in days if day > baseline
+    ]:
         raise ValueError("paper replay has no matched restored portfolio state")
     orders = {}
     for i in range(0, len(days), 5):
@@ -8101,33 +11914,89 @@ def expanded_paper_replay(  # noqa: C901 - matched account and immutable prefix 
         classifications = features[2]
         if day in forward:
             classifications = {
-                **classifications, **{key_by_isin[isin]: industry for isin, (_, industry) in forward[day]["members"].items()},
+                **classifications,
+                **{
+                    key_by_isin[isin]: industry
+                    for isin, (_, industry) in forward[day]["members"].items()
+                },
             }
         orders[i] = rotation.targets(
-            (*features[:2], classifications, *features[3:]), i, raw_series=panel[0], peer_relative=True,
+            (*features[:2], classifications, *features[3:]),
+            i,
+            raw_series=panel[0],
+            peer_relative=True,
         )
     states = {}
     curve, fills = matrix_account(
-        panel, features, ranks, orders, "breadth_buffer", 25, 1_000_000, actions, locks,
-        entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-        position_transfers=transfers, bonus_trade_restrictions=bonus, terminal_state=states,
+        panel,
+        features,
+        ranks,
+        orders,
+        "breadth_buffer",
+        25,
+        1_000_000,
+        actions,
+        locks,
+        entry_blocked=blocked,
+        gap_marks=marks,
+        announced_exits=announced,
+        reserve_by_rank=True,
+        position_transfers=transfers,
+        bonus_trade_restrictions=bonus,
+        terminal_state=states,
     )
     base_end = days.index(baseline) + 1
     prefix_fills = [row for row in fills if row[0] <= baseline]
     with patch.object(study, "END", baseline):
-        prefix, _ = summarize((*panel[:-1], days[:base_end]), curve[:base_end + 1], prefix_fills, 25, cross,
-                              share_actions=actions, gap_marks=marks, position_transfers=transfers)
-    metrics, _ = summarize(panel, curve, fills, 25, cross, share_actions=actions, gap_marks=marks,
-                           position_transfers=transfers)
-    matches = (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr")
-    if (not reference["accounting_valid_for_comparison"] or metrics["held_unpriced_sessions"]
-            or unresolved_positions_during_replay(days, fills, actions, uncertain, transfers)
-            or any(prefix[key] != reference[key] and (
-                prefix[key] is None or reference[key] is None
+        prefix, _ = summarize(
+            (*panel[:-1], days[:base_end]),
+            curve[: base_end + 1],
+            prefix_fills,
+            25,
+            cross,
+            share_actions=actions,
+            gap_marks=marks,
+            position_transfers=transfers,
+        )
+    metrics, _ = summarize(
+        panel,
+        curve,
+        fills,
+        25,
+        cross,
+        share_actions=actions,
+        gap_marks=marks,
+        position_transfers=transfers,
+    )
+    matches = (
+        *practical_gates.METRICS,
+        "new_entries",
+        "closed_round_trips",
+        "fees_inr",
+        "turnover_inr",
+    )
+    if (
+        not reference["accounting_valid_for_comparison"]
+        or metrics["held_unpriced_sessions"]
+        or unresolved_positions_during_replay(
+            days, fills, actions, uncertain, transfers
+        )
+        or any(
+            prefix[key] != reference[key]
+            and (
+                prefix[key] is None
+                or reference[key] is None
                 or not isclose(prefix[key], reference[key], rel_tol=1e-10, abs_tol=1e-8)
-            ) for key in matches)
-            or not isclose(curve[base_end], reference["ending_nav_inr"], rel_tol=0, abs_tol=0.01)):
-        raise ValueError("paper ledger does not reproduce the corrected rank-first reference")
+            )
+            for key in matches
+        )
+        or not isclose(
+            curve[base_end], reference["ending_nav_inr"], rel_tol=0, abs_tol=0.01
+        )
+    ):
+        raise ValueError(
+            "paper ledger does not reproduce the corrected rank-first reference"
+        )
     sources, fill_chain = {}, []
     by_day = defaultdict(list)
     for fill_day, *row in fills:
@@ -8135,32 +12004,55 @@ def expanded_paper_replay(  # noqa: C901 - matched account and immutable prefix 
     for i, day in enumerate(days):
         fill_chain.extend(by_day[day])
         if day in forward:
-            sources[str(day)] = {key: value for key, value in forward[day].items() if key.endswith("sha256")}
+            sources[str(day)] = {
+                key: value
+                for key, value in forward[day].items()
+                if key.endswith("sha256")
+            }
         retained = directory / f"paper-rank-first-{day}.json"
         if day >= baseline and day < days[-1] and retained.exists():
             previous = read_paper_replay(retained)
-            if (previous["session"] != str(day) or previous["next_session"] != str(days[i + 1])
-                    or not isclose(previous["closing_nav_inr"], curve[i + 1], rel_tol=0, abs_tol=0.01)
-                    or previous["sources"].get("fill_ledger_sha256") != paper_digest(fill_chain)
-                    or previous["sources"].get("forward_sessions", {}) != sources):
-                raise ValueError(f"paper prefix differs from the retained decision from {day}")
+            if (
+                previous["session"] != str(day)
+                or previous["next_session"] != str(days[i + 1])
+                or not isclose(
+                    previous["closing_nav_inr"], curve[i + 1], rel_tol=0, abs_tol=0.01
+                )
+                or previous["sources"].get("fill_ledger_sha256")
+                != paper_digest(fill_chain)
+                or previous["sources"].get("forward_sessions", {}) != sources
+            ):
+                raise ValueError(
+                    f"paper prefix differs from the retained decision from {day}"
+                )
         if day >= baseline and day < days[-1] and not retained.exists():
             raise ValueError(f"prior paper close checkpoint missing on {day}")
     now_ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     current = directory / f"paper-rank-first-{days[-1]}.json"
     is_observed = (
-        read_paper_replay(current)["status"] == "OBSERVED_PAPER_CLOSE" if current.exists()
-        else bool(forward and now_ist.date() == days[-1] and now_ist.time() >= time(15, 30))
+        read_paper_replay(current)["status"] == "OBSERVED_PAPER_CLOSE"
+        if current.exists()
+        else bool(
+            forward and now_ist.date() == days[-1] and now_ist.time() >= time(15, 30)
+        )
     )
     row = paper_replay_decision(
-        days[-1], following, orders.get(len(days) - 1, {}).get("breadth", {}), states, curve[-1],
+        days[-1],
+        following,
+        orders.get(len(days) - 1, {}).get("breadth", {}),
+        states,
+        curve[-1],
         {
-            "restored_reference_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "restored_reference_sha256": hashlib.sha256(
+                source.read_bytes()
+            ).hexdigest(),
             "pinned_manifest_sha256": receipt["pinned_sources_sha256"],
             "restored_day_sha256": receipt["candidate_bhavcopy_sha256"],
             "terminal_sleeve_state_sha256": paper_digest(states),
-            "scored_sessions": len(days), "round_trip_bps": 25,
-            "fill_ledger_sha256": paper_digest(fill_chain), "forward_sessions": sources,
+            "scored_sessions": len(days),
+            "round_trip_bps": 25,
+            "fill_ledger_sha256": paper_digest(fill_chain),
+            "forward_sessions": sources,
         },
         observed=is_observed,
     )
@@ -8184,17 +12076,26 @@ def fixed_chronological_folds(days, feature_calendar, raw_by_year, coverage):
         first_development = date(development[0], 1, 1)
         warmup = sum(day < first_development for day in feature_calendar)
         missing = sorted(set(required) - observable_years)
-        rows.append({
-            "scored_year": year, "development_years": development, "validation_year": validation,
-            "first_scored_candidate": str(sessions[year][0]), "last_scored_candidate": str(sessions[year][-1]),
-            "scored_candidate_sessions": len(sessions[year]), "partial_scored_year": year == days[-1].year,
-            "feature_warmup_sessions_before_development": warmup,
-            "missing_full_matched_panel_years": missing,
-            "raw_observed_sessions_in_required_years": {str(y): raw_by_year.get(str(y), 0) for y in required},
-            "membership_source_sessions": dict(by_year[year]),
-            "retrospective_price_supported": not missing and warmup >= 252,
-            "point_in_time_admitted_for_promotion": False, "genuinely_unseen": False,
-        })
+        rows.append(
+            {
+                "scored_year": year,
+                "development_years": development,
+                "validation_year": validation,
+                "first_scored_candidate": str(sessions[year][0]),
+                "last_scored_candidate": str(sessions[year][-1]),
+                "scored_candidate_sessions": len(sessions[year]),
+                "partial_scored_year": year == days[-1].year,
+                "feature_warmup_sessions_before_development": warmup,
+                "missing_full_matched_panel_years": missing,
+                "raw_observed_sessions_in_required_years": {
+                    str(y): raw_by_year.get(str(y), 0) for y in required
+                },
+                "membership_source_sessions": dict(by_year[year]),
+                "retrospective_price_supported": not missing and warmup >= 252,
+                "point_in_time_admitted_for_promotion": False,
+                "genuinely_unseen": False,
+            }
+        )
     return rows
 
 
@@ -8203,61 +12104,119 @@ def freeze_chronological_policy():
     restored = study.HERE / "nifty500_expanded_calendar_restoration.json"
     archive = study.HERE / "nifty500_pre2015_archive_readiness.json"
     if not risk.is_file():
-        raise ValueError("finish the restored risk comparison before freezing a paper candidate")
+        raise ValueError(
+            "finish the restored risk comparison before freezing a paper candidate"
+        )
     profile, _ = paper_preferred_profile()
-    files = (risk, restored, archive, Path(__file__), Path(rotation.__file__), Path(precommitted.__file__),
-             Path(precommitted_controls.__file__), Path(buffer.__file__))
+    files = (
+        risk,
+        restored,
+        archive,
+        Path(__file__),
+        Path(rotation.__file__),
+        Path(precommitted.__file__),
+        Path(precommitted_controls.__file__),
+        Path(buffer.__file__),
+    )
     claim = {
-        "profile": profile, "universe": "NIFTY_500", "start_inr": 1_000_000,
-        "round_trip_bps": [25, 50], "controls": list(PROFILES),
-        "development_years": 5, "validation_years": 1, "warmup_sessions": 252,
-        "same_policy_all_folds": True, "starting_book_flat": True, "preserve_frozen_calendar_phases": True,
-        "genuinely_unseen": False, "previously_inspected_history": True,
-        "source_sha256": {file.name: hashlib.sha256(file.read_bytes()).hexdigest() for file in files},
+        "profile": profile,
+        "universe": "NIFTY_500",
+        "start_inr": 1_000_000,
+        "round_trip_bps": [25, 50],
+        "controls": list(PROFILES),
+        "development_years": 5,
+        "validation_years": 1,
+        "warmup_sessions": 252,
+        "same_policy_all_folds": True,
+        "starting_book_flat": True,
+        "preserve_frozen_calendar_phases": True,
+        "genuinely_unseen": False,
+        "previously_inspected_history": True,
+        "source_sha256": {
+            file.name: hashlib.sha256(file.read_bytes()).hexdigest() for file in files
+        },
     }
     primary = study.HERE / "nifty500_fixed_chronology_freeze.json"
     prior = json.loads(primary.read_text()) if primary.exists() else None
     if prior is not None:
         prior.pop("frozen_at")
-    suffix = f"_{paper_digest(claim)[:16]}" if prior is not None and prior != claim else ""
+    suffix = (
+        f"_{paper_digest(claim)[:16]}" if prior is not None and prior != claim else ""
+    )
     frozen_path = study.HERE / f"nifty500_fixed_chronology_freeze{suffix}.json"
     try:
         with frozen_path.open("x") as output:
-            json.dump({**claim, "frozen_at": datetime.now(UTC).isoformat()}, output, indent=2)
+            json.dump(
+                {**claim, "frozen_at": datetime.now(UTC).isoformat()}, output, indent=2
+            )
             output.write("\n")
     except FileExistsError:
         previous = json.loads(frozen_path.read_text())
         previous.pop("frozen_at")
         if previous != claim:
-            raise ValueError("chronology freeze already exists for different source bytes") from None
+            raise ValueError(
+                "chronology freeze already exists for different source bytes"
+            ) from None
     return {**claim, "artifact_suffix": suffix}
 
 
 def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and matched accounts
-    panel, features, actions, locks, blocked, marks, announced, cross,
-    transfers, bonus, uncertain, coverage, frozen,
+    panel,
+    features,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    coverage,
+    frozen,
 ):
     days = panel[-1]
-    raw = json.loads((study.HERE / "nifty500_pre2015_archive_readiness.json").read_text())
-    raw_counts = {**raw["admitted_cache_session_count_by_year"], **Counter(str(day.year) for day in days)}
+    raw = json.loads(
+        (study.HERE / "nifty500_pre2015_archive_readiness.json").read_text()
+    )
+    raw_counts = {
+        **raw["admitted_cache_session_count_by_year"],
+        **Counter(str(day.year) for day in days),
+    }
     folds = fixed_chronological_folds(days, features[1][0], raw_counts, coverage)
     supported = [row for row in folds if row["retrospective_price_supported"]]
     if not supported:
-        raise ValueError("no price-supported chronological fold on the corrected archive")
+        raise ValueError(
+            "no price-supported chronological fold on the corrected archive"
+        )
     first = date.fromisoformat(supported[0]["first_scored_candidate"])
-    last_full = max(date.fromisoformat(row["last_scored_candidate"]) for row in supported if not row["partial_scored_year"])
+    last_full = max(
+        date.fromisoformat(row["last_scored_candidate"])
+        for row in supported
+        if not row["partial_scored_year"]
+    )
     scored = [day for day in days if day >= first]
     if len({day.year for day in scored}) != len(supported):
         raise ValueError("chronological interval contains an unsupported interior year")
     window = (*panel[:-1], scored)
     feature_window = (*features[:-1], scored)
-    absolute_phases = {day: i % 20 for i, day in enumerate(days) if i % 20 in rotation.PHASES and day >= first}
+    absolute_phases = {
+        day: i % 20
+        for i, day in enumerate(days)
+        if i % 20 in rotation.PHASES and day >= first
+    }
     breadth = features[1][4]
     schedule = breadth_review_schedule(
-        features[1][0], [i for i, day in enumerate(scored) if day in absolute_phases], scored, breadth,
+        features[1][0],
+        [i for i, day in enumerate(scored) if day in absolute_phases],
+        scored,
+        breadth,
     )
-    orders = {i: rotation.targets(feature_window, i, raw_series=panel[0], peer_relative=True)
-              for i, day in enumerate(scored) if day in absolute_phases}
+    orders = {
+        i: rotation.targets(feature_window, i, raw_series=panel[0], peer_relative=True)
+        for i, day in enumerate(scored)
+        if day in absolute_phases
+    }
     if frozen["profile"] == PAPER_RISK_PROFILE:
         for i, row in orders.items():
             _, _, current, prior = schedule[scored[i]]
@@ -8266,174 +12225,401 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
     with patch.object(study, "START", first):
         ranks = matrix_rankings(window, feature_window, actions)
         for bps in frozen["round_trip_bps"]:
-            for label, model in [(frozen["profile"], "breadth_buffer"), *((name, name) for name in PROFILES)]:
+            for label, model in [
+                (frozen["profile"], "breadth_buffer"),
+                *((name, name) for name in PROFILES),
+            ]:
                 curve, fills = matrix_account(
-                    window, feature_window, ranks, orders, model, bps, 1_000_000, actions, locks,
-                    entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                    position_transfers=transfers, bonus_trade_restrictions=bonus, review_schedule=absolute_phases,
+                    window,
+                    feature_window,
+                    ranks,
+                    orders,
+                    model,
+                    bps,
+                    1_000_000,
+                    actions,
+                    locks,
+                    entry_blocked=blocked,
+                    gap_marks=marks,
+                    announced_exits=announced,
+                    reserve_by_rank=True,
+                    position_transfers=transfers,
+                    bonus_trade_restrictions=bonus,
+                    review_schedule=absolute_phases,
                 )
                 yearly = []
-                metrics, _ = summarize(window, curve, fills, bps, cross, share_actions=actions, gap_marks=marks,
-                                       position_transfers=transfers, audit_rows=yearly)
-                conflicts = unresolved_positions_during_replay(scored, fills, actions, uncertain, transfers)
-                full_curve = curve[:scored.index(last_full) + 2]
+                metrics, _ = summarize(
+                    window,
+                    curve,
+                    fills,
+                    bps,
+                    cross,
+                    share_actions=actions,
+                    gap_marks=marks,
+                    position_transfers=transfers,
+                    audit_rows=yearly,
+                )
+                conflicts = unresolved_positions_during_replay(
+                    scored, fills, actions, uncertain, transfers
+                )
+                full_curve = curve[: scored.index(last_full) + 2]
                 record = {
-                    "profile": label, "bps": bps, **metrics, "by_fold": yearly[:-1],
-                    "full_years_only": rotation.summary(full_curve, (last_full - first).days + 1),
+                    "profile": label,
+                    "bps": bps,
+                    **metrics,
+                    "by_fold": yearly[:-1],
+                    "full_years_only": rotation.summary(
+                        full_curve, (last_full - first).days + 1
+                    ),
                     "peak_drawdown_recovery": peak_drawdown_recovery(scored, curve),
-                    "accounting_valid_for_comparison": not conflicts and not metrics["held_unpriced_sessions"],
+                    "accounting_valid_for_comparison": not conflicts
+                    and not metrics["held_unpriced_sessions"],
                     "unresolved_held_events": conflicts,
                 }
                 results.append(record)
-                print(f"retrospective chronology {label} at {bps} bps reconciled", flush=True)
+                print(
+                    f"retrospective chronology {label} at {bps} bps reconciled",
+                    flush=True,
+                )
     for row in results:
         if row["profile"] != frozen["profile"]:
             continue
         row["controls"] = {
-            control["profile"]: (practical_gates.compare(row, control)
-                                 if control["accounting_valid_for_comparison"] and row["accounting_valid_for_comparison"] else None)
-            for control in results if control["bps"] == row["bps"] and control["profile"] in PROFILES
+            control["profile"]: (
+                practical_gates.compare(row, control)
+                if control["accounting_valid_for_comparison"]
+                and row["accounting_valid_for_comparison"]
+                else None
+            )
+            for control in results
+            if control["bps"] == row["bps"] and control["profile"] in PROFILES
         }
     suffix = frozen.get("artifact_suffix", "")
     path = study.HERE / f"nifty500_fixed_chronology{suffix}.json"
-    payload = json.dumps({
-        "status": "RETROSPECTIVE_FIXED_POLICY_INSUFFICIENT_FOR_WALK_FORWARD",
-        "freeze_sha256": hashlib.sha256((study.HERE / f"nifty500_fixed_chronology_freeze{suffix}.json").read_bytes()).hexdigest(),
-        "scored_start": str(first), "last_complete_scored_session": str(last_full), "scored_end": str(scored[-1]),
-        "complete_retrospective_years": sum(not row["partial_scored_year"] for row in supported),
-        "true_unseen_years": 0, "required_full_years": 10, "fold_coverage": folds, "results": results,
-    }, indent=2) + "\n"
+    payload = (
+        json.dumps(
+            {
+                "status": "RETROSPECTIVE_FIXED_POLICY_INSUFFICIENT_FOR_WALK_FORWARD",
+                "freeze_sha256": hashlib.sha256(
+                    (
+                        study.HERE / f"nifty500_fixed_chronology_freeze{suffix}.json"
+                    ).read_bytes()
+                ).hexdigest(),
+                "scored_start": str(first),
+                "last_complete_scored_session": str(last_full),
+                "scored_end": str(scored[-1]),
+                "complete_retrospective_years": sum(
+                    not row["partial_scored_year"] for row in supported
+                ),
+                "true_unseen_years": 0,
+                "required_full_years": 10,
+                "fold_coverage": folds,
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     try:
         with path.open("x") as output:
             output.write(payload)
     except FileExistsError:
         if path.read_text() != payload:
-            raise ValueError(f"existing chronology result differs for this freeze ({path.name})") from None
+            raise ValueError(
+                f"existing chronology result differs for this freeze ({path.name})"
+            ) from None
 
 
 def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and event admission with matched comparator
-    root, raw, featured, ranks, orders, lagged, base_blocked, coverage, keys, identity,
-    actions, locks, marks, announced, cross, *, custody_repair=False, selection_trial=False,
-    breadth_recovery_trial=False, calendar_receipt=None, paper_output=None, verified_forward=None, chronological_policy=None, switch_trial=False, residual_trial=False,
+    root,
+    raw,
+    featured,
+    ranks,
+    orders,
+    lagged,
+    base_blocked,
+    coverage,
+    keys,
+    identity,
+    actions,
+    locks,
+    marks,
+    announced,
+    cross,
+    *,
+    custody_repair=False,
+    selection_trial=False,
+    breadth_recovery_trial=False,
+    calendar_receipt=None,
+    paper_output=None,
+    verified_forward=None,
+    chronological_policy=None,
+    switch_trial=False,
+    residual_trial=False,
 ):
     days = lagged[-1]
     calendar = sorted(identity)
     source = study.HERE / "nifty500_retained_roster_bar_recovery.json"
-    universe = {row["isin"] for row in json.loads(source.read_text())["scope"]} - set(keys)
-    custody_ids = {isin for spec in expanded_successor_specs() for isin in spec[1:3]} if custody_repair else set()
+    universe = {row["isin"] for row in json.loads(source.read_text())["scope"]} - set(
+        keys
+    )
+    custody_ids = (
+        {isin for spec in expanded_successor_specs() for isin in spec[1:3]}
+        if custody_repair
+        else set()
+    )
     forward = verified_forward or {}
     forward_ids = set().union(*(entry["members"].keys() for entry in forward.values()))
     extra_ids = (universe | custody_ids | forward_ids) - set(keys)
     observed = defaultdict(dict)
-    be_candidates = defaultdict(dict) if residual_trial in {"timing_be", "timing_be_vtl", "timing_be_vtl_eq_scale", "signed_volume", "daily_entry"} else None
+    be_candidates = (
+        defaultdict(dict)
+        if residual_trial
+        in {
+            "timing_be",
+            "timing_be_vtl",
+            "timing_be_vtl_eq_scale",
+            "signed_volume",
+            "daily_entry",
+        }
+        else None
+    )
     observed_eq = defaultdict(set)
     prices, receipts, rejected = archived_prices(
-        root, extra_ids, {str(day) for day in days}, noticed_symbols={}, observations=observed, eq_positive_only=True,
-        observe_series=(set(keys) | extra_ids, be_candidates, observed_eq) if be_candidates is not None else None,
+        root,
+        extra_ids,
+        {str(day) for day in days},
+        noticed_symbols={},
+        observations=observed,
+        eq_positive_only=True,
+        observe_series=(set(keys) | extra_ids, be_candidates, observed_eq)
+        if be_candidates is not None
+        else None,
     )
-    expected = json.loads((study.HERE / "universe_sources.json").read_text())["archive_digests"]
+    expected = json.loads((study.HERE / "universe_sources.json").read_text())[
+        "archive_digests"
+    ]
     if calendar_receipt is not None:
-        expected[calendar_receipt["candidate_session"]] = calendar_receipt["candidate_bhavcopy_sha256"]
-    expected.update({str(day): entry["bhavcopy_sha256"] for day, entry in forward.items()})
+        expected[calendar_receipt["candidate_session"]] = calendar_receipt[
+            "candidate_bhavcopy_sha256"
+        ]
+    expected.update(
+        {str(day): entry["bhavcopy_sha256"] for day, entry in forward.items()}
+    )
     if rejected or {str(day): sha for day, sha in receipts.items()} != expected:
         raise ValueError("extra-identity quote receipts differ from the frozen archive")
     complete = defaultdict(dict)
     by_day = {}
     for day, tickers in observed.items():
         counts = Counter(isin for rows in tickers.values() for isin, _ in rows)
-        current = {isin for rows in tickers.values() if len(rows) == 1 for isin, series in rows
-                   if isin in extra_ids and series == "EQ" and counts[isin] == 1}
+        current = {
+            isin
+            for rows in tickers.values()
+            if len(rows) == 1
+            for isin, series in rows
+            if isin in extra_ids and series == "EQ" and counts[isin] == 1
+        }
         by_day[day] = current
         for isin in current:
             complete[isin][day] = prices[isin][day]
     roster_index = {
         (str(activation), str(report_date), source): ids & universe
-        for activation, report_date, source, ids, _ in lagged_official_rosters(root, calendar)
+        for activation, report_date, source, ids, _ in lagged_official_rosters(
+            root, calendar
+        )
     }
     dated_rosters = {
-        date.fromisoformat(row["day"]): roster_index[row["activation"], row["roster_day"], row["source"]]
-        for row in coverage if "roster_day" in row
+        date.fromisoformat(row["day"]): roster_index[
+            row["activation"], row["roster_day"], row["source"]
+        ]
+        for row in coverage
+        if "roster_day" in row
     }
     add_by_day = recovered_roster_eligibility(calendar, dated_rosters, by_day)
     admitted = set().union(*add_by_day.values())
     support = admitted | ((custody_ids | forward_ids) - set(keys))
     key_by_isin = {**keys, **dict(zip(support, support, strict=True))}
     symbols = {isin: (isin, "Unclassified", "EQ") for isin in support}
-    added_actions, unresolved, revisions, event_audit = match_retained_actions(root, symbols, complete, calendar)
+    added_actions, unresolved, revisions, event_audit = match_retained_actions(
+        root, symbols, complete, calendar
+    )
     undated = {row["symbol"] for row in event_audit if row["date"] is None}
-    no_action_archive = {int(year) for year, records in revisions.items() if not records}
+    no_action_archive = {
+        int(year) for year, records in revisions.items() if not records
+    }
     uncertain = {
-        day: {isin for isin, reason in unresolved.get(day, {}).items() if reason != "dividend"}
+        day: {
+            isin
+            for isin, reason in unresolved.get(day, {}).items()
+            if reason != "dividend"
+        }
         | (admitted if day.year in no_action_archive else undated)
         for day in days
     }
     combined_actions = {day: dict(changes) for day, changes in actions.items()}
     for day, changes in added_actions.items():
         combined_actions.setdefault(day, {}).update(changes)
-    extra_prices = {isin: study.w.prepare_symbol_series(list(complete[isin].values())) for isin in support}
+    extra_prices = {
+        isin: study.w.prepare_symbol_series(list(complete[isin].values()))
+        for isin in support
+    }
     data = {**lagged[0], **extra_prices}
     sectors = {**lagged[2], **dict.fromkeys(support, "Unclassified")}
     snapshots = {
-        day: SimpleNamespace(members=lagged[3].snapshot_for(day).members | add_by_day.get(day, set())) for day in cross[0]
+        day: SimpleNamespace(
+            members=lagged[3].snapshot_for(day).members | add_by_day.get(day, set())
+        )
+        for day in cross[0]
     }
     for day, entry in forward.items():
-        snapshots[day] = SimpleNamespace(members=frozenset(key_by_isin[isin] for isin in entry["members"]))
-    expanded = (data, lagged[1], sectors, SimpleNamespace(snapshot_for=snapshots.get), days)
+        snapshots[day] = SimpleNamespace(
+            members=frozenset(key_by_isin[isin] for isin in entry["members"])
+        )
+    expanded = (
+        data,
+        lagged[1],
+        sectors,
+        SimpleNamespace(snapshot_for=snapshots.get),
+        days,
+    )
     blocked = {day: base_blocked[day] | (support - add_by_day[day]) for day in days}
     for day in forward:
         blocked[day] = data.keys() - snapshots[day].members
     marks_extra = historical_gap_marks(extra_prices, days)
-    expanded_marks = defaultdict(dict, {day: {**marks.get(day, {}), **marks_extra.get(day, {})} for day in days})
-    transfers, action_locks, _ = dixon_successor_evidence(root, keys, lagged, actions, locks)
-    irctc, action_locks, _ = irctc_successor_evidence(root, keys, lagged, actions, action_locks)
+    expanded_marks = defaultdict(
+        dict, {day: {**marks.get(day, {}), **marks_extra.get(day, {})} for day in days}
+    )
+    transfers, action_locks, _ = dixon_successor_evidence(
+        root, keys, lagged, actions, locks
+    )
+    irctc, action_locks, _ = irctc_successor_evidence(
+        root, keys, lagged, actions, action_locks
+    )
     transfers.update(irctc)
-    bonus, custody_evidence = (apply_expanded_custody_evidence(
-        root, key_by_isin, data, combined_actions, action_locks, transfers, uncertain,
-    ) if custody_repair else (None, []))
+    bonus, custody_evidence = (
+        apply_expanded_custody_evidence(
+            root,
+            key_by_isin,
+            data,
+            combined_actions,
+            action_locks,
+            transfers,
+            uncertain,
+        )
+        if custody_repair
+        else (None, [])
+    )
     if forward:
-        apply_paper_forward_actions(forward, identity, data, key_by_isin, combined_actions, uncertain, action_locks)
+        apply_paper_forward_actions(
+            forward,
+            identity,
+            data,
+            key_by_isin,
+            combined_actions,
+            uncertain,
+            action_locks,
+        )
     # The override changes only the affected key's ex-date scale. Rebuild those
     # features as needed without stitching a predecessor into eligibility history.
-    changed_keys = support | ({key_by_isin[isin] for isin in custody_ids} if custody_repair else set())
+    changed_keys = support | (
+        {key_by_isin[isin] for isin in custody_ids} if custody_repair else set()
+    )
     changed_prices = {name: data[name] for name in changed_keys}
     changed_features = causal_feature_panel(
-        (changed_prices, lagged[1], sectors, lagged[3], days), combined_actions, compute_cross=False,
+        (changed_prices, lagged[1], sectors, lagged[3], days),
+        combined_actions,
+        compute_cross=False,
     )[0]
-    features = membership_cross_section(({**featured[0], **changed_features}, featured[1], sectors, expanded[3], days))
+    features = membership_cross_section(
+        ({**featured[0], **changed_features}, featured[1], sectors, expanded[3], days)
+    )
     if breadth_recovery_trial:
         expanded_breadth_recovery_accounts(
-            expanded, features, ranks, orders, combined_actions, action_locks, blocked, expanded_marks,
-            announced, cross, transfers, bonus, uncertain, restored=calendar_receipt is not None,
+            expanded,
+            features,
+            ranks,
+            orders,
+            combined_actions,
+            action_locks,
+            blocked,
+            expanded_marks,
+            announced,
+            cross,
+            transfers,
+            bonus,
+            uncertain,
+            restored=calendar_receipt is not None,
         )
         return
     if calendar_receipt is not None:
-        if residual_trial in {"timing", "timing_unpriced", "timing_be", "timing_be_vtl",
-                              "timing_be_vtl_eq_scale", "signed_volume", "daily_entry"}:
+        if residual_trial in {
+            "timing",
+            "timing_unpriced",
+            "timing_be",
+            "timing_be_vtl",
+            "timing_be_vtl_eq_scale",
+            "signed_volume",
+            "daily_entry",
+        }:
             be_audit = successor_audit = feature_scale_audit = None
-            scale_across_gaps = residual_trial in {"timing_be_vtl_eq_scale", "signed_volume", "daily_entry"}
+            scale_across_gaps = residual_trial in {
+                "timing_be_vtl_eq_scale",
+                "signed_volume",
+                "daily_entry",
+            }
             if be_candidates is not None:
                 expanded, features, removed, projected = timing_eq_feature_panel(
-                    expanded, features, key_by_isin, observed_eq, combined_actions, scale_across_gaps=scale_across_gaps,
+                    expanded,
+                    features,
+                    key_by_isin,
+                    observed_eq,
+                    combined_actions,
+                    scale_across_gaps=scale_across_gaps,
                 )
                 if scale_across_gaps:
                     feature_scale_audit = {
                         "feature_only_action_projections": projected,
                         "removed_bar_action_intersections": [
-                            {"symbol": name, "effective_session": str(d), "factor": combined_actions[d][name]}
-                            for name, dropped in sorted(removed.items()) for d in dropped
+                            {
+                                "symbol": name,
+                                "effective_session": str(d),
+                                "factor": combined_actions[d][name],
+                            }
+                            for name, dropped in sorted(removed.items())
+                            for d in dropped
                             if name in combined_actions.get(d, {})
                         ],
                     }
                 if feature_scale_audit is not None:
-                    print(f"EQ feature repair: {len(feature_scale_audit['removed_bar_action_intersections'])} booked action intersections, "
-                          f"{len(projected)} projected to a first retained EQ close", flush=True)
+                    print(
+                        f"EQ feature repair: {len(feature_scale_audit['removed_bar_action_intersections'])} booked action intersections, "
+                        f"{len(projected)} projected to a first retained EQ close",
+                        flush=True,
+                    )
                 data = expanded[0]
-                generated = historical_gap_marks({key: data[key] for key in removed if key in data}, days)
-                expanded_marks = {day: {**generated.get(day, {}), **expanded_marks.get(day, {})} for day in days}
-                be_audit = (*timing_be_valuation_marks(data, key_by_isin, be_candidates, days), removed)
-            if residual_trial in {"timing_be_vtl", "timing_be_vtl_eq_scale", "signed_volume", "daily_entry"}:
+                generated = historical_gap_marks(
+                    {key: data[key] for key in removed if key in data}, days
+                )
+                expanded_marks = {
+                    day: {**generated.get(day, {}), **expanded_marks.get(day, {})}
+                    for day in days
+                }
+                be_audit = (
+                    *timing_be_valuation_marks(data, key_by_isin, be_candidates, days),
+                    removed,
+                )
+            if residual_trial in {
+                "timing_be_vtl",
+                "timing_be_vtl_eq_scale",
+                "signed_volume",
+                "daily_entry",
+            }:
                 custody, action_locks, evidence = vtl_successor_evidence(
-                    root, key_by_isin, expanded, combined_actions, action_locks,
+                    root,
+                    key_by_isin,
+                    expanded,
+                    combined_actions,
+                    action_locks,
                 )
                 for day, mapping in custody.items():
                     if transfers.get(day, {}).keys() & mapping.keys():
@@ -8443,111 +12629,297 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 successor_audit = (old, new, evidence)
             if residual_trial in {"signed_volume", "daily_entry"}:
                 be_marks = be_audit[0]
-                merged = {day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})} for day in days}
+                merged = {
+                    day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
+                    for day in days
+                }
                 if residual_trial == "daily_entry":
                     expanded_daily_fresh_entries(
-                        expanded, features, ranks, combined_actions, action_locks, blocked, merged,
-                        announced, cross, transfers, bonus, uncertain, be_marks,
+                        expanded,
+                        features,
+                        ranks,
+                        combined_actions,
+                        action_locks,
+                        blocked,
+                        merged,
+                        announced,
+                        cross,
+                        transfers,
+                        bonus,
+                        uncertain,
+                        be_marks,
                     )
                 else:
                     expanded_volume_confirmation(
-                        expanded, features, ranks, combined_actions, action_locks, blocked, merged,
-                        announced, cross, transfers, bonus, uncertain, calendar_receipt, be_marks,
+                        expanded,
+                        features,
+                        ranks,
+                        combined_actions,
+                        action_locks,
+                        blocked,
+                        merged,
+                        announced,
+                        cross,
+                        transfers,
+                        bonus,
+                        uncertain,
+                        calendar_receipt,
+                        be_marks,
                     )
                 return
             expanded_timing_robustness(
-                expanded, features, ranks, combined_actions, action_locks, blocked, expanded_marks,
-                announced, cross, transfers, bonus, uncertain, calendar_receipt,
+                expanded,
+                features,
+                ranks,
+                combined_actions,
+                action_locks,
+                blocked,
+                expanded_marks,
+                announced,
+                cross,
+                transfers,
+                bonus,
+                uncertain,
+                calendar_receipt,
                 unpriced_only=residual_trial == "timing_unpriced",
-                be_audit=be_audit, successor_audit=successor_audit, feature_scale_audit=feature_scale_audit,
+                be_audit=be_audit,
+                successor_audit=successor_audit,
+                feature_scale_audit=feature_scale_audit,
             )
             return
         if residual_trial == "volatility":
             expanded_volatility_diagnostic(
-                root, expanded, features, key_by_isin, combined_actions, action_locks,
-                blocked, announced, cross, calendar_receipt,
+                root,
+                expanded,
+                features,
+                key_by_isin,
+                combined_actions,
+                action_locks,
+                blocked,
+                announced,
+                cross,
+                calendar_receipt,
             )
             return
         if residual_trial:
             expanded_market_residual_diagnostic(
-                root, expanded, features, key_by_isin, combined_actions, action_locks,
-                blocked, announced, cross, calendar_receipt,
+                root,
+                expanded,
+                features,
+                key_by_isin,
+                combined_actions,
+                action_locks,
+                blocked,
+                announced,
+                cross,
+                calendar_receipt,
             )
             return
         if switch_trial:
             expanded_switch_accounts(
-                root, expanded, features, ranks, combined_actions, action_locks, blocked, expanded_marks,
-                announced, cross, transfers, bonus, uncertain, calendar_receipt, key_by_isin,
+                root,
+                expanded,
+                features,
+                ranks,
+                combined_actions,
+                action_locks,
+                blocked,
+                expanded_marks,
+                announced,
+                cross,
+                transfers,
+                bonus,
+                uncertain,
+                calendar_receipt,
+                key_by_isin,
             )
             return
         if chronological_policy is not None:
             expanded_chronological_accounts(
-                expanded, features, combined_actions, action_locks, blocked, expanded_marks, announced,
-                cross, transfers, bonus, uncertain, coverage, chronological_policy,
+                expanded,
+                features,
+                combined_actions,
+                action_locks,
+                blocked,
+                expanded_marks,
+                announced,
+                cross,
+                transfers,
+                bonus,
+                uncertain,
+                coverage,
+                chronological_policy,
             )
             return
         if paper_output is not None:
             directory, following = paper_output
             expanded_paper_replay(
-                expanded, features, ranks, combined_actions, action_locks, blocked, expanded_marks,
-                announced, cross, transfers, bonus, uncertain, calendar_receipt, directory, following, forward, key_by_isin,
+                expanded,
+                features,
+                ranks,
+                combined_actions,
+                action_locks,
+                blocked,
+                expanded_marks,
+                announced,
+                cross,
+                transfers,
+                bonus,
+                uncertain,
+                calendar_receipt,
+                directory,
+                following,
+                forward,
+                key_by_isin,
             )
             return
         expanded_calendar_accounts(
-            expanded, features, ranks, identity, combined_actions, action_locks, blocked, expanded_marks,
-            announced, cross, transfers, bonus, uncertain, coverage, calendar_receipt,
+            expanded,
+            features,
+            ranks,
+            identity,
+            combined_actions,
+            action_locks,
+            blocked,
+            expanded_marks,
+            announced,
+            cross,
+            transfers,
+            bonus,
+            uncertain,
+            coverage,
+            calendar_receipt,
         )
         return
     if selection_trial:
         expanded_selection_accounts(
-            root, expanded, features, ranks, orders, identity, key_by_isin, combined_actions, action_locks, blocked,
-            expanded_marks, announced, cross, transfers, bonus, uncertain,
+            root,
+            expanded,
+            features,
+            ranks,
+            orders,
+            identity,
+            key_by_isin,
+            combined_actions,
+            action_locks,
+            blocked,
+            expanded_marks,
+            announced,
+            cross,
+            transfers,
+            bonus,
+            uncertain,
         )
         return
-    targets = {i: rotation.targets(features, i, raw_series=data, peer_relative=True) for i in orders}
+    targets = {
+        i: rotation.targets(features, i, raw_series=data, peer_relative=True)
+        for i in orders
+    }
     baseline_source = study.HERE / "nifty500_irctc_corrected_profile_matrix.json"
-    baseline = {r["bps"]: r for r in json.loads(baseline_source.read_text())["results"] if r["profile"] == "industry_rank_first"}
+    baseline = {
+        r["bps"]: r
+        for r in json.loads(baseline_source.read_text())["results"]
+        if r["profile"] == "industry_rank_first"
+    }
     results = []
     for bps in (25, 50):
         curve, fills = matrix_account(
-            expanded, features, ranks, targets, "breadth_buffer", bps, 1_000_000, combined_actions, action_locks,
-            entry_blocked=blocked, gap_marks=expanded_marks, announced_exits=announced, reserve_by_rank=True,
-            position_transfers=transfers, bonus_trade_restrictions=bonus,
+            expanded,
+            features,
+            ranks,
+            targets,
+            "breadth_buffer",
+            bps,
+            1_000_000,
+            combined_actions,
+            action_locks,
+            entry_blocked=blocked,
+            gap_marks=expanded_marks,
+            announced_exits=announced,
+            reserve_by_rank=True,
+            position_transfers=transfers,
+            bonus_trade_restrictions=bonus,
         )
-        metrics, _ = summarize(expanded, curve, fills, bps, cross, share_actions=combined_actions,
-                               gap_marks=expanded_marks, position_transfers=transfers)
-        conflicts = unresolved_positions_during_replay(days, fills, combined_actions, uncertain, transfers)
+        metrics, _ = summarize(
+            expanded,
+            curve,
+            fills,
+            bps,
+            cross,
+            share_actions=combined_actions,
+            gap_marks=expanded_marks,
+            position_transfers=transfers,
+        )
+        conflicts = unresolved_positions_during_replay(
+            days, fills, combined_actions, uncertain, transfers
+        )
         valid = not conflicts and not metrics["held_unpriced_sessions"]
-        results.append({
-            "bps": bps, "ending_nav_inr": curve[-1], **metrics,
-            "comparison_to_frozen_corrected_lagged": practical_gates.compare(metrics, baseline[bps]) if valid else None,
-            "accounting_valid_for_comparison": valid, "unresolved_held_events": conflicts,
-            "admitted_security_buy_fills": dict(Counter(
-                name for _, _, name, side, _, _, _, _ in fills if side == "BUY" and name in admitted
-            )),
-        })
-        print(f"date-local recovered quote baseline at {bps} bps reconciled", flush=True)
-    artifact = ("nifty500_recovered_successor_baseline.json" if custody_repair else "nifty500_recovered_quote_baseline.json")
-    (study.HERE / artifact).write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "starting_capital_inr": 1_000_000,
-        "date_local_admitted_isins": sorted(admitted),
-        "added_eligible_name_sessions": sum(len(names) for names in add_by_day.values()),
-        "source_roster_identity_census": len(universe), "known_nondividend_event_exceptions": sum(map(len, uncertain.values())),
-        "frozen_reference_sha256": hashlib.sha256(baseline_source.read_bytes()).hexdigest(),
-        "custody_evidence": custody_evidence, "custody_only_isins": sorted(support - admitted),
-        "results": results,
-    }, indent=2) + "\n")
+        results.append(
+            {
+                "bps": bps,
+                "ending_nav_inr": curve[-1],
+                **metrics,
+                "comparison_to_frozen_corrected_lagged": practical_gates.compare(
+                    metrics, baseline[bps]
+                )
+                if valid
+                else None,
+                "accounting_valid_for_comparison": valid,
+                "unresolved_held_events": conflicts,
+                "admitted_security_buy_fills": dict(
+                    Counter(
+                        name
+                        for _, _, name, side, _, _, _, _ in fills
+                        if side == "BUY" and name in admitted
+                    )
+                ),
+            }
+        )
+        print(
+            f"date-local recovered quote baseline at {bps} bps reconciled", flush=True
+        )
+    artifact = (
+        "nifty500_recovered_successor_baseline.json"
+        if custody_repair
+        else "nifty500_recovered_quote_baseline.json"
+    )
+    (study.HERE / artifact).write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "starting_capital_inr": 1_000_000,
+                "date_local_admitted_isins": sorted(admitted),
+                "added_eligible_name_sessions": sum(
+                    len(names) for names in add_by_day.values()
+                ),
+                "source_roster_identity_census": len(universe),
+                "known_nondividend_event_exceptions": sum(map(len, uncertain.values())),
+                "frozen_reference_sha256": hashlib.sha256(
+                    baseline_source.read_bytes()
+                ).hexdigest(),
+                "custody_evidence": custody_evidence,
+                "custody_only_isins": sorted(support - admitted),
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
-def price_outcome_mark_20(panel, i, name, blocked, locks, announced, action_days, undated):
+def price_outcome_mark_20(
+    panel, i, name, blocked, locks, announced, action_days, undated
+):
     data, _, _, _, days = panel
-    window = days[i + 1:i + 21]
+    window = days[i + 1 : i + 21]
     if len(window) != 20:
         return "right_censored", None
     if name in blocked.get(window[0], ()):
         return "entry_ineligible", None
     if name in undated or any(
-        name in action_days.get(day, ()) or name in locks.get(day, ()) or name in announced.get(day, ())
+        name in action_days.get(day, ())
+        or name in locks.get(day, ())
+        or name in announced.get(day, ())
         for day in window
     ):
         return "action_or_exit_uncertain", None
@@ -8606,7 +12978,9 @@ def calibration_forecasts(cohorts, bps):  # noqa: C901 - strict cohort expiry an
             key = row["regime"], row["quintile"]
             stratified = estimate(groups[key])
             gross = row["gross"]
-            payoff = 100 * (gross * (1 - fee) / (1 + fee) - 1) if gross is not None else None
+            payoff = (
+                100 * (gross * (1 - fee) / (1 + fee) - 1) if gross is not None else None
+            )
             if payoff is not None:
                 matured.append((key, payoff))
             yield row, stratified or base, base, payoff, stratified is None
@@ -8618,39 +12992,66 @@ def calibration_summary(scored, as_of):
     selected = defaultdict(list)
     payoff_errors = defaultdict(list)
     for row, stratified, pooled, payoff in scored:
-        for label, estimate, output in (("stratified", stratified, stratified_rows), ("pooled", pooled, pooled_rows)):
+        for label, estimate, output in (
+            ("stratified", stratified, stratified_rows),
+            ("pooled", pooled, pooled_rows),
+        ):
             probability, expectation = estimate
-            output.append({
-                "id": row["id"], "forecast_at": row["forecast_at"], "outcome_at": row["outcome_at"],
-                "probability": probability, "outcome": int(payoff > 0),
-            })
+            output.append(
+                {
+                    "id": row["id"],
+                    "forecast_at": row["forecast_at"],
+                    "outcome_at": row["outcome_at"],
+                    "probability": probability,
+                    "outcome": int(payoff > 0),
+                }
+            )
             payoff_errors[label].append(abs(expectation - payoff))
             if expectation > 0:
                 selected[label].append((expectation, payoff))
     metrics = {
         name: {
             **probability_measurement.evaluate(rows, as_of),
-            "payoff_mean_absolute_error_pp": statistics.mean(payoff_errors[name]) if rows else None,
+            "payoff_mean_absolute_error_pp": statistics.mean(payoff_errors[name])
+            if rows
+            else None,
             "positive_payoff_forecasts": len(selected[name]),
-            "mean_expected_positive_payoff_pct": statistics.mean(v[0] for v in selected[name]) if selected[name] else None,
-            "mean_realized_positive_payoff_pct": statistics.mean(v[1] for v in selected[name]) if selected[name] else None,
+            "mean_expected_positive_payoff_pct": statistics.mean(
+                v[0] for v in selected[name]
+            )
+            if selected[name]
+            else None,
+            "mean_realized_positive_payoff_pct": statistics.mean(
+                v[1] for v in selected[name]
+            )
+            if selected[name]
+            else None,
         }
         for name, rows in (("stratified", stratified_rows), ("pooled", pooled_rows))
     }
     a, b = metrics["stratified"], metrics["pooled"]
-    return {**metrics,
-            "brier_reduction": b["brier"] - a["brier"] if scored else None,
-            "positive_payoff_lift_pp": a["mean_realized_positive_payoff_pct"] - b["mean_realized_positive_payoff_pct"]
-            if selected["stratified"] and selected["pooled"] else None}
+    return {
+        **metrics,
+        "brier_reduction": b["brier"] - a["brier"] if scored else None,
+        "positive_payoff_lift_pp": a["mean_realized_positive_payoff_pct"]
+        - b["mean_realized_positive_payoff_pct"]
+        if selected["stratified"] and selected["pooled"]
+        else None,
+    }
 
 
 def shortlist_calibration_audit(source, out):  # noqa: C901 - stratified and pooled retrospective measurement
     raw = source.read_bytes()
     evidence = json.loads(raw)
-    if evidence["baseline_sha256"] != SWITCH_REFERENCE_SHA256 or len(evidence["reviews"]) != 593:
+    if (
+        evidence["baseline_sha256"] != SWITCH_REFERENCE_SHA256
+        or len(evidence["reviews"]) != 593
+    ):
         raise ValueError("calibration requires the frozen restored shortlist timeline")
     ist = timezone(timedelta(hours=5, minutes=30))
-    as_of = datetime.combine(date.fromisoformat(evidence["window"][-1]), time(15, 30), tzinfo=ist)
+    as_of = datetime.combine(
+        date.fromisoformat(evidence["window"][-1]), time(15, 30), tzinfo=ist
+    )
     reports = []
     for arm in ("raw", "volatility"):
         groups, counts = [], Counter()
@@ -8661,36 +13062,71 @@ def shortlist_calibration_audit(source, out):  # noqa: C901 - stratified and poo
                 if slot["arm"] != arm:
                     continue
                 if slot["review"] != review["review"] or not 1 <= slot["rank"] <= 10:
-                    raise ValueError("calibration shortlist slot timing or rank mismatch")
+                    raise ValueError(
+                        "calibration shortlist slot timing or rank mismatch"
+                    )
                 outcome_date = slot["outcome_session"]
                 gross = slot["gross"]
-                if (slot["status"] == "observed") != (gross is not None and outcome_date is not None):
-                    raise ValueError("calibration outcome status and gross are inconsistent")
-                if slot["status"] != "observed" and (gross is not None or outcome_date is not None):
-                    raise ValueError("unscored calibration candidate carries an outcome")
-                if gross is not None and (
-                    not isfinite(gross) or gross <= 0 or outcome_date != review["maturity"]
-                    or not review["review"] < slot["entry_session"] <= outcome_date <= evidence["window"][-1]
+                if (slot["status"] == "observed") != (
+                    gross is not None and outcome_date is not None
                 ):
-                    raise ValueError("calibration only accepts positive finite observed gross ratios at the fixed maturity")
+                    raise ValueError(
+                        "calibration outcome status and gross are inconsistent"
+                    )
+                if slot["status"] != "observed" and (
+                    gross is not None or outcome_date is not None
+                ):
+                    raise ValueError(
+                        "unscored calibration candidate carries an outcome"
+                    )
+                if gross is not None and (
+                    not isfinite(gross)
+                    or gross <= 0
+                    or outcome_date != review["maturity"]
+                    or not review["review"]
+                    < slot["entry_session"]
+                    <= outcome_date
+                    <= evidence["window"][-1]
+                ):
+                    raise ValueError(
+                        "calibration only accepts positive finite observed gross ratios at the fixed maturity"
+                    )
                 counts[slot["status"]] += 1
                 forecast = datetime.combine(day, time(15, 30), tzinfo=ist)
-                outcome = datetime.combine(date.fromisoformat(outcome_date), time(15, 30), tzinfo=ist) if outcome_date else None
-                cohort.append({
-                    "id": f"{arm}:{day}:{slot['rank']}:{slot['name']}", "quintile": (slot["rank"] - 1) // 2,
-                    "regime": slot["regime"], "gross": gross, "forecast_at": forecast.isoformat(),
-                    "outcome_at": outcome.isoformat() if outcome else None,
-                })
+                outcome = (
+                    datetime.combine(
+                        date.fromisoformat(outcome_date), time(15, 30), tzinfo=ist
+                    )
+                    if outcome_date
+                    else None
+                )
+                cohort.append(
+                    {
+                        "id": f"{arm}:{day}:{slot['rank']}:{slot['name']}",
+                        "quintile": (slot["rank"] - 1) // 2,
+                        "regime": slot["regime"],
+                        "gross": gross,
+                        "forecast_at": forecast.isoformat(),
+                        "outcome_at": outcome.isoformat() if outcome else None,
+                    }
+                )
             if len(cohort) != 10:
-                raise ValueError("calibration requires ten retained slots per arm and review")
+                raise ValueError(
+                    "calibration requires ten retained slots per arm and review"
+                )
             groups.append((i * 5, cohort))
         for bps in (25, 50):
             scored, backoffs = defaultdict(list), Counter()
-            for row, detailed, pooled, payoff, backoff in calibration_forecasts(groups, bps):
+            for row, detailed, pooled, payoff, backoff in calibration_forecasts(
+                groups, bps
+            ):
                 if pooled is None or payoff is None:
                     continue
-                scopes = [("all", "all"), ("year", row["forecast_at"][:4]),
-                          ("probability_tenths", str(min(int(detailed[0] * 10), 9)))]
+                scopes = [
+                    ("all", "all"),
+                    ("year", row["forecast_at"][:4]),
+                    ("probability_tenths", str(min(int(detailed[0] * 10), 9))),
+                ]
                 if row["outcome_at"][:4] <= "2025":
                     scopes.append(("sensitivity", "matured_through_2025"))
                 for scope in scopes:
@@ -8698,46 +13134,94 @@ def shortlist_calibration_audit(source, out):  # noqa: C901 - stratified and poo
                     backoffs[scope] += backoff
             sections = []
             for (dimension, group), rows in sorted(scored.items()):
-                sections.append({
-                    "dimension": dimension, "group": group, "backoff": backoffs[dimension, group],
-                    "mean_stratified_probability": statistics.mean(x[1][0] for x in rows),
-                    "mean_pooled_probability": statistics.mean(x[2][0] for x in rows),
-                    "observed_frequency": statistics.mean(x[3] > 0 for x in rows),
-                    "constant_50pct_brier": 0.25,
-                    **calibration_summary(rows, as_of),
-                })
-            reports.append({"arm": arm, "bps": bps, "status_counts": dict(counts),
-                            "first_forecast_burn_in_observed": counts["observed"] - len(scored["all", "all"]),
-                            "sections": sections})
-    payload = json.dumps({
-        "source_sha256": hashlib.sha256(raw).hexdigest(), "source": source.name, "window": evidence["window"],
-        "reviews": len(evidence["reviews"]), "method": "prior_matured_rank_slot_and_regime_vs_pooled",
-        "reports": reports,
-    }, indent=2, allow_nan=False) + "\n"
+                sections.append(
+                    {
+                        "dimension": dimension,
+                        "group": group,
+                        "backoff": backoffs[dimension, group],
+                        "mean_stratified_probability": statistics.mean(
+                            x[1][0] for x in rows
+                        ),
+                        "mean_pooled_probability": statistics.mean(
+                            x[2][0] for x in rows
+                        ),
+                        "observed_frequency": statistics.mean(x[3] > 0 for x in rows),
+                        "constant_50pct_brier": 0.25,
+                        **calibration_summary(rows, as_of),
+                    }
+                )
+            reports.append(
+                {
+                    "arm": arm,
+                    "bps": bps,
+                    "status_counts": dict(counts),
+                    "first_forecast_burn_in_observed": counts["observed"]
+                    - len(scored["all", "all"]),
+                    "sections": sections,
+                }
+            )
+    payload = (
+        json.dumps(
+            {
+                "source_sha256": hashlib.sha256(raw).hexdigest(),
+                "source": source.name,
+                "window": evidence["window"],
+                "reviews": len(evidence["reviews"]),
+                "method": "prior_matured_rank_slot_and_regime_vs_pooled",
+                "reports": reports,
+            },
+            indent=2,
+            allow_nan=False,
+        )
+        + "\n"
+    )
     try:
         with out.open("x") as stream:
             stream.write(payload)
     except FileExistsError:
         if out.read_text() != payload:
-            raise ValueError("saved shortlist calibration differs from this evaluation") from None
+            raise ValueError(
+                "saved shortlist calibration differs from this evaluation"
+            ) from None
 
 
 def calibration_candidate_accounts(  # noqa: C901 - candidate outcomes and matching evaluation slices
-    root, lagged, features, orders, symbols, identity, blocked, actions, locks, announced, cross,
+    root,
+    lagged,
+    features,
+    orders,
+    symbols,
+    identity,
+    blocked,
+    actions,
+    locks,
+    announced,
+    cross,
 ):
     days = lagged[-1]
     ist = timezone(timedelta(hours=5, minutes=30))
     _, unresolved, action_sources, notices = match_retained_actions(
-        root, symbols, {isin: lagged[0][name].date_to_idx for name, (isin, _label, _series) in symbols.items()}, sorted(identity),
+        root,
+        symbols,
+        {
+            isin: lagged[0][name].date_to_idx
+            for name, (isin, _label, _series) in symbols.items()
+        },
+        sorted(identity),
     )
-    action_days = {day: set(actions.get(day, {})) | set(unresolved.get(day, {})) for day in days}
+    action_days = {
+        day: set(actions.get(day, {})) | set(unresolved.get(day, {})) for day in days
+    }
     undated = {row["symbol"] for row in notices if row["date"] is None}
     cohorts, status_counts = [], Counter()
-    action_missing_years = {int(year) for year, revisions in action_sources.items() if not revisions}
+    action_missing_years = {
+        int(year) for year, revisions in action_sources.items() if not revisions
+    }
     for i in orders:
         day = days[i]
         regime = regime_name(day, cross)
         candidates = {}
+
         def capture(key, momentum, sectors, _day, candidates=candidates):
             rank = rotation.peer_relative_rank(momentum, sectors)
             if key == "breadth":
@@ -8747,16 +13231,31 @@ def calibration_candidate_accounts(  # noqa: C901 - candidate outcomes and match
         rotation.targets(features, i, raw_series=lagged[0], rank_overlay=capture)
         review = []
         for name, percentile in candidates.items():
-            status, gross = price_outcome_mark_20(lagged, i, name, blocked, locks, announced, action_days, undated)
-            if status == "observed" and any(day.year in action_missing_years for day in days[i + 1:i + 21]):
+            status, gross = price_outcome_mark_20(
+                lagged, i, name, blocked, locks, announced, action_days, undated
+            )
+            if status == "observed" and any(
+                day.year in action_missing_years for day in days[i + 1 : i + 21]
+            ):
                 status, gross = "action_archive_missing_year", None
             status_counts[status] += 1
-            review.append({
-                "id": f"{day}:{name}", "regime": regime, "quintile": min(int(percentile * 5), 4),
-                "forecast_at": datetime.combine(day, time(15, 30), tzinfo=ist).isoformat(),
-                "outcome_at": datetime.combine(days[i + 20], time(15, 30), tzinfo=ist).isoformat() if gross is not None else None,
-                "gross": gross, "status": status,
-            })
+            review.append(
+                {
+                    "id": f"{day}:{name}",
+                    "regime": regime,
+                    "quintile": min(int(percentile * 5), 4),
+                    "forecast_at": datetime.combine(
+                        day, time(15, 30), tzinfo=ist
+                    ).isoformat(),
+                    "outcome_at": datetime.combine(
+                        days[i + 20], time(15, 30), tzinfo=ist
+                    ).isoformat()
+                    if gross is not None
+                    else None,
+                    "gross": gross,
+                    "status": status,
+                }
+            )
         cohorts.append((i, review))
 
     as_of = datetime.combine(days[-1], time(15, 30), tzinfo=ist)
@@ -8764,8 +13263,14 @@ def calibration_candidate_accounts(  # noqa: C901 - candidate outcomes and match
     for bps in (25, 50):
         records = defaultdict(list)
         coverage = defaultdict(Counter)
-        for row, stratified, pooled, payoff, fallback in calibration_forecasts(cohorts, bps):
-            for scope in (("all", "all"), ("regime", row["regime"]), ("year", row["forecast_at"][:4])):
+        for row, stratified, pooled, payoff, fallback in calibration_forecasts(
+            cohorts, bps
+        ):
+            for scope in (
+                ("all", "all"),
+                ("regime", row["regime"]),
+                ("year", row["forecast_at"][:4]),
+            ):
                 counts = coverage[scope]
                 counts["candidates"] += 1
                 counts[row["status"]] += 1
@@ -8776,110 +13281,234 @@ def calibration_candidate_accounts(  # noqa: C901 - candidate outcomes and match
                     counts["pooled_fallback"] += fallback
                     if payoff is not None:
                         records[scope].append((row, stratified, pooled, payoff))
-        reports.append({
-            "bps": bps, "sections": [
-                {"dimension": dim, "label": label, "coverage": counts, **calibration_summary(records[dim, label], as_of)}
-                for (dim, label), counts in sorted(coverage.items())
-            ],
-        })
+        reports.append(
+            {
+                "bps": bps,
+                "sections": [
+                    {
+                        "dimension": dim,
+                        "label": label,
+                        "coverage": counts,
+                        **calibration_summary(records[dim, label], as_of),
+                    }
+                    for (dim, label), counts in sorted(coverage.items())
+                ],
+            }
+        )
         print(f"causal calibration study scored at {bps} bps", flush=True)
-    (study.HERE / "nifty500_core_rank_calibration.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "as_of_ist": as_of.isoformat(), "review_dates": len(cohorts),
-        "outcome_mark_status_counts": status_counts, "action_archive_missing_years": sorted(action_missing_years),
-        "quarantined_undated_action_symbols": sorted(undated), "reports": reports,
-    }, indent=2) + "\n")
+    (study.HERE / "nifty500_core_rank_calibration.json").write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "as_of_ist": as_of.isoformat(),
+                "review_dates": len(cohorts),
+                "outcome_mark_status_counts": status_counts,
+                "action_archive_missing_years": sorted(action_missing_years),
+                "quarantined_undated_action_symbols": sorted(undated),
+                "reports": reports,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def corrected_lagged_profile_accounts(  # noqa: C901 - same-basis profile comparisons and validation
-    root, panel, raw, featured, orders, keys, alternatives, actions, locks, marks, announced, report_cross,
-    *, successor_rank_trial=False,
+    root,
+    panel,
+    raw,
+    featured,
+    orders,
+    keys,
+    alternatives,
+    actions,
+    locks,
+    marks,
+    announced,
+    report_cross,
+    *,
+    successor_rank_trial=False,
 ):
     lagged, blocked = alternatives["lagged_rosters"]
     days = panel[-1]
     features = membership_cross_section((*featured[:3], lagged[3], days))
     ranks = matrix_rankings(lagged, features, actions)
     base_orders = {i: rotation.targets(features, i, raw_series=raw[0]) for i in orders}
-    industry_orders = {i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True) for i in orders}
-    transfers, action_locks, evidence = dixon_successor_evidence(root, keys, lagged, actions, locks)
+    industry_orders = {
+        i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True)
+        for i in orders
+    }
+    transfers, action_locks, evidence = dixon_successor_evidence(
+        root, keys, lagged, actions, locks
+    )
     source = study.HERE / "nifty500_membership_successor_replay.json"
     saved = {(r["arm"], r["bps"]): r for r in json.loads(source.read_text())["results"]}
     old_matrix = {}
     if successor_rank_trial:
-        irctc, action_locks, irctc_evidence = irctc_successor_evidence(root, keys, lagged, actions, action_locks)
+        irctc, action_locks, irctc_evidence = irctc_successor_evidence(
+            root, keys, lagged, actions, action_locks
+        )
         transfers.update(irctc)
         evidence = {"dixon": evidence, "irctc": irctc_evidence}
         old_source = study.HERE / "nifty500_corrected_lagged_profile_matrix.json"
-        old_matrix = {(r["profile"], r["bps"]): r for r in json.loads(old_source.read_text())["results"]}
-    profiles = [(name, name, base_orders, False) for name in (*PROFILES, "fast", "defensive", "breadth", "breadth_buffer")]
-    profiles.extend((
-        ("industry_alphabetical", "breadth_buffer", industry_orders, False),
-        ("industry_rank_first", "breadth_buffer", industry_orders, True),
-    ))
+        old_matrix = {
+            (r["profile"], r["bps"]): r
+            for r in json.loads(old_source.read_text())["results"]
+        }
+    profiles = [
+        (name, name, base_orders, False)
+        for name in (*PROFILES, "fast", "defensive", "breadth", "breadth_buffer")
+    ]
+    profiles.extend(
+        (
+            ("industry_alphabetical", "breadth_buffer", industry_orders, False),
+            ("industry_rank_first", "breadth_buffer", industry_orders, True),
+        )
+    )
     if list(ranks) != days or any(
-        set(ranks[day][name]) - lagged[3].snapshot_for(day).members for day in days for name in PROFILES
+        set(ranks[day][name]) - lagged[3].snapshot_for(day).members
+        for day in days
+        for name in PROFILES
     ):
-        raise ValueError("control rankings are outside the matched calendar or eligible membership")
+        raise ValueError(
+            "control rankings are outside the matched calendar or eligible membership"
+        )
     if any(
         set(weights) - lagged[3].snapshot_for(days[i]).members
-        for _, _, targets, _ in profiles for i, row in targets.items() for weights in row.values()
+        for _, _, targets, _ in profiles
+        for i, row in targets.items()
+        for weights in row.values()
     ):
         raise ValueError("rotation targets are outside the matched membership")
     results = []
     for profile, model, targets, rank_first in profiles:
         for bps in (25, 50):
             curve, fills = matrix_account(
-                lagged, features, ranks, targets, model, bps, 1_000_000, actions, action_locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=rank_first,
+                lagged,
+                features,
+                ranks,
+                targets,
+                model,
+                bps,
+                1_000_000,
+                actions,
+                action_locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=rank_first,
                 position_transfers=transfers,
             )
             annual_audit = []
             result, _ = summarize(
-                lagged, curve, fills, bps, report_cross, share_actions=actions, gap_marks=marks,
-                position_transfers=transfers, audit_rows=annual_audit,
+                lagged,
+                curve,
+                fills,
+                bps,
+                report_cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                audit_rows=annual_audit,
             )
             if profile.startswith("industry_"):
-                reference = saved["lagged_rosters" if rank_first else "lagged_rosters_alphabetical", bps]
-                for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr"):
-                    if not isclose(result[key], reference[key], rel_tol=1e-10, abs_tol=1e-8):
-                        raise ValueError(f"matched profile control changed {profile} {key} at {bps} bps")
+                reference = saved[
+                    "lagged_rosters" if rank_first else "lagged_rosters_alphabetical",
+                    bps,
+                ]
+                for key in (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "fees_inr",
+                    "turnover_inr",
+                ):
+                    if not isclose(
+                        result[key], reference[key], rel_tol=1e-10, abs_tol=1e-8
+                    ):
+                        raise ValueError(
+                            f"matched profile control changed {profile} {key} at {bps} bps"
+                        )
             if successor_rank_trial and profile != "fast":
                 original = old_matrix[profile, bps]
-                for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr"):
-                    if not isclose(result[key], original[key], rel_tol=1e-10, abs_tol=1e-8):
-                        raise ValueError(f"IRCTC replay changed unaffected {profile} {key} at {bps} bps")
-            results.append({
-                "profile": profile, "bps": bps, **result, "annual_fill_audit": annual_audit,
-                "ending_nav_inr": curve[-1], "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-                "return_band": practical_gates.return_band(result["cagr"]),
-                "dixon_fills": [[str(day), phase, name, side, qty, price, fee, sleeve]
+                for key in (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "fees_inr",
+                    "turnover_inr",
+                ):
+                    if not isclose(
+                        result[key], original[key], rel_tol=1e-10, abs_tol=1e-8
+                    ):
+                        raise ValueError(
+                            f"IRCTC replay changed unaffected {profile} {key} at {bps} bps"
+                        )
+            results.append(
+                {
+                    "profile": profile,
+                    "bps": bps,
+                    **result,
+                    "annual_fill_audit": annual_audit,
+                    "ending_nav_inr": curve[-1],
+                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+                    "return_band": practical_gates.return_band(result["cagr"]),
+                    "dixon_fills": [
+                        [str(day), phase, name, side, qty, price, fee, sleeve]
+                        for day, phase, name, side, qty, price, fee, sleeve in fills
+                        if name in {keys["INE935N01012"], keys["INE935N01020"]}
+                    ],
+                    **(
+                        {
+                            "leadership_eligible": not result["held_unpriced_sessions"],
+                            "irctc_fills": [
+                                [str(day), phase, name, side, qty, price, fee, sleeve]
                                 for day, phase, name, side, qty, price, fee, sleeve in fills
-                                if name in {keys["INE935N01012"], keys["INE935N01020"]}],
-                **({
-                    "leadership_eligible": not result["held_unpriced_sessions"],
-                    "irctc_fills": [[str(day), phase, name, side, qty, price, fee, sleeve]
-                                    for day, phase, name, side, qty, price, fee, sleeve in fills
-                                    if name in {keys["INE335Y01012"], keys["INE335Y01020"]}],
-                } if successor_rank_trial else {}),
-            })
+                                if name in {keys["INE335Y01012"], keys["INE335Y01020"]}
+                            ],
+                        }
+                        if successor_rank_trial
+                        else {}
+                    ),
+                }
+            )
         print(f"matched lagged {profile} at 25 and 50 bps reconciled", flush=True)
     lookup = {(r["profile"], r["bps"]): r for r in results}
     for row in results:
         row["comparison_to_controls"] = {
-            name: practical_gates.compare(row, lookup[name, row["bps"]]) for name in PROFILES
+            name: practical_gates.compare(row, lookup[name, row["bps"]])
+            for name in PROFILES
         }
-    artifact = ("nifty500_irctc_corrected_profile_matrix.json" if successor_rank_trial
-                else "nifty500_corrected_lagged_profile_matrix.json")
-    (study.HERE / artifact).write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "matched_source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "successor_evidence": evidence,
-        "control_signal_counts": {
-            profile: {"sessions_with_picks": sum(bool(r[profile]) for r in ranks.values()),
-                      "ranked_symbols": sum(len(r[profile]) for r in ranks.values())} for profile in PROFILES
-        },
-        "rotation_review_sessions": len(orders),
-        "results": results,
-    }, indent=2) + "\n")
+    artifact = (
+        "nifty500_irctc_corrected_profile_matrix.json"
+        if successor_rank_trial
+        else "nifty500_corrected_lagged_profile_matrix.json"
+    )
+    (study.HERE / artifact).write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "matched_source_sha256": hashlib.sha256(
+                    source.read_bytes()
+                ).hexdigest(),
+                "successor_evidence": evidence,
+                "control_signal_counts": {
+                    profile: {
+                        "sessions_with_picks": sum(
+                            bool(r[profile]) for r in ranks.values()
+                        ),
+                        "ranked_symbols": sum(len(r[profile]) for r in ranks.values()),
+                    }
+                    for profile in PROFILES
+                },
+                "rotation_review_sessions": len(orders),
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 # The combined study writes the repaired matrix before evaluating any candidate ranks.
@@ -8889,23 +13518,34 @@ def duration_summary(episodes, days):
     return {
         "completed": len(durations),
         "median_sessions": statistics.median(durations) if durations else None,
-        "p90_sessions": durations[ceil(0.9 * len(durations)) - 1] if durations else None,
+        "p90_sessions": durations[ceil(0.9 * len(durations)) - 1]
+        if durations
+        else None,
     }
 
 
 def duration_episode_audit(panel, fills, actions, transfers, marks, bps):
     days = panel[-1]
     last = days[-1]
-    prices = {name: series.bars[series.date_to_idx[last]].close for name, series in panel[0].items()
-              if last in series.date_to_idx}
+    prices = {
+        name: series.bars[series.date_to_idx[last]].close
+        for name, series in panel[0].items()
+        if last in series.date_to_idx
+    }
     prices.update(marks.get(last, {}))
     normalized = terminal_unit_fills(fills, actions, transfers)
     fee = bps / 20000
     pooled = round_trips.aggregate(normalized, prices, fee)
-    sleeves = [round_trips.aggregate([f for f in normalized if f[-1] == str(phase)], prices, fee, 250_000)
-               for phase in rotation.PHASES]
+    sleeves = [
+        round_trips.aggregate(
+            [f for f in normalized if f[-1] == str(phase)], prices, fee, 250_000
+        )
+        for phase in rotation.PHASES
+    ]
     if abs(sum(s["nav"] for s in sleeves) - pooled["nav"]) > 0.01:
-        raise ValueError("episode duration audit did not reconcile aggregate and sleeve NAV")
+        raise ValueError(
+            "episode duration audit did not reconcile aggregate and sleeve NAV"
+        )
     side_groups = defaultdict(Counter)
     for day, phase, name, side, qty, _, _, _sleeve in normalized:
         if phase == "OPEN":
@@ -8914,29 +13554,58 @@ def duration_episode_audit(panel, fills, actions, transfers, marks, bps):
     return {
         "terminal_nav": pooled["nav"],
         "instrument_episodes": duration_summary(pooled["round_trips"], days),
-        "pooled_sleeve_episodes": duration_summary([r for s in sleeves for r in s["round_trips"]], days),
-        "per_sleeve": {str(phase): duration_summary(sleeve["round_trips"], days)
-                       for phase, sleeve in zip(rotation.PHASES, sleeves, strict=True)},
+        "pooled_sleeve_episodes": duration_summary(
+            [r for s in sleeves for r in s["round_trips"]], days
+        ),
+        "per_sleeve": {
+            str(phase): duration_summary(sleeve["round_trips"], days)
+            for phase, sleeve in zip(rotation.PHASES, sleeves, strict=True)
+        },
         "same_open_mixed_side_groups": len(mixed),
-        "same_open_fully_netted_groups": sum(isclose(sides["BUY"], sides["SELL"]) for sides in mixed),
+        "same_open_fully_netted_groups": sum(
+            isclose(sides["BUY"], sides["SELL"]) for sides in mixed
+        ),
     }
 
 
 def duration_rebalance_accounts(
-    root, raw, featured, ranks, orders, keys, lagged, blocked, actions, locks, marks, announced, cross,
+    root,
+    raw,
+    featured,
+    ranks,
+    orders,
+    keys,
+    lagged,
+    blocked,
+    actions,
+    locks,
+    marks,
+    announced,
+    cross,
 ):
     days = lagged[-1]
     positions = {day: i for i, day in enumerate(days)}
     features = membership_cross_section((*featured[:3], lagged[3], days))
-    targets = {i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True) for i in orders}
+    targets = {
+        i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True)
+        for i in orders
+    }
     transfers, locks, _ = dixon_successor_evidence(root, keys, lagged, actions, locks)
     irctc, locks, _ = irctc_successor_evidence(root, keys, lagged, actions, locks)
     transfers.update(irctc)
     source = study.HERE / "nifty500_irctc_corrected_profile_matrix.json"
-    reference = {r["bps"]: r for r in json.loads(source.read_text())["results"] if r["profile"] == "industry_rank_first"}
+    reference = {
+        r["bps"]: r
+        for r in json.loads(source.read_text())["results"]
+        if r["profile"] == "industry_rank_first"
+    }
     results = []
     for interval in (20, 40):
-        calendar = {day: i % interval for i, day in enumerate(days) if i % interval in rotation.PHASES}
+        calendar = {
+            day: i % interval
+            for i, day in enumerate(days)
+            if i % interval in rotation.PHASES
+        }
         for bps in (25, 50):
             reviews = set()
 
@@ -8947,93 +13616,283 @@ def duration_rebalance_accounts(
                 return weights
 
             curve, fills = matrix_account(
-                lagged, features, ranks, targets, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=blocked, gap_marks=marks, announced_exits=announced, reserve_by_rank=True,
-                position_transfers=transfers, review_interval=interval, rebalance_weights=track_review,
+                lagged,
+                features,
+                ranks,
+                targets,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                position_transfers=transfers,
+                review_interval=interval,
+                rebalance_weights=track_review,
             )
             if reviews != calendar.keys() or any(
-                phase != "OPEN" or not positions[day] or calendar.get(days[positions[day] - 1]) != int(sleeve)
-                for day, phase, _, side, _, _, _, sleeve in fills if side == "BUY"
+                phase != "OPEN"
+                or not positions[day]
+                or calendar.get(days[positions[day] - 1]) != int(sleeve)
+                for day, phase, _, side, _, _, _, sleeve in fills
+                if side == "BUY"
             ):
-                raise ValueError("duration arm violated the declared review-to-open timeline")
-            metrics, _ = summarize(lagged, curve, fills, bps, cross, share_actions=actions,
-                                   gap_marks=marks, position_transfers=transfers)
-            audit = duration_episode_audit(lagged, fills, actions, transfers, marks, bps)
+                raise ValueError(
+                    "duration arm violated the declared review-to-open timeline"
+                )
+            metrics, _ = summarize(
+                lagged,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+            )
+            audit = duration_episode_audit(
+                lagged, fills, actions, transfers, marks, bps
+            )
             if abs(audit["terminal_nav"] - curve[-1]) > 0.01 or (
-                audit["instrument_episodes"]["completed"] != metrics["closed_round_trips"]
+                audit["instrument_episodes"]["completed"]
+                != metrics["closed_round_trips"]
             ):
-                raise ValueError("duration-ledger counts or NAV differ from matched account")
+                raise ValueError(
+                    "duration-ledger counts or NAV differ from matched account"
+                )
             if interval == 20 and any(
-                not isclose(metrics[key], reference[bps][key], rel_tol=1e-10, abs_tol=1e-8)
-                for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr")
+                not isclose(
+                    metrics[key], reference[bps][key], rel_tol=1e-10, abs_tol=1e-8
+                )
+                for key in (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "fees_inr",
+                    "turnover_inr",
+                )
             ):
-                raise ValueError("20-session duration control differs from the corrected historical reference")
-            results.append({
-                "review_interval": interval, "bps": bps, **metrics, "review_count": len(calendar),
-                "reviews_per_sleeve": Counter(calendar.values()), "duration_audit": audit,
-                "comparison": practical_gates.compare(metrics, reference[bps]),
-                "return_band": practical_gates.return_band(metrics["cagr"]),
-                "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-            })
+                raise ValueError(
+                    "20-session duration control differs from the corrected historical reference"
+                )
+            results.append(
+                {
+                    "review_interval": interval,
+                    "bps": bps,
+                    **metrics,
+                    "review_count": len(calendar),
+                    "reviews_per_sleeve": Counter(calendar.values()),
+                    "duration_audit": audit,
+                    "comparison": practical_gates.compare(metrics, reference[bps]),
+                    "return_band": practical_gates.return_band(metrics["cagr"]),
+                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+                }
+            )
         print(f"{interval}-session duration arms reconciled", flush=True)
-    (study.HERE / "nifty500_rank_first_duration_study.json").write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "sleeve_offsets": rotation.PHASES, "reference_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "results": results,
-    }, indent=2) + "\n")
+    (study.HERE / "nifty500_rank_first_duration_study.json").write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "sleeve_offsets": rotation.PHASES,
+                "reference_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                "results": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def membership_integrity_accounts(  # noqa: C901 - fixed matched arms and evidence reconciliation
-    root, raw, panel, featured, ranks, orders, keys, anchored, anchor_day, identity, notice_path, aliases,
-    actions, locks, blocked, marks, announced, report_cross, *, successor_corrected=False, volatility_trial=False, all_profiles_trial=False, successor_rank_trial=False, calibration_trial=False, symbols=None, recovered_quotes_trial=False, duration_trial=False, selection_trial=False, custody_repair_trial=False, breadth_recovery_trial=False, calendar_receipt=None, paper_output=None, verified_forward=None, chronological_policy=None, switch_trial=False, residual_trial=False,
+    root,
+    raw,
+    panel,
+    featured,
+    ranks,
+    orders,
+    keys,
+    anchored,
+    anchor_day,
+    identity,
+    notice_path,
+    aliases,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    report_cross,
+    *,
+    successor_corrected=False,
+    volatility_trial=False,
+    all_profiles_trial=False,
+    successor_rank_trial=False,
+    calibration_trial=False,
+    symbols=None,
+    recovered_quotes_trial=False,
+    duration_trial=False,
+    selection_trial=False,
+    custody_repair_trial=False,
+    breadth_recovery_trial=False,
+    calendar_receipt=None,
+    paper_output=None,
+    verified_forward=None,
+    chronological_policy=None,
+    switch_trial=False,
+    residual_trial=False,
 ):
-    alternatives, coverage, sources = membership_integrity_schedules(root, raw, keys, anchored, anchor_day, identity, notice_path, aliases)
+    alternatives, coverage, sources = membership_integrity_schedules(
+        root, raw, keys, anchored, anchor_day, identity, notice_path, aliases
+    )
     days = panel[-1]
     if duration_trial:
         candidate, exclusions = alternatives["lagged_rosters"]
-        duration_rebalance_accounts(root, raw, featured, ranks, orders, keys, candidate, exclusions,
-                                    actions, locks, marks, announced, report_cross)
+        duration_rebalance_accounts(
+            root,
+            raw,
+            featured,
+            ranks,
+            orders,
+            keys,
+            candidate,
+            exclusions,
+            actions,
+            locks,
+            marks,
+            announced,
+            report_cross,
+        )
         return
     if recovered_quotes_trial:
         candidate, exclusions = alternatives["lagged_rosters"]
-        recovered_quote_baseline(root, raw, featured, ranks, orders, candidate, exclusions, coverage, keys, identity,
-                                 actions, locks, marks, announced, report_cross, custody_repair=custody_repair_trial,
-                                 selection_trial=selection_trial, breadth_recovery_trial=breadth_recovery_trial,
-                                 calendar_receipt=calendar_receipt, paper_output=paper_output, verified_forward=verified_forward,
-                                 chronological_policy=chronological_policy, switch_trial=switch_trial,
-                                 residual_trial=residual_trial)
+        recovered_quote_baseline(
+            root,
+            raw,
+            featured,
+            ranks,
+            orders,
+            candidate,
+            exclusions,
+            coverage,
+            keys,
+            identity,
+            actions,
+            locks,
+            marks,
+            announced,
+            report_cross,
+            custody_repair=custody_repair_trial,
+            selection_trial=selection_trial,
+            breadth_recovery_trial=breadth_recovery_trial,
+            calendar_receipt=calendar_receipt,
+            paper_output=paper_output,
+            verified_forward=verified_forward,
+            chronological_policy=chronological_policy,
+            switch_trial=switch_trial,
+            residual_trial=residual_trial,
+        )
         return
     if calibration_trial:
         candidate, exclusions = alternatives["lagged_rosters"]
         lagged_features = membership_cross_section((*featured[:3], candidate[3], days))
-        _, action_locks, _ = dixon_successor_evidence(root, keys, candidate, actions, locks)
-        _, action_locks, _ = irctc_successor_evidence(root, keys, candidate, actions, action_locks)
-        calibration_candidate_accounts(root, candidate, lagged_features, orders, symbols, identity,
-                                       exclusions, actions, action_locks, announced, report_cross)
+        _, action_locks, _ = dixon_successor_evidence(
+            root, keys, candidate, actions, locks
+        )
+        _, action_locks, _ = irctc_successor_evidence(
+            root, keys, candidate, actions, action_locks
+        )
+        calibration_candidate_accounts(
+            root,
+            candidate,
+            lagged_features,
+            orders,
+            symbols,
+            identity,
+            exclusions,
+            actions,
+            action_locks,
+            announced,
+            report_cross,
+        )
         return
     if all_profiles_trial:
-        corrected_lagged_profile_accounts(root, panel, raw, featured, orders, keys, alternatives,
-                                          actions, locks, marks, announced, report_cross,
-                                          successor_rank_trial=successor_rank_trial)
+        corrected_lagged_profile_accounts(
+            root,
+            panel,
+            raw,
+            featured,
+            orders,
+            keys,
+            alternatives,
+            actions,
+            locks,
+            marks,
+            announced,
+            report_cross,
+            successor_rank_trial=successor_rank_trial,
+        )
         if successor_rank_trial:
-            high_proximity_accounts(root, panel, raw, featured, ranks, orders, keys, alternatives, actions, locks,
-                                    blocked, marks, announced, report_cross)
+            high_proximity_accounts(
+                root,
+                panel,
+                raw,
+                featured,
+                ranks,
+                orders,
+                keys,
+                alternatives,
+                actions,
+                locks,
+                blocked,
+                marks,
+                announced,
+                report_cross,
+            )
         return
     if volatility_trial:
-        volatility_cap_accounts(root, panel, raw, featured, ranks, orders, keys, alternatives,
-                                actions, locks, blocked, marks, announced, report_cross)
+        volatility_cap_accounts(
+            root,
+            panel,
+            raw,
+            featured,
+            ranks,
+            orders,
+            keys,
+            alternatives,
+            actions,
+            locks,
+            blocked,
+            marks,
+            announced,
+            report_cross,
+        )
         return
     if [row["day"] for row in coverage] != list(map(str, days)):
-        raise ValueError("membership sensitivity coverage dates differ from the portfolio calendar")
+        raise ValueError(
+            "membership sensitivity coverage dates differ from the portfolio calendar"
+        )
     source = study.HERE / "nifty500_buffered_allocation_study.json"
-    expected = {r["bps"]: r for r in json.loads(source.read_text())["results"] if r["arm"] == "industry_ranked_cash"}
+    expected = {
+        r["bps"]: r
+        for r in json.loads(source.read_text())["results"]
+        if r["arm"] == "industry_ranked_cash"
+    }
     before = {}
     transfers, evidence = None, None
     scenarios = {"reference": (panel, blocked), **alternatives}
     if successor_corrected:
-        transfers, locks, evidence = dixon_successor_evidence(root, keys, panel, actions, locks)
+        transfers, locks, evidence = dixon_successor_evidence(
+            root, keys, panel, actions, locks
+        )
         archived = study.HERE / "nifty500_membership_return_sensitivity.json"
-        before = {(row["arm"], row["bps"]): row for row in json.loads(archived.read_text())["results"]}
+        before = {
+            (row["arm"], row["bps"]): row
+            for row in json.loads(archived.read_text())["results"]
+        }
         scenarios["reference_alphabetical"] = scenarios["reference"]
         scenarios["lagged_rosters_alphabetical"] = scenarios["lagged_rosters"]
     reference_targets = {}
@@ -9041,66 +13900,143 @@ def membership_integrity_accounts(  # noqa: C901 - fixed matched arms and eviden
     prefix_metrics = {}
     results = []
     for arm, (candidate, exclusions) in scenarios.items():
-        features = featured if arm == "reference" else membership_cross_section((*featured[:3], candidate[3], days))
-        weights = {i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True) for i in orders}
+        features = (
+            featured
+            if arm == "reference"
+            else membership_cross_section((*featured[:3], candidate[3], days))
+        )
+        weights = {
+            i: rotation.targets(features, i, raw_series=raw[0], peer_relative=True)
+            for i in orders
+        }
         targets = {i: tuple(w["breadth"]) for i, w in weights.items()}
         if arm == "reference":
             reference_targets = targets
         elif not arm.endswith("alphabetical"):
             for i, names in targets.items():
-                coverage[i][f"{arm}_new_targets"] = len(set(names) - set(reference_targets[i]))
-                coverage[i][f"{arm}_dropped_targets"] = len(set(reference_targets[i]) - set(names))
+                coverage[i][f"{arm}_new_targets"] = len(
+                    set(names) - set(reference_targets[i])
+                )
+                coverage[i][f"{arm}_dropped_targets"] = len(
+                    set(reference_targets[i]) - set(names)
+                )
                 coverage[i][f"{arm}_order_changed"] = int(names != reference_targets[i])
                 if arm == "lagged_rosters":
-                    coverage[i]["lagged_rosters_order_changed_vs_prefix"] = int(names != prefix_targets[i])
+                    coverage[i]["lagged_rosters_order_changed_vs_prefix"] = int(
+                        names != prefix_targets[i]
+                    )
             if arm == "notice_prefix":
                 prefix_targets = targets
         for bps in (25, 35, 50, 100):
             curve, fills = matrix_account(
-                candidate, features, ranks, weights, "breadth_buffer", bps, 1_000_000, actions, locks,
-                entry_blocked=exclusions, gap_marks=marks, announced_exits=announced,
-                reserve_by_rank=not arm.endswith("alphabetical"), position_transfers=transfers,
+                candidate,
+                features,
+                ranks,
+                weights,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=exclusions,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=not arm.endswith("alphabetical"),
+                position_transfers=transfers,
             )
             metrics, _ = summarize(
-                candidate, curve, fills, bps, report_cross, share_actions=actions, gap_marks=marks,
+                candidate,
+                curve,
+                fills,
+                bps,
+                report_cross,
+                share_actions=actions,
+                gap_marks=marks,
                 position_transfers=transfers,
             )
             if arm == "reference" and not successor_corrected:
-                for key in (*practical_gates.METRICS, "new_entries", "closed_round_trips", "turnover_inr", "fees_inr"):
-                    if not isclose(metrics[key], expected[bps][key], rel_tol=1e-10, abs_tol=1e-8):
-                        raise ValueError(f"membership sensitivity changed frozen {key} at {bps} bps")
+                for key in (
+                    *practical_gates.METRICS,
+                    "new_entries",
+                    "closed_round_trips",
+                    "turnover_inr",
+                    "fees_inr",
+                ):
+                    if not isclose(
+                        metrics[key], expected[bps][key], rel_tol=1e-10, abs_tol=1e-8
+                    ):
+                        raise ValueError(
+                            f"membership sensitivity changed frozen {key} at {bps} bps"
+                        )
             if arm == "notice_prefix":
                 prefix_metrics[bps] = metrics
             prior_arm = before.get((arm, bps))
             dixon_fills = [
                 [str(day), phase, symbol, side, qty, price, fee, sleeve]
                 for day, phase, symbol, side, qty, price, fee, sleeve in fills
-                if successor_corrected and symbol in {keys["INE935N01012"], keys["INE935N01020"]}
+                if successor_corrected
+                and symbol in {keys["INE935N01012"], keys["INE935N01020"]}
             ]
-            results.append({
-                "arm": arm, "bps": bps, "ending_nav_inr": curve[-1], **metrics,
-                "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-                "comparison": practical_gates.compare(metrics, expected[bps]),
-                "comparison_vs_notice_prefix": practical_gates.compare(metrics, prefix_metrics[bps]) if arm == "lagged_rosters" else None,
-                "return_band": practical_gates.return_band(metrics["cagr"]),
-                **({
-                    "accounting_change_vs_archived": practical_gates.compare(metrics, prior_arm) if prior_arm else None,
-                    "dixon_raw_fills": dixon_fills,
-                } if successor_corrected else {}),
-            })
+            results.append(
+                {
+                    "arm": arm,
+                    "bps": bps,
+                    "ending_nav_inr": curve[-1],
+                    **metrics,
+                    "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+                    "comparison": practical_gates.compare(metrics, expected[bps]),
+                    "comparison_vs_notice_prefix": practical_gates.compare(
+                        metrics, prefix_metrics[bps]
+                    )
+                    if arm == "lagged_rosters"
+                    else None,
+                    "return_band": practical_gates.return_band(metrics["cagr"]),
+                    **(
+                        {
+                            "accounting_change_vs_archived": practical_gates.compare(
+                                metrics, prior_arm
+                            )
+                            if prior_arm
+                            else None,
+                            "dixon_raw_fills": dixon_fills,
+                        }
+                        if successor_corrected
+                        else {}
+                    ),
+                }
+            )
         print(f"membership integrity accounts reconciled for {arm}", flush=True)
-    artifact = "nifty500_membership_successor_replay.json" if successor_corrected else "nifty500_membership_return_sensitivity.json"
-    (study.HERE / artifact).write_text(json.dumps({
-        "window": [str(days[0]), str(days[-1])], "capital_inr": 1_000_000,
-        "rank_first_baseline_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "source_counts": sources, "results": results, "coverage_by_session": coverage,
-        **({"successor_evidence": evidence} if successor_corrected else {}),
-    }, indent=2) + "\n")
+    artifact = (
+        "nifty500_membership_successor_replay.json"
+        if successor_corrected
+        else "nifty500_membership_return_sensitivity.json"
+    )
+    (study.HERE / artifact).write_text(
+        json.dumps(
+            {
+                "window": [str(days[0]), str(days[-1])],
+                "capital_inr": 1_000_000,
+                "rank_first_baseline_sha256": hashlib.sha256(
+                    source.read_bytes()
+                ).hexdigest(),
+                "source_counts": sources,
+                "results": results,
+                "coverage_by_session": coverage,
+                **({"successor_evidence": evidence} if successor_corrected else {}),
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
 
 def turnover_attribution(reasons, fills, bps):
-    expected = Counter((day, name, side, qty, price) for day, _, name, side, qty, price, _, _ in fills)
-    observed = Counter((day, name, side, qty, price) for day, name, side, qty, price, _ in reasons)
+    expected = Counter(
+        (day, name, side, qty, price) for day, _, name, side, qty, price, _, _ in fills
+    )
+    observed = Counter(
+        (day, name, side, qty, price) for day, name, side, qty, price, _ in reasons
+    )
     if expected != observed:
         raise ValueError("turnover attribution differs from executed fills")
     groups = defaultdict(Counter)
@@ -9116,8 +14052,11 @@ def turnover_attribution(reasons, fills, bps):
     offsets = 2 * sum(min(row["BUY"], row["SELL"]) for row in inter_sleeve.values())
     return {
         "categories": {
-            key: {**row, "turnover_pct": 100 * row["turnover_inr"] / total,
-                  "fees_inr": row["turnover_inr"] * fee}
+            key: {
+                **row,
+                "turnover_pct": 100 * row["turnover_inr"] / total,
+                "fees_inr": row["turnover_inr"] * fee,
+            }
             for key, row in sorted(groups.items())
         },
         "same_open_opposing_gross_inr": offsets,
@@ -9126,10 +14065,29 @@ def turnover_attribution(reasons, fills, bps):
     }
 
 
-def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  # noqa: C901 - matched account and evidence output
-                      marks, announced, report_cross, reference, quality_orders,
-                      *, monthly_only=False, quality_only=False, buffered_cost_only=False, retention_trial=False,
-                      signal_audit=None, pullback_audit=None, downside_trial=False, allocation_trial=False):
+def industry_accounts(  # noqa: C901 - matched account and evidence output
+    panel,
+    featured,
+    ranks,
+    orders,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    report_cross,
+    reference,
+    quality_orders,
+    *,
+    monthly_only=False,
+    quality_only=False,
+    buffered_cost_only=False,
+    retention_trial=False,
+    signal_audit=None,
+    pullback_audit=None,
+    downside_trial=False,
+    allocation_trial=False,
+):
     if quality_only and not quality_orders:
         return []
     review_ranks = {}
@@ -9140,7 +14098,8 @@ def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  
         score = rotation.peer_relative_rank(momentum, sectors)
         if key == "breadth":
             review_ranks[day] = sorted(
-                score, key=lambda symbol: (-score[symbol], symbol),
+                score,
+                key=lambda symbol: (-score[symbol], symbol),
             )
         return score
 
@@ -9151,20 +14110,38 @@ def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  
         revised = signal_funnel.consistency_rank(score, featured[0], day)
         before = {symbol: rank for rank, symbol in enumerate(review_ranks[day], 1)}
         ordered = sorted(revised, key=lambda symbol: (-revised[symbol], symbol))
-        signal_ranks[day] = (before, {symbol: rank for rank, symbol in enumerate(ordered, 1)})
+        signal_ranks[day] = (
+            before,
+            {symbol: rank for rank, symbol in enumerate(ordered, 1)},
+        )
         return revised
 
-    peer_orders = {
-        i: rotation.targets(
-            featured, i, raw_series=panel[0], peer_relative=True,
-            rank_overlay=capture_review_rank if retention_trial or signal_audit is not None or allocation_trial else None,
-        )
-        for i in orders
-    } if not quality_only else {}
-    consistency_orders = {
-        i: rotation.targets(featured, i, raw_series=panel[0], rank_overlay=rank_with_consistency)
-        for i in orders
-    } if signal_audit is not None else {}
+    peer_orders = (
+        {
+            i: rotation.targets(
+                featured,
+                i,
+                raw_series=panel[0],
+                peer_relative=True,
+                rank_overlay=capture_review_rank
+                if retention_trial or signal_audit is not None or allocation_trial
+                else None,
+            )
+            for i in orders
+        }
+        if not quality_only
+        else {}
+    )
+    consistency_orders = (
+        {
+            i: rotation.targets(
+                featured, i, raw_series=panel[0], rank_overlay=rank_with_consistency
+            )
+            for i in orders
+        }
+        if signal_audit is not None
+        else {}
+    )
     days = panel[-1]
     source = study.HERE / "official_nifty500_price.json"
     quotes = official_nifty500_price(days, source)
@@ -9177,7 +14154,11 @@ def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  
         source.with_name("official_nifty500_special_session.json").read_bytes()
     ).hexdigest()
     rows = []
-    benchmark_regimes = {day: regime_name(day, report_cross) for day in days} if downside_trial or allocation_trial else {}
+    benchmark_regimes = (
+        {day: regime_name(day, report_cross) for day in days}
+        if downside_trial or allocation_trial
+        else {}
+    )
     floor_arm = "industry_confirmed_floor_exit"
     ranked_cash_arm = "industry_ranked_cash"
     if allocation_trial and any(
@@ -9185,7 +14166,9 @@ def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  
         for i, row in peer_orders.items()
     ):
         raise ValueError("allocation inputs are out of frozen rank order")
-    models = (*PROFILES, "breadth_buffer") if buffered_cost_only else ACTION_MATRIX_MODELS
+    models = (
+        (*PROFILES, "breadth_buffer") if buffered_cost_only else ACTION_MATRIX_MODELS
+    )
     for model in models:
         key = "fast" if model == "fast" else "breadth"
         arms = {"momentum": orders, **quality_orders}
@@ -9213,16 +14196,28 @@ def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  
                 reasons, trade_audit, regime_audit = [], [], {}
                 timing = [] if arm == signal_funnel.PULLBACK_ARM else None
                 downside = [] if arm == floor_arm else None
-                allocation = [] if allocation_trial and model == "breadth_buffer" and arm in {
-                    "industry_relative", ranked_cash_arm,
-                } else None
-                daily_marks = [] if downside_trial and model == "breadth_buffer" else None
+                allocation = (
+                    []
+                    if allocation_trial
+                    and model == "breadth_buffer"
+                    and arm
+                    in {
+                        "industry_relative",
+                        ranked_cash_arm,
+                    }
+                    else None
+                )
+                daily_marks = (
+                    [] if downside_trial and model == "breadth_buffer" else None
+                )
                 changes = set()
 
                 def retain(day, held, weights, changes=changes):
                     if not weights:
                         return weights
-                    promoted = buffer.retain_near_cutoff(review_ranks[day], held, featured[2])
+                    promoted = buffer.retain_near_cutoff(
+                        review_ranks[day], held, featured[2]
+                    )
                     weight = next(iter(weights.values()))
                     revised = dict.fromkeys(promoted, weight)
                     if revised != weights:
@@ -9230,17 +14225,35 @@ def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  
                     return revised
 
                 curve, fills = matrix_account(
-                    panel, featured, ranks, decision_orders, model, bps, 1_000_000,
-                    actions, locks, entry_blocked=blocked, gap_marks=marks,
-                    announced_exits=announced, fill_reasons=reasons if buffered_cost_only else None,
-                    rebalance_weights=retain if arm == "industry_retention_two" else None,
+                    panel,
+                    featured,
+                    ranks,
+                    decision_orders,
+                    model,
+                    bps,
+                    1_000_000,
+                    actions,
+                    locks,
+                    entry_blocked=blocked,
+                    gap_marks=marks,
+                    announced_exits=announced,
+                    fill_reasons=reasons if buffered_cost_only else None,
+                    rebalance_weights=retain
+                    if arm == "industry_retention_two"
+                    else None,
                     pullback_events=timing,
                     downside_events=downside,
-                    reserve_by_rank=arm == ranked_cash_arm, allocation_events=allocation,
+                    reserve_by_rank=arm == ranked_cash_arm,
+                    allocation_events=allocation,
                 )
                 metrics, _ = summarize(
-                    panel, curve, fills, bps, report_cross,
-                    share_actions=actions, gap_marks=marks,
+                    panel,
+                    curve,
+                    fills,
+                    bps,
+                    report_cross,
+                    share_actions=actions,
+                    gap_marks=marks,
                     audit_rows=trade_audit if buffered_cost_only else None,
                     regime_audit=regime_audit if buffered_cost_only else None,
                     daily_audit=daily_marks,
@@ -9248,69 +14261,155 @@ def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  
                 reference_row = reference.get(("nifty500", model, 1_000_000, bps))
                 if reference_row is not None and arm in {"control", "momentum"}:
                     for metric in ("cagr", "dd", "win_rate_pct", "new_entries"):
-                        if not isclose(metrics[metric], reference_row[metric], abs_tol=1e-8):
-                            raise ValueError(f"industry study baseline differs for {model} {metric}")
+                        if not isclose(
+                            metrics[metric], reference_row[metric], abs_tol=1e-8
+                        ):
+                            raise ValueError(
+                                f"industry study baseline differs for {model} {metric}"
+                            )
                 comparisons = {
                     against: practical_gates.compare(
-                        metrics, reference["nifty500", against, 1_000_000, bps],
+                        metrics,
+                        reference["nifty500", against, 1_000_000, bps],
                     )
                     for against in dict.fromkeys((*PROFILES, model))
                     if ("nifty500", against, 1_000_000, bps) in reference
                 }
-                rows.append(dict(
-                    profile=model, arm=arm, bps=bps, changed_signal_dates=(
-                        0 if model in PROFILES
-                        else sum(orders[i][key] != decision_orders[i][key] for i in orders)
-                    ),
-                    signal_dates=len(orders), benchmark_matched_sessions=len(days), comparison=comparisons,
-                    price_benchmark_sha256=benchmark_sha256,
-                    price_special_session_sha256=special_sha256,
-                    total_return_benchmark_sha256=tri_sha256,
-                    official_price_benchmark=rolling_benchmark_excess(days, curve[1:], index),
-                    official_total_return_benchmark=rolling_benchmark_excess(days, curve[1:], total_return_index),
-                    **metrics,
-                ))
+                rows.append(
+                    dict(
+                        profile=model,
+                        arm=arm,
+                        bps=bps,
+                        changed_signal_dates=(
+                            0
+                            if model in PROFILES
+                            else sum(
+                                orders[i][key] != decision_orders[i][key]
+                                for i in orders
+                            )
+                        ),
+                        signal_dates=len(orders),
+                        benchmark_matched_sessions=len(days),
+                        comparison=comparisons,
+                        price_benchmark_sha256=benchmark_sha256,
+                        price_special_session_sha256=special_sha256,
+                        total_return_benchmark_sha256=tri_sha256,
+                        official_price_benchmark=rolling_benchmark_excess(
+                            days, curve[1:], index
+                        ),
+                        official_total_return_benchmark=rolling_benchmark_excess(
+                            days, curve[1:], total_return_index
+                        ),
+                        **metrics,
+                    )
+                )
                 if buffered_cost_only:
-                    if signal_audit is not None and bps == 25 and arm in {
-                        "industry_relative", signal_funnel.CONSISTENCY_ARM,
-                    }:
-                        label = "reference" if arm == "industry_relative" else "consistency"
-                        signal_buys[label] = {(day, name) for day, _, name, side, *_ in fills if side == "BUY"}
+                    if (
+                        signal_audit is not None
+                        and bps == 25
+                        and arm
+                        in {
+                            "industry_relative",
+                            signal_funnel.CONSISTENCY_ARM,
+                        }
+                    ):
+                        label = (
+                            "reference" if arm == "industry_relative" else "consistency"
+                        )
+                        signal_buys[label] = {
+                            (day, name)
+                            for day, _, name, side, *_ in fills
+                            if side == "BUY"
+                        }
                     rows[-1]["entry_fill_audit"] = trade_audit
                     rows[-1]["regime_activity"] = regime_audit
-                    rows[-1]["peak_drawdown_recovery"] = peak_drawdown_recovery(days, curve)
+                    rows[-1]["peak_drawdown_recovery"] = peak_drawdown_recovery(
+                        days, curve
+                    )
                     if reasons:
-                        rows[-1]["turnover_attribution"] = turnover_attribution(reasons, fills, bps)
+                        rows[-1]["turnover_attribution"] = turnover_attribution(
+                            reasons, fills, bps
+                        )
                     if arm == "industry_retention_two":
                         rows[-1]["changed_reviews_versus_industry"] = len(changes)
                     if timing is not None:
-                        resolved = [(r["execution"], r["sleeve"], r["symbol"], r["filled_shares"])
-                                    for r in timing if r["status"] == "filled"]
-                        actual = {(str(day), int(sleeve), symbol, qty)
-                                  for day, _, symbol, side, qty, _, _, sleeve in fills if side == "BUY"}
-                        if len({(r["review"], r["sleeve"], r["symbol"]) for r in timing}) != len(timing):
-                            raise ValueError("review opportunity counted twice in a sleeve")
-                        if len(set(resolved)) != len(resolved) or not set(resolved) <= actual:
-                            raise ValueError("pullback events differ from the buy ledger")
-                        rows[-1]["pullback_status_counts"] = dict(Counter(r["status"] for r in timing))
-                        pullback_audit.setdefault("portfolio_events_by_bps", {})[bps] = timing
+                        resolved = [
+                            (
+                                r["execution"],
+                                r["sleeve"],
+                                r["symbol"],
+                                r["filled_shares"],
+                            )
+                            for r in timing
+                            if r["status"] == "filled"
+                        ]
+                        actual = {
+                            (str(day), int(sleeve), symbol, qty)
+                            for day, _, symbol, side, qty, _, _, sleeve in fills
+                            if side == "BUY"
+                        }
+                        if len(
+                            {(r["review"], r["sleeve"], r["symbol"]) for r in timing}
+                        ) != len(timing):
+                            raise ValueError(
+                                "review opportunity counted twice in a sleeve"
+                            )
+                        if (
+                            len(set(resolved)) != len(resolved)
+                            or not set(resolved) <= actual
+                        ):
+                            raise ValueError(
+                                "pullback events differ from the buy ledger"
+                            )
+                        rows[-1]["pullback_status_counts"] = dict(
+                            Counter(r["status"] for r in timing)
+                        )
+                        pullback_audit.setdefault("portfolio_events_by_bps", {})[
+                            bps
+                        ] = timing
                     if downside is not None:
-                        actual = {(str(day), int(sleeve), symbol, qty, price)
-                                  for day, _, symbol, side, qty, price, _, sleeve in fills if side == "SELL"}
-                        logged = {(r["exit"], r["sleeve"], r["symbol"], r["shares"], r["raw_open"]) for r in downside}
+                        actual = {
+                            (str(day), int(sleeve), symbol, qty, price)
+                            for day, _, symbol, side, qty, price, _, sleeve in fills
+                            if side == "SELL"
+                        }
+                        logged = {
+                            (
+                                r["exit"],
+                                r["sleeve"],
+                                r["symbol"],
+                                r["shares"],
+                                r["raw_open"],
+                            )
+                            for r in downside
+                        }
                         if len(logged) != len(downside) or not logged <= actual:
-                            raise ValueError("downside exits differ from the executed sell ledger")
-                        rows[-1]["downside_reentry"] = audit_downside_reentry(featured, downside, fills)
+                            raise ValueError(
+                                "downside exits differ from the executed sell ledger"
+                            )
+                        rows[-1]["downside_reentry"] = audit_downside_reentry(
+                            featured, downside, fills
+                        )
                     if daily_marks is not None:
                         rows[-1]["tri_active_attribution"] = tri_attribution(
-                            daily_marks, total_return_index, benchmark_regimes, bps,
+                            daily_marks,
+                            total_return_index,
+                            benchmark_regimes,
+                            bps,
                         )
                         rows[-1]["drawdown_episodes"] = downside_episodes(
-                            panel, curve, fills, actions, bps, marks,
+                            panel,
+                            curve,
+                            fills,
+                            actions,
+                            bps,
+                            marks,
                         )
                     if allocation is not None:
                         rows[-1]["allocation_cash_audit"] = audit_allocation_cash(
-                            allocation, featured[1][4], benchmark_regimes,
+                            allocation,
+                            featured[1][4],
+                            benchmark_regimes,
                         )
                         rows[-1]["allocation_reviews"] = allocation
                 if monthly_only:
@@ -9321,42 +14420,77 @@ def industry_accounts(panel, featured, ranks, orders, actions, locks, blocked,  
                         if month not in monthly:
                             start_nav = last_nav
                         monthly[month] = {
-                            "end_session": str(day), "start_nav_inr": start_nav,
-                            "end_nav_inr": nav, "net_return_pct": 100 * (nav / start_nav - 1),
-                            "direction": "flat" if isclose(nav, start_nav, rel_tol=0, abs_tol=1e-7)
-                            else "profitable" if nav > start_nav else "losing",
+                            "end_session": str(day),
+                            "start_nav_inr": start_nav,
+                            "end_nav_inr": nav,
+                            "net_return_pct": 100 * (nav / start_nav - 1),
+                            "direction": "flat"
+                            if isclose(nav, start_nav, rel_tol=0, abs_tol=1e-7)
+                            else "profitable"
+                            if nav > start_nav
+                            else "losing",
                         }
                         last_nav = nav
                     rows[-1]["monthly_nav"] = monthly
         print("nifty500 industry experiment", model, "complete", flush=True)
     if buffered_cost_only:
-        controls = {(row["profile"], row["bps"]): row for row in rows if row["arm"] in {"momentum", "control"}}
-        industry = {row["bps"]: row for row in rows if row["arm"] == "industry_relative"}
+        controls = {
+            (row["profile"], row["bps"]): row
+            for row in rows
+            if row["arm"] in {"momentum", "control"}
+        }
+        industry = {
+            row["bps"]: row for row in rows if row["arm"] == "industry_relative"
+        }
         for row in rows:
             row["comparison"] = {
                 against: practical_gates.compare(row, controls[against, row["bps"]])
                 for against in dict.fromkeys((*PROFILES, row["profile"]))
             }
             if row["arm"] in {
-                "industry_retention_two", signal_funnel.CONSISTENCY_ARM, signal_funnel.PULLBACK_ARM, floor_arm,
+                "industry_retention_two",
+                signal_funnel.CONSISTENCY_ARM,
+                signal_funnel.PULLBACK_ARM,
+                floor_arm,
                 ranked_cash_arm,
             }:
-                row["comparison"]["industry_relative"] = practical_gates.compare(row, industry[row["bps"]])
+                row["comparison"]["industry_relative"] = practical_gates.compare(
+                    row, industry[row["bps"]]
+                )
     if signal_audit is not None:
-        signal_audit.update(signal_funnel.audit_rank_reviews(
-            featured, peer_orders, consistency_orders, signal_ranks, blocked, locks, announced,
-            actions, filled=signal_buys, regimes={days[i]: regime_name(days[i], report_cross) for i in orders},
-        ))
+        signal_audit.update(
+            signal_funnel.audit_rank_reviews(
+                featured,
+                peer_orders,
+                consistency_orders,
+                signal_ranks,
+                blocked,
+                locks,
+                announced,
+                actions,
+                filled=signal_buys,
+                regimes={days[i]: regime_name(days[i], report_cross) for i in orders},
+            )
+        )
     if pullback_audit is not None:
-        pullback_audit.update(signal_funnel.audit_pullback(
-            panel, featured, peer_orders, actions, locks, blocked, announced,
-            {days[i]: regime_name(days[i], report_cross) for i in orders},
-        ))
+        pullback_audit.update(
+            signal_funnel.audit_pullback(
+                panel,
+                featured,
+                peer_orders,
+                actions,
+                locks,
+                blocked,
+                announced,
+                {days[i]: regime_name(days[i], report_cross) for i in orders},
+            )
+        )
     return rows
 
 
-def buffered_post_market(root, panel, featured, actions, locks, blocked,
-                         zero, announced, meta, market_hash):
+def buffered_post_market(
+    root, panel, featured, actions, locks, blocked, zero, announced, meta, market_hash
+):
     """Reuse the continuous research account and expose its last unexecuted plan."""
     day = panel[-1][-1]
     end_index = len(panel[-1]) - 1
@@ -9372,66 +14506,115 @@ def buffered_post_market(root, panel, featured, actions, locks, blocked,
         i: rotation.targets(featured, i, raw_series=panel[0], peer_relative=True)
         for i in range(0, end_index + 1, 5)
     }
-    targets = rotation.targets(featured, end_index, raw_series=panel[0], rank_overlay=capture)["breadth"]
+    targets = rotation.targets(
+        featured, end_index, raw_series=panel[0], rank_overlay=capture
+    )["breadth"]
     holdings, fills = {}, []
     curve = run_rotation(
-        panel, orders, "breadth_buffer", 25, fills, [], capital=1_000_000,
-        share_actions=actions, locked_symbols=locks, entry_blocked=blocked,
-        gap_marks=zero, announced_exits=announced, terminal_state=holdings,
+        panel,
+        orders,
+        "breadth_buffer",
+        25,
+        fills,
+        [],
+        capital=1_000_000,
+        share_actions=actions,
+        locked_symbols=locks,
+        entry_blocked=blocked,
+        gap_marks=zero,
+        announced_exits=announced,
+        terminal_state=holdings,
     )
-    stored = json.loads((study.HERE / "nifty500_industry_factor.json").read_text())["results"]
-    base = next(row for row in stored if (row["profile"], row["arm"], row["bps"])
-                == ("breadth_buffer", "industry_relative", 25))
+    stored = json.loads((study.HERE / "nifty500_industry_factor.json").read_text())[
+        "results"
+    ]
+    base = next(
+        row
+        for row in stored
+        if (row["profile"], row["arm"], row["bps"])
+        == ("breadth_buffer", "industry_relative", 25)
+    )
     previous_session = panel[-1][-2]
     prefix = rotation.summary(curve[:-1], (previous_session - study.START).days + 1)
     if end_index != base["sessions"] or any(
         not isclose(prefix[k], base[k], abs_tol=1e-9) for k in ("cagr", "dd")
     ):
-        raise ValueError("dated continuation differs from the frozen December 14 paper account")
+        raise ValueError(
+            "dated continuation differs from the frozen December 14 paper account"
+        )
     old_report = root / "daily-scan" / f"report-{day}.md"
     old_scan = root / "daily-scan" / f"scan-{day}.json"
     report_bytes, scan_bytes = old_report.read_bytes(), old_scan.read_bytes()
     original = json.loads(scan_bytes)
     text = report_bytes.decode()
-    if f"Completed session: **{day}**" not in text or original["decision_evidence_handle"] not in text:
+    if (
+        f"Completed session: **{day}**" not in text
+        or original["decision_evidence_handle"] not in text
+    ):
         raise ValueError("original report and scan do not agree")
-    old_watch = text.split("## Provisional leadership watchlist", 1)[1].split("\n## ", 1)[0]
+    old_watch = text.split("## Provisional leadership watchlist", 1)[1].split(
+        "\n## ", 1
+    )[0]
     old_ranks = re.findall(r"(?m)^\|\s*(\d+)\s*\|\s*([A-Z0-9.&_-]+)\s*\|", old_watch)
     shortlist = list(targets)
     before = {symbol for state in holdings.values() for symbol in state["holdings"]}
     old_symbols = {ticker for _, ticker in old_ranks}
     diagnostics = [row["symbol"] for row in original["scan"]["candidates"]]
-    receipt_file = next((root / "bhavcopy-raw").glob(f"*/format=*/session={day}/{market_hash}.json"))
+    receipt_file = next(
+        (root / "bhavcopy-raw").glob(f"*/format=*/session={day}/{market_hash}.json")
+    )
     prior_rank_index = max(i for i in orders if i < end_index)
     output = {
-        "scope": "isolated research account", "session": str(day),
-        "performed_at_ist": datetime.now(timezone(timedelta(hours=5, minutes=30))).isoformat(),
-        "model": "industry-ranked Buffered Breadth", "universe": "NIFTY_500",
-        "capital_inr": 1_000_000, "round_trip_bps": 25, "scored_sessions": len(panel[-1]),
-        "source_snapshot": meta, "market_receipt": json.loads(receipt_file.read_bytes()),
+        "scope": "isolated research account",
+        "session": str(day),
+        "performed_at_ist": datetime.now(
+            timezone(timedelta(hours=5, minutes=30))
+        ).isoformat(),
+        "model": "industry-ranked Buffered Breadth",
+        "universe": "NIFTY_500",
+        "capital_inr": 1_000_000,
+        "round_trip_bps": 25,
+        "scored_sessions": len(panel[-1]),
+        "source_snapshot": meta,
+        "market_receipt": json.loads(receipt_file.read_bytes()),
         "eligible_member_marks": len(panel[3].snapshot_for(day).members),
-        "ranked_names": len(ranked), "market_breadth_pct": featured[1][4][day],
-        "previous_session": str(previous_session), "prior_nav_inr": curve[-2],
-        "closing_nav_inr": curve[-1], "last_day_paper_fills": [row[1:] for row in fills if row[0] == day],
-        "frozen_prefix_check": prefix, "sleeves": holdings,
-        "book_additions_from_pending_buy": sorted({
-            name for state in holdings.values() for name in state["buy_plan"] if name not in before
-        }),
+        "ranked_names": len(ranked),
+        "market_breadth_pct": featured[1][4][day],
+        "previous_session": str(previous_session),
+        "prior_nav_inr": curve[-2],
+        "closing_nav_inr": curve[-1],
+        "last_day_paper_fills": [row[1:] for row in fills if row[0] == day],
+        "frozen_prefix_check": prefix,
+        "sleeves": holdings,
+        "book_additions_from_pending_buy": sorted(
+            {
+                name
+                for state in holdings.values()
+                for name in state["buy_plan"]
+                if name not in before
+            }
+        ),
         "prior_shortlist_date": str(panel[-1][prior_rank_index]),
         "prior_shortlist": list(orders[prior_rank_index]["breadth"]),
         "shortlist": [
-            {"symbol": name, "industry": featured[2][name], "score": ranked[name],
-             "close_inr": panel[0][name].bars[panel[0][name].date_to_idx[day]].close,
-             "sleeve_target_weight": targets[name]}
+            {
+                "symbol": name,
+                "industry": featured[2][name],
+                "score": ranked[name],
+                "close_inr": panel[0][name].bars[panel[0][name].date_to_idx[day]].close,
+                "sleeve_target_weight": targets[name],
+            }
             for name in shortlist
         ],
         "ranking": dict(sorted(ranked.items(), key=lambda pair: (-pair[1], pair[0]))),
         "original": {
-            "report_path": str(old_report), "report_sha256": hashlib.sha256(report_bytes).hexdigest(),
+            "report_path": str(old_report),
+            "report_sha256": hashlib.sha256(report_bytes).hexdigest(),
             "scan_sha256": hashlib.sha256(scan_bytes).hexdigest(),
             "evidence_handle": original["decision_evidence_handle"],
             "universe": original["scan"]["universe_type"],
-            "shared_strategy_unavailable": "## Shared strategy research unavailable" in text,
+            "shared_strategy_unavailable": "## Shared strategy research unavailable"
+            in text,
             "provisional_ranks": {int(rank): name for rank, name in old_ranks},
             "diagnostics": diagnostics,
             "watchlist_overlap": sorted(set(shortlist) & old_symbols),
@@ -9446,16 +14629,58 @@ def buffered_post_market(root, panel, featured, actions, locks, blocked,
 
 
 def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity matrix
-    root, *, announced=False, annual_audit=False, capacity_study=False, factor_study=False,
-    fundamentals_root=None, quality_coverage_only=False, monthly_only=False, quality_pdf_ledger=None,
-    filing_rank_export=None, quality_only=False, post_market_session=None, buffered_cost_only=False,
-    retention_trial=False, signal_trial=False, pullback_trial=False, downside_trial=False, allocation_trial=False,
-    rank_capacity_trial=False, sale_followup_trial=False, industry_coverage_trial=False,
-    monthly_membership_trial=False, industry_leadership_trial=False, membership_return_trial=False, successor_corrected=False, volatility_trial=False, all_profiles_trial=False, successor_rank_trial=False, calibration_trial=False, recovered_quotes_trial=False, duration_trial=False, custody_repair_trial=False, selection_trial=False, breadth_recovery_trial=False, calendar_restore=False, paper_output=None, verified_forward=None, chronological_policy=None, switch_trial=False, residual_trial=False,
+    root,
+    *,
+    announced=False,
+    annual_audit=False,
+    capacity_study=False,
+    factor_study=False,
+    fundamentals_root=None,
+    quality_coverage_only=False,
+    monthly_only=False,
+    quality_pdf_ledger=None,
+    filing_rank_export=None,
+    quality_only=False,
+    post_market_session=None,
+    buffered_cost_only=False,
+    retention_trial=False,
+    signal_trial=False,
+    pullback_trial=False,
+    downside_trial=False,
+    allocation_trial=False,
+    rank_capacity_trial=False,
+    sale_followup_trial=False,
+    industry_coverage_trial=False,
+    monthly_membership_trial=False,
+    industry_leadership_trial=False,
+    membership_return_trial=False,
+    successor_corrected=False,
+    volatility_trial=False,
+    all_profiles_trial=False,
+    successor_rank_trial=False,
+    calibration_trial=False,
+    recovered_quotes_trial=False,
+    duration_trial=False,
+    custody_repair_trial=False,
+    selection_trial=False,
+    breadth_recovery_trial=False,
+    calendar_restore=False,
+    paper_output=None,
+    verified_forward=None,
+    chronological_policy=None,
+    switch_trial=False,
+    residual_trial=False,
 ):
-    if (quality_coverage_only or monthly_only or quality_pdf_ledger is not None or quality_only) and not factor_study:
+    if (
+        quality_coverage_only
+        or monthly_only
+        or quality_pdf_ledger is not None
+        or quality_only
+    ) and not factor_study:
         raise ValueError("coverage and NAV exports require the factor study")
-    if quality_only and (monthly_only or quality_coverage_only or filing_rank_export is not None):
+    if quality_only and (
+        monthly_only or quality_coverage_only or filing_rank_export is not None
+    ):
         raise ValueError("choose one factor report mode")
     if monthly_only and (quality_coverage_only or quality_pdf_ledger is not None):
         raise ValueError("choose either the monthly NAV or filing report")
@@ -9479,9 +14704,15 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
     noticed, observations = {name: set() for name in names}, defaultdict(dict)
     calendar_receipt = calendar_restoration_receipt(root) if calendar_restore else None
     snapshots, prices, sessions = matrix_inputs(
-        root, noticed_symbols=noticed, observations=observations, append_session=post_market_session,
-        restored_receipt=calendar_receipt, verified_forward=verified_forward,
-        extra_isins=set().union(*(row["members"].keys() for row in (verified_forward or {}).values())),
+        root,
+        noticed_symbols=noticed,
+        observations=observations,
+        append_session=post_market_session,
+        restored_receipt=calendar_receipt,
+        verified_forward=verified_forward,
+        extra_isins=set().union(
+            *(row["members"].keys() for row in (verified_forward or {}).values())
+        ),
     )
     identity = historical_identity_sessions(observations, sessions)
     print("digest-verified market sessions", len(sessions), flush=True)
@@ -9492,10 +14723,15 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
             stamp[1] = day
             stamp[2].add(isin)
     coverage_sessions = (
-        set(sessions) - {date.fromisoformat(calendar_receipt["candidate_session"])} - set(verified_forward or {})
-        if calendar_receipt is not None else None
+        set(sessions)
+        - {date.fromisoformat(calendar_receipt["candidate_session"])}
+        - set(verified_forward or {})
+        if calendar_receipt is not None
+        else None
     )
-    legacy, _ = build_panel(snapshots["nifty500"][0], prices, sessions, coverage_sessions=coverage_sessions)
+    legacy, _ = build_panel(
+        snapshots["nifty500"][0], prices, sessions, coverage_sessions=coverage_sessions
+    )
     report_cross = legacy[1]
     del legacy
     known = {
@@ -9563,11 +14799,18 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
                 ),
             )
         actions, locks, bonus_evidence[label] = historical_verified_actions(
-            root, raw, symbols, sessions,
+            root,
+            raw,
+            symbols,
+            sessions,
             retained_before=(
-                datetime.combine(post_market_session + timedelta(days=1), time(),
-                                 tzinfo=timezone(timedelta(hours=5, minutes=30)))
-                if post_market_session is not None else None
+                datetime.combine(
+                    post_market_session + timedelta(days=1),
+                    time(),
+                    tzinfo=timezone(timedelta(hours=5, minutes=30)),
+                )
+                if post_market_session is not None
+                else None
             ),
         )
         zero = historical_gap_marks(raw[0], raw[-1])
@@ -9592,7 +14835,9 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
                 if first_open <= day <= date(2020, 10, 30)
             }
         for mode in modes:
-            membership_audit = {} if industry_coverage_trial or monthly_membership_trial else None
+            membership_audit = (
+                {} if industry_coverage_trial or monthly_membership_trial else None
+            )
             panel, blocked, coverage, tickers = sparse_membership_schedule(
                 raw,
                 keys,
@@ -9600,7 +14845,8 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
                 anchor_day,
                 identity,
                 windows,
-                derived=derived if mode == "derived_nifty200" else None, membership_audit=membership_audit,
+                derived=derived if mode == "derived_nifty200" else None,
+                membership_audit=membership_audit,
             )
             session_rows.extend(
                 dict(universe=label, mode=mode, **row) for row in coverage
@@ -9643,50 +14889,136 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
             if monthly_membership_trial:
                 weights = {}
 
-                def capture_membership_rank(key, momentum, industries, day, weights=weights):
+                def capture_membership_rank(
+                    key, momentum, industries, day, weights=weights
+                ):
                     if key == "breadth":
                         weights.setdefault(day, {})["ranked"] = tuple(momentum)
                     return rotation.peer_relative_rank(momentum, industries)
 
                 for i in orders:
                     targets = rotation.targets(
-                        featured, i, raw_series=panel[0], rank_overlay=capture_membership_rank,
+                        featured,
+                        i,
+                        raw_series=panel[0],
+                        rank_overlay=capture_membership_rank,
                     )["breadth"]
                     weights[panel[-1][i]]["selected"] = tuple(targets)
                 monthly_membership_audit(
-                    root, panel, {i: weights[day] for i, day in enumerate(panel[-1]) if day in weights},
-                    symbols, identity, windows, active_events, notice_path, anchor_day, membership_audit,
+                    root,
+                    panel,
+                    {
+                        i: weights[day]
+                        for i, day in enumerate(panel[-1])
+                        if day in weights
+                    },
+                    symbols,
+                    identity,
+                    windows,
+                    active_events,
+                    notice_path,
+                    anchor_day,
+                    membership_audit,
                 )
                 return
             if industry_coverage_trial:
                 industry_sensitivity_accounts(
-                    root, snapshots, panel, featured, ranks, orders, symbols, membership_audit,
-                    actions, locks, blocked, zero, hexaware_exit, report_cross,
+                    root,
+                    snapshots,
+                    panel,
+                    featured,
+                    ranks,
+                    orders,
+                    symbols,
+                    membership_audit,
+                    actions,
+                    locks,
+                    blocked,
+                    zero,
+                    hexaware_exit,
+                    report_cross,
                 )
                 return
             if industry_leadership_trial:
-                industry_leadership_accounts(panel, featured, ranks, orders, actions, locks, blocked, zero, hexaware_exit, report_cross)
+                industry_leadership_accounts(
+                    panel,
+                    featured,
+                    ranks,
+                    orders,
+                    actions,
+                    locks,
+                    blocked,
+                    zero,
+                    hexaware_exit,
+                    report_cross,
+                )
                 return
             if membership_return_trial:
                 membership_integrity_accounts(
-                    root, raw, panel, featured, ranks, orders, keys, anchored, anchor_day, identity, notice_path, notice_alias,
-                    actions, locks, blocked, zero, hexaware_exit, report_cross, successor_corrected=successor_corrected,
-                    volatility_trial=volatility_trial, all_profiles_trial=all_profiles_trial, successor_rank_trial=successor_rank_trial,
-                    calibration_trial=calibration_trial, symbols=symbols,
-                    recovered_quotes_trial=recovered_quotes_trial, duration_trial=duration_trial,
-                    custody_repair_trial=custody_repair_trial, selection_trial=selection_trial,
-                    breadth_recovery_trial=breadth_recovery_trial, calendar_receipt=calendar_receipt,
-                    paper_output=paper_output, verified_forward=verified_forward, chronological_policy=chronological_policy, switch_trial=switch_trial,
+                    root,
+                    raw,
+                    panel,
+                    featured,
+                    ranks,
+                    orders,
+                    keys,
+                    anchored,
+                    anchor_day,
+                    identity,
+                    notice_path,
+                    notice_alias,
+                    actions,
+                    locks,
+                    blocked,
+                    zero,
+                    hexaware_exit,
+                    report_cross,
+                    successor_corrected=successor_corrected,
+                    volatility_trial=volatility_trial,
+                    all_profiles_trial=all_profiles_trial,
+                    successor_rank_trial=successor_rank_trial,
+                    calibration_trial=calibration_trial,
+                    symbols=symbols,
+                    recovered_quotes_trial=recovered_quotes_trial,
+                    duration_trial=duration_trial,
+                    custody_repair_trial=custody_repair_trial,
+                    selection_trial=selection_trial,
+                    breadth_recovery_trial=breadth_recovery_trial,
+                    calendar_receipt=calendar_receipt,
+                    paper_output=paper_output,
+                    verified_forward=verified_forward,
+                    chronological_policy=chronological_policy,
+                    switch_trial=switch_trial,
                     residual_trial=residual_trial,
                 )
                 return
             if sale_followup_trial:
-                sale_followup_accounts(panel, featured, ranks, orders, actions, locks, blocked, zero, hexaware_exit, report_cross)
+                sale_followup_accounts(
+                    panel,
+                    featured,
+                    ranks,
+                    orders,
+                    actions,
+                    locks,
+                    blocked,
+                    zero,
+                    hexaware_exit,
+                    report_cross,
+                )
                 return
             if rank_capacity_trial:
                 rank_capacity_accounts(
-                    panel, featured, ranks, orders, actions, locks, blocked, zero,
-                    hexaware_exit, report_cross, study.HERE / f"{prefix}.json",
+                    panel,
+                    featured,
+                    ranks,
+                    orders,
+                    actions,
+                    locks,
+                    blocked,
+                    zero,
+                    hexaware_exit,
+                    report_cross,
+                    study.HERE / f"{prefix}.json",
                 )
                 return
             if factor_study:
@@ -9694,83 +15026,207 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
                     signal_audit = {} if signal_trial else None
                     pullback_audit = {} if pullback_trial else None
                     results = industry_accounts(
-                        panel, featured, ranks, orders, actions, locks, blocked,
-                        zero, hexaware_exit, report_cross, audit_reference, {}, buffered_cost_only=True,
-                        retention_trial=retention_trial, signal_audit=signal_audit, pullback_audit=pullback_audit,
+                        panel,
+                        featured,
+                        ranks,
+                        orders,
+                        actions,
+                        locks,
+                        blocked,
+                        zero,
+                        hexaware_exit,
+                        report_cross,
+                        audit_reference,
+                        {},
+                        buffered_cost_only=True,
+                        retention_trial=retention_trial,
+                        signal_audit=signal_audit,
+                        pullback_audit=pullback_audit,
                         downside_trial=downside_trial,
                         allocation_trial=allocation_trial,
                     )
-                    name = "nifty500_buffered_retention_study" if retention_trial else "nifty500_buffered_cost_audit"
-                    if any((signal_trial, pullback_trial, downside_trial, allocation_trial)):
+                    name = (
+                        "nifty500_buffered_retention_study"
+                        if retention_trial
+                        else "nifty500_buffered_cost_audit"
+                    )
+                    if any(
+                        (signal_trial, pullback_trial, downside_trial, allocation_trial)
+                    ):
                         name = (
-                            "nifty500_buffered_allocation_study" if allocation_trial else
-                            "nifty500_buffered_downside_study" if downside_trial else
-                            "nifty500_buffered_pullback_study" if pullback_trial else "nifty500_buffered_signal_study"
+                            "nifty500_buffered_allocation_study"
+                            if allocation_trial
+                            else "nifty500_buffered_downside_study"
+                            if downside_trial
+                            else "nifty500_buffered_pullback_study"
+                            if pullback_trial
+                            else "nifty500_buffered_signal_study"
                         )
                         baseline = json.loads(
-                            (study.HERE / "nifty500_buffered_cost_audit.json").read_text()
+                            (
+                                study.HERE / "nifty500_buffered_cost_audit.json"
+                            ).read_text()
                         )["results"]
-                        matched = {(row["profile"], row["arm"], row["bps"]): row for row in results}
+                        matched = {
+                            (row["profile"], row["arm"], row["bps"]): row
+                            for row in results
+                        }
                         for row in baseline:
                             fresh = matched[row["profile"], row["arm"], row["bps"]]
-                            for metric in ("cagr", "dd", "win_rate_pct", "new_entries", "peak_drawdown_recovery"):
+                            for metric in (
+                                "cagr",
+                                "dd",
+                                "win_rate_pct",
+                                "new_entries",
+                                "peak_drawdown_recovery",
+                            ):
                                 if row[metric] != fresh[metric]:
-                                    raise ValueError(f"buffered study changed baseline {row['profile']} {row['arm']} {metric}")
-                    (study.HERE / f"{name}.json").write_text(json.dumps({
-                        "scope": "NIFTY_500", "window": [str(study.START), str(study.END)],
-                        "capital_inr": 1_000_000, "round_trip_bps": [25, 35, 50, 100],
-                        "baseline_sha256": hashlib.sha256((study.HERE / f"{prefix}.json").read_bytes()).hexdigest(),
-                        **({
-                            **({"signal_audit": signal_audit} if signal_trial else {}),
-                            **({"pullback_audit": pullback_audit} if pullback_trial else {}),
-                            "source_sha256": {
-                                path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-                                for path in map(Path, (__file__, signal_funnel.__file__, rotation.__file__,
-                                                       precommitted.__file__, return_quality.__file__,
-                                                       utilization.__file__))
+                                    raise ValueError(
+                                        f"buffered study changed baseline {row['profile']} {row['arm']} {metric}"
+                                    )
+                    (study.HERE / f"{name}.json").write_text(
+                        json.dumps(
+                            {
+                                "scope": "NIFTY_500",
+                                "window": [str(study.START), str(study.END)],
+                                "capital_inr": 1_000_000,
+                                "round_trip_bps": [25, 35, 50, 100],
+                                "baseline_sha256": hashlib.sha256(
+                                    (study.HERE / f"{prefix}.json").read_bytes()
+                                ).hexdigest(),
+                                **(
+                                    {
+                                        **(
+                                            {"signal_audit": signal_audit}
+                                            if signal_trial
+                                            else {}
+                                        ),
+                                        **(
+                                            {"pullback_audit": pullback_audit}
+                                            if pullback_trial
+                                            else {}
+                                        ),
+                                        "source_sha256": {
+                                            path.name: hashlib.sha256(
+                                                path.read_bytes()
+                                            ).hexdigest()
+                                            for path in map(
+                                                Path,
+                                                (
+                                                    __file__,
+                                                    signal_funnel.__file__,
+                                                    rotation.__file__,
+                                                    precommitted.__file__,
+                                                    return_quality.__file__,
+                                                    utilization.__file__,
+                                                ),
+                                            )
+                                        },
+                                    }
+                                    if any(
+                                        (
+                                            signal_trial,
+                                            pullback_trial,
+                                            downside_trial,
+                                            allocation_trial,
+                                        )
+                                    )
+                                    else {}
+                                ),
+                                "results": results,
                             },
-                        } if any((signal_trial, pullback_trial, downside_trial, allocation_trial)) else {}),
-                        "results": results,
-                    }, indent=2) + "\n")
+                            indent=2,
+                        )
+                        + "\n"
+                    )
                     return
                 if post_market_session is not None:
-                    session = NseBhavcopyProvider(storage_root=root)._read_cached_session(post_market_session)
+                    session = NseBhavcopyProvider(
+                        storage_root=root
+                    )._read_cached_session(post_market_session)
                     buffered_post_market(
-                        root, panel, featured, actions, locks, blocked, zero,
-                        hexaware_exit, meta, session.sha256,
+                        root,
+                        panel,
+                        featured,
+                        actions,
+                        locks,
+                        blocked,
+                        zero,
+                        hexaware_exit,
+                        meta,
+                        session.sha256,
                     )
                     return
                 if filing_rank_export is not None:
                     write_filing_rank_opportunities(
-                        featured, panel[0], orders, symbols, identity, filing_rank_export,
+                        featured,
+                        panel[0],
+                        orders,
+                        symbols,
+                        identity,
+                        filing_rank_export,
                     )
                     return
                 if monthly_only:
-                    rows.extend(industry_accounts(
-                        panel, featured, ranks, orders, actions, locks, blocked,
-                        zero, hexaware_exit, report_cross, audit_reference, {}, monthly_only=True,
-                    ))
+                    rows.extend(
+                        industry_accounts(
+                            panel,
+                            featured,
+                            ranks,
+                            orders,
+                            actions,
+                            locks,
+                            blocked,
+                            zero,
+                            hexaware_exit,
+                            report_cross,
+                            audit_reference,
+                            {},
+                            monthly_only=True,
+                        )
+                    )
                     break
                 source_root = fundamentals_root or root / "fundamentals"
                 filings = {
-                    manifest.parent.name: retained_annual_quality(source_root, manifest.parent.name)
+                    manifest.parent.name: retained_annual_quality(
+                        source_root, manifest.parent.name
+                    )
                     for manifest in sorted(source_root.glob("*/fetch-manifest.json"))
-                    if manifest.parent.name in notice_names or manifest.parent.name in anchored
+                    if manifest.parent.name in notice_names
+                    or manifest.parent.name in anchored
                 }
                 retained_count = len(filings)
                 if quality_pdf_ledger is not None:
-                    supplements = retained_pdf_quality(quality_pdf_ledger, source_root.parent, root)
+                    supplements = retained_pdf_quality(
+                        quality_pdf_ledger, source_root.parent, root
+                    )
                     for issuer, facts in supplements.items():
                         filings[issuer] = filings.get(issuer, ()) + facts
                 quality_coverage, quality_orders = study_quality_orders(
-                    featured, panel[0], orders, symbols, filings,
+                    featured,
+                    panel[0],
+                    orders,
+                    symbols,
+                    filings,
                 )
                 if not quality_coverage_only:
-                    rows.extend(industry_accounts(
-                        panel, featured, ranks, orders, actions, locks, blocked,
-                        zero, hexaware_exit, report_cross, audit_reference, quality_orders,
-                        quality_only=quality_only,
-                    ))
+                    rows.extend(
+                        industry_accounts(
+                            panel,
+                            featured,
+                            ranks,
+                            orders,
+                            actions,
+                            locks,
+                            blocked,
+                            zero,
+                            hexaware_exit,
+                            report_cross,
+                            audit_reference,
+                            quality_orders,
+                            quality_only=quality_only,
+                        )
+                    )
                 del panel, blocked, featured, ranks, orders
                 continue
             if capacity_study:
@@ -9876,40 +15332,69 @@ def run_historical_quote_recovery(  # noqa: C901 - offline matched sensitivity m
         del raw, zero, carry
     if factor_study:
         if monthly_only:
-            study.write_csv(study.HERE / "nifty500_corrected_monthly_nav.csv", [
-                dict(profile=row["profile"], arm=row["arm"], capital_inr=1_000_000,
-                     bps=25, month=month, partial=month == "2026-12", **record)
-                for row in rows for month, record in row["monthly_nav"].items()
-            ])
+            study.write_csv(
+                study.HERE / "nifty500_corrected_monthly_nav.csv",
+                [
+                    dict(
+                        profile=row["profile"],
+                        arm=row["arm"],
+                        capital_inr=1_000_000,
+                        bps=25,
+                        month=month,
+                        partial=month == "2026-12",
+                        **record,
+                    )
+                    for row in rows
+                    for month, record in row["monthly_nav"].items()
+                ],
+            )
             return
         if quality_only:
             name = "nifty500_single_year_roe_results"
         elif quality_coverage_only:
-            name = "nifty500_quality_triple_trace" if quality_pdf_ledger is None else "nifty500_quality_pdf_replay"
+            name = (
+                "nifty500_quality_triple_trace"
+                if quality_pdf_ledger is None
+                else "nifty500_quality_pdf_replay"
+            )
         else:
             name = "nifty500_industry_factor"
         output = study.HERE / f"{name}.json"
-        output.write_text(json.dumps({
-            "scope": "NIFTY_500",
-            "window": [str(study.START), str(study.END)],
-            "baseline_sha256": hashlib.sha256((study.HERE / f"{prefix}.json").read_bytes()).hexdigest(),
-            "ranking": "50/50 absolute and same-industry momentum midrank, at least three peers",
-            "limitations": "October 2026 classifications; recently recovered names with unknown classification use baseline handling; incomplete historical membership",
-            "quality_coverage": quality_coverage,
-            "coverage_only": quality_coverage_only,
-            "issuer_manifests_examined": retained_count,
-            "issuer_manifest_set_sha256": hashlib.sha256(
-                "".join(hashlib.sha256(
-                    (source_root / symbol / "fetch-manifest.json").read_bytes()
-                ).hexdigest() for symbol in sorted(filings)
-                if (source_root / symbol / "fetch-manifest.json").is_file()).encode()
-            ).hexdigest(),
-            "pdf_ledger_sha256": (
-                hashlib.sha256(quality_pdf_ledger.read_bytes()).hexdigest()
-                if quality_pdf_ledger is not None else None
-            ),
-            "results": rows,
-        }, indent=2) + "\n")
+        output.write_text(
+            json.dumps(
+                {
+                    "scope": "NIFTY_500",
+                    "window": [str(study.START), str(study.END)],
+                    "baseline_sha256": hashlib.sha256(
+                        (study.HERE / f"{prefix}.json").read_bytes()
+                    ).hexdigest(),
+                    "ranking": "50/50 absolute and same-industry momentum midrank, at least three peers",
+                    "limitations": "October 2026 classifications; recently recovered names with unknown classification use baseline handling; incomplete historical membership",
+                    "quality_coverage": quality_coverage,
+                    "coverage_only": quality_coverage_only,
+                    "issuer_manifests_examined": retained_count,
+                    "issuer_manifest_set_sha256": hashlib.sha256(
+                        "".join(
+                            hashlib.sha256(
+                                (
+                                    source_root / symbol / "fetch-manifest.json"
+                                ).read_bytes()
+                            ).hexdigest()
+                            for symbol in sorted(filings)
+                            if (source_root / symbol / "fetch-manifest.json").is_file()
+                        ).encode()
+                    ).hexdigest(),
+                    "pdf_ledger_sha256": (
+                        hashlib.sha256(quality_pdf_ledger.read_bytes()).hexdigest()
+                        if quality_pdf_ledger is not None
+                        else None
+                    ),
+                    "results": rows,
+                },
+                indent=2,
+            )
+            + "\n"
+        )
         return
     if capacity_study:
         write_capacity_results(rows, study.HERE / f"{prefix}.json")
@@ -10076,7 +15561,8 @@ def capacity_fill_audit(fills, reference, liquidity, turnover):
         ):
             raise ValueError(f"aggregate liquidity cap mismatch: {day} {symbol}")
     if liquidity is not None and any(
-        not isclose(amount, gross.get(key, 0), abs_tol=0.01) for key, amount in liquidity.used.items()
+        not isclose(amount, gross.get(key, 0), abs_tol=0.01)
+        for key, amount in liquidity.used.items()
     ):
         raise ValueError("participation debits did not all reconcile to actual fills")
     ordered = sorted(shares)
@@ -10085,8 +15571,12 @@ def capacity_fill_audit(fills, reference, liquidity, turnover):
         "buy_fills": sum(f[3] == "BUY" for f in fills),
         "sell_fills": sum(f[3] == "SELL" for f in fills),
         "gross_traded_instrument_sessions": len(gross),
-        "traded_instrument_sessions_multiple_sleeves": sum(len(values) > 1 for values in sleeves.values()),
-        "traded_instrument_sessions_both_sides": sum(len(values) > 1 for values in sides.values()),
+        "traded_instrument_sessions_multiple_sleeves": sum(
+            len(values) > 1 for values in sleeves.values()
+        ),
+        "traded_instrument_sessions_both_sides": sum(
+            len(values) > 1 for values in sides.values()
+        ),
         "traded_instrument_sessions_without_prior_reference": no_reference,
         "p95_gross_participation_pct": 100 * ordered[int(0.95 * (len(ordered) - 1))]
         if ordered
@@ -10112,63 +15602,140 @@ def capacity_fill_audit(fills, reference, liquidity, turnover):
 
 
 def rank_capacity_accounts(  # noqa: C901 - replay legacy controls and the four matched stress arms
-    panel, featured, ranks, orders, actions, locks, blocked, marks, announced, report_cross, prior_path,
+    panel,
+    featured,
+    ranks,
+    orders,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    report_cross,
+    prior_path,
 ):
     days = panel[-1]
-    weights = {i: rotation.targets(featured, i, raw_series=panel[0], peer_relative=True) for i in orders}
+    weights = {
+        i: rotation.targets(featured, i, raw_series=panel[0], peer_relative=True)
+        for i in orders
+    }
     reference = precommitted.prior_traded_value(panel[0], panel[1][0])
     allocation_path = study.HERE / "nifty500_buffered_allocation_study.json"
     expected = {
-        (r["arm"], r["bps"]): r for r in json.loads(allocation_path.read_text())["results"]
+        (r["arm"], r["bps"]): r
+        for r in json.loads(allocation_path.read_text())["results"]
         if r["profile"] == "breadth_buffer"
     }
-    methods = {"alphabetical": "industry_relative", "rank_first": "industry_ranked_cash"}
+    methods = {
+        "alphabetical": "industry_relative",
+        "rank_first": "industry_ranked_cash",
+    }
     arms = (
-        ("base_uncapped", None, 0), ("stress_uncapped", None, CAPACITY_SURCHARGE_ROUND_TRIP_BPS),
+        ("base_uncapped", None, 0),
+        ("stress_uncapped", None, CAPACITY_SURCHARGE_ROUND_TRIP_BPS),
         ("adv_1pct", 0.01, CAPACITY_SURCHARGE_ROUND_TRIP_BPS),
         ("adv_0_5pct", 0.005, CAPACITY_SURCHARGE_ROUND_TRIP_BPS),
     )
 
     def replay(method, capital, charged, fraction, *, whole_shares, shadow=None):
-        cap = precommitted.LiquidityBudget(reference, fraction) if fraction is not None else None
+        cap = (
+            precommitted.LiquidityBudget(reference, fraction)
+            if fraction is not None
+            else None
+        )
         terminal = {}
         curve, fills = matrix_account(
-            panel, featured, ranks, weights, "breadth_buffer", charged, capital, actions, locks,
-            entry_blocked=blocked, gap_marks=marks, announced_exits=announced, liquidity=cap,
-            reserve_by_rank=method == "rank_first", allocation_events=shadow,
-            whole_shares=whole_shares, terminal_state=terminal,
+            panel,
+            featured,
+            ranks,
+            weights,
+            "breadth_buffer",
+            charged,
+            capital,
+            actions,
+            locks,
+            entry_blocked=blocked,
+            gap_marks=marks,
+            announced_exits=announced,
+            liquidity=cap,
+            reserve_by_rank=method == "rank_first",
+            allocation_events=shadow,
+            whole_shares=whole_shares,
+            terminal_state=terminal,
         )
-        fractional = [quantity for _, _, _, _, quantity, *_ in fills if quantity != int(quantity)]
+        fractional = [
+            quantity for _, _, _, _, quantity, *_ in fills if quantity != int(quantity)
+        ]
         if fractional and whole_shares:
             raise ValueError("whole-share capacity replay produced a fractional fill")
-        stats, _ = summarize(panel, curve, fills, charged, report_cross, share_actions=actions, gap_marks=marks)
+        stats, _ = summarize(
+            panel,
+            curve,
+            fills,
+            charged,
+            report_cross,
+            share_actions=actions,
+            gap_marks=marks,
+        )
         end_residuals = [
-            (symbol, float(qty - int(qty))) for sleeve in terminal.values()
-            for symbol, qty in sleeve["holdings"].items() if qty != int(qty)
+            (symbol, float(qty - int(qty)))
+            for sleeve in terminal.values()
+            for symbol, qty in sleeve["holdings"].items()
+            if qty != int(qty)
         ]
         return {
-            "ending_nav_inr": curve[-1], "fractional_fills": len(fractional),
+            "ending_nav_inr": curve[-1],
+            "fractional_fills": len(fractional),
             "fractional_entitlement_sleeve_positions_at_cutoff": len(end_residuals),
             "fractional_entitlement_cutoff_mark_inr": sum(
-                fraction * (panel[0][s].bars[panel[0][s].date_to_idx[days[-1]]].close
-                            if days[-1] in panel[0][s].date_to_idx else marks[days[-1]][s])
+                fraction
+                * (
+                    panel[0][s].bars[panel[0][s].date_to_idx[days[-1]]].close
+                    if days[-1] in panel[0][s].date_to_idx
+                    else marks[days[-1]][s]
+                )
                 for s, fraction in end_residuals
             ),
             "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
-            **stats, **capacity_fill_audit(fills, reference, cap, stats["turnover_inr"]),
+            **stats,
+            **capacity_fill_audit(fills, reference, cap, stats["turnover_inr"]),
         }
 
     legacy = []
-    keys = (*practical_gates.METRICS, "new_entries", "closed_round_trips", "fees_inr", "turnover_inr")
+    keys = (
+        *practical_gates.METRICS,
+        "new_entries",
+        "closed_round_trips",
+        "fees_inr",
+        "turnover_inr",
+    )
     for method, name in methods.items():
         for charge in (25, 50):
-            row = replay(method, CAPACITY_CAPITALS[0], charge, None, whole_shares=False, shadow=[])
-            if any(not isclose(row[k], expected[name, charge][k], rel_tol=1e-10, abs_tol=1e-8) for k in keys):
-                raise ValueError(f"10-lakh legacy allocation no longer reconciles for {method} at {charge} bps")
-            legacy.append({
-                "method": method, "charged_round_trip_bps": charge, "fractional_fills": row["fractional_fills"],
-                **{k: row[k] for k in (*keys, "ending_nav_inr")},
-            })
+            row = replay(
+                method,
+                CAPACITY_CAPITALS[0],
+                charge,
+                None,
+                whole_shares=False,
+                shadow=[],
+            )
+            if any(
+                not isclose(
+                    row[k], expected[name, charge][k], rel_tol=1e-10, abs_tol=1e-8
+                )
+                for k in keys
+            ):
+                raise ValueError(
+                    f"10-lakh legacy allocation no longer reconciles for {method} at {charge} bps"
+                )
+            legacy.append(
+                {
+                    "method": method,
+                    "charged_round_trip_bps": charge,
+                    "fractional_fills": row["fractional_fills"],
+                    **{k: row[k] for k in (*keys, "ending_nav_inr")},
+                }
+            )
     print("four 10-lakh allocation baselines reproduced", flush=True)
 
     rows = []
@@ -10178,41 +15745,75 @@ def rank_capacity_accounts(  # noqa: C901 - replay legacy controls and the four 
                 controls = {}
                 for arm, fraction, surcharge in arms:
                     charged = bps + surcharge
-                    result = replay(method, capital, charged, fraction, whole_shares=True)
+                    result = replay(
+                        method, capital, charged, fraction, whole_shares=True
+                    )
                     if fraction is None:
                         controls[charged] = result
                     comparison = {
-                        "cost_only_cagr_delta_pp": controls[charged]["cagr"] - controls[bps]["cagr"],
-                        "cap_only_cagr_delta_pp": result["cagr"] - controls[charged]["cagr"],
+                        "cost_only_cagr_delta_pp": controls[charged]["cagr"]
+                        - controls[bps]["cagr"],
+                        "cap_only_cagr_delta_pp": result["cagr"]
+                        - controls[charged]["cagr"],
                     }
-                    rows.append({
-                        "universe": "nifty500", "profile": "breadth_buffer", "method": method, "arm": arm,
-                        "capital_inr": capital, "base_round_trip_bps": bps, "charged_round_trip_bps": charged,
-                        "limit_fraction": fraction, "drawdown_ceiling_pass": result["dd"] >= -25,
-                        "return_band": practical_gates.return_band(result["cagr"]),
-                        **comparison, **result,
-                    })
+                    rows.append(
+                        {
+                            "universe": "nifty500",
+                            "profile": "breadth_buffer",
+                            "method": method,
+                            "arm": arm,
+                            "capital_inr": capital,
+                            "base_round_trip_bps": bps,
+                            "charged_round_trip_bps": charged,
+                            "limit_fraction": fraction,
+                            "drawdown_ceiling_pass": result["dd"] >= -25,
+                            "return_band": practical_gates.return_band(result["cagr"]),
+                            **comparison,
+                            **result,
+                        }
+                    )
         print(f"matched rank capacity accounts complete at {capital:,} INR", flush=True)
 
     controls = {
-        (r["capital_inr"], r["base_round_trip_bps"], r["arm"]): r for r in rows if r["method"] == "alphabetical"
+        (r["capital_inr"], r["base_round_trip_bps"], r["arm"]): r
+        for r in rows
+        if r["method"] == "alphabetical"
     }
     for row in rows:
         if row["method"] == "rank_first":
             row["comparison_to_alphabetical"] = practical_gates.compare(
-                row, controls[row["capital_inr"], row["base_round_trip_bps"], row["arm"]],
+                row,
+                controls[row["capital_inr"], row["base_round_trip_bps"], row["arm"]],
             )
-    write_capacity_results(rows, prior_path, stem="nifty500_rank_priority_capacity", metadata={
-        "legacy_10l_audit": legacy,
-        "allocation_baseline_sha256": hashlib.sha256(allocation_path.read_bytes()).hexdigest(),
-        "source_sha256": {
-            p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in map(Path, (__file__, precommitted.__file__, buffer.__file__, utilization.__file__, rotation.__file__))
+    write_capacity_results(
+        rows,
+        prior_path,
+        stem="nifty500_rank_priority_capacity",
+        metadata={
+            "legacy_10l_audit": legacy,
+            "allocation_baseline_sha256": hashlib.sha256(
+                allocation_path.read_bytes()
+            ).hexdigest(),
+            "source_sha256": {
+                p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in map(
+                    Path,
+                    (
+                        __file__,
+                        precommitted.__file__,
+                        buffer.__file__,
+                        utilization.__file__,
+                        rotation.__file__,
+                    ),
+                )
+            },
         },
-    })
+    )
 
 
-def write_capacity_results(rows, prior_path, *, stem="portfolio_capacity", metadata=None):
+def write_capacity_results(
+    rows, prior_path, *, stem="portfolio_capacity", metadata=None
+):
     (study.HERE / f"{stem}.json").write_text(
         json.dumps(
             {
@@ -10582,18 +16183,45 @@ def render_universe():
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--recover-nifty500-membership-reports":
         recover_monthly_membership_reports(Path(sys.argv[2]))
-    elif len(sys.argv) == 3 and sys.argv[1] == "--recover-nifty500-archived-constituents":
+    elif (
+        len(sys.argv) == 3 and sys.argv[1] == "--recover-nifty500-archived-constituents"
+    ):
         recover_archived_constituents(Path(sys.argv[2]))
-    elif len(sys.argv) == 3 and sys.argv[1] == "--verify-wrapped-nifty500-membership-reports":
+    elif (
+        len(sys.argv) == 3
+        and sys.argv[1] == "--verify-wrapped-nifty500-membership-reports"
+    ):
         verify_wrapped_membership_reports(Path(sys.argv[2]))
     elif len(sys.argv) == 3 and sys.argv[1] == "--audit-nifty500-membership-reports":
-        run_historical_quote_recovery(Path(sys.argv[2]), announced=True, factor_study=True, monthly_membership_trial=True)
+        run_historical_quote_recovery(
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            monthly_membership_trial=True,
+        )
     elif len(sys.argv) == 3 and sys.argv[1] == "--buffered-industry-coverage-study":
-        run_historical_quote_recovery(Path(sys.argv[2]), announced=True, factor_study=True, industry_coverage_trial=True)
+        run_historical_quote_recovery(
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            industry_coverage_trial=True,
+        )
     elif len(sys.argv) == 3 and sys.argv[1] == "--buffered-industry-leadership":
-        run_historical_quote_recovery(Path(sys.argv[2]), announced=True, factor_study=True, industry_leadership_trial=True)
-    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-membership-return-sensitivity":
-        run_historical_quote_recovery(Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True)
+        run_historical_quote_recovery(
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            industry_leadership_trial=True,
+        )
+    elif (
+        len(sys.argv) == 3 and sys.argv[1] == "--nifty500-membership-return-sensitivity"
+    ):
+        run_historical_quote_recovery(
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+        )
     elif len(sys.argv) == 3 and sys.argv[1] == "--audit-nifty500-legacy-calendar":
         audit_legacy_session_calendar(Path(sys.argv[2]))
     elif len(sys.argv) == 3 and sys.argv[1] == "--audit-nifty500-retained-roster-bars":
@@ -10604,32 +16232,63 @@ if __name__ == "__main__":
         recover_pre_2015_archive(Path(sys.argv[2]))
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-rank-first-duration":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True, duration_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            duration_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-expanded-selection":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, selection_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            selection_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-expanded-breadth-recovery":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, breadth_recovery_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            breadth_recovery_trial=True,
         )
-    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-expanded-breadth-recovery-restored":
+    elif (
+        len(sys.argv) == 3
+        and sys.argv[1] == "--nifty500-expanded-breadth-recovery-restored"
+    ):
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, breadth_recovery_trial=True, calendar_restore=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            breadth_recovery_trial=True,
+            calendar_restore=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] in {
-        "--nifty500-calendar-timing-robustness", "--nifty500-calendar-timing-unpriced",
-        "--nifty500-calendar-timing-be-marks", "--nifty500-calendar-timing-be-vtl",
-        "--nifty500-calendar-timing-be-vtl-eq-scale", "--nifty500-signed-volume-confirmation",
+        "--nifty500-calendar-timing-robustness",
+        "--nifty500-calendar-timing-unpriced",
+        "--nifty500-calendar-timing-be-marks",
+        "--nifty500-calendar-timing-be-vtl",
+        "--nifty500-calendar-timing-be-vtl-eq-scale",
+        "--nifty500-signed-volume-confirmation",
         "--nifty500-daily-fresh-entries",
     }:
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
             residual_trial={
                 "--nifty500-calendar-timing-unpriced": "timing_unpriced",
                 "--nifty500-calendar-timing-be-marks": "timing_be",
@@ -10644,136 +16303,290 @@ if __name__ == "__main__":
             study.HERE / "nifty500_full_pool_volatility_diagnostic_2026-12-16.json",
             study.HERE / "nifty500_shortlist_calibration_2026-12-16.json",
         )
-    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-full-pool-volatility-diagnostic":
+    elif (
+        len(sys.argv) == 3
+        and sys.argv[1] == "--nifty500-full-pool-volatility-diagnostic"
+    ):
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True, residual_trial="volatility",
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
+            residual_trial="volatility",
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-market-residual-diagnostic":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True, residual_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
+            residual_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-discretionary-switches":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True, switch_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
+            switch_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-fixed-chronology":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
             chronological_policy=freeze_chronological_policy(),
         )
-    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-expanded-calendar-restoration":
+    elif (
+        len(sys.argv) == 3 and sys.argv[1] == "--nifty500-expanded-calendar-restoration"
+    ):
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
         )
     elif len(sys.argv) == 4 and sys.argv[1] == "--paper-entry-assessment":
-        print(json.dumps(paper_daily_entry_assessment(Path(sys.argv[2]), date.fromisoformat(sys.argv[3])), indent=2, allow_nan=False))
+        print(
+            json.dumps(
+                paper_daily_entry_assessment(
+                    Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
+                ),
+                indent=2,
+                allow_nan=False,
+            )
+        )
     elif len(sys.argv) == 5 and sys.argv[1] == "--paper-entry-morning":
         try:
-            paper = paper_daily_entry_morning(Path(sys.argv[2]), date.fromisoformat(sys.argv[3]), Path(sys.argv[4]))
+            paper = paper_daily_entry_morning(
+                Path(sys.argv[2]), date.fromisoformat(sys.argv[3]), Path(sys.argv[4])
+            )
             print(json.dumps(paper, indent=2, allow_nan=False))
         except (OSError, ValueError, TypeError, KeyError) as error:
             print(json.dumps({"status": "UNAVAILABLE", "reason": str(error)}))
             sys.exit(1)
     elif len(sys.argv) in {4, 5} and sys.argv[1] == "--paper-follow-up":
         prior = Path(sys.argv[4]) if len(sys.argv) == 5 else None
-        evidence = paper_measure_watchlist(Path(sys.argv[2]), date.fromisoformat(sys.argv[3]), prior)
+        evidence = paper_measure_watchlist(
+            Path(sys.argv[2]), date.fromisoformat(sys.argv[3]), prior
+        )
         print(json.dumps(evidence, indent=2, allow_nan=False))
     elif len(sys.argv) == 4 and sys.argv[1] == "--paper-decision-parity":
-        evidence = paper_parity_audit(Path(sys.argv[2]), date.fromisoformat(sys.argv[3]))
+        evidence = paper_parity_audit(
+            Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
+        )
         print(json.dumps(evidence, indent=2, allow_nan=False))
-    elif len(sys.argv) in {4, 5} and sys.argv[1] in {"--paper-evening", "--paper-morning", "--paper-inception", "--paper-continuation"}:
+    elif len(sys.argv) in {4, 5} and sys.argv[1] in {
+        "--paper-evening",
+        "--paper-morning",
+        "--paper-inception",
+        "--paper-continuation",
+    }:
         try:
             root, day = Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
             dedicated = root.resolve() / "paper-observations-v1" / "rank-first"
             destination = Path(sys.argv[4]) if len(sys.argv) == 5 else dedicated
-            if destination == dedicated and (dedicated.parent.is_symlink() or not dedicated.parent.is_dir()):
-                raise ValueError("the established paper evidence directory is unavailable")
-            if destination.resolve().is_relative_to(root.resolve()) and destination.resolve() != dedicated:
-                raise ValueError("paper artifacts require an isolated directory outside the market-data root")
+            if destination == dedicated and (
+                dedicated.parent.is_symlink() or not dedicated.parent.is_dir()
+            ):
+                raise ValueError(
+                    "the established paper evidence directory is unavailable"
+                )
+            if (
+                destination.resolve().is_relative_to(root.resolve())
+                and destination.resolve() != dedicated
+            ):
+                raise ValueError(
+                    "paper artifacts require an isolated directory outside the market-data root"
+                )
             if sys.argv[1] == "--paper-morning":
                 prior, following = paper_calendar_pair(root, day, morning=True)
                 candidate = destination / f"paper-rank-first-entry-{prior}.json"
                 projection = paper_morning(destination, prior, following)
-                if destination == dedicated and (candidate.exists() or candidate.is_symlink()):
+                if destination == dedicated and (
+                    candidate.exists() or candidate.is_symlink()
+                ):
                     follow = paper_daily_entry_morning(root, day, candidate)
                     projection["entry_assessment"] = follow["assessment"]
                     projection["morning_action_check"] = {
-                        key: follow[key] for key in ("action_check_cutoff", "upstox_action_evidence", "action_vetoes")
+                        key: follow[key]
+                        for key in (
+                            "action_check_cutoff",
+                            "upstox_action_evidence",
+                            "action_vetoes",
+                        )
                     }
                 print(json.dumps(projection, indent=2))
-            elif sys.argv[1] == "--paper-inception" or (sys.argv[1] == "--paper-evening" and day > study.END):
+            elif sys.argv[1] == "--paper-inception" or (
+                sys.argv[1] == "--paper-evening" and day > study.END
+            ):
                 if destination == dedicated:
                     destination.mkdir(mode=0o700, exist_ok=True)
-                row = paper_watchlist(root, day, destination, initialize=sys.argv[1] == "--paper-inception")
+                row = paper_watchlist(
+                    root,
+                    day,
+                    destination,
+                    initialize=sys.argv[1] == "--paper-inception",
+                )
                 if destination == dedicated:
-                    assessment = retain_current_paper_entry_assessment(root, destination, day)
+                    assessment = retain_current_paper_entry_assessment(
+                        root, destination, day
+                    )
                     if assessment is not None:
-                        print(json.dumps({"decision": row, "entry_assessment": assessment}, indent=2))
+                        print(
+                            json.dumps(
+                                {"decision": row, "entry_assessment": assessment},
+                                indent=2,
+                            )
+                        )
                         sys.exit(0)
                 print(json.dumps(row, indent=2))
             else:
                 if day < study.END:
-                    raise ValueError("paper close predates its verified portfolio checkpoint")
+                    raise ValueError(
+                        "paper close predates its verified portfolio checkpoint"
+                    )
                 _, following = paper_calendar_pair(root, day)
-                forward = forward_paper_sources(root, study.END, day, following) if day > study.END else {}
+                forward = (
+                    forward_paper_sources(root, study.END, day, following)
+                    if day > study.END
+                    else {}
+                )
                 if destination == dedicated:
                     destination.mkdir(mode=0o700, exist_ok=True)
                 with patch.object(study, "END", day):
                     run_historical_quote_recovery(
-                        root, announced=True, factor_study=True, membership_return_trial=True,
-                        recovered_quotes_trial=True, custody_repair_trial=True, calendar_restore=True,
-                        paper_output=(destination, following), verified_forward=forward,
+                        root,
+                        announced=True,
+                        factor_study=True,
+                        membership_return_trial=True,
+                        recovered_quotes_trial=True,
+                        custody_repair_trial=True,
+                        calendar_restore=True,
+                        paper_output=(destination, following),
+                        verified_forward=forward,
                     )
         except (OSError, KeyError, TypeError, ValueError) as error:
-            print(json.dumps({"profile": paper_preferred_profile()[0], "status": "UNAVAILABLE", "reason": str(error)}))
+            print(
+                json.dumps(
+                    {
+                        "profile": paper_preferred_profile()[0],
+                        "status": "UNAVAILABLE",
+                        "reason": str(error),
+                    }
+                )
+            )
             sys.exit(1)
     elif len(sys.argv) == 4 and sys.argv[1] == "--paper-warmup-audit":
-        print(json.dumps(paper_warmup_audit(Path(sys.argv[2]), date.fromisoformat(sys.argv[3])), indent=2))
-    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-recovered-successor-baseline":
+        print(
+            json.dumps(
+                paper_warmup_audit(Path(sys.argv[2]), date.fromisoformat(sys.argv[3])),
+                indent=2,
+            )
+        )
+    elif (
+        len(sys.argv) == 3 and sys.argv[1] == "--nifty500-recovered-successor-baseline"
+    ):
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            recovered_quotes_trial=True, custody_repair_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-recovered-quote-baseline":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True, recovered_quotes_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-core-rank-calibration":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True, calibration_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            calibration_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-irctc-and-high-proximity":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True,
-            all_profiles_trial=True, successor_rank_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            all_profiles_trial=True,
+            successor_rank_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-corrected-lagged-profiles":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True, all_profiles_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            all_profiles_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-volatility-cap":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True, volatility_trial=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            volatility_trial=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-membership-successor-replay":
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, membership_return_trial=True, successor_corrected=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            successor_corrected=True,
         )
     elif len(sys.argv) == 3 and sys.argv[1] == "--buffered-sale-followup-study":
-        run_historical_quote_recovery(Path(sys.argv[2]), announced=True, factor_study=True, sale_followup_trial=True)
+        run_historical_quote_recovery(
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            sale_followup_trial=True,
+        )
     elif len(sys.argv) == 3 and sys.argv[1] == "--rank-priority-capacity":
-        run_historical_quote_recovery(Path(sys.argv[2]), announced=True, capacity_study=True, rank_capacity_trial=True)
+        run_historical_quote_recovery(
+            Path(sys.argv[2]),
+            announced=True,
+            capacity_study=True,
+            rank_capacity_trial=True,
+        )
     elif len(sys.argv) == 3 and sys.argv[1] in {
-        "--buffered-cost-audit", "--buffered-retention-study", "--buffered-signal-study",
-        "--buffered-pullback-study", "--buffered-downside-study", "--buffered-allocation-study",
+        "--buffered-cost-audit",
+        "--buffered-retention-study",
+        "--buffered-signal-study",
+        "--buffered-pullback-study",
+        "--buffered-downside-study",
+        "--buffered-allocation-study",
     }:
         run_historical_quote_recovery(
-            Path(sys.argv[2]), announced=True, factor_study=True, buffered_cost_only=True,
+            Path(sys.argv[2]),
+            announced=True,
+            factor_study=True,
+            buffered_cost_only=True,
             retention_trial=sys.argv[1] == "--buffered-retention-study",
             signal_trial=sys.argv[1] == "--buffered-signal-study",
             pullback_trial=sys.argv[1] == "--buffered-pullback-study",
@@ -10784,7 +16597,10 @@ if __name__ == "__main__":
         day = date.fromisoformat(sys.argv[3])
         with patch.object(study, "END", day):
             run_historical_quote_recovery(
-                Path(sys.argv[2]), announced=True, factor_study=True, post_market_session=day,
+                Path(sys.argv[2]),
+                announced=True,
+                factor_study=True,
+                post_market_session=day,
             )
     elif len(sys.argv) == 5 and sys.argv[1] == "--filing-ceiling":
         filing_ceiling(*(Path(value) for value in sys.argv[2:]))
@@ -10800,12 +16616,21 @@ if __name__ == "__main__":
             quality_coverage_only="--quality-coverage-only" in sys.argv[2:],
             monthly_only="--monthly-only" in sys.argv[2:],
             quality_only="--quality-only" in sys.argv[2:],
-            filing_rank_export=(Path(sys.argv[sys.argv.index("--filing-rank-export") + 1])
-                if "--filing-rank-export" in sys.argv[2:] else None),
-            quality_pdf_ledger=(Path(sys.argv[sys.argv.index("--quality-pdf-ledger") + 1])
-                if "--quality-pdf-ledger" in sys.argv[2:] else None),
-            fundamentals_root=(Path(sys.argv[sys.argv.index("--fundamentals-root") + 1])
-                if "--fundamentals-root" in sys.argv[2:] else None),
+            filing_rank_export=(
+                Path(sys.argv[sys.argv.index("--filing-rank-export") + 1])
+                if "--filing-rank-export" in sys.argv[2:]
+                else None
+            ),
+            quality_pdf_ledger=(
+                Path(sys.argv[sys.argv.index("--quality-pdf-ledger") + 1])
+                if "--quality-pdf-ledger" in sys.argv[2:]
+                else None
+            ),
+            fundamentals_root=(
+                Path(sys.argv[sys.argv.index("--fundamentals-root") + 1])
+                if "--fundamentals-root" in sys.argv[2:]
+                else None
+            ),
         )
     elif "--membership-sensitivity" in sys.argv[2:]:
         run_membership_sensitivity(Path(sys.argv[1]))
@@ -10829,6 +16654,8 @@ if __name__ == "__main__":
     elif "--nifty200-legacy" in sys.argv[2:]:
         main()
     elif len(sys.argv) == 2:
-        run_historical_quote_recovery(Path(sys.argv[1]), announced=True, factor_study=True)
+        run_historical_quote_recovery(
+            Path(sys.argv[1]), announced=True, factor_study=True
+        )
     else:
         raise SystemExit("Specify a retained-data root and an optional named study.")

@@ -522,10 +522,11 @@ def observation_layer_stopped(scan_result: dict[str, object]) -> bool:
         value = scan_result.get(key)
         if isinstance(value, list):
             rows.extend(
-                row
+                cast(object, row)
                 for row in cast(list[object], value)
                 if not isinstance(row, dict)
-                or row.get("failed_rule") != "UNSUPPORTED_CONSTITUENT_SERIES"
+                or cast(dict[str, object], row).get("failed_rule")
+                != "UNSUPPORTED_CONSTITUENT_SERIES"
             )
     if not rows:
         return False

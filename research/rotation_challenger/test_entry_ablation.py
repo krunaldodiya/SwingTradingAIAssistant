@@ -2,7 +2,6 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-
 from entry_ablation import filter_ranked
 
 

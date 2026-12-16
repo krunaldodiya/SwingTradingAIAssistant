@@ -10,14 +10,21 @@ import json
 import os
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any, TypeGuard, cast
 
 from ..market_data import scan_decision_opportunity_grading as grade
 from . import bounded_actions, outcome_evidence_adapter, strategy_report
 
 
-def _official_open(root: Path, calendar: object, day: date) -> datetime:
+def _symbols(value: object) -> TypeGuard[list[str]]:
+    return isinstance(value, list) and all(
+        isinstance(v, str) for v in cast(list[object], value)
+    )
+
+
+def _official_open(root: Path, calendar: grade._Calendar, day: date) -> datetime:  # pyright: ignore[reportPrivateUsage]  # Reuse the scanner’s evidence reader.
     """Resolve an agreed opening time from digest-verified calendar records."""
-    openings = set()
+    openings: set[datetime] = set()
     for coverage in calendar.coverage:
         if (
             not coverage.covered_from <= day <= coverage.covered_to
@@ -45,14 +52,14 @@ def update(root: Path, directory: Path, as_of: date) -> int:  # noqa: C901 - exp
     journal = directory / "strategy-research-decisions"
     if not journal.is_dir() or journal.is_symlink():
         return 0
-    calendar = grade._read_calendar(root)
+    calendar = grade._read_calendar(root)  # pyright: ignore[reportPrivateUsage]  # Reuse the scanner’s evidence reader.
     destination = directory / "strategy-research-outcomes"
     destination.mkdir(mode=0o700, exist_ok=True)
     if destination.is_symlink() or destination.stat().st_uid != os.geteuid():
         raise ValueError("unsafe outcomes directory")
     written = 0
     opening_cache: dict[date, datetime | None] = {}
-    action_cache: dict[tuple[date, date], dict | None] = {}
+    action_cache: dict[tuple[date, date], dict[str, Any] | None] = {}
     action_requests = 0
     paths = sorted(journal.glob("*.json"))
     if paths:
@@ -64,7 +71,7 @@ def update(root: Path, directory: Path, as_of: date) -> int:  # noqa: C901 - exp
         try:
             retained = json.loads(path.read_bytes())
             snapshot = retained["decision"]
-            payload = dict(snapshot)
+            payload: dict[str, Any] = dict(snapshot)
             digest = payload.pop("digest")
             if digest != path.stem or digest != strategy_report.seal(payload):
                 continue
@@ -72,17 +79,15 @@ def update(root: Path, directory: Path, as_of: date) -> int:  # noqa: C901 - exp
             if observed.utcoffset() is None:
                 continue
             decision_day = date.fromisoformat(payload["session"])
-            names = payload["research_watch"]
-            if (
-                not isinstance(names, list)
-                or len(names) > 200
-                or len(set(names)) != len(names)
-            ):
+            names: object = payload["research_watch"]
+            if not _symbols(names) or len(names) > 200 or len(set(names)) != len(names):
                 continue
             available = tuple(
-                d for d in grade._window_sessions(calendar, decision_day) if d <= as_of
+                d
+                for d in grade._window_sessions(calendar, decision_day)  # pyright: ignore[reportPrivateUsage]
+                if d <= as_of
             )
-            symbol_evidence = None
+            symbol_evidence: dict[str, dict[str, Any]] | None = None
             if not available:
                 state = "PENDING_FIVE_SESSIONS"
                 source = None
@@ -115,25 +120,26 @@ def update(root: Path, directory: Path, as_of: date) -> int:  # noqa: C901 - exp
                         )
                     except (OSError, ValueError, KeyError, TypeError):
                         source = None
-                    identity_data = payload.get("identity_evidence", {})
-                    if not isinstance(identity_data, dict):
+                    identity_data: dict[str, Any] = payload.get("identity_evidence", {})
+                    if not isinstance(payload.get("identity_evidence"), dict):
                         identity_data = {}
-                    identity_map = (
+                    identity_map_raw: object = (
                         identity_data.get("symbols", {})
                         if identity_data.get("status") == "VERIFIED_SAME_SESSION_SOURCE"
                         else {}
                     )
+                    identity_map = (
+                        cast(dict[str, str], identity_map_raw)
+                        if isinstance(identity_map_raw, dict)
+                        else {}
+                    )
                     symbol_evidence = {}
                     bounded = None
-                    can_check = (
-                        isinstance(identity_map, dict)
-                        and source is not None
-                        and any(
-                            isinstance(source.get(symbol), dict)
-                            and source[symbol].get("isin") == identity_map.get(symbol)
-                            and identity_map.get(symbol) is not None
-                            for symbol in names
-                        )
+                    can_check = source is not None and any(
+                        isinstance(source.get(symbol), dict)
+                        and source[symbol].get("isin") == identity_map.get(symbol)
+                        and identity_map.get(symbol) is not None
+                        for symbol in names
                     )
                     if can_check:
                         key = (available[0], available[4])

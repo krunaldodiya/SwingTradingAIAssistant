@@ -1,5 +1,4 @@
 import pytest
-
 from return_quality import summarize
 
 

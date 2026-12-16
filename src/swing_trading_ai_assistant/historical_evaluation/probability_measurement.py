@@ -12,6 +12,7 @@ import json
 import math
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 
 def _time(value: str) -> datetime:
@@ -21,10 +22,12 @@ def _time(value: str) -> datetime:
     return result
 
 
-def evaluate(rows: list[dict], as_of: datetime) -> dict:
+def evaluate(rows: list[dict[str, Any]], as_of: datetime) -> dict[str, Any]:
     if as_of.utcoffset() is None:
         raise ValueError("as_of must include a timezone")
-    bins = [{"count": 0, "probability_sum": 0.0, "successes": 0} for _ in range(5)]
+    bins: list[dict[str, Any]] = [
+        {"count": 0, "probability_sum": 0.0, "successes": 0} for _ in range(5)
+    ]
     ids: set[str] = set()
     brier = 0.0
     scored = immature = 0

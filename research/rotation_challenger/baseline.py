@@ -1,7 +1,6 @@
 """Instrumented copy of scripts/replay_shared.py. Outputs verified against its original curve."""
+
 from dataclasses import dataclass
-
-
 
 from swing_trading_ai_assistant.historical_evaluation import shared_strategy as s
 from swing_trading_ai_assistant.historical_evaluation import walkforward_eval as w
@@ -18,7 +17,7 @@ class Holding:
     sell: bool = False
 
 
-def replay(data, days, ranks, sectors, profile, start, end, bps, capital=1_000_000.):  # noqa: C901 - chronological execution ledger
+def replay(data, days, ranks, sectors, profile, start, end, bps, capital=1_000_000.0):  # noqa: C901 - chronological execution ledger
     scale = 0.5 if profile == "defensive" else 1.0
     fee = bps / 20000
     equity = cash = capital
@@ -27,16 +26,16 @@ def replay(data, days, ranks, sectors, profile, start, end, bps, capital=1_000_0
     curve = [equity]
     invested = []
     gaps = 0
-    history=[]
-    ledger=[]
-    entry_regime={}
+    history = []
+    ledger = []
+    entry_regime = {}
 
     for n, day in enumerate(days):
         if day < start or day > end:
             continue
         prior = days[n - 1]
-        turnover=0.
-        paid=0.
+        turnover = 0.0
+        paid = 0.0
         if n and prior >= start:
             ranked = ranks[prior][profile]
             selected = s.decision(ranked, sectors, set(ranked), set(portfolio))[
@@ -65,9 +64,9 @@ def replay(data, days, ranks, sectors, profile, start, end, bps, capital=1_000_0
                 )
                 if qty < 1:
                     continue
-                turnover += qty*price
-                paid+=qty*price*fee
-                entry_regime[x]=ranks[prior].get("regime","unclassified")
+                turnover += qty * price
+                paid += qty * price * fee
+                entry_regime[x] = ranks[prior].get("regime", "unclassified")
                 cash -= qty * price * (1 + fee)
                 portfolio[x] = Holding(
                     qty, price, stop, price + s.RULES["target_r"] * risk, n
@@ -89,15 +88,24 @@ def replay(data, days, ranks, sectors, profile, start, end, bps, capital=1_000_0
             if sale is not None:
                 cash += h.qty * sale * (1 - fee)
                 trades.append(h.qty * (sale * (1 - fee) - h.entry * (1 + fee)))
-                turnover+=h.qty*sale
-                paid+=h.qty*sale*fee
+                turnover += h.qty * sale
+                paid += h.qty * sale * fee
                 if h.sell:
-                    reason="time" if n-h.start>=35 else "trail"
-                elif sale<=h.stop:
-                    reason="gap_stop" if b.open<h.stop else "stop"
+                    reason = "time" if n - h.start >= 35 else "trail"
+                elif sale <= h.stop:
+                    reason = "gap_stop" if b.open < h.stop else "stop"
                 else:
-                    reason="target"
-                ledger.append((day,reason,entry_regime.pop(x),n-h.start+1,trades[-1],h.qty*(sale-h.entry)))
+                    reason = "target"
+                ledger.append(
+                    (
+                        day,
+                        reason,
+                        entry_regime.pop(x),
+                        n - h.start + 1,
+                        trades[-1],
+                        h.qty * (sale - h.entry),
+                    )
+                )
                 del portfolio[x]
             else:
                 market += h.qty * b.close
@@ -108,16 +116,30 @@ def replay(data, days, ranks, sectors, profile, start, end, bps, capital=1_000_0
         if cash < -0.00001:
             raise ArithmeticError("negative cash")
         equity = cash + market * (1 - fee)
-        history.append((day,equity,turnover,paid,market*fee,sum(h.qty*h.entry for h in portfolio.values()),market))
+        history.append(
+            (
+                day,
+                equity,
+                turnover,
+                paid,
+                market * fee,
+                sum(h.qty * h.entry for h in portfolio.values()),
+                market,
+            )
+        )
         curve.append(equity)
         invested.append(market / (cash + market))
     loss = -sum(t for t in trades if t < 0)
-    return curve,history,ledger, s.metrics(curve, (end - start).days + 1) | {
-        "closed": len(trades),
-        "open": len(portfolio),
-        "pf": round(sum(t for t in trades if t > 0) / loss, 2) if loss else None,
-        "exposure": round(100 * sum(invested) / len(invested), 1),
-        "large_moves": gaps,
-    }
-
-
+    return (
+        curve,
+        history,
+        ledger,
+        s.metrics(curve, (end - start).days + 1)
+        | {
+            "closed": len(trades),
+            "open": len(portfolio),
+            "pf": round(sum(t for t in trades if t > 0) / loss, 2) if loss else None,
+            "exposure": round(100 * sum(invested) / len(invested), 1),
+            "large_moves": gaps,
+        },
+    )

@@ -608,14 +608,22 @@ def test_oversized_csv_member_is_rejected_before_reading_it() -> None:
 @pytest.mark.parametrize(
     ("session", "member", "timestamp", "admitted"),
     [
-        (date(2020, 7, 13), "cm13JUL2020bhav.csv/cm13JUL2020bhav.csv", "13-Jul-20", True),
+        (
+            date(2020, 7, 13),
+            "cm13JUL2020bhav.csv/cm13JUL2020bhav.csv",
+            "13-Jul-20",
+            True,
+        ),
         (date(2020, 7, 13), "cm13JUL2020bhav.csv", "14-Jul-20", False),
         (date(2020, 7, 13), "cm13JUL2020bhav.csv", "13-Jul-21", False),
         (date(1920, 7, 13), "cm13JUL2020bhav.csv", "13-Jul-20", False),
     ],
 )
 def test_legacy_short_year_requires_matching_exchange_member_and_session(
-    session: date, member: str, timestamp: str, admitted: bool,
+    session: date,
+    member: str,
+    timestamp: str,
+    admitted: bool,
 ) -> None:
     columns = "SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,LAST,PREVCLOSE,TOTTRDQTY,TOTTRDVAL,TIMESTAMP,TOTALTRADES,ISIN,\n"
     row = f"RELIANCE,EQ,1800,1900,1790,1870,1870,1800,1000,1870000,{timestamp},10,INE002A01018,\n"

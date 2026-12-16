@@ -81,7 +81,11 @@ def reconstruct(  # noqa: C901 - explicit daily accounting and action ordering
         missing = {s: q for s, q in active.items() if day not in data[s].date_to_idx}
         # These marks were already supplied to the replay as valuation-only
         # gaps. Keep their admission separate from unresolved held marks.
-        verified = {s: q for s, q in missing.items() if s in (verified_close_marks or {}).get(day, {})}
+        verified = {
+            s: q
+            for s, q in missing.items()
+            if s in (verified_close_marks or {}).get(day, {})
+        }
         value = sum(
             q
             * (
@@ -118,9 +122,20 @@ def reconstruct(  # noqa: C901 - explicit daily accounting and action ordering
                 "sell_fills": sells,
                 "turnover": turnover,
                 "fees": fees,
-                **({"unpriced_positions": {s: q for s, q in missing.items() if s not in verified}}
-                   if gap_marks is not None else {}),
-                **({"verified_close_positions": verified} if verified_close_marks is not None else {}),
+                **(
+                    {
+                        "unpriced_positions": {
+                            s: q for s, q in missing.items() if s not in verified
+                        }
+                    }
+                    if gap_marks is not None
+                    else {}
+                ),
+                **(
+                    {"verified_close_positions": verified}
+                    if verified_close_marks is not None
+                    else {}
+                ),
             }
         )
     return rows

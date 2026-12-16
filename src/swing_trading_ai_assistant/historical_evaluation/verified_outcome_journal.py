@@ -11,6 +11,7 @@ import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from . import strategy_report
 from .contracts import (
@@ -22,7 +23,7 @@ from .contracts import (
 
 def retain_outcome(
     directory: Path,
-    retained: dict,
+    retained: dict[str, Any],
     request: FiveSessionOutcomeRequestV1,
     evidence: FiveSessionOutcomeEvidenceV1,
 ) -> str:

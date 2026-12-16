@@ -1,12 +1,13 @@
-import json
 import hashlib
+import json
 import os
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import pytest
-
 from legacy_asof_provider import LegacyAsOfProvider
+
+from swing_trading_ai_assistant.market_data import nse_bhavcopy
 from swing_trading_ai_assistant.market_data.daily_candle_provider import (
     DailyProviderError,
 )
@@ -75,7 +76,6 @@ def test_exact_historical_face_value_split_is_parsed(monkeypatch):
 
 
 def test_target_unbooked_dividend_is_quarantined(monkeypatch):
-    from swing_trading_ai_assistant.market_data import nse_bhavcopy
 
     provider = LegacyAsOfProvider(as_of=date(2012, 1, 6), cache_raw=False)
     instrument = SimpleNamespace(symbol="ABC", isin="INE002A01018")
@@ -93,7 +93,6 @@ def test_target_unbooked_dividend_is_quarantined(monkeypatch):
 
 
 def test_unknown_action_quarantines_affected_identity_only(monkeypatch):
-    from swing_trading_ai_assistant.market_data import nse_bhavcopy
 
     provider = LegacyAsOfProvider(as_of=date(2012, 1, 6), cache_raw=False)
     instrument = SimpleNamespace(symbol="ABC", isin="INE002A01018")
@@ -143,6 +142,6 @@ def test_local_action_cutoff_excludes_next_days_archive_revision(tmp_path):
         os.utime(target, (when.timestamp(), when.timestamp()))
     reader = LegacyAsOfProvider(storage_root=tmp_path)
     assert len(reader.retained_action_notices(2026)) == 2
-    assert list(reader.retained_action_notices(2026, retained_before=cutoff).values()) == [
-        ({"symbol": "A"},)
-    ]
+    assert list(
+        reader.retained_action_notices(2026, retained_before=cutoff).values()
+    ) == [({"symbol": "A"},)]

@@ -1,3 +1,4 @@
+import json
 from datetime import date, timedelta
 
 import pytest
@@ -143,7 +144,6 @@ def test_research_decision_capture_is_idempotent_and_digest_bound(tmp_path):
     first = target.read_bytes()
     sr.retain_research_decision(tmp_path, row)
     assert target.read_bytes() == first
-    import json
 
     saved = json.loads(first)
     assert saved["probability"] is None
@@ -162,3 +162,53 @@ def test_retain_rejects_stale_session_on_isolated_copy(tmp_path):
     sr.retain(tmp_path, date(2026, 12, 14), row)
     assert (tmp_path / "strategy-2026-12-14.json").exists()
     assert len(list((tmp_path / "strategy-research-decisions").glob("*.json"))) == 1
+
+
+def test_experimental_scores_use_completed_history_and_preserve_sector_capacity():
+    rows = [bar(i, 100 + i * 0.3 + (i % 2) * 0.1) for i in range(220)]
+    rows[-1] = bar(219, 162)
+    data = {"A": w.prepare_symbol_series(rows)}
+    cross = w.compute_daily_cross_section(data)
+    result = s.rankings(
+        data, cross, 219, ["A"], experiments=True, profiles=(s.PROFILE,)
+    )
+    assert result["momentum"] == result["steady"] == result["dip"] == ["A"]
+    assert result["breadth200"] == result["defensive"] == result[s.PROFILE]
+    assert s.select(["A"], {"A": "one"}, {"missing"}, {"A"}) == []
+    groups = {str(i): str(i) for i in range(50)}
+    assert (
+        len(s.select(list(groups), groups, set(), set(groups))) == s.RULES["max_slots"]
+    )
+
+
+def test_stale_or_ambiguous_holdings_cannot_supply_portfolio_capacity():
+    day = date(2024, 1, 2)
+    account = {
+        "schema": "portfolio-heat@v1",
+        "retrieved_at": "2024-01-01T20:00:00Z",
+        "holdings": [{"symbol": "A"}],
+        "summary": {"holdings": 1},
+    }
+    assert sr.account(account, day) == {"A"}
+    for changes in (
+        {"retrieved_at": "2024-01-01T14:00:00Z"},
+        {"retrieved_at": "2024-01-02T12:00:00"},
+        {"summary": {"holdings": 2}},
+        {"summary": {}},
+        {"holdings": [{"symbol": ""}]},
+    ):
+        assert sr.account({**account, **changes}, day) is None
+
+
+def test_evening_requires_bound_scan_and_analysis(tmp_path, monkeypatch):
+    day = date(2024, 1, 2)
+    scan = {"universe_type": "NIFTY_500"}
+    record = {"completed_session": day.isoformat(), "scan": scan}
+    monkeypatch.setattr(
+        sr, "read_scan_decision_evidence_completed_session_v1", lambda *_: record
+    )
+    with pytest.raises(ValueError, match="unbound scan"):
+        sr.evening(tmp_path, day, {}, None, None, "nse-bhavcopy", "handle")
+    monkeypatch.setattr(sr, "verify_analysis_identity", lambda _: False)
+    with pytest.raises(ValueError, match="unbound analysis"):
+        sr.evening(tmp_path, day, scan, {}, None, "nse-bhavcopy", "handle")

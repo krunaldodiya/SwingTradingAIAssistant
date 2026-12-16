@@ -1,7 +1,13 @@
-from datetime import date, timedelta
+import hashlib
+import json
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 
+import pytest
+
 from swing_trading_ai_assistant.historical_evaluation import (
+    outcome_evidence_adapter,
     outcome_monitor,
     strategy_report,
 )
@@ -16,7 +22,6 @@ def test_monitor_appends_pending_and_missing_evidence_without_fabrication(
     row["digest"] = strategy_report.seal(row)
     strategy_report.retain_research_decision(tmp_path, row)
     path = next((tmp_path / "strategy-research-decisions").glob("*.json"))
-    import json
 
     value = json.loads(path.read_text())
     value["observed_at"] = "2026-01-01T12:00:00+00:00"
@@ -64,11 +69,6 @@ def test_monitor_appends_pending_and_missing_evidence_without_fabrication(
 
 
 def test_official_open_uses_digest_and_rejects_conflict(tmp_path):
-    import hashlib
-    import json
-    from datetime import datetime
-
-    import pytest
 
     day = date(2026, 1, 2)
     store = tmp_path / "calendar-schedules" / "sha256"
@@ -98,13 +98,6 @@ def test_official_open_uses_digest_and_rejects_conflict(tmp_path):
 def test_evening_capture_to_mature_availability_and_correction_on_copy(
     tmp_path, monkeypatch
 ):
-    import json
-    from datetime import UTC, datetime
-    from decimal import Decimal
-
-    from swing_trading_ai_assistant.historical_evaluation import (
-        outcome_evidence_adapter,
-    )
 
     class Clock(datetime):
         @classmethod
@@ -171,8 +164,6 @@ def test_evening_capture_to_mature_availability_and_correction_on_copy(
 def test_mature_symbol_checks_decision_identity_and_action_snapshot(
     tmp_path, monkeypatch
 ):
-    import json
-    from datetime import UTC, datetime
 
     day = date(2026, 1, 1)
     sessions = tuple(day + timedelta(days=i) for i in range(1, 6))
@@ -243,8 +234,6 @@ def test_mature_symbol_checks_decision_identity_and_action_snapshot(
 def test_bounded_action_correction_is_preserved_without_assuming_coverage(
     tmp_path, monkeypatch
 ):
-    import json
-    from datetime import UTC, datetime
 
     day = date(2026, 1, 1)
     sessions = tuple(day + timedelta(days=i) for i in range(1, 6))
@@ -314,8 +303,6 @@ def test_bounded_action_correction_is_preserved_without_assuming_coverage(
 
 
 def test_bounded_action_requests_per_evening(tmp_path, monkeypatch):
-    import json
-    from datetime import UTC, datetime
 
     dates = [date(2026, 1, day) for day in range(1, 18)]
     closes = {

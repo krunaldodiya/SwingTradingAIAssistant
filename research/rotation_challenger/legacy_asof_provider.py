@@ -42,7 +42,10 @@ class LegacyAsOfProvider(nse.NseBhavcopyProvider):
         for path in sorted(directory.glob("*.json")):
             if not nse._DIGEST.fullmatch(path.stem):
                 continue
-            if retained_before is not None and path.stat().st_mtime >= retained_before.timestamp():
+            if (
+                retained_before is not None
+                and path.stat().st_mtime >= retained_before.timestamp()
+            ):
                 continue
             if (
                 not path.is_file()

@@ -53,7 +53,7 @@ packages = ["src/equity_data_downloader", "src/swing_trading_ai_assistant"]
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers --cov=equity_data_downloader --cov=swing_trading_ai_assistant --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=87 -n auto --dist=worksteal"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 markers = [
     "private_source: requires owner-private retained source evidence unavailable on hosted CI",
 ]
@@ -96,6 +96,7 @@ max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101"]
+"research/rotation_challenger/test_*.py" = ["S101"]
 
 [tool.pyright]
 include = ["src"]

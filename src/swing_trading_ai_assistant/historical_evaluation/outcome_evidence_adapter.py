@@ -6,6 +6,7 @@ import hashlib
 import re
 from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 from ..market_data import scan_decision_opportunity_grading as grade
 from ..market_data.bharatstock_capture import read_bharatstock_capture_revision_v2
@@ -21,7 +22,7 @@ def inspect_prices(
     decision: date,
     window: tuple[date, ...],
     fifth_close: datetime,
-) -> dict[str, dict]:
+) -> dict[str, dict[str, Any]]:
     """Verify captured revision and extract exact raw entry and terminal prices.
 
     This is price evidence only. It does not assert current identity, exchange
@@ -37,10 +38,10 @@ def inspect_prices(
         or fifth_close > datetime.now(UTC)
     ):
         raise ValueError("invalid five-session window")
-    sources = grade._read_revision_bars(
+    sources = grade._read_revision_bars(  # pyright: ignore[reportPrivateUsage]  # Reuse the scanner’s evidence reader.
         root, symbols, decision, window, provider_source="nse-bhavcopy-cm@v1"
     )
-    output = {}
+    output: dict[str, dict[str, Any]] = {}
     for symbol in symbols:
         source = sources.get(symbol)
         identity = getattr(source, "identity", None)
@@ -52,9 +53,11 @@ def inspect_prices(
                 root, identity, historical=True
             )
             members = [m for m in revision.members if m.member.symbol == symbol]
-            if len(members) != 1 or members[0].history is None:
+            if len(members) != 1:
                 raise ValueError("identity or history unavailable")
             member = members[0]
+            if member.history is None:
+                raise ValueError("history unavailable")
             rows = {r.session: r for r in member.history.rows}
             if any(day not in rows for day in window):
                 raise ValueError("missing daily bars")
@@ -86,7 +89,7 @@ def inspect_prices(
 
 def inspect_actions(
     root: Path, isin: str, decision: date, end: date, fifth_close: datetime
-) -> dict:
+) -> dict[str, Any]:
     """Admit retained snapshots for known events, never infer coverage from absence."""
     if (
         re.fullmatch(r"INE[A-Z0-9]{9}", isin) is None
@@ -97,7 +100,7 @@ def inspect_actions(
     base = root / "corporate_action_snapshots" / f"isin={isin}"
     if base.is_symlink() or not base.is_dir():
         return {"state": "UNAVAILABLE_ACTION_SNAPSHOT"}
-    snapshots = []
+    snapshots: list[tuple[datetime, str, CorporateActionSnapshotV1]] = []
     for path in base.glob("sha256=*/snapshot.json"):
         digest = path.parent.name.removeprefix("sha256=")
         try:

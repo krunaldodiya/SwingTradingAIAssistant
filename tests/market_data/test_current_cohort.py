@@ -1372,6 +1372,7 @@ def test_runtime_code_identity_is_digest_and_is_archived(tmp_path: Path) -> None
 def test_direct_service_rejects_non_private_root_before_query(tmp_path: Path) -> None:
     root = tmp_path / "shared"
     root.mkdir(mode=0o755)
+    root.chmod(0o755)  # Make the shared-root fixture independent of the caller’s umask.
     acquired = StorageRootLease.try_acquire(root)
     assert acquired.lease is not None
     acquired.lease.close()

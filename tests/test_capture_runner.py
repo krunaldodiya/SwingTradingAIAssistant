@@ -809,6 +809,6 @@ def test_verified_member_absence_is_not_requested_as_an_adjusted_print():
     missing, starts = planner._nse_missing((key,), {key: {present}}, expected, records)
     assert missing == [key]
     assert starts == {key: ambiguous}
-    assert planner._nse_missing((key,), {key: {ambiguous, present}}, expected, records)[1] == {
-        key: unverified
-    }
+    assert planner._nse_missing((key,), {key: {ambiguous, present}}, expected, records)[
+        1
+    ] == {key: unverified}

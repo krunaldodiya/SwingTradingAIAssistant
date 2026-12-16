@@ -1,8 +1,8 @@
 from datetime import date
 
 import pytest
-
 from fixed_profile_validation import score_folds
+
 from swing_trading_ai_assistant.historical_evaluation import (
     shared_strategy,
     walkforward_eval,

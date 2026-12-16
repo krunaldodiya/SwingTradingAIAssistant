@@ -2,8 +2,8 @@ import json
 from dataclasses import replace
 
 import pytest
-
 from test_outcomes import evidence, request
+
 from swing_trading_ai_assistant.historical_evaluation import strategy_report
 from swing_trading_ai_assistant.historical_evaluation.verified_outcome_journal import (
     retain_outcome,

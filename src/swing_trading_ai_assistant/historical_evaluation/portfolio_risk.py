@@ -149,7 +149,10 @@ def load_sector_map(
     except Exception:  # noqa: BLE001 - synthetic stores may omit the snapshot
         return {}
     sectors: dict[str, str] = {}
-    for raw_csv in (legacy_universe.nifty200_source_csv, legacy_universe.nifty100_source_csv):
+    for raw_csv in (
+        legacy_universe.nifty200_source_csv,
+        legacy_universe.nifty100_source_csv,
+    ):
         try:
             rows = csv.DictReader(io.StringIO(raw_csv.decode("utf-8")))
             for row in rows:
