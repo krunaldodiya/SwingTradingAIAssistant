@@ -4827,3 +4827,143 @@ def test_daily_paper_does_not_force_buys_or_redistribute_vacant_slots(
     expected = shares * price * 1.03 * (1 + 25 / 20000)
     assert result["cash_reserved_inr"] == pytest.approx(expected)
     assert result["cash_after_reservation_inr"] == pytest.approx(cash - expected)
+
+
+def test_daily_issuer_screen_preserves_sells_and_quantities_without_backfill():
+    day = date(2025, 1, 2)
+    names = ("A_NEW", "ADD", "B_NEW", "C_FIRST", "C_SECOND", "UNFUNDED")
+    plan = {
+        "review": day,
+        "sleeve": "0",
+        "shortlist": names,
+        "reserved": dict(zip(names[:5], (2, 1, 3, 1, 2), strict=True)),
+        "requested": dict.fromkeys(names, 3),
+    }
+    issuer = {
+        "A_NEW": "A",
+        "A_HELD": "A",
+        "ADD": "D",
+        "B_NEW": "B",
+        "B_PENDING": "B",
+        "C_FIRST": "C",
+        "C_SECOND": "C",
+        "UNFUNDED": "U",
+    }
+    own = {
+        "sleeve": 0,
+        "book": {"ADD": 5},
+        "pending": ({"EXIT": 2}, {n: (q, 103) for n, q in plan["reserved"].items()}),
+        "equity": 10_000,
+    }
+    issuer["EXIT"] = "E"
+    other = [
+        {"sleeve": 5, "book": {"A_HELD": 3}, "pending": ({"A_HELD": 3}, {})},
+        {"sleeve": 10, "book": {}, "pending": ({}, {"B_PENDING": (2, 100)})},
+        {"sleeve": 15, "book": {}, "pending": ({}, {})},
+    ]
+    series = SimpleNamespace(date_to_idx={day: 0}, bars=[SimpleNamespace(close=100)])
+    result = r.daily_issuer_review(
+        [own, *other],
+        day,
+        0,
+        plan,
+        dict.fromkeys(names, 0.1),
+        dict.fromkeys(names, series),
+        lambda _day, name: issuer.get(name),
+        True,
+    )
+    assert own["pending"] == ({"EXIT": 2}, {"ADD": (1, 103), "C_FIRST": (1, 103)})
+    assert result["orders"]["ADD"]["local_add"]
+    assert {item["symbol"]: item["occupancy"] for item in result["vetoes"]} == {
+        "A_NEW": ["held", "pending_sale"],
+        "B_NEW": ["pending_buy"],
+        "C_SECOND": ["same_close_pending_buy"],
+    }
+    assert result["close_reasons"]["insufficient_cash_to_reserve"] == 1
+
+
+def test_daily_issuer_open_audit_classifies_real_fills_and_failed_opens():
+    close, opening = date(2025, 1, 2), date(2025, 1, 3)
+    confirmed = (opening, "OPEN", "NEW", "BUY", 2, 102, 0.3, "0")
+    add = (opening, "OPEN", "HELD", "BUY", 1, 100, 0.1, "0")
+
+    def item(review, sleeve, orders):
+        return {
+            "review": str(review),
+            "sleeve": sleeve,
+            "held_issuers": ["H"],
+            "unresolved_occupied": [],
+            "orders": orders,
+            "close_reasons": {},
+            "vetoes": [],
+            "shortlist_count": len(orders),
+            "native_reserved_count": len(orders),
+        }
+
+    plans = [
+        item(
+            close,
+            "0",
+            {
+                "NEW": {"issuer": "N", "quantity": 2, "limit": 103, "local_add": False},
+                "HELD": {"issuer": "H", "quantity": 1, "limit": 103, "local_add": True},
+                "GAP": {"issuer": "G", "quantity": 1, "limit": 103, "local_add": False},
+            },
+        ),
+        item(opening, "5", {}),
+    ]
+    data = {
+        "GAP": SimpleNamespace(
+            date_to_idx={opening: 0}, bars=[SimpleNamespace(open=104)]
+        )
+    }
+    audit = r.daily_issuer_open_audit(
+        [close, opening], data, plans, [confirmed, add], {}, {}, {}, {}
+    )
+    assert audit["buy_fill_types"] == {
+        "new_portfolio_issuer": 1,
+        "existing_sleeve_add": 1,
+    }
+    assert audit["opening_dispositions"] == {"over_limit": 1}
+    assert audit["no_plan_reviews"] == 1
+    with pytest.raises(ValueError, match="duplicate"):
+        r.daily_issuer_open_audit(
+            [close, opening], data, plans, [confirmed, confirmed], {}, {}, {}, {}
+        )
+
+
+def test_daily_issuer_limit_flows_through_rotating_four_sleeve_replay():
+    days = [date(2025, 1, n) for n in (2, 3, 6, 7, 8, 9)]
+    series = r.study.w.prepare_symbol_series(
+        [r.study.w.DailyBar(day, 100, 100, 100, 100, 1000) for day in days]
+    )
+    panel = ({"A": series}, (days,), {"A": "industry"}, None, days)
+    orders = {i: {"breadth": {"A": 0.1}} for i in range(len(days))}
+    schedule = r.daily_rank_first_schedule(days)
+    outcomes = {}
+    for restricted in (False, True):
+        fills, plans, decisions = [], [], []
+        r.run_rotation(
+            panel,
+            orders,
+            "breadth_buffer",
+            25,
+            fills,
+            [],
+            reserve_by_rank=True,
+            whole_shares=True,
+            selection_events=plans,
+            review_schedule=schedule,
+            daily_issuer_audit=(lambda _day, _name: "ISSUER", restricted, decisions),
+        )
+        audit = r.daily_issuer_open_audit(
+            days, panel[0], decisions, fills, {}, {}, {}, {}
+        )
+        outcomes[restricted] = audit
+    assert outcomes[False]["buy_fill_types"] == {
+        "new_portfolio_issuer": 1,
+        "existing_issuer_new_holding": 3,
+    }
+    assert outcomes[True]["buy_fill_types"] == {"new_portfolio_issuer": 1}
+    assert outcomes[True]["no_plan_reviews_by_reason"]["issuer_already_occupied"] == 4
+    assert len(outcomes[True]["review_ledger"]) == len(days)

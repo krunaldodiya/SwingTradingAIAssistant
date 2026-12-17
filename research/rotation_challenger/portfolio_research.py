@@ -134,12 +134,23 @@ def run_rotation(
     selection_events=None,
     review_schedule=None,
     daily_entry_audit=None,
+    daily_issuer_audit=None,
     issuer_cap_audit=None,
     review_delay_audit=None,
 ):
     if followup is not None and daily_entry_audit is not None:
         raise ValueError(
             "daily fresh entries and sale-proceeds follow-ups are separate trials"
+        )
+    if daily_issuer_audit is not None and (
+        review_schedule is None
+        or selection_events is None
+        or followup is not None
+        or daily_entry_audit is not None
+        or issuer_cap_audit is not None
+    ):
+        raise ValueError(
+            "daily issuer audit requires only the synchronized native review"
         )
     mapping = {
         "fast": "fast",
@@ -201,7 +212,8 @@ def run_rotation(
                 selection_events=selection_events,
                 review_schedule=review_schedule,
                 observe_close=daily_entry_audit is not None
-                or issuer_cap_audit is not None,
+                or issuer_cap_audit is not None
+                or daily_issuer_audit is not None,
                 review_delay_audit=review_delay_audit,
             )
             for phase in rotation.PHASES
@@ -237,6 +249,21 @@ def run_rotation(
                     entry_blocked,
                     announced_exits,
                 )
+        if daily_issuer_audit is not None:
+            lookup, restrict, decisions = daily_issuer_audit
+            for i, day in enumerate(panel[-1]):
+                states = [next(sleeve) for sleeve in steps]
+                decision = daily_issuer_review(
+                    states,
+                    day,
+                    review_schedule[day],
+                    selection_events[-1],
+                    remapped[i]["breadth"],
+                    panel[0],
+                    lookup,
+                    restrict,
+                )
+                decisions.append(decision)
         if daily_entry_audit is not None or issuer_cap_audit is not None:
             audit_rotation_closes(
                 steps,
@@ -2189,6 +2216,7 @@ def matrix_account(
     selection_events=None,
     review_schedule=None,
     daily_entry_audit=None,
+    daily_issuer_audit=None,
     issuer_cap_audit=None,
     review_delay_audit=None,
 ):
@@ -2247,6 +2275,7 @@ def matrix_account(
             selection_events=selection_events,
             review_schedule=review_schedule,
             daily_entry_audit=daily_entry_audit,
+            daily_issuer_audit=daily_issuer_audit,
             issuer_cap_audit=issuer_cap_audit,
             review_delay_audit=review_delay_audit,
         )
@@ -10021,6 +10050,345 @@ def daily_buy_frequency(days, fills):
     }
 
 
+def daily_issuer_review(  # noqa: C901 - close-time issuer and native reservation reconciliation
+    states,
+    day,
+    reviewed_sleeve,
+    plan,
+    weights,
+    data,
+    lookup,
+    restrict,
+):
+    """Remove disallowed reservations after the native plan, preserving its funding order."""
+    if plan["review"] != day or int(plan["sleeve"]) != reviewed_sleeve:
+        raise ValueError(
+            "daily issuer observer did not receive the scheduled close plan"
+        )
+    state = next(s for s in states if s["sleeve"] == reviewed_sleeve)
+    sells, buys = state["pending"]
+    occupied, unknown = precommitted.issuer_retry_snapshot(
+        [{**s, "pending": (sells, {})} if s is state else s for s in states],
+        day,
+        lookup,
+    )
+    held = {issuer for issuer, reasons in occupied.items() if "held" in reasons}
+    reasons = Counter()
+    vetoes = []
+    accepted = {}
+    for name in plan["shortlist"]:
+        qty = state["book"].get(name, 0)
+        series = data[name]
+        at = series.date_to_idx.get(day)
+        issuer = lookup(day, name)
+        if name not in buys:
+            if name in plan["reserved"]:
+                reasons["native_exit_or_safety"] += 1
+            elif name in plan["requested"]:
+                reasons["insufficient_cash_to_reserve"] += 1
+            elif at is None:
+                reasons["missing_eq_close"] += 1
+            else:
+                target_shares = int(
+                    weights[name] * state["equity"] / series.bars[at].close
+                )
+                reasons[
+                    "target_below_one_share"
+                    if not qty and not target_shares
+                    else "no_buy_delta"
+                    if target_shares <= qty
+                    else "native_turnover_buffer"
+                ] += 1
+            continue
+        quantity, limit = buys[name]
+        if quantity != plan["reserved"].get(name):
+            raise ValueError("issuer observer changed native reservation size")
+        flags = occupied.get(issuer, ())
+        if restrict and qty <= 0 and (issuer is None or unknown or flags):
+            cause = (
+                "issuer_identity_unavailable"
+                if issuer is None or unknown
+                else "issuer_already_occupied"
+            )
+            reasons[cause] += 1
+            vetoes.append(
+                {
+                    "symbol": name,
+                    "issuer": issuer,
+                    "reason": cause,
+                    "occupancy": sorted(flags),
+                    "quantity": quantity,
+                }
+            )
+            buys.pop(name)
+            continue
+        accepted[name] = {
+            "issuer": issuer,
+            "quantity": quantity,
+            "limit": limit,
+            "local_add": qty > 0,
+        }
+        if issuer is not None:
+            occupied[issuer].add("same_close_pending_buy")
+    if not plan["shortlist"]:
+        reasons["no_eligible_target"] += 1
+    if set(buys) != accepted.keys():
+        raise ValueError("issuer observer did not account for every original buy")
+    return {
+        "review": str(day),
+        "sleeve": str(reviewed_sleeve),
+        "shortlist_count": len(plan["shortlist"]),
+        "native_reserved_count": len(plan["reserved"]),
+        "orders": accepted,
+        "vetoes": vetoes,
+        "close_reasons": reasons,
+        "held_issuers": sorted(held),
+        "unresolved_occupied": sorted(unknown),
+    }
+
+
+def daily_issuer_open_audit(  # noqa: C901 - align close reservations and next-open portfolio fills
+    days,
+    data,
+    decisions,
+    fills,
+    actions,
+    locks,
+    blocked,
+    announced,
+):
+    opening_buys = {}
+    for day, phase, name, side, qty, price, _, sleeve in fills:
+        if side == "BUY":
+            key = str(day), sleeve, name
+            if phase != "OPEN" or key in opening_buys:
+                raise ValueError("duplicate or non-opening daily issuer fill")
+            opening_buys[key] = qty, price
+    dated = []
+    all_close_reasons, empty_reasons, open_reasons, buy_types = (
+        Counter(),
+        Counter(),
+        Counter(),
+        Counter(),
+    )
+    for i, decision in enumerate(decisions):
+        if decision["review"] != str(days[i]):
+            raise ValueError("misaligned daily issuer decisions")
+        long_issuers = set(decision["held_issuers"])
+        day_reasons, filled_types = Counter(), Counter()
+        expected = decision["orders"]
+        for name, order in expected.items():
+            if i + 1 == len(days):
+                day_reasons["after_replay_cutoff"] += 1
+                continue
+            day = days[i + 1]
+            key = str(day), decision["sleeve"], name
+            fill = opening_buys.pop(key, None)
+            if fill is not None:
+                quantity, price = fill
+                if quantity != order["quantity"] or price > order["limit"]:
+                    raise ValueError(
+                        "daily issuer fill exceeded the sealed quantity or limit"
+                    )
+                issuer = order["issuer"]
+                kind = (
+                    "existing_sleeve_add"
+                    if order["local_add"]
+                    else "issuer_unresolved"
+                    if issuer is None or decision["unresolved_occupied"]
+                    else "existing_issuer_new_holding"
+                    if issuer in long_issuers
+                    else "new_portfolio_issuer"
+                )
+                if issuer is not None:
+                    long_issuers.add(issuer)
+                filled_types[kind] += 1
+                continue
+            veto = precommitted.pullback_veto(
+                day, name, actions, locks, blocked, announced
+            )
+            status, _ = precommitted.pullback_open(
+                data[name], day, order["limit"], veto
+            )
+            if status == "filled":
+                raise ValueError(
+                    "daily issuer reservation has unexplained missing fill"
+                )
+            day_reasons[status] += 1
+        all_close_reasons.update(decision["close_reasons"])
+        if not expected:
+            empty_reasons.update(decision["close_reasons"].keys())
+        open_reasons.update(day_reasons)
+        buy_types.update(filled_types)
+        dated.append(
+            {
+                "review": decision["review"],
+                "sleeve": decision["sleeve"],
+                "opening": str(days[i + 1]) if i + 1 < len(days) else None,
+                "shortlist_count": decision["shortlist_count"],
+                "native_reserved_count": decision["native_reserved_count"],
+                "placed": len(expected),
+                "vetoes": decision["vetoes"],
+                "close_reasons": decision["close_reasons"],
+                "filled": filled_types,
+                "opening_failures": day_reasons,
+            }
+        )
+    if opening_buys or len(dated) != len(days):
+        raise ValueError(
+            "daily issuer ledger contains buys or dates outside its reviewed plan"
+        )
+    return {
+        "close_reasons_by_candidate": all_close_reasons,
+        "no_plan_reviews_by_reason": empty_reasons,
+        "no_plan_reviews": sum(not row["placed"] for row in dated),
+        "opening_dispositions": open_reasons,
+        "buy_fill_types": buy_types,
+        "review_ledger": dated,
+        "review_decisions_sha256": paper_digest(decisions),
+    }
+
+
+def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, identity and accounting evidence
+    panel,
+    features,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    verified_marks,
+    lookup,
+):
+    days = panel[-1]
+    source = study.HERE / "nifty500_rank_first_daily_only_2026-12-17_v1.json"
+    prior = source.read_bytes()
+    frozen = json.loads(prior)
+    if frozen["window"] != [str(days[0]), str(days[-1])] or len(days) != 2961:
+        raise ValueError("daily issuer study requires the corrected frozen calendar")
+    orders = {
+        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+        for i in range(len(days))
+    }
+    schedule = daily_rank_first_schedule(days)
+    results = []
+    for bps in (25, 50):
+        for restrict in (False, True):
+            plans, decisions = [], []
+            curve, fills = matrix_account(
+                panel,
+                features,
+                {},
+                orders,
+                "breadth_buffer",
+                bps,
+                frozen["capital_inr"],
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                whole_shares=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                selection_events=plans,
+                review_schedule=schedule,
+                daily_issuer_audit=(lookup, restrict, decisions),
+            )
+            # Preserve the old sleeve-major serialization for exact ledger comparisons.
+            fills.sort(key=lambda row: int(row[-1]))
+            check_eq_chronology_fills(fills, verified_marks)
+            audit = daily_issuer_open_audit(
+                days, panel[0], decisions, fills, actions, locks, blocked, announced
+            )
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                verified_close_marks=verified_marks,
+            )
+            conflicts = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
+            valid = not conflicts and not metrics["held_unpriced_sessions"]
+            nav_hash = paper_digest(curve)
+            fills_hash = paper_digest([[str(day), *row] for day, *row in fills])
+            frequency = daily_buy_frequency(days, fills)
+            arm = "daily_issuer_limit" if restrict else "daily"
+            if not restrict:
+                expected = next(
+                    r
+                    for r in frozen["results"]
+                    if r["arm"] == "daily" and r["bps"] == bps
+                )
+                if (
+                    not expected["valid"]
+                    or not valid
+                    or nav_hash != expected["nav_sha256"]
+                    or fills_hash != expected["fills_sha256"]
+                    or metrics != expected["metrics"]
+                    or frequency != expected["buy_frequency"]
+                ):
+                    raise ValueError(
+                        f"daily issuer study failed exact plain-daily parity at {bps} bps"
+                    )
+            if restrict and any(
+                audit["buy_fill_types"].get(kind, 0)
+                for kind in ("existing_issuer_new_holding", "issuer_unresolved")
+            ):
+                raise ValueError(
+                    "daily issuer limit passed a duplicate or unresolved new holding"
+                )
+            results.append(
+                {
+                    "arm": arm,
+                    "bps": bps,
+                    "valid": valid,
+                    "metrics": metrics,
+                    "ending_nav_inr": curve[-1],
+                    "unresolved_held_events": conflicts,
+                    "recovery": peak_drawdown_recovery(days, curve),
+                    "buy_frequency": frequency,
+                    "nav_sha256": nav_hash,
+                    "fills_sha256": fills_hash,
+                    **audit,
+                }
+            )
+            print(f"daily issuer study {arm} {bps} bps valid={valid}", flush=True)
+    payload = {
+        "window": frozen["window"],
+        "sessions": len(days),
+        "capital_inr": frozen["capital_inr"],
+        "plain_daily_source_sha256": hashlib.sha256(prior).hexdigest(),
+        "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "engine_sha256": hashlib.sha256(
+            Path(precommitted.__file__).read_bytes()
+        ).hexdigest(),
+        "results": results,
+    }
+    path = study.HERE / "nifty500_rank_first_daily_issuer_limit_2026-12-17_v1.json"
+    content = (
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        + "\n"
+    )
+    try:
+        with path.open("x") as output:
+            output.write(content)
+    except FileExistsError:
+        if path.read_text() != content:
+            raise ValueError("saved daily issuer study differs") from None
+
+
 def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and retention under matched accounting
     panel,
     features,
@@ -16865,6 +17233,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "new_issuer_retry",
             "retry_uncertainty",
             "daily_only",
+            "daily_issuer_limit",
             "daily_entry",
             "daily_entry_bear",
         }
@@ -17052,6 +17421,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "new_issuer_retry",
             "retry_uncertainty",
             "daily_only",
+            "daily_issuer_limit",
             "daily_entry",
             "daily_entry_bear",
         }:
@@ -17065,6 +17435,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "new_issuer_retry",
                 "retry_uncertainty",
                 "daily_only",
+                "daily_issuer_limit",
                 "daily_entry",
                 "daily_entry_bear",
             }
@@ -17119,6 +17490,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "new_issuer_retry",
                 "retry_uncertainty",
                 "daily_only",
+                "daily_issuer_limit",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -17352,6 +17724,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "new_issuer_retry",
                 "retry_uncertainty",
                 "daily_only",
+                "daily_issuer_limit",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -17360,7 +17733,23 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
-                if residual_trial == "daily_only":
+                if residual_trial == "daily_issuer_limit":
+                    expanded_rank_first_daily_issuer_limit(
+                        expanded,
+                        features,
+                        combined_actions,
+                        action_locks,
+                        blocked,
+                        merged,
+                        announced,
+                        cross,
+                        transfers,
+                        bonus,
+                        uncertain,
+                        be_marks,
+                        dated_retry_issuer_lookup(expanded[0], key_by_isin),
+                    )
+                elif residual_trial == "daily_only":
                     expanded_rank_first_daily_only(
                         expanded,
                         features,
@@ -21066,6 +21455,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-new-issuer-retry",
         "--nifty500-rank-first-retry-uncertainty",
         "--nifty500-rank-first-daily-only",
+        "--nifty500-rank-first-daily-issuer-limit",
         "--nifty500-daily-fresh-entries",
         "--nifty500-daily-fresh-entries-bear-only",
     }:
@@ -21088,6 +21478,7 @@ if __name__ == "__main__":
                 "--nifty500-rank-first-new-issuer-retry": "new_issuer_retry",
                 "--nifty500-rank-first-retry-uncertainty": "retry_uncertainty",
                 "--nifty500-rank-first-daily-only": "daily_only",
+                "--nifty500-rank-first-daily-issuer-limit": "daily_issuer_limit",
                 "--nifty500-daily-fresh-entries": "daily_entry",
                 "--nifty500-daily-fresh-entries-bear-only": "daily_entry_bear",
             }.get(sys.argv[1], "timing"),
