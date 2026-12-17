@@ -214,57 +214,106 @@ def run_rotation(
                     entry_blocked,
                     announced_exits,
                 )
-        if daily_entry_audit is not None:
-            featured, events = daily_entry_audit
-            for i in range(len(panel[-1])):
-                reserve_daily_fresh_entries(
-                    [next(sleeve) for sleeve in steps],
-                    panel[0],
-                    featured,
-                    orders,
-                    i,
-                    bps / 20_000,
-                    events,
-                    share_actions,
-                    locked_symbols,
-                    entry_blocked,
-                    announced_exits,
-                )
-        if issuer_cap_audit is not None:
-            events, verified_marks = issuer_cap_audit
-            successors = {}
-            for i, day in enumerate(panel[-1]):
-                states = [next(sleeve) for sleeve in steps]
-                successors.update((position_transfers or {}).get(day, {}))
-                if i % 20 in rotation.PHASES:
-                    cap_issuer_reservations(
-                        states,
-                        i % 20,
-                        panel[0],
-                        day,
-                        verified_marks.get(day, {}),
-                        successors,
-                        events,
-                    )
+        if daily_entry_audit is not None or issuer_cap_audit is not None:
+            audit_rotation_closes(
+                steps,
+                panel,
+                orders,
+                bps / 20_000,
+                daily_entry_audit,
+                issuer_cap_audit,
+                position_transfers,
+                share_actions,
+                locked_symbols,
+                entry_blocked,
+                announced_exits,
+            )
         parts = [precommitted.finish_simulation(sleeve) for sleeve in steps]
     return [sum(row) for row in zip(*(part[0] for part in parts), strict=True)]
 
 
-def cap_issuer_reservations(
-    states, review_phase, data, day, close_marks, successors, events
+def effective_issuer(symbol, successors):
+    while symbol in successors:
+        symbol = successors[symbol]
+    return symbol
+
+
+def audit_rotation_closes(
+    steps,
+    panel,
+    orders,
+    fee,
+    daily_audit,
+    cap_audit,
+    transfers,
+    actions,
+    locks,
+    blocked,
+    announced,
 ):
-    """Clip today's buys against post-close holdings and preexisting reservations."""
+    """Advance each sleeve once, then apply the two research policies to that close."""
+    raw = panel[0]
+    successors = {}
+    for i, day in enumerate(panel[-1]):
+        states = [next(sleeve) for sleeve in steps]
+        successors.update((transfers or {}).get(day, {}))
+        fresh = None
+        if daily_audit is not None:
+            featured, daily_events = daily_audit
+            start = len(daily_events["reservations"])
+            reserve_daily_fresh_entries(
+                states,
+                raw,
+                featured,
+                orders,
+                i,
+                fee,
+                daily_events,
+                actions,
+                locks,
+                blocked,
+                announced,
+                successors=successors if cap_audit is not None else None,
+            )
+            fresh = daily_events["reservations"][start:]
+        if cap_audit is not None and (i % 20 in rotation.PHASES or fresh):
+            cap_events, verified_marks = cap_audit
+            cap_issuer_reservations(
+                states,
+                i % 20,
+                raw,
+                day,
+                verified_marks.get(day, {}),
+                successors,
+                cap_events,
+                fresh=fresh if i % 20 not in rotation.PHASES else None,
+            )
 
-    def issuer(symbol):
-        while symbol in successors:
-            symbol = successors[symbol]
-        return symbol
 
+def cap_issuer_reservations(
+    states,
+    review_phase,
+    data,
+    day,
+    close_marks,
+    successors,
+    events,
+    *,
+    fresh=None,
+):
+    """Clip only today's new orders, in the original reservation order."""
     nav = sum(state["equity"] for state in states)
     ceiling = nav * 0.05
     marked, pending = Counter(), Counter()
     missing = set()
-    reviewing = next(state for state in states if state["sleeve"] == review_phase)
+    by_phase = {state["sleeve"]: state for state in states}
+    if fresh is None:
+        proposed = [
+            (review_phase, symbol) for symbol in by_phase[review_phase]["pending"][1]
+        ]
+    else:
+        proposed = [(int(row["sleeve"]), row["symbol"]) for row in fresh]
+    proposals = set(proposed)
     for state in states:
         for symbol, shares in sorted(state["book"].items()):
             series = data[symbol]
@@ -275,13 +324,14 @@ def cap_issuer_reservations(
             if close is None or not isfinite(close) or close <= 0:
                 missing.add(symbol)
             else:
-                marked[issuer(symbol)] += shares * close
-        if state is not reviewing:
-            for symbol, (quantity, limit) in state["pending"][1].items():
-                pending[issuer(symbol)] += quantity * limit
-    buys = reviewing["pending"][1]
-    for symbol, (requested, limit) in tuple(buys.items()):
-        company = issuer(symbol)
+                marked[effective_issuer(symbol, successors)] += shares * close
+        for symbol, (quantity, limit) in state["pending"][1].items():
+            if (state["sleeve"], symbol) not in proposals:
+                pending[effective_issuer(symbol, successors)] += quantity * limit
+    for phase, symbol in proposed:
+        buys = by_phase[phase]["pending"][1]
+        requested, limit = buys[symbol]
+        company = effective_issuer(symbol, successors)
         before = marked[company] + pending[company]
         headroom = max(0.0, ceiling - before)
         accepted = (
@@ -297,7 +347,7 @@ def cap_issuer_reservations(
         events.append(
             {
                 "decision": day.isoformat(),
-                "sleeve": review_phase,
+                "sleeve": phase,
                 "symbol": symbol,
                 "issuer": company,
                 "nav_inr": nav,
@@ -8996,6 +9046,8 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
     locks,
     blocked,
     announced,
+    *,
+    successors=None,
 ):
     days = featured[-1]
     day = days[i]
@@ -9011,6 +9063,8 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
     portfolio_held = set().union(
         *(set(state["book"]) | set(state["pending"][1]) for state in states)
     )
+    if successors:
+        portfolio_held = {effective_issuer(name, successors) for name in portfolio_held}
     breadth = 0.5 if featured[1][4][day] < 50 else 1.0
     sectors = featured[2]
     available = []
@@ -9031,12 +9085,13 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
             }
         )
     for name in orders[i]["breadth"]:
+        issuer = effective_issuer(name, successors) if successors else name
         events["assessment_counts"]["qualified"] += 1
         veto = precommitted.pullback_veto(day, name, actions, locks, blocked, announced)
         if veto:
             events["assessment_counts"][veto] += 1
             continue
-        if name in portfolio_held:
+        if issuer in portfolio_held:
             events["assessment_counts"]["already_held_or_reserved"] += 1
             continue
         if i + 1 == len(days):
@@ -9073,7 +9128,7 @@ def reserve_daily_fresh_entries(  # noqa: C901 - separate candidate, risk and ca
             option["budget"] -= reserve
             option["slots"] += 1
             option["counts"][industry] += 1
-            portfolio_held.add(name)
+            portfolio_held.add(issuer)
             state["pending"][1][name] = quantity, limit
             events["assessment_counts"]["reserved"] += 1
             events["reservations"].append(
@@ -11998,6 +12053,51 @@ def paper_daily_entry_morning(root, for_day, retained):
     return result
 
 
+def paper_morning_projection(root, destination, day):
+    """Require the linked assessment for new dedicated evening watchlists."""
+    dedicated = root.resolve() / "paper-observations-v1" / "rank-first"
+    observed = datetime.now(UTC)
+    schedules = tuple(
+        row for row in verified_paper_schedules(root) if row[0] <= observed
+    )
+    prior, following = paper_calendar_pair(root, day, morning=True, calendar=schedules)
+    candidate = destination / f"paper-rank-first-entry-{prior}.json"
+    projection = paper_morning(destination, prior, following)
+    opening = paper_followup_calendar(root, schedules, following, observed).get("open")
+    projection["projection_timing"] = (
+        "OPEN_UNVERIFIED"
+        if opening is None
+        else "HISTORICAL_ONLY"
+        if observed >= opening
+        else "BEFORE_OPEN"
+    )
+    if (
+        destination.resolve() == dedicated
+        and prior > date(2026, 12, 16)
+        and projection["decision"]["status"] == "WATCHLIST_ONLY"
+        and not candidate.exists()
+    ):
+        raise ValueError("missing evening assessment for the sealed paper watchlist")
+    if destination.resolve() == dedicated and (
+        candidate.exists() or candidate.is_symlink()
+    ):
+        follow = paper_daily_entry_morning(root, day, candidate)
+        if follow["decision"] != projection["decision"]:
+            raise ValueError("evening decision changed during projection")
+        projection["entry_assessment"] = follow["assessment"]
+        projection["paper_summary"] = follow["paper_summary"]
+        projection["morning_action_check"] = {
+            key: follow[key]
+            for key in (
+                "action_check_cutoff",
+                "upstox_action_evidence",
+                "nse_action_matches",
+                "action_vetoes",
+            )
+        }
+    return projection
+
+
 def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evidence and explicit horizon states
     from swing_trading_ai_assistant.historical_evaluation.outcome_evidence_adapter import (  # noqa: PLC0415
         inspect_actions,
@@ -12770,6 +12870,225 @@ def verify_issuer_cap_fills(days, fills, events):
             planned["filled"] = True
 
 
+def audit_supplemental_fills(days, fills, daily, capped=None):
+    opening_buys = {}
+    for day, phase, name, side, quantity, price, _, sleeve in fills:
+        if side != "BUY":
+            continue
+        key = str(day), name, str(sleeve)
+        if phase != "OPEN" or key in opening_buys:
+            raise ValueError("supplemental trial has a duplicate or non-opening buy")
+        opening_buys[key] = quantity, price
+    following = dict(zip(map(str, days[:-1]), map(str, days[1:]), strict=True))
+    cap_rows = (
+        {(r["decision"], r["symbol"], str(r["sleeve"])): r for r in capped}
+        if capped is not None
+        else None
+    )
+    issuers = set()
+    for row in daily["reservations"]:
+        review, opening, name, sleeve = (
+            row[k] for k in ("review", "opening", "symbol", "sleeve")
+        )
+        if following.get(review) != opening:
+            raise ValueError(
+                "supplemental reservation did not target the adjacent opening"
+            )
+        cap = cap_rows[review, name, sleeve] if cap_rows is not None else None
+        company = cap["issuer"] if cap is not None else name
+        if (opening, company) in issuers:
+            raise ValueError(
+                "supplemental reservations duplicate an issuer across sleeves"
+            )
+        issuers.add((opening, company))
+        quantity = cap["reserved"] if cap is not None else row["shares"]
+        if cap is not None:
+            if cap["requested"] != row["shares"] or cap["limit"] != row["limit"]:
+                raise ValueError(
+                    "issuer cap changed the native supplemental plan inputs"
+                )
+            row["capped_shares"] = quantity
+        fill = opening_buys.get((opening, name, sleeve))
+        if fill is not None and (fill[0] != quantity or fill[1] > row["limit"]):
+            raise ValueError("off-review fill differs from the sealed reservation")
+        row["filled_shares"] = fill[0] if fill is not None else 0
+    filled = [row for row in daily["reservations"] if row["filled_shares"]]
+    daily["filled_reservations"] = len(filled)
+    daily["supplemental_fill_days"] = len({row["opening"] for row in filled})
+
+
+def issuer_cap_interaction_accounts(  # noqa: C901 - frozen factorial controls with matched validation
+    panel,
+    features,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    verified_marks,
+    frozen,
+):
+    days = panel[-1]
+    daily_source = json.loads(
+        (study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json").read_bytes()
+    )
+    cap_source = json.loads(
+        (study.HERE / "nifty500_rank_first_issuer_cap_2026-12-17.json").read_bytes()
+    )
+    window = [str(days[0]), str(days[-1])]
+    if len(days) != 2961 or any(
+        source["window"] != window or source["sleeve_phases"] != list(rotation.PHASES)
+        for source in (daily_source, cap_source)
+    ):
+        raise ValueError(
+            "issuer-cap interaction requires the frozen corrected calendar and phases"
+        )
+    orders = {
+        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+        for i in range(len(days))
+    }
+    keys = (
+        *practical_gates.METRICS,
+        "sessions",
+        "new_entries",
+        "closed_round_trips",
+        "fees_inr",
+        "turnover_inr",
+        "mean_exposure_pct",
+    )
+    results = []
+    for bps in frozen["round_trip_bps"]:
+        retained = {
+            row["arm"]: row for row in daily_source["results"] if row["bps"] == bps
+        }
+        cap = next(
+            row["issuer_cap_trial"]
+            for row in cap_source["results"]
+            if row["bps"] == bps
+        )
+        controls = {}
+        for arm in ("reference", "daily_fresh_entries", "issuer_cap", "combined"):
+            daily = (
+                {
+                    "native_review_days": 0,
+                    "off_review_days": 0,
+                    "assessment_counts": Counter(),
+                    "reservations": [],
+                }
+                if arm in ("daily_fresh_entries", "combined")
+                else None
+            )
+            capped = [] if arm in ("issuer_cap", "combined") else None
+            curve, fills = matrix_account(
+                panel,
+                features,
+                {},
+                orders,
+                "breadth_buffer",
+                bps,
+                frozen["start_inr"],
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                whole_shares=True,
+                daily_entry_audit=(features, daily) if daily is not None else None,
+                issuer_cap_audit=(capped, verified_marks)
+                if capped is not None
+                else None,
+            )
+            check_eq_chronology_fills(fills, verified_marks)
+            if capped is not None:
+                verify_issuer_cap_fills(days, fills, capped)
+            if daily is not None:
+                audit_supplemental_fills(days, fills, daily, capped)
+            annual = []
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                verified_close_marks=verified_marks,
+                audit_rows=annual,
+            )
+            conflicts = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
+            valid = not conflicts and not metrics["held_unpriced_sessions"]
+            recovery = peak_drawdown_recovery(days, curve)
+            if arm != "combined":
+                if arm == "issuer_cap":
+                    expected = cap["capped_metrics"]
+                    parity = (
+                        cap["capped_valid"]
+                        and capped == cap["reservations"]
+                        and recovery == cap["capped_recovery"]
+                    )
+                else:
+                    previous = retained[arm]
+                    expected = previous["metrics"]
+                    parity = (
+                        previous["valid"]
+                        and (daily is None or daily == previous["assessment"])
+                        and isclose(
+                            curve[-1],
+                            previous["ending_nav_inr"],
+                            rel_tol=0,
+                            abs_tol=0.01,
+                        )
+                    )
+                if (
+                    not valid
+                    or not parity
+                    or any(
+                        not isclose(
+                            metrics[k], expected[k], rel_tol=1e-10, abs_tol=1e-8
+                        )
+                        for k in keys
+                    )
+                ):
+                    raise ValueError(f"failed to reproduce {arm} at {bps} bps")
+                controls[arm] = metrics
+            results.append(
+                {
+                    "arm": arm,
+                    "bps": bps,
+                    "valid": valid,
+                    "unresolved_held_events": conflicts,
+                    "ending_nav_inr": curve[-1],
+                    "metrics": metrics,
+                    "recovery": recovery,
+                    "dated_regimes": regime_metrics.summarize(days, curve, features[1]),
+                    "annual": annual,
+                    "daily_assessment": daily,
+                    "cap_reservations": capped,
+                    "controls": {
+                        name: practical_gates.compare(metrics, ref) if valid else None
+                        for name, ref in controls.items()
+                    }
+                    if arm == "combined"
+                    else None,
+                }
+            )
+            print(
+                f"issuer-cap interaction {arm} {bps} bps: accounting valid={valid}",
+                flush=True,
+            )
+    return results
+
+
 def verified_eq_long_reference(  # noqa: C901 - matched accounts and terminal fill reconciliation
     panel,
     features,
@@ -13465,6 +13784,51 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
+                if chronological_policy.get("issuer_cap_daily"):
+                    path = (
+                        study.HERE
+                        / "nifty500_rank_first_issuer_cap_daily_2026-12-17.json"
+                    )
+                    results = issuer_cap_interaction_accounts(
+                        expanded,
+                        features,
+                        combined_actions,
+                        action_locks,
+                        blocked,
+                        merged,
+                        announced,
+                        cross,
+                        transfers,
+                        bonus,
+                        uncertain,
+                        be_marks,
+                        chronological_policy,
+                    )
+                    payload = (
+                        json.dumps(
+                            {
+                                "window": [str(days[0]), str(days[-1])],
+                                "sleeve_phases": rotation.PHASES,
+                                "issuer_cap_pct": 5,
+                                "start_inr": chronological_policy["start_inr"],
+                                "source_sha256": chronological_policy["source_sha256"],
+                                "results": results,
+                            },
+                            indent=2,
+                            sort_keys=True,
+                            allow_nan=False,
+                        )
+                        + "\n"
+                    )
+                    try:
+                        with path.open("x") as output:
+                            output.write(payload)
+                    except FileExistsError:
+                        if path.read_text() != payload:
+                            raise ValueError(
+                                f"saved research evidence differs: {path.name}"
+                            ) from None
+                    return
                 long_reference = verified_eq_long_reference(
                     expanded,
                     features,
@@ -17273,6 +17637,7 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3 and sys.argv[1] in {
         "--nifty500-rank-first-drawdown",
         "--nifty500-rank-first-issuer-cap",
+        "--nifty500-rank-first-issuer-cap-daily",
     }:
         source = (
             study.HERE
@@ -17304,7 +17669,19 @@ if __name__ == "__main__":
             },
             "drawdown_attribution": sys.argv[1] == "--nifty500-rank-first-drawdown",
             "issuer_cap": sys.argv[1] == "--nifty500-rank-first-issuer-cap",
+            "issuer_cap_daily": sys.argv[1] == "--nifty500-rank-first-issuer-cap-daily",
         }
+        if attribution["issuer_cap_daily"]:
+            name = "nifty500_rank_first_issuer_cap_2026-12-17.json"
+            raw = (study.HERE / name).read_bytes()
+            cap_control = json.loads(raw)
+            for pinned in source_names:
+                if (
+                    cap_control["source_sha256"][pinned]
+                    != attribution["source_sha256"][pinned]
+                ):
+                    raise ValueError(f"cap control used a different source: {pinned}")
+            attribution["source_sha256"][name] = hashlib.sha256(raw).hexdigest()
         run_historical_quote_recovery(
             Path(sys.argv[2]),
             announced=True,
@@ -17405,40 +17782,7 @@ if __name__ == "__main__":
                     "paper artifacts require an isolated directory outside the market-data root"
                 )
             if sys.argv[1] == "--paper-morning":
-                observed = datetime.now(UTC)
-                schedules = tuple(
-                    row for row in verified_paper_schedules(root) if row[0] <= observed
-                )
-                prior, following = paper_calendar_pair(
-                    root, day, morning=True, calendar=schedules
-                )
-                candidate = destination / f"paper-rank-first-entry-{prior}.json"
-                projection = paper_morning(destination, prior, following)
-                opening = paper_followup_calendar(
-                    root, schedules, following, observed
-                ).get("open")
-                projection["projection_timing"] = (
-                    "OPEN_UNVERIFIED"
-                    if opening is None
-                    else "HISTORICAL_ONLY"
-                    if observed >= opening
-                    else "BEFORE_OPEN"
-                )
-                if destination == dedicated and (
-                    candidate.exists() or candidate.is_symlink()
-                ):
-                    follow = paper_daily_entry_morning(root, day, candidate)
-                    projection["entry_assessment"] = follow["assessment"]
-                    projection["paper_summary"] = follow["paper_summary"]
-                    projection["morning_action_check"] = {
-                        key: follow[key]
-                        for key in (
-                            "action_check_cutoff",
-                            "upstox_action_evidence",
-                            "nse_action_matches",
-                            "action_vetoes",
-                        )
-                    }
+                projection = paper_morning_projection(root, destination, day)
                 print(json.dumps(projection, indent=2))
             elif sys.argv[1] == "--paper-inception" or (
                 sys.argv[1] == "--paper-evening" and day > study.END

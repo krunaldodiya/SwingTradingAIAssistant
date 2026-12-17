@@ -1716,6 +1716,117 @@ def test_issuer_cap_replay_preserves_native_review_and_exit_dates():
     r.verify_issuer_cap_fills(days, capped, events)
 
 
+def test_combined_daily_cap_advances_each_sleeve_once_and_caps_off_review_buys():
+    days = [date(2025, 1, 6) + timedelta(days=i) for i in range(3)]
+    phases = (0, 5, 10, 15)
+    visited = []
+    raw = {
+        name: SimpleNamespace(
+            date_to_idx={day: i for i, day in enumerate(days)},
+            bars=[SimpleNamespace(close=100) for _ in days],
+        )
+        for name in ("CORE", "OLD", "NEW", "FRESH")
+    }
+    features = (
+        raw,
+        (days, {}, {}, {}, dict.fromkeys(days, 100)),
+        {name: name for name in raw},
+        None,
+        days,
+    )
+    orders = {
+        1: {"breadth": {"OLD": 0.1, "NEW": 0.1, "FRESH": 0.1}},
+        2: {"breadth": {}},
+    }
+    caps = []
+    daily = {
+        "native_review_days": 0,
+        "off_review_days": 0,
+        "assessment_counts": Counter(),
+        "reservations": [],
+    }
+
+    def sleeve(phase):
+        for i in range(len(days)):
+            visited.append((i, phase))
+            equity = 220_000 if phase == 0 else 20_000
+            yield {
+                "sleeve": phase,
+                "equity": equity,
+                "cash": equity,
+                "gross_mark": 0,
+                "missing": False,
+                "book": {"NEW": 1} if i == 1 and phase == 5 else {},
+                "pending": ({"NEW": 1}, {})
+                if i == 1 and phase == 5
+                else ({}, {"CORE": (50, 103)})
+                if i == 0 and phase == 0
+                else ({}, {}),
+            }
+
+    r.audit_rotation_closes(
+        [sleeve(phase) for phase in phases],
+        features,
+        orders,
+        0.00125,
+        (features, daily),
+        (caps, {}),
+        {days[1]: {"OLD": "NEW"}},
+        {},
+        {},
+        {},
+        {},
+    )
+    assert visited == [(i, phase) for i in range(len(days)) for phase in phases]
+    assert daily["assessment_counts"]["already_held_or_reserved"] == 2
+    assert [(row["symbol"], row["reserved"]) for row in caps] == [
+        ("CORE", 50),
+        ("FRESH", 135),
+    ]
+    fills = [
+        (days[1], "OPEN", "CORE", "BUY", 50, 100, 0, "0"),
+        (days[2], "OPEN", "FRESH", "BUY", 135, 100, 0, "0"),
+    ]
+    r.verify_issuer_cap_fills(days, fills, caps)
+    r.audit_supplemental_fills(days, fills, daily, caps)
+    assert daily["reservations"][0]["shares"] == 220
+    assert daily["reservations"][0]["capped_shares"] == 135
+    assert daily["filled_reservations"] == 1
+    with pytest.raises(ValueError, match="duplicate"):
+        r.audit_supplemental_fills(days, [*fills, fills[-1]], daily, caps)
+
+
+def test_supplemental_audit_rejects_two_aliases_for_one_issuer():
+    review, opening = date(2025, 1, 6), date(2025, 1, 7)
+    daily = {
+        "reservations": [
+            {
+                "review": str(review),
+                "opening": str(opening),
+                "symbol": name,
+                "sleeve": sleeve,
+                "shares": 1,
+                "limit": 100,
+            }
+            for name, sleeve in (("OLD", "0"), ("NEW", "5"))
+        ]
+    }
+    caps = [
+        {
+            "decision": str(review),
+            "symbol": name,
+            "sleeve": sleeve,
+            "issuer": "NEW",
+            "requested": 1,
+            "reserved": 1,
+            "limit": 100,
+        }
+        for name, sleeve in (("OLD", 0), ("NEW", 5))
+    ]
+    with pytest.raises(ValueError, match="duplicate an issuer"):
+        r.audit_supplemental_fills([review, opening], [], daily, caps)
+
+
 def test_drawdown_vintages_reconcile_peak_units_later_buys_and_custody():
     days = [date(2025, 1, 6) + timedelta(days=i) for i in range(4)]
     peak, ex_day, transfer, trough = days
@@ -3095,3 +3206,25 @@ def test_entry_assessment_requires_timely_receipt_after_legacy_cutoff(tmp_path):
                 )
         else:
             assert r.read_paper_entry_assessment(target, available_by=stamp) == report
+
+
+def test_morning_requires_post_cutover_companion_and_same_decision(
+    tmp_path, monkeypatch
+):
+    directory = tmp_path / "paper-observations-v1" / "rank-first"
+    directory.mkdir(parents=True)
+    day = date(2026, 12, 17)
+    following = date(2026, 12, 18)
+    watch = {"status": "WATCHLIST_ONLY", "shortlist": ["A"]}
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda _: ())
+    monkeypatch.setattr(r, "paper_calendar_pair", lambda *_a, **_k: (day, following))
+    monkeypatch.setattr(r, "paper_morning", lambda *_: {"decision": watch})
+    monkeypatch.setattr(r, "paper_followup_calendar", lambda *_: {})
+    with pytest.raises(ValueError, match="missing evening assessment"):
+        r.paper_morning_projection(tmp_path, directory, following)
+    (directory / f"paper-rank-first-entry-{day}.json").touch()
+    monkeypatch.setattr(
+        r, "paper_daily_entry_morning", lambda *_: {"decision": {"shortlist": ["B"]}}
+    )
+    with pytest.raises(ValueError, match="changed during projection"):
+        r.paper_morning_projection(tmp_path, directory, following)

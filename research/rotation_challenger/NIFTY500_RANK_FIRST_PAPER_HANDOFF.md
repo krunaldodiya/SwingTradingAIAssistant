@@ -122,3 +122,9 @@ The morning summary suppresses quantities and cost limits on a late projection e
 Read the four terminal states of the uncapped 25 bps Rank-first reference using the existing matrix account’s terminal state output. The corrected 2,961-session replay ending December 14 reproduced ₹48,66,976.87 in aggregate closing equity, 815 entries and 802 closures. All four allocations reconciled to the reference to within ₹0.01 with no unpriced holdings.
 
 Nine of the ten December 16 names were already held at the December 14 cutoff. They were CUPID, ATHERENERG, WELCORP, LAURUSLABS, RUBICON, SANSERA, CPPLUS, PAYTM and AETHER. KALYANKJIL was on a pending purchase plan, while RUBICON had a pending reduction. No post-cutoff fill is inferred. Each of the ten ticker and ISIN pairs matched a unique positive-volume EQ row on December 14, 15 and 16. These observations do not establish December 16 holdings. The independent December 16 paper account began with cash and no positions.
+
+### December 17, 2026 · Incomplete evening records
+
+Starting with December 17 watchlists, a dedicated morning projection requires the matching evening entry assessment. If evening retention stopped after the watchlist, the morning reader reports incomplete evidence. It also checks that the action assessment belongs to the same decision read at the start of the projection. The archived December 16 watchlist remains readable as historical evidence. Its actual December 17 projection retained the original digest.
+
+The December 14 historical example near the start of this document used an older accounting revision. Its ₹49,51,047.35 closing equity is superseded for comparisons by the corrected ₹48,66,976.87 reference above. Preserve the earlier receipt solely as evidence of that historical handoff.
