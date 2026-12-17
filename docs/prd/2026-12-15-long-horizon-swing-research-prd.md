@@ -824,3 +824,16 @@ Test one diversification constraint on stock selection. For each original review
 Measure changes to the membership of each shortlist separately from rank movements. Report measured versus missing comparisons and rejections across industry boundaries. Reproduce the corrected native 2015–26 controls at 25/50 bps. Evaluate net growth, win rate, exposure, drawdown, recovery, fees and regimes. This is a within-allocation screen and cannot certify whole-account diversification. Do not tune the cutoff on this replay.
 
 **Decision · retain native ranking.** [Correlation screen](../../research/rotation_challenger/NIFTY500_RANK_FIRST_CORRELATION.md) changed 187 slots on 137 of 593 reviews. Of 223 rejected candidates, 163 crossed industry boundaries. Native annual balance chains reproduced at both costs. The screen returned 14.30%/13.29% net CAGR, with 51.39%/50.36% wins and 23.54%/24.53% drawdown. At normal costs the unrounded drawdown improvement was 0.9961 points, below one point. The stress ceiling cleared, but both win rates deteriorated materially and recovery lengthened. Separately, on the sealed December 16 names, the maximum observed 60-session correlation across all 45 pairs was 0.4555 and no change was triggered. This observation did not alter the saved shortlist.
+
+### 17 December 2026 · R1 market direction and investable controls
+
+For [paired month-end returns](../../research/rotation_challenger/nifty500_rank_first_rolling_tri_2026-12-17.csv), use only one-month rows. Verify each strategy return against [monthly NAV](../../research/rotation_challenger/nifty500_rank_first_monthly_nav_2026-12-17.csv) and each index return against consecutive official Nifty 500 TRI closes. The 142 pairs run from February 2015 through November 2026. January lacks a preceding index close in this series and December is partial. Grouping by the realized index return is retrospective and cannot be used to decide exposure that month.
+
+| Gross TRI direction | Months | Mean net Rank-First | Mean TRI | Ahead | Positive strategy months | Ahead by ≥1 pp | Behind by ≥1 pp |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Rising | 88 | +2.89% | +3.85% | 33 | 67 | 24 | 47 |
+| Falling | 54 | −1.64% | −3.43% | 39 | 20 | 32 | 13 |
+
+These are arithmetic monthly averages at 25 bps round trip for the strategy. Outperformance in declining months frequently meant a smaller loss. Compare participation during advances before imposing more exposure cuts. The gross dividend index and simulated portfolio differ in dividend treatment.
+
+**R1 protocol before results.** Compare zero-interest cash and an equal-weight portfolio of the dated eligible EQ universe with Rank-First on both the corrected long replay and 2021–25 chronology at 25 and 50 bps. Set equal targets at each month's first eligible close, with execution at the next open using whole shares and available cash only. Keep unsettled sales out of purchase funding. Report residual cash, exclusions and valuation gaps. Treat incomplete membership and unresolved corporate actions as limitations on the comparison. No change to the scheduled scanner.
