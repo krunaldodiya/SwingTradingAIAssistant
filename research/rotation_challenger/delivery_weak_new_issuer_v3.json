@@ -1,0 +1,349 @@
+{
+  "current_sources_sha256": {
+    "delivery_weak_new_issuer_v3.py": "e0ec2f78b7c184f969a0762ba857ae708112dacc68abb0412f8ab4d508bac04b",
+    "portfolio_research.py": "9b13678b4378171fbc5dc7492fc4c5fbfa46d0097c59addb125a1e32f3c402d3",
+    "precommitted.py": "27d2eb829b8389a458ca5e7631e50ae8c0ce93eb7c12ecc3bc8f5952b2a469eb"
+  },
+  "engine_version": "synchronized_delivery_capacity_v3",
+  "frozen_reference_sha256": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "predeclared_prd_commit": "09d6b295c205691915c3e87c0c9d04469e23129c",
+  "results": [
+    {
+      "arm": "synchronized_control",
+      "clipped_exit_attempts_checked": 572,
+      "closing_queue": {
+        "distinct_instruments": 1,
+        "mark_basis_by_instrument": {
+          "same_day_eq_close": 1
+        },
+        "marked_value_inr": 157066.56,
+        "shares": 882.0,
+        "sleeve_orders": 4,
+        "through": "2026-12-14"
+      },
+      "complete_years": {
+        "cagr": 12.888963722930091,
+        "closed_round_trips": 1250,
+        "company_openings": {
+          "days_with_new_issuer_openings": 1007,
+          "existing_issuer_buy_fills": 5220,
+          "new_issuer_buy_fills": 1259,
+          "new_issuer_openings": 1258
+        },
+        "dd": -26.95172417359152,
+        "fees_inr": 754950.4878216033,
+        "mean_cash_pct": 30.85797676766265,
+        "mean_exposure_pct": 69.14202323233735,
+        "recovery": {
+          "max_drawdown_pct": 26.95172417359152,
+          "peak": "2018-09-07",
+          "peak_to_recovery_sessions": 496,
+          "recovery": "2020-09-14",
+          "trough": "2020-03-23",
+          "trough_to_recovery_sessions": 119
+        },
+        "through": "2025-12-31",
+        "turnover_inr": 350848456.08999985,
+        "win_rate_pct": 46.88
+      },
+      "extra_round_trip_bps": 0,
+      "fills_sha256": "248345ac2ccb19bc185b8bb45e149e7346a49ece9a9ebc714f546155d35dd33f",
+      "full_period": {
+        "cagr": 13.658381878867655,
+        "closed_round_trips": 1339,
+        "company_openings": {
+          "days_with_new_issuer_openings": 1079,
+          "existing_issuer_buy_fills": 5672,
+          "new_issuer_buy_fills": 1350,
+          "new_issuer_openings": 1349
+        },
+        "dd": -26.95172417359152,
+        "fees_inr": 849996.2184403697,
+        "mean_cash_pct": 30.929697932035758,
+        "mean_exposure_pct": 69.07030206796425,
+        "recovery": {
+          "max_drawdown_pct": 26.95172417359152,
+          "peak": "2018-09-07",
+          "peak_to_recovery_sessions": 496,
+          "recovery": "2020-09-14",
+          "trough": "2020-03-23",
+          "trough_to_recovery_sessions": 119
+        },
+        "turnover_inr": 405861245.8099996,
+        "win_rate_pct": 46.7513069454817
+      },
+      "matched_reference": true,
+      "nav_sha256": "2cb8039ba036f7b5c6412a21c44ed473e98443f72ce3521ea02b1a3774c54cd4",
+      "serialization_reordered": true
+    },
+    {
+      "arm": "synchronized_control",
+      "clipped_exit_attempts_checked": 570,
+      "closing_queue": {
+        "distinct_instruments": 1,
+        "mark_basis_by_instrument": {
+          "same_day_eq_close": 1
+        },
+        "marked_value_inr": 121806.72000000002,
+        "shares": 684.0,
+        "sleeve_orders": 4,
+        "through": "2026-12-14"
+      },
+      "complete_years": {
+        "cagr": 10.483874582942754,
+        "closed_round_trips": 1263,
+        "company_openings": {
+          "days_with_new_issuer_openings": 1006,
+          "existing_issuer_buy_fills": 5223,
+          "new_issuer_buy_fills": 1272,
+          "new_issuer_openings": 1271
+        },
+        "dd": -29.662584180371386,
+        "fees_inr": 1071063.452675308,
+        "mean_cash_pct": 30.882931101915307,
+        "mean_exposure_pct": 69.1170688980847,
+        "recovery": {
+          "max_drawdown_pct": 29.662584180371386,
+          "peak": "2018-09-07",
+          "peak_to_recovery_sessions": 546,
+          "recovery": "2020-11-24",
+          "trough": "2020-03-23",
+          "trough_to_recovery_sessions": 169
+        },
+        "through": "2025-12-31",
+        "turnover_inr": 301787889.7799997,
+        "win_rate_pct": 45.36817102137767
+      },
+      "extra_round_trip_bps": 25,
+      "fills_sha256": "825ebf29d7434953e9635c3ce5b3f3f067009d170edbfa08a957e4ae2efc4ce2",
+      "full_period": {
+        "cagr": 11.221402474644337,
+        "closed_round_trips": 1351,
+        "company_openings": {
+          "days_with_new_issuer_openings": 1078,
+          "existing_issuer_buy_fills": 5661,
+          "new_issuer_buy_fills": 1362,
+          "new_issuer_openings": 1361
+        },
+        "dd": -29.662584180371386,
+        "fees_inr": 1205588.5212916804,
+        "mean_cash_pct": 30.975418569411794,
+        "mean_exposure_pct": 69.0245814305882,
+        "recovery": {
+          "max_drawdown_pct": 29.662584180371386,
+          "peak": "2018-09-07",
+          "peak_to_recovery_sessions": 546,
+          "recovery": "2020-11-24",
+          "trough": "2020-03-23",
+          "trough_to_recovery_sessions": 169
+        },
+        "turnover_inr": 344673505.5199998,
+        "win_rate_pct": 45.15173945225759
+      },
+      "matched_reference": true,
+      "nav_sha256": "de4e5b11233337be6b3b4ded29de44c3f07a3689e3eb9bd6df51b69144f9c645",
+      "serialization_reordered": true
+    },
+    {
+      "arm": "half_new_issuer_weak_close",
+      "closing_queue": {
+        "distinct_instruments": 1,
+        "mark_basis_by_instrument": {
+          "same_day_eq_close": 1
+        },
+        "marked_value_inr": 158491.2,
+        "shares": 890.0,
+        "sleeve_orders": 4,
+        "through": "2026-12-14"
+      },
+      "complete_years": {
+        "cagr": 12.936655872194859,
+        "closed_round_trips": 1256,
+        "company_openings": {
+          "days_with_new_issuer_openings": 1013,
+          "existing_issuer_buy_fills": 5403,
+          "new_issuer_buy_fills": 1264,
+          "new_issuer_openings": 1264
+        },
+        "dd": -26.906349605798063,
+        "fees_inr": 753500.425973672,
+        "mean_cash_pct": 31.022621703164884,
+        "mean_exposure_pct": 68.97737829683511,
+        "recovery": {
+          "max_drawdown_pct": 26.906349605798063,
+          "peak": "2018-09-07",
+          "peak_to_recovery_sessions": 496,
+          "recovery": "2020-09-14",
+          "trough": "2020-03-23",
+          "trough_to_recovery_sessions": 119
+        },
+        "through": "2025-12-31",
+        "turnover_inr": 349868485.67000014,
+        "win_rate_pct": 46.496815286624205
+      },
+      "extra_round_trip_bps": 0,
+      "fills_sha256": "4c1863f7ad5b263f5c4f874568bcd0e2662a665ca7350fbed02a62ec221e9441",
+      "full_period": {
+        "cagr": 13.756808265396758,
+        "closed_round_trips": 1344,
+        "company_openings": {
+          "days_with_new_issuer_openings": 1085,
+          "existing_issuer_buy_fills": 5860,
+          "new_issuer_buy_fills": 1354,
+          "new_issuer_openings": 1354
+        },
+        "dd": -26.906349605798063,
+        "fees_inr": 848382.7692406594,
+        "mean_cash_pct": 31.094997721020054,
+        "mean_exposure_pct": 68.90500227897995,
+        "recovery": {
+          "max_drawdown_pct": 26.906349605798063,
+          "peak": "2018-09-07",
+          "peak_to_recovery_sessions": 496,
+          "recovery": "2020-09-14",
+          "trough": "2020-03-23",
+          "trough_to_recovery_sessions": 119
+        },
+        "turnover_inr": 404784254.4099998,
+        "win_rate_pct": 46.354166666666664
+      },
+      "nav_sha256": "c0b98a9bd0e6ed5f7d6ce29e6de9632c6e8d86b2f4b510d8288871205d7f8ea4",
+      "participation": {
+        "buy_clipped_attempt_notional_inr": 0.0,
+        "buy_clipped_attempts": 0,
+        "buy_fills": 7214,
+        "buy_partial_attempts": 0,
+        "gross_traded_instrument_sessions": 13358,
+        "max_gross_participation_pct": 0.4999645061576151,
+        "p95_gross_participation_pct": 0.016442751179965,
+        "queued_exits_at_cutoff": {
+          "distinct_instruments": 1,
+          "shares": 890,
+          "sleeve_orders": 4
+        },
+        "sell_clipped_attempt_notional_inr": 28911468.19999999,
+        "sell_clipped_attempts": 573,
+        "sell_fills": 6184,
+        "sell_partial_attempts": 4,
+        "traded_instrument_sessions_above_half_pct": 0,
+        "traded_instrument_sessions_above_one_pct": 0,
+        "traded_instrument_sessions_both_sides": 0,
+        "traded_instrument_sessions_multiple_sleeves": 15,
+        "traded_instrument_sessions_without_prior_reference": 0
+      },
+      "released_reservation_cash_inr": "3348467.986992285603757046329",
+      "reservation_counts": {
+        "closes_with_reduced_reservations": 238,
+        "existing_or_other_pending": 854,
+        "halved": 303,
+        "median_unavailable": 0,
+        "released_shares": 7604,
+        "rounded_to_zero": 11,
+        "weak_closes": 735
+      }
+    },
+    {
+      "arm": "half_new_issuer_weak_close",
+      "closing_queue": {
+        "distinct_instruments": 1,
+        "mark_basis_by_instrument": {
+          "same_day_eq_close": 1
+        },
+        "marked_value_inr": 123053.28000000001,
+        "shares": 691.0,
+        "sleeve_orders": 4,
+        "through": "2026-12-14"
+      },
+      "complete_years": {
+        "cagr": 10.469459260864177,
+        "closed_round_trips": 1259,
+        "company_openings": {
+          "days_with_new_issuer_openings": 1001,
+          "existing_issuer_buy_fills": 5401,
+          "new_issuer_buy_fills": 1267,
+          "new_issuer_openings": 1267
+        },
+        "dd": -28.77237286132418,
+        "fees_inr": 1064093.8325515855,
+        "mean_cash_pct": 31.07418813979359,
+        "mean_exposure_pct": 68.92581186020641,
+        "recovery": {
+          "max_drawdown_pct": 28.77237286132418,
+          "peak": "2018-01-23",
+          "peak_to_recovery_sessions": 700,
+          "recovery": "2020-11-23",
+          "trough": "2020-03-23",
+          "trough_to_recovery_sessions": 168
+        },
+        "through": "2025-12-31",
+        "turnover_inr": 299362942.45000005,
+        "win_rate_pct": 45.353455123113584
+      },
+      "extra_round_trip_bps": 25,
+      "fills_sha256": "1de3e9061d922cfbc3793de868dffb4724050a638685e0afbeedab851fc7260a",
+      "full_period": {
+        "cagr": 11.328023827319944,
+        "closed_round_trips": 1346,
+        "company_openings": {
+          "days_with_new_issuer_openings": 1071,
+          "existing_issuer_buy_fills": 5860,
+          "new_issuer_buy_fills": 1355,
+          "new_issuer_openings": 1355
+        },
+        "dd": -28.77237286132418,
+        "fees_inr": 1197500.2650417017,
+        "mean_cash_pct": 31.169221321398094,
+        "mean_exposure_pct": 68.8307786786019,
+        "recovery": {
+          "max_drawdown_pct": 28.77237286132418,
+          "peak": "2018-01-23",
+          "peak_to_recovery_sessions": 700,
+          "recovery": "2020-11-23",
+          "trough": "2020-03-23",
+          "trough_to_recovery_sessions": 168
+        },
+        "turnover_inr": 341827799.4600003,
+        "win_rate_pct": 45.09658246656761
+      },
+      "nav_sha256": "a4c2f83a0fac790997d9119608e3ef3267ae0f02a21238bf1c4d122b05d14af8",
+      "participation": {
+        "buy_clipped_attempt_notional_inr": 0.0,
+        "buy_clipped_attempts": 0,
+        "buy_fills": 7215,
+        "buy_partial_attempts": 0,
+        "gross_traded_instrument_sessions": 13338,
+        "max_gross_participation_pct": 0.4999645061576151,
+        "p95_gross_participation_pct": 0.013512592097087984,
+        "queued_exits_at_cutoff": {
+          "distinct_instruments": 1,
+          "shares": 691,
+          "sleeve_orders": 4
+        },
+        "sell_clipped_attempt_notional_inr": 24695901.85000001,
+        "sell_clipped_attempts": 569,
+        "sell_fills": 6163,
+        "sell_partial_attempts": 1,
+        "traded_instrument_sessions_above_half_pct": 0,
+        "traded_instrument_sessions_above_one_pct": 0,
+        "traded_instrument_sessions_both_sides": 0,
+        "traded_instrument_sessions_multiple_sleeves": 14,
+        "traded_instrument_sessions_without_prior_reference": 0
+      },
+      "released_reservation_cash_inr": "2904808.400600838041470646269",
+      "reservation_counts": {
+        "closes_with_reduced_reservations": 244,
+        "existing_or_other_pending": 842,
+        "halved": 312,
+        "median_unavailable": 0,
+        "released_shares": 6617,
+        "rounded_to_zero": 11,
+        "weak_closes": 735
+      }
+    }
+  ],
+  "sessions": 2961,
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ]
+}

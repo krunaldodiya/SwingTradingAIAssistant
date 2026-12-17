@@ -166,7 +166,38 @@ def verify_delivery_capacity_transfers(
                 )
 
 
-def run_rotation(
+def observe_delivery_capacity_close(states, day, reviewed_sleeve, observer):
+    """Let the opted-in research observer only reduce funded buy quantities."""
+    if len(states) != len(rotation.PHASES) or {
+        state["sleeve"] for state in states
+    } != set(rotation.PHASES):
+        raise ValueError("delivery capacity v3 requires all four closing allocations")
+    snapshots = [
+        {
+            "sleeve": state["sleeve"],
+            "book": dict(state["book"]),
+            "pending": tuple(dict(side) for side in state["pending"]),
+        }
+        for state in states
+    ]
+    state = next(s for s in states if s["sleeve"] == reviewed_sleeve)
+    buys = state["pending"][1]
+    reduced = observer(snapshots, day, reviewed_sleeve)
+    for name, (shares, limit) in reduced.items():
+        if name not in buys or (
+            int(shares) != shares
+            or not 0 < shares <= buys[name][0]
+            or limit != buys[name][1]
+        ):
+            raise ValueError(
+                "delivery capacity v3 observer changed a funded buy limit or increased shares"
+            )
+    kept = {name: reduced[name] for name in buys if name in reduced}
+    buys.clear()
+    buys.update(kept)
+
+
+def run_rotation(  # noqa: C901 - synchronize the independently scoped research modes
     panel,
     orders,
     model,
@@ -203,7 +234,21 @@ def run_rotation(
     review_delay_audit=None,
     delivery_execution=None,
     delivery_capacity_v2=False,
+    delivery_capacity_v3_observer=None,
 ):
+    synchronized_delivery = delivery_capacity_v3_observer is not None
+    if synchronized_delivery and (
+        not callable(delivery_capacity_v3_observer)
+        or not delivery_capacity_v2
+        or daily_entry_audit is not None
+        or daily_issuer_audit is not None
+        or issuer_cap_audit is not None
+        or followup is not None
+        or review_delay_audit is not None
+    ):
+        raise ValueError(
+            "delivery capacity v3 requires only its scoped daily close observer"
+        )
     if delivery_capacity_v2:
         verify_delivery_capacity_transfers(
             panel,
@@ -295,12 +340,20 @@ def run_rotation(
                 review_schedule=review_schedule,
                 observe_close=daily_entry_audit is not None
                 or issuer_cap_audit is not None
-                or daily_issuer_audit is not None,
+                or daily_issuer_audit is not None
+                or synchronized_delivery,
                 review_delay_audit=review_delay_audit,
                 delivery_capacity_v2=delivery_capacity_v2,
+                delivery_capacity_v3=synchronized_delivery,
             )
             for phase in rotation.PHASES
         ]
+        if synchronized_delivery:
+            for day in panel[-1]:
+                states = [next(sleeve) for sleeve in steps]
+                observe_delivery_capacity_close(
+                    states, day, review_schedule[day], delivery_capacity_v3_observer
+                )
         if followup is not None:
             mode, featured, evidence = followup
             for i in range(len(panel[-1])):
@@ -2313,10 +2366,13 @@ def matrix_account(
     review_delay_audit=None,
     delivery_execution=None,
     delivery_capacity_v2=False,
+    delivery_capacity_v3_observer=None,
 ):
     data, cross, industries, _, _ = panel
     fills = delivery_execution.fills if delivery_execution is not None else []
-    if delivery_capacity_v2 and delivery_execution is None:
+    if (
+        delivery_capacity_v2 or delivery_capacity_v3_observer is not None
+    ) and delivery_execution is None:
         raise ValueError("delivery capacity v2 requires delivery fee accounting")
     if delivery_execution is not None and (fills or model in PROFILES):
         raise ValueError("delivery replay requires an empty research fill ledger")
@@ -2378,6 +2434,7 @@ def matrix_account(
             review_delay_audit=review_delay_audit,
             delivery_execution=delivery_execution,
             delivery_capacity_v2=delivery_capacity_v2,
+            delivery_capacity_v3_observer=delivery_capacity_v3_observer,
         )
     for day, phase, symbol, side, _, price, _, _ in fills:
         series = data[symbol]

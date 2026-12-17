@@ -708,7 +708,10 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     observe_close=False,
     review_delay_audit=None,
     delivery_capacity_v2=False,
+    delivery_capacity_v3=False,
 ):
+    if delivery_capacity_v3 and (not delivery_capacity_v2 or not observe_close):
+        raise ValueError("delivery capacity v3 requires synchronized capped closes")
     if delivery_capacity_v2 and (
         not isinstance(liquidity, LiquidityBudget)
         or liquidity.participation != 0.005
@@ -718,7 +721,7 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
         or not reserve_by_rank
         or not whole_shares
         or retry_followup
-        or observe_close
+        or (observe_close and not delivery_capacity_v3)
         or allocation_events is not None
     ):
         raise ValueError("delivery capacity v2 requires a daily whole-share sleeve")
