@@ -261,3 +261,80 @@ def test_daily_source_binding_fails_closed(change):
         case["ranking"].reverse()
     with pytest.raises(ValueError):
         shadow._bound_preview(saved, diagnostic, roster, raw, case)
+
+
+@pytest.mark.parametrize("stress", [0, 25])
+@pytest.mark.parametrize("cash", [21, 30, 350])
+def test_end_to_end_offline_planner_parity(stress, cash):
+    """A11. Use independently assembled native engine inputs and a pending sale."""
+    engine = shadow.research
+    case = sealed_case()
+    case.update(
+        cash=cash,
+        pending_cash=0,
+        holdings={"C": 5},
+        extra_bps=stress,
+        closes={"A": 20.0, "B": 21.0, "C": 100.0},
+        median_pct=3,
+    )
+    case["symbols"]["C"] = ("INE003A01010", "other")
+    case["action_states"]["C"] = "ACTION_COVERAGE_VERIFIED"
+    ledger = shadow.delivery.DeliveryExecution([], {}, extra_bps=stress)
+    days = ["earlier", case["session"]]
+    schedule = engine.daily_rank_first_schedule(days)
+    assert schedule[case["session"]] == case["phase"]
+    planner, _ = engine.rotation_execution(
+        engine.buffer.buffered_plan,
+        ledger,
+        0,
+        "breadth_buffer",
+        ledger.fills,
+        schedule,
+        days,
+    )
+    sales, buys = planner(
+        {"C": 5},
+        cash,
+        {"A": 0.1, "B": 0.1},
+        case["closes"],
+        500 + cash,
+        0,
+        whole_shares=True,
+        reserve_by_rank=True,
+    )
+    assert sales == {"C": 5}
+    assert list(buys) == {21: [], 30: ["A"], 350: ["A", "B"]}[cash]
+    if cash == 21:
+        _, free_buys = engine.buffer.buffered_plan(
+            {"C": 5},
+            cash,
+            {"A": 0.1, "B": 0.1},
+            case["closes"],
+            500 + cash,
+            0,
+            whole_shares=True,
+            reserve_by_rank=True,
+        )
+        assert free_buys["A"][0] == 1
+    evening = shadow.evening(case)
+    digest = engine.paper_digest(evening)
+    assert evening["plan"]["reductions"] == [{"symbol": "C", "shares": 5}]
+    assert evening["plan"]["sale_proceeds_reserved_inr"] == 0
+    morning = shadow.morning(evening, case, case["action_states"])
+    for report in (evening["plan"], morning):
+        assert [
+            (a["symbol"], a["shares"], a["maximum_modeled_open_inr"])
+            for a in report["additions"]
+        ] == [(s, q, p) for s, (q, p) in buys.items()]
+        assert report["cash_reserved_inr"] <= cash
+    blocked = shadow.morning(
+        evening, case, {**case["action_states"], "A": "KNOWN_ACTION_ON_NEXT_SESSION"}
+    )
+    assert blocked["additions"] == [
+        a for a in morning["additions"] if a["symbol"] != "A"
+    ]
+    with pytest.raises(ValueError, match="mismatch"):
+        shadow.morning(
+            evening, {**case, "extra_bps": 25 - stress}, case["action_states"]
+        )
+    assert engine.paper_digest(evening) == digest
