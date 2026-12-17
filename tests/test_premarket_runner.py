@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -247,4 +248,9 @@ def test_daily_projection_never_initializes_cash(tmp_path: Path) -> None:
             seed.write_text("{}")
     worker.write_text("raise SystemExit(3)\n")
     assert _run(repo, tmp_path, SWING_DAILY_PAPER="1").returncode == 3
+    assert json.loads(output.read_text()) == {
+        "status": "BLOCKED",
+        "research_only": True,
+        "confirmed_paper_limits": [],
+    }
     assert not list(output.parent.glob(".morning-*"))

@@ -172,8 +172,13 @@ if [ "${SWING_DAILY_PAPER:-0}" = 1 ]; then
     "$REPO/research/rotation_challenger/portfolio_research.py" \
     "$command_name" "$STORE" "$STAMP" > "$report" 2>> "$LOG"
   code=$?
-  if [ "$code" -ne 0 ]; then
+  # A failed retry must not leave the old projection looking current.
+  # The sealed research receipts remain independent and immutable.
+  if [ "$code" -ne 0 ] || [ ! -s "$report" ]; then
+    printf '%s\n' '{"status":"BLOCKED","research_only":true,"confirmed_paper_limits":[]}' > "$report" || exit 75
+    mv -fT -- "$report" "$STORE/daily-scan/rank-first-morning-$STAMP.json" || exit 75
     echo "daily paper unavailable for $STAMP" >&2
+    [ "$code" -ne 0 ] || exit 75
     exit "$code"
   fi
   mv -fT -- "$report" "$STORE/daily-scan/rank-first-morning-$STAMP.json" || exit 75
