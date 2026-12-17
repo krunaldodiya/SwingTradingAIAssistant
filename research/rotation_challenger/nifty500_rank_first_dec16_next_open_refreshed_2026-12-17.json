@@ -1,0 +1,435 @@
+{
+  "schema": "rank-first-paper-followup@v1",
+  "decision_digest": "3aa440033fecac539120cffab2611e65267d2c65d4c7f83113eaf629e7172b8e",
+  "inception_digest": "e94322d34113b9d42551c7845c58f95593840f0ab257ea8490bf4fe9369524b9",
+  "profile": "nifty500-industry-buffered-breadth-rank-first",
+  "decision_session": "2026-12-16",
+  "decision_recorded_at": "2026-12-16T12:55:54.636317+00:00",
+  "as_of": "2026-12-17T11:09:00.063060+00:00",
+  "calendar_gap": null,
+  "price_sources": {
+    "2026-12-16": {
+      "state": "PRICE_VERIFIED",
+      "digest": "d2185b610a39f4ca1c5aeb6033b68610a16d6af9ba55c6d6f7e29ec7b526e0e4",
+      "available_revisions": [
+        "d2185b610a39f4ca1c5aeb6033b68610a16d6af9ba55c6d6f7e29ec7b526e0e4"
+      ],
+      "retrieved_at": "2026-12-16T11:15:34.513406+00:00"
+    },
+    "2026-12-17": {
+      "state": "PRICE_VERIFIED",
+      "digest": "b9405960c18a10d0a271023b1d9613bc3ef495a2cedf5f9aa35bc0ad9cb776d3",
+      "available_revisions": [
+        "b9405960c18a10d0a271023b1d9613bc3ef495a2cedf5f9aa35bc0ad9cb776d3"
+      ],
+      "retrieved_at": "2026-12-17T11:03:27.551757+00:00"
+    }
+  },
+  "calendar_sources": {
+    "2026-12-16": [
+      "cdaa2719fbfc8152db7fcc00a6c52679ef20b4264424a2fb36cedbb6608dca07"
+    ],
+    "2026-12-17": [
+      "6a02bce3d1137733b970646c30ad9007c856f54f66f167e1b99994994793f611"
+    ]
+  },
+  "calendar_facts": {
+    "2026-12-16": [
+      "TRADING",
+      "2026-12-16T03:45:00+00:00",
+      "2026-12-16T10:00:00+00:00"
+    ],
+    "2026-12-17": [
+      "TRADING",
+      "2026-12-17T03:45:00+00:00",
+      "2026-12-17T10:00:00+00:00"
+    ]
+  },
+  "next_open": {
+    "observation_only": true,
+    "session": "2026-12-17",
+    "rows": [
+      {
+        "symbol": "CUPID",
+        "isin": "INE509F01029",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "f4050e39c8099f50c38dc838c74b4db230ac7cbeda956cd8d9dd55edf9bd33c2",
+          "retrieved_at": "2026-12-17T11:08:49.189711+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "445.90",
+        "official_open": "444.25",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": -0.37003812514016593,
+          "opening_limit": "459.2770"
+        }
+      },
+      {
+        "symbol": "ATHERENERG",
+        "isin": "INE0LEZ01016",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "216ab80f2185049de61edb84bc94f19ee3f62278bbe9ee1bf8105b6193a226b1",
+          "retrieved_at": "2026-12-17T11:08:49.586765+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "2050.10",
+        "official_open": "2063.40",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": 0.6487488415199258,
+          "opening_limit": "2111.6030"
+        }
+      },
+      {
+        "symbol": "WELCORP",
+        "isin": "INE191B01025",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "6094010f56060409521bc530974314afea3d135440aa8fc2c34a3e75b1cb12e5",
+          "retrieved_at": "2026-12-17T11:08:49.982908+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "2189.20",
+        "official_open": "2225.00",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": 1.635300566416956,
+          "opening_limit": "2254.8760"
+        }
+      },
+      {
+        "symbol": "LAURUSLABS",
+        "isin": "INE947Q01028",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "2fd78db073e15f0721b676c14856c87d886fce1892bdb5957ef85485fa3c93f4",
+          "retrieved_at": "2026-12-17T11:08:50.376118+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "2662.00",
+        "official_open": "2670.00",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": 0.3005259203606311,
+          "opening_limit": "2741.8600"
+        }
+      },
+      {
+        "symbol": "RUBICON",
+        "isin": "INE506V01022",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "aad0f344dae8c2f12e1ffc3d74231f35befd44ff2272b9b92d7852fc44cc4f02",
+          "retrieved_at": "2026-12-17T11:08:50.783324+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "2130.80",
+        "official_open": "2132.90",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": 0.09855453350854139,
+          "opening_limit": "2194.7240"
+        }
+      },
+      {
+        "symbol": "SANSERA",
+        "isin": "INE953O01021",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "aa79be5eb00a10c6c70773baf5c42270a458a5d9e554ebbd2d5eb262fe857c14",
+          "retrieved_at": "2026-12-17T11:08:51.182304+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "5271.70",
+        "official_open": "5236.20",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": -0.6734070603410665,
+          "opening_limit": "5429.8510"
+        }
+      },
+      {
+        "symbol": "CPPLUS",
+        "isin": "INE819V01029",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "824b982e7934869df7864be61d288576ea826c706cacb1e0b649703f7fdfb3c6",
+          "retrieved_at": "2026-12-17T11:08:51.577875+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "4351.50",
+        "official_open": "4345.00",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": -0.14937377915661265,
+          "opening_limit": "4482.0450"
+        }
+      },
+      {
+        "symbol": "KALYANKJIL",
+        "isin": "INE303R01014",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "8675ede34da4b246f931f6ff7c0f11a7a420691bef13b4234419cfc6313354df",
+          "retrieved_at": "2026-12-17T11:08:51.976740+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "702.85",
+        "official_open": "704.00",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": 0.1636195489791563,
+          "opening_limit": "723.9355"
+        }
+      },
+      {
+        "symbol": "PAYTM",
+        "isin": "INE982J01020",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "46399ee96073948f0388a4ee4e4b8b9241174745b5aea90e31f153829f6ecc7b",
+          "retrieved_at": "2026-12-17T11:08:52.372366+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "1650.40",
+        "official_open": "1660.00",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": 0.58167716917111,
+          "opening_limit": "1699.9120"
+        }
+      },
+      {
+        "symbol": "AETHER",
+        "isin": "INE0BWX01014",
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": {
+          "state": "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+          "snapshot_sha256": "e1122fdec027dabb6cecd091ec81129cf3b94c6d567f08fb0a64568bcf9b4798",
+          "retrieved_at": "2026-12-17T11:08:52.770034+00:00",
+          "observed_event_digests": []
+        },
+        "anchor_close": "1922.20",
+        "official_open": "1932.10",
+        "provisional_opening_diagnostic": {
+          "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT",
+          "opening_gap_pct": 0.5150348558942878,
+          "opening_limit": "1979.8660"
+        }
+      }
+    ],
+    "counts": {
+      "OPEN_PRICE_OBSERVED": 10
+    },
+    "provisional_counts": {
+      "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT": 10
+    }
+  },
+  "counts": {
+    "5": {
+      "PENDING_SESSIONS": 10
+    },
+    "20": {
+      "PENDING_SESSIONS": 10
+    }
+  },
+  "provisional_counts": {
+    "5": {},
+    "20": {}
+  },
+  "rows": [
+    {
+      "symbol": "CUPID",
+      "isin": "INE509F01029",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "ATHERENERG",
+      "isin": "INE0LEZ01016",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "WELCORP",
+      "isin": "INE191B01025",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "LAURUSLABS",
+      "isin": "INE947Q01028",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "RUBICON",
+      "isin": "INE506V01022",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "SANSERA",
+      "isin": "INE953O01021",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "CPPLUS",
+      "isin": "INE819V01029",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "KALYANKJIL",
+      "isin": "INE303R01014",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "PAYTM",
+      "isin": "INE982J01020",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "AETHER",
+      "isin": "INE0BWX01014",
+      "horizon": 5,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "CUPID",
+      "isin": "INE509F01029",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "ATHERENERG",
+      "isin": "INE0LEZ01016",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "WELCORP",
+      "isin": "INE191B01025",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "LAURUSLABS",
+      "isin": "INE947Q01028",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "RUBICON",
+      "isin": "INE506V01022",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "SANSERA",
+      "isin": "INE953O01021",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "CPPLUS",
+      "isin": "INE819V01029",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "KALYANKJIL",
+      "isin": "INE303R01014",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "PAYTM",
+      "isin": "INE982J01020",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    },
+    {
+      "symbol": "AETHER",
+      "isin": "INE0BWX01014",
+      "horizon": 20,
+      "completed_sessions": 1,
+      "entry_session": "2026-12-17",
+      "terminal_session": null,
+      "state": "PENDING_SESSIONS"
+    }
+  ],
+  "digest": "78276f0c37e264e0f8fc64cdade1dfb5fea51e9988024390ef8be1ca7a11e53e"
+}
