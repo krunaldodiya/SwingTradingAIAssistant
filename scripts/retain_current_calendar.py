@@ -46,12 +46,18 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(UTC)
     coverage_to = now.astimezone(_IST).date()
     coverage_from = coverage_to - timedelta(days=args.coverage_days - 1)
+    # The adapter stamps each response and the final schedule from the live
+    # clock. Its cutoff bounds acquisition and determines the coverage date.
+    midnight = datetime.combine(
+        coverage_to + timedelta(days=1), datetime.min.time(), tzinfo=_IST
+    ).astimezone(UTC)
+    deadline = min(now + timedelta(minutes=5), midnight - timedelta(microseconds=1))
     try:
         calendar = acquire_current_calendar_evidence_v1(
             transport=BoundedOfficialHttpSessionV1(),
-            clock=lambda: now,
+            clock=lambda: datetime.now(UTC),
             coverage_from=coverage_from,
-            as_of=now,
+            as_of=deadline,
         )
     except Exception:  # noqa: BLE001 - sanitized acquisition boundary
         sys.stderr.write("calendar_unavailable: official schedule unavailable\n")
