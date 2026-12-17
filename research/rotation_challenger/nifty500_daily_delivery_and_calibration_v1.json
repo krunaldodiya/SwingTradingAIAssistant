@@ -1,0 +1,425 @@
+{
+  "results": [
+    {
+      "bps": 25,
+      "calibration": {
+        "observed": 7445,
+        "scores": {
+          "2015": {
+            "actual": 0.3954983922829582,
+            "conditional_expected": 0.5112320320734024,
+            "conditional_loss": 0.2636237816547187,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.54717504232806,
+            "pooled_loss": 0.2649827595484287,
+            "scored": 311,
+            "wins": 123
+          },
+          "2016": {
+            "actual": 0.5809352517985612,
+            "conditional_expected": 0.5274493144634648,
+            "conditional_loss": 0.25403477944901637,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5036410937350619,
+            "pooled_loss": 0.2545072338535062,
+            "scored": 556,
+            "wins": 323
+          },
+          "2017": {
+            "actual": 0.5382165605095541,
+            "conditional_expected": 0.5325423696796273,
+            "conditional_loss": 0.24936074082077803,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5364720760583261,
+            "pooled_loss": 0.25060626977200673,
+            "scored": 628,
+            "wins": 338
+          },
+          "2018": {
+            "actual": 0.4830827067669173,
+            "conditional_expected": 0.5359249284776993,
+            "conditional_loss": 0.2565377515336319,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.52549435076851,
+            "pooled_loss": 0.25250459796414443,
+            "scored": 532,
+            "wins": 257
+          },
+          "2019": {
+            "actual": 0.5396113602391629,
+            "conditional_expected": 0.5226546657796061,
+            "conditional_loss": 0.2518530863139461,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5208522470269203,
+            "pooled_loss": 0.24939111469147135,
+            "scored": 669,
+            "wins": 361
+          },
+          "2020": {
+            "actual": 0.5376344086021505,
+            "conditional_expected": 0.5227683324583926,
+            "conditional_loss": 0.24999955700984355,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5218309578440103,
+            "pooled_loss": 0.24966672772603266,
+            "scored": 651,
+            "wins": 350
+          },
+          "2021": {
+            "actual": 0.5028142589118199,
+            "conditional_expected": 0.5222293047367702,
+            "conditional_loss": 0.2523892348902701,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5261896616154991,
+            "pooled_loss": 0.2507714124740532,
+            "scored": 533,
+            "wins": 268
+          },
+          "2022": {
+            "actual": 0.46774193548387094,
+            "conditional_expected": 0.5191366953699974,
+            "conditional_loss": 0.25195639022816985,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5184188528818965,
+            "pooled_loss": 0.2522330856459936,
+            "scored": 744,
+            "wins": 348
+          },
+          "2023": {
+            "actual": 0.6793760831889082,
+            "conditional_expected": 0.5202422337878594,
+            "conditional_loss": 0.2456195365297427,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5178238271362484,
+            "pooled_loss": 0.24306830114664907,
+            "scored": 577,
+            "wins": 392
+          },
+          "2024": {
+            "actual": 0.49432739059967584,
+            "conditional_expected": 0.5299226145863223,
+            "conditional_loss": 0.2521316962050562,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5320272452744609,
+            "pooled_loss": 0.25159817100168386,
+            "scored": 617,
+            "wins": 305
+          },
+          "2025": {
+            "actual": 0.45885634588563456,
+            "conditional_expected": 0.5249217850246363,
+            "conditional_loss": 0.2527582286080873,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5242626567770351,
+            "pooled_loss": 0.2532457431574332,
+            "scored": 717,
+            "wins": 329
+          },
+          "2026": {
+            "actual": 0.48869565217391303,
+            "conditional_expected": 0.5170713363118693,
+            "conditional_loss": 0.25088250162358083,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5192898930954543,
+            "pooled_loss": 0.25094636430942735,
+            "scored": 575,
+            "wins": 281
+          },
+          "all": {
+            "actual": 0.5168776371308017,
+            "conditional_expected": 0.5242186621490508,
+            "conditional_loss": 0.25208132530029065,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5235613698576439,
+            "pooled_loss": 0.2514324833213559,
+            "scored": 7110,
+            "wins": 3675
+          },
+          "existing_allocation_add": {
+            "actual": 0.5002048340843916,
+            "conditional_expected": 0.47603087134822486,
+            "conditional_loss": 0.2528815169002255,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5241017282086592,
+            "pooled_loss": 0.2524559014585053,
+            "scored": 2441,
+            "wins": 1221
+          },
+          "existing_company_new_allocation": {
+            "actual": 0.5269044740024184,
+            "conditional_expected": 0.5526727953603345,
+            "conditional_loss": 0.252059252148032,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.523491328383288,
+            "pooled_loss": 0.2509160950639629,
+            "scored": 3308,
+            "wins": 1743
+          },
+          "new_portfolio_company": {
+            "actual": 0.5224099926524615,
+            "conditional_expected": 0.5414854694098031,
+            "conditional_loss": 0.25069980457451835,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5227624591025557,
+            "pooled_loss": 0.25085206354374906,
+            "scored": 1361,
+            "wins": 711
+          }
+        },
+        "unavailable": {
+          "action_or_forced_exit": 379,
+          "missing_price": 43,
+          "opening_action_entitlement": 17,
+          "right_censored": 28
+        }
+      },
+      "fees": {
+        "components": {
+          "brokerage": "243673.56472999999996600",
+          "demat": "138560",
+          "exchange": "15096.77438342193000623588787",
+          "gst": "71608.06773146141999503905978",
+          "ipft": "0.49176762707000000020313",
+          "sebi": "491.76762707000000020313",
+          "stamp": "36883.7605260000000123090",
+          "stt": "491767.62707000000020313"
+        },
+        "debit_groups": 6928,
+        "delivery": "998082.0538355804201829172808",
+        "mixed_sides": 0,
+        "orders": 14874,
+        "reference": "614709.53383750000967986",
+        "sales": 6962,
+        "turnover": "491767627.07000000020313"
+      },
+      "ledger_sha256": "a2413927d7e1e6c5e14e4ff4dcae514dd597e9b1baef1378b1eada6589c33be3"
+    },
+    {
+      "bps": 50,
+      "calibration": {
+        "observed": 7449,
+        "scores": {
+          "2015": {
+            "actual": 0.3942307692307692,
+            "conditional_expected": 0.5188849363148511,
+            "conditional_loss": 0.2646315129278512,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5483027778528424,
+            "pooled_loss": 0.26461724313863233,
+            "scored": 312,
+            "wins": 123
+          },
+          "2016": {
+            "actual": 0.5648312611012434,
+            "conditional_expected": 0.521882399991513,
+            "conditional_loss": 0.2546365906465809,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.499132255364763,
+            "pooled_loss": 0.2548419747727186,
+            "scored": 563,
+            "wins": 318
+          },
+          "2017": {
+            "actual": 0.5264797507788161,
+            "conditional_expected": 0.5252263290623931,
+            "conditional_loss": 0.25035491075888766,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5279964540334784,
+            "pooled_loss": 0.25131146347406624,
+            "scored": 642,
+            "wins": 338
+          },
+          "2018": {
+            "actual": 0.46226415094339623,
+            "conditional_expected": 0.5248612760766772,
+            "conditional_loss": 0.25663677697334075,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.515108531903171,
+            "pooled_loss": 0.25236546648324815,
+            "scored": 530,
+            "wins": 245
+          },
+          "2019": {
+            "actual": 0.530827067669173,
+            "conditional_expected": 0.5110085796583549,
+            "conditional_loss": 0.2518152375887166,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.508793843112089,
+            "pooled_loss": 0.2500736604604586,
+            "scored": 665,
+            "wins": 353
+          },
+          "2020": {
+            "actual": 0.5364341085271318,
+            "conditional_expected": 0.5130037375541499,
+            "conditional_loss": 0.2504222166716004,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5115988855315026,
+            "pooled_loss": 0.25002493364006645,
+            "scored": 645,
+            "wins": 346
+          },
+          "2021": {
+            "actual": 0.48592870544090055,
+            "conditional_expected": 0.5124146657583495,
+            "conditional_loss": 0.25224740974127535,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5162604149791784,
+            "pooled_loss": 0.25102440210208216,
+            "scored": 533,
+            "wins": 259
+          },
+          "2022": {
+            "actual": 0.45539280958721706,
+            "conditional_expected": 0.5088454742031517,
+            "conditional_loss": 0.25106092738810587,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5082444515320915,
+            "pooled_loss": 0.25146461140201604,
+            "scored": 751,
+            "wins": 342
+          },
+          "2023": {
+            "actual": 0.6701940035273368,
+            "conditional_expected": 0.5095212107525144,
+            "conditional_loss": 0.2485620143027474,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5070907724280043,
+            "pooled_loss": 0.24679534219273755,
+            "scored": 567,
+            "wins": 380
+          },
+          "2024": {
+            "actual": 0.4927302100161551,
+            "conditional_expected": 0.5191395147328536,
+            "conditional_loss": 0.2516650895401981,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5213393244660304,
+            "pooled_loss": 0.2509816983673722,
+            "scored": 619,
+            "wins": 305
+          },
+          "2025": {
+            "actual": 0.45492957746478874,
+            "conditional_expected": 0.51558814501946,
+            "conditional_loss": 0.25175582568693516,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5148529731861826,
+            "pooled_loss": 0.25219903463038,
+            "scored": 710,
+            "wins": 323
+          },
+          "2026": {
+            "actual": 0.49040139616055844,
+            "conditional_expected": 0.5079787322464524,
+            "conditional_loss": 0.25062854565534726,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5103680291023436,
+            "pooled_loss": 0.2504209745794544,
+            "scored": 573,
+            "wins": 281
+          },
+          "all": {
+            "actual": 0.5081575246132208,
+            "conditional_expected": 0.515391988429325,
+            "conditional_loss": 0.252280873574419,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5144116377537916,
+            "pooled_loss": 0.2516436607122953,
+            "scored": 7110,
+            "wins": 3613
+          },
+          "existing_allocation_add": {
+            "actual": 0.49141455437448894,
+            "conditional_expected": 0.4704859242427082,
+            "conditional_loss": 0.2525712102310106,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5154029345468687,
+            "pooled_loss": 0.2524885521839194,
+            "scored": 2446,
+            "wins": 1202
+          },
+          "existing_company_new_allocation": {
+            "actual": 0.5178896300788357,
+            "conditional_expected": 0.5423354450510214,
+            "conditional_loss": 0.2526407767576686,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.51429272603742,
+            "pooled_loss": 0.2513032217530618,
+            "scored": 3298,
+            "wins": 1708
+          },
+          "new_portfolio_company": {
+            "actual": 0.5146412884333821,
+            "conditional_expected": 0.5307512220033396,
+            "conditional_loss": 0.25089205647311386,
+            "fixed_expected": 0.5,
+            "fixed_loss": 0.25,
+            "pooled_expected": 0.5129236867177284,
+            "pooled_loss": 0.2509527113330569,
+            "scored": 1366,
+            "wins": 703
+          }
+        },
+        "unavailable": {
+          "action_or_forced_exit": 375,
+          "missing_price": 43,
+          "opening_action_entitlement": 17,
+          "right_censored": 31
+        }
+      },
+      "fees": {
+        "components": {
+          "brokerage": "237665.521219999999990",
+          "demat": "138600",
+          "exchange": "12623.07780789534000793937538",
+          "gst": "70074.03578096195999967568572",
+          "ipft": "0.41118856666000000025862",
+          "sebi": "411.18856666000000025862",
+          "stamp": "30815.7109260000000110910",
+          "stt": "411188.56666000000025862"
+        },
+        "debit_groups": 6930,
+        "delivery": "901378.5121500839602675849397",
+        "mixed_sides": 0,
+        "orders": 14879,
+        "reference": "1027971.41665000001649921",
+        "sales": 6964,
+        "turnover": "411188566.66000000025862"
+      },
+      "ledger_sha256": "12f081b618a9d33195686431fb4ffd3993b9020a34f926b5b853ef9629e4329a"
+    }
+  ],
+  "source_sha256": "61e4bd3a05ddd4266a866f03a42dda3498abaeeab8015c608ff0d04776e66055"
+}

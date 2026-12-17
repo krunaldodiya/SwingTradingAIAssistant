@@ -21,7 +21,7 @@ from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from fractions import Fraction
-from functools import cache
+from functools import cache, partial
 from itertools import cycle, pairwise
 from math import ceil, isclose, isfinite, log1p, prod, sqrt
 from pathlib import Path, PurePosixPath
@@ -34,6 +34,9 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from zipfile import BadZipFile, ZipFile
 
 import breadth_buffer_study as buffer
+import daily_company_outcomes
+import daily_delivery_fee_evidence
+import delivery_costs
 import portfolio_utilization as utilization
 import practical_gates
 import precommitted
@@ -102,6 +105,23 @@ def build_orders(panel):
     return result
 
 
+def rotation_execution(
+    plan, delivery_execution, bps, model, fills, review_schedule, days
+):
+    execute = precommitted.execute
+    if delivery_execution is not None:
+        if (
+            bps
+            or model != "breadth_buffer"
+            or fills is not delivery_execution.fills
+            or review_schedule != daily_rank_first_schedule(days)
+        ):
+            raise ValueError("delivery charges require the isolated daily replay")
+        plan = delivery_execution.planner(plan)
+        execute = delivery_execution.executor(execute)
+    return plan, execute
+
+
 def run_rotation(
     panel,
     orders,
@@ -137,6 +157,7 @@ def run_rotation(
     daily_issuer_audit=None,
     issuer_cap_audit=None,
     review_delay_audit=None,
+    delivery_execution=None,
 ):
     if followup is not None and daily_entry_audit is not None:
         raise ValueError(
@@ -174,7 +195,13 @@ def run_rotation(
     )
     plan = buffer.buffered_plan if model == "breadth_buffer" else buffer.ORIGINAL_PLAN
     cash_shortfall = followup is not None and followup[0] == "cash_shortfall"
-    with patch.object(precommitted, "plan", plan):
+    plan, execute = rotation_execution(
+        plan, delivery_execution, bps, model, fills, review_schedule, panel[-1]
+    )
+    with (
+        patch.object(precommitted, "plan", plan),
+        patch.object(precommitted, "execute", execute),
+    ):
         steps = [
             precommitted.simulation_steps(
                 panel,
@@ -2228,9 +2255,12 @@ def matrix_account(
     daily_issuer_audit=None,
     issuer_cap_audit=None,
     review_delay_audit=None,
+    delivery_execution=None,
 ):
     data, cross, industries, _, _ = panel
-    fills = []
+    fills = delivery_execution.fills if delivery_execution is not None else []
+    if delivery_execution is not None and (fills or model in PROFILES):
+        raise ValueError("delivery replay requires an empty research fill ledger")
     if model in PROFILES:
         curve, *_ = precommitted_controls.replay(
             data,
@@ -2287,6 +2317,7 @@ def matrix_account(
             daily_issuer_audit=daily_issuer_audit,
             issuer_cap_audit=issuer_cap_audit,
             review_delay_audit=review_delay_audit,
+            delivery_execution=delivery_execution,
         )
     for day, phase, symbol, side, _, price, _, _ in fills:
         series = data[symbol]
@@ -10618,7 +10649,19 @@ def daily_switching_frozen_source():
     return json.loads(data), digest
 
 
-def daily_company_activity(days, fills, reasons, holdings, plans, lookup):
+def daily_company_fill_kind(reason, issuer, held):
+    if reason == "retained_add":
+        return "existing_allocation_add"
+    if issuer is None or None in held:
+        return "unresolved_company"
+    if issuer in held:
+        return "existing_company_new_allocation"
+    return "new_portfolio_company"
+
+
+def daily_company_activity(
+    days, fills, reasons, holdings, plans, lookup, *, observations=None
+):
     """Measure issuer entries against the preceding verified decision-close book."""
     decisions = {opening: close for close, opening in pairwise(days)}
     by_day = dict(zip(days, holdings, strict=True))
@@ -10641,16 +10684,12 @@ def daily_company_activity(days, fills, reasons, holdings, plans, lookup):
             occupied[review] = {lookup(review, symbol) for symbol in by_day[review]}
         held = occupied[review]
         issuer = lookup(review, name)
-        if reason[5] == "retained_add":
-            kind = "existing_allocation_add"
-        elif issuer is None or None in held:
-            kind = "unresolved_company"
-        elif issuer in held:
-            kind = "existing_company_new_allocation"
-        else:
-            kind = "new_portfolio_company"
+        kind = daily_company_fill_kind(reason[5], issuer, held)
+        if kind == "new_portfolio_company":
             new_issuers.add(issuer)
         entries[review][kind] += 1
+        if observations is not None:
+            observations.append((review, fill, kind, issuer))
         if issuer is not None:
             held.add(issuer)
     return entries, len(new_issuers)
@@ -10956,6 +10995,62 @@ def audit_daily_switching_result(
     )
 
 
+def verify_frozen_company_account(account, reference):
+    expected = next(
+        row
+        for row in reference["results"]
+        if (row["arm"], row["bps"]) == (account["arm"], account["bps"])
+    )
+    if account != {
+        key: value
+        for key, value in expected.items()
+        if key != "matched_drawdown_episodes"
+    }:
+        raise ValueError("daily company study changed the frozen downside account")
+
+
+def audit_filled_daily_company_outcomes(
+    account,
+    panel,
+    fills,
+    reasons,
+    holdings,
+    plans,
+    actions,
+    regimes,
+    context,
+    reference,
+):
+    verify_frozen_company_account(account, reference)
+    days = panel[-1]
+    observations = []
+    daily_company_activity(
+        days,
+        fills,
+        reasons,
+        holdings,
+        plans,
+        context["lookup"],
+        observations=observations,
+    )
+    if len(observations) != sum(fill[3] == "BUY" for fill in fills):
+        raise ValueError(
+            "daily company outcome sample does not reconcile to filled buys"
+        )
+    account["filled_20_session_company_outcomes"] = (
+        daily_company_outcomes.company_outcome_diagnostic(
+            days,
+            observations,
+            panel[0],
+            actions,
+            context["unsafe"],
+            context["dividends"],
+            account["bps"],
+            regimes,
+        )
+    )
+
+
 def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and retention under matched accounting
     panel,
     features,
@@ -10973,9 +11068,16 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     sideways_trial=False,
     downside_trial=False,
     switching_lookup=None,
+    company_context=None,
+    fee_context=None,
 ):
     switching_trial = switching_lookup is not None
-    downside_trial = downside_trial or switching_trial
+    downside_trial = (
+        downside_trial
+        or switching_trial
+        or company_context is not None
+        or fee_context is not None
+    )
     sideways_trial = sideways_trial or downside_trial
     days = panel[-1]
     source = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
@@ -11003,7 +11105,9 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     downsize_reviews = {}
     episode_bounds = {}
     switching_frozen, switching_sha = (
-        daily_switching_frozen_source() if switching_trial else (None, None)
+        daily_switching_frozen_source()
+        if switching_trial or company_context is not None or fee_context is not None
+        else (None, None)
     )
     rally_reviews = {}
     if sideways_trial:
@@ -11039,7 +11143,7 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
         )
 
     previous_rankings = {}
-    if switching_trial:
+    if switching_trial or company_context is not None or fee_context is not None:
         if (
             switching_frozen["sideways_control_sha256"] != downside_sha
             or switching_frozen["engine_sha256"] != daily_frozen["engine_sha256"]
@@ -11116,13 +11220,18 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
         arms = ("daily_top20_sideways", "daily_top20_sideways_bear_80")
     if switching_trial:
         arms = ("daily_top20_sideways_bear_80", "daily_bear_80_rally_retention")
+    if company_context is not None or fee_context is not None:
+        arms = ("daily_top20_sideways_bear_80",)
     results = []
+    private_fill_csv = {}
     for bps in (25, 50):
         for arm in arms:
             is_daily = arm.startswith("daily")
             reasons = [] if sideways_trial else None
             daily_marks = [] if downside_trial else None
-            active_symbols = [] if switching_trial else None
+            active_symbols = (
+                [] if switching_trial or company_context is not None else None
+            )
             rally_reviews.clear()
             downsize_reviews.clear()
             holdings_at_review.clear()
@@ -11254,7 +11363,11 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                 account["complete_years"]["net_profit_inr"] = (
                     account["complete_years"]["ending_nav_inr"] - curve[0]
                 )
-                if not switching_trial:
+                if (
+                    not switching_trial
+                    and company_context is None
+                    and fee_context is None
+                ):
                     account["matched_drawdown_episodes"] = (
                         daily_downside_episode_metrics(
                             days, curve, daily_marks, episode_bounds
@@ -11294,7 +11407,33 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                     previous_rankings,
                     switching_frozen,
                 )
+            if fee_context is not None:
+                verify_frozen_company_account(results[-1], switching_frozen)
+                private_fill_csv[bps] = daily_delivery_fee_evidence.delivery_fill_csv(
+                    fills, fee_context["security_ids"], bps
+                )
+            if company_context is not None:
+                audit_filled_daily_company_outcomes(
+                    results[-1],
+                    panel,
+                    fills,
+                    reasons,
+                    active_symbols,
+                    plans,
+                    actions,
+                    regime_evidence,
+                    company_context,
+                    switching_frozen,
+                )
             print(f"daily-only {arm} at {bps} bps valid={valid}", flush=True)
+    if fee_context is not None:
+        for bps, content in private_fill_csv.items():
+            path = daily_delivery_fee_evidence.retain_delivery_fill_csv(
+                fee_context["root"], content, bps
+            )
+            print(f"verified private delivery ledger retained: {path}", flush=True)
+        if company_context is None:
+            return
     payload = {
         "window": frozen["window"],
         "sessions": len(days),
@@ -11343,6 +11482,17 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                     for day, names in previous_rankings.items()
                 ]
             ),
+        )
+    if company_context is not None:
+        path = study.HERE / "nifty500_daily_company_outcomes_v1.json"
+        payload.update(
+            downside_control_sha256=switching_sha,
+            outcome_horizon_sessions=daily_company_outcomes.HORIZON,
+            outcome_basis="actual filled next-open entry to twentieth observed EQ close; modeled exit fee",
+            outcome_module_sha256=hashlib.sha256(
+                Path(daily_company_outcomes.__file__).read_bytes()
+            ).hexdigest(),
+            retained_action_source_counts=company_context["source_counts"],
         )
     content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     try:
@@ -19314,6 +19464,10 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "daily_sideways_retention",
             "daily_downside",
             "daily_switching",
+            "daily_company_outcomes",
+            "daily_delivery_fee_evidence",
+            "daily_delivery_replay",
+            "daily_company_outcomes_delivery",
             "daily_issuer_limit",
             "daily_persistence",
             "daily_entry",
@@ -19506,6 +19660,10 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "daily_sideways_retention",
             "daily_downside",
             "daily_switching",
+            "daily_company_outcomes",
+            "daily_delivery_fee_evidence",
+            "daily_delivery_replay",
+            "daily_company_outcomes_delivery",
             "daily_issuer_limit",
             "daily_persistence",
             "daily_entry",
@@ -19524,6 +19682,10 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "daily_sideways_retention",
                 "daily_downside",
                 "daily_switching",
+                "daily_company_outcomes",
+                "daily_delivery_fee_evidence",
+                "daily_delivery_replay",
+                "daily_company_outcomes_delivery",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -19583,6 +19745,10 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "daily_sideways_retention",
                 "daily_downside",
                 "daily_switching",
+                "daily_company_outcomes",
+                "daily_delivery_fee_evidence",
+                "daily_delivery_replay",
+                "daily_company_outcomes_delivery",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -19821,6 +19987,10 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "daily_sideways_retention",
                 "daily_downside",
                 "daily_switching",
+                "daily_company_outcomes",
+                "daily_delivery_fee_evidence",
+                "daily_delivery_replay",
+                "daily_company_outcomes_delivery",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -19853,8 +20023,66 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     "daily_sideways_retention",
                     "daily_downside",
                     "daily_switching",
+                    "daily_company_outcomes",
+                    "daily_delivery_fee_evidence",
+                    "daily_delivery_replay",
+                    "daily_company_outcomes_delivery",
                 }:
-                    expanded_rank_first_daily_only(
+                    company_context = None
+                    fee_context = None
+                    quoted_keys = {
+                        isin: name
+                        for isin, name in key_by_isin.items()
+                        if name in expanded[0]
+                    }
+                    if residual_trial in {
+                        "daily_delivery_fee_evidence",
+                        "daily_delivery_replay",
+                        "daily_company_outcomes_delivery",
+                    }:
+                        fee_context = {
+                            "root": root,
+                            "security_ids": {
+                                name: isin for isin, name in quoted_keys.items()
+                            },
+                        }
+                        if len(fee_context["security_ids"]) != len(quoted_keys):
+                            raise ValueError(
+                                "delivery evidence has ambiguous stable security identities"
+                            )
+                    if residual_trial in {
+                        "daily_company_outcomes",
+                        "daily_company_outcomes_delivery",
+                    }:
+                        unsafe, dividends, sources = switch_action_evidence(
+                            root,
+                            expanded,
+                            features[1][0],
+                            quoted_keys,
+                            combined_actions,
+                            action_locks,
+                            announced,
+                            transfers,
+                            uncertain,
+                            bonus,
+                        )
+                        company_context = {
+                            "lookup": dated_retry_issuer_lookup(
+                                expanded[0], quoted_keys
+                            ),
+                            "unsafe": unsafe,
+                            "dividends": dividends,
+                            "source_counts": {
+                                str(year): len(receipts)
+                                for year, receipts in sources.items()
+                            },
+                        }
+                    run_daily = (
+                        partial(delivery_costs.run_study, sys.modules[__name__])
+                        if residual_trial == "daily_delivery_replay"
+                        else expanded_rank_first_daily_only
+                    )
+                    run_daily(
                         expanded,
                         features,
                         combined_actions,
@@ -19874,6 +20102,8 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         )
                         if residual_trial == "daily_switching"
                         else None,
+                        company_context=company_context,
+                        fee_context=fee_context,
                     )
                 elif residual_trial in {
                     "cash_shortfall_retry",
@@ -23569,6 +23799,10 @@ if __name__ == "__main__":
         "--nifty500-rank-first-daily-sideways-retention",
         "--nifty500-rank-first-daily-downside",
         "--nifty500-rank-first-daily-switching",
+        "--nifty500-daily-company-outcomes",
+        "--nifty500-daily-delivery-fee-evidence",
+        "--nifty500-daily-delivery-replay",
+        "--nifty500-daily-company-outcomes-with-delivery-evidence",
         "--nifty500-rank-first-daily-issuer-limit",
         "--nifty500-rank-first-daily-two-close",
         "--nifty500-daily-fresh-entries",
@@ -23596,6 +23830,10 @@ if __name__ == "__main__":
                 "--nifty500-rank-first-daily-sideways-retention": "daily_sideways_retention",
                 "--nifty500-rank-first-daily-downside": "daily_downside",
                 "--nifty500-rank-first-daily-switching": "daily_switching",
+                "--nifty500-daily-company-outcomes": "daily_company_outcomes",
+                "--nifty500-daily-delivery-fee-evidence": "daily_delivery_fee_evidence",
+                "--nifty500-daily-delivery-replay": "daily_delivery_replay",
+                "--nifty500-daily-company-outcomes-with-delivery-evidence": "daily_company_outcomes_delivery",
                 "--nifty500-rank-first-daily-issuer-limit": "daily_issuer_limit",
                 "--nifty500-rank-first-daily-two-close": "daily_persistence",
                 "--nifty500-daily-fresh-entries": "daily_entry",
