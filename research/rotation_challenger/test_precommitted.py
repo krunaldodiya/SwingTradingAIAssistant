@@ -193,6 +193,102 @@ def test_delayed_trim_never_uses_anticipated_sale_proceeds_and_forced_exit_stays
     assert research.verify_delayed_review_fills(days, fills, reservations) == 1
 
 
+def test_delayed_chronology_uses_absolute_review_phases_after_flat_start():
+    days = [date(2021, 1, 1) + timedelta(days=i) for i in range(5)]
+    series = w.prepare_symbol_series(
+        [w.DailyBar(d, 100, 100, 100, 100, 1000) for d in days]
+    )
+    orders = {2: {"breadth": {"A": 1}}}
+    fills, reservations = [], []
+    with patch.object(core, "plan", buffered_plan):
+        simulate(
+            ({"A": series}, (days, {}), {}, None, days),
+            orders,
+            "breadth",
+            5,
+            25,
+            {},
+            capital=1_000,
+            whole_shares=True,
+            reserve_by_rank=True,
+            fills=fills,
+            review_schedule={days[2]: 5},
+            review_delay_audit=reservations,
+        )
+    assert [
+        (row["review"], row["sleeve"], row["quantity"]) for row in reservations
+    ] == [(str(days[2]), "5", 9)]
+    assert len(fills) == 1 and fills[0][0] == days[4]
+    assert research.verify_delayed_review_fills(days, fills, reservations) == 0
+
+
+def test_execution_regime_counts_use_prior_close_and_closed_episode_exit():
+    days = [date(2021, 1, 1) + timedelta(days=i) for i in range(6)]
+    cross = (days, dict(zip(days, [3, 3, 2, -3, 3, -4], strict=True)), {}, {}, {})
+    scored, nav = days[1:], [100, 101, 102, 100, 102, 103]
+    closed = [
+        {"exit": str(days[1]), "net_pnl": 10},
+        {"exit": str(days[4]), "net_pnl": -10},
+        {"exit": str(days[5]), "net_pnl": 2},
+    ]
+    breakdown = research.execution_regime_episodes(scored, nav, cross, closed)
+    assert [
+        (
+            label,
+            row["sessions"],
+            row["contiguous_regime_runs"],
+            row["closed_positions"],
+            row["closed_wins"],
+        )
+        for label, row in breakdown.items()
+    ] == [
+        ("rally", 3, 2, 2, 2),
+        ("sideways", 1, 1, 0, 0),
+        ("bear", 1, 1, 1, 0),
+    ]
+    prefix = research.execution_regime_episodes(scored[:3], nav[:4], cross, closed)
+    assert sum(row["closed_positions"] for row in prefix.values()) == 1
+
+
+def test_execution_closeout_does_not_normalize_to_a_future_split_or_successor():
+    first, close, split, transfer = (
+        date(2025, 12, 30) + timedelta(days=i) for i in range(4)
+    )
+    days = [first, close]
+    cross = (days, {}, {}, {}, {})
+    series = w.prepare_symbol_series(
+        [
+            w.DailyBar(first, 100, 100, 100, 100, 1000),
+            w.DailyBar(close, 104, 104, 104, 104, 1000),
+        ]
+    )
+    window = ({"A": series}, cross, {}, None, days)
+    fills = [(first, "OPEN", "A", "BUY", 5, 100, 0.625, "0")]
+    curve = [1_000, 998.75, 499.375 + 520 * 0.99875]
+    actions, transfers = {split: {"A": 2}}, {transfer: {"A": "B"}}
+    with pytest.raises(ValueError, match="terminal NAV differs"):
+        research.summarize(
+            window, curve, fills, 25, cross, share_actions=actions, gap_marks={}
+        )
+    metrics, episodes = research.execution_closeout(
+        window,
+        curve,
+        fills,
+        25,
+        cross,
+        actions,
+        transfers,
+        {},
+        {},
+    )
+    assert metrics["open_instruments"] == 1
+    assert metrics["held_unpriced_sessions"] == 0
+    assert metrics["annual_return_pct"]["2025"] == pytest.approx(
+        100 * (curve[-1] / 1_000 - 1)
+    )
+    assert episodes == []
+
+
 def test_selector_uses_prior_year_only(tmp_path):
 
     path = tmp_path / "daily.csv"

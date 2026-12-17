@@ -961,6 +961,7 @@ def summarize(  # noqa: C901 - reconcile NAV and emit requested matched account 
     daily_audit=None,
     position_transfers=None,
     verified_close_marks=None,
+    episode_audit=None,
 ):
     data, cross, _, _, days = panel
     raw = [
@@ -1017,6 +1018,8 @@ def summarize(  # noqa: C901 - reconcile NAV and emit requested matched account 
     if abs(book["nav"] - curve[-1]) > 0.01:
         raise ValueError("terminal NAV differs from instrument ledger")
     trips = book["round_trips"]
+    if episode_audit is not None:
+        episode_audit.extend(trips)
     annual = {}
     months = defaultdict(list)
     for i, row in enumerate(daily):
@@ -14036,7 +14039,7 @@ def verify_delayed_review_fills(days, fills, reservations):
     return sum(by_key.values())
 
 
-def rank_first_execution_durability(
+def rank_first_execution_durability(  # noqa: C901 - matched accounts and complete-year continuation
     panel,
     features,
     actions,
@@ -14050,6 +14053,8 @@ def rank_first_execution_durability(
     uncertain,
     verified_marks,
     frozen,
+    *,
+    chronology=None,
 ):
     source = "nifty500_daily_fresh_entries_2026-12-16.json"
     raw = (study.HERE / source).read_bytes()
@@ -14058,17 +14063,26 @@ def rank_first_execution_durability(
     reference = json.loads(raw)
     days = panel[-1]
     window = [str(days[0]), str(days[-1])]
-    if reference["window"] != window or reference["sleeve_phases"] != list(
-        rotation.PHASES
-    ):
-        raise ValueError("execution durability window or sleeve phases differ")
-    orders = {
-        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
-        for i in range(0, len(days), 5)
-    }
-    original = {
-        row["bps"]: row for row in reference["results"] if row["arm"] == "reference"
-    }
+    if chronology is None:
+        if reference["window"] != window or reference["sleeve_phases"] != list(
+            rotation.PHASES
+        ):
+            raise ValueError("execution durability window or sleeve phases differ")
+        orders = {
+            i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+            for i in range(0, len(days), 5)
+        }
+        original = {
+            row["bps"]: row for row in reference["results"] if row["arm"] == "reference"
+        }
+        review_schedule = None
+    else:
+        orders, review_schedule = chronology["orders"], chronology["absolute_phases"]
+        original = {
+            row["bps"]: row
+            for row in chronology["reference"]["results"]
+            if row["profile"] == frozen["profile"]
+        }
     results = []
     for arm, bps in (
         ("native", 25),
@@ -14095,6 +14109,7 @@ def rank_first_execution_durability(
             position_transfers=transfers,
             bonus_trade_restrictions=bonus,
             review_delay_audit=delay,
+            review_schedule=review_schedule,
         )
         check_eq_chronology_fills(fills, verified_marks)
         annual, annual_delay, statuses = [], defaultdict(Counter), Counter()
@@ -14118,6 +14133,7 @@ def rank_first_execution_durability(
             position_transfers=transfers,
             verified_close_marks=verified_marks,
             audit_rows=annual,
+            episode_audit=(episodes := []) if chronology else None,
         )
         unresolved = unresolved_positions_during_replay(
             days, fills, actions, uncertain, transfers
@@ -14125,12 +14141,23 @@ def rank_first_execution_durability(
         valid = not unresolved and not metrics["held_unpriced_sessions"]
         if arm == "native" and bps in original:
             expected = original[bps]
-            if (
-                not valid
-                or not expected["valid"]
-                or metrics != expected["metrics"]
-                or abs(curve[-1] - expected["ending_nav_inr"]) > 0.01
-            ):
+            if chronology is None:
+                matches = (
+                    expected["valid"]
+                    and metrics == expected["metrics"]
+                    and abs(curve[-1] - expected["ending_nav_inr"]) <= 0.01
+                )
+            else:
+                matches = (
+                    expected["accounting_valid_for_comparison"]
+                    and metrics == {k: expected[k] for k in metrics}
+                    and annual[:-1] == expected["by_fold"]
+                    and peak_drawdown_recovery(days, curve)
+                    == expected["peak_drawdown_recovery"]
+                    and regime_metrics.summarize(days, curve, features[1])
+                    == expected["dated_regimes"]
+                )
+            if not valid or not matches:
                 raise ValueError(
                     f"native {bps} bps failed exact corrected account parity"
                 )
@@ -14160,6 +14187,57 @@ def rank_first_execution_durability(
                 ),
             }
         )
+        if chronology:
+            last_full = chronology["last_full"]
+            stop = days.index(last_full) + 1
+            prefix_fills = [row for row in fills if row[0] <= last_full]
+            complete, complete_episodes = execution_closeout(
+                (*panel[:-1], days[:stop]),
+                curve[: stop + 1],
+                prefix_fills,
+                bps,
+                cross,
+                actions,
+                transfers,
+                marks,
+                verified_marks,
+            )
+            prefix_conflicts = unresolved_positions_during_replay(
+                days[:stop], prefix_fills, actions, uncertain, transfers
+            )
+            if (
+                arm == "native"
+                and bps in original
+                and any(
+                    complete[k] != v
+                    for k, v in original[bps]["full_years_only"].items()
+                )
+            ):
+                raise ValueError(
+                    f"native {bps} bps failed complete-year account parity"
+                )
+            results[-1].update(
+                complete_years={
+                    "metrics": complete,
+                    "unresolved_held_events": prefix_conflicts,
+                    "valid": not prefix_conflicts
+                    and not complete["held_unpriced_sessions"],
+                    "recovery": peak_drawdown_recovery(days[:stop], curve[: stop + 1]),
+                    "ending_nav_inr": curve[stop],
+                    "regimes": execution_regime_episodes(
+                        days[:stop], curve[: stop + 1], features[1], complete_episodes
+                    ),
+                },
+                partial_2026={
+                    "metrics": annual[-2],
+                    "regimes": execution_regime_episodes(
+                        days[stop:], curve[stop:], features[1], episodes
+                    ),
+                },
+                dated_regime_episodes=execution_regime_episodes(
+                    days, curve, features[1], episodes
+                ),
+            )
         print(
             f"execution durability {arm} {bps} bps: valid={valid}, CAGR={metrics['cagr']:.4f}%",
             flush=True,
@@ -14170,9 +14248,70 @@ def rank_first_execution_durability(
         "start_inr": frozen["start_inr"],
         "sleeve_phases": rotation.PHASES,
         "review_targets_sha256": paper_digest(orders),
-        "source_sha256": frozen["source_sha256"],
+        "source_sha256": frozen["execution_source_sha256"]
+        if chronology
+        else frozen["source_sha256"],
         "results": results,
     }
+
+
+def execution_closeout(
+    panel, curve, fills, bps, cross, actions, transfers, marks, verified_marks
+):
+    end = panel[-1][-1]
+    # Terminal-unit normalization cannot apply events after the mark date.
+    actions = {d: changes for d, changes in actions.items() if d <= end}
+    transfers = {d: mapping for d, mapping in transfers.items() if d <= end}
+    episodes = []
+    with patch.object(study, "END", end):
+        metrics, _ = summarize(
+            panel,
+            curve,
+            fills,
+            bps,
+            cross,
+            share_actions=actions,
+            gap_marks=marks,
+            position_transfers=transfers,
+            verified_close_marks=verified_marks,
+            episode_audit=episodes,
+        )
+    return metrics, episodes
+
+
+def execution_regime_episodes(days, curve, cross, closed_positions):
+    regimes = regime_metrics.summarize(days, curve, cross)
+    preceding = dict(zip(cross[0][1:], cross[0][:-1], strict=True))
+    groups = {
+        label: {
+            **values,
+            "contiguous_regime_runs": 0,
+            "closed_positions": 0,
+            "closed_wins": 0,
+        }
+        for label, values in regimes.items()
+    }
+    labels = {}
+    previous = None
+    for day in days:
+        median_return = cross[1].get(preceding.get(day))
+        label = (
+            "unknown"
+            if median_return is None
+            else "rally"
+            if median_return > 2
+            else "bear"
+            if median_return < -2
+            else "sideways"
+        )
+        groups[label]["contiguous_regime_runs"] += label != previous
+        labels[str(day)] = label
+        previous = label
+    for episode in closed_positions:
+        if label := labels.get(episode["exit"]):
+            groups[label]["closed_positions"] += 1
+            groups[label]["closed_wins"] += episode["net_pnl"] > 0
+    return groups
 
 
 def verified_eq_long_reference(  # noqa: C901 - matched accounts and terminal fill reconciliation
@@ -14430,6 +14569,68 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
         for i, row in orders.items():
             _, _, current, prior = schedule[scored[i]]
             row["breadth"] = breadth_recovery_weights(row["breadth"], current, prior)
+    if reference := frozen.get("execution_chronology_reference"):
+        if (
+            reference["fold_coverage"] != folds
+            or reference["scored_start"] != str(first)
+            or reference["scored_end"] != str(scored[-1])
+            or reference["last_complete_scored_session"] != str(last_full)
+            or paper_digest(reference["input_audit"]) != paper_digest(input_audit)
+            or paper_digest(reference["long_reference_parity"])
+            != paper_digest(long_reference)
+        ):
+            raise ValueError(
+                "execution stress changed the frozen 2021 evidence or fold admission"
+            )
+        chronology = {
+            "reference": reference,
+            "last_full": last_full,
+            "orders": orders,
+            "absolute_phases": absolute_phases,
+        }
+        with patch.object(study, "START", first):
+            result = rank_first_execution_durability(
+                window,
+                feature_window,
+                actions,
+                locks,
+                blocked,
+                marks,
+                announced,
+                cross,
+                transfers,
+                bonus,
+                uncertain,
+                verified_marks,
+                frozen,
+                chronology=chronology,
+            )
+        result.update(
+            status=reference["status"],
+            complete_retrospective_years=reference["complete_retrospective_years"],
+            true_unseen_years=reference["true_unseen_years"],
+            required_full_years=reference["required_full_years"],
+            last_complete_scored_session=str(last_full),
+            fold_coverage=folds,
+            input_audit=input_audit,
+            absolute_review_schedule_sha256=paper_digest(
+                {str(d): i for d, i in absolute_phases.items()}
+            ),
+            first_review=[
+                str(next(iter(absolute_phases))),
+                next(iter(absolute_phases.values())),
+            ],
+            long_reference_parity=long_reference,
+        )
+        path = study.HERE / "nifty500_rank_first_execution_stress_2021_2026-12-17.json"
+        payload = json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n"
+        try:
+            with path.open("x") as output:
+                output.write(payload)
+        except FileExistsError:
+            if path.read_text() != payload:
+                raise ValueError("saved 2021 execution stress differs") from None
+        return
     results = []
     with patch.object(study, "START", first):
         ranks = matrix_rankings(window, feature_window, actions)
@@ -18831,6 +19032,51 @@ if __name__ == "__main__":
             custody_repair_trial=True,
             calendar_restore=True,
             chronological_policy=attribution,
+            residual_trial="chronology_eq_scale",
+        )
+    elif (
+        len(sys.argv) == 3
+        and sys.argv[1] == "--nifty500-rank-first-execution-stress-2021"
+    ):
+        root = Path(sys.argv[2])
+        baseline = "nifty500_fixed_chronology_eq_scale_2021_ee6a72de272ba8b2.json"
+        freeze_name = baseline.replace("_chronology_", "_chronology_freeze_", 1)
+        raw = (study.HERE / freeze_name).read_bytes()
+        frozen = json.loads(raw)
+        reference = json.loads((study.HERE / baseline).read_bytes())
+        if (
+            reference["freeze_sha256"] != hashlib.sha256(raw).hexdigest()
+            or retained_2021_warmup(root) != frozen["warmup_archive_digests"]
+            or frozen["profile"] != PAPER_PROFILE
+        ):
+            raise ValueError(
+                "execution stress requires the exact frozen 2021 warm-up and profile"
+            )
+        revised = {"portfolio_research.py", "precommitted.py"}
+        for name, digest in frozen["source_sha256"].items():
+            if (
+                name not in revised
+                and hashlib.sha256((study.HERE / name).read_bytes()).hexdigest()
+                != digest
+            ):
+                raise ValueError(f"2021 execution stress changed frozen source: {name}")
+        frozen["execution_chronology_reference"] = reference
+        frozen["execution_source_sha256"] = {
+            **frozen["source_sha256"],
+            **{
+                name: hashlib.sha256((study.HERE / name).read_bytes()).hexdigest()
+                for name in (*sorted(revised), baseline, freeze_name)
+            },
+        }
+        run_historical_quote_recovery(
+            root,
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
+            chronological_policy=frozen,
             residual_trial="chronology_eq_scale",
         )
     elif len(sys.argv) == 3 and sys.argv[1] in {

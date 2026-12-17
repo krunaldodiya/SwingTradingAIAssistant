@@ -572,7 +572,6 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
         or peak_exit_features is not None
         or exit_below_sma50
         or liquidity is not None
-        or review_schedule is not None
         or allocation_events is not None
     ):
         raise ValueError(
