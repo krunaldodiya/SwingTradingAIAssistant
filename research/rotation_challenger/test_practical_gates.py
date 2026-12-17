@@ -5182,6 +5182,10 @@ def test_native_daily_confirmed_limits_must_be_sealed_and_have_no_action_veto(
     assert a["paper_limit_preview"]["maximum_modeled_open_inr"] == pytest.approx(103)
     assert evening["conditional_reservation_inr"] < 250_000
     case.clock.current = case.now
+    with pytest.raises(ValueError, match="cannot retain conditional paper limits"):
+        r.paper_daily_morning(
+            case.root, case.following, retain=True, no_orders_only=True
+        )
     morning = r.paper_daily_morning(case.root, case.following, retain=True)
     assert morning["status"] == "CONFIRMED_CONDITIONAL_PAPER_LIMITS"
     assert morning["confirmed_paper_limits"] == [a["paper_limit_preview"]]
@@ -5522,3 +5526,248 @@ def test_daily_switch_audit_uses_previous_decision_and_excludes_partial_risk_leg
     assert result["rally"]["fees_inr"] == 0
     with pytest.raises(ValueError, match="reason does not match"):
         r.daily_retention_switch_audit(days, decisions, plan, fills, reasons[::-1], {})
+
+
+def test_paper_full_pool_uses_single_score_pass_and_keeps_industry_capped_shortlist(
+    monkeypatch,
+):
+    days = tuple(date(2025, 1, 1) + timedelta(days=i) for i in range(241))
+    members = {
+        "ISINA": ("ALPHA", "Industry 1"),
+        "ISINB": ("BETA", "Industry 1"),
+        "ISINC": ("GAMMA", "Industry 1"),
+        "ISIND": ("DELTA", "Industry 2"),
+    }
+    bars = {
+        symbol: [
+            w.DailyBar(
+                day,
+                100 + i * rate,
+                104 + i * rate,
+                96 + i * rate,
+                100 + i * rate,
+                5_000_000,
+            )
+            for i, day in enumerate(days)
+        ]
+        for (symbol, _), rate in zip(
+            members.values(), (0.25, 0.20, 0.15, 0.10), strict=True
+        )
+    }
+    raw = {name: w.prepare_symbol_series(values[-1:]) for name, values in bars.items()}
+    expected, _ = r.paper_watch_selection(days[-1], members, raw, bars, days)
+    original = r.rotation.targets
+    calls = []
+
+    def targets(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(r.rotation, "targets", targets)
+    shortlist, coverage = r.paper_watch_selection(
+        days[-1], members, raw, bars, days, include_ranked_pool=True
+    )
+    assert calls == [1]
+    assert shortlist == expected and len(shortlist) == 3
+    pool = coverage["ranked_pool"]
+    assert [entry["rank"] for entry in pool] == [1, 2, 3, 4]
+    assert {entry["symbol"] for entry in pool} == set(raw)
+    assert all(
+        (entry["symbol"], entry["industry"]) == members[entry["isin"]] for entry in pool
+    )
+    assert len(set(raw) - set(shortlist)) == 1
+
+
+@pytest.fixture
+def default_ranked_weekend(native_daily_paper, monkeypatch):
+    case = native_daily_paper
+    friday = case.following
+    monday = friday + timedelta(days=3)
+    monday_open = case.opening + timedelta(days=3)
+    calendar_root = case.root / "calendar-schedules" / "sha256"
+    body = canonical_schedule_bytes(
+        ExpectedSessionSchedule(
+            3,
+            "nse-upstox-composed-calendar",
+            f"composed-calendar@v1={'b' * 64}",
+            monday_open - timedelta(minutes=10),
+            "Asia/Kolkata",
+            friday,
+            monday,
+            (
+                ScheduleSession(
+                    friday,
+                    case.opening,
+                    case.opening + timedelta(hours=6, minutes=15),
+                    "REGULAR",
+                ),
+                ScheduleSession(
+                    monday,
+                    monday_open,
+                    monday_open + timedelta(hours=6, minutes=15),
+                    "REGULAR",
+                ),
+            ),
+            tuple(
+                ScheduleClosure(friday + timedelta(days=offset), "WEEKEND")
+                for offset in (1, 2)
+            ),
+        )
+    )
+    (calendar_root / f"{hashlib.sha256(body).hexdigest()}.json").write_bytes(body)
+    # Scope the fixture to the default report and reuse of its ranking. The
+    # selector itself is exercised independently against the real feature path.
+    members = {isin: (name, "Industry") for name, isin in case.identities.items()}
+    monkeypatch.setattr(
+        r,
+        "paper_watch_inputs",
+        lambda *_: (
+            members,
+            {},
+            {},
+            {
+                "status_counts": {},
+                "roster_sha256": "d" * 64,
+                "warmup_sessions": ["2025-01-01"] * 241,
+            },
+            SimpleNamespace(sha256="a" * 64),
+        ),
+    )
+    pool = [
+        {
+            "rank": rank,
+            "symbol": name,
+            "isin": isin,
+            "industry": "Industry",
+            "score": 3 - rank,
+        }
+        for rank, (name, isin) in enumerate(case.identities.items(), 1)
+    ]
+    calls = []
+
+    def rank_once(*_, include_ranked_pool=False):
+        assert include_ranked_pool
+        calls.append(friday)
+        return ["A", "B"], {"breadth_pct": 55, "ranked_pool": pool}
+
+    monkeypatch.setattr(r, "paper_watch_selection", rank_once)
+    monkeypatch.setattr(
+        r,
+        "retain_paper_forward_receipt",
+        lambda *_: pytest.fail("unsupported weekend must not request a forward plan"),
+    )
+    case.clock.current = case.opening + timedelta(hours=8)
+    return SimpleNamespace(
+        case=case,
+        friday=friday,
+        monday=monday,
+        monday_open=monday_open,
+        calendar_path=calendar_root / f"{hashlib.sha256(body).hexdigest()}.json",
+        pool=pool,
+        calls=calls,
+    )
+
+
+@pytest.mark.parametrize("initialize", [False, True])
+def test_default_ranked_paper_reuses_friday_receipt_and_never_plans_on_monday(
+    default_ranked_weekend,
+    initialize,
+):
+    fx = default_ranked_weekend
+    case = fx.case
+    root = case.root
+    close = r.paper_daily_ranked_evening(
+        root,
+        fx.friday,
+        initialize=initialize,
+        with_forward=True,
+    )
+    assert close["profile"] == r.PAPER_DAILY_PROFILE
+    assert close["ranked_pool"] == fx.pool
+    assert close["shortlist"] == ["A", "B"]
+    watch = r.paper_daily_ranked_directory(root) / f"paper-rank-first-{fx.friday}.json"
+    original = watch.read_bytes()
+    if initialize:
+        plan = close["entry_assessment"]
+        assert plan["review_due"] and plan["review_phase"] == 0
+        assert plan["sleeve_cash_inr"] == 250_000
+        assert plan["conditional_reservation_inr"] == 0
+        assert "planned_next_open" not in plan
+        assert close["forward_calendar_blocker"] == "FORWARD_CALENDAR_NOT_SUPPORTED"
+    else:
+        assert close["custody_blocker"] == "NO_VERIFIED_DAILY_INCEPTION"
+        assert close["entry_assessment"] is None
+        assert not (r.paper_daily_directory(root) / "inception.json").exists()
+
+    # Repeating the evening report reuses the same, already-sealed ranking.
+    repeated = r.paper_daily_ranked_evening(root, fx.friday)
+    assert repeated["watchlist_receipt_digest"] == close["watchlist_receipt_digest"]
+    assert fx.calls == [fx.friday]
+    case.clock.current = fx.monday_open - timedelta(minutes=5)
+    morning = r.paper_daily_morning(root, fx.monday, ranked_source=True)
+    assert morning["ranking"]["ranked_pool"] == fx.pool
+    assert morning["ranking"]["shortlist"] == close["shortlist"]
+    assert (
+        morning["ranking"]["watchlist_receipt_digest"]
+        == close["watchlist_receipt_digest"]
+    )
+    assert morning["confirmed_paper_limits"] == []
+    assert morning["observed_purchases"] == 0
+    assert fx.calls == [fx.friday]
+    assert watch.read_bytes() == original
+    if not initialize:
+        with pytest.raises(ValueError, match="no sealed daily evening custody"):
+            r.paper_daily_morning(root, fx.monday, ranked_source=True, retain=True)
+        assert not (
+            r.paper_daily_directory(root) / f"morning-{fx.monday}.json"
+        ).exists()
+
+
+def test_default_ranked_paper_fails_closed_without_archive_calendar_or_matching_receipt(
+    default_ranked_weekend,
+):
+    fx = default_ranked_weekend
+    case = fx.case
+    root = case.root
+    close = r.paper_daily_ranked_evening(root, fx.friday, initialize=True)
+    case.clock.current = fx.monday_open - timedelta(minutes=5)
+    case.archive["state"] = "PRICE_UNAVAILABLE"
+    with pytest.raises(ValueError, match="verified closing archive"):
+        r.paper_daily_morning(root, fx.monday, ranked_source=True)
+    case.archive["state"] = "PRICE_VERIFIED"
+    watch = r.paper_daily_ranked_directory(root) / f"paper-rank-first-{fx.friday}.json"
+    header = r.paper_record_envelope(watch)
+    original = watch.read_bytes()
+    changed = header["decision"]
+    changed["ranked_pool"][0]["score"] += 1
+    case.seal(watch, changed, datetime.fromisoformat(header["recorded_at"]))
+    with pytest.raises(ValueError, match="receipt differs from the sealed"):
+        r.paper_daily_morning(root, fx.monday, ranked_source=True)
+    watch.write_bytes(original)
+    assert (
+        r.paper_daily_morning(root, fx.monday, ranked_source=True)["ranking"][
+            "watchlist_digest"
+        ]
+        == close["watchlist_digest"]
+    )
+    fx.calendar_path.unlink()
+    with pytest.raises(ValueError, match="trading-calendar evidence"):
+        r.paper_daily_morning(root, fx.monday, ranked_source=True)
+    assert fx.calls == [fx.friday]
+
+
+def test_ranked_pool_verification_rejects_wrong_industry_and_reordered_scores():
+    roster = {"A": ("IA", "Group"), "B": ("IB", "Group")}
+    ranked = [
+        {"rank": 1, "symbol": "A", "isin": "IA", "industry": "Group", "score": 2.0},
+        {"rank": 2, "symbol": "B", "isin": "IB", "industry": "Group", "score": 1.0},
+    ]
+    watch = {"ranked_pool": ranked, "shortlist": ["A", "B"]}
+    r.verify_paper_ranked_pool(watch, roster)
+    ranked[0]["industry"] = "Different"
+    with pytest.raises(ValueError, match="unbound"):
+        r.verify_paper_ranked_pool(watch, roster)
+    ranked[0]["industry"] = "Group"
+    ranked[0]["score"] = 0.5
+    with pytest.raises(ValueError, match="order or shortlist"):
+        r.verify_paper_ranked_pool(watch, roster)

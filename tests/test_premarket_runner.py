@@ -225,3 +225,26 @@ def test_default_lease_probe_accepts_an_unlocked_root(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
     assert "storage-root lease busy" not in log
+
+
+def test_daily_projection_never_initializes_cash(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+    (repo / ".venv/bin/python").symlink_to(sys.executable)
+    worker = repo / "research/rotation_challenger/portfolio_research.py"
+    worker.parent.mkdir(parents=True)
+    worker.write_text("import sys\nprint(sys.argv[1])\n")
+    store = tmp_path / "data"
+    seed = store / "paper-observations-v1/rank-first-daily/inception.json"
+    output = store / "daily-scan/rank-first-morning-2026-12-01.json"
+    for command in ("--paper-morning", "--paper-confirm-no-orders"):
+        assert _run(repo, tmp_path, SWING_DAILY_PAPER="1").returncode == 0
+        assert output.read_text().strip() == command
+        assert output.stat().st_mode & 0o077 == 0
+        if command == "--paper-morning":
+            assert not seed.exists()
+            seed.parent.mkdir(parents=True)
+            seed.write_text("{}")
+    worker.write_text("raise SystemExit(3)\n")
+    assert _run(repo, tmp_path, SWING_DAILY_PAPER="1").returncode == 3
+    assert not list(output.parent.glob(".morning-*"))

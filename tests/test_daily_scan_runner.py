@@ -190,14 +190,21 @@ def _capture_calls(tmp_path: Path) -> list[str]:
 
 
 def _run_full(
-    script: Path, root: Path, log: Path, doppler: Path, stub_log: Path, source: Path
+    script: Path,
+    root: Path,
+    log: Path,
+    doppler: Path,
+    stub_log: Path,
+    source: Path,
+    *,
+    capture: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     ledger = root / "ledger"
     (ledger / "entries" / "2026").mkdir(parents=True, exist_ok=True)
     env = os.environ | {
         "SWING_STORAGE_ROOT": str(root),
         "SWING_LOG_DIR": str(log),
-        **_capture_env(root, log),
+        **(capture or _capture_env(root, log)),
         "SWING_DATE_OVERRIDE": "2026-10-23",
         "SWING_ALLOW_OVERWRITE": "1",
         "SWING_REPO": str(script.parents[1]),
@@ -1097,7 +1104,9 @@ def test_preflight_budget_fits_the_scan_service_timeout() -> None:
 
     preflight = default("SWING_CAPTURE_PREFLIGHT_BUDGET")
     capture = default("SWING_CAPTURE_TIMEOUT")
-    scan = int(re.search(r"nifty500 \] \|\| SCAN_TIMEOUT_DEFAULT=(\d+)", script)[1])
+    scan_match = re.search(r"nifty500 \] \|\| SCAN_TIMEOUT_DEFAULT=(\d+)", script)
+    assert scan_match is not None
+    scan = int(scan_match.group(1))
     kill_after = default("SWING_CAPTURE_KILL_AFTER")
     service = re.search(r"^TimeoutStartSec=([0-9]+)$", unit, re.M)
     assert service is not None
@@ -1362,7 +1371,7 @@ def test_runner_forwards_scan_provider_to_pass_report(tmp_path: Path) -> None:
 
 
 def test_shared_watch_controls_dossiers_instead_of_legacy_names(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo, _ = _ledger_stub_repo(tmp_path)
     script = repo / "scripts" / "daily_after_close_scan.sh"
@@ -1423,3 +1432,40 @@ def test_nse_scan_stops_before_capture_if_same_session_universe_fails(
         "same-session nifty200 evidence missing or changed"
         in (log / "scan-2026-10-23.err").read_text()
     )
+
+
+def test_isolated_daily_report_consumes_one_capture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, _ = _ledger_stub_repo(tmp_path)
+    script = repo / "scripts/daily_after_close_scan.sh"
+    _, log, source, doppler, calls, root = _preflight_fixture(tmp_path)
+    monkeypatch.setenv("LEDGER_CALL_LOG", str(tmp_path / "ledger.log"))
+    monkeypatch.setenv("SWING_DAILY_PAPER", "1")
+    identity = {"nifty500_source_sha256": "a" * 64}
+    receipt = _capture_receipt(provider="nse-bhavcopy", universe_name="nifty500")
+    for key in ("sessions", "adjusted"):
+        section = receipt[key]
+        assert isinstance(section, dict)
+        section["universe"] = identity
+    original = _capture_env(tmp_path, log, receipt=receipt)
+    original.update(SWING_SCAN_PROVIDER="nse-bhavcopy", SWING_SCAN_UNIVERSE="nifty500")
+    (repo / "scripts/refresh_current_nifty200.py").write_text("print('ok')\n")
+    fixture = repo / "src/swing_trading_ai_assistant/historical_evaluation"
+    fixture.mkdir(parents=True)
+    (fixture.parent / "__init__.py").touch()
+    (fixture / "fresh_universe.py").write_text(
+        "def read_nifty500(*args, **kwargs):\n"
+        " return None, dict(same_session_record_sha256='ok', nifty500_source_sha256='a'*64), None\n"
+    )
+    worker = repo / "research/rotation_challenger/portfolio_research.py"
+    worker.parent.mkdir(parents=True)
+    worker.write_text("import sys\nprint(sys.argv[1])\n")
+    result = _run_full(script, root, log, doppler, calls, source, capture=original)
+    assert result.returncode == 0, result.stderr
+    assert len(_capture_calls(root)) == 1
+    assert sum(" scan " in line for line in calls.read_text().splitlines()) == 1
+    report = log / "rank-first-evening-2026-10-23.json"
+    assert report.read_text().strip() == "--paper-evening-forward"
+    assert report.stat().st_mode & 0o077 == 0
+    assert not list(log.glob(".evening-*"))

@@ -1,0 +1,29 @@
+# Default Rank-First daily paper reporting
+
+**17 December 2026 IST · Research CLI**
+
+The default Nifty 500 paper report uses one native Rank-First ranking and rotates one of four sleeves at every verified trading close. It reads the completed scan and dated EQ roster, checks the pinned closing archive and adjusted history, and seals the ranked watchlist. The same score pass supplies the complete ordered eligible pool with symbol, ISIN, industry and score. A separate shortlist carries up to ten names under the existing industry cap. A shortlist position carries no purchase authority.
+
+The ranked watchlist is stored under `paper-observations-v1/rank-first-daily/ranked-watchlists/` in the dedicated data root. Morning reporting reads the original watchlist and receipt, checks the dated identities, archived closing prices and verified pre-open session, and displays the same pool and shortlist without rescoring. With custody, morning also verifies the evening reservation and the same inception and intervening no-order receipts. Missing custody can still yield a watchlist. It cannot yield or confirm a paper limit.
+
+## Commands
+
+From the project root, set the dates to the actual eligible IST close and following verified trading session. Each command emits JSON.
+
+```sh
+runner=research/rotation_challenger/portfolio_research.py
+data="$HOME/SwingTradingAIAssistantData"
+PYTHONPATH=.:src .venv/bin/python "$runner" --paper-evening "$data" YYYY-MM-DD
+PYTHONPATH=.:src .venv/bin/python "$runner" --paper-morning "$data" YYYY-MM-DD
+```
+
+- Use `--paper-inception` in place of the evening command to explicitly start a new research account on a future verified close, earliest 18 December 2026. It opens four ₹2.5 lakh all-cash sleeves and seals the first daily custody assessment. With a previously sealed ranking on the same valid close, it reuses that ranking. It never imports old cash, holdings, or performance.
+- Use `--paper-evening-forward` to request the optional bounded calendar plan when daily custody exists. It can use the existing December forward verifier on supported immediately adjacent dates. If the next trading session crosses an unsupported gap, including a normal weekend, it leaves the opening unplanned. The actual morning requires affirmative evidence for the intervening closures and the opening. Morning cannot add a limit absent from the evening.
+- Use `--paper-confirm-no-orders` to retain a no-order pre-open confirmation for future cash continuity. It requires a matching evening custody record and zero confirmed limits. `--paper-morning` remains the read-only projection for a ranking without custody.
+- Use `--paper-five-session-evening` or `--paper-five-session-morning` explicitly for the historical five-session control. Its receipt location and prior decisions are preserved. The existing `--paper-native-daily-*` commands remain the earlier isolated replay interface using its original retained watch source.
+
+## Evidence and limits
+
+A read-only replay of the 17 December inputs produced **154 scored names and the same ten-name shortlist** as the original retained watchlist. The full ordered pool digest was `f70dd21a27cc7d027172f5a6bd5fcfafc752f0db241163147f39c5043fe941e7`. The default CLI rejected a request to create a daily record for that historical close. All 149 retained paper receipt files matched their original hashes after the check.
+
+Synthetic checks cover a single score pass, the industry cap, fresh inception, Friday-to-Monday pairing without a forward plan, morning reuse, missing archive or calendar evidence, and receipt replacement. Production forward readiness still depends on authoritative pre-open evidence. The retained corporate-action source authenticates its returned rows but cannot certify complete coverage. This limits real reports to watchlists and no-order confirmations. The workflow supports verified no-order cash carry. It stops if the book would require unsupported custody or fill reconciliation. Reporting here authorizes no execution or strategy promotion.

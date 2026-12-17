@@ -12,6 +12,7 @@
 #   SWING_PREMARKET_LEASE_WAIT_SECONDS, SWING_PREMARKET_LEASE_POLL_SECONDS
 #   SWING_PREMARKET_LEASE_STATE_COMMAND (lease probe: FREE or BUSY)
 #   SWING_PREMARKET_LEASE_PYTHON (interpreter for the default lease probe)
+#   SWING_DAILY_PAPER=1 (project the sealed daily ranking once the brief succeeds)
 set -u
 export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
 
@@ -150,9 +151,31 @@ fi
 SWING_REQUIRE_STRATEGY=1 "$MARKET_DATA" "${ARGS[@]}" >> "$LOG" 2>&1
 code=$?
 case "$code" in
-  0) exit 0 ;;
+  0) ;;
   # A closed day is a successful decision, not a unit failure. The artifact
   # already records SKIPPED_NON_TRADING_DAY.
   4) exit 0 ;;
   *) exit "$code" ;;
 esac
+
+# Use only retained pre-open evidence. Missing custody cannot start a new account.
+if [ "${SWING_DAILY_PAPER:-0}" = 1 ]; then
+  [ "$SWING_SCAN_UNIVERSE" = nifty500 ] || exit 78
+  command_name=--paper-morning
+  seed="$STORE/paper-observations-v1/rank-first-daily/inception.json"
+  if [ -e "$seed" ] || [ -L "$seed" ]; then
+    command_name=--paper-confirm-no-orders
+  fi
+  report=$(mktemp "$STORE/daily-scan/.morning-$STAMP.XXXXXXXX") || exit 75
+  trap 'rm -f -- "$report"' EXIT
+  PYTHONPATH="$REPO:$REPO/src" "$REPO/.venv/bin/python" -B \
+    "$REPO/research/rotation_challenger/portfolio_research.py" \
+    "$command_name" "$STORE" "$STAMP" > "$report" 2>> "$LOG"
+  code=$?
+  if [ "$code" -ne 0 ]; then
+    echo "daily paper unavailable for $STAMP" >&2
+    exit "$code"
+  fi
+  mv -fT -- "$report" "$STORE/daily-scan/rank-first-morning-$STAMP.json" || exit 75
+fi
+exit 0

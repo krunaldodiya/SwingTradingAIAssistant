@@ -24,6 +24,7 @@
 #   SWING_CAPTURE_LEASE_PYTHON (interpreter for the default lease probe)
 #   SWING_CAPTURE_PREFLIGHT_BUDGET, SWING_CAPTURE_POLL_SECONDS
 #   SWING_CAPTURE_TIMEOUT, SWING_CAPTURE_KILL_AFTER
+#   SWING_DAILY_PAPER=1 (isolated daily research report after ledger verification)
 set -u
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
@@ -703,4 +704,23 @@ else
   exit 1
 fi
 
+# Reuse the completed session. No second capture, account creation or order routing.
+if [ "${SWING_DAILY_PAPER:-0}" = 1 ]; then
+  if [ "$SWING_SCAN_UNIVERSE" != nifty500 ] || [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
+    echo "daily paper requires the Nifty 500 exchange scan" >&2
+    exit 78
+  fi
+  umask 077
+  report=$(mktemp "$LOG/.evening-$STAMP.XXXXXXXX") || exit 75
+  trap 'rm -f -- "$report"' EXIT
+  PYTHONPATH="$REPO:$REPO/src" "$REPO/.venv/bin/python" -B \
+    "$REPO/research/rotation_challenger/portfolio_research.py" \
+    --paper-evening-forward "$STORE" "$STAMP" > "$report"
+  code=$?
+  if [ "$code" -ne 0 ]; then
+    echo "daily paper unavailable for $STAMP" >&2
+    exit "$code"
+  fi
+  mv -fT -- "$report" "$LOG/rank-first-evening-$STAMP.json" || exit 75
+fi
 exit 0

@@ -12383,7 +12383,7 @@ def read_paper_replay(path):
     return row
 
 
-def retain_paper_replay(directory, row):
+def retain_paper_replay(directory, row, *, before=None):
     if (
         directory.is_symlink()
         or not directory.is_dir()
@@ -12392,7 +12392,7 @@ def retain_paper_replay(directory, row):
         raise ValueError("unsafe paper artifact directory")
     day = date.fromisoformat(row["session"])
     target = directory / f"paper-rank-first-{day}.json"
-    retain_immutable_paper_record(target, row, read_paper_replay)
+    retain_immutable_paper_record(target, row, read_paper_replay, before=before)
 
 
 def retain_immutable_paper_record(target, row, existing, *, before=None):
@@ -12836,7 +12836,9 @@ def paper_calendar_pair(root, day, *, morning=False, calendar=None):
     raise ValueError("adjacent paper session lacks trading-calendar evidence")
 
 
-def paper_watch_selection(day, members, raw, bars, calendar):
+def paper_watch_selection(
+    day, members, raw, bars, calendar, *, include_ranked_pool=False
+):
     calendar = tuple(calendar)
     if (
         len(calendar) != 241
@@ -12887,9 +12889,7 @@ def paper_watch_selection(day, members, raw, bars, calendar):
     if day not in cross[4]:
         raise ValueError("paper watchlist lacks aligned breadth and momentum history")
     panel = features, cross, sectors, membership, (day,)
-    shortlist = list(
-        rotation.targets(panel, 0, raw_series=raw, peer_relative=True)["breadth"]
-    )
+    shortlist, ranked_pool = paper_watch_ranks(panel, raw, members, include_ranked_pool)
     identity = paper_digest(
         [
             (
@@ -12909,13 +12909,52 @@ def paper_watch_selection(day, members, raw, bars, calendar):
             for symbol in sorted(features)
         ]
     )
-    return shortlist, {
+    coverage = {
         "expected_eq": len(expected),
         "verified_terminal_bars": len(features),
         "breadth_pct": cross[4][day],
         "aligned_241_session_bars": sum(len(s.bars) == 241 for s in features.values()),
         "adjusted_bar_series_sha256": identity,
     }
+    if ranked_pool is not None:
+        coverage["ranked_pool"] = ranked_pool
+    return shortlist, coverage
+
+
+def paper_watch_ranks(panel, raw, members, include_ranked_pool):
+    if not include_ranked_pool:
+        return list(
+            rotation.targets(panel, 0, raw_series=raw, peer_relative=True)["breadth"]
+        ), None
+    ranked = {}
+
+    def capture_ranking(model, scores, industries, _day):
+        ranked_scores = rotation.peer_relative_rank(scores, industries)
+        if model == "breadth":
+            ranked.update(ranked_scores)
+        return ranked_scores
+
+    shortlist = list(
+        rotation.targets(panel, 0, raw_series=raw, rank_overlay=capture_ranking)[
+            "breadth"
+        ]
+    )
+    identities = {
+        symbol: (isin, industry) for isin, (symbol, industry) in members.items()
+    }
+    pool = [
+        {
+            "rank": rank,
+            "symbol": name,
+            "isin": identities[name][0],
+            "industry": identities[name][1],
+            "score": ranked[name],
+        }
+        for rank, name in enumerate(
+            sorted(ranked, key=lambda name: (-ranked[name], name)), 1
+        )
+    ]
+    return shortlist, pool
 
 
 def paper_warmup_row(isin, symbol, audit_days, warmup, observed_dates, available):
@@ -13027,6 +13066,7 @@ def paper_watch_decision(
     *,
     profile=PAPER_PROFILE,
     target_exposure=None,
+    ranked_pool=None,
 ):
     row = {
         "schema": PAPER_SCHEMA,
@@ -13041,6 +13081,8 @@ def paper_watch_decision(
         "inception_digest": inception_digest,
         "policy_exposure": target_exposure,
     }
+    if ranked_pool is not None:
+        row["ranked_pool"] = ranked_pool
     return {**row, "digest": paper_digest(row)}
 
 
@@ -13087,7 +13129,9 @@ def retain_paper_inception(directory, day, sources, *, profile=PAPER_PROFILE):
     return sealed
 
 
-def paper_watch_profile(directory, sources):
+def paper_watch_profile(directory, sources, *, ranked_source=False):
+    if ranked_source:
+        return PAPER_PROFILE, None
     inception_path = directory / "paper-rank-first-inception.json"
     profile, evidence = paper_preferred_profile()
     inception = (
@@ -13185,7 +13229,10 @@ def paper_parity_audit(root, day):
     record = read_paper_replay(directory / f"paper-rank-first-{day}.json")
     members, raw, bars, warmup, archive = paper_watch_inputs(root, day)
     grid = tuple(date.fromisoformat(value) for value in warmup["warmup_sessions"])
-    shortlist, coverage = paper_watch_selection(day, members, raw, bars, grid)
+    shortlist, coverage = paper_watch_selection(
+        day, members, raw, bars, grid, include_ranked_pool=True
+    )
+    ranked_pool = coverage["ranked_pool"]
     supported = dict(members.values())
     prepared = {
         symbol: study.w.prepare_symbol_series(
@@ -13238,6 +13285,7 @@ def paper_parity_audit(root, day):
         or not isclose(
             coverage["breadth_pct"], record["sources"]["breadth_pct"], abs_tol=1e-9
         )
+        or {entry["symbol"] for entry in ranked_pool} != eligible
         or not eligible <= aligned
         or max(industries.values(), default=0) > 2
     ):
@@ -13263,6 +13311,8 @@ def paper_parity_audit(root, day):
         },
         "warmup_status_counts": warmup["status_counts"],
         "strict_240_return_eligible_positive": len(eligible),
+        "ranked_pool_count": len(ranked_pool),
+        "ranked_pool_sha256": paper_digest(ranked_pool),
         "ranked_sector_counts": dict(industries),
         "matched": True,
     }
@@ -13278,10 +13328,10 @@ def paper_price_ready_at(day, closing):
     return closing
 
 
-def paper_watchlist(root, day, directory, *, initialize=False):
+def paper_watchlist(root, day, directory, *, initialize=False, ranked_source=False):
     local_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     target = directory / f"paper-rank-first-{day}.json"
-    if target.exists():
+    if target.exists() or target.is_symlink():
         retained = read_paper_replay(target)
         if retained["status"] != "WATCHLIST_ONLY" or retained["session"] != str(day):
             raise ValueError("requested close already has a different paper decision")
@@ -13317,8 +13367,9 @@ def paper_watchlist(root, day, directory, *, initialize=False):
         date.fromisoformat(value) for value in warmup["warmup_sessions"]
     )
     shortlist, coverage = paper_watch_selection(
-        day, members, raw, bars, warmup_calendar
+        day, members, raw, bars, warmup_calendar, include_ranked_pool=ranked_source
     )
+    ranked_pool = coverage.pop("ranked_pool", None)
     sources = {
         "member_source_sha256": warmup["roster_sha256"],
         "bhavcopy_sha256": archive.sha256,
@@ -13333,11 +13384,13 @@ def paper_watchlist(root, day, directory, *, initialize=False):
     sources["shortlist_isins"] = {
         name: isin for isin, (name, _) in members.items() if name in picked
     }
-    profile, inception = paper_watch_profile(directory, sources)
+    profile, inception = paper_watch_profile(
+        directory, sources, ranked_source=ranked_source
+    )
     target_exposure = paper_watch_exposure(
         directory, profile, coverage["breadth_pct"], warmup["warmup_sessions"][-21]
     )
-    if initialize:
+    if initialize and not ranked_source:
         inception = retain_paper_inception(directory, day, sources, profile=profile)
     row = paper_watch_decision(
         day,
@@ -13347,10 +13400,23 @@ def paper_watchlist(root, day, directory, *, initialize=False):
         inception["digest"] if inception is not None else None,
         profile=profile,
         target_exposure=target_exposure,
+        ranked_pool=ranked_pool,
     )
     verify_paper_inception_link(directory, row)
-    retain_paper_replay(directory, row)
+    retain_ranked_or_legacy_watch(root, directory, row, local_now, ranked_source)
     return row
+
+
+def retain_ranked_or_legacy_watch(root, directory, row, local_now, ranked_source):
+    before = None
+    if ranked_source:
+        day = date.fromisoformat(row["session"])
+        before = datetime.combine(
+            day + timedelta(days=1), time(), tzinfo=local_now.tzinfo
+        )
+        if directory != paper_daily_ranked_directory(root, create=True):
+            raise ValueError("daily ranking requires its isolated receipt directory")
+    retain_paper_replay(directory, row, before=before)
 
 
 def paper_extension_sessions(root, baseline_close, completed):
@@ -13580,6 +13646,15 @@ def paper_followup_identities(root, decision, recorded, *, with_industry=False):
     ):
         raise ValueError("invalid sealed watchlist slots")
     rows = nifty500_rows(blob)
+    if "ranked_pool" in decision:
+        verify_paper_ranked_pool(
+            decision,
+            {
+                name: (isin, industry)
+                for name, (isin, series, industry) in rows.items()
+                if is_supported_eq((isin, series, industry))
+            },
+        )
     symbols = {
         name: rows[name][0]
         for name in shortlist
@@ -14759,6 +14834,59 @@ def paper_daily_directory(root, *, create=False):
     return directory
 
 
+def paper_daily_ranked_directory(root, *, create=False):
+    directory = paper_daily_directory(root, create=create) / "ranked-watchlists"
+    if directory.is_symlink():
+        raise ValueError("unsafe daily ranking directory")
+    if create:
+        directory.mkdir(mode=0o700, exist_ok=True)
+    if directory.exists() and (
+        not directory.is_dir() or directory.stat().st_uid != os.geteuid()
+    ):
+        raise ValueError("unsafe daily ranking directory")
+    return directory
+
+
+def verify_paper_ranked_pool(watch, roster):
+    pool = watch["ranked_pool"]
+    if not isinstance(pool, list) or len(pool) > len(roster):
+        raise ValueError("invalid daily ranked pool")
+    order, keys = {}, []
+    for rank, row in enumerate(pool, 1):
+        name, score = row["symbol"], row["score"]
+        if (
+            type(row["rank"]) is not int
+            or row["rank"] != rank
+            or name in order
+            or roster.get(name) != (row["isin"], row["industry"])
+            or type(score) not in {int, float}
+            or not isfinite(score)
+        ):
+            raise ValueError("invalid or unbound daily ranked pool row")
+        order[name] = row["industry"]
+        keys.append((-score, name))
+    if (
+        any(left > right for left, right in pairwise(keys))
+        or rotation.choose(order, order) != watch["shortlist"]
+    ):
+        raise ValueError(
+            "daily ranked pool order or shortlist differs from sealed rules"
+        )
+
+
+def paper_ranked_report(watch, header):
+    return {
+        "profile": PAPER_DAILY_PROFILE,
+        "universe": "NIFTY_500",
+        "session": watch["session"],
+        "ranked_pool": watch["ranked_pool"],
+        "ranked_pool_count": len(watch["ranked_pool"]),
+        "shortlist": watch["shortlist"],
+        "watchlist_digest": watch["digest"],
+        "watchlist_receipt_digest": header["receipt_digest"],
+    }
+
+
 def seal_paper_daily_row(kind, day, now, **values):
     row = {
         "schema": f"rank-first-daily-paper-{kind}@v1",
@@ -14799,8 +14927,12 @@ def read_paper_daily_row(path, kind, available_by):
     return row
 
 
-def paper_daily_source(root, day, calendar, cutoff):
-    directory = root / "paper-observations-v1" / "rank-first"
+def paper_daily_source(root, day, calendar, cutoff, *, ranked_source=False):
+    directory = (
+        paper_daily_ranked_directory(root)
+        if ranked_source
+        else root / "paper-observations-v1" / "rank-first"
+    )
     path = directory / f"paper-rank-first-{day}.json"
     watch = read_paper_replay(path)
     header = paper_record_envelope(path)
@@ -14824,6 +14956,10 @@ def paper_daily_source(root, day, calendar, cutoff):
         50 if breadth < 50 else 100
     ):
         raise ValueError("sealed watchlist differs from native Rank-First exposure")
+    if ranked_source:
+        if "ranked_pool" not in watch or watch["inception_digest"] is not None:
+            raise ValueError("daily reporting requires its own sealed full ranked pool")
+        paper_followup_identities(root, watch, stamp)
     _, roster_digest, _ = paper_member_evidence(root, day)
     if roster_digest != watch["sources"]["member_source_sha256"]:
         raise ValueError(
@@ -14832,6 +14968,22 @@ def paper_daily_source(root, day, calendar, cutoff):
     closed = paper_followup_calendar(root, calendar, day, stamp)
     if closed["state"] != "TRADING" or closed["close"] > stamp:
         raise ValueError("daily paper requires a verified completed close")
+    if ranked_source:
+        if stamp < paper_price_ready_at(day, closed["close"]):
+            raise ValueError(
+                "sealed daily ranking predates the verified closing auction"
+            )
+        archive = paper_followup_archive(
+            NseBhavcopyProvider(storage_root=root),
+            day,
+            closed["close"],
+            stamp,
+            watch["sources"]["bhavcopy_sha256"],
+        )
+        if archive["state"] != "PRICE_VERIFIED":
+            raise ValueError(
+                "sealed daily ranking requires its verified closing archive"
+            )
     return directory, watch, header, stamp, closed
 
 
@@ -15000,7 +15152,22 @@ def paper_daily_planning(root, day, watch, stamp, closed, following, cutoff, cas
     return paper_daily_candidate_plan(watch, symbols, archive, cash, action_states)
 
 
-def paper_daily_evening(root, day, *, initialize=False, now=None):
+def verify_retained_daily_cash(root, directory, seed, day, calendar, retained):
+    at = datetime.fromisoformat(retained["recorded_at"])
+    index, phase, continuity = paper_daily_cash_state(
+        root, directory, seed, day, calendar, at
+    )
+    if (index, phase, continuity) != (
+        retained["session_index"],
+        retained["review_phase"],
+        retained["cash_carry_receipts"],
+    ) or retained["sleeve_cash_inr"] != seed["sleeve_cash_inr"][str(phase)]:
+        raise ValueError(
+            "PAPER_STATE_CHECKPOINT_REQUIRED: retained evening cash custody differs"
+        )
+
+
+def paper_daily_evening(root, day, *, initialize=False, now=None, ranked_source=False):
     current = datetime.now(UTC) if now is None else now
     local = timezone(timedelta(hours=5, minutes=30))
     if day < PAPER_DAILY_FIRST_CLOSE or day != current.astimezone(local).date():
@@ -15011,7 +15178,7 @@ def paper_daily_evening(root, day, *, initialize=False, now=None):
     target = directory / f"evening-{day}.json"
     calendar = verified_paper_schedules(root)
     source, watch, header, stamp, closed = paper_daily_source(
-        root, day, calendar, current
+        root, day, calendar, current, ranked_source=ranked_source
     )
     if target.exists() or target.is_symlink():
         retained = read_paper_daily_row(target, "evening", current)
@@ -15019,13 +15186,19 @@ def paper_daily_evening(root, day, *, initialize=False, now=None):
         verify_paper_daily_link(
             retained, seed, paper_record_envelope(seed_path), watch, header
         )
+        if ranked_source:
+            verify_retained_daily_cash(root, directory, seed, day, calendar, retained)
         return retained
     new = not seed_path.exists() and not seed_path.is_symlink()
     if new and not initialize:
         raise ValueError(
             "NO_VERIFIED_DAILY_INCEPTION: explicit new all-cash account required"
         )
-    if new and directory.exists() and any(directory.iterdir()):
+    if (
+        new
+        and directory.exists()
+        and any(item.name != "ranked-watchlists" for item in directory.iterdir())
+    ):
         raise ValueError(
             "PAPER_STATE_CHECKPOINT_REQUIRED: daily evidence exists without inception"
         )
@@ -15136,7 +15309,102 @@ def verify_paper_daily_link(evening, seed, seed_header, watch, header):
         )
 
 
-def paper_daily_morning(root, following, *, now=None, retain=False):
+def paper_daily_ranked_evening(root, day, *, initialize=False, with_forward=False):
+    root = root.resolve()
+    current = datetime.now(UTC)
+    local = timezone(timedelta(hours=5, minutes=30))
+    if day < PAPER_DAILY_FIRST_CLOSE or day != current.astimezone(local).date():
+        raise ValueError(
+            "daily paper reporting requires a prospective same-session close"
+        )
+    directory = paper_daily_ranked_directory(root)
+    paper_watchlist(root, day, directory, ranked_source=True)
+    calendar = verified_paper_schedules(root)
+    _, watch, header, _, _ = paper_daily_source(
+        root, day, calendar, datetime.now(UTC), ranked_source=True
+    )
+    account = paper_daily_directory(root)
+    seed_path = account / "inception.json"
+    assessment = None
+    reason = None
+    forward_unavailable = None
+    path = account / f"evening-{day}.json"
+    if initialize or seed_path.exists() or seed_path.is_symlink():
+        if with_forward and not (path.exists() or path.is_symlink()):
+            forward_path = directory / f"paper-rank-first-forward-calendar-{day}.json"
+            if not (forward_path.exists() or forward_path.is_symlink()):
+                if day + timedelta(days=1) in _DECEMBER_CM_TRADE_NUMBERS:
+                    try:
+                        retain_paper_forward_receipt(
+                            root, directory, day, watch, header
+                        )
+                    except (OSError, ValueError) as error:
+                        forward_unavailable = str(error)
+                else:
+                    forward_unavailable = "FORWARD_CALENDAR_NOT_SUPPORTED"
+        try:
+            assessment = paper_daily_evening(
+                root, day, initialize=initialize, ranked_source=True
+            )
+        except ValueError as error:
+            if initialize or not str(error).startswith(
+                "PAPER_STATE_CHECKPOINT_REQUIRED"
+            ):
+                raise
+            reason = str(error)
+    else:
+        if path.exists() or path.is_symlink():
+            raise ValueError(
+                "PAPER_STATE_CHECKPOINT_REQUIRED: daily inception is missing"
+            )
+        reason = "NO_VERIFIED_DAILY_INCEPTION"
+    return {
+        **paper_ranked_report(watch, header),
+        "status": "DAILY_PAPER_REVIEW" if assessment is not None else "WATCHLIST_ONLY",
+        "next_session": watch["next_session"],
+        "custody_blocker": reason,
+        "forward_calendar_blocker": forward_unavailable,
+        "entry_assessment": assessment,
+        "observed_purchases": 0,
+        "forecast": None,
+    }
+
+
+def paper_daily_rank_only_morning(
+    root, day, following, calendar, current, fact, retain
+):
+    _, watch, header, _, _ = paper_daily_source(
+        root, day, calendar, current, ranked_source=True
+    )
+    if watch["next_session"] not in {None, str(following)}:
+        raise ValueError("adjacent session differs from sealed daily watchlist")
+    if retain:
+        raise ValueError(
+            "PAPER_STATE_CHECKPOINT_REQUIRED: no sealed daily evening custody"
+        )
+    return {
+        "status": "WATCHLIST_ONLY",
+        "research_only": True,
+        "ranking": paper_ranked_report(watch, header),
+        "for_session": str(following),
+        "confirmed_next_open": fact["open"].isoformat(),
+        "confirming_schedule_digests": fact["digests"],
+        "custody_blocker": "NO_SEALED_DAILY_EVENING_CUSTODY",
+        "confirmed_paper_limits": [],
+        "observed_purchases": 0,
+        "forecast": None,
+    }
+
+
+def paper_daily_morning(
+    root,
+    following,
+    *,
+    now=None,
+    retain=False,
+    ranked_source=False,
+    no_orders_only=False,
+):
     current = datetime.now(UTC) if now is None else now
     local = timezone(timedelta(hours=5, minutes=30))
     root = root.resolve()
@@ -15158,6 +15426,10 @@ def paper_daily_morning(root, following, *, now=None, retain=False):
             "daily paper requires timely same-session pre-open calendar evidence"
         )
     evening_path = directory / f"evening-{day}.json"
+    if ranked_source and not evening_path.exists() and not evening_path.is_symlink():
+        return paper_daily_rank_only_morning(
+            root, day, following, calendar, current, fact, retain
+        )
     evening = read_paper_daily_row(evening_path, "evening", current)
     evening_at = datetime.fromisoformat(evening["recorded_at"])
     evening_header = paper_record_envelope(evening_path)
@@ -15167,7 +15439,7 @@ def paper_daily_morning(root, following, *, now=None, retain=False):
     )
     seed_header = paper_record_envelope(seed_path)
     source, watch, header, stamp, closed = paper_daily_source(
-        root, day, calendar, evening_at
+        root, day, calendar, evening_at, ranked_source=ranked_source
     )
     verify_paper_daily_link(evening, seed, seed_header, watch, header)
     index, phase, continuity = paper_daily_cash_state(
@@ -15223,6 +15495,9 @@ def paper_daily_morning(root, following, *, now=None, retain=False):
         and row["paper_limit_preview"] is not None
         and action_states[row["symbol"]] == "ACTION_COVERAGE_VERIFIED"
     ]
+    if no_orders_only and limits:
+        raise ValueError("no-order confirmation cannot retain conditional paper limits")
+    ranking = {"ranking": paper_ranked_report(watch, header)} if ranked_source else {}
     row = seal_paper_daily_row(
         "morning",
         day,
@@ -15244,6 +15519,7 @@ def paper_daily_morning(root, following, *, now=None, retain=False):
         status="CONFIRMED_CONDITIONAL_PAPER_LIMITS"
         if limits
         else "CONFIRMED_NO_PAPER_ORDERS",
+        **ranking,
     )
     if retain:
         target = directory / f"morning-{following}.json"
@@ -22651,6 +22927,52 @@ if __name__ == "__main__":
                 indent=2,
             )
         )
+    elif len(sys.argv) >= 2 and sys.argv[1] in {
+        "--paper-evening",
+        "--paper-evening-forward",
+        "--paper-inception",
+        "--paper-morning",
+        "--paper-confirm-no-orders",
+    }:
+        try:
+            if len(sys.argv) != 4:
+                raise ValueError(
+                    "daily research expects a data root and IST session date"
+                )
+            command, root, day = (
+                sys.argv[1],
+                Path(sys.argv[2]),
+                date.fromisoformat(sys.argv[3]),
+            )
+            if command in {"--paper-morning", "--paper-confirm-no-orders"}:
+                row = paper_daily_morning(
+                    root,
+                    day,
+                    retain=command == "--paper-confirm-no-orders",
+                    ranked_source=True,
+                    no_orders_only=command == "--paper-confirm-no-orders",
+                )
+            else:
+                row = paper_daily_ranked_evening(
+                    root,
+                    day,
+                    initialize=command == "--paper-inception",
+                    with_forward=command == "--paper-evening-forward",
+                )
+            print(json.dumps(row, indent=2, allow_nan=False))
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            print(
+                json.dumps(
+                    {
+                        "profile": PAPER_DAILY_PROFILE,
+                        "status": "UNAVAILABLE",
+                        "reason": str(error),
+                        "observed_purchases": 0,
+                        "confirmed_paper_limits": [],
+                    }
+                )
+            )
+            sys.exit(1)
     elif len(sys.argv) == 4 and sys.argv[1] in {
         "--paper-native-daily-init",
         "--paper-native-daily-evening",
@@ -22724,7 +23046,7 @@ if __name__ == "__main__":
                 score_paper_forecasts(Path(sys.argv[2])), indent=2, allow_nan=False
             )
         )
-    elif len(sys.argv) == 4 and sys.argv[1] == "--paper-confirm-no-orders":
+    elif len(sys.argv) == 4 and sys.argv[1] == "--paper-five-session-confirm-no-orders":
         try:
             confirmation = retain_paper_no_order_confirmation(
                 Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
@@ -22754,17 +23076,17 @@ if __name__ == "__main__":
         )
         print(json.dumps(evidence, indent=2, allow_nan=False))
     elif len(sys.argv) in {4, 5} and sys.argv[1] in {
-        "--paper-evening",
-        "--paper-evening-forward",
-        "--paper-morning",
-        "--paper-inception",
-        "--paper-continuation",
+        "--paper-five-session-evening",
+        "--paper-five-session-evening-forward",
+        "--paper-five-session-morning",
+        "--paper-five-session-inception",
+        "--paper-five-session-continuation",
     }:
         try:
             root, day = Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
             dedicated = root.resolve() / "paper-observations-v1" / "rank-first"
             destination = Path(sys.argv[4]) if len(sys.argv) == 5 else dedicated
-            with_forward = sys.argv[1] == "--paper-evening-forward"
+            with_forward = sys.argv[1] == "--paper-five-session-evening-forward"
             if with_forward and (destination != dedicated or day <= date(2026, 12, 16)):
                 raise ValueError(
                     "forward handoff requires the dedicated current paper watchlist"
@@ -22782,11 +23104,15 @@ if __name__ == "__main__":
                 raise ValueError(
                     "paper artifacts require an isolated directory outside the market-data root"
                 )
-            if sys.argv[1] == "--paper-morning":
+            if sys.argv[1] == "--paper-five-session-morning":
                 projection = paper_morning_projection(root, destination, day)
                 print(json.dumps(projection, indent=2))
-            elif sys.argv[1] == "--paper-inception" or (
-                sys.argv[1] in {"--paper-evening", "--paper-evening-forward"}
+            elif sys.argv[1] == "--paper-five-session-inception" or (
+                sys.argv[1]
+                in {
+                    "--paper-five-session-evening",
+                    "--paper-five-session-evening-forward",
+                }
                 and day > study.END
             ):
                 if destination == dedicated:
@@ -22795,7 +23121,7 @@ if __name__ == "__main__":
                     root,
                     day,
                     destination,
-                    initialize=sys.argv[1] == "--paper-inception",
+                    initialize=sys.argv[1] == "--paper-five-session-inception",
                 )
                 if destination == dedicated:
                     assessment = retain_current_paper_entry_assessment(
