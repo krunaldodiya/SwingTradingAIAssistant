@@ -1620,6 +1620,90 @@ def test_issuer_cap_counts_split_units_other_sleeves_and_pending_buys():
     assert reserve(10, 100) == reserve(20, 50)
 
 
+def test_trend_cap_uses_same_close_adjusted_returns_without_inheriting_successor_bars():
+    days = [date(2025, 1, 6) + timedelta(days=i) for i in range(22)]
+    feature_day = days[20]
+    window = days[:21]
+
+    def series(future_close):
+        closes = [100] * 10 + [51] * 11 + [future_close]
+        return r.study.w.prepare_symbol_series(
+            [
+                r.study.w.DailyBar(day, close, close, close, close, 100)
+                for day, close in zip(days, closes, strict=True)
+            ]
+        )
+
+    raw = series(500)
+    panel = {"A": raw}, (days,), {}, None, days
+    actions = {days[10]: {"A": 2}}
+    adjusted = r.causal_feature_panel(panel, actions, compute_cross=False)[0]["A"]
+    assert r.issuer_cap_close_return(raw, window, False) == pytest.approx(-0.49)
+    assert r.issuer_cap_close_return(adjusted, window, False) == pytest.approx(0.02)
+    varied = r.causal_feature_panel(
+        ({"A": series(1)}, *panel[1:]),
+        actions,
+        compute_cross=False,
+    )[0]["A"]
+    assert r.issuer_cap_close_return(varied, window, False) == pytest.approx(0.02)
+    assert r.issuer_cap_close_return(adjusted, window, True) is None
+    assert r.issuer_cap_close_return(adjusted, window[1:], False) is None
+
+    successor = r.study.w.prepare_symbol_series(adjusted.bars[10:])
+    gapped = r.study.w.prepare_symbol_series([*adjusted.bars[:5], *adjusted.bars[6:]])
+    assert r.issuer_cap_close_return(successor, window, False) is None
+    assert r.issuer_cap_close_return(gapped, window, False) is None
+    featured = {"A": adjusted, "NEW": successor}, (days,), {}, None, days
+    returns = r.issuer_cap_trailing_returns(
+        featured, {20: {"breadth": {"A": 0.1, "NEW": 0.1}}}, {days[21]: {"A"}}
+    )
+    assert returns[feature_day, "A"] == pytest.approx(0.02)
+    assert returns[feature_day, "NEW"] is None
+
+
+def test_trend_cap_preserves_positive_reservations_and_caps_flat_weak_or_missing():
+    day, next_day = date(2025, 1, 7), date(2025, 1, 8)
+    symbols = ("POS", "WEAK", "FLAT", "UNKNOWN")
+    data = {
+        name: SimpleNamespace(date_to_idx={day: 0}, bars=[SimpleNamespace(close=100)])
+        for name in (*symbols, "OLD")
+    }
+    states = [
+        {
+            "sleeve": 0,
+            "book": {"POS": 15, "WEAK": 8},
+            "equity": 10_000,
+            "pending": ({"WEAK": 8}, dict.fromkeys(symbols, (5, 103))),
+        },
+        {
+            "sleeve": 5,
+            "book": {"OLD": 4, "UNKNOWN": 10},
+            "equity": 10_000,
+            "pending": ({}, {}),
+        },
+    ]
+    result = []
+    r.cap_issuer_reservations(
+        states,
+        0,
+        data,
+        day,
+        {},
+        {"OLD": "WEAK"},
+        result,
+        trend={(day, "POS"): 0.01, (day, "WEAK"): -0.01, (day, "FLAT"): 0},
+    )
+    assert states[0]["pending"] == ({"WEAK": 8}, {"POS": (5, 103), "FLAT": (5, 103)})
+    assert [row["cap_applied"] for row in result] == [False, True, True, True]
+    assert [row["reserved"] for row in result] == [5, 0, 5, 0]
+    fills = [(next_day, "OPEN", "POS", "BUY", 5, 101, 0, "0")]
+    r.verify_issuer_cap_fills([day, next_day], fills, result)
+    with pytest.raises(ValueError, match="invalid reservation"):
+        r.verify_issuer_cap_fills(
+            [day, next_day], fills, [{**result[0], "own_return_20": 0}, *result[1:]]
+        )
+
+
 def test_issuer_cap_marks_at_close_and_does_not_chase_the_next_open():
     day, following = date(2025, 1, 7), date(2025, 1, 8)
 

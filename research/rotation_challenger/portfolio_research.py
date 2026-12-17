@@ -277,7 +277,7 @@ def audit_rotation_closes(
             )
             fresh = daily_events["reservations"][start:]
         if cap_audit is not None and (i % 20 in rotation.PHASES or fresh):
-            cap_events, verified_marks = cap_audit
+            cap_events, verified_marks, *trend = cap_audit
             cap_issuer_reservations(
                 states,
                 i % 20,
@@ -287,6 +287,7 @@ def audit_rotation_closes(
                 successors,
                 cap_events,
                 fresh=fresh if i % 20 not in rotation.PHASES else None,
+                trend=trend[0] if trend else None,
             )
 
 
@@ -300,6 +301,7 @@ def cap_issuer_reservations(
     events,
     *,
     fresh=None,
+    trend=None,
 ):
     """Clip only today's new orders, in the original reservation order."""
     nav = sum(state["equity"] for state in states)
@@ -334,10 +336,16 @@ def cap_issuer_reservations(
         company = effective_issuer(symbol, successors)
         before = marked[company] + pending[company]
         headroom = max(0.0, ceiling - before)
+        change = trend.get((day, symbol)) if trend is not None else None
+        applies = change is None or not isfinite(change) or change <= 0
         accepted = (
-            min(requested, int(headroom / limit))
-            if not missing and isfinite(nav) and nav > 0
-            else 0
+            requested
+            if not applies
+            else (
+                min(requested, int(headroom / limit))
+                if not missing and isfinite(nav) and nav > 0
+                else 0
+            )
         )
         pending[company] += accepted * limit
         if accepted:
@@ -358,6 +366,11 @@ def cap_issuer_reservations(
                 "requested": requested,
                 "reserved": accepted,
                 "missing_held_marks": sorted(missing),
+                **(
+                    {"cap_applied": applies, "own_return_20": change}
+                    if trend is not None
+                    else {}
+                ),
             }
         )
 
@@ -13390,12 +13403,23 @@ def verify_issuer_cap_fills(days, fills, events):
     following = dict(zip(days[:-1], days[1:], strict=True))
     reservations = {}
     for row in events:
-        if row["reserved"] and (
-            row["committed_value_inr"] + row["reserved"] * row["limit"]
-            > row["cap_inr"] + 1e-8
+        applied = row.get("cap_applied", True)
+        change = row.get("own_return_20")
+        if (
+            applied != (change is None or not isfinite(change) or change <= 0)
+            or row["reserved"] < 0
             or row["reserved"] > row["requested"]
             or int(row["reserved"]) != row["reserved"]
-            or row["missing_held_marks"]
+            or (not applied and row["reserved"] != row["requested"])
+            or (
+                applied
+                and row["reserved"]
+                and (
+                    row["committed_value_inr"] + row["reserved"] * row["limit"]
+                    > row["cap_inr"] + 1e-8
+                    or row["missing_held_marks"]
+                )
+            )
         ):
             raise ValueError("issuer cap produced an invalid reservation")
         day = following.get(date.fromisoformat(row["decision"]))
@@ -13468,7 +13492,39 @@ def audit_supplemental_fills(days, fills, daily, capped=None):
     daily["supplemental_fill_days"] = len({row["opening"] for row in filled})
 
 
-def issuer_cap_interaction_accounts(  # noqa: C901 - frozen factorial controls with matched validation
+def issuer_cap_close_return(series, window, unresolved):
+    """Read a complete same-identity EQ price window ending at the decision close."""
+    if series is None or len(window) != 21 or unresolved:
+        return None
+    index = series.date_to_idx.get(window[-1], -1)
+    if index < 20:
+        return None
+    bars = series.bars[index - 20 : index + 1]
+    if tuple(bar.session for bar in bars) != tuple(window) or any(
+        not isfinite(bar.close) or bar.close <= 0 for bar in bars
+    ):
+        return None
+    return bars[-1].close / bars[0].close - 1
+
+
+def issuer_cap_trailing_returns(features, orders, uncertain):
+    calendar = features[1][0]
+    indices = {day: i for i, day in enumerate(calendar)}
+    result = {}
+    for i, order in orders.items():
+        day = features[-1][i]
+        index = indices[day]
+        window = calendar[max(0, index - 20) : index + 1]
+        for symbol in order["breadth"]:
+            result[day, symbol] = issuer_cap_close_return(
+                features[0].get(symbol),
+                window,
+                any(symbol in uncertain.get(d, ()) for d in window),
+            )
+    return result
+
+
+def issuer_cap_interaction_accounts(  # noqa: C901 - frozen controls with matched validation
     panel,
     features,
     actions,
@@ -13498,10 +13554,22 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen factorial controls w
         raise ValueError(
             "issuer-cap interaction requires the frozen corrected calendar and phases"
         )
+    conditional_trial = frozen.get("issuer_cap_trend", False)
+    arms = (
+        ("reference", "issuer_cap", "trend_cap")
+        if conditional_trial
+        else ("reference", "daily_fresh_entries", "issuer_cap", "combined")
+    )
+    candidate = arms[-1]
     orders = {
         i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
-        for i in range(len(days))
+        for i in range(0, len(days), 5 if conditional_trial else 1)
     }
+    trend = (
+        issuer_cap_trailing_returns(features, orders, uncertain)
+        if conditional_trial
+        else None
+    )
     keys = (
         *practical_gates.METRICS,
         "sessions",
@@ -13522,7 +13590,7 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen factorial controls w
             if row["bps"] == bps
         )
         controls = {}
-        for arm in ("reference", "daily_fresh_entries", "issuer_cap", "combined"):
+        for arm in arms:
             daily = (
                 {
                     "native_review_days": 0,
@@ -13533,7 +13601,14 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen factorial controls w
                 if arm in ("daily_fresh_entries", "combined")
                 else None
             )
-            capped = [] if arm in ("issuer_cap", "combined") else None
+            capped = [] if arm in ("issuer_cap", "combined", "trend_cap") else None
+            cap_config = (
+                (capped, verified_marks, trend)
+                if arm == "trend_cap"
+                else (capped, verified_marks)
+                if capped is not None
+                else None
+            )
             curve, fills = matrix_account(
                 panel,
                 features,
@@ -13552,9 +13627,7 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen factorial controls w
                 bonus_trade_restrictions=bonus,
                 whole_shares=True,
                 daily_entry_audit=(features, daily) if daily is not None else None,
-                issuer_cap_audit=(capped, verified_marks)
-                if capped is not None
-                else None,
+                issuer_cap_audit=cap_config,
             )
             check_eq_chronology_fills(fills, verified_marks)
             if capped is not None:
@@ -13579,7 +13652,7 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen factorial controls w
             )
             valid = not conflicts and not metrics["held_unpriced_sessions"]
             recovery = peak_drawdown_recovery(days, curve)
-            if arm != "combined":
+            if arm != candidate:
                 if arm == "issuer_cap":
                     expected = cap["capped_metrics"]
                     parity = (
@@ -13629,7 +13702,7 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen factorial controls w
                         name: practical_gates.compare(metrics, ref) if valid else None
                         for name, ref in controls.items()
                     }
-                    if arm == "combined"
+                    if arm == candidate
                     else None,
                 }
             )
@@ -14335,10 +14408,14 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
-                if chronological_policy.get("issuer_cap_daily"):
-                    path = (
-                        study.HERE
-                        / "nifty500_rank_first_issuer_cap_daily_2026-12-17.json"
+                if chronological_policy.get(
+                    "issuer_cap_daily"
+                ) or chronological_policy.get("issuer_cap_trend"):
+                    trend_trial = chronological_policy.get("issuer_cap_trend")
+                    path = study.HERE / (
+                        "nifty500_rank_first_issuer_cap_trend_2026-12-17.json"
+                        if trend_trial
+                        else "nifty500_rank_first_issuer_cap_daily_2026-12-17.json"
                     )
                     results = issuer_cap_interaction_accounts(
                         expanded,
@@ -14364,6 +14441,13 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                                 "start_inr": chronological_policy["start_inr"],
                                 "source_sha256": chronological_policy["source_sha256"],
                                 "results": results,
+                                **(
+                                    {
+                                        "rule": "cap nonpositive or missing own 20-session EQ close return; native reviews only"
+                                    }
+                                    if trend_trial
+                                    else {}
+                                ),
                             },
                             indent=2,
                             sort_keys=True,
@@ -18189,6 +18273,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-drawdown",
         "--nifty500-rank-first-issuer-cap",
         "--nifty500-rank-first-issuer-cap-daily",
+        "--nifty500-rank-first-issuer-cap-trend",
     }:
         source = (
             study.HERE
@@ -18221,8 +18306,9 @@ if __name__ == "__main__":
             "drawdown_attribution": sys.argv[1] == "--nifty500-rank-first-drawdown",
             "issuer_cap": sys.argv[1] == "--nifty500-rank-first-issuer-cap",
             "issuer_cap_daily": sys.argv[1] == "--nifty500-rank-first-issuer-cap-daily",
+            "issuer_cap_trend": sys.argv[1] == "--nifty500-rank-first-issuer-cap-trend",
         }
-        if attribution["issuer_cap_daily"]:
+        if attribution["issuer_cap_daily"] or attribution["issuer_cap_trend"]:
             name = "nifty500_rank_first_issuer_cap_2026-12-17.json"
             raw = (study.HERE / name).read_bytes()
             cap_control = json.loads(raw)
