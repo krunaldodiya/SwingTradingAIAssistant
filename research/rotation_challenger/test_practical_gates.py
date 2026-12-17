@@ -4731,3 +4731,73 @@ def test_retry_uncertainty_verifies_legacy_opportunity_roundoff_without_rewritin
         r.verify_retry_opportunity_roundoff(
             expected, [{**actual[0], "filled_shares": 3}]
         )
+
+
+def test_daily_rank_first_schedule_cycles_sleeves_on_exchange_sessions_only():
+    days = [date(2025, 1, day) for day in (2, 3, 6, 7, 8, 9, 10, 13, 14)]
+    assert list(r.daily_rank_first_schedule(days).values()) == [
+        0,
+        5,
+        10,
+        15,
+        0,
+        5,
+        10,
+        15,
+        0,
+    ]
+
+
+def test_daily_rank_first_retention_uses_top20_then_top10_with_industry_limit():
+    ranks = [f"S{i}" for i in range(1, 24)]
+    sectors = {s: s for s in ranks}
+    sectors.update(dict.fromkeys(("S1", "S2", "S16", "S19"), "Banks"))
+    weights = dict.fromkeys(ranks[:10], 0.05)
+    retained = r.daily_rank_first_retention(
+        {"S16": 12, "S19": 4, "S20": 9, "S21": 50, "S15": 100},
+        ranks,
+        weights,
+        sectors,
+        {"S15"},
+    )
+    assert list(retained) == [
+        "S16",
+        "S19",
+        "S20",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7",
+        "S8",
+        "S9",
+    ]
+    assert set(retained.values()) == {0.05}
+
+
+def test_daily_rank_first_buy_audit_enforces_prior_review_and_unique_order():
+    dates = [date(2025, 1, 3), date(2025, 1, 6), date(2025, 1, 7)]
+    series = SimpleNamespace(
+        date_to_idx={dates[0]: 0}, bars=[SimpleNamespace(close=100)]
+    )
+    schedule = r.daily_rank_first_schedule(dates)
+    plans = [
+        {"review": dates[0], "sleeve": "0", "reserved": {"A": 2}},
+        {"review": dates[2], "sleeve": "10", "reserved": {"A": 1}},
+        {"review": dates[1], "sleeve": "5", "reserved": {}},
+    ]
+    accepted = (dates[1], "OPEN", "A", "BUY", 2, 103, 0.2, "0")
+    audit = r.audit_daily_rank_first_reviews(
+        dates, schedule, {"A": series}, plans, [accepted]
+    )
+    assert audit["review_sessions"] == 3
+    assert audit["final_close_reservations"] == 1
+    assert audit["unfilled_next_open_reservations"] == 0
+    with pytest.raises(ValueError, match="differs from its prior-close plan"):
+        r.audit_daily_rank_first_reviews(
+            dates, schedule, {"A": series}, plans, [accepted, accepted]
+        )
+    with pytest.raises(ValueError, match="differs from its prior-close plan"):
+        r.audit_daily_rank_first_reviews(
+            dates, schedule, {"A": series}, plans, [(dates[2], *accepted[1:])]
+        )

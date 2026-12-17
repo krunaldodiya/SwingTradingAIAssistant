@@ -22,6 +22,7 @@ from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from fractions import Fraction
 from functools import cache
+from itertools import cycle
 from math import ceil, isclose, isfinite, log1p, prod, sqrt
 from pathlib import Path, PurePosixPath
 from random import Random
@@ -9946,6 +9947,236 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
             raise ValueError("saved cash-shortfall trial differs") from None
 
 
+def daily_rank_first_schedule(days):
+    return dict(zip(days, cycle(rotation.PHASES)))
+
+
+def daily_rank_first_retention(book, ranking, weights, sectors, veto):
+    if not weights:
+        return {}
+    incumbents = (
+        name for name in ranking[:20] if book.get(name, 0) > 0 and name not in veto
+    )
+    preference = dict.fromkeys((*incumbents, *weights))
+    return dict.fromkeys(
+        rotation.choose(preference, sectors), next(iter(weights.values()))
+    )
+
+
+def audit_daily_rank_first_reviews(days, schedule, data, plans, fills):
+    reviews = sorted((row["review"], row["sleeve"]) for row in plans)
+    if reviews != [(day, str(schedule[day])) for day in days]:
+        raise ValueError(
+            "daily Rank-first did not review one rotating sleeve each session"
+        )
+    next_open = dict(zip(days[:-1], days[1:], strict=True))
+    available = {}
+    for plan in plans:
+        close = plan["review"]
+        if close not in next_open:
+            continue
+        for name, qty in plan["reserved"].items():
+            series = data[name]
+            limit = series.bars[series.date_to_idx[close]].close * 1.03
+            available[next_open[close], plan["sleeve"], name] = qty, limit
+    for day, phase, name, side, qty, price, _, sleeve in fills:
+        if side == "BUY":
+            planned_qty, limit = available.pop((day, sleeve, name), (0, 0))
+            if planned_qty != qty or phase != "OPEN" or price > limit:
+                raise ValueError(
+                    "daily Rank-first buy differs from its prior-close plan"
+                )
+    return {
+        "review_sessions": len(plans),
+        "reviews_by_sleeve": Counter(sleeve for _, sleeve in reviews),
+        "reserved_buy_orders": sum(len(row["reserved"]) for row in plans),
+        "unfilled_next_open_reservations": len(available),
+        "final_close_reservations": sum(
+            len(row["reserved"]) for row in plans if row["review"] == days[-1]
+        ),
+    }
+
+
+def daily_buy_frequency(days, fills):
+    sessions = {row[0] for row in fills if row[3] == "BUY"}
+    month_sessions = Counter(day.strftime("%Y-%m") for day in days)
+    counts = Counter(day.strftime("%Y-%m") for day in sessions)
+    months = {
+        month: {
+            "sessions": n,
+            "unique_buy_dates": counts[month],
+            "zero_buy_sessions": n - counts[month],
+        }
+        for month, n in month_sessions.items()
+    }
+    return {
+        "unique_buy_dates": len(sessions),
+        "zero_buy_sessions": len(days) - len(sessions),
+        "median_buy_dates_per_complete_calendar_month": statistics.median(
+            row["unique_buy_dates"]
+            for month, row in months.items()
+            if month != days[-1].strftime("%Y-%m")
+        ),
+        "by_month": months,
+    }
+
+
+def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and retention under matched accounting
+    panel,
+    features,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    verified_marks,
+):
+    days = panel[-1]
+    source = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
+    source_bytes = source.read_bytes()
+    frozen = json.loads(source_bytes)
+    if frozen["window"] != [str(days[0]), str(days[-1])] or len(days) != 2961:
+        raise ValueError("daily variants require the corrected 2,961-session grid")
+    # The default provenance caller keeps the original five-session historical grid.
+    native_orders, _ = rank_first_order_provenance(features, panel[0])
+    daily_orders, rankings = rank_first_order_provenance(
+        features, panel[0], review_indices=range(len(days))
+    )
+    if any(daily_orders[i] != order for i, order in native_orders.items()):
+        raise ValueError("daily rank disagrees with the native ranking on common dates")
+    controls = matrix_rankings(panel, features, actions)
+    schedule = daily_rank_first_schedule(days)
+    day_index = {day: i for i, day in enumerate(days)}
+    retention_audit = []
+
+    def retain(day, book, weights):
+        veto = set((announced or {}).get(day, ()))
+        order = daily_rank_first_retention(
+            book, rankings[day_index[day]], weights, features[2], veto
+        )
+        retention_audit.append(
+            {
+                "day": str(day),
+                "stock_changes": len(set(weights).symmetric_difference(order)),
+                "retained_outside_native_ten": len(set(order) - weights.keys()),
+            }
+        )
+        return order
+
+    results = []
+    for bps in (25, 50):
+        for arm in ("native_five_session", "daily", "daily_top20_retention", *PROFILES):
+            is_daily = arm in {"daily", "daily_top20_retention"}
+            is_control = arm in PROFILES
+            decisions = daily_orders if is_daily else native_orders
+            plans = [] if is_daily else None
+            retention_audit.clear()
+            curve, fills = matrix_account(
+                panel,
+                features,
+                controls if is_control else {},
+                decisions,
+                arm if is_control else "breadth_buffer",
+                bps,
+                frozen["capital_inr"],
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                whole_shares=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                selection_events=plans,
+                review_schedule=schedule if is_daily else None,
+                rebalance_weights=retain if arm == "daily_top20_retention" else None,
+            )
+            check_eq_chronology_fills(fills, verified_marks, control_exits=is_control)
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                verified_close_marks=verified_marks,
+            )
+            conflicts = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
+            valid = not conflicts and not metrics["held_unpriced_sessions"]
+            if arm == "native_five_session":
+                expected = next(
+                    row
+                    for row in frozen["results"]
+                    if row["arm"] == "reference" and row["bps"] == bps
+                )
+                if (
+                    not valid
+                    or not expected["valid"]
+                    or metrics != expected["metrics"]
+                    or abs(curve[-1] - expected["ending_nav_inr"]) > 0.01
+                ):
+                    raise ValueError(
+                        f"daily study frozen five-session control differs at {bps} bps"
+                    )
+            results.append(
+                {
+                    "arm": arm,
+                    "bps": bps,
+                    "valid": valid,
+                    "metrics": metrics,
+                    "ending_nav_inr": curve[-1],
+                    "unresolved_held_events": conflicts,
+                    "recovery": peak_drawdown_recovery(days, curve),
+                    "buy_frequency": daily_buy_frequency(days, fills),
+                    "review_checks": audit_daily_rank_first_reviews(
+                        days, schedule, panel[0], plans, fills
+                    )
+                    if is_daily
+                    else None,
+                    "retention_changed_reviews": sum(
+                        row["stock_changes"] > 0 for row in retention_audit
+                    ),
+                    "retained_outside_native_ten": sum(
+                        row["retained_outside_native_ten"] for row in retention_audit
+                    ),
+                    "fills_sha256": paper_digest(
+                        [[str(day), *row] for day, *row in fills]
+                    ),
+                    "nav_sha256": paper_digest(curve),
+                }
+            )
+            print(f"daily-only {arm} at {bps} bps valid={valid}", flush=True)
+    payload = {
+        "window": frozen["window"],
+        "sessions": len(days),
+        "capital_inr": frozen["capital_inr"],
+        "daily_sleeve_cycle": rotation.PHASES,
+        "native_source_sha256": hashlib.sha256(source_bytes).hexdigest(),
+        "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "engine_sha256": hashlib.sha256(
+            Path(precommitted.__file__).read_bytes()
+        ).hexdigest(),
+        "results": results,
+    }
+    path = study.HERE / "nifty500_rank_first_daily_only_2026-12-17_v1.json"
+    content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    try:
+        with path.open("x") as output:
+            output.write(content)
+    except FileExistsError:
+        if path.read_text() != content:
+            raise ValueError("saved daily-only study differs") from None
+
+
 def decision_close_is_bear(cross, day):
     median = cross[1].get(day)
     return median is not None and isfinite(median) and median < -2
@@ -15394,9 +15625,11 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen controls with matche
     return results
 
 
-def rank_first_order_provenance(features, raw):
+def rank_first_order_provenance(features, raw, *, review_indices=None):
     orders, rankings = {}, {}
-    for i in range(0, len(features[-1]), 5):
+    if review_indices is None:
+        review_indices = range(0, len(features[-1]), 5)
+    for i in review_indices:
         captured = []
 
         def overlay(model, scores, industries, _day, captured=captured):
@@ -16631,6 +16864,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "cash_shortfall_retry",
             "new_issuer_retry",
             "retry_uncertainty",
+            "daily_only",
             "daily_entry",
             "daily_entry_bear",
         }
@@ -16817,6 +17051,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "cash_shortfall_retry",
             "new_issuer_retry",
             "retry_uncertainty",
+            "daily_only",
             "daily_entry",
             "daily_entry_bear",
         }:
@@ -16829,6 +17064,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "cash_shortfall_retry",
                 "new_issuer_retry",
                 "retry_uncertainty",
+                "daily_only",
                 "daily_entry",
                 "daily_entry_bear",
             }
@@ -16882,6 +17118,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "cash_shortfall_retry",
                 "new_issuer_retry",
                 "retry_uncertainty",
+                "daily_only",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -17114,6 +17351,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "cash_shortfall_retry",
                 "new_issuer_retry",
                 "retry_uncertainty",
+                "daily_only",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -17122,7 +17360,22 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
-                if residual_trial in {
+                if residual_trial == "daily_only":
+                    expanded_rank_first_daily_only(
+                        expanded,
+                        features,
+                        combined_actions,
+                        action_locks,
+                        blocked,
+                        merged,
+                        announced,
+                        cross,
+                        transfers,
+                        bonus,
+                        uncertain,
+                        be_marks,
+                    )
+                elif residual_trial in {
                     "cash_shortfall_retry",
                     "new_issuer_retry",
                     "retry_uncertainty",
@@ -20812,6 +21065,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-cash-shortfall-retry",
         "--nifty500-rank-first-new-issuer-retry",
         "--nifty500-rank-first-retry-uncertainty",
+        "--nifty500-rank-first-daily-only",
         "--nifty500-daily-fresh-entries",
         "--nifty500-daily-fresh-entries-bear-only",
     }:
@@ -20833,6 +21087,7 @@ if __name__ == "__main__":
                 "--nifty500-rank-first-cash-shortfall-retry": "cash_shortfall_retry",
                 "--nifty500-rank-first-new-issuer-retry": "new_issuer_retry",
                 "--nifty500-rank-first-retry-uncertainty": "retry_uncertainty",
+                "--nifty500-rank-first-daily-only": "daily_only",
                 "--nifty500-daily-fresh-entries": "daily_entry",
                 "--nifty500-daily-fresh-entries-bear-only": "daily_entry_bear",
             }.get(sys.argv[1], "timing"),
