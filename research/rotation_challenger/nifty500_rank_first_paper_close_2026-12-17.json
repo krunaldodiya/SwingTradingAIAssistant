@@ -1,0 +1,482 @@
+{
+  "parity": {
+    "session": "2026-12-17",
+    "retained_decision_sha256": "5d09756332d0fd0c811d54008f1d728373bb5ad2e154b05d50e72b7040843fc0",
+    "cohort_count": 496,
+    "paper_shortlist": [
+      "CUPID",
+      "ATHERENERG",
+      "WELCORP",
+      "LAURUSLABS",
+      "RUBICON",
+      "CPPLUS",
+      "SANSERA",
+      "AETHER",
+      "PAYTM",
+      "WELSPUNLIV"
+    ],
+    "historical_shortlist": [
+      "CUPID",
+      "ATHERENERG",
+      "WELCORP",
+      "LAURUSLABS",
+      "RUBICON",
+      "CPPLUS",
+      "SANSERA",
+      "AETHER",
+      "PAYTM",
+      "WELSPUNLIV"
+    ],
+    "adjusted_price_basis": "same-session NSE closing-price basis; exact terminal volume",
+    "membership_basis": "same-session verified Nifty 500 roster passed to both paths",
+    "breadth": {
+      "above_sma50": 277,
+      "with_sma50": 496,
+      "aligned_above_sma50": 270,
+      "aligned_with_sma50": 481,
+      "paper_breadth_pct": 55.846774193548384,
+      "historical_breadth_pct": 55.846774193548384,
+      "per_review_target_pct": 100
+    },
+    "warmup_status_counts": {
+      "aligned": 481,
+      "short_observed_history": 10,
+      "raw_history_gap": 5
+    },
+    "strict_240_return_eligible_positive": 154,
+    "ranked_sector_counts": {
+      "Fast Moving Consumer Goods": 1,
+      "Automobile and Auto Components": 2,
+      "Capital Goods": 2,
+      "Healthcare": 2,
+      "Chemicals": 1,
+      "Financial Services": 1,
+      "Textiles": 1
+    },
+    "matched": true
+  },
+  "assessment": {
+    "absolute_session_index": 2963,
+    "calendar_continuity": [
+      {
+        "absolute_index": 2961,
+        "classification": "TRADING",
+        "session": "2026-12-15"
+      },
+      {
+        "absolute_index": 2962,
+        "classification": "TRADING",
+        "session": "2026-12-16"
+      },
+      {
+        "absolute_index": 2963,
+        "classification": "TRADING",
+        "session": "2026-12-17"
+      }
+    ],
+    "daily_reservation_state": "NO_ACCOUNT_RESERVATION",
+    "digest": "123064d05929fcc488306edac6d4436ff4136ecf4e2aa18d3ec78f37983c24fc",
+    "entry_assessment_frequency": "EVERY_VERIFIED_CLOSE",
+    "forward_calendar_receipt_digest": "db17805c5a1743f4a9382a6abb236ccb126350fc0bd873be34a83890dca77319",
+    "inception_digest": "e94322d34113b9d42551c7845c58f95593840f0ab257ea8490bf4fe9369524b9",
+    "next_session": null,
+    "planned_next_open": "2026-12-18T03:45:00+00:00",
+    "planned_next_session": "2026-12-18",
+    "portfolio_capacity": {
+      "holdings": [],
+      "sleeve_cash_inr": {
+        "0": 250000,
+        "10": 250000,
+        "15": 250000,
+        "5": 250000
+      },
+      "status": "VERIFIED_FRESH_INCEPTION_CASH"
+    },
+    "profile": "nifty500-industry-buffered-breadth-rank-first",
+    "recorded_at": "2026-12-17T12:44:17.720161+00:00",
+    "review_due": false,
+    "review_phase": 3,
+    "review_status": "NO_SCHEDULED_REBALANCE",
+    "scheduled_sleeve_preview": null,
+    "schema": "rank-first-paper-daily-entry@v1",
+    "session": "2026-12-17",
+    "signal_candidates": [
+      {
+        "industry": "Fast Moving Consumer Goods",
+        "isin": "INE509F01029",
+        "maximum_modeled_open_inr": "443.8785",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 1,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "CUPID",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "f4050e39c8099f50c38dc838c74b4db230ac7cbeda956cd8d9dd55edf9bd33c2",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:49.189711+00:00"
+        }
+      },
+      {
+        "industry": "Automobile and Auto Components",
+        "isin": "INE0LEZ01016",
+        "maximum_modeled_open_inr": "2240.2500",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 2,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "ATHERENERG",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "216ab80f2185049de61edb84bc94f19ee3f62278bbe9ee1bf8105b6193a226b1",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:49.586765+00:00"
+        }
+      },
+      {
+        "industry": "Capital Goods",
+        "isin": "INE191B01025",
+        "maximum_modeled_open_inr": "2295.6640",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 3,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "WELCORP",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "6094010f56060409521bc530974314afea3d135440aa8fc2c34a3e75b1cb12e5",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:49.982908+00:00"
+        }
+      },
+      {
+        "industry": "Healthcare",
+        "isin": "INE947Q01028",
+        "maximum_modeled_open_inr": "2827.3500",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 4,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "LAURUSLABS",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "2fd78db073e15f0721b676c14856c87d886fce1892bdb5957ef85485fa3c93f4",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:50.376118+00:00"
+        }
+      },
+      {
+        "industry": "Healthcare",
+        "isin": "INE506V01022",
+        "maximum_modeled_open_inr": "2222.7400",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 5,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "RUBICON",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "aad0f344dae8c2f12e1ffc3d74231f35befd44ff2272b9b92d7852fc44cc4f02",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:50.783324+00:00"
+        }
+      },
+      {
+        "industry": "Capital Goods",
+        "isin": "INE819V01029",
+        "maximum_modeled_open_inr": "4547.1410",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 6,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "CPPLUS",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "824b982e7934869df7864be61d288576ea826c706cacb1e0b649703f7fdfb3c6",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:51.577875+00:00"
+        }
+      },
+      {
+        "industry": "Automobile and Auto Components",
+        "isin": "INE953O01021",
+        "maximum_modeled_open_inr": "5405.2340",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 7,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "SANSERA",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "aa79be5eb00a10c6c70773baf5c42270a458a5d9e554ebbd2d5eb262fe857c14",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:51.182304+00:00"
+        }
+      },
+      {
+        "industry": "Chemicals",
+        "isin": "INE0BWX01014",
+        "maximum_modeled_open_inr": "2053.7170",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 8,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "AETHER",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "e1122fdec027dabb6cecd091ec81129cf3b94c6d567f08fb0a64568bcf9b4798",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:52.770034+00:00"
+        }
+      },
+      {
+        "industry": "Financial Services",
+        "isin": "INE982J01020",
+        "maximum_modeled_open_inr": "1710.6240",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 9,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "PAYTM",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": "46399ee96073948f0388a4ee4e4b8b9241174745b5aea90e31f153829f6ecc7b",
+          "matching_snapshots": [],
+          "retrieved_at": "2026-12-17T11:08:52.372366+00:00"
+        }
+      },
+      {
+        "industry": "Textiles",
+        "isin": "INE192B01031",
+        "maximum_modeled_open_inr": "301.0690",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "rank": 10,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "signal": "QUALIFIED",
+        "symbol": "WELSPUNLIV",
+        "upstox_action_evidence": {
+          "coverage_proven": false,
+          "latest_snapshot": null,
+          "matching_snapshots": [],
+          "retrieved_at": null
+        }
+      }
+    ],
+    "universe": "NIFTY_500",
+    "watchlist_digest": "5d09756332d0fd0c811d54008f1d728373bb5ad2e154b05d50e72b7040843fc0"
+  },
+  "summary": {
+    "research_only": true,
+    "assessment_digest": "123064d05929fcc488306edac6d4436ff4136ecf4e2aa18d3ec78f37983c24fc",
+    "late_projection": false,
+    "session": "2026-12-17",
+    "evening_next_session": null,
+    "planned_next_session": "2026-12-18",
+    "calendar_confirmation": {
+      "status": "PLANNED_ONLY"
+    },
+    "review_status": "NO_SCHEDULED_REBALANCE",
+    "cash_before_inr": 1000000,
+    "reservation_state": "NO_ACCOUNT_RESERVATION",
+    "ranked": 10,
+    "qualified_signals": 10,
+    "blocked_reason_counts": {
+      "ENTRY_NOT_QUALIFIED": 10,
+      "NEXT_SESSION_CALENDAR_UNVERIFIED": 10,
+      "NO_SCHEDULED_REBALANCE": 10
+    },
+    "preview_count": 0,
+    "candidates": [
+      {
+        "rank": 1,
+        "symbol": "CUPID",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 2,
+        "symbol": "ATHERENERG",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 3,
+        "symbol": "WELCORP",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 4,
+        "symbol": "LAURUSLABS",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 5,
+        "symbol": "RUBICON",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 6,
+        "symbol": "CPPLUS",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 7,
+        "symbol": "SANSERA",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 8,
+        "symbol": "AETHER",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 9,
+        "symbol": "PAYTM",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      },
+      {
+        "rank": 10,
+        "symbol": "WELSPUNLIV",
+        "signal": "QUALIFIED",
+        "next_open_entry": "INSUFFICIENT_EVIDENCE",
+        "evening_reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ],
+        "status": "NO_PAPER_ENTRY",
+        "hypothetical_shares": null,
+        "preview_cost_limit_inr": null,
+        "reasons": [
+          "NEXT_SESSION_CALENDAR_UNVERIFIED",
+          "NO_SCHEDULED_REBALANCE",
+          "ENTRY_NOT_QUALIFIED"
+        ]
+      }
+    ]
+  }
+}
