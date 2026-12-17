@@ -8,7 +8,7 @@
 
 | Year | Digest- and session-verified Bhavcopies | Matched Nifty 500 index and positive-volume EQ dates | Universe evidence |
 |---|---:|---:|---|
-| 2011 | 130, beginning 22 June | Index dates outside the retained verified 2012–2014 index extract | Incomplete, including earlier legacy files without ISIN |
+| 2011 | 130, beginning 22 June | 130 matched dates through 30 December | Incomplete, including earlier legacy files without ISIN |
 | 2012 | 252 | 251 | No complete dated roster in the retained probe |
 | 2013 | 250 | 250 | Nine dated 500-name snapshots including the April CSV. No full-year, verified publication and transition sequence |
 | 2014 | 244 | 244 | Twelve dated 500-name snapshots including the recovered February PDF. No verified publication and transition sequence |
@@ -27,8 +27,8 @@ The index receipt contains 12 digest-verified, date-bounded NSE responses. Each 
 |---|---|---:|---|
 | 2021 | 2015–2019 | 2020 | Retrospective score already available with 252 feature sessions. This is an inspected period. |
 | 2020 | 2014–2018 | 2019 | Full 2014 development remains unadmitted. All 252 earlier price dates are available, with eight admitted to the frozen feature panel. |
-| 2019 | 2013–2017 | 2018 | 2013 and 2014 remain unadmitted. The 251 matched 2012 dates require at least one verified pre-2012 index and stock session to complete the raw warm-up window. |
-| 2018 | 2012–2016 | 2017 | 2012–2014 remain unadmitted. At most 130 retained pre-2012 ISIN-bearing dates can contribute, leaving at least 122 missing even before matching the benchmark and features. |
+| 2019 | 2013–2017 | 2018 | 2013 and 2014 remain unadmitted. 30 December 2011 plus 251 matched 2012 sessions complete the raw 252-session warm-up. Dated membership and feature admission are still required. |
+| 2018 | 2012–2016 | 2017 | 2012–2014 remain unadmitted. 130 retained pre-2012 dates match the benchmark and EQ archives, leaving at least 122 missing before feature admission. |
 | 2017 or earlier | Starts in 2011 or earlier | 2016 or earlier | The available ISIN-bearing data do not cover the earliest full development year, and the required preceding warm-up extends further into legacy files without ISIN. |
 
 ## Smallest path to a 2020 score
@@ -42,3 +42,16 @@ Version the support calendar independently of the account grid. Admit 2014 only 
 The evidence JSON records the verified NSE index receipt hash, monthly receipt and content hashes, exact per-session roster counts, and the April CSV and February PDF audit. To reproduce the date intersection, read `backfill/nifty500-index-price-2012-2014-verified.json` from the dedicated data root, verify each `raw_response` hash, and read the dates through `NseBhavcopyProvider._read_cached_session`. For snapshots, use `monthly_report_identity` for same-day binding, the report date and metadata for the assumed activation, and the last assumed roster within its 35-day carry. Use only stock date and ISIN evidence up to the date being counted. The February receipt `universe_snapshots/official-nifty500-monthly/2014-02.nested-member-v1.json` and April digest-named CSV are separate from the frozen loader inputs. The existing frozen replay uses its archived runner.
 
 The full research test directory passed **189 tests** with the project-wide coverage plugin disabled for this targeted run. Ruff passed on the two edited Python files. [Research runner](portfolio_research.py) · [Regression tests](test_practical_gates.py)
+
+## 17 December evening extension
+
+[Date-level intersection](nifty500_pre2015_raw_warmup_dates_2026-12-17.csv) covers 875 verified price-index closes and exact-date NSE archives. Each count is distinct positive-volume EQ ISINs after excluding invalid symbol and ISIN keys, across the exchange before Nifty 500 membership filtering. No roster or trade eligibility is inferred from that count.
+
+Using the existing bounded NSE transport, retain three official historical index responses from 22 June through 30 December 2011 under the dedicated data root. Verify exact request bounds, reported row counts, response digests, benchmark names and unique positive closes with `official_nifty500_price_responses(..., warmup=True)`. Read each Bhavcopy via the existing cached-session reader. No additional downloader or changes to the account calendar.
+
+| Receipt under backfill | SHA-256 | Sessions |
+|---|---|---:|
+| nifty500-index-price-2011-h2-verified.json | 0ca5c7495fc510fc65c17cd135fdb348e0516c12e564c8ea09c53fd47b8408fc | 130 |
+| nifty500-index-price-2012-2014-verified.json | d6d0c2ad93c26368e012474abb761515fa701213bba570818a56c071a04ac58a | 745 |
+
+The last 252 raw dates before 2013 begin on 30 December 2011. Before 2014 they begin on 28 December 2012, and before 2015 on 19 December 2013. Earlier folds still need historical constituent identities and timely evidence. No scored window changed.
