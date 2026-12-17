@@ -412,6 +412,104 @@ def reserve_sale_followups(  # noqa: C901 - ordered risk vetoes and one-session 
                     state["events"][symbol] = event
 
 
+def reserve_cash_shortfall_retries(  # noqa: C901 - fixed reservation funnel
+    states,
+    raw,
+    featured,
+    i,
+    fee,
+    evidence,
+    actions,
+    locks,
+    blocked,
+    announced,
+):
+    """At T+1 close, reserve up to the original unfunded shares at the original limit."""
+    day = featured[-1][i]
+    sectors = featured[2]
+    for state in states:
+        review = state["review"]
+        if review is None:
+            continue
+        proceeds = review["sale_proceeds"]
+        target = sum(review["weights"].values())
+        room = max(0.0, target * state["equity"] - state["gross_mark"])
+        free_cash = max(0.0, state["cash"] - (1 - target) * state["equity"])
+        budget = min(proceeds, room, free_cash)
+        original_budget = budget
+        counts = Counter(sectors.get(name) for name in state["book"])
+        slots = len(state["book"])
+        for name, (requested, reserved, limit) in review["shortfalls"].items():
+            held = name in state["book"]
+            event = {
+                "review": review["review"],
+                "decision": str(day),
+                "sleeve": state["sleeve"],
+                "symbol": name,
+                "requested": requested,
+                "original_reservation": reserved,
+                "limit": limit,
+                "sale_proceeds_inr": proceeds,
+                "close_cash_inr": state["cash"],
+                "fundable_room_inr": original_budget,
+                "unreserved_shares": requested - reserved,
+                "filled_shares": 0,
+                "partial": reserved > 0,
+                "held_at_original_review": name in review["held"],
+                "breakout": None,
+                "kind": "cash_shortfall",
+            }
+            evidence["opportunities"].append(event)
+            veto = pullback_veto(day, name, actions, locks, blocked, announced)
+            if not proceeds:
+                event["status"] = "no_completed_sales"
+            elif (
+                veto
+                or name in state["pending"][0]
+                or name in state["pending"][1]
+                or name in evidence["retry_blocks"].get(day, ())
+                or name
+                in evidence["retry_blocks"].get(
+                    date.fromisoformat(review["review"]), ()
+                )
+            ):
+                event["status"] = veto or "identity_action_or_pending_veto"
+            elif (
+                state["missing"]
+                or day not in raw[name].date_to_idx
+                or raw[name].bars[raw[name].date_to_idx[day]].volume <= 0
+            ):
+                event["status"] = "eq_close_or_valuation_unavailable"
+            elif not held and (slots >= 10 or counts[sectors[name]] >= 2):
+                event["status"] = "slot_or_industry_cap"
+            else:
+                qty = min(requested - reserved, int(budget / (limit * (1 + fee))))
+                if qty <= 0:
+                    event["status"] = "cash_or_exposure_limit"
+                elif i + 1 == len(featured[-1]):
+                    event["status"] = "pending_at_cutoff"
+                else:
+                    reserve = qty * limit * (1 + fee)
+                    budget -= reserve
+                    event.update(status="reserved", shares=qty, reserved_inr=reserve)
+                    if not held:
+                        slots += 1
+                        counts[sectors[name]] += 1
+                    state["pending"][1][name] = (qty, limit)
+                    state["events"][name] = event
+        evidence["reviews"].append(
+            {
+                "review": review["review"],
+                "sleeve": state["sleeve"],
+                "close": str(day),
+                "sale_proceeds_inr": proceeds,
+                "planned_sells": review["sells"],
+                "denied_names": len(review["shortfalls"]),
+                "shortlist_rows": review["shortlist_rows"],
+            }
+        )
+
+
 def select_by_year(path):
     """Prior calendar year, 25 bps, choose highest CAGR among DD <= 25%."""
     groups = defaultdict(list)
@@ -554,6 +652,7 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     allocation_events=None,
     whole_shares=False,
     retry_followup=False,
+    retry_blocks=None,
     position_transfers=None,
     bonus_trade_restrictions=None,
     selection_events=None,
@@ -577,9 +676,13 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
         raise ValueError(
             "one-session review delay is scoped to the native buffered research account"
         )
+    if retry_followup == "cash_shortfall" and retry_blocks is None:
+        raise ValueError(
+            "cash-shortfall retries require explicit identity and action blocks"
+        )
     if position_transfers and (
         pullback_events is not None
-        or retry_followup
+        or (retry_followup and retry_followup != "cash_shortfall")
         or downside_features is not None
         or peak_exit_features is not None
         or exit_below_sma50
@@ -779,9 +882,19 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                 entry_blocked,
                 announced_exits,
             )
+            shortfall = event.get("kind") == "cash_shortfall"
+            if shortfall and (
+                symbol in (retry_blocks or {}).get(day, ()) or symbol in pending[0]
+            ):
+                veto = veto or "identity_action_or_pending_veto"
+                pending[1].pop(symbol, None)
             status, price = pullback_open(data[symbol], day, event["limit"], veto)
+            if shortfall and veto:
+                pending[1].pop(symbol, None)
             shares = pending[1].get(symbol, (0, 0))[0] if status == "filled" else 0
-            if status == "filled" and (not shares or symbol in book):
+            if status == "filled" and (
+                not shares or (symbol in book and not shortfall)
+            ):
                 raise ValueError(
                     "released follow-up order conflicts with actual sleeve state"
                 )
@@ -1000,6 +1113,15 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                     },
                     "shortlist_rows": len(weights),
                 }
+                if retry_followup == "cash_shortfall":
+                    retry_review["held"] = frozenset(book)
+                    retry_review["shortfalls"] = {
+                        name: (qty, pending[1].get(name, (0, limit))[0], limit)
+                        for name in weights
+                        if name in requested
+                        for qty, limit in (requested[name],)
+                        if qty > pending[1].get(name, (0, limit))[0]
+                    }
             elif selection_events is not None:
                 requested = {}
                 pending = plan(

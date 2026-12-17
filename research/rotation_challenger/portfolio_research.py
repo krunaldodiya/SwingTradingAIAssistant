@@ -160,6 +160,7 @@ def run_rotation(
         else (40 if model.endswith("_40") else 20)
     )
     plan = buffer.buffered_plan if model == "breadth_buffer" else buffer.ORIGINAL_PLAN
+    cash_shortfall = followup is not None and followup[0] == "cash_shortfall"
     with patch.object(precommitted, "plan", plan):
         steps = [
             precommitted.simulation_steps(
@@ -189,7 +190,10 @@ def run_rotation(
                 reserve_by_rank=reserve_by_rank,
                 allocation_events=allocation_events,
                 whole_shares=whole_shares,
-                retry_followup=followup is not None,
+                retry_followup="cash_shortfall"
+                if cash_shortfall
+                else followup is not None,
+                retry_blocks=followup[2]["retry_blocks"] if cash_shortfall else None,
                 position_transfers=position_transfers,
                 bonus_trade_restrictions=bonus_trade_restrictions,
                 selection_events=selection_events,
@@ -203,8 +207,23 @@ def run_rotation(
         if followup is not None:
             mode, featured, evidence = followup
             for i in range(len(panel[-1])):
+                synchronized = [next(sleeve) for sleeve in steps]
+                if cash_shortfall:
+                    precommitted.reserve_cash_shortfall_retries(
+                        synchronized,
+                        panel[0],
+                        featured,
+                        i,
+                        bps / 20000,
+                        evidence,
+                        share_actions,
+                        locked_symbols,
+                        entry_blocked,
+                        announced_exits,
+                    )
+                    continue
                 precommitted.reserve_sale_followups(
-                    [next(sleeve) for sleeve in steps],
+                    synchronized,
                     panel[0],
                     featured,
                     i,
@@ -9259,6 +9278,237 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
             ) from None
 
 
+def cash_shortfall_retry_blocks(days, actions, transfers, bonus, uncertain):
+    blocks = {}
+    pending_units = {}
+    for day in days:
+        pending_units.update(
+            {name: listing for name, (listing, _) in bonus.get(day, {}).items()}
+        )
+        pending_units = {
+            name: listing for name, listing in pending_units.items() if day < listing
+        }
+        custody = transfers.get(day, {})
+        blocks[day] = (
+            set(uncertain.get(day, ()))
+            | set(actions.get(day, {}))
+            | (custody.keys() | set(custody.values()) | pending_units.keys())
+        )
+    return blocks
+
+
+def verify_cash_shortfall_retries(days, fills, evidence, bps):  # noqa: C901 - funding, timing and fill reconciliation
+    by_open = {}
+    for day, _, name, side, qty, price, _, sleeve in fills:
+        by_open.setdefault((str(day), str(sleeve), name, side), []).append((qty, price))
+    positions = {str(day): i for i, day in enumerate(days)}
+    reviewed = {(row["review"], row["sleeve"]): row for row in evidence["reviews"]}
+    totals = Counter()
+    seen = set()
+    fee = bps / 20000
+    for (review, sleeve), row in reviewed.items():
+        opening = row["close"]
+        if positions[opening] != positions[review] + 1:
+            raise ValueError("sale evidence is outside the scheduled review opening")
+        proceeds = sum(
+            min(qty, allowed) * price * (1 - fee)
+            for name, allowed in row["planned_sells"].items()
+            for qty, price in by_open.get((opening, str(sleeve), name, "SELL"), ())
+        )
+        if abs(proceeds - row["sale_proceeds_inr"]) > 1e-6:
+            raise ValueError(
+                "retry funding differs from the scheduled sell fill ledger"
+            )
+    for event in evidence["opportunities"]:
+        group = (event["review"], event["sleeve"])
+        review = reviewed[group]
+        key = (*group, event["symbol"])
+        if key in seen or positions[event["decision"]] != positions[group[0]] + 1:
+            raise ValueError(
+                "cash-shortfall retry duplicated or used the wrong decision date"
+            )
+        seen.add(key)
+        if "reserved_inr" not in event:
+            continue
+        if (
+            not 0
+            < event["shares"]
+            <= event["requested"] - event["original_reservation"]
+        ):
+            raise ValueError("cash-shortfall retry exceeded the original unmet shares")
+        reservation = event["shares"] * event["limit"] * (1 + fee)
+        totals[group] += reservation
+        if (
+            reservation != event["reserved_inr"]
+            or totals[group]
+            > min(
+                event["close_cash_inr"],
+                review["sale_proceeds_inr"],
+                event["fundable_room_inr"],
+            )
+            + 1e-6
+            or positions[event["execution"]] != positions[event["decision"]] + 1
+        ):
+            raise ValueError("cash-shortfall funding or opening timing failed")
+        actual = by_open.get(
+            (event["execution"], str(group[1]), event["symbol"], "BUY"), []
+        )
+        expected = (
+            [(event["filled_shares"], event["raw_open"])]
+            if event["filled_shares"]
+            else []
+        )
+        if actual != expected or (expected and event["raw_open"] > event["limit"]):
+            raise ValueError("cash-shortfall reservation and unique actual fill differ")
+    if sum(row["denied_names"] for row in reviewed.values()) != len(seen):
+        raise ValueError("cash-shortfall opportunity count differs")
+
+
+def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native accounts and audit permissions
+    panel,
+    features,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    verified_marks,
+):
+    days = panel[-1]
+    source = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
+    source_bytes = source.read_bytes()
+    previous = json.loads(source_bytes)
+    if (
+        previous["window"] != [str(days[0]), str(days[-1])]
+        or len(days) != 2961
+        or previous["capital_inr"] != 1_000_000
+        or previous["sleeve_phases"] != list(rotation.PHASES)
+    ):
+        raise ValueError(
+            "cash-shortfall trial needs the frozen corrected full-window account"
+        )
+    orders = {
+        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+        for i in range(0, len(days), 5)
+    }
+    retry_blocks = cash_shortfall_retry_blocks(
+        days, actions, transfers, bonus, uncertain
+    )
+    results = []
+    for bps in (25, 50):
+        reference = next(
+            row
+            for row in previous["results"]
+            if row["arm"] == "reference" and row["bps"] == bps
+        )
+        native_metrics = None
+        for arm in ("native", "cash_shortfall"):
+            audit = {"reviews": [], "opportunities": [], "retry_blocks": retry_blocks}
+            curve, fills = matrix_account(
+                panel,
+                features,
+                {},
+                orders,
+                "breadth_buffer",
+                bps,
+                1_000_000,
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                whole_shares=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                followup=(arm, features, audit) if arm == "cash_shortfall" else None,
+            )
+            check_eq_chronology_fills(fills, verified_marks)
+            if arm == "cash_shortfall":
+                verify_cash_shortfall_retries(days, fills, audit, bps)
+            metrics, _ = summarize(
+                panel,
+                curve,
+                fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                verified_close_marks=verified_marks,
+            )
+            conflicts = unresolved_positions_during_replay(
+                days, fills, actions, uncertain, transfers
+            )
+            valid = not conflicts and not metrics["held_unpriced_sessions"]
+            if arm == "native":
+                if not valid or (
+                    not reference["valid"]
+                    or metrics != reference["metrics"]
+                    or abs(curve[-1] - reference["ending_nav_inr"]) > 0.01
+                ):
+                    raise ValueError("cash-shortfall native control differs")
+                native_metrics = metrics
+            categories = defaultdict(Counter)
+            for event in audit["opportunities"]:
+                status = event["status"]
+                category = "partial" if event["partial"] else "wholly_denied"
+                group = categories[category]
+                group[status] += 1
+                group["unreserved_shares"] += event["unreserved_shares"]
+                group["filled_shares"] += event["filled_shares"]
+                if event["filled_shares"]:
+                    group["filled_notional_inr"] += (
+                        event["filled_shares"] * event["raw_open"]
+                    )
+            results.append(
+                {
+                    "arm": arm,
+                    "bps": bps,
+                    "valid": valid,
+                    "metrics": metrics if valid else None,
+                    "held_unpriced_sessions": metrics["held_unpriced_sessions"],
+                    "unresolved_held_events": conflicts,
+                    "ending_nav_inr": curve[-1] if valid else None,
+                    "recovery": peak_drawdown_recovery(days, curve) if valid else None,
+                    "comparison": practical_gates.compare(metrics, native_metrics)
+                    if valid and arm != "native"
+                    else None,
+                    "retry_counts": categories,
+                    "review_audit": audit["reviews"],
+                    "opportunities": audit["opportunities"],
+                    "fills_sha256": paper_digest(
+                        [[str(day), *row] for day, *row in fills]
+                    ),
+                    "nav_sha256": paper_digest(curve),
+                }
+            )
+            print(f"cash-shortfall {arm} at {bps} bps valid={valid}", flush=True)
+    payload = {
+        "window": previous["window"],
+        "sessions": len(days),
+        "capital_inr": 1_000_000,
+        "reference_sha256": hashlib.sha256(source_bytes).hexdigest(),
+        "results": results,
+        "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "engine_sha256": hashlib.sha256(
+            Path(precommitted.__file__).read_bytes()
+        ).hexdigest(),
+    }
+    path = study.HERE / "nifty500_rank_first_cash_shortfall_retry_2026-12-17.json"
+    content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    try:
+        with path.open("x") as output:
+            output.write(content)
+    except FileExistsError:
+        if path.read_text() != content:
+            raise ValueError("saved cash-shortfall trial differs") from None
+
+
 def decision_close_is_bear(cross, day):
     median = cross[1].get(day)
     return median is not None and isfinite(median) and median < -2
@@ -15913,6 +16163,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "chronology_eq_scale",
             "signed_volume",
             "correlation",
+            "cash_shortfall_retry",
             "daily_entry",
             "daily_entry_bear",
         }
@@ -16096,6 +16347,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "chronology_eq_scale",
             "signed_volume",
             "correlation",
+            "cash_shortfall_retry",
             "daily_entry",
             "daily_entry_bear",
         }:
@@ -16105,6 +16357,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "chronology_eq_scale",
                 "signed_volume",
                 "correlation",
+                "cash_shortfall_retry",
                 "daily_entry",
                 "daily_entry_bear",
             }
@@ -16155,6 +16408,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "chronology_eq_scale",
                 "signed_volume",
                 "correlation",
+                "cash_shortfall_retry",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -16384,6 +16638,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             if residual_trial in {
                 "signed_volume",
                 "correlation",
+                "cash_shortfall_retry",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -16392,7 +16647,22 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
-                if residual_trial in {"daily_entry", "daily_entry_bear"}:
+                if residual_trial == "cash_shortfall_retry":
+                    expanded_cash_shortfall_retry(
+                        expanded,
+                        features,
+                        combined_actions,
+                        action_locks,
+                        blocked,
+                        merged,
+                        announced,
+                        cross,
+                        transfers,
+                        bonus,
+                        uncertain,
+                        be_marks,
+                    )
+                elif residual_trial in {"daily_entry", "daily_entry_bear"}:
                     expanded_daily_fresh_entries(
                         expanded,
                         features,
@@ -20054,6 +20324,7 @@ if __name__ == "__main__":
         "--nifty500-calendar-timing-be-vtl-eq-scale",
         "--nifty500-signed-volume-confirmation",
         "--nifty500-rank-first-correlation",
+        "--nifty500-rank-first-cash-shortfall-retry",
         "--nifty500-daily-fresh-entries",
         "--nifty500-daily-fresh-entries-bear-only",
     }:
@@ -20072,6 +20343,7 @@ if __name__ == "__main__":
                 "--nifty500-calendar-timing-be-vtl-eq-scale": "timing_be_vtl_eq_scale",
                 "--nifty500-signed-volume-confirmation": "signed_volume",
                 "--nifty500-rank-first-correlation": "correlation",
+                "--nifty500-rank-first-cash-shortfall-retry": "cash_shortfall_retry",
                 "--nifty500-daily-fresh-entries": "daily_entry",
                 "--nifty500-daily-fresh-entries-bear-only": "daily_entry_bear",
             }.get(sys.argv[1], "timing"),

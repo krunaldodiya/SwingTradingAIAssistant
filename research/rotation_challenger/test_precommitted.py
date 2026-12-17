@@ -1843,3 +1843,143 @@ def test_equal_weight_keeps_sale_cash_out_of_same_open_and_respects_limits(march
         assert fills[2][:6] == (days[-1], "OPEN", "B", "BUY", 5, 200)
     else:
         assert len(fills) == 2
+
+
+@pytest.mark.parametrize(
+    ("original_open", "retry_open", "blocked", "expected"),
+    [
+        (100, 100, False, "filled"),
+        (100, 104, False, "over_limit"),
+        (100, 100, True, "identity_action_or_pending_veto"),
+        (104, 100, False, "filled"),
+    ],
+)
+def test_native_cash_shortfall_retries_partially_funded_order_once(
+    original_open, retry_open, blocked, expected
+):
+    days = [date(2025, 1, 2) + timedelta(days=i) for i in range(24)]
+    a = w.prepare_symbol_series(
+        [w.DailyBar(day, 100, 100, 100, 100, 1000) for day in days]
+    )
+    b = w.prepare_symbol_series(
+        [
+            w.DailyBar(day, opening, max(100, opening), 100, 100, 1000)
+            for day, opening in zip(
+                days, [100] * 21 + [original_open, retry_open, 100], strict=True
+            )
+        ]
+    )
+    panel = (
+        {"A": a, "B": b, "C": a},
+        (days,),
+        {"A": "a", "B": "b", "C": "c"},
+        None,
+        days,
+    )
+    weights = {0: {"breadth": {"A": 0.6}}, 20: {"breadth": {"B": 0.6, "C": 0.2}}}
+    blocked_days = {days[22]: {"B"}} if blocked else {}
+    fills = []
+    ledger = {"reviews": [], "opportunities": [], "retry_blocks": blocked_days}
+    generator = core.simulation_steps(
+        panel,
+        weights,
+        "breadth",
+        0,
+        25,
+        {},
+        capital=1000,
+        fills=fills,
+        retry_followup="cash_shortfall",
+        retry_blocks=blocked_days,
+    )
+    for i in range(len(days)):
+        core.reserve_cash_shortfall_retries(
+            [next(generator)],
+            panel[0],
+            panel,
+            i,
+            25 / 20000,
+            ledger,
+            {},
+            {},
+            {},
+            {},
+        )
+    core.finish_simulation(generator)
+    b_retry = next(row for row in ledger["opportunities"] if row["symbol"] == "B")
+    c_retry = next(row for row in ledger["opportunities"] if row["symbol"] == "C")
+    assert (
+        b_retry["requested"],
+        b_retry["original_reservation"],
+        b_retry["shares"],
+    ) == (5, 3, 2)
+    assert b_retry["limit"] == 103
+    assert b_retry["status"] == expected
+    assert c_retry["original_reservation"] == 0
+    expected_fills = [(days[21], 3)] if original_open <= 103 else []
+    if expected == "filled":
+        expected_fills.append((days[22], 2))
+    assert [
+        (day, qty)
+        for day, _, name, side, qty, *_ in fills
+        if name == "B" and side == "BUY"
+    ] == expected_fills
+    research.verify_cash_shortfall_retries(days, fills, ledger, 25)
+    if expected == "filled":
+        retry_fill = next(row for row in fills if row[0] == days[22] and row[2] == "B")
+        with pytest.raises(ValueError, match="unique actual fill"):
+            research.verify_cash_shortfall_retries(
+                days, [*fills, retry_fill], ledger, 25
+            )
+
+
+def test_cash_shortfall_not_funded_without_completed_sales():
+    day = date(2025, 1, 3)
+    state = {
+        "review": {
+            "review": "2025-01-02",
+            "shortfalls": {"A": (3, 0, 103)},
+            "held": frozenset(),
+            "sale_proceeds": 0,
+            "sells": {},
+            "weights": {"A": 1},
+            "shortlist_rows": 1,
+        },
+        "book": {},
+        "pending": ({}, {}),
+        "cash": 5000,
+        "equity": 5000,
+        "gross_mark": 0,
+        "sleeve": 0,
+    }
+    ledger = {"reviews": [], "opportunities": [], "retry_blocks": {}}
+    core.reserve_cash_shortfall_retries(
+        [state],
+        {},
+        ({}, (), {"A": "industry"}, None, [day]),
+        0,
+        25 / 20000,
+        ledger,
+        {},
+        {},
+        {},
+        {},
+    )
+    assert state["pending"] == ({}, {})
+    assert ledger["opportunities"][0]["status"] == "no_completed_sales"
+
+
+def test_cash_shortfall_retry_blocks_verified_transfer_and_pending_units():
+    days = [date(2025, 1, 3) + timedelta(days=i) for i in range(4)]
+    assert research.cash_shortfall_retry_blocks(
+        days,
+        {days[0]: {"P": 2}},
+        {days[1]: {"OLD": "NEW"}},
+        {days[0]: {"B": (days[2], 1)}},
+        {days[3]: {"U"}},
+    ) == {
+        days[0]: {"P", "B"},
+        days[1]: {"OLD", "NEW", "B"},
+        days[2]: set(),
+        days[3]: {"U"},
+    }
