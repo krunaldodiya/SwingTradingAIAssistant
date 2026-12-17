@@ -5057,3 +5057,363 @@ def test_daily_two_close_uses_immediately_previous_trading_close_without_future_
     r.compact_daily_persistence_ledger(audit, orders, days)
     assert audit["by_month"]["2025-01"]["fresh_issuer_buy_dates"] == 1
     assert audit["by_month"]["2025-01"]["two_close_vetoes"] == 4
+
+
+@pytest.fixture
+def native_daily_paper(forward_handoff, monkeypatch):
+    case = forward_handoff
+    # Exercise the forward evidence validator with its actual fixture dates.
+    # The real historical day remains ineligible for daily inception.
+    monkeypatch.setattr(r, "PAPER_DAILY_FIRST_CLOSE", case.day)
+    watch_path = case.forward_path.with_name(f"paper-rank-first-{case.day}.json")
+    original_watch = case.watch["decision"]
+    observed = datetime.fromisoformat(case.watch["recorded_at"])
+    roster = "d" * 64
+    case.watch = case.seal(
+        watch_path,
+        {
+            **original_watch,
+            "sources": {
+                **original_watch["sources"],
+                "member_source_sha256": roster,
+                "breadth_pct": 55,
+            },
+            "policy_exposure": {"target_pct": 100},
+        },
+        observed,
+    )
+    case.seal(
+        case.forward_path,
+        {
+            **case.proof,
+            "watchlist_digest": case.watch["decision"]["digest"],
+            "watchlist_receipt_digest": case.watch["receipt_digest"],
+        },
+        case.assessment_at - timedelta(seconds=1),
+    )
+    case.identities = {"A": "INE001A01036", "B": "INE002A01018"}
+    case.quotes = [
+        SimpleNamespace(
+            symbol=name, isin=isin, series="EQ", volume=100, close=Decimal("100")
+        )
+        for name, isin in case.identities.items()
+    ]
+    monkeypatch.setattr(r, "paper_member_evidence", lambda *_: ({}, roster, "e" * 64))
+    monkeypatch.setattr(
+        r,
+        "paper_followup_identities",
+        lambda *_, with_industry=False: (
+            {name: (isin, "Industry") for name, isin in case.identities.items()}
+            if with_industry
+            else case.identities
+        ),
+    )
+    case.archive = {
+        "state": "PRICE_VERIFIED",
+        "archive": SimpleNamespace(rows=case.quotes, invalid_keys=set()),
+    }
+    monkeypatch.setattr(r, "paper_followup_archive", lambda *_: case.archive)
+    monkeypatch.setattr(
+        r,
+        "paper_watch_selection",
+        lambda *_: pytest.fail("daily paper must reuse the sealed ranking"),
+    )
+
+    class Clock(datetime):
+        current = case.assessment_at
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current.astimezone(tz)
+
+    monkeypatch.setattr(r, "datetime", Clock)
+    case.clock = Clock
+    return case
+
+
+def test_native_daily_seals_first_review_and_morning_never_reranks(native_daily_paper):
+    case = native_daily_paper
+    original = case.forward_path.read_bytes()
+    with pytest.raises(ValueError, match="NO_VERIFIED_DAILY_INCEPTION"):
+        r.paper_daily_evening(case.root, case.day)
+    assert not r.paper_daily_directory(case.root).exists()
+    evening = r.paper_daily_evening(case.root, case.day, initialize=True)
+    assert evening["review_due"] and evening["review_phase"] == 0
+    assert evening["sleeve_cash_inr"] == 250_000
+    assert evening["conditional_reservation_inr"] == 0
+    assert [row["reason"] for row in evening["signal_candidates"]] == [
+        "ACTION_COVERAGE_UNVERIFIED",
+        "ACTION_COVERAGE_UNVERIFIED",
+    ]
+    assert r.paper_daily_evening(case.root, case.day) == evening
+
+    case.clock.current = case.now
+    morning = r.paper_daily_morning(case.root, case.following, retain=True)
+    assert morning["status"] == "CONFIRMED_NO_PAPER_ORDERS"
+    assert morning["calendar_confirmation"]["status"] == "CONFIRMED_PREOPEN"
+    assert morning["evening_digest"] == evening["digest"]
+    assert morning["showing_sealed_ranking"] == ["A", "B"]
+    assert morning["confirmed_paper_limits"] == []
+    assert morning["observed_purchases"] == 0 and morning["forecast"] is None
+    assert r.paper_daily_morning(case.root, case.following, retain=True) == morning
+    assert case.forward_path.read_bytes() == original
+
+    case.clock.current = case.opening
+    with pytest.raises(ValueError, match="timely same-session"):
+        r.paper_daily_morning(case.root, case.following)
+    with pytest.raises(ValueError, match="prospective same-session"):
+        r.paper_daily_evening(case.root, case.day, initialize=True)
+
+
+def test_native_daily_confirmed_limits_must_be_sealed_and_have_no_action_veto(
+    native_daily_paper, monkeypatch
+):
+    case = native_daily_paper
+    # Synthetic authority seam. The retained row-only provider cannot clear actions.
+    monkeypatch.setattr(r, "paper_forward_actions", lambda *_, **__: None)
+    monkeypatch.setattr(
+        r,
+        "paper_followup_action_notices",
+        lambda *_: (("known", ((case.following, "B", case.identities["B"]),)),),
+    )
+    evening = r.paper_daily_evening(case.root, case.day, initialize=True)
+    a, b = evening["signal_candidates"]
+    assert b["status"] == "BLOCKED" and b["paper_limit_preview"] is None
+    assert a["paper_limit_preview"]["maximum_modeled_open_inr"] == pytest.approx(103)
+    assert evening["conditional_reservation_inr"] < 250_000
+    case.clock.current = case.now
+    morning = r.paper_daily_morning(case.root, case.following, retain=True)
+    assert morning["status"] == "CONFIRMED_CONDITIONAL_PAPER_LIMITS"
+    assert morning["confirmed_paper_limits"] == [a["paper_limit_preview"]]
+    assert morning["observed_purchases"] == 0
+
+    monkeypatch.setattr(
+        r,
+        "paper_followup_action_notices",
+        lambda *args: (
+            (("late", ((case.following, "A", case.identities["A"]),)),)
+            if args[-1] > case.assessment_at
+            else (("known", ((case.following, "B", case.identities["B"]),)),)
+        ),
+    )
+    amended = r.paper_daily_morning(case.root, case.following)
+    assert amended["confirmed_paper_limits"] == []
+    with pytest.raises(ValueError, match="later evidence conflicts"):
+        r.paper_daily_morning(case.root, case.following, retain=True)
+
+    case.identities["A"] = case.identities["B"]
+    with pytest.raises(ValueError, match="identity differs"):
+        r.paper_daily_morning(case.root, case.following)
+
+
+def test_native_daily_ranked_and_price_verified_can_still_have_no_cash(
+    native_daily_paper,
+):
+    case = native_daily_paper
+    case.quotes[1].isin = "INE003A01024"
+    rows, reserved = r.paper_daily_candidate_plan(
+        case.watch["decision"],
+        {name: (isin, "Industry") for name, isin in case.identities.items()},
+        case.archive,
+        0,
+        dict.fromkeys(case.identities, "ACTION_COVERAGE_VERIFIED"),
+    )
+    assert reserved == 0
+    assert rows[0]["signal"] == "QUALIFIED"
+    assert rows[0]["reason"] == "INSUFFICIENT_CASH_OR_WHOLE_SHARE_BUDGET"
+    assert rows[1]["reason"] == "IDENTITY_CHANGED"
+    assert [row["paper_limit_preview"] for row in rows] == [None, None]
+
+
+def test_native_daily_no_order_carry_needs_retained_confirmation_and_completed_prices(
+    native_daily_paper,
+):
+    case = native_daily_paper
+    r.paper_daily_evening(case.root, case.day, initialize=True)
+    case.clock.current = case.now
+    calendar = r.verified_paper_schedules(case.root)
+    directory = r.paper_daily_directory(case.root)
+    seed = r.read_paper_daily_row(directory / "inception.json", "inception", case.now)
+    after_close = case.opening + timedelta(hours=8)
+    with pytest.raises(ValueError, match="PAPER_STATE_CHECKPOINT_REQUIRED"):
+        r.paper_daily_cash_state(
+            case.root,
+            directory,
+            seed,
+            case.following,
+            calendar,
+            after_close,
+        )
+    morning = r.paper_daily_morning(case.root, case.following, retain=True)
+    with pytest.raises(ValueError, match="PAPER_STATE_CHECKPOINT_REQUIRED"):
+        r.paper_daily_cash_state(
+            case.root,
+            directory,
+            seed,
+            case.following,
+            calendar,
+            case.now,
+        )
+    assert r.paper_daily_cash_state(
+        case.root,
+        directory,
+        seed,
+        case.following,
+        calendar,
+        after_close,
+    ) == (
+        1,
+        5,
+        [
+            r.paper_record_envelope(
+                directory / f"morning-{morning['for_session']}.json"
+            )["receipt_digest"]
+        ],
+    )
+
+
+def test_native_daily_unplanned_calendar_never_adds_morning_limits(
+    native_daily_paper, monkeypatch
+):
+    case = native_daily_paper
+    case.forward_path.unlink()
+    monkeypatch.setattr(r, "paper_forward_actions", lambda *_, **__: None)
+    evening = r.paper_daily_evening(case.root, case.day, initialize=True)
+    assert "planned_next_open" not in evening
+    assert {row["reason"] for row in evening["signal_candidates"]} == {
+        "NEXT_SESSION_CALENDAR_UNVERIFIED"
+    }
+    case.clock.current = case.now
+    morning = r.paper_daily_morning(case.root, case.following)
+    assert morning["calendar_confirmation"] is None
+    assert morning["sealed_signal_candidates"] == evening["signal_candidates"]
+    assert morning["confirmed_paper_limits"] == []
+    assert morning["status"] == "CONFIRMED_NO_PAPER_ORDERS"
+
+
+def test_native_daily_cash_never_resets_after_unresolved_conditional_limits(
+    native_daily_paper, monkeypatch
+):
+    case = native_daily_paper
+    monkeypatch.setattr(r, "paper_forward_actions", lambda *_, **__: None)
+    r.paper_daily_evening(case.root, case.day, initialize=True)
+    case.clock.current = case.now
+    r.paper_daily_morning(case.root, case.following, retain=True)
+    calendar = r.verified_paper_schedules(case.root)
+    directory = r.paper_daily_directory(case.root)
+    seed = r.read_paper_daily_row(directory / "inception.json", "inception", case.now)
+    with pytest.raises(ValueError, match="PAPER_STATE_CHECKPOINT_REQUIRED"):
+        r.paper_daily_cash_state(
+            case.root,
+            directory,
+            seed,
+            case.following,
+            calendar,
+            case.opening + timedelta(hours=8),
+        )
+
+
+@pytest.mark.parametrize("changed", ["seed_envelope", "cash", "reserve", "quantity"])
+def test_native_daily_morning_rejects_resealed_inconsistent_cash_or_preview(
+    native_daily_paper,
+    monkeypatch,
+    changed,
+):
+    case = native_daily_paper
+    monkeypatch.setattr(r, "paper_forward_actions", lambda *_, **__: None)
+    evening = r.paper_daily_evening(case.root, case.day, initialize=True)
+    directory = r.paper_daily_directory(case.root)
+    target = directory / f"evening-{case.day}.json"
+    if changed == "seed_envelope":
+        seed_path = directory / "inception.json"
+        seed = r.paper_record_envelope(seed_path)["decision"]
+        case.seal(seed_path, seed, case.assessment_at + timedelta(microseconds=1))
+        case.seal(target, evening, case.assessment_at + timedelta(microseconds=2))
+    elif changed == "cash":
+        evening["sleeve_cash_inr"] += 1
+    elif changed == "reserve":
+        evening["conditional_reservation_inr"] -= 1
+    else:
+        evening["signal_candidates"][0]["paper_limit_preview"]["shares"] += 1
+    if changed != "seed_envelope":
+        case.seal(target, evening, case.assessment_at)
+    case.clock.current = case.now
+    with pytest.raises(ValueError, match="ranking|cash custody|native planner"):
+        r.paper_daily_morning(case.root, case.following)
+    assert not (directory / f"morning-{case.following}.json").exists()
+
+
+@pytest.mark.parametrize("changed", ["missing", "replaced"])
+def test_native_daily_morning_rechecks_prior_no_order_receipt(
+    native_daily_paper,
+    changed,
+):
+    case = native_daily_paper
+    r.paper_daily_evening(case.root, case.day, initialize=True)
+    case.clock.current = case.now
+    previous = r.paper_daily_morning(case.root, case.following, retain=True)
+    directory = r.paper_daily_directory(case.root)
+    second_close = case.opening + timedelta(hours=8)
+    second_watch_day = case.following
+    case.seal(
+        case.forward_path.with_name(f"paper-rank-first-{second_watch_day}.json"),
+        {**case.watch["decision"], "session": str(second_watch_day)},
+        second_close,
+    )
+    case.clock.current = second_close + timedelta(minutes=1)
+    second = r.paper_daily_evening(case.root, second_watch_day)
+    assert second["review_phase"] == 5
+    assert len(second["cash_carry_receipts"]) == 1
+
+    third_day = case.following + timedelta(days=3)
+    third_open = case.opening + timedelta(days=3)
+    third_preopen = third_open - timedelta(minutes=5)
+    calendar_body = canonical_schedule_bytes(
+        ExpectedSessionSchedule(
+            3,
+            "nse-upstox-composed-calendar",
+            f"composed-calendar@v1={'b' * 64}",
+            third_preopen - timedelta(minutes=1),
+            "Asia/Kolkata",
+            second_watch_day,
+            third_day,
+            (
+                ScheduleSession(
+                    second_watch_day,
+                    case.opening,
+                    case.opening + timedelta(hours=6, minutes=15),
+                    "REGULAR",
+                ),
+                ScheduleSession(
+                    third_day,
+                    third_open,
+                    third_open + timedelta(hours=6, minutes=15),
+                    "REGULAR",
+                ),
+            ),
+            tuple(
+                ScheduleClosure(second_watch_day + timedelta(days=offset), "WEEKEND")
+                for offset in (1, 2)
+            ),
+        ),
+    )
+    calendar_dir = case.root / "calendar-schedules" / "sha256"
+    (calendar_dir / f"{hashlib.sha256(calendar_body).hexdigest()}.json").write_bytes(
+        calendar_body
+    )
+    case.clock.current = third_preopen
+    morning = r.paper_daily_morning(case.root, third_day)
+    assert morning["evening_digest"] == second["digest"]
+    previous_path = directory / f"morning-{case.following}.json"
+    if changed == "missing":
+        previous_path.unlink()
+    else:
+        case.seal(
+            previous_path,
+            previous,
+            datetime.fromisoformat(previous["recorded_at"]) + timedelta(microseconds=1),
+        )
+    with pytest.raises(
+        ValueError, match="PAPER_STATE_CHECKPOINT_REQUIRED|cash custody"
+    ):
+        r.paper_daily_morning(case.root, third_day)
