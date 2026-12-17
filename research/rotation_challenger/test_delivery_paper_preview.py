@@ -136,3 +136,27 @@ def test_sideways_holding_priority_and_no_refill():
     assert row["targets"] == ["C", "A"]
     assert row["plan"]["reductions"] == []
     assert shadow.morning(row, case, {})["additions"] == []
+
+
+def test_shadow_requires_identical_ranking_even_below_cutoff():
+    case = sealed_case()
+    case["symbols"]["C"] = ("INE003A01010", "industry")
+    case["ranking"].append("C")
+    row = shadow.evening(case)
+    case["ranking"].pop()
+    with pytest.raises(ValueError, match="mismatch"):
+        shadow.morning(row, case, case["action_states"])
+
+
+def test_replay_verifies_sources_and_full_pool():
+    rebuilt = {"adjusted_bar_series_sha256": "a", "breadth_pct": 50}
+    saved = {
+        "sources": dict(rebuilt, member_source_sha256="m", bhavcopy_sha256="b"),
+        "shortlist": ["A"],
+    }
+    shadow.verify_source(saved, rebuilt, ["A"], [{"symbol": "A"}], "m", "b")
+    with pytest.raises(ValueError):
+        shadow.verify_source(saved, rebuilt, ["A"], [], "m", "changed")
+    saved["ranked_pool"] = [{"symbol": "B"}]
+    with pytest.raises(ValueError):
+        shadow.verify_source(saved, rebuilt, ["A"], [{"symbol": "A"}], "m", "b")

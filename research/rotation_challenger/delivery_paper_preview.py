@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from math import isfinite
 from re import fullmatch
+from types import SimpleNamespace
 
 import delivery_costs as delivery
 import portfolio_research as research
@@ -176,4 +177,77 @@ def morning(receipt, case, updated_states):
         "evening_digest": research.paper_digest(receipt),
         "additions": retained,
         "cash_reserved_inr": sum(entry["maximum_reserved_inr"] for entry in retained),
+    }
+
+
+def verify_source(saved, coverage, shortlist, pool, roster, archive):
+    sources = saved["sources"]
+    if (
+        saved["shortlist"] != shortlist
+        or saved.get("ranked_pool", pool) != pool
+        or sources["member_source_sha256"] != roster
+        or sources["bhavcopy_sha256"] != archive
+        or any(
+            sources[k] != coverage[k]
+            for k in ("adjusted_bar_series_sha256", "breadth_pct")
+        )
+    ):
+        raise ValueError("reconstructed inputs differ from retained decision")
+
+
+def reconstruct(root, day):
+    """Historical diagnostic only. Never substitute a reconstruction for a forward receipt."""
+    saved = research.read_paper_replay(
+        root / "paper-observations-v1" / "rank-first" / f"paper-rank-first-{day}.json"
+    )
+    if saved["session"] != str(day) or saved["status"] != "WATCHLIST_ONLY":
+        raise ValueError("wrong paper session")
+    members, raw, bars, warmup, archive = research.paper_watch_inputs(root, day)
+    grid = tuple(date.fromisoformat(x) for x in warmup["warmup_sessions"])
+    shortlist, coverage = research.paper_watch_selection(
+        day, members, raw, bars, grid, include_ranked_pool=True
+    )
+    pool = coverage["ranked_pool"]
+    verify_source(
+        saved, coverage, shortlist, pool, warmup["roster_sha256"], archive.sha256
+    )
+    series = {
+        name: research.study.w.prepare_symbol_series(
+            [b for b in values if b.session >= grid[0]]
+        )
+        for name, values in bars.items()
+    }
+    sectors = dict(members.values())
+    snapshot = SimpleNamespace(members=frozenset(sectors))
+    panel = research.membership_cross_section(
+        (
+            series,
+            (grid,),
+            sectors,
+            SimpleNamespace(snapshot_for=lambda _day: snapshot),
+            (day,),
+        )
+    )
+    orders = research.rotation.targets(panel, 0, raw_series=raw, peer_relative=True)
+    ranking = [entry["symbol"] for entry in pool]
+    if (
+        list(orders["breadth"]) != shortlist
+        or research.rotation.choose(ranking, sectors) != shortlist
+    ):
+        raise ValueError("replay selection mismatch")
+    regime = research.daily_retention_decision_regimes(panel, [orders])[day]
+    weights = research.daily_chronology_weights(
+        regime, {}, orders["breadth"], ranking, sectors, set()
+    )
+    return {
+        "session": str(day),
+        "historical_only": True,
+        "source_digest": saved["digest"],
+        "pool_sealed": "ranked_pool" in saved,
+        "pool_digest": research.paper_digest(pool),
+        "ranked": len(pool),
+        "shortlisted": len(shortlist),
+        "regime": regime,
+        "empty_book_target_sum": sum(weights.values()),
+        "observed_orders": None,
     }
