@@ -1434,14 +1434,15 @@ def test_nse_scan_stops_before_capture_if_same_session_universe_fails(
     )
 
 
+@pytest.mark.parametrize("mode", ["1", "watchlist"])
 def test_isolated_daily_report_consumes_one_capture(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
     repo, _ = _ledger_stub_repo(tmp_path)
     script = repo / "scripts/daily_after_close_scan.sh"
     _, log, source, doppler, calls, root = _preflight_fixture(tmp_path)
     monkeypatch.setenv("LEDGER_CALL_LOG", str(tmp_path / "ledger.log"))
-    monkeypatch.setenv("SWING_DAILY_PAPER", "1")
+    monkeypatch.setenv("SWING_DAILY_PAPER", mode)
     identity = {"nifty500_source_sha256": "a" * 64}
     receipt = _capture_receipt(provider="nse-bhavcopy", universe_name="nifty500")
     for key in ("sessions", "adjusted"):
@@ -1466,6 +1467,8 @@ def test_isolated_daily_report_consumes_one_capture(
     assert len(_capture_calls(root)) == 1
     assert sum(" scan " in line for line in calls.read_text().splitlines()) == 1
     report = log / "rank-first-evening-2026-10-23.json"
-    assert report.read_text().strip() == "--paper-evening-forward"
+    assert report.read_text().strip() == (
+        "--paper-evening-forward" if mode == "1" else "--paper-evening"
+    )
     assert report.stat().st_mode & 0o077 == 0
     assert not list(log.glob(".evening-*"))

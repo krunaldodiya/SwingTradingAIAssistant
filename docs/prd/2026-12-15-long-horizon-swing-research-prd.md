@@ -1,6 +1,6 @@
 # Long-horizon swing research and consistent daily decisions
 
-**Product requirements document · 15 December 2026 · Revised 16 December 2026**
+**Product requirements document · 15 December 2026 · Revised 17 December 2026**
 
 **Current status** — The owner approved research implementation and subsequent amendments. Swing Growth V3 remains the scheduled research reference. No candidate has met the full promotion requirements. The current decisions below supersede conflicting earlier proposals and historical labels in this document.
 
@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Daily optimization · 17 December 2026 IST.** Review Nifty 500 every trading session without a weekly quota or minimum order count. Keep the [daily smaller-position candidate](../../research/rotation_challenger/NIFTY500_RANK_FIRST_DAILY_DOWNSIDE_V1.md) as the risk comparison and the five-session schedule as a control. Compare net growth, profit, win rate, calibration, drawdown and recovery at both cost levels. The smaller-position result still breaches 25% drawdown at doubled costs. Following the [failed rally retention test](../../research/rotation_challenger/NIFTY500_RANK_FIRST_DAILY_SWITCHING_V1.md), separate new companies from repeat purchases and measure their incremental payoff after fees before changing entry rules. Preserve the full ranked pool apart from the shortlist and any funded positions. [Supplementary watchlist mode](../../research/rotation_challenger/NIFTY500_DAILY_RANK_FIRST_DEFAULT.md) has no authority to create an account or change V3.
 - **Standing maintenance requirement.** Update this PRD on each material research result or owner decision. Record the IST date, affected requirements, evidence links, disposition and remaining blockers. Preserve superseded results and identify the evidence that replaced them. Keep current status, thresholds and scope aligned throughout the document.
 - **Isolated paper profile · 16 December 2026 IST.** Use Nifty 500 industry-ranked Buffered Breadth rank-first as the sole profile in the new isolated paper workflow. Reuse the corrected backtest's signal and cash-reservation logic on the same inputs, publish one close decision, and project only that decision in the morning. Mark historical handoffs as replay evidence and fail closed when a forward portfolio checkpoint or calendar is missing. Keep the installed V3 scan and morning digest contract during the transition. Any installed change requires a reconciled forward sleeve ledger, authenticated continuity of market inputs and the applicable review and adoption gates. V3 is the explicit installed rollback profile. Defer the unstarted timing-robustness trial.
 - **Long horizon.** Default to one continuous 2015–2026 account, aiming for 10–15 years. Do not initiate new fresh short-account comparisons. Retain prior short-window results as archival. Require at least ten complete scored walk-forward years before making a walk-forward claim.

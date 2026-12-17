@@ -254,3 +254,24 @@ def test_daily_projection_never_initializes_cash(tmp_path: Path) -> None:
         "confirmed_paper_limits": [],
     }
     assert not list(output.parent.glob(".morning-*"))
+
+
+def test_shadow_watchlist_requires_prior_evidence_and_no_custody(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+    (repo / ".venv/bin/python").symlink_to(sys.executable)
+    worker = repo / "research/rotation_challenger/portfolio_research.py"
+    worker.parent.mkdir(parents=True)
+    worker.write_text("import sys\nprint(sys.argv[1])\n")
+    root = tmp_path / "data"
+    daily = root / "paper-observations-v1/rank-first-daily"
+    report = root / "daily-scan/rank-first-morning-2026-12-01.json"
+    assert _run(repo, tmp_path, SWING_DAILY_PAPER="watchlist").returncode == 0
+    assert not daily.exists() and not report.exists()
+    (daily / "ranked-watchlists").mkdir(parents=True)
+    assert _run(repo, tmp_path, SWING_DAILY_PAPER="watchlist").returncode == 0
+    assert report.read_text().strip() == "--paper-morning"
+    (daily / "inception.json").write_text("{}")
+    assert _run(repo, tmp_path, SWING_DAILY_PAPER="watchlist").returncode == 78

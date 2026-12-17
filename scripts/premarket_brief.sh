@@ -13,6 +13,7 @@
 #   SWING_PREMARKET_LEASE_STATE_COMMAND (lease probe: FREE or BUSY)
 #   SWING_PREMARKET_LEASE_PYTHON (interpreter for the default lease probe)
 #   SWING_DAILY_PAPER=1 (project the sealed daily ranking once the brief succeeds)
+#   SWING_DAILY_PAPER=watchlist (research ranking only, never manages custody)
 set -u
 export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
 
@@ -159,12 +160,20 @@ case "$code" in
 esac
 
 # Use only retained pre-open evidence. Missing custody cannot start a new account.
-if [ "${SWING_DAILY_PAPER:-0}" = 1 ]; then
+paper_mode=${SWING_DAILY_PAPER:-0}
+if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
   [ "$SWING_SCAN_UNIVERSE" = nifty500 ] || exit 78
   command_name=--paper-morning
   seed="$STORE/paper-observations-v1/rank-first-daily/inception.json"
   if [ -e "$seed" ] || [ -L "$seed" ]; then
+    if [ "$paper_mode" = watchlist ]; then
+      echo "daily watchlist cannot project an active account" >&2
+      exit 78
+    fi
     command_name=--paper-confirm-no-orders
+  elif [ "$paper_mode" = watchlist ] && [ ! -d "$(dirname "$seed")/ranked-watchlists" ]; then
+    echo "daily watchlist unavailable for $STAMP: no prospective evening record yet" >> "$LOG"
+    exit 0
   fi
   report=$(mktemp "$STORE/daily-scan/.morning-$STAMP.XXXXXXXX") || exit 75
   trap 'rm -f -- "$report"' EXIT

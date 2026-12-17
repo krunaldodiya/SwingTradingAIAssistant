@@ -25,6 +25,7 @@
 #   SWING_CAPTURE_PREFLIGHT_BUDGET, SWING_CAPTURE_POLL_SECONDS
 #   SWING_CAPTURE_TIMEOUT, SWING_CAPTURE_KILL_AFTER
 #   SWING_DAILY_PAPER=1 (isolated daily research report after ledger verification)
+#   SWING_DAILY_PAPER=watchlist (research ranking only, never manages custody)
 set -u
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
@@ -705,17 +706,27 @@ else
 fi
 
 # Reuse the completed session. No second capture, account creation or order routing.
-if [ "${SWING_DAILY_PAPER:-0}" = 1 ]; then
+paper_mode=${SWING_DAILY_PAPER:-0}
+if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
   if [ "$SWING_SCAN_UNIVERSE" != nifty500 ] || [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
     echo "daily paper requires the Nifty 500 exchange scan" >&2
     exit 78
+  fi
+  command_name=--paper-evening-forward
+  if [ "$paper_mode" = watchlist ]; then
+    seed="$STORE/paper-observations-v1/rank-first-daily/inception.json"
+    if [ -e "$seed" ] || [ -L "$seed" ]; then
+      echo "daily watchlist cannot assess an active account" >&2
+      exit 78
+    fi
+    command_name=--paper-evening
   fi
   umask 077
   report=$(mktemp "$LOG/.evening-$STAMP.XXXXXXXX") || exit 75
   trap 'rm -f -- "$report"' EXIT
   PYTHONPATH="$REPO:$REPO/src" "$REPO/.venv/bin/python" -B \
     "$REPO/research/rotation_challenger/portfolio_research.py" \
-    --paper-evening-forward "$STORE" "$STAMP" > "$report"
+    "$command_name" "$STORE" "$STAMP" > "$report"
   code=$?
   # A failed retry must not leave the old projection looking current.
   # The sealed research receipts remain independent and immutable.
