@@ -31,7 +31,7 @@ def sealed_case():
     return {
         "session": "2026-12-16",
         "following": "2026-12-17",
-        "phase": 1,
+        "phase": 5,
         "shortlist": ["A", "B"],
         "symbols": {
             "A": ("INE001A01010", "industry"),
@@ -81,7 +81,7 @@ def test_shadow_morning_drops_veto_without_resizing(stress):
         ("extra_bps", 25),
         ("shortlist", ["B", "A"]),
         ("account_digest", "c" * 64),
-        ("phase", 2),
+        ("phase", 10),
     ],
 )
 def test_shadow_morning_rejects_drift(key, value):
@@ -160,3 +160,15 @@ def test_replay_verifies_sources_and_full_pool():
     saved["ranked_pool"] = [{"symbol": "B"}]
     with pytest.raises(ValueError):
         shadow.verify_source(saved, rebuilt, ["A"], [{"symbol": "A"}], "m", "b")
+
+
+def test_phase_ids_match_daily_schedule():
+    for phase in shadow.research.daily_rank_first_schedule(range(4)).values():
+        case = sealed_case()
+        case["phase"] = phase
+        receipt = shadow.evening(case)
+        assert shadow.morning(receipt, case, case["action_states"])["additions"]
+    case = sealed_case()
+    case["phase"] = 1
+    with pytest.raises(ValueError, match="invalid sealed"):
+        shadow.evening(case)

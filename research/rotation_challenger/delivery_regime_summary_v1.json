@@ -1,0 +1,146 @@
+{
+  "0": {
+    "2016-2020": {
+      "bear": {
+        "charges_inr": 64625.19710291,
+        "mean_log_fee_bps": 2.075430503711221,
+        "mean_log_net_bps": -6.265803692252726,
+        "prior_invested_pct": 43.64928003414802,
+        "sessions": 301
+      },
+      "rally": {
+        "charges_inr": 141083.42155228,
+        "mean_log_fee_bps": 2.289540721559178,
+        "mean_log_net_bps": 7.90763869446326,
+        "prior_invested_pct": 76.62723455703302,
+        "sessions": 583
+      },
+      "sideways": {
+        "charges_inr": 68593.6152374,
+        "mean_log_fee_bps": 1.8343431837333852,
+        "mean_log_net_bps": 0.8040639116351135,
+        "prior_invested_pct": 68.14616545183677,
+        "sessions": 354
+      }
+    },
+    "2016-2025": {
+      "bear": {
+        "charges_inr": 177406.3786278,
+        "mean_log_fee_bps": 1.8409690069104234,
+        "mean_log_net_bps": -1.3860818614800288,
+        "prior_invested_pct": 47.07945990566043,
+        "sessions": 585
+      },
+      "rally": {
+        "charges_inr": 383290.10121132,
+        "mean_log_fee_bps": 1.9137659142254118,
+        "mean_log_net_bps": 7.716708443359873,
+        "prior_invested_pct": 79.07476216028194,
+        "sessions": 1186
+      },
+      "sideways": {
+        "charges_inr": 175989.87958748,
+        "mean_log_fee_bps": 1.4900460416844787,
+        "mean_log_net_bps": 4.7646378456257965,
+        "prior_invested_pct": 68.58075018671782,
+        "sessions": 707
+      }
+    },
+    "2021-2025": {
+      "bear": {
+        "charges_inr": 112781.18152489,
+        "mean_log_fee_bps": 1.5924728430476056,
+        "mean_log_net_bps": 3.7857359943741327,
+        "prior_invested_pct": 50.714967445538015,
+        "sessions": 284
+      },
+      "rally": {
+        "charges_inr": 242206.67965904,
+        "mean_log_fee_bps": 1.5504546162559494,
+        "mean_log_net_bps": 7.532110870568372,
+        "prior_invested_pct": 81.44111140189739,
+        "sessions": 603
+      },
+      "sideways": {
+        "charges_inr": 107396.26435008,
+        "mean_log_fee_bps": 1.1447735536241026,
+        "mean_log_net_bps": 8.73643153580342,
+        "prior_invested_pct": 69.01656603982802,
+        "sessions": 353
+      }
+    }
+  },
+  "25": {
+    "2016-2020": {
+      "bear": {
+        "charges_inr": 82735.49899904,
+        "mean_log_fee_bps": 2.8942809938815275,
+        "mean_log_net_bps": -7.073133040854644,
+        "prior_invested_pct": 43.54532834546966,
+        "sessions": 301
+      },
+      "rally": {
+        "charges_inr": 194163.87110002,
+        "mean_log_fee_bps": 3.434732582050723,
+        "mean_log_net_bps": 6.571882689142263,
+        "prior_invested_pct": 76.5445039306278,
+        "sessions": 583
+      },
+      "sideways": {
+        "charges_inr": 91835.28107766,
+        "mean_log_fee_bps": 2.675215699055057,
+        "mean_log_net_bps": 0.009827641347646215,
+        "prior_invested_pct": 68.00098571686081,
+        "sessions": 354
+      }
+    },
+    "2016-2025": {
+      "bear": {
+        "charges_inr": 231359.42113294,
+        "mean_log_fee_bps": 2.730081439736342,
+        "mean_log_net_bps": -2.1565041560620797,
+        "prior_invested_pct": 46.85841147583264,
+        "sessions": 585
+      },
+      "rally": {
+        "charges_inr": 541473.59139924,
+        "mean_log_fee_bps": 3.0649274953305774,
+        "mean_log_net_bps": 6.463640141406712,
+        "prior_invested_pct": 79.04596221809213,
+        "sessions": 1186
+      },
+      "sideways": {
+        "charges_inr": 240489.37943485,
+        "mean_log_fee_bps": 2.306957427128811,
+        "mean_log_net_bps": 4.112080130125344,
+        "prior_invested_pct": 68.4877991112401,
+        "sessions": 707
+      }
+    },
+    "2021-2025": {
+      "bear": {
+        "charges_inr": 148623.9221339,
+        "mean_log_fee_bps": 2.556053039040213,
+        "mean_log_net_bps": 3.0544299788765175,
+        "prior_invested_pct": 50.36981296259058,
+        "sessions": 284
+      },
+      "rally": {
+        "charges_inr": 347309.72029922,
+        "mean_log_fee_bps": 2.707387917291034,
+        "mean_log_net_bps": 6.358987727924415,
+        "prior_invested_pct": 81.46445339817788,
+        "sessions": 603
+      },
+      "sideways": {
+        "charges_inr": 148654.09835719,
+        "mean_log_fee_bps": 1.9376559306362022,
+        "mean_log_net_bps": 8.225953730769268,
+        "prior_invested_pct": 68.97599158039101,
+        "sessions": 353
+      }
+    }
+  },
+  "ledger": "1bb3772dd303a02ad4f6307725ac8c8607571b6701725da5e92eeb7bd83a55ef",
+  "regime_source": "9dcc29e42ebcf0294e73c5ac7db5065ee86ed540f195ac045657ba79e6fe2cc1"
+}

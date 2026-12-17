@@ -125,7 +125,7 @@ def evening(case):
     if (
         date.fromisoformat(case["following"]) <= date.fromisoformat(case["session"])
         or type(case["phase"]) is not int
-        or case["phase"] not in range(4)
+        or case["phase"] not in research.rotation.PHASES
         or not all(
             fullmatch("[a-f0-9]{64}", case[key])
             for key in ("source_digest", "account_digest")
