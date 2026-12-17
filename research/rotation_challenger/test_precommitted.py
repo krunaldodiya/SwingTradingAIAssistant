@@ -87,6 +87,112 @@ def test_gap_above_limit_skips_order_and_reservation():
     assert cash == pytest.approx(81.082)
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "ex_at", "blocked_at", "transfer_at", "expected", "stage"),
+    [
+        (100, 102, None, None, None, "filled", None),
+        (104, 90, None, None, None, "above_buy_limit", "original"),
+        (100, 104, None, None, None, "above_buy_limit", "delayed"),
+        (None, 90, None, None, None, "eq_open_missing", "original"),
+        (100, None, None, None, None, "eq_open_missing", "delayed"),
+        (100, 90, 1, None, None, "action_custody_or_announced_exit", "original"),
+        (100, 90, 2, None, None, "action_custody_or_announced_exit", "delayed"),
+        (100, 90, None, 1, None, "entry_blocked", "original"),
+        (100, 90, None, 2, None, "entry_blocked", "delayed"),
+        (100, 90, None, None, 2, "action_custody_or_announced_exit", "delayed"),
+    ],
+)
+def test_delayed_review_freezes_orders_and_screens_both_openings(
+    first, second, ex_at, blocked_at, transfer_at, expected, stage
+):
+    start = date(2020, 1, 1)
+    days = [start + timedelta(days=i) for i in range(3)]
+    # The intervening close would size a different order. The original reservation stays fixed.
+    series = w.prepare_symbol_series(
+        [
+            w.DailyBar(
+                d, opening, max(opening, close), min(opening, close), close, 1000
+            )
+            for d, opening, close in zip(
+                days, (100, first, second), (100, 60, 103), strict=True
+            )
+            if opening is not None
+        ]
+    )
+    reservations, fills = [], []
+    with patch.object(core, "plan", buffered_plan):
+        simulate(
+            ({"A": series}, (days, {}), {}, None, days),
+            {0: {"breadth": {"A": 1}}},
+            "breadth",
+            0,
+            25,
+            {},
+            capital=1000,
+            whole_shares=True,
+            reserve_by_rank=True,
+            fills=fills,
+            share_actions={days[ex_at]: {"A": 2}} if ex_at is not None else None,
+            entry_blocked={days[blocked_at]: {"A"}} if blocked_at is not None else None,
+            position_transfers={days[transfer_at]: {"A": "B"}}
+            if transfer_at is not None
+            else None,
+            review_delay_audit=reservations,
+        )
+    assert reservations[0]["quantity"] == 9 and reservations[0]["limit"] == 103
+    assert reservations[0]["status"] == expected
+    assert reservations[0].get("stopped_at") == stage
+    assert research.verify_delayed_review_fills(days, fills, reservations) == 0
+    if expected == "filled":
+        assert reservations[0]["original_open"] == first
+        assert len(fills) == 1 and fills[0][:6] == (
+            days[2],
+            "OPEN",
+            "A",
+            "BUY",
+            9,
+            second,
+        )
+        with pytest.raises(ValueError, match="frozen review"):
+            research.verify_delayed_review_fills(days, [*fills, *fills], reservations)
+    else:
+        assert fills == []
+
+
+def test_delayed_trim_never_uses_anticipated_sale_proceeds_and_forced_exit_stays_native():
+    first = date(2020, 1, 1)
+    days = [first + timedelta(days=i) for i in range(7)]
+    quotes = w.prepare_symbol_series(
+        [w.DailyBar(d, 100, 100, 100, 100, 1000) for d in days]
+    )
+    reservations, fills = [], []
+    with patch.object(core, "plan", buffered_plan):
+        simulate(
+            ({"A": quotes, "B": quotes}, (days, {}), {}, None, days),
+            {0: {"breadth": {"A": 1}}, 4: {"breadth": {"B": 1}}},
+            "breadth",
+            0,
+            25,
+            {},
+            capital=1000,
+            rebalance_interval=4,
+            whole_shares=True,
+            reserve_by_rank=True,
+            fills=fills,
+            announced_exits={days[5]: {"A"}},
+            review_delay_audit=reservations,
+        )
+    assert [(day, name, side) for day, _, name, side, *_ in fills] == [
+        (days[2], "A", "BUY"),
+        (days[5], "A", "SELL"),
+    ]
+    assert [(p["symbol"], p["side"], p["status"]) for p in reservations] == [
+        ("A", "BUY", "filled"),
+        ("A", "SELL", "action_custody_or_announced_exit"),
+    ]
+    assert research.verify_delayed_review_fills(days, fills, reservations) == 1
+
+
 def test_selector_uses_prior_year_only(tmp_path):
 
     path = tmp_path / "daily.csv"

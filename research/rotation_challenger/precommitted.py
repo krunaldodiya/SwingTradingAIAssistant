@@ -7,6 +7,7 @@ from collections import Counter, defaultdict, deque
 from dataclasses import dataclass
 from datetime import date
 from functools import cache
+from math import isfinite
 from pathlib import Path
 from statistics import median
 
@@ -479,6 +480,51 @@ def transfer_position(holdings, predecessor, successor):
     holdings[successor] = holdings.pop(predecessor)
 
 
+def delayed_review_open(  # noqa: C901 - distinguish the opening rejection reasons
+    orders, day, pending, opens, book, restricted, blocked, veto
+):
+    """Screen the unchanged review orders at both opens and release them once."""
+    waiting = []
+    for row in orders:
+        symbol, side = row["symbol"], row["side"]
+        quantity, limit = row["quantity"], row["limit"]
+        first = row["original_open"] is None
+        price = opens.get(symbol)
+        if symbol in veto:
+            reason = "action_custody_or_announced_exit"
+        elif symbol in pending[0]:
+            reason = "forced_exit_takes_priority"
+        elif side == "BUY" and symbol in blocked:
+            reason = "entry_blocked"
+        elif (
+            side == "SELL"
+            and quantity > book.get(symbol, 0) - restricted.get(symbol, (None, 0))[1]
+        ):
+            reason = "quantity_unavailable"
+        elif price is None or not isfinite(price) or price <= 0:
+            reason = "eq_open_missing"
+        elif limit is not None and price > limit:
+            reason = "above_buy_limit"
+        else:
+            reason = None
+        if reason is not None:
+            row.update(
+                status=reason,
+                stopped_at="original" if first else "delayed",
+                stopped_session=str(day),
+            )
+        elif first:
+            row["original_open"] = price
+            waiting.append(row)
+        else:
+            row.update(status="filled", fill_open=price, fill_session=str(day))
+            if side == "BUY":
+                pending[1][symbol] = quantity, limit
+            else:
+                pending[0][symbol] = quantity
+    return waiting
+
+
 def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     panel,
     orders,
@@ -513,7 +559,25 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     selection_events=None,
     review_schedule=None,
     observe_close=False,
+    review_delay_audit=None,
 ):
+    if review_delay_audit is not None and (
+        not whole_shares
+        or not reserve_by_rank
+        or rebalance_interval < 3
+        or pullback_events is not None
+        or retry_followup
+        or observe_close
+        or downside_features is not None
+        or peak_exit_features is not None
+        or exit_below_sma50
+        or liquidity is not None
+        or review_schedule is not None
+        or allocation_events is not None
+    ):
+        raise ValueError(
+            "one-session review delay is scoped to the native buffered research account"
+        )
     if position_transfers and (
         pullback_events is not None
         or retry_followup
@@ -545,6 +609,7 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     breaches, downside_exits = {}, {}
     allocation_review = None
     retry_review, retry_orders = None, {}
+    delayed = []
     for i, day in enumerate(days):
         restricted = {
             symbol: value for symbol, value in restricted.items() if day < value[0]
@@ -614,6 +679,38 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                     pending[0].pop(symbol)
                 else:
                     pending[0][symbol] = min(pending[0][symbol], available)
+        if delayed:
+            names = {row["symbol"] for row in delayed}
+            delay_opens = {
+                x: data[x].bars[data[x].date_to_idx[day]].open
+                for x in names
+                if day in data[x].date_to_idx
+            }
+            transfers = (position_transfers or {}).get(day, {})
+            veto = (
+                set((share_actions or {}).get(day, {}))
+                | set((locked_symbols or {}).get(day, ()))
+                | set((announced_exits or {}).get(day, ()))
+                | set(transfers)
+                | set(transfers.values())
+            )
+            delayed = delayed_review_open(
+                delayed,
+                day,
+                pending,
+                delay_opens,
+                book,
+                restricted,
+                (entry_blocked or {}).get(day, ()),
+                veto,
+            )
+            if (
+                sum(qty * limit * (1 + fee) for qty, limit in pending[1].values())
+                > cash + 1e-6
+            ):
+                raise ValueError(
+                    "delayed review used cash unavailable before opening sales"
+                )
         symbols = set(book) | set(pending[0]) | set(pending[1])
         opens = {
             x: data[x].bars[data[x].date_to_idx[day]].open
@@ -979,6 +1076,28 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
                 )
         elif exit_names:
             pending = ({x: book[x] for x in sorted(exit_names)}, {})
+        if review_delay_audit is not None and review_phase == phase:
+            if delayed:
+                raise ValueError("overlapping delayed reviews in one sleeve")
+            delayed = [
+                {
+                    "review": str(day),
+                    "sleeve": str(phase),
+                    "symbol": symbol,
+                    "side": side,
+                    "quantity": quantity,
+                    "limit": limit,
+                    "original_open": None,
+                    "status": "outside_replay_window",
+                }
+                for side, reservations in (
+                    ("SELL", ((x, q, None) for x, q in pending[0].items())),
+                    ("BUY", ((x, q, limit) for x, (q, limit) in pending[1].items())),
+                )
+                for symbol, quantity, limit in reservations
+            ]
+            review_delay_audit.extend(delayed)
+            pending = ({}, {})
         for symbol in sorted(gap_exits):
             pending[0][symbol] = book[symbol]
             pending[1].pop(symbol, None)

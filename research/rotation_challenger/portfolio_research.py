@@ -133,6 +133,7 @@ def run_rotation(
     review_schedule=None,
     daily_entry_audit=None,
     issuer_cap_audit=None,
+    review_delay_audit=None,
 ):
     if followup is not None and daily_entry_audit is not None:
         raise ValueError(
@@ -195,6 +196,7 @@ def run_rotation(
                 review_schedule=review_schedule,
                 observe_close=daily_entry_audit is not None
                 or issuer_cap_audit is not None,
+                review_delay_audit=review_delay_audit,
             )
             for phase in rotation.PHASES
         ]
@@ -2022,6 +2024,7 @@ def matrix_account(
     review_schedule=None,
     daily_entry_audit=None,
     issuer_cap_audit=None,
+    review_delay_audit=None,
 ):
     data, cross, industries, _, _ = panel
     fills = []
@@ -2079,6 +2082,7 @@ def matrix_account(
             review_schedule=review_schedule,
             daily_entry_audit=daily_entry_audit,
             issuer_cap_audit=issuer_cap_audit,
+            review_delay_audit=review_delay_audit,
         )
     for day, phase, symbol, side, _, price, _, _ in fills:
         series = data[symbol]
@@ -14002,6 +14006,175 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen controls with matche
     return results
 
 
+def verify_delayed_review_fills(days, fills, reservations):
+    indices = {str(day): i for i, day in enumerate(days)}
+    by_key = Counter(
+        (str(day), sleeve, symbol, side, quantity, price)
+        for day, _, symbol, side, quantity, price, _, sleeve in fills
+    )
+    reserved = set()
+    for order in reservations:
+        review = order["review"], order["sleeve"], order["symbol"], order["side"]
+        if review in reserved:
+            raise ValueError("duplicate delayed review reservation")
+        reserved.add(review)
+        if order["status"] != "filled":
+            continue
+        opening = order["fill_session"]
+        key = opening, *review[1:], order["quantity"], order["fill_open"]
+        if (
+            indices[opening] != indices[review[0]] + 2
+            or by_key[key] != 1
+            or order["original_open"] is None
+            or order["limit"] is not None
+            and max(order["original_open"], order["fill_open"]) > order["limit"]
+        ):
+            raise ValueError(f"delayed fill differs from its frozen review: {key}")
+        del by_key[key]
+    if any(key[3] != "SELL" for key in by_key):
+        raise ValueError("unreserved buy in delayed-review ledger")
+    return sum(by_key.values())
+
+
+def rank_first_execution_durability(
+    panel,
+    features,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    verified_marks,
+    frozen,
+):
+    source = "nifty500_daily_fresh_entries_2026-12-16.json"
+    raw = (study.HERE / source).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != frozen["source_sha256"][source]:
+        raise ValueError("execution durability reference digest mismatch")
+    reference = json.loads(raw)
+    days = panel[-1]
+    window = [str(days[0]), str(days[-1])]
+    if reference["window"] != window or reference["sleeve_phases"] != list(
+        rotation.PHASES
+    ):
+        raise ValueError("execution durability window or sleeve phases differ")
+    orders = {
+        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+        for i in range(0, len(days), 5)
+    }
+    original = {
+        row["bps"]: row for row in reference["results"] if row["arm"] == "reference"
+    }
+    results = []
+    for arm, bps in (
+        ("native", 25),
+        ("native", 50),
+        ("delay_one_session", 25),
+        ("native", 100),
+    ):
+        delay = [] if arm == "delay_one_session" else None
+        curve, fills = matrix_account(
+            panel,
+            features,
+            {},
+            orders,
+            "breadth_buffer",
+            bps,
+            frozen["start_inr"],
+            actions,
+            locks,
+            entry_blocked=blocked,
+            gap_marks=marks,
+            announced_exits=announced,
+            reserve_by_rank=True,
+            whole_shares=True,
+            position_transfers=transfers,
+            bonus_trade_restrictions=bonus,
+            review_delay_audit=delay,
+        )
+        check_eq_chronology_fills(fills, verified_marks)
+        annual, annual_delay, statuses = [], defaultdict(Counter), Counter()
+        forced_sells = None
+        if delay is not None:
+            forced_sells = verify_delayed_review_fills(days, fills, delay)
+            for row in delay:
+                status = (
+                    f"{row.get('stopped_at', 'order')}:{row['side']}:{row['status']}"
+                )
+                annual_delay[row["review"][:4]][status] += 1
+                statuses[status] += 1
+        metrics, _ = summarize(
+            panel,
+            curve,
+            fills,
+            bps,
+            cross,
+            share_actions=actions,
+            gap_marks=marks,
+            position_transfers=transfers,
+            verified_close_marks=verified_marks,
+            audit_rows=annual,
+        )
+        unresolved = unresolved_positions_during_replay(
+            days, fills, actions, uncertain, transfers
+        )
+        valid = not unresolved and not metrics["held_unpriced_sessions"]
+        if arm == "native" and bps in original:
+            expected = original[bps]
+            if (
+                not valid
+                or not expected["valid"]
+                or metrics != expected["metrics"]
+                or abs(curve[-1] - expected["ending_nav_inr"]) > 0.01
+            ):
+                raise ValueError(
+                    f"native {bps} bps failed exact corrected account parity"
+                )
+        results.append(
+            {
+                "arm": arm,
+                "bps": bps,
+                "valid": valid,
+                "ending_nav_inr": curve[-1],
+                "metrics": metrics,
+                "unresolved_held_events": unresolved,
+                "recovery": peak_drawdown_recovery(days, curve),
+                "annual": annual,
+                "dated_regimes": regime_metrics.summarize(days, curve, features[1]),
+                "fills_sha256": paper_digest([[str(day), *row] for day, *row in fills]),
+                "nav_sha256": paper_digest(curve),
+                **(
+                    {
+                        "delayed_review_reservations": len(delay),
+                        "delayed_review_audit_sha256": paper_digest(delay),
+                        "delay_statuses": statuses,
+                        "delay_statuses_by_review_year": annual_delay,
+                        "forced_sells_outside_review_reservations": forced_sells,
+                    }
+                    if delay is not None
+                    else {}
+                ),
+            }
+        )
+        print(
+            f"execution durability {arm} {bps} bps: valid={valid}, CAGR={metrics['cagr']:.4f}%",
+            flush=True,
+        )
+    return {
+        "window": window,
+        "sessions": len(days),
+        "start_inr": frozen["start_inr"],
+        "sleeve_phases": rotation.PHASES,
+        "review_targets_sha256": paper_digest(orders),
+        "source_sha256": frozen["source_sha256"],
+        "results": results,
+    }
+
+
 def verified_eq_long_reference(  # noqa: C901 - matched accounts and terminal fill reconciliation
     panel,
     features,
@@ -14697,6 +14870,39 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
+                if chronological_policy.get("execution_durability"):
+                    payload = rank_first_execution_durability(
+                        expanded,
+                        features,
+                        combined_actions,
+                        action_locks,
+                        blocked,
+                        merged,
+                        announced,
+                        cross,
+                        transfers,
+                        bonus,
+                        uncertain,
+                        be_marks,
+                        chronological_policy,
+                    )
+                    path = (
+                        study.HERE
+                        / "nifty500_rank_first_execution_durability_2026-12-17.json"
+                    )
+                    content = (
+                        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
+                        + "\n"
+                    )
+                    try:
+                        with path.open("x") as output:
+                            output.write(content)
+                    except FileExistsError:
+                        if path.read_text() != content:
+                            raise ValueError(
+                                "saved execution durability study differs"
+                            ) from None
+                    return
                 if chronological_policy.get(
                     "issuer_cap_daily"
                 ) or chronological_policy.get("issuer_cap_trend"):
@@ -18563,6 +18769,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-issuer-cap",
         "--nifty500-rank-first-issuer-cap-daily",
         "--nifty500-rank-first-issuer-cap-trend",
+        "--nifty500-rank-first-execution-durability",
     }:
         source = (
             study.HERE
@@ -18596,7 +18803,14 @@ if __name__ == "__main__":
             "issuer_cap": sys.argv[1] == "--nifty500-rank-first-issuer-cap",
             "issuer_cap_daily": sys.argv[1] == "--nifty500-rank-first-issuer-cap-daily",
             "issuer_cap_trend": sys.argv[1] == "--nifty500-rank-first-issuer-cap-trend",
+            "execution_durability": sys.argv[1]
+            == "--nifty500-rank-first-execution-durability",
         }
+        if attribution["execution_durability"]:
+            engine = Path(precommitted.__file__)
+            attribution["source_sha256"][engine.name] = hashlib.sha256(
+                engine.read_bytes()
+            ).hexdigest()
         if attribution["issuer_cap_daily"] or attribution["issuer_cap_trend"]:
             name = "nifty500_rank_first_issuer_cap_2026-12-17.json"
             raw = (study.HERE / name).read_bytes()
