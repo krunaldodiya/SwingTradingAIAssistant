@@ -24,6 +24,7 @@ from fractions import Fraction
 from functools import cache
 from math import ceil, isclose, isfinite, log1p, prod, sqrt
 from pathlib import Path, PurePosixPath
+from random import Random
 from shutil import which
 from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
@@ -9407,6 +9408,314 @@ def verify_retry_issuer_absence(evidence):
     return counts
 
 
+def paired_block_indexes(generator, sessions, block):
+    """Sample only complete overlapping blocks and trim the final concatenated block."""
+    if not 1 <= block <= sessions:
+        raise ValueError("invalid block length for paired daily samples")
+    starts = [
+        generator.randrange(sessions - block + 1) for _ in range(0, sessions, block)
+    ]
+    indexes = [index for start in starts for index in range(start, start + block)]
+    return starts, indexes[:sessions]
+
+
+def compounded_sample_metrics(
+    gross_returns, indexes, starting_cash, annualization_days
+):
+    nav = [starting_cash]
+    for index in indexes:
+        nav.append(nav[-1] * gross_returns[index])
+    stats = rotation.summary(nav, annualization_days)
+    return stats["cagr"], -stats["dd"]
+
+
+def percentile_bounds(values):
+    limits = statistics.quantiles(values, n=40, method="inclusive")
+    return {"p2_5": limits[0], "p97_5": limits[-1]}
+
+
+def paired_retry_block_intervals(
+    curves, annualization_days, *, lengths=(20, 60), samples=2000, seed=500
+):
+    sessions = len(next(iter(curves.values()))) - 1
+    if (
+        annualization_days < 1
+        or samples < 2
+        or any(
+            len(curve) != sessions + 1 or any(not isfinite(v) or v <= 0 for v in curve)
+            for curve in curves.values()
+        )
+    ):
+        raise ValueError("unaligned or invalid paired NAV")
+    daily = {
+        key: [close / prior for prior, close in zip(curve[:-1], curve[1:], strict=True)]
+        for key, curve in curves.items()
+    }
+    intervals = []
+    for block in lengths:
+        generator = Random(seed)  # noqa: S311 - reproducible statistical sampling
+        draws = hashlib.sha256()
+        outcome = defaultdict(lambda: ([], []))
+        paired = defaultdict(lambda: ([], []))
+        for _ in range(samples):
+            starts, indexes = paired_block_indexes(generator, sessions, block)
+            draws.update((json.dumps(starts, separators=(",", ":")) + "\n").encode())
+            scores = {
+                key: compounded_sample_metrics(
+                    values, indexes, curves[key][0], annualization_days
+                )
+                for key, values in daily.items()
+            }
+            for (bps, arm), (cagr, dd) in scores.items():
+                outcome[bps, arm][0].append(cagr)
+                outcome[bps, arm][1].append(dd)
+                if arm != "native":
+                    native_cagr, native_dd = scores[bps, "native"]
+                    paired[bps, arm][0].append(cagr - native_cagr)
+                    paired[bps, arm][1].append(dd - native_dd)
+        intervals.append(
+            {
+                "block_sessions": block,
+                "sample_count": samples,
+                "seed": seed,
+                "shared_block_starts_sha256": draws.hexdigest(),
+                "accounts": [
+                    {
+                        "bps": bps,
+                        "arm": arm,
+                        "cagr_pct": percentile_bounds(cagr),
+                        "drawdown_pct": percentile_bounds(dd),
+                    }
+                    for (bps, arm), (cagr, dd) in outcome.items()
+                ],
+                "paired_retry_minus_native": [
+                    {
+                        "bps": bps,
+                        "arm": arm,
+                        "cagr_pp": percentile_bounds(cagr),
+                        "drawdown_pp_positive_is_worse": percentile_bounds(dd),
+                    }
+                    for (bps, arm), (cagr, dd) in paired.items()
+                ],
+            }
+        )
+    return intervals
+
+
+def retry_uncertainty_csv(days, labels, curves):
+    """Serialize exact float round-trip close NAV on the shared date grid."""
+    if (
+        len(days) != len(labels)
+        or len(set(days)) != len(days)
+        or list(days) != sorted(days)
+    ):
+        raise ValueError("unaligned or duplicate dates in the NAV export")
+    if any(len(curve) != len(days) + 1 for curve in curves.values()):
+        raise ValueError("NAV path lacks a starting value or a daily close")
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(
+        ["session", "prior_close_regime", *(f"{arm}_{bps}bps" for bps, arm in curves)]
+    )
+    for i, (day, label) in enumerate(zip(days, labels, strict=True), start=1):
+        writer.writerow([day, label, *(curve[i] for curve in curves.values())])
+    return output.getvalue()
+
+
+def verify_retry_opportunity_roundoff(expected, actual):
+    """Validate a legacy diagnostic log independently of the exact NAV and fill gate."""
+
+    def indexed(rows):
+        by_key = {(row["review"], row["sleeve"], row["symbol"]): row for row in rows}
+        if len(by_key) != len(rows):
+            raise ValueError("duplicate diagnostic opportunity")
+        return by_key
+
+    before, after = indexed(expected), indexed(actual)
+    if before.keys() != after.keys():
+        raise ValueError("legacy diagnostic opportunity identities differ")
+    money_fields = {
+        "close_cash_inr",
+        "fundable_room_inr",
+        "reserved_inr",
+        "sale_proceeds_inr",
+    }
+    gaps = {}
+    changed = 0
+    for key, original in before.items():
+        observed = after[key]
+        if original.keys() != observed.keys():
+            raise ValueError("legacy diagnostic opportunity fields differ")
+        fields = [name for name, value in original.items() if observed[name] != value]
+        if fields:
+            changed += 1
+        for name in fields:
+            if name not in money_fields or abs(original[name] - observed[name]) > 1e-8:
+                raise ValueError(
+                    f"legacy diagnostic opportunity changed at {key}: {name}"
+                )
+            gaps[name] = max(gaps.get(name, 0), abs(original[name] - observed[name]))
+    return {
+        "matched_opportunities": len(before),
+        "changed_monetary_rows": changed,
+        "largest_absolute_inr_differences": gaps,
+        "event_order_changed": list(before) != list(after),
+    }
+
+
+def verify_frozen_retry_uncertainty_accounts(
+    replay, frozen, curve_keys, opportunity_checks
+):
+    account_keys = {(row["bps"], row["arm"]) for row in replay["results"]}
+    expected_keys = {(row["bps"], row["arm"]) for row in frozen["results"]}
+    if (
+        len(account_keys) != 6
+        or account_keys != expected_keys
+        or account_keys != curve_keys
+    ):
+        raise ValueError("incomplete six-account uncertainty grid")
+    frozen_accounts = {(row["bps"], row["arm"]): row for row in frozen["results"]}
+    diagnostic_digests = []
+    for row in replay["results"]:
+        key = row["bps"], row["arm"]
+        expected = frozen_accounts[key]
+        detail = "opportunity_receipt_sha256"
+        if {k: v for k, v in row.items() if k != detail} != {
+            k: v for k, v in expected.items() if k != detail
+        }:
+            raise ValueError(f"frozen NAV, fill or account record differs at {key}")
+        if row[detail] != expected[detail]:
+            diagnostic_digests.append(
+                {
+                    "bps": key[0],
+                    "arm": key[1],
+                    "frozen_sha256": expected[detail],
+                    "replayed_sha256": row[detail],
+                    "verbose_ledger_check": opportunity_checks.get(key),
+                }
+            )
+    return diagnostic_digests
+
+
+def retain_retry_uncertainty(
+    days, cross, curves, replay, frozen_path, opportunity_checks
+):
+    frozen_bytes = frozen_path.read_bytes()
+    frozen = json.loads(frozen_bytes)
+    if (
+        replay["window"] != frozen["window"]
+        or replay["sessions"] != frozen["sessions"]
+        or replay["reference_sha256"] != frozen["reference_sha256"]
+        or replay["unrestricted_sha256"] != frozen["unrestricted_sha256"]
+    ):
+        raise ValueError(
+            "six-account uncertainty replay differs from its frozen receipt"
+        )
+    diagnostic_digests = verify_frozen_retry_uncertainty_accounts(
+        replay, frozen, curves.keys(), opportunity_checks
+    )
+    official_path = study.HERE / "official_nifty500_price.json"
+    official_quotes = official_nifty500_price(
+        days, official_path, allowed_extra=frozenset()
+    )
+    missing = sorted(set(official_quotes) - set(days))
+    labels = [regime_name(day, cross) for day in days]
+    regime_counts = Counter(labels)
+    episode_counts = Counter(
+        regime for i, regime in enumerate(labels) if i == 0 or regime != labels[i - 1]
+    )
+    annualization_days = (days[-1] - days[0]).days + 1
+    observed = []
+    for account in replay["results"]:
+        bps, arm = account["bps"], account["arm"]
+        curve = curves[bps, arm]
+        if (
+            not account["valid"]
+            or curve[0] != replay["capital_inr"]
+            or paper_digest(curve) != account["nav_sha256"]
+            or regime_counts
+            != {
+                label: r["sessions"]
+                for label, r in account["metrics"]["daily_regimes"].items()
+            }
+        ):
+            raise ValueError(
+                "account NAV, starting capital or regime alignment differs"
+            )
+        metrics = account["metrics"]
+        complete = {
+            year: value
+            for year, value in metrics["annual_return_pct"].items()
+            if int(year) < days[-1].year
+        }
+        observed.append(
+            {
+                "bps": bps,
+                "arm": arm,
+                "nav_sha256": account["nav_sha256"],
+                "fills_sha256": account["fills_sha256"],
+                "cagr_pct": metrics["cagr"],
+                "drawdown_pct": -metrics["dd"],
+                "observed_annual_return_pct": metrics["annual_return_pct"],
+                "complete_years_annualized_pct": 100
+                * (
+                    prod(1 + v / 100 for v in complete.values()) ** (1 / len(complete))
+                    - 1
+                ),
+            }
+        )
+    columns = {f"{arm}_{bps}bps": curve for (bps, arm), curve in curves.items()}
+    csv_content = retry_uncertainty_csv(days, labels, curves)
+    parsed = list(csv.DictReader(io.StringIO(csv_content)))
+    if any(
+        paper_digest([curve[0], *(float(row[name]) for row in parsed)])
+        != paper_digest(curve)
+        for name, curve in columns.items()
+    ):
+        raise ValueError("NAV CSV failed exact round trip")
+    interval_content = {
+        "window": replay["window"],
+        "sessions": len(days),
+        "annualization_days": annualization_days,
+        "starting_cash_inr_per_account": replay["capital_inr"],
+        "prior_study_sha256": hashlib.sha256(frozen_bytes).hexdigest(),
+        "runner_sha256": replay["runner_sha256"],
+        "engine_sha256": replay["engine_sha256"],
+        "official_calendar_receipt_sha256": hashlib.sha256(
+            official_path.read_bytes()
+        ).hexdigest(),
+        "official_sessions": len(official_quotes),
+        "missing_official_sessions": list(map(str, missing)),
+        "dates_sha256": paper_digest(list(map(str, days))),
+        "nav_csv_sha256": hashlib.sha256(csv_content.encode()).hexdigest(),
+        "regime_sessions": regime_counts,
+        "regime_episodes": episode_counts,
+        "sessions_by_year": Counter(str(day.year) for day in days),
+        "complete_years": list(range(days[0].year, days[-1].year)),
+        "partial_year": days[-1].year,
+        "observed": observed,
+        "diagnostic_opportunity_digest_differences": diagnostic_digests,
+        "samples": paired_retry_block_intervals(curves, annualization_days),
+    }
+    files = {
+        "nifty500_rank_first_retry_daily_nav_2026-12-17_v1.csv": csv_content,
+        "nifty500_rank_first_retry_uncertainty_2026-12-17_v1.json": (
+            json.dumps(interval_content, indent=2, sort_keys=True, allow_nan=False)
+            + "\n"
+        ),
+    }
+    for name, content in files.items():
+        path = study.HERE / name
+        try:
+            with path.open("x", encoding="utf-8", newline="") as output:
+                output.write(content)
+        except FileExistsError:
+            if path.read_bytes() != content.encode():
+                raise ValueError(
+                    f"existing retry uncertainty evidence differs: {name}"
+                ) from None
+
+
 def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native accounts and audit permissions
     panel,
     features,
@@ -9422,6 +9731,7 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
     verified_marks,
     *,
     restricted_issuer_lookup=None,
+    uncertainty=False,
 ):
     days = panel[-1]
     source = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
@@ -9458,7 +9768,7 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
         if restricted
         else ("native", "cash_shortfall")
     )
-    results = []
+    results, curves, opportunity_checks = [], {}, {}
     for bps in (25, 50):
         reference = next(
             row
@@ -9564,9 +9874,28 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
                         for row in prior["results"]
                         if row["arm"] == arm and row["bps"] == bps
                     )
+                    if uncertainty and record != saved:
+                        detail = "opportunities"
+                        if {k: v for k, v in record.items() if k != detail} == {
+                            k: v for k, v in saved.items() if k != detail
+                        }:
+                            opportunity_checks[bps, arm] = (
+                                verify_retry_opportunity_roundoff(
+                                    saved[detail], record[detail]
+                                )
+                            )
+                            saved = {**saved, detail: record[detail]}
                     if record != saved:
+                        differing = ", ".join(
+                            sorted(
+                                key
+                                for key in record.keys() | saved.keys()
+                                if record.get(key) != saved.get(key)
+                            )
+                        )
                         raise ValueError(
-                            f"issuer trial changed the frozen {arm} control at {bps} bps"
+                            f"issuer trial changed the frozen {arm} control at "
+                            f"{bps} bps in: {differing}"
                         )
                 record["completed_review_count"] = len(record.pop("review_audit"))
                 events = record.pop("opportunities")
@@ -9587,6 +9916,8 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
                         if valid and unrestricted_metrics is not None
                         else None
                     )
+            if uncertainty:
+                curves[bps, arm] = curve
             print(f"cash-shortfall {arm} at {bps} bps valid={valid}", flush=True)
     payload = {
         "window": previous["window"],
@@ -9603,6 +9934,9 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
     if restricted:
         payload["unrestricted_sha256"] = hashlib.sha256(prior_bytes).hexdigest()
         path = study.HERE / "nifty500_rank_first_new_issuer_retry_2026-12-17.json"
+    if uncertainty:
+        retain_retry_uncertainty(days, cross, curves, payload, path, opportunity_checks)
+        return
     content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     try:
         with path.open("x") as output:
@@ -16296,6 +16630,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "correlation",
             "cash_shortfall_retry",
             "new_issuer_retry",
+            "retry_uncertainty",
             "daily_entry",
             "daily_entry_bear",
         }
@@ -16481,6 +16816,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "correlation",
             "cash_shortfall_retry",
             "new_issuer_retry",
+            "retry_uncertainty",
             "daily_entry",
             "daily_entry_bear",
         }:
@@ -16492,6 +16828,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "correlation",
                 "cash_shortfall_retry",
                 "new_issuer_retry",
+                "retry_uncertainty",
                 "daily_entry",
                 "daily_entry_bear",
             }
@@ -16544,6 +16881,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "correlation",
                 "cash_shortfall_retry",
                 "new_issuer_retry",
+                "retry_uncertainty",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -16775,6 +17113,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "correlation",
                 "cash_shortfall_retry",
                 "new_issuer_retry",
+                "retry_uncertainty",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -16783,7 +17122,11 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
-                if residual_trial in {"cash_shortfall_retry", "new_issuer_retry"}:
+                if residual_trial in {
+                    "cash_shortfall_retry",
+                    "new_issuer_retry",
+                    "retry_uncertainty",
+                }:
                     expanded_cash_shortfall_retry(
                         expanded,
                         features,
@@ -16799,9 +17142,10 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         be_marks,
                         restricted_issuer_lookup=(
                             dated_retry_issuer_lookup(expanded[0], key_by_isin)
-                            if residual_trial == "new_issuer_retry"
+                            if residual_trial != "cash_shortfall_retry"
                             else None
                         ),
+                        uncertainty=residual_trial == "retry_uncertainty",
                     )
                 elif residual_trial in {"daily_entry", "daily_entry_bear"}:
                     expanded_daily_fresh_entries(
@@ -20467,6 +20811,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-correlation",
         "--nifty500-rank-first-cash-shortfall-retry",
         "--nifty500-rank-first-new-issuer-retry",
+        "--nifty500-rank-first-retry-uncertainty",
         "--nifty500-daily-fresh-entries",
         "--nifty500-daily-fresh-entries-bear-only",
     }:
@@ -20487,6 +20832,7 @@ if __name__ == "__main__":
                 "--nifty500-rank-first-correlation": "correlation",
                 "--nifty500-rank-first-cash-shortfall-retry": "cash_shortfall_retry",
                 "--nifty500-rank-first-new-issuer-retry": "new_issuer_retry",
+                "--nifty500-rank-first-retry-uncertainty": "retry_uncertainty",
                 "--nifty500-daily-fresh-entries": "daily_entry",
                 "--nifty500-daily-fresh-entries-bear-only": "daily_entry_bear",
             }.get(sys.argv[1], "timing"),

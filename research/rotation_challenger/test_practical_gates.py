@@ -4615,3 +4615,119 @@ def test_forecast_binds_planned_handoff_and_rejects_conflicting_open(
     case.forward_path.unlink()
     with pytest.raises(ValueError, match="missing evening assessment"):
         forecast()
+
+
+def test_retry_block_sampling_draws_complete_blocks_and_trims_only_end():
+    class StubGenerator:
+        starts = iter((4, 0, 2))
+
+        def randrange(self, stop):
+            assert stop == 5
+            return next(self.starts)
+
+    starts, indexes = r.paired_block_indexes(StubGenerator(), 7, 3)
+    assert starts == [4, 0, 2]
+    assert indexes == [4, 5, 6, 0, 1, 2, 2]
+    with pytest.raises(ValueError, match="invalid block length"):
+        r.paired_block_indexes(StubGenerator(), 7, 8)
+
+
+def test_retry_block_metrics_include_initial_cash_and_original_annualization():
+    cagr, drawdown = r.compounded_sample_metrics([0.8, 1.5, 0.5], [0, 1, 2], 100, 730)
+    assert drawdown == pytest.approx(50)
+    assert cagr == pytest.approx(100 * (0.6 ** (365.25 / 730) - 1))
+    assert r.percentile_bounds([0.0, 100.0]) == pytest.approx(
+        {"p2_5": 2.5, "p97_5": 97.5}
+    )
+
+
+def test_retry_block_samples_are_paired_and_positive_drawdown_delta_is_worse():
+    curves = {
+        (25, "native"): [100, 100, 100, 100, 100],
+        (25, "identical"): [100, 100, 100, 100, 100],
+        (25, "loss"): [100, 50, 25, 12.5, 6.25],
+    }
+    first = r.paired_retry_block_intervals(curves, 365, lengths=(2, 3), samples=4)
+    assert first == r.paired_retry_block_intervals(
+        curves, 365, lengths=(2, 3), samples=4
+    )
+    for result in first:
+        by_arm = {row["arm"]: row for row in result["paired_retry_minus_native"]}
+        assert by_arm["identical"]["cagr_pp"] == {"p2_5": 0, "p97_5": 0}
+        assert by_arm["identical"]["drawdown_pp_positive_is_worse"] == {
+            "p2_5": 0,
+            "p97_5": 0,
+        }
+        assert by_arm["loss"]["drawdown_pp_positive_is_worse"] == {
+            "p2_5": 93.75,
+            "p97_5": 93.75,
+        }
+    with pytest.raises(ValueError, match="unaligned"):
+        r.paired_retry_block_intervals({**curves, (50, "native"): [100, 99]}, 365)
+
+
+def test_retry_nav_csv_retains_float_precision_and_rejects_misalignment():
+    first, second = date(2025, 1, 2), date(2025, 1, 3)
+    curve = [1000000.0, 999999.0000000001, 1000000.4999999999]
+    csv_text = r.retry_uncertainty_csv(
+        [first, second], ["rally", "bear"], {(25, "native"): curve}
+    )
+    tokens = [row.split(",") for row in csv_text.splitlines()]
+    assert tokens[0] == ["session", "prior_close_regime", "native_25bps"]
+    assert tokens[1][:2] == [str(first), "rally"]
+    assert r.paper_digest(
+        [curve[0], *[float(row[2]) for row in tokens[1:]]]
+    ) == r.paper_digest(curve)
+    with pytest.raises(ValueError, match="duplicate dates"):
+        r.retry_uncertainty_csv(
+            [first, first], ["rally", "bear"], {(25, "native"): curve}
+        )
+
+
+def test_retry_uncertainty_ignores_only_diagnostic_digest_and_keeps_exact_nav_and_fills():
+    accounts = [
+        {
+            "bps": bps,
+            "arm": arm,
+            "nav_sha256": "daily_nav",
+            "fills_sha256": "fills",
+            "opportunity_receipt_sha256": "legacy",
+        }
+        for bps in (25, 50)
+        for arm in ("native", "cash_shortfall", "new_issuer_only")
+    ]
+    keys = {(r["bps"], r["arm"]) for r in accounts}
+    frozen = {"results": accounts}
+    replay = {
+        "results": [{**row, "opportunity_receipt_sha256": "audit"} for row in accounts]
+    }
+    assert (
+        len(r.verify_frozen_retry_uncertainty_accounts(replay, frozen, keys, {})) == 6
+    )
+    replay["results"][1]["nav_sha256"] = "another_daily_nav"
+    with pytest.raises(ValueError, match="frozen NAV, fill or account record differs"):
+        r.verify_frozen_retry_uncertainty_accounts(replay, frozen, keys, {})
+
+
+def test_retry_uncertainty_verifies_legacy_opportunity_roundoff_without_rewriting():
+    expected = [
+        {
+            "review": "2024-01-03",
+            "sleeve": 0,
+            "symbol": "A",
+            "status": "filled",
+            "fundable_room_inr": 2200.0,
+            "filled_shares": 2,
+        }
+    ]
+    actual = [{**expected[0], "fundable_room_inr": 2200.000000000001}]
+    diagnostic = r.verify_retry_opportunity_roundoff(expected, actual)
+    assert diagnostic["changed_monetary_rows"] == 1
+    assert (
+        0 < diagnostic["largest_absolute_inr_differences"]["fundable_room_inr"] < 1e-8
+    )
+    assert expected[0]["fundable_room_inr"] == 2200.0
+    with pytest.raises(ValueError, match="legacy diagnostic opportunity changed"):
+        r.verify_retry_opportunity_roundoff(
+            expected, [{**actual[0], "filled_shares": 3}]
+        )
