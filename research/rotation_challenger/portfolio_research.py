@@ -15225,6 +15225,337 @@ def verified_eq_long_reference(  # noqa: C901 - matched accounts and terminal fi
     return result
 
 
+def monthly_equal_weight_orders(panel, blocked, locks, announced):
+    data, _, _, membership, days = panel
+    orders, reviews, completed = {}, {}, set()
+    for i, day in enumerate(days):
+        month = day.year, day.month
+        if month in completed:
+            continue
+        roster = membership.snapshot_for(day)
+        if roster is None:
+            continue
+        members = roster.members
+        disallowed = (
+            set(blocked.get(day, ()))
+            | set(locks.get(day, ()))
+            | set(announced.get(day, ()))
+        )
+        names = []
+        for name in sorted(members & data.keys() - disallowed):
+            series = data[name]
+            at = series.date_to_idx.get(day)
+            if at is not None:
+                bar = series.bars[at]
+                if isfinite(bar.close) and bar.close > 0 and bar.volume > 0:
+                    names.append(name)
+        if not names:
+            continue
+        completed.add(month)
+        orders[i] = {"breadth": dict.fromkeys(names, 1 / len(names))}
+        reviews[day] = {
+            "roster_size": len(members),
+            "entry_or_action_blocked": len(members & disallowed),
+            "missing_panel_identity": len(members - data.keys() - disallowed),
+            "missing_traded_eq_close": len((members & data.keys()) - disallowed)
+            - len(names),
+            "eligible": len(names),
+            "targets_sha256": paper_digest(names),
+        }
+    return orders, reviews
+
+
+def equal_weight_account(
+    panel,
+    orders,
+    reviews,
+    bps,
+    capital,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    transfers,
+    bonus,
+):
+    fills, selections = [], []
+    with patch.object(precommitted, "plan", buffer.ORIGINAL_PLAN):
+        curve, *_ = precommitted.finish_simulation(
+            precommitted.simulation_steps(
+                panel,
+                orders,
+                "breadth",
+                0,
+                bps,
+                {},
+                fills=fills,
+                capital=capital,
+                share_actions=actions,
+                locked_symbols=locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                whole_shares=True,
+                review_schedule=dict.fromkeys(reviews, 0),
+                selection_events=selections,
+            )
+        )
+    days = panel[-1]
+    opening_for = dict(zip(days[:-1], days[1:], strict=True))
+    reservations = {
+        (opening_for[row["review"]], name): qty
+        for row in selections
+        if row["review"] in opening_for
+        for name, qty in row["reserved"].items()
+    }
+    for day, _, name, side, qty, price, *_ in fills:
+        bar = panel[0][name].bars[panel[0][name].date_to_idx[day]]
+        if (
+            int(qty) != qty
+            or qty <= 0
+            or price != bar.open
+            or name in actions.get(day, {})
+            or name in locks.get(day, ())
+            or (
+                side == "BUY"
+                and (
+                    qty != reservations.pop((day, name), None)
+                    or name in blocked.get(day, ())
+                )
+            )
+        ):
+            raise ValueError(
+                "equal-weight fill differs from raw EQ open or reservation"
+            )
+    return curve, fills, selections
+
+
+def benchmark_action_audit(
+    root, panel, calendar, key_by_isin, actions, transfers, uncertain
+):
+    """Screen base identities as well as names recovered by the expanded panel."""
+    symbols = {
+        key: (isin, panel[2][key], "EQ")
+        for isin, key in key_by_isin.items()
+        if key in panel[0]
+    }
+    _, notices, receipts, audit = match_retained_actions(
+        root,
+        symbols,
+        {isin: panel[0][key].date_to_idx for key, (isin, *_) in symbols.items()},
+        calendar,
+    )
+    undated = {row["symbol"] for row in audit if row["date"] is None}
+    uncovered = {int(year) for year, hashes in receipts.items() if not hashes}
+    gaps = {}
+    for day in panel[-1]:
+        gap = set(uncertain.get(day, ())) | undated
+        gap.update(
+            key
+            for key, kind in notices.get(day, {}).items()
+            if kind != "dividend"
+            and key not in actions.get(day, {})
+            and key not in transfers.get(day, {})
+        )
+        if day.year in uncovered:
+            gap.update(symbols)
+        if gap:
+            gaps[day] = gap
+    return gaps, {
+        "digest_sets_by_year": receipts,
+        "uncovered_years": sorted(uncovered),
+        "undated_identifiers": sorted(undated),
+    }
+
+
+def equal_weight_benchmark_results(  # noqa: C901 - matched benchmark and validity checks
+    panel,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    verified_marks,
+    coverage,
+    frozen,
+    reference,
+    long_reference,
+):
+    days = panel[-1]
+    end_2025 = date.fromisoformat(reference["last_complete_scored_session"])
+    start_2021 = date.fromisoformat(reference["scored_start"])
+    tri_path = study.HERE / "official_nifty500_tri.json"
+    tri = dict(
+        zip(
+            days,
+            official_nifty500_total_return(days, tri_path, allowed_extra=frozenset()),
+            strict=True,
+        )
+    )
+    long_source = json.loads(
+        (study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json").read_bytes()
+    )
+    short_source = frozen["benchmark_controls_native_2021"]
+    benchmark_uncertain, action_coverage = frozen["benchmark_action_audit"]
+    if (
+        short_source["long_reference_parity"] != long_reference
+        or short_source["input_audit"] != reference["input_audit"]
+        or short_source["fold_coverage"] != reference["fold_coverage"]
+    ):
+        raise ValueError("frozen short Rank-first input parity failed")
+    capital = frozen["start_inr"]
+    membership_coverage = {row["day"]: row for row in coverage}
+    results = []
+    for label, window, native_rows, native_key in (
+        ("long", days, long_source["results"], "reference"),
+        (
+            "2021_through_2025",
+            [d for d in days if start_2021 <= d <= end_2025],
+            short_source["results"],
+            "native",
+        ),
+    ):
+        evaluation = (*panel[:-1], window)
+        orders, reviews = monthly_equal_weight_orders(
+            evaluation, blocked, locks, announced
+        )
+        if not orders or (label != "long" and window[0] != start_2021):
+            raise ValueError("unavailable equal-weight review calendar")
+        index = [tri[day] for day in window]
+        if len(index) < 2:
+            raise ValueError("insufficient exact TRI coverage")
+        tri_metrics = rotation.summary(index, (window[-1] - window[0]).days + 1)
+        output = {
+            "period": label,
+            "window": list(map(str, (window[0], window[-1]))),
+            "sessions": len(window),
+            "tri": {
+                **tri_metrics,
+                "first_close": index[0],
+                "last_close": index[-1],
+                "total_return_pct": 100 * (index[-1] / index[0] - 1),
+            },
+            "cash": {
+                "bps": frozen["round_trip_bps"],
+                "cagr": 0.0,
+                "dd": 0.0,
+                "ending_nav_inr": capital,
+                "mean_cash_pct": 100.0,
+                "win_rate_pct": None,
+                "new_entries": 0,
+                "fees_inr": 0.0,
+                "turnover_inr": 0.0,
+                "excess_cagr_vs_tri_pp": -tri_metrics["cagr"],
+            },
+            "reviews": [
+                {
+                    "date": str(day),
+                    **audit,
+                    "official_lagged_roster": "roster_day"
+                    in membership_coverage.get(str(day), {}),
+                }
+                for day, audit in reviews.items()
+            ],
+            "accounts": [],
+        }
+        for bps in frozen["round_trip_bps"]:
+            curve, fills, selections = equal_weight_account(
+                evaluation,
+                orders,
+                reviews,
+                bps,
+                capital,
+                actions,
+                locks,
+                blocked,
+                marks,
+                announced,
+                transfers,
+                bonus,
+            )
+            check_eq_chronology_fills(fills, verified_marks)
+            with patch.object(study, "START", window[0]):
+                metrics, _ = execution_closeout(
+                    evaluation,
+                    curve,
+                    fills,
+                    bps,
+                    cross,
+                    actions,
+                    transfers,
+                    marks,
+                    verified_marks,
+                )
+            if curve[0] != capital or curve[1] != capital:
+                raise ValueError(
+                    "equal-weight account was invested before its first decision close"
+                )
+            unresolved = unresolved_positions_during_replay(
+                window, fills, actions, benchmark_uncertain, transfers
+            )
+            valid = not unresolved and not metrics["held_unpriced_sessions"]
+            saved = next(
+                row
+                for row in native_rows
+                if row["arm"] == native_key and row["bps"] == bps
+            )
+            native = saved if label == "long" else saved["complete_years"]
+            if not native["valid"] or native["metrics"]["sessions"] != len(window):
+                raise ValueError("saved native account is invalid or on another window")
+            native_metrics = native["metrics"]
+            output["accounts"].append(
+                {
+                    "bps": bps,
+                    "native": {
+                        **native_metrics,
+                        "ending_nav_inr": native["ending_nav_inr"],
+                        "excess_cagr_vs_tri_pp": native_metrics["cagr"]
+                        - tri_metrics["cagr"],
+                    },
+                    "equal_weight": {
+                        "valid": valid,
+                        "diagnostic_metrics": metrics,
+                        "ending_nav_inr": curve[-1],
+                        "unresolved_held_events": unresolved,
+                        "excess_cagr_vs_tri_pp": metrics["cagr"] - tri_metrics["cagr"]
+                        if valid
+                        else None,
+                        "rank_first_excess_cagr_pp": native_metrics["cagr"]
+                        - metrics["cagr"]
+                        if valid
+                        else None,
+                        "recovery": peak_drawdown_recovery(window, curve),
+                        "fills_sha256": paper_digest(
+                            [[str(day), *row] for day, *row in fills]
+                        ),
+                        "nav_sha256": paper_digest(curve),
+                        "review_orders": [
+                            {
+                                "review": str(row["review"]),
+                                "requested_buy_names": len(row["requested"]),
+                                "reserved_buy_names": len(row["reserved"]),
+                            }
+                            for row in selections
+                        ],
+                    },
+                }
+            )
+            print(f"R1 equal-weight {label} {bps} bps valid={valid}", flush=True)
+        results.append(output)
+    return {
+        "tri_sha256": hashlib.sha256(tri_path.read_bytes()).hexdigest(),
+        "sources": frozen["execution_source_sha256"],
+        "action_coverage": action_coverage,
+        "results": results,
+    }
+
+
 def check_eq_chronology_fills(fills, verified_marks, *, control_exits=False):
     if any(
         name in verified_marks.get(day, {})
@@ -15317,6 +15648,42 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
             raise ValueError(
                 "execution stress changed the frozen 2021 evidence or fold admission"
             )
+        if frozen.get("benchmark_controls_native_2021"):
+            native_2021 = frozen["benchmark_controls_native_2021"]
+            if (
+                paper_digest(orders) != native_2021["review_targets_sha256"]
+                or [str(scored[0]), str(scored[-1])] != native_2021["window"]
+                or paper_digest({str(d): i for d, i in absolute_phases.items()})
+                != native_2021["absolute_review_schedule_sha256"]
+            ):
+                raise ValueError("R1 reconstructed Rank-first orders or timing changed")
+            result = equal_weight_benchmark_results(
+                panel,
+                actions,
+                locks,
+                blocked,
+                marks,
+                announced,
+                cross,
+                transfers,
+                bonus,
+                verified_marks,
+                coverage,
+                frozen,
+                reference,
+                long_reference,
+            )
+            path = study.HERE / "nifty500_r1_benchmark_controls_2026-12-17.json"
+            payload = (
+                json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n"
+            )
+            try:
+                with path.open("x") as output:
+                    output.write(payload)
+            except FileExistsError:
+                if path.read_text() != payload:
+                    raise ValueError("saved R1 benchmark evidence differs") from None
+            return
         chronology = {
             "reference": reference,
             "last_full": last_full,
@@ -15969,6 +16336,18 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                                 f"saved research evidence differs: {path.name}"
                             ) from None
                     return
+                if chronological_policy.get("benchmark_controls_native_2021"):
+                    chronological_policy["benchmark_action_audit"] = (
+                        benchmark_action_audit(
+                            root,
+                            expanded,
+                            features[1][0],
+                            key_by_isin,
+                            combined_actions,
+                            transfers,
+                            uncertain,
+                        )
+                    )
                 expanded_chronological_accounts(
                     expanded,
                     features,
@@ -19814,10 +20193,10 @@ if __name__ == "__main__":
             chronological_policy=attribution,
             residual_trial="chronology_eq_scale",
         )
-    elif (
-        len(sys.argv) == 3
-        and sys.argv[1] == "--nifty500-rank-first-execution-stress-2021"
-    ):
+    elif len(sys.argv) == 3 and sys.argv[1] in {
+        "--nifty500-rank-first-execution-stress-2021",
+        "--nifty500-r1-benchmark-controls",
+    }:
         root = Path(sys.argv[2])
         baseline = "nifty500_fixed_chronology_eq_scale_2021_ee6a72de272ba8b2.json"
         freeze_name = baseline.replace("_chronology_", "_chronology_freeze_", 1)
@@ -19848,6 +20227,13 @@ if __name__ == "__main__":
                 for name in (*sorted(revised), baseline, freeze_name)
             },
         }
+        if sys.argv[1] == "--nifty500-r1-benchmark-controls":
+            stress_name = "nifty500_rank_first_execution_stress_2021_2026-12-17.json"
+            stress_raw = (study.HERE / stress_name).read_bytes()
+            frozen["benchmark_controls_native_2021"] = json.loads(stress_raw)
+            frozen["execution_source_sha256"][stress_name] = hashlib.sha256(
+                stress_raw
+            ).hexdigest()
         run_historical_quote_recovery(
             root,
             announced=True,

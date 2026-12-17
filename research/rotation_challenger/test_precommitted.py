@@ -1780,3 +1780,66 @@ def test_signed_traded_balance_uses_raw_value_with_adjusted_sign_and_fixed_lag()
         raw.bars[i].close = 50000
         raw.bars[i].volume = 50000
     assert signed_traded_value_balance(adjusted, raw, days, 100) == result
+
+
+def test_equal_weight_uses_first_available_monthly_close_and_all_eligible_names():
+    days = [date(2025, 1, 2), date(2025, 1, 3), date(2025, 1, 6), date(2025, 2, 3)]
+    priced = w.prepare_symbol_series(
+        [w.DailyBar(day, 12, 12, 12, 12, 100) for day in days[1:]]
+    )
+    suspended = w.prepare_symbol_series(
+        [w.DailyBar(day, 10, 10, 10, 10, 0) for day in days]
+    )
+    membership = SimpleNamespace(
+        snapshot_for=lambda day: SimpleNamespace(
+            members={"A", "B", "C", "MISSING"} if day != days[-1] else {"B"}
+        )
+    )
+    panel = ({"A": priced, "B": priced, "C": suspended}, (days,), {}, membership, days)
+    orders, reviews = research.monthly_equal_weight_orders(panel, {}, {}, {})
+    assert orders == {1: {"breadth": {"A": 0.5, "B": 0.5}}, 3: {"breadth": {"B": 1}}}
+    assert reviews[days[1]]["missing_panel_identity"] == 1
+    assert reviews[days[1]]["missing_traded_eq_close"] == 1
+    assert reviews[days[1]]["roster_size"] == 4
+
+
+@pytest.mark.parametrize("march_open", [200, 207])
+def test_equal_weight_keeps_sale_cash_out_of_same_open_and_respects_limits(march_open):
+    days = [
+        date(2025, 1, 2),
+        date(2025, 1, 3),
+        date(2025, 2, 3),
+        date(2025, 2, 4),
+        date(2025, 3, 3),
+        date(2025, 3, 4),
+    ]
+    a = w.prepare_symbol_series(
+        [w.DailyBar(day, 1000, 1000, 1000, 1000, 100) for day in days]
+    )
+    b = w.prepare_symbol_series(
+        [
+            w.DailyBar(day, price, price, price, price, 100)
+            for day, price in zip(days, [200] * 5 + [march_open], strict=True)
+        ]
+    )
+    membership = SimpleNamespace(
+        snapshot_for=lambda day: SimpleNamespace(
+            members={"A"} if day.month == 1 else {"B"},
+        )
+    )
+    panel = ({"A": a, "B": b}, (days,), {}, membership, days)
+    orders, reviews = research.monthly_equal_weight_orders(panel, {}, {}, {})
+    nav, fills, reviews = research.equal_weight_account(
+        panel, orders, reviews, 25, 1100, {}, {}, {}, {}, {}, {}, {}
+    )
+    assert nav[:2] == [1100, 1100]
+    assert [(d, s, side, q) for d, _, s, side, q, *_ in fills[:2]] == [
+        (days[1], "A", "BUY", 1),
+        (days[3], "A", "SELL", 1),
+    ]
+    assert reviews[1]["reserved"] == {}
+    assert reviews[2]["reserved"] == {"B": 5}
+    if march_open == 200:
+        assert fills[2][:6] == (days[-1], "OPEN", "B", "BUY", 5, 200)
+    else:
+        assert len(fills) == 2
