@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -22,6 +22,7 @@ from swing_trading_ai_assistant.market_data.current_evidence_acquisition import 
     acquire_current_calendar_evidence_v1,
 )
 from swing_trading_ai_assistant.market_data.schedule_evidence import (
+    ExpectedSessionSchedule,
     ScheduleEvidenceStore,
     ScheduleOutcome,
 )
@@ -33,10 +34,33 @@ _IST = ZoneInfo("Asia/Kolkata")
 _MAX_COVERAGE_DAYS = 40
 
 
+def preopen_ready(
+    schedule: ExpectedSessionSchedule, day: date, observed: datetime
+) -> bool:
+    """Accept exactly one timely session or one explicit closure for this IST day."""
+    if (
+        schedule.covered_to != day
+        or observed.astimezone(_IST).date() != day
+        or schedule.as_of > observed
+        or schedule.as_of.astimezone(_IST).date() != day
+    ):
+        return False
+    sessions = [s for s in schedule.sessions if s.trade_date == day]
+    closures = [c for c in schedule.closures if c.trade_date == day]
+    return len(sessions) + len(closures) == 1 and (
+        not sessions or observed < sessions[0].open_at
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="retain-current-calendar")
     parser.add_argument("--storage-root", type=Path, required=True)
     parser.add_argument("--coverage-days", type=int, default=40)
+    parser.add_argument(
+        "--preopen-only",
+        action="store_true",
+        help="Require current IST evidence before the actual opening or an explicit closure",
+    )
     args = parser.parse_args(argv)
     root = args.storage_root
     if not root.is_absolute() or not 1 <= args.coverage_days <= _MAX_COVERAGE_DAYS:
@@ -63,6 +87,12 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write("calendar_unavailable: official schedule unavailable\n")
         return 3
 
+    if args.preopen_only and not preopen_ready(
+        calendar.schedule, coverage_to, datetime.now(UTC)
+    ):
+        sys.stderr.write("calendar_unavailable: no timely pre-open classification\n")
+        return 3
+
     result = StorageRootLease.try_acquire(root)
     if result.lease is None:
         sys.stderr.write("calendar_unavailable: storage root lease unavailable\n")
@@ -73,6 +103,12 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(
             f"calendar_unavailable: schedule not retained: {retained.failure_code.value}\n"
         )
+        return 3
+
+    if args.preopen_only and not preopen_ready(
+        retained.schedule, coverage_to, datetime.now(UTC)
+    ):
+        sys.stderr.write("calendar_unavailable: retention missed pre-open cutoff\n")
         return 3
 
     print(

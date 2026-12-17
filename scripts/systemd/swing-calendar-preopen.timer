@@ -1,0 +1,11 @@
+[Unit]
+Description=Acquire calendar evidence before the 08:30 IST weekday research brief
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 08:15:00 Asia/Kolkata
+Persistent=false
+AccuracySec=30s
+Unit=swing-calendar-preopen.service
+
+[Install]
+WantedBy=timers.target

@@ -130,3 +130,102 @@ def test_calendar_capture_observes_elapsed_time_and_bounds_local_day(
         started + timedelta(minutes=5),
         datetime(2026, 12, 18, 18, 29, 59, 999999, tzinfo=UTC),
     )
+
+
+@pytest.mark.parametrize(
+    ("offset", "session_count", "closed", "expected"),
+    [
+        (-1, 1, False, True),
+        (0, 1, False, False),
+        (1, 1, False, False),
+        (-1, 0, True, True),
+        (-1, 0, False, False),
+        (-1, 1, True, False),
+        (-1, 2, False, False),
+    ],
+)
+def test_preopen_evidence_gate(
+    offset: int, session_count: int, closed: bool, expected: bool
+) -> None:
+    opening = datetime(2026, 12, 19, 4, 0, tzinfo=UTC)
+    day = opening.date()
+    stamp = opening + timedelta(seconds=offset)
+    row = SimpleNamespace(trade_date=day, open_at=opening)
+    schedule = SimpleNamespace(
+        covered_to=day,
+        as_of=stamp,
+        sessions=(row,) * session_count,
+        closures=(row,) if closed else (),
+    )
+    assert calendar_script.preopen_ready(schedule, day, stamp) is expected
+    assert not calendar_script.preopen_ready(
+        schedule, day, stamp - timedelta(seconds=1)
+    )
+    assert not calendar_script.preopen_ready(schedule, day + timedelta(days=1), stamp)
+
+
+@pytest.mark.parametrize(
+    ("acquired", "stored", "code"), [(-2, -1, 0), (-1, 0, 3), (0, 1, 3)]
+)
+def test_preopen_only_checks_both_sides_of_retention(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    acquired: int,
+    stored: int,
+    code: int,
+) -> None:
+    opening = datetime(2026, 12, 18, 3, 45, tzinfo=UTC)
+
+    def sample(zone: object) -> datetime:
+        assert zone is UTC
+        return next(stamps)
+
+    stamps = iter(opening + timedelta(seconds=x) for x in (-10, acquired, stored))
+    monkeypatch.setattr(
+        calendar_script,
+        "datetime",
+        SimpleNamespace(now=sample, combine=datetime.combine, min=datetime.min),
+    )
+    day = opening.date()
+    schedule = SimpleNamespace(
+        covered_from=day,
+        covered_to=day,
+        as_of=opening + timedelta(seconds=acquired),
+        sessions=(SimpleNamespace(trade_date=day, open_at=opening),),
+        closures=(),
+        source="mock",
+    )
+
+    def acquire(**kwargs: object) -> SimpleNamespace:
+        del kwargs
+        return SimpleNamespace(schedule=schedule)
+
+    monkeypatch.setattr(
+        calendar_script,
+        "acquire_current_calendar_evidence_v1",
+        acquire,
+    )
+    saved: list[object] = []
+
+    def retain(value: object) -> SimpleNamespace:
+        saved.append(value)
+        return SimpleNamespace(
+            outcome=ScheduleOutcome.RETAINED, schedule=value, digest="a" * 64
+        )
+
+    def store(root: Path, lease: object) -> SimpleNamespace:
+        del root, lease
+        return SimpleNamespace(retain=retain)
+
+    monkeypatch.setattr(
+        calendar_script,
+        "ScheduleEvidenceStore",
+        store,
+    )
+    assert (
+        calendar_script.main(["--storage-root", str(_root(tmp_path)), "--preopen-only"])
+        == code
+    )
+    assert bool(saved) == (acquired < 0)
+    assert bool(capsys.readouterr().out) == (code == 0)

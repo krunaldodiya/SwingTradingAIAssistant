@@ -35,3 +35,11 @@ Both runner scripts accept `SWING_DAILY_PAPER=watchlist` for research alongside 
 ## Failed retries · 17 December 2026 IST
 
 A real retry in either enabled mode now atomically replaces an existing same-date display file with a private blocked result before the primary job runs. A new successful projection replaces that marker. Universe refresh failure, missing custody continuity, or failed primary brief cannot leave prior simulated limits visible as current. The immutable ranking and custody receipts remain separate. Dry runs and skipped duplicate evening scans preserve their prior files. Both runner suites passed 52 checks locally. Scheduled V3 behavior remains unchanged when the supplemental mode is disabled.
+
+## Timely calendar evidence · 17 December 2026 IST
+
+The optional [preflight service](../../scripts/systemd/swing-calendar-preopen.service) and [weekday timer](../../scripts/systemd/swing-calendar-preopen.timer) are templates only. They require the same repository path substitution as the other units. Their sole job is to retain the current official schedule at 08:15 IST using the existing acquisition adapter and dedicated data root. The offline 08:30 brief stays independent. There is no second price scan, custody initialization or broker order. Missed timer events do not trigger a late catch-up. The weekday schedule alone cannot cover a special weekend session.
+
+The [calendar command](../../scripts/retain_current_calendar.py) with `--preopen-only` accepts one explicit closure or one session before its actual opening. It checks the acquisition and retention times. A retention crossing the open may have persisted an archive, but returns failure without a success receipt. Never use that failure as pre-open proof. The reader must independently check the session, conflicting records, freshness and its own observation time. A calendar does not certify corporate-action coverage.
+
+Before installation, verify a real prospective IST capture, service permissions, matching storage roots and the next morning projection from an immutable ranked evening. Block promotion until the applicable PRD controls pass. Templates were syntax checked with the local checkout substituted. No timer was installed.

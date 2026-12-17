@@ -1,0 +1,14 @@
+[Unit]
+Description=Retain current NSE calendar evidence before the offline research brief
+After=network-online.target
+Wants=network-online.target
+Before=swing-premarket.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+Environment="PYTHONPATH=@REPO@:@REPO@/src"
+ExecStart="@REPO@/.venv/bin/python" -B "@REPO@/scripts/retain_current_calendar.py" --storage-root "%h/SwingTradingAIAssistantData" --preopen-only
+TimeoutStartSec=6min
+UMask=0077
+NoNewPrivileges=yes
