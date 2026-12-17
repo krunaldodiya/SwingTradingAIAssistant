@@ -105,6 +105,30 @@ def build_orders(panel):
     return result
 
 
+def delivery_review_schedule(account, days):
+    full = getattr(account, "chronology_days", None)
+    if full is None:
+        return daily_rank_first_schedule(days)
+    frozen, _ = daily_switching_frozen_source()
+    if list(map(str, full)) != [row[0] for row in frozen["decision_regime_evidence"]]:
+        raise ValueError("delivery chronology requires the frozen full calendar")
+    schedule = daily_chronology_schedule(full, days)
+    raw = (study.HERE / "nifty500_daily_chronology_2021_v1.json").read_bytes()
+    if (
+        hashlib.sha256(raw).hexdigest()
+        != "6ca89ca09df217112fb9f91f70eae024f6b58bd216e2330e20f53438b777164a"
+    ):
+        raise ValueError("delivery chronology reference changed")
+    reference = json.loads(raw)
+    if (
+        paper_digest(list(map(str, days))) != reference["scored_session_sha256"]
+        or paper_digest({str(d): phase for d, phase in schedule.items()})
+        != reference["absolute_daily_schedule_sha256"]
+    ):
+        raise ValueError("delivery chronology session or phase drift")
+    return schedule
+
+
 def rotation_execution(
     plan, delivery_execution, bps, model, fills, review_schedule, days
 ):
@@ -114,7 +138,7 @@ def rotation_execution(
             bps
             or model != "breadth_buffer"
             or fills is not delivery_execution.fills
-            or review_schedule != daily_rank_first_schedule(days)
+            or review_schedule != delivery_review_schedule(delivery_execution, days)
         ):
             raise ValueError("delivery charges require the isolated daily replay")
         plan = delivery_execution.planner(plan)

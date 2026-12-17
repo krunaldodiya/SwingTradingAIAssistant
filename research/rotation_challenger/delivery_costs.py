@@ -131,7 +131,10 @@ class DeliveryExecution:
     daily marked equity are consumed. Reconstruct episode P&L from net fills.
     """
 
-    def __init__(self, fills, security_ids, *, extra_bps=0):
+    def __init__(self, fills, security_ids, *, extra_bps=0, chronology_days=None):
+        self.chronology_days = (
+            None if chronology_days is None else tuple(chronology_days)
+        )
         if extra_bps not in (0, 25):
             raise ValueError("unsupported extra round-trip stress")
         self.stress = D(extra_bps) / 20000
