@@ -4801,3 +4801,29 @@ def test_daily_rank_first_buy_audit_enforces_prior_review_and_unique_order():
         r.audit_daily_rank_first_reviews(
             dates, schedule, {"A": series}, plans, [(dates[2], *accepted[1:])]
         )
+
+
+@pytest.mark.parametrize(
+    ("names", "cash", "exposure", "price", "shares"),
+    [
+        ([], 250000, 100, 100, 0),
+        (["A"], 0, 100, 100, 0),
+        (["A"], 250000, 0, 100, 0),
+        (["A"], 250000, 100, 25001, 0),
+        (["A"], 250000, 100, 100, 250),
+        (["A"], 250000, 50, 100, 125),
+    ],
+)
+def test_daily_paper_does_not_force_buys_or_redistribute_vacant_slots(
+    names, cash, exposure, price, shares
+):
+    result = r.paper_sleeve_preview(
+        names, {"A": "Industry"}, {"A": price}, {}, cash, exposure
+    )
+    assert [(row["symbol"], row["shares"]) for row in result["additions"]] == (
+        [("A", shares)] if shares else []
+    )
+    assert result["sale_proceeds_reserved_inr"] == 0
+    expected = shares * price * 1.03 * (1 + 25 / 20000)
+    assert result["cash_reserved_inr"] == pytest.approx(expected)
+    assert result["cash_after_reservation_inr"] == pytest.approx(cash - expected)
