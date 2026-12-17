@@ -899,3 +899,20 @@ Supersedes the research direction to retain mandatory five-session review spacin
 **17 December · [Two-close confirmation](../../research/rotation_challenger/NIFTY500_RANK_FIRST_DAILY_TWO_CLOSE_V1.md).** Reject. At 25 bps, CAGR 12.92%, win rate 48.63%, drawdown 28.39%. At 50 bps, 10.33%, 47.00%, 30.53%. The lower fees came with fewer opportunities. At base costs fresh-issuer purchase dates fell from 1,434 to 1,139. November 2026 had 16 dates with purchases in either arm but just three fresh-issuer dates versus four. Both native daily NAV and fill hashes matched, and all four annual and fee chains reconciled.
 
 **Daily paper workflow priority.** Separate the daily research account and identity from the legacy schedule. Reuse the authenticated evening ranking without a second scan. Require positive evidence of account state, four-way phase continuity, admissible prices, dated identity and action checks. Never reclassify a prior evening's observation as a purchase decision or reset an account to cash to hide missing holdings. Every eligible session is a review, including an explicit reason when no simulated purchase is possible. Do not enable real orders or change installed timers.
+
+### 17 December · Daily review by market conditions
+
+[Saved daily comparison](../../research/rotation_challenger/nifty500_rank_first_daily_only_2026-12-17_v1.json) · [prior-close grouping](../../research/rotation_challenger/regime_metrics.py). Each row reconciles all 2,961 sessions and the annual return product to ending NAV. Mean net daily returns in basis points include partial 2026. The last column compounds the eleven complete calendar years only.
+
+| Review | Round trip bps | Decline (823) | Rally (1,193) | Sideways (945) | 2015–25 CAGR |
+|---|---:|---:|---:|---:|---:|
+| Five-session control | 25 | 4.81 | 8.28 | 3.78 | 13.52% |
+| Daily | 25 | 5.49 | 8.83 | 2.02 | 12.46% |
+| Daily retain top 20 | 25 | 4.50 | 9.38 | 3.11 | 13.09% |
+| Five-session control | 50 | 4.45 | 7.88 | 3.44 | 12.49% |
+| Daily | 50 | 4.70 | 7.89 | 0.97 | 9.90% |
+| Daily retain top 20 | 50 | 4.06 | 8.61 | 2.35 | 11.23% |
+
+Daily underperformance concentrates in sideways sessions. This describes the whole portfolio, including earlier positions. It cannot establish that switches caused the difference. The worst daily drawdown began in September 2018, whereas the control and retention variants peaked in July 2024 before their worst losses. Investigate both episodes.
+
+**Queued exploratory comparison.** Review one of four sleeves every session. Apply existing top-20 retention only when the contemporaneously eligible cohort median 20-session return at that close is between −2% and +2% inclusive. Otherwise use native daily selection. Verify the cohort is available at decision time before using it. Keep all other rules fixed, including unconditional risk exits and permission to make zero purchases. Compare both daily controls at both costs, count switches and fees by decision regime and report complete years separately. This hypothesis was selected after examining these results. Require separate validation before promotion.
