@@ -11401,6 +11401,16 @@ def paper_parity_audit(root, day):
     }
 
 
+def paper_price_ready_at(day, closing):
+    """Allow regular-session auction matching to finish before using an EQ archive."""
+    local = timezone(timedelta(hours=5, minutes=30))
+    if closing.utcoffset() is None or closing.astimezone(local).date() != day:
+        raise ValueError("paper price cutoff needs a dated exchange close")
+    if day >= date(2026, 12, 7) and closing.astimezone(local).time() == time(15, 30):
+        return closing + timedelta(minutes=15)
+    return closing
+
+
 def paper_watchlist(root, day, directory, *, initialize=False):
     local_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     target = directory / f"paper-rank-first-{day}.json"
@@ -11421,7 +11431,21 @@ def paper_watchlist(root, day, directory, *, initialize=False):
         raise ValueError(
             "paper watchlist close lacks retained trading-calendar evidence"
         )
+    session = paper_followup_calendar(root, calendar, day, local_now)
+    if session["state"] != "TRADING" or local_now < paper_price_ready_at(
+        day, session["close"]
+    ):
+        raise ValueError("paper watchlist requires completed closing auction")
     members, raw, bars, warmup, archive = paper_watch_inputs(root, day)
+    receipt = paper_followup_archive(
+        NseBhavcopyProvider(storage_root=root),
+        day,
+        session["close"],
+        local_now,
+        archive.sha256,
+    )
+    if receipt["state"] != "PRICE_VERIFIED":
+        raise ValueError("paper watchlist requires a post-close exchange archive")
     warmup_calendar = tuple(
         date.fromisoformat(value) for value in warmup["warmup_sessions"]
     )
@@ -11708,6 +11732,7 @@ def paper_followup_archive(provider, day, closed, cutoff, pinned=None):  # noqa:
     from swing_trading_ai_assistant.market_data import nse_bhavcopy  # noqa: PLC0415
 
     directory = provider._cache_directory(day)
+    closed = paper_price_ready_at(day, closed)
     admitted, premature, late = [], [], []
     for path in (
         directory.glob("*.json") if directory and not directory.is_symlink() else ()

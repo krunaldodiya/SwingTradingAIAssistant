@@ -93,6 +93,7 @@ from swing_trading_ai_assistant.historical_evaluation.outcome_evidence_adapter i
     inspect_actions,
 )
 from swing_trading_ai_assistant.market_data import corporate_actions as ca
+from swing_trading_ai_assistant.market_data import nse_bhavcopy
 from swing_trading_ai_assistant.market_data.corporate_actions import (
     CorporateActionSnapshotV1,
 )
@@ -4184,3 +4185,70 @@ def test_forward_handoff_fails_closed_on_calendar_amendments(forward_handoff, fa
             if fault == "after_open"
             else case.now,
         )
+
+
+def test_paper_price_gate_preserves_prior_and_special_closes():
+    for day, hour, minute, wait in (
+        (date(2026, 12, 4), 10, 0, 0),
+        (date(2026, 12, 7), 10, 0, 15),
+        (date(2026, 12, 17), 10, 15, 0),
+        (date(2026, 12, 17), 12, 30, 0),
+    ):
+        close = datetime.combine(day, time(hour, minute), UTC)
+        assert r.paper_price_ready_at(day, close) == close + timedelta(minutes=wait)
+    with pytest.raises(ValueError, match="dated exchange close"):
+        r.paper_price_ready_at(day, close.replace(tzinfo=None))
+    with pytest.raises(ValueError, match="dated exchange close"):
+        r.paper_price_ready_at(day + timedelta(days=1), close)
+
+
+def test_paper_archive_cannot_become_valid_by_waiting_after_early_capture(tmp_path):
+
+    day = date(2026, 12, 17)
+    close = datetime.combine(day, time(10), UTC)
+    ready = close + timedelta(minutes=15)
+    provider = SimpleNamespace(
+        _cache_directory=lambda _: tmp_path,
+        _parse_session=lambda *_: "verified",
+    )
+    blob = b"synthetic"
+    sha = hashlib.sha256(blob).hexdigest()
+    (tmp_path / f"{sha}.zip").write_bytes(blob)
+    for stamp, state in (
+        (ready - timedelta(microseconds=1), "PRICE_RETAINED_BEFORE_CLOSE"),
+        (ready, "PRICE_VERIFIED"),
+    ):
+        row = {
+            "schema": "nse-bhavcopy-raw@v1",
+            "sha256": sha,
+            "session": str(day),
+            "retrieved_at": stamp.isoformat(),
+            "format": "udiff",
+            "url": nse_bhavcopy._session_url(day),
+            "bytes": len(blob),
+        }
+        (tmp_path / f"{sha}.json").write_text(json.dumps(row))
+        result = r.paper_followup_archive(
+            provider, day, close, ready + timedelta(hours=1)
+        )
+        assert result["state"] == state
+
+
+def test_paper_watchlist_rejects_early_manual_run_before_reading_prices(
+    monkeypatch, tmp_path
+):
+    day = date(2026, 12, 17)
+    close = datetime.combine(day, time(10), UTC)
+    clock = SimpleNamespace(now=(close + timedelta(minutes=14)).astimezone)
+    monkeypatch.setattr(r, "datetime", clock)
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda _: ())
+    monkeypatch.setattr(r, "paper_calendar_status", lambda *_: "TRADING")
+    monkeypatch.setattr(
+        r, "paper_followup_calendar", lambda *_: {"state": "TRADING", "close": close}
+    )
+    monkeypatch.setattr(
+        r, "paper_watch_inputs", lambda *_: pytest.fail("premature price read")
+    )
+    with pytest.raises(ValueError, match="completed closing auction"):
+        r.paper_watchlist(tmp_path, day, tmp_path)
+    assert not list(tmp_path.iterdir())
