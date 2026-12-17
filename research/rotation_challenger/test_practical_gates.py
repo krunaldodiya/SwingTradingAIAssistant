@@ -5841,3 +5841,127 @@ def test_daily_downside_episodes_share_reference_dates_but_reclaim_independently
     assert first["worst_drawdown_in_matched_window"]["peak"] == "2018-09-07"
     assert second["reference_recovery"] == "2026-10-01"
     assert second["regained_reference_date_nav"] is None
+
+
+def test_daily_rally_retention_uses_only_the_previous_verified_trading_shortlist():
+    friday, monday, wednesday = (
+        date(2026, 12, 18),
+        date(2026, 12, 21),
+        date(2026, 12, 23),
+    )
+    ranked = {friday: {"A": 0.1}, monday: {"B": 0.1}, wednesday: {"C": 0.1}}
+    previous = r.daily_prior_native_shortlists((friday, monday, wednesday), ranked)
+    assert previous == {monday: ("A",), wednesday: ("B",)}
+    assert friday not in previous
+    assert r.daily_prior_native_shortlists(
+        (friday, monday, wednesday), {friday: {"A": 0.1}, wednesday: {"C": 0.1}}
+    ) == {monday: ("A",)}
+
+
+@pytest.mark.parametrize("median", [None, 2.0, -2.0, float("nan")])
+def test_daily_rally_retention_leaves_threshold_and_unknown_reviews_unchanged(median):
+    native = {"NEW": 0.1}
+    assert (
+        r.daily_rally_retention(
+            {"A": 10},
+            ["A", "NEW"],
+            native,
+            {"A": "Industry", "NEW": "Industry"},
+            set(),
+            ("A",),
+            median,
+        )
+        == native
+    )
+
+
+def test_daily_rally_retention_checks_current_top_twenty_prior_rank_and_exits():
+    native = {f"NEW{i}": 0.1 for i in range(10)}
+    ranked = [
+        "EXIT",
+        "NO_PRIOR",
+        "KEEP",
+        *native,
+        *[f"NONE{i}" for i in range(7)],
+        "FELL",
+    ]
+    groups = {name: name for name in ranked}
+    book = {"EXIT": 1, "NO_PRIOR": 1, "KEEP": 1, "FELL": 1}
+    result = r.daily_rally_retention(
+        book,
+        ranked,
+        native,
+        groups,
+        {"EXIT"},
+        ("KEEP", "EXIT", "FELL"),
+        2.000001,
+    )
+    assert list(result) == ["KEEP", *list(native)[:-1]]
+    assert (
+        r.daily_rally_retention(book, ranked, native, groups, set(), None, 3) == native
+    )
+    assert r.daily_rally_retention(book, ranked, {}, groups, set(), ("KEEP",), 3) == {}
+
+
+def test_daily_switching_audit_separates_companies_and_adds_and_normalizes_each_open():
+    friday, monday, tuesday = date(2020, 1, 3), date(2020, 1, 6), date(2020, 1, 7)
+    days = [friday, monday, tuesday]
+    fills = [
+        (monday, "OPEN", "C", "BUY", 1, 100, 8, "0"),
+        (monday, "OPEN", "B_ALIAS", "BUY", 1, 100, 8, "0"),
+        (monday, "OPEN", "A", "BUY", 1, 100, 4, "0"),
+        (tuesday, "OPEN", "D", "BUY", 1, 100, 9, "5"),
+        (tuesday, "OPEN", "C", "BUY", 1, 100, 11, "5"),
+    ]
+    reasons = [
+        (day, name, side, qty, price, label)
+        for (day, _, name, side, qty, price, _, _), label in zip(
+            fills,
+            [
+                "sleeve_entry",
+                "sleeve_entry",
+                "retained_add",
+                "sleeve_entry",
+                "sleeve_entry",
+            ],
+            strict=True,
+        )
+    ]
+    plans = [
+        {"review": friday, "sleeve": "0", "reserved": {"C": 1, "B_ALIAS": 1, "A": 1}},
+        {"review": monday, "sleeve": "5", "reserved": {"C": 1, "D": 1}},
+        {"review": tuesday, "sleeve": "10", "reserved": {}},
+    ]
+    marks = [
+        {"fees": 0, "buy_fills": 0},
+        {"fees": 20, "buy_fills": 3},
+        {"fees": 20, "buy_fills": 2},
+    ]
+    decisions = {friday: ("rally",), monday: ("bear",), tuesday: ("sideways",)}
+    audit = r.daily_switching_fee_activity(
+        days,
+        [1_000, 1_000, 2_000, 2_200],
+        marks,
+        plans,
+        fills,
+        reasons,
+        [{"A", "B"}, {"A", "B", "C"}, {"C", "D"}],
+        lambda _day, name: "B" if name == "B_ALIAS" else name,
+        decisions,
+    )
+    total = audit["totals"]
+    assert (
+        total["new_portfolio_company"] == audit["distinct_new_portfolio_companies"] == 2
+    )
+    assert total["existing_company_new_allocation"] == 2
+    assert total["existing_allocation_add"] == 1
+    assert total["dates_with_buy_fills"] == total["dates_with_new_company_fill"] == 2
+    assert total["fees_inr"] == 40
+    assert total["mean_daily_fees_in_prior_nav_bps"] == 150
+    assert (
+        audit["by_decision_regime"]["rally"]["mean_daily_fees_in_prior_nav_bps"] == 200
+    )
+    assert (
+        audit["by_decision_regime"]["bear"]["mean_daily_fees_in_prior_nav_bps"] == 100
+    )
+    assert audit["by_decision_regime"]["sideways"]["observed_next_open_dates"] == 0

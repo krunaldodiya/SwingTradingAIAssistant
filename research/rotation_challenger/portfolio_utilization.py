@@ -37,6 +37,7 @@ def reconstruct(  # noqa: C901 - explicit daily accounting and action ordering
     gap_marks=None,
     position_transfers=None,
     verified_close_marks=None,
+    active_symbols=None,
 ):
     byday = fills_by_session(days, fills)
     previous = dict(zip(cross[0][1:], cross[0][:-1], strict=True))
@@ -78,6 +79,8 @@ def reconstruct(  # noqa: C901 - explicit daily accounting and action ordering
         if cash < -0.01:
             raise ValueError(f"negative cash {day}: {cash}")
         active = {s: q for s, q in holdings.items() if q > 1e-7}
+        if active_symbols is not None:
+            active_symbols.append(frozenset(active))
         missing = {s: q for s, q in active.items() if day not in data[s].date_to_idx}
         # These marks were already supplied to the replay as valuation-only
         # gaps. Keep their admission separate from unresolved held marks.

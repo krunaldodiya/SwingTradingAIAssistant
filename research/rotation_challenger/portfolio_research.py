@@ -1159,6 +1159,7 @@ def summarize(  # noqa: C901 - reconcile NAV and emit requested matched account 
     position_transfers=None,
     verified_close_marks=None,
     episode_audit=None,
+    active_symbols=None,
 ):
     data, cross, _, _, days = panel
     raw = [
@@ -1191,6 +1192,7 @@ def summarize(  # noqa: C901 - reconcile NAV and emit requested matched account 
         gap_marks=gap_marks,
         position_transfers=position_transfers,
         verified_close_marks=verified_close_marks,
+        active_symbols=active_symbols,
     )
     if any(
         abs(row["nav"] - nav) > 0.01 for row, nav in zip(daily, curve[1:], strict=True)
@@ -10588,6 +10590,120 @@ def daily_retention_switch_audit(days, decisions, plans, fills, reasons, retenti
     return dict(groups)
 
 
+def daily_prior_native_shortlists(verified_days, shortlists):
+    """Link only consecutive sessions on the admitted exchange grid."""
+    return {
+        day: tuple(shortlists[previous])
+        for previous, day in pairwise(verified_days)
+        if previous in shortlists
+    }
+
+
+def daily_rally_retention(book, ranking, weights, sectors, veto, previous, median):
+    if not previous or median is None or not isfinite(median) or median <= 2:
+        return weights
+    # Intersect after cutting to twenty so earlier omissions cannot promote rank 21.
+    eligible_incumbents = set(previous).intersection(ranking[:20])
+    return daily_rank_first_retention(
+        book, ranking, weights, sectors, veto | (book.keys() - eligible_incumbents)
+    )
+
+
+def daily_switching_frozen_source():
+    name = "nifty500_rank_first_daily_downside_2026-12-17_v1.json"
+    data = (study.HERE / name).read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != "9dcc29e42ebcf0294e73c5ac7db5065ee86ed540f195ac045657ba79e6fe2cc1":
+        raise ValueError("daily switching trial requires the frozen downside accounts")
+    return json.loads(data), digest
+
+
+def daily_company_activity(days, fills, reasons, holdings, plans, lookup):
+    """Measure issuer entries against the preceding verified decision-close book."""
+    decisions = {opening: close for close, opening in pairwise(days)}
+    by_day = dict(zip(days, holdings, strict=True))
+    plan_by_day = {row["review"]: row for row in plans}
+    entries = defaultdict(Counter)
+    new_issuers = set()
+    occupied = {}
+    for fill, reason in zip(fills, reasons, strict=True):
+        day, phase, name, side, qty, price, _, sleeve = fill
+        if side != "BUY":
+            continue
+        if reason[:5] != (day, name, side, qty, price):
+            raise ValueError("company audit fill reasons do not match")
+        review = decisions.get(day)
+        if phase != "OPEN" or review is None or plan_by_day[review]["sleeve"] != sleeve:
+            raise ValueError(
+                "company audit fill lacks its same-sleeve preceding review"
+            )
+        if review not in occupied:
+            occupied[review] = {lookup(review, symbol) for symbol in by_day[review]}
+        held = occupied[review]
+        issuer = lookup(review, name)
+        if reason[5] == "retained_add":
+            kind = "existing_allocation_add"
+        elif issuer is None or None in held:
+            kind = "unresolved_company"
+        elif issuer in held:
+            kind = "existing_company_new_allocation"
+        else:
+            kind = "new_portfolio_company"
+            new_issuers.add(issuer)
+        entries[review][kind] += 1
+        if issuer is not None:
+            held.add(issuer)
+    return entries, len(new_issuers)
+
+
+def daily_switching_fee_activity(
+    days, curve, marked, plans, fills, reasons, holdings, lookup, decisions
+):
+    companies, distinct_companies = daily_company_activity(
+        days, fills, reasons, holdings, plans, lookup
+    )
+    reviews = {row["review"]: row for row in plans}
+    by_regime = defaultdict(Counter)
+    totals = Counter()
+    for i, day in enumerate(days):
+        label = decisions[day][0]
+        bucket = by_regime[label]
+        next_fill = marked[i + 1] if i + 1 < len(days) else None
+        types = companies[day]
+        buy_count = sum(types.values())
+        if next_fill and buy_count != next_fill["buy_fills"]:
+            raise ValueError("company and allocation fills do not reconcile")
+        bucket.update(types)
+        bucket["review_dates"] += 1
+        bucket["dates_with_buy_fills"] += bool(buy_count)
+        bucket["dates_with_new_company_fill"] += bool(types["new_portfolio_company"])
+        bucket["dates_without_a_buy_reservation"] += not reviews[day]["reserved"]
+        bucket["observed_next_open_dates"] += next_fill is not None
+        if next_fill is not None:
+            bucket["fees_inr"] += next_fill["fees"]
+            bucket["sum_daily_fees_in_prior_nav_bps"] += (
+                10_000 * next_fill["fees"] / curve[i + 1]
+            )
+    if marked[0]["fees"] or marked[0]["buy_fills"]:
+        raise ValueError("fees or purchases predate the first daily decision")
+    for bucket in by_regime.values():
+        totals.update(bucket)
+    assert_fees = sum(row["fees"] for row in marked)
+    if not isclose(totals["fees_inr"], assert_fees, rel_tol=0, abs_tol=0.01):
+        raise ValueError("decision-regime NAV fee audit does not reconcile")
+    for bucket in (totals, *by_regime.values()):
+        count = bucket["observed_next_open_dates"]
+        bucket["mean_daily_fees_in_prior_nav_bps"] = (
+            bucket["sum_daily_fees_in_prior_nav_bps"] / count if count else 0.0
+        )
+        bucket["dates_without_buy_fills"] = count - bucket["dates_with_buy_fills"]
+    return {
+        "totals": totals,
+        "by_decision_regime": dict(by_regime),
+        "distinct_new_portfolio_companies": distinct_companies,
+    }
+
+
 def daily_downside_weights(weights, median):
     """Trim native targets at a verified strictly bear decision close."""
     if median is None or not isfinite(median) or median >= -2:
@@ -10764,6 +10880,82 @@ def audit_sideways_daily_account(
             raise ValueError("decision regime reviews do not cover the account")
 
 
+def audit_daily_switching_result(
+    account,
+    days,
+    curve,
+    marked,
+    plans,
+    fills,
+    reasons,
+    holdings,
+    lookup,
+    decisions,
+    rally,
+    previous,
+    frozen,
+):
+    arm, bps = account["arm"], account["bps"]
+    if arm == "daily_top20_sideways_bear_80":
+        expected = next(
+            row for row in frozen["results"] if (row["arm"], row["bps"]) == (arm, bps)
+        )
+        if account != {
+            k: v for k, v in expected.items() if k != "matched_drawdown_episodes"
+        }:
+            raise ValueError(
+                f"daily switching frozen downside control differs at {bps} bps"
+            )
+    else:
+        expected_dates = {day for day, row in decisions.items() if row[0] == "rally"}
+        if rally.keys() != expected_dates or any(
+            (prior is None) != (day not in previous)
+            or previous_count != len(previous.get(day, ()))
+            or (not previous_count and (changed or retained_slots))
+            for day, (prior, previous_count, changed, retained_slots) in rally.items()
+        ):
+            raise ValueError(
+                "rally retention reviews differ from verified prior rankings"
+            )
+    account["rally_retention"] = {
+        "reviews": len(rally),
+        "reviews_with_prior_native_shortlist": sum(
+            row[1] > 0 for row in rally.values()
+        ),
+        "reviews_with_changed_targets_or_order": sum(row[2] for row in rally.values()),
+        "retained_slots_outside_native_top_ten": sum(row[3] for row in rally.values()),
+        "review_sha256": paper_digest(
+            [
+                [str(day), str(prior) if prior else None, count, changed, slots]
+                for day, (prior, count, changed, slots) in sorted(rally.items())
+            ]
+        ),
+    }
+    account["company_and_normalized_fees"] = daily_switching_fee_activity(
+        days, curve, marked, plans, fills, reasons, holdings, lookup, decisions
+    )
+    cutoff = date.fromisoformat(account["complete_years"]["window"][-1])
+    stop = days.index(cutoff) + 1
+    prefix = [
+        (fill, reason)
+        for fill, reason in zip(fills, reasons, strict=True)
+        if fill[0] <= cutoff
+    ]
+    account["complete_years"]["company_and_normalized_fees"] = (
+        daily_switching_fee_activity(
+            days[:stop],
+            curve[: stop + 1],
+            marked[:stop],
+            [plan for plan in plans if plan["review"] <= cutoff],
+            [row[0] for row in prefix],
+            [row[1] for row in prefix],
+            holdings[:stop],
+            lookup,
+            decisions,
+        )
+    )
+
+
 def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and retention under matched accounting
     panel,
     features,
@@ -10780,7 +10972,10 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     *,
     sideways_trial=False,
     downside_trial=False,
+    switching_lookup=None,
 ):
+    switching_trial = switching_lookup is not None
+    downside_trial = downside_trial or switching_trial
     sideways_trial = sideways_trial or downside_trial
     days = panel[-1]
     source = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
@@ -10807,6 +11002,10 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     )
     downsize_reviews = {}
     episode_bounds = {}
+    switching_frozen, switching_sha = (
+        daily_switching_frozen_source() if switching_trial else (None, None)
+    )
+    rally_reviews = {}
     if sideways_trial:
         baseline = study.HERE / "nifty500_rank_first_daily_only_2026-12-17_v1.json"
         daily_baseline_bytes = baseline.read_bytes()
@@ -10839,11 +11038,33 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
             "daily downside decision-close inputs do not match the frozen comparison"
         )
 
+    previous_rankings = {}
+    if switching_trial:
+        if (
+            switching_frozen["sideways_control_sha256"] != downside_sha
+            or switching_frozen["engine_sha256"] != daily_frozen["engine_sha256"]
+            or switching_frozen["decision_regime_evidence"] != regime_rows
+        ):
+            raise ValueError(
+                "daily switching inputs differ from the frozen downside comparison"
+            )
+        native_shortlists = {
+            day: daily_orders[i]["breadth"] for i, day in enumerate(days)
+        }
+        previous_rankings = daily_prior_native_shortlists(
+            features[1][0], native_shortlists
+        )
+        prior_days = {
+            day: prior
+            for prior, day in pairwise(features[1][0])
+            if day in previous_rankings
+        }
+
     def retain(day, book, weights):
         if sideways_trial:
             holdings_at_review[day] = book.copy()
             label, _, _, median = regime_evidence[day]
-            if arm == "daily_top20_sideways_bear_80" and label == "bear":
+            if downside_trial and arm != "daily_top20_sideways" and label == "bear":
                 scaled = daily_downside_weights(weights, median)
                 downsize_reviews[day] = (
                     len(weights),
@@ -10851,6 +11072,24 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                     sum(scaled.values()),
                 )
                 return scaled
+            if arm == "daily_bear_80_rally_retention" and label == "rally":
+                previous = previous_rankings.get(day)
+                order = daily_rally_retention(
+                    book,
+                    rankings[day_index[day]],
+                    weights,
+                    features[2],
+                    set((announced or {}).get(day, ())),
+                    previous,
+                    median,
+                )
+                rally_reviews[day] = (
+                    prior_days.get(day),
+                    len(previous or ()),
+                    tuple(weights) != tuple(order),
+                    len(order.keys() - weights.keys()),
+                )
+                return order
             if arm != "daily_top20_retention" and (
                 arm == "daily" or label != "sideways"
             ):
@@ -10875,12 +11114,16 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     )
     if downside_trial:
         arms = ("daily_top20_sideways", "daily_top20_sideways_bear_80")
+    if switching_trial:
+        arms = ("daily_top20_sideways_bear_80", "daily_bear_80_rally_retention")
     results = []
     for bps in (25, 50):
         for arm in arms:
             is_daily = arm.startswith("daily")
             reasons = [] if sideways_trial else None
             daily_marks = [] if downside_trial else None
+            active_symbols = [] if switching_trial else None
+            rally_reviews.clear()
             downsize_reviews.clear()
             holdings_at_review.clear()
             is_control = arm in PROFILES
@@ -10923,6 +11166,7 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                 position_transfers=transfers,
                 verified_close_marks=verified_marks,
                 daily_audit=daily_marks,
+                active_symbols=active_symbols,
             )
             conflicts = unresolved_positions_during_replay(
                 days, fills, actions, uncertain, transfers
@@ -11010,9 +11254,12 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                 account["complete_years"]["net_profit_inr"] = (
                     account["complete_years"]["ending_nav_inr"] - curve[0]
                 )
-                account["matched_drawdown_episodes"] = daily_downside_episode_metrics(
-                    days, curve, daily_marks, episode_bounds
-                )
+                if not switching_trial:
+                    account["matched_drawdown_episodes"] = (
+                        daily_downside_episode_metrics(
+                            days, curve, daily_marks, episode_bounds
+                        )
+                    )
                 account["downsizing"] = {
                     "bear_reviews": len(downsize_reviews),
                     "nonempty_bear_reviews": sum(
@@ -11031,6 +11278,22 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                         ]
                     ),
                 }
+            if switching_trial:
+                audit_daily_switching_result(
+                    results[-1],
+                    days,
+                    curve,
+                    daily_marks,
+                    plans,
+                    fills,
+                    reasons,
+                    active_symbols,
+                    switching_lookup,
+                    regime_evidence,
+                    rally_reviews,
+                    previous_rankings,
+                    switching_frozen,
+                )
             print(f"daily-only {arm} at {bps} bps valid={valid}", flush=True)
     payload = {
         "window": frozen["window"],
@@ -11064,6 +11327,22 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
             sideways_control_sha256=downside_sha,
             downside_median_strictly_below_pct=-2,
             downside_native_target_multiplier=0.8,
+        )
+    if switching_trial:
+        path = study.HERE / "nifty500_rank_first_daily_switching_2026-12-17_v1.json"
+        payload.update(
+            prd_commit="1bd0d12c9d41e62f2e9c8855ee7909842114954d",
+            downside_control_sha256=switching_sha,
+            rally_median_strictly_above_pct=2,
+            native_shortlists_sha256=paper_digest(
+                [[str(day), list(native_shortlists[day])] for day in days]
+            ),
+            prior_shortlist_sha256=paper_digest(
+                [
+                    [str(day), str(prior_days[day]), names]
+                    for day, names in previous_rankings.items()
+                ]
+            ),
         )
     content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     try:
@@ -18605,6 +18884,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "daily_only",
             "daily_sideways_retention",
             "daily_downside",
+            "daily_switching",
             "daily_issuer_limit",
             "daily_persistence",
             "daily_entry",
@@ -18796,6 +19076,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "daily_only",
             "daily_sideways_retention",
             "daily_downside",
+            "daily_switching",
             "daily_issuer_limit",
             "daily_persistence",
             "daily_entry",
@@ -18813,6 +19094,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "daily_only",
                 "daily_sideways_retention",
                 "daily_downside",
+                "daily_switching",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -18871,6 +19153,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "daily_only",
                 "daily_sideways_retention",
                 "daily_downside",
+                "daily_switching",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -19108,6 +19391,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "daily_only",
                 "daily_sideways_retention",
                 "daily_downside",
+                "daily_switching",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -19139,6 +19423,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     "daily_only",
                     "daily_sideways_retention",
                     "daily_downside",
+                    "daily_switching",
                 }:
                     expanded_rank_first_daily_only(
                         expanded,
@@ -19155,6 +19440,11 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         be_marks,
                         sideways_trial=residual_trial == "daily_sideways_retention",
                         downside_trial=residual_trial == "daily_downside",
+                        switching_lookup=dated_retry_issuer_lookup(
+                            expanded[0], key_by_isin
+                        )
+                        if residual_trial == "daily_switching"
+                        else None,
                     )
                 elif residual_trial in {
                     "cash_shortfall_retry",
@@ -22849,6 +23139,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-daily-only",
         "--nifty500-rank-first-daily-sideways-retention",
         "--nifty500-rank-first-daily-downside",
+        "--nifty500-rank-first-daily-switching",
         "--nifty500-rank-first-daily-issuer-limit",
         "--nifty500-rank-first-daily-two-close",
         "--nifty500-daily-fresh-entries",
@@ -22875,6 +23166,7 @@ if __name__ == "__main__":
                 "--nifty500-rank-first-daily-only": "daily_only",
                 "--nifty500-rank-first-daily-sideways-retention": "daily_sideways_retention",
                 "--nifty500-rank-first-daily-downside": "daily_downside",
+                "--nifty500-rank-first-daily-switching": "daily_switching",
                 "--nifty500-rank-first-daily-issuer-limit": "daily_issuer_limit",
                 "--nifty500-rank-first-daily-two-close": "daily_persistence",
                 "--nifty500-daily-fresh-entries": "daily_entry",
