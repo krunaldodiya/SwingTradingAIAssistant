@@ -110,3 +110,15 @@ The current calendar adapter ends coverage at the acquisition date in India. A D
 ### December 16, 2026 · Receipt availability
 
 An assessment timestamp alone cannot establish when the record was available. Starting with December 17 decisions, the reader requires the original checksummed receipt. The morning projection checks that the receipt follows or equals the assessment time and was available by the earlier of the morning check and the instant immediately before the opening bell. The December 16 standalone diagnostic remains readable. An assessment with a receipt first recorded at the open is rejected even if the underlying assessment carries an earlier timestamp.
+
+### December 17, 2026 · Late morning projection
+
+The scheduled V3 brief was written at 13:16 IST using the prior close with an unknown calendar and no strategy signals. The distinct Rank-first paper check retained today's calendar at 13:23 IST, after the recorded 09:15 opening. The standalone morning view reproduced the December 16 decision and ten names exactly, marked historical only. The stricter entry reader refused the late calendar. No timely handoff was proven.
+
+The morning summary suppresses quantities and cost limits on a late projection even when earlier records were timely. The immutable historical assessment remains available separately. The next operational check needs a verified current calendar and an actual morning projection before the opening bell. A delayed timer cannot recover that observation.
+
+### December 17, 2026 · Historical positions versus the December 16 shortlist
+
+Read the four terminal states of the uncapped 25 bps Rank-first reference using the existing matrix account’s terminal state output. The corrected 2,961-session replay ending December 14 reproduced ₹48,66,976.87 in aggregate closing equity, 815 entries and 802 closures. All four allocations reconciled to the reference to within ₹0.01 with no unpriced holdings.
+
+Nine of the ten December 16 names were already held at the December 14 cutoff. They were CUPID, ATHERENERG, WELCORP, LAURUSLABS, RUBICON, SANSERA, CPPLUS, PAYTM and AETHER. KALYANKJIL was on a pending purchase plan, while RUBICON had a pending reduction. No post-cutoff fill is inferred. Each of the ten ticker and ISIN pairs matched a unique positive-volume EQ row on December 14, 15 and 16. These observations do not establish December 16 holdings. The independent December 16 paper account began with cash and no positions.

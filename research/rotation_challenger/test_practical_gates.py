@@ -1579,6 +1579,143 @@ def test_2021_chronology_requires_matched_price_history_to_add_warmup_dates():
         r.chronology_warmup_evidence(panel, panel, receipts)
 
 
+def test_issuer_cap_counts_split_units_other_sleeves_and_pending_buys():
+    day = date(2025, 1, 7)
+
+    def reserve(held_quantity, close):
+        data = {
+            "A": SimpleNamespace(
+                date_to_idx={day: 0}, bars=[SimpleNamespace(close=close)]
+            )
+        }
+        states = [
+            {
+                "sleeve": 0,
+                "book": {"A": held_quantity},
+                "equity": 20000,
+                "pending": ({"A": held_quantity}, {"A": (12, 60)}),
+            },
+            {
+                "sleeve": 5,
+                "book": {"A": held_quantity / 2},
+                "equity": 20000,
+                "pending": ({}, {"OLD": (5, 80)}),
+            },
+        ]
+        events = []
+        r.cap_issuer_reservations(states, 0, data, day, {}, {"OLD": "A"}, events)
+        assert states[0]["pending"][0] == {"A": held_quantity}
+        assert states[0]["pending"][1] == {"A": (1, 60)}
+        assert states[1]["pending"][1] == {"OLD": (5, 80)}
+        assert events[0]["held_value_inr"] == 1500
+        assert events[0]["committed_value_inr"] == 1900
+        return events
+
+    assert reserve(10, 100) == reserve(20, 50)
+
+
+def test_issuer_cap_marks_at_close_and_does_not_chase_the_next_open():
+    day, following = date(2025, 1, 7), date(2025, 1, 8)
+
+    def reserve(next_open, mark):
+        data = {
+            "GAP": SimpleNamespace(
+                date_to_idx={following: 0},
+                bars=[SimpleNamespace(open=next_open, close=10000)],
+            )
+        }
+        states = [
+            {
+                "sleeve": 0,
+                "book": {},
+                "equity": 7500,
+                "pending": ({}, {"GAP": (20, 50)}),
+            },
+            {"sleeve": 5, "book": {"GAP": 10}, "equity": 7500, "pending": ({}, {})},
+        ]
+        events = []
+        r.cap_issuer_reservations(states, 0, data, day, mark, {}, events)
+        actual = {}
+        r.precommitted.execute(
+            actual, 7500, *states[0]["pending"], {"GAP": next_open}, 0
+        )
+        return events[0], actual
+
+    high, high_book = reserve(51, {"GAP": 50})
+    low, low_book = reserve(49, {"GAP": 50})
+    assert high == low and high["reserved"] == 5
+    assert not high_book and low_book == {"GAP": 5}
+    missing, unknown_book = reserve(49, {})
+    assert missing["reserved"] == 0 and missing["missing_held_marks"] == ["GAP"]
+    assert not unknown_book
+
+
+def test_issuer_cap_audit_rejects_late_or_oversized_fills():
+    day, following = date(2025, 1, 7), date(2025, 1, 8)
+    row = {
+        "decision": str(day),
+        "sleeve": 0,
+        "symbol": "A",
+        "reserved": 1,
+        "requested": 2,
+        "limit": 100,
+        "committed_value_inr": 4900,
+        "cap_inr": 5000,
+        "missing_held_marks": [],
+    }
+    fill = following, "OPEN", "A", "BUY", 1, 99, 0, "0"
+    r.verify_issuer_cap_fills([day, following], [fill], [row])
+    assert row["filled"]
+    with pytest.raises(ValueError, match="prior-close"):
+        r.verify_issuer_cap_fills([day, following], [(day, *fill[1:])], [row])
+    with pytest.raises(ValueError, match="invalid reservation"):
+        r.verify_issuer_cap_fills([day, following], [], [{**row, "reserved": 2}])
+    with pytest.raises(ValueError, match="filled more than once"):
+        r.verify_issuer_cap_fills([day, following], [fill, fill], [row])
+
+
+def test_issuer_cap_replay_preserves_native_review_and_exit_dates():
+    days = [date(2025, 1, 6) + timedelta(days=i) for i in range(23)]
+    series = r.study.w.prepare_symbol_series(
+        [r.study.w.DailyBar(day, 100, 100, 100, 100, 1000) for day in days]
+    )
+    raw = {"A": series}
+    panel = raw, (days, {}), {"A": "Industry"}, None, days
+    orders = {
+        i: {"breadth": {"A": 0.1} if i < 20 else {}} for i in range(0, len(days), 5)
+    }
+    control, capped, events = [], [], []
+    r.run_rotation(
+        panel,
+        orders,
+        "breadth_buffer",
+        25,
+        control,
+        [],
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    r.run_rotation(
+        panel,
+        orders,
+        "breadth_buffer",
+        25,
+        capped,
+        [],
+        reserve_by_rank=True,
+        whole_shares=True,
+        issuer_cap_audit=(events, {}),
+    )
+    capped_buys = [fill for fill in capped if fill[3] == "BUY"]
+    control_buys = [fill for fill in control if fill[3] == "BUY"]
+    assert capped_buys[0] == control_buys[0]
+    assert capped_buys[1][:4] == control_buys[1][:4]
+    assert capped_buys[1][4] == 242 < control_buys[1][4]
+    assert [fill[0] for fill in capped if fill[3] == "SELL"] == [days[21]]
+    assert [fill[0] for fill in control if fill[3] == "SELL"] == [days[21]]
+    r.verify_issuer_cap_fills(days, capped, events)
+
+
 def test_drawdown_vintages_reconcile_peak_units_later_buys_and_custody():
     days = [date(2025, 1, 6) + timedelta(days=i) for i in range(4)]
     peak, ex_day, transfer, trough = days
@@ -2558,6 +2695,7 @@ def test_daily_entry_morning_reuses_exact_sealed_off_review_assessment(
     )
     carried = r.paper_daily_entry_morning(tmp_path, following, path)
     assert carried["decision"] == watch
+    assert carried["paper_summary"]["late_projection"] is True
     assert carried["assessment"] == original
     assert carried["action_vetoes"] == []
     notice = json.dumps(
@@ -2917,6 +3055,11 @@ def test_paper_summary_never_substitutes_for_vetoed_addition():
         evening["preview_count"] == 1
         and evening["candidates"][0]["hypothetical_shares"] == 10
     )
+    late = r.paper_entry_summary(report, late_projection=True)
+    assert late["preview_count"] == 0
+    assert late["candidates"][0]["reasons"] == ["NEXT_OPEN_HAS_PASSED"]
+    assert late["candidates"][0]["hypothetical_shares"] is None
+    assert late["candidates"][0]["preview_cost_limit_inr"] is None
     morning = r.paper_entry_summary(report, ["A"])
     assert morning["preview_count"] == 0 and morning["cash_before_inr"] == 10000
     assert morning["candidates"][0]["reasons"] == ["MORNING_ACTION_VETO"]

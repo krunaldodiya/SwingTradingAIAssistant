@@ -132,6 +132,7 @@ def run_rotation(
     selection_events=None,
     review_schedule=None,
     daily_entry_audit=None,
+    issuer_cap_audit=None,
 ):
     if followup is not None and daily_entry_audit is not None:
         raise ValueError(
@@ -192,7 +193,8 @@ def run_rotation(
                 bonus_trade_restrictions=bonus_trade_restrictions,
                 selection_events=selection_events,
                 review_schedule=review_schedule,
-                observe_close=daily_entry_audit is not None,
+                observe_close=daily_entry_audit is not None
+                or issuer_cap_audit is not None,
             )
             for phase in rotation.PHASES
         ]
@@ -228,8 +230,86 @@ def run_rotation(
                     entry_blocked,
                     announced_exits,
                 )
+        if issuer_cap_audit is not None:
+            events, verified_marks = issuer_cap_audit
+            successors = {}
+            for i, day in enumerate(panel[-1]):
+                states = [next(sleeve) for sleeve in steps]
+                successors.update((position_transfers or {}).get(day, {}))
+                if i % 20 in rotation.PHASES:
+                    cap_issuer_reservations(
+                        states,
+                        i % 20,
+                        panel[0],
+                        day,
+                        verified_marks.get(day, {}),
+                        successors,
+                        events,
+                    )
         parts = [precommitted.finish_simulation(sleeve) for sleeve in steps]
     return [sum(row) for row in zip(*(part[0] for part in parts), strict=True)]
+
+
+def cap_issuer_reservations(
+    states, review_phase, data, day, close_marks, successors, events
+):
+    """Clip today's buys against post-close holdings and preexisting reservations."""
+
+    def issuer(symbol):
+        while symbol in successors:
+            symbol = successors[symbol]
+        return symbol
+
+    nav = sum(state["equity"] for state in states)
+    ceiling = nav * 0.05
+    marked, pending = Counter(), Counter()
+    missing = set()
+    reviewing = next(state for state in states if state["sleeve"] == review_phase)
+    for state in states:
+        for symbol, shares in sorted(state["book"].items()):
+            series = data[symbol]
+            idx = series.date_to_idx.get(day)
+            close = (
+                series.bars[idx].close if idx is not None else close_marks.get(symbol)
+            )
+            if close is None or not isfinite(close) or close <= 0:
+                missing.add(symbol)
+            else:
+                marked[issuer(symbol)] += shares * close
+        if state is not reviewing:
+            for symbol, (quantity, limit) in state["pending"][1].items():
+                pending[issuer(symbol)] += quantity * limit
+    buys = reviewing["pending"][1]
+    for symbol, (requested, limit) in tuple(buys.items()):
+        company = issuer(symbol)
+        before = marked[company] + pending[company]
+        headroom = max(0.0, ceiling - before)
+        accepted = (
+            min(requested, int(headroom / limit))
+            if not missing and isfinite(nav) and nav > 0
+            else 0
+        )
+        pending[company] += accepted * limit
+        if accepted:
+            buys[symbol] = accepted, limit
+        else:
+            del buys[symbol]
+        events.append(
+            {
+                "decision": day.isoformat(),
+                "sleeve": review_phase,
+                "symbol": symbol,
+                "issuer": company,
+                "nav_inr": nav,
+                "cap_inr": ceiling,
+                "held_value_inr": marked[company],
+                "committed_value_inr": before,
+                "limit": limit,
+                "requested": requested,
+                "reserved": accepted,
+                "missing_held_marks": sorted(missing),
+            }
+        )
 
 
 def regime_name(day, cross):
@@ -1878,6 +1958,7 @@ def matrix_account(
     selection_events=None,
     review_schedule=None,
     daily_entry_audit=None,
+    issuer_cap_audit=None,
 ):
     data, cross, industries, _, _ = panel
     fills = []
@@ -1934,6 +2015,7 @@ def matrix_account(
             selection_events=selection_events,
             review_schedule=review_schedule,
             daily_entry_audit=daily_entry_audit,
+            issuer_cap_audit=issuer_cap_audit,
         )
     for day, phase, symbol, side, _, price, _, _ in fills:
         series = data[symbol]
@@ -11775,7 +11857,7 @@ def retain_current_paper_entry_assessment(root, directory, day):
     return report
 
 
-def paper_entry_summary(report, vetoes=()):
+def paper_entry_summary(report, vetoes=(), *, late_projection=False):
     """Read-only projection. A veto never funds a substitute or changes the original."""
     capacity = report["portfolio_capacity"]
     cash = capacity["sleeve_cash_inr"]
@@ -11788,6 +11870,8 @@ def paper_entry_summary(report, vetoes=()):
     for item in report["signal_candidates"]:
         name = item["symbol"]
         reasons = list(item["reasons"])
+        if late_projection and "NEXT_OPEN_HAS_PASSED" not in reasons:
+            reasons.append("NEXT_OPEN_HAS_PASSED")
         if name in vetoes:
             reasons.append("MORNING_ACTION_VETO")
         if (
@@ -11821,6 +11905,7 @@ def paper_entry_summary(report, vetoes=()):
     return {
         "research_only": True,
         "assessment_digest": report["digest"],
+        "late_projection": late_projection,
         "session": report["session"],
         "evening_next_session": report["next_session"],
         "review_status": report["review_status"],
@@ -11907,7 +11992,9 @@ def paper_daily_entry_morning(root, for_day, retained):
         "decision": watch,
         "assessment": report,
     }
-    result["paper_summary"] = paper_entry_summary(report, result["action_vetoes"])
+    result["paper_summary"] = paper_entry_summary(
+        report, result["action_vetoes"], late_projection=now >= open_at
+    )
     return result
 
 
@@ -12625,7 +12712,65 @@ def freeze_chronological_policy(  # noqa: C901 - separately versioned chronology
     return {**claim, "artifact_suffix": suffix}
 
 
-def verified_eq_long_reference(
+def issuer_cap_rebound_evidence(days, reference, candidate):
+    """Compare both curves on fixed reference-clock drawdowns and rebounds."""
+    dates = [None, *map(str, days)]
+    episodes = return_quality.drawdown_episodes(reference)
+    worst = sorted(episodes, key=lambda e: reference[e[1]] / reference[e[0]])[:5]
+    return [
+        {
+            "peak": dates[peak],
+            "trough": dates[trough],
+            "recovery": dates[end] if end is not None else None,
+            "reference_drawdown_pct": 100 * (1 - reference[trough] / reference[peak]),
+            "capped_same_interval_loss_pct": 100
+            * (1 - candidate[trough] / candidate[peak]),
+            "rebound_end": dates[end or len(days)],
+            "reference_rebound_pct": 100
+            * (reference[end or len(days)] / reference[trough] - 1),
+            "capped_rebound_pct": 100
+            * (candidate[end or len(days)] / candidate[trough] - 1),
+        }
+        for peak, trough, end in worst
+    ]
+
+
+def verify_issuer_cap_fills(days, fills, events):
+    following = dict(zip(days[:-1], days[1:], strict=True))
+    reservations = {}
+    for row in events:
+        if row["reserved"] and (
+            row["committed_value_inr"] + row["reserved"] * row["limit"]
+            > row["cap_inr"] + 1e-8
+            or row["reserved"] > row["requested"]
+            or int(row["reserved"]) != row["reserved"]
+            or row["missing_held_marks"]
+        ):
+            raise ValueError("issuer cap produced an invalid reservation")
+        day = following.get(date.fromisoformat(row["decision"]))
+        key = day, str(row["sleeve"]), row["symbol"]
+        if key in reservations:
+            raise ValueError("issuer cap duplicated a sleeve reservation")
+        reservations[key] = row
+    consumed = set()
+    for day, phase, symbol, side, quantity, price, _, sleeve in fills:
+        if side == "BUY":
+            key = day, str(sleeve), symbol
+            if key in consumed:
+                raise ValueError("issuer cap reservation was filled more than once")
+            planned = reservations.get(key)
+            if (
+                planned is None
+                or phase != "OPEN"
+                or quantity != planned["reserved"]
+                or price > planned["limit"]
+            ):
+                raise ValueError("issuer cap fill exceeded its prior-close reservation")
+            consumed.add(key)
+            planned["filled"] = True
+
+
+def verified_eq_long_reference(  # noqa: C901 - matched accounts and terminal fill reconciliation
     panel,
     features,
     actions,
@@ -12732,6 +12877,68 @@ def verified_eq_long_reference(
             result[-1]["drawdown"] = drawdown_vintages(
                 panel, curve, fills, actions, transfers, marks, verified_marks, bps
             )
+        if frozen.get("issuer_cap"):
+            events = []
+            capped, capped_fills = matrix_account(
+                panel,
+                features,
+                {},
+                orders,
+                "breadth_buffer",
+                bps,
+                frozen["start_inr"],
+                actions,
+                locks,
+                entry_blocked=blocked,
+                gap_marks=marks,
+                announced_exits=announced,
+                reserve_by_rank=True,
+                position_transfers=transfers,
+                bonus_trade_restrictions=bonus,
+                whole_shares=True,
+                issuer_cap_audit=(events, verified_marks),
+            )
+            check_eq_chronology_fills(capped_fills, verified_marks)
+            verify_issuer_cap_fills(days, capped_fills, events)
+            yearly = []
+            capped_metrics, _ = summarize(
+                panel,
+                capped,
+                capped_fills,
+                bps,
+                cross,
+                share_actions=actions,
+                gap_marks=marks,
+                position_transfers=transfers,
+                audit_rows=yearly,
+                verified_close_marks=verified_marks,
+            )
+            conflicts = unresolved_positions_during_replay(
+                days, capped_fills, actions, uncertain, transfers
+            )
+            valid = not conflicts and not capped_metrics["held_unpriced_sessions"]
+            result[-1]["issuer_cap_trial"] = {
+                "reference_metrics": metrics,
+                "capped_metrics": capped_metrics,
+                "capped_valid": valid,
+                "capped_unresolved_held_events": conflicts,
+                "comparison": practical_gates.compare(capped_metrics, metrics)
+                if valid
+                else None,
+                "reference_recovery": peak_drawdown_recovery(days, curve),
+                "capped_recovery": peak_drawdown_recovery(days, capped),
+                "reference_clock_episodes": issuer_cap_rebound_evidence(
+                    days, curve, capped
+                ),
+                "reference_dated_regimes": regime_metrics.summarize(
+                    days, curve, features[1]
+                ),
+                "capped_dated_regimes": regime_metrics.summarize(
+                    days, capped, features[1]
+                ),
+                "capped_annual": yearly,
+                "reservations": events,
+            }
         print(
             f"EQ chronology long Rank-first at {bps} bps, original matched={matches}",
             flush=True,
@@ -13273,10 +13480,14 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     be_marks,
                     chronological_policy,
                 )
-                if chronological_policy.get("drawdown_attribution"):
-                    path = (
-                        study.HERE
-                        / "nifty500_rank_first_drawdown_attribution_2026-12-16.json"
+                if chronological_policy.get(
+                    "drawdown_attribution"
+                ) or chronological_policy.get("issuer_cap"):
+                    cap_trial = chronological_policy.get("issuer_cap")
+                    path = study.HERE / (
+                        "nifty500_rank_first_issuer_cap_2026-12-17.json"
+                        if cap_trial
+                        else "nifty500_rank_first_drawdown_attribution_2026-12-16.json"
                     )
                     payload = (
                         json.dumps(
@@ -13284,6 +13495,16 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                                 "window": [str(days[0]), str(days[-1])],
                                 "source_sha256": chronological_policy["source_sha256"],
                                 "results": long_reference,
+                                **(
+                                    {
+                                        "issuer_cap_pct": 5,
+                                        "profile": PAPER_PROFILE,
+                                        "sleeve_phases": rotation.PHASES,
+                                        "start_inr": chronological_policy["start_inr"],
+                                    }
+                                    if cap_trial
+                                    else {}
+                                ),
                             },
                             indent=2,
                             allow_nan=False,
@@ -13297,7 +13518,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     except FileExistsError:
                         if path.read_text() != payload:
                             raise ValueError(
-                                "saved Rank-first drawdown attribution differs"
+                                f"saved research evidence differs: {path.name}"
                             ) from None
                     return
                 expanded_chronological_accounts(
@@ -17049,7 +17270,10 @@ if __name__ == "__main__":
             calendar_restore=True,
             switch_trial=True,
         )
-    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-rank-first-drawdown":
+    elif len(sys.argv) == 3 and sys.argv[1] in {
+        "--nifty500-rank-first-drawdown",
+        "--nifty500-rank-first-issuer-cap",
+    }:
         source = (
             study.HERE
             / "nifty500_fixed_chronology_freeze_eq_scale_3566596b3555f3e7.json"
@@ -17078,7 +17302,8 @@ if __name__ == "__main__":
                     Path(__file__).read_bytes()
                 ).hexdigest(),
             },
-            "drawdown_attribution": True,
+            "drawdown_attribution": sys.argv[1] == "--nifty500-rank-first-drawdown",
+            "issuer_cap": sys.argv[1] == "--nifty500-rank-first-issuer-cap",
         }
         run_historical_quote_recovery(
             Path(sys.argv[2]),
@@ -17180,9 +17405,25 @@ if __name__ == "__main__":
                     "paper artifacts require an isolated directory outside the market-data root"
                 )
             if sys.argv[1] == "--paper-morning":
-                prior, following = paper_calendar_pair(root, day, morning=True)
+                observed = datetime.now(UTC)
+                schedules = tuple(
+                    row for row in verified_paper_schedules(root) if row[0] <= observed
+                )
+                prior, following = paper_calendar_pair(
+                    root, day, morning=True, calendar=schedules
+                )
                 candidate = destination / f"paper-rank-first-entry-{prior}.json"
                 projection = paper_morning(destination, prior, following)
+                opening = paper_followup_calendar(
+                    root, schedules, following, observed
+                ).get("open")
+                projection["projection_timing"] = (
+                    "OPEN_UNVERIFIED"
+                    if opening is None
+                    else "HISTORICAL_ONLY"
+                    if observed >= opening
+                    else "BEFORE_OPEN"
+                )
                 if destination == dedicated and (
                     candidate.exists() or candidate.is_symlink()
                 ):
