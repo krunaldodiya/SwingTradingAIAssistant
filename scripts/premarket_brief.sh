@@ -39,6 +39,24 @@ if [ "${SWING_DRY_RUN:-0}" = "1" ]; then
   echo "WOULD_PROJECT $STAMP"
   exit 0
 fi
+paper_mode=${SWING_DAILY_PAPER:-0}
+# Invalidate only the replaceable daily projection before a real retry.
+# The primary job can fail before it ever reaches the paper worker.
+if [ "$paper_mode" = watchlist ] || [ "$paper_mode" = 1 ]; then
+  [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 78
+  projection="$STORE/daily-scan/rank-first-morning-$STAMP.json"
+  if [ -e "$projection" ] || [ -L "$projection" ]; then
+    [ ! -L "$STORE/daily-scan" ] || exit 75
+    (
+      umask 077
+      blocked=$(mktemp "$STORE/daily-scan/.morning-$STAMP.XXXXXXXX") || exit 75
+      trap 'rm -f -- "$blocked"' EXIT
+      printf '%s\n' '{"status":"BLOCKED","research_only":true,"confirmed_paper_limits":[]}' > "$blocked" || exit 75
+      mv -fT -- "$blocked" "$projection" || exit 75
+    ) || exit 75
+  fi
+fi
+
 # The pre-market projection is read-only, but it still imports reviewed source.
 # Repair a moved environment and the safe source-permission regression before
 # the CLI is invoked, so a checkout issue is named here instead of surfacing as
@@ -160,7 +178,6 @@ case "$code" in
 esac
 
 # Use only retained pre-open evidence. Missing custody cannot start a new account.
-paper_mode=${SWING_DAILY_PAPER:-0}
 if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
   [ "$SWING_SCAN_UNIVERSE" = nifty500 ] || exit 78
   command_name=--paper-morning

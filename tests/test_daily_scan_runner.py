@@ -1472,3 +1472,13 @@ def test_isolated_daily_report_consumes_one_capture(
     )
     assert report.stat().st_mode & 0o077 == 0
     assert not list(log.glob(".evening-*"))
+    (repo / "scripts/refresh_current_nifty200.py").write_text("raise SystemExit(3)\n")
+    retry = _run_full(script, root, log, doppler, calls, source, capture=original)
+    assert retry.returncode == 3
+    assert json.loads(report.read_text()) == {
+        "status": "BLOCKED",
+        "research_only": True,
+        "confirmed_paper_limits": [],
+    }
+    assert len(_capture_calls(root)) == 1
+    assert not list(log.glob(".evening-*"))

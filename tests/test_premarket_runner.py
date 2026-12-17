@@ -275,3 +275,25 @@ def test_shadow_watchlist_requires_prior_evidence_and_no_custody(
     assert report.read_text().strip() == "--paper-morning"
     (daily / "inception.json").write_text("{}")
     assert _run(repo, tmp_path, SWING_DAILY_PAPER="watchlist").returncode == 78
+    assert json.loads(report.read_text())["status"] == "BLOCKED"
+
+
+def test_failed_primary_brief_cannot_leave_old_daily_limits(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 3)
+    output = tmp_path / "data/daily-scan/rank-first-morning-2026-12-01.json"
+    output.parent.mkdir(parents=True)
+    output.write_text('{"confirmed_paper_limits":[{"shares":5}]}')
+    previous = output.read_bytes()
+    assert (
+        _run(repo, tmp_path, SWING_DAILY_PAPER="1", SWING_DRY_RUN="1").returncode == 0
+    )
+    assert output.read_bytes() == previous
+    assert _run(repo, tmp_path, SWING_DAILY_PAPER="1").returncode == 3
+    assert json.loads(output.read_text()) == {
+        "status": "BLOCKED",
+        "research_only": True,
+        "confirmed_paper_limits": [],
+    }
+    assert output.stat().st_mode & 0o077 == 0
+    assert not list(output.parent.glob(".morning-*"))

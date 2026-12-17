@@ -31,3 +31,7 @@ Synthetic checks cover a single score pass, the industry cap, fresh inception, F
 ## Supplemental daily reporting · 17 December 2026 IST
 
 Both runner scripts accept `SWING_DAILY_PAPER=watchlist` for research alongside V3. The evening reuses the completed exchange capture. The morning reads the retained decision without reranking and skips the supplement before the first prospective record. Both refuse an existing daily account marker. This mode never starts an account. Unset the variable to disable the supplement. The separate value `1` selects the forward workflow and must not be used to enable watchlist reporting.
+
+## Failed retries · 17 December 2026 IST
+
+A real retry in either enabled mode now atomically replaces an existing same-date display file with a private blocked result before the primary job runs. A new successful projection replaces that marker. Universe refresh failure, missing custody continuity, or failed primary brief cannot leave prior simulated limits visible as current. The immutable ranking and custody receipts remain separate. Dry runs and skipped duplicate evening scans preserve their prior files. Both runner suites passed 52 checks locally. Scheduled V3 behavior remains unchanged when the supplemental mode is disabled.

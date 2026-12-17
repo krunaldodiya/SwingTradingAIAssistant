@@ -133,6 +133,24 @@ if [ "$DRY_RUN" = "1" ]; then
   exit 0
 fi
 
+paper_mode=${SWING_DAILY_PAPER:-0}
+# Invalidate only the replaceable daily projection before a real retry.
+# The primary job can fail before it ever reaches the paper worker.
+if [ "$paper_mode" = watchlist ] || [ "$paper_mode" = 1 ]; then
+  [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 78
+  projection="$LOG/rank-first-evening-$STAMP.json"
+  if [ -e "$projection" ] || [ -L "$projection" ]; then
+    [ ! -L "$LOG" ] || exit 75
+    (
+      umask 077
+      blocked=$(mktemp "$LOG/.evening-$STAMP.XXXXXXXX") || exit 75
+      trap 'rm -f -- "$blocked"' EXIT
+      printf '%s\n' '{"status":"BLOCKED","research_only":true,"confirmed_paper_limits":[]}' > "$blocked" || exit 75
+      mv -fT -- "$blocked" "$projection" || exit 75
+    ) || exit 75
+  fi
+fi
+
 cd "$REPO" || exit 1
 
 # A copied or moved .venv keeps absolute shebangs and an editable-install path.
@@ -706,7 +724,6 @@ else
 fi
 
 # Reuse the completed session. No second capture, account creation or order routing.
-paper_mode=${SWING_DAILY_PAPER:-0}
 if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
   if [ "$SWING_SCAN_UNIVERSE" != nifty500 ] || [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
     echo "daily paper requires the Nifty 500 exchange scan" >&2
