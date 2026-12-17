@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import io
 import json
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, time, timedelta
@@ -8,6 +9,7 @@ from fractions import Fraction
 from math import sqrt
 from statistics import stdev
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import portfolio_research
 import portfolio_research as r
@@ -501,6 +503,54 @@ def test_official_monthly_report_requires_date_complete_symbols_and_weights():
         parse_monthly_membership_pdf(
             date_header + "\n\n".join([*rows, wrapped]), 2015, 2
         )
+
+
+def test_monthly_report_recheck_detects_nested_pdfs_and_preserves_receipt(
+    tmp_path, monkeypatch
+):
+    directory = tmp_path / "universe_snapshots" / "official-nifty500-monthly"
+    directory.mkdir(parents=True)
+    receipt = directory / "2014-02.json"
+    receipt.write_text('{"status":"archive_without_nifty500_report"}')
+    retained = receipt.read_bytes()
+    archive_bytes = io.BytesIO()
+    with ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("indices_dataFeb2014/cnx500_Feb2014.pdf", b"layout PDF")
+        archive.writestr("indices_dataFeb2014/cnx500_Feb2014.csv", b"not a PDF")
+        archive.writestr("cnx500_document.pdf/", b"")
+    monkeypatch.setattr(
+        r.NseBhavcopyProvider,
+        "_get",
+        lambda *args: SimpleNamespace(
+            status_code=200, headers=(), body=archive_bytes.getvalue()
+        ),
+    )
+    monkeypatch.setattr(r, "which", lambda name: name)
+    monkeypatch.setattr(
+        r.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout=b"")
+    )
+    monkeypatch.setattr(
+        r,
+        "parse_monthly_membership_pdf",
+        lambda *args: (date(2014, 2, 28), ["ABC"], 100),
+    )
+
+    assert r.recover_monthly_membership_report(tmp_path, 2014, 2) == "cached"
+    assert (
+        r.recover_monthly_membership_report(
+            tmp_path, 2014, 2, nested_member_recheck=True
+        )
+        == "full_dated_report"
+    )
+    assert receipt.read_bytes() == retained
+    revised = json.loads((directory / "2014-02.nested-member-v1.json").read_bytes())
+    assert revised["archive_member"] == "indices_dataFeb2014/cnx500_Feb2014.pdf"
+    assert (
+        revised["archive_sha256"]
+        == hashlib.sha256(archive_bytes.getvalue()).hexdigest()
+    )
+    assert (directory / f"{revised['pdf_sha256']}.pdf").read_bytes() == b"layout PDF"
+    assert r.load_monthly_membership_reports(tmp_path) == []
 
 
 def test_later_opposite_notice_cannot_extend_proven_membership_past_cutoff():

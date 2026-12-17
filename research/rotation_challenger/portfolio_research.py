@@ -23,7 +23,7 @@ from email.utils import parsedate_to_datetime
 from fractions import Fraction
 from functools import cache
 from math import ceil, isclose, isfinite, log1p, prod, sqrt
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from shutil import which
 from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
@@ -3037,10 +3037,26 @@ def parse_monthly_membership_pdf(text, year, month):
     return as_of, symbols, weight
 
 
-def recover_monthly_membership_report(root, year, month):  # noqa: C901 - source and format admission
+def monthly_membership_pdf_members(archive):
+    return [
+        info
+        for info in archive.infolist()
+        if not info.is_dir()
+        and re.fullmatch(
+            r"(?:cnx|nifty)[ _-]*500[_ -].+\.pdf",
+            PurePosixPath(info.filename).name,
+            re.IGNORECASE,
+        )
+    ]
+
+
+def recover_monthly_membership_report(  # noqa: C901 - source and format admission
+    root, year, month, *, nested_member_recheck=False
+):
     label = f"{month_abbr[month]}{year}"
     directory = root / "universe_snapshots" / "official-nifty500-monthly"
-    target = directory / f"{year}-{month:02}.json"
+    suffix = ".nested-member-v1" if nested_member_recheck else ""
+    target = directory / f"{year}-{month:02}{suffix}.json"
     if target.is_file():
         return "cached"
     url = MEMBER_REPORT_PREFIX + label + ".zip"
@@ -3070,15 +3086,7 @@ def recover_monthly_membership_report(root, year, month):  # noqa: C901 - source
             return f"http_{response.status_code}"
         else:
             with ZipFile(io.BytesIO(response.body)) as archive:
-                files = [
-                    info
-                    for info in archive.infolist()
-                    if re.fullmatch(
-                        r"(?:cnx|nifty)[ _-]*500[_ -].+\.pdf",
-                        info.filename,
-                        re.IGNORECASE,
-                    )
-                ]
+                files = monthly_membership_pdf_members(archive)
                 if not files:
                     result.update(
                         status="archive_without_nifty500_report",
