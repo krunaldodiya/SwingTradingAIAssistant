@@ -1,3 +1,4 @@
+import delivery_paper_preview as shadow
 import pytest
 from delivery_paper_preview import preview
 
@@ -24,3 +25,114 @@ def test_no_sale_proceeds_and_fees(stress):
 def test_unresolved_fraction():
     with pytest.raises(ValueError, match="holding"):
         preview([], {}, {"A": 100}, {"A": 0.5}, 30, 100)
+
+
+def sealed_case():
+    return {
+        "session": "2026-12-16",
+        "following": "2026-12-17",
+        "phase": 1,
+        "shortlist": ["A", "B"],
+        "symbols": {
+            "A": ("INE001A01010", "industry"),
+            "B": ("INE002A01010", "industry"),
+        },
+        "closes": {"A": 100.0, "B": 101.0},
+        "holdings": {},
+        "cash": 250000,
+        "pending_cash": 10000,
+        "target_pct": 100,
+        "median_pct": -3,
+        "breadth_pct": 60,
+        "ranking": ["A", "B"],
+        "action_states": {
+            "A": "ACTION_COVERAGE_VERIFIED",
+            "B": "ACTION_COVERAGE_VERIFIED",
+        },
+        "source_digest": "a" * 64,
+        "account_digest": "b" * 64,
+        "extra_bps": 0,
+    }
+
+
+@pytest.mark.parametrize("stress", [0, 25])
+def test_shadow_morning_drops_veto_without_resizing(stress):
+
+    case = sealed_case()
+    case["extra_bps"] = stress
+    receipt = shadow.evening(case)
+    entries = receipt["plan"]["additions"]
+    assert len(entries) == 2
+    states = case["action_states"].copy()
+    assert shadow.morning(receipt, case, states)["additions"] == entries
+    states["A"] = "KNOWN_ACTION_ON_NEXT_SESSION"
+    projected = shadow.morning(receipt, case, states)
+    assert projected["additions"] == entries[1:]
+    assert projected["cash_reserved_inr"] == entries[1]["maximum_reserved_inr"]
+    assert receipt["plan"]["additions"] == entries
+    assert shadow.morning(receipt, case, {})["additions"] == []
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("cash", 249999),
+        ("pending_cash", 9999),
+        ("extra_bps", 25),
+        ("shortlist", ["B", "A"]),
+        ("account_digest", "c" * 64),
+        ("phase", 2),
+    ],
+)
+def test_shadow_morning_rejects_drift(key, value):
+
+    case = sealed_case()
+    receipt = shadow.evening(case)
+    case[key] = value
+    with pytest.raises(ValueError, match="mismatch"):
+        shadow.morning(receipt, case, case["action_states"])
+
+
+def test_tariff_mismatch_rejected():
+
+    case = sealed_case()
+    receipt = shadow.evening(case)
+    receipt["plan"]["tariff"] = "legacy"
+    with pytest.raises(ValueError, match="mismatch"):
+        shadow.morning(receipt, case, case["action_states"])
+
+
+def test_pending_cash_still_counts_in_equity():
+    case = sealed_case()
+    plan = shadow.evening(case)["plan"]
+    assert plan["additions"][0]["shares"] == 200
+    assert plan["sleeve_cash_before_inr"] == 240000
+    case["pending_cash"] = case["cash"]
+    assert shadow.evening(case)["plan"]["additions"] == []
+
+
+@pytest.mark.parametrize(
+    "median,shares", [(-2.01, 200), (-2, 250), (2, 250), (2.01, 250)]
+)
+def test_apply_native_daily_weights(median, shares):
+    case = sealed_case()
+    case.update(breadth_pct=50, median_pct=median, ranking=["A", "B"], target_pct=100)
+    assert shadow.evening(case)["plan"]["additions"][0]["shares"] == shares
+
+
+def test_sideways_holding_priority_and_no_refill():
+    case = sealed_case()
+    case.update(
+        breadth_pct=50,
+        median_pct=0,
+        ranking=["A", "B", "C"],
+        target_pct=100,
+        holdings={"C": 220},
+    )
+    case["symbols"]["C"] = ("INE003A01010", "industry")
+    case["closes"]["C"] = 100
+    case["action_states"]["C"] = "ACTION_COVERAGE_VERIFIED"
+    row = shadow.evening(case)
+    assert row["targets"] == ["C", "A"]
+    assert row["plan"]["reductions"] == []
+    assert shadow.morning(row, case, {})["additions"] == []

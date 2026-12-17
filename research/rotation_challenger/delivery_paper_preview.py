@@ -1,12 +1,27 @@
 """Offline parity check for an already filtered sleeve. Never writes a paper receipt."""
 
+from datetime import date
 from decimal import Decimal
+from math import isfinite
+from re import fullmatch
 
 import delivery_costs as delivery
 import portfolio_research as research
 
 
-def preview(shortlist, industries, closes, holdings, cash, target_pct, *, extra_bps=0):
+def preview(
+    shortlist,
+    industries,
+    closes,
+    holdings,
+    cash,
+    target_pct,
+    *,
+    extra_bps=0,
+    pending_cash=0,
+):
+    if not 0 <= pending_cash <= cash:
+        raise ValueError("invalid pending cash")
     if any(type(q) is not int or q <= 0 for q in holdings.values()):
         raise ValueError("unresolved paper holding")
     # Inherit the same caps, close validation and turnover buffer as the sealed preview.
@@ -17,6 +32,9 @@ def preview(shortlist, industries, closes, holdings, cash, target_pct, *, extra_
     planner = execution.planner(research.buffer.buffered_plan)
     requested = {}
     equity = cash + sum(q * closes[s] for s, q in holdings.items())
+    cash -= pending_cash
+    report["sleeve_cash_before_inr"] = cash
+    report["pending_cash_inr"] = pending_cash
     sells, buys = planner(
         holdings,
         cash,
@@ -60,3 +78,102 @@ def preview(shortlist, industries, closes, holdings, cash, target_pct, *, extra_
         },
     )
     return report
+
+
+def targets(case):
+    ranking = case["ranking"]
+    industries = {name: values[1] for name, values in case["symbols"].items()}
+    median = case["median_pct"]
+    breadth = case["breadth_pct"]
+    if (
+        len(ranking) != len(set(ranking))
+        or not all(industries.get(name) for name in ranking)
+        or research.rotation.choose(ranking, industries) != case["shortlist"]
+        or not 0 <= breadth <= 100
+        or case["target_pct"] != (50 if breadth < 50 else 100)
+        or median is None
+        or not isfinite(median)
+    ):
+        raise ValueError("sealed daily selection mismatch")
+    label = "bear" if median < -2 else "rally" if median > 2 else "sideways"
+    veto = {
+        name
+        for name in case["holdings"]
+        if case["action_states"].get(name) != "ACTION_COVERAGE_VERIFIED"
+    }
+    if veto:
+        raise ValueError("held security requires action review")
+    weights = research.daily_chronology_weights(
+        (label, None, None, median),
+        case["holdings"],
+        dict.fromkeys(case["shortlist"], case["target_pct"] / 1000),
+        ranking,
+        industries,
+        veto,
+    )
+    return list(weights), next(iter(weights.values()), 0) * 1000
+
+
+def evening(case):
+    """Rebuild a shadow reservation from upstream verified inputs, without storing orders."""
+
+    names, exposure = targets(case)
+    symbols = case["symbols"]
+    book = case["holdings"]
+    universe = set(names) | set(book)
+    if (
+        date.fromisoformat(case["following"]) <= date.fromisoformat(case["session"])
+        or type(case["phase"]) is not int
+        or case["phase"] not in range(4)
+        or not all(
+            fullmatch("[a-f0-9]{64}", case[key])
+            for key in ("source_digest", "account_digest")
+        )
+        or not universe <= symbols.keys()
+        or len({symbols[s][0] for s in universe}) != len(universe)
+        or any(not fullmatch("IN[A-Z0-9]{10}", symbols[s][0]) for s in universe)
+        or len(names) > 10
+        or len(names) != len(set(names))
+        or not 0 <= case["pending_cash"] <= case["cash"]
+    ):
+        raise ValueError("invalid sealed delivery inputs")
+    eligible = [
+        s for s in names if case["action_states"].get(s) == "ACTION_COVERAGE_VERIFIED"
+    ]
+    if set(book).intersection(set(names) - set(eligible)):
+        raise ValueError("held security requires action review")
+    plan = preview(
+        eligible,
+        {s: symbols[s][1] for s in universe},
+        case["closes"],
+        book,
+        case["cash"],
+        exposure,
+        extra_bps=case["extra_bps"],
+        pending_cash=case["pending_cash"],
+    )
+    return {
+        "schema": "delivery-shadow-v1",
+        "targets": names,
+        "inputs": research.paper_digest(case),
+        "plan": plan,
+    }
+
+
+def morning(receipt, case, updated_states):
+    """Reproduce the prior decision first. Missing or adverse evidence can only remove buys."""
+    replay = evening(case)
+    if research.paper_digest(receipt) != research.paper_digest(replay):
+        raise ValueError("evening delivery mismatch")
+    plan = replay["plan"]
+    retained = [
+        entry
+        for entry in plan["additions"]
+        if updated_states.get(entry["symbol"]) == "ACTION_COVERAGE_VERIFIED"
+    ]
+    return {
+        "shadow_only": True,
+        "evening_digest": research.paper_digest(receipt),
+        "additions": retained,
+        "cash_reserved_inr": sum(entry["maximum_reserved_inr"] for entry in retained),
+    }
