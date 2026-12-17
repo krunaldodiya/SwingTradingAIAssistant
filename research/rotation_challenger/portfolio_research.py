@@ -13932,9 +13932,37 @@ def paper_forecast_payload(root, directory, day, at, schedules):
         raise ValueError(
             "forecast requires a verified adjacent opening that has not occurred"
         )
+    handoff = {}
+    assessment = directory / f"paper-rank-first-entry-{day}.json"
+    planned = directory / f"paper-rank-first-forward-calendar-{day}.json"
+    if (
+        (watch["next_session"] is None and day > date(2026, 12, 16))
+        or assessment.exists()
+        or assessment.is_symlink()
+        or planned.exists()
+        or planned.is_symlink()
+    ):
+        if not assessment.exists():
+            raise ValueError("missing evening assessment for paper forecast")
+        morning = paper_daily_entry_morning(
+            root, next_session, assessment, now=at, schedules=calendars
+        )
+        if (
+            morning["decision"] != watch
+            or morning["confirmed_next_open"] != next_open["open"].isoformat()
+        ):
+            raise ValueError("forecast differs from the sealed morning handoff")
+        handoff["evening_assessment_digest"] = morning["assessment"]["digest"]
+        if "calendar_confirmation" in morning:
+            handoff["forward_calendar_receipt_digest"] = morning[
+                "calendar_confirmation"
+            ]["planned_receipt_digest"]
+        elif watch["next_session"] is None:
+            raise ValueError("missing planned opening for paper forecast")
     symbols = paper_followup_identities(root, watch, recorded)
     _, _, index, _ = paper_reference_phase(calendars, day)
     row = {
+        **handoff,
         "schema": PAPER_FORECAST_SCHEMA,
         "session": str(day),
         "written_at": at.isoformat(),

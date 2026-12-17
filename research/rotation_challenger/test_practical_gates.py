@@ -4580,3 +4580,38 @@ def test_paper_watchlist_rejects_early_manual_run_before_reading_prices(
     with pytest.raises(ValueError, match="completed closing auction"):
         r.paper_watchlist(tmp_path, day, tmp_path)
     assert not list(tmp_path.iterdir())
+
+
+def test_forecast_binds_planned_handoff_and_rejects_conflicting_open(
+    forward_handoff, monkeypatch
+):
+    case = forward_handoff
+    monkeypatch.setattr(
+        r, "paper_reference_phase", lambda *_: (case.day, 2963, 2963, ())
+    )
+    monkeypatch.setattr(r, "paper_pooled_forecast_baseline", lambda _: {})
+
+    def forecast():
+        return r.paper_forecast_payload(
+            case.root,
+            case.path.parent,
+            case.day,
+            case.now,
+            r.verified_paper_schedules(case.root),
+        )
+
+    row = forecast()
+    assert row["evening_assessment_digest"] == case.assessment["digest"]
+    assert row["forward_calendar_receipt_digest"] == case.proof["digest"]
+    assert row["entry_open_at"] == case.opening.isoformat()
+    case.initial.unlink()
+    case.schedule(
+        case.now - timedelta(minutes=2),
+        changed_open=case.opening + timedelta(minutes=20),
+    )
+    with pytest.raises(ValueError, match="pre-open confirmation"):
+        forecast()
+    case.path.unlink()
+    case.forward_path.unlink()
+    with pytest.raises(ValueError, match="missing evening assessment"):
+        forecast()
