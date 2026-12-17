@@ -10486,6 +10486,209 @@ def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, id
             raise ValueError("saved daily issuer study differs") from None
 
 
+def daily_retention_decision_regimes(features, orders):
+    """Use the decision-close liquid cohort before trend/momentum selection."""
+    data, cross, _, _, days = features
+    calendar = cross[0]
+    indices = {day: i for i, day in enumerate(calendar)}
+    evidence = {}
+    for review, day in enumerate(days):
+        cohort = orders[review]["liquid"]
+        values = []
+        market_index = indices[day]
+        if market_index >= 20:
+            prior = calendar[market_index - 20]
+            for symbol in cohort:
+                series = data[symbol]
+                close_index = series.date_to_idx.get(day)
+                prior_index = series.date_to_idx.get(prior)
+                if close_index is None or prior_index != close_index - 20:
+                    continue
+                close, anchor = (
+                    series.bars[i].close for i in (close_index, prior_index)
+                )
+                if isfinite(close) and isfinite(anchor) and close > 0 and anchor > 0:
+                    values.append(100 * (close - anchor) / anchor)
+        median = statistics.median(values) if values else None
+        label = (
+            "unknown"
+            if median is None
+            else "bear"
+            if median < -2
+            else "rally"
+            if median > 2
+            else "sideways"
+        )
+        evidence[day] = (label, len(cohort), len(values), median)
+    return evidence
+
+
+def daily_retention_switch_audit(days, decisions, plans, fills, reasons, retention):
+    """Group choices and paid fees by the actual decision close."""
+    groups = defaultdict(Counter)
+    plans = {(row["review"], row["sleeve"]): row for row in plans}
+    next_open = dict(pairwise(days))
+    prior_close = {opening: day for day, opening in next_open.items()}
+    opening_switches = defaultdict(Counter)
+    for (day, _), row in plans.items():
+        label, eligible, measured, _ = decisions[day]
+        bucket = groups[label]
+        bucket["reviews"] += 1
+        bucket["eligible_name_sessions"] += eligible
+        bucket["scored_name_sessions"] += measured
+        added = set(row["shortlist"]) - row["held"]
+        removed = row["held"] - set(row["shortlist"])
+        bucket["target_open_slots"] += len(added)
+        bucket["target_remove_slots"] += len(removed)
+        bucket["paired_target_switch_slots"] += min(len(added), len(removed))
+        bucket["reviews_with_target_switch"] += bool(added and removed)
+        if day in retention:
+            bucket["reviews_applying_retention"] += 1
+            bucket["reviews_changed_by_retention"] += (
+                retention[day]["stock_changes"] > 0
+            )
+            bucket["retained_outside_native_ten"] += retention[day][
+                "retained_outside_native_ten"
+            ]
+    for fill, reason in zip(fills, reasons, strict=True):
+        day, phase, symbol, side, qty, price, fee, sleeve = fill
+        if tuple(reason[:5]) != (day, symbol, side, qty, price):
+            raise ValueError("daily retention fill reason does not match audited fill")
+        # Opening fills use the immediately preceding observed decision. Keep
+        # any non-review risk events separate from the actual switch counts.
+        decision = prior_close.get(day) if phase == "OPEN" else day
+        bucket = groups[decisions[decision][0] if decision else "unknown"]
+        bucket["fills"] += 1
+        bucket["fees_inr"] += fee
+        bucket["turnover_inr"] += qty * price
+        plan = plans.get((decision, sleeve)) if phase == "OPEN" else None
+        kind = reason[5]
+        if (plan and kind == "sleeve_entry" and symbol not in plan["held"]) or (
+            plan
+            and kind == "basket_removal"
+            and symbol in plan["held"]
+            and symbol not in plan["shortlist"]
+            and qty == plan["held_quantities"].get(symbol)
+        ):
+            bucket["switch_leg_fees_inr"] += fee
+            opening_switches[decision, sleeve][side] += 1
+        elif plan is None or kind not in {
+            "retained_add",
+            "retained_trim",
+            "basket_removal",
+        }:
+            bucket["other_or_risk_fees_inr"] += fee
+        else:
+            bucket["review_add_trim_or_partial_fees_inr"] += fee
+    for (day, _), legs in opening_switches.items():
+        bucket = groups[decisions[day][0]]
+        bucket["filled_open_legs"] += legs["BUY"]
+        bucket["filled_full_removal_legs"] += legs["SELL"]
+        bucket["paired_filled_switch_slots"] += min(legs["BUY"], legs["SELL"])
+    return dict(groups)
+
+
+def audit_sideways_daily_account(
+    panel,
+    curve,
+    fills,
+    reasons,
+    plans,
+    holdings_at_review,
+    retention,
+    decisions,
+    frozen,
+    result,
+    cross,
+    actions,
+    transfers,
+    marks,
+    verified,
+    uncertain,
+):
+    days = panel[-1]
+    arm, bps = result["arm"], result["bps"]
+    if arm != "daily_top20_sideways":
+        expected = next(
+            row for row in frozen["results"] if (row["arm"], row["bps"]) == (arm, bps)
+        )
+        if result != expected or not result["valid"]:
+            raise ValueError(
+                f"sideways trial failed exact {arm} {bps} bps control parity"
+            )
+
+    retain_by_day = {date.fromisoformat(row["day"]): row for row in retention}
+    expected_retention = (
+        set()
+        if arm == "daily"
+        else set(days)
+        if arm == "daily_top20_retention"
+        else {day for day in days if decisions[day][0] == "sideways"}
+    )
+    if set(retain_by_day) != expected_retention or len(retention) != len(retain_by_day):
+        raise ValueError(
+            "retention was not applied exactly on its specified review dates"
+        )
+    plans = [
+        {**row, "held_quantities": holdings_at_review[row["review"]]} for row in plans
+    ]
+    last_complete = max(day for day in days if day.year < days[-1].year)
+    stop = days.index(last_complete) + 1
+    prefix_fills, prefix_reasons = [], []
+    for fill, reason in zip(fills, reasons, strict=True):
+        if fill[0] <= last_complete:
+            prefix_fills.append(fill)
+            prefix_reasons.append(reason)
+    complete, _ = execution_closeout(
+        (*panel[:-1], days[:stop]),
+        curve[: stop + 1],
+        prefix_fills,
+        bps,
+        cross,
+        actions,
+        transfers,
+        marks,
+        verified,
+    )
+    complete_conflicts = unresolved_positions_during_replay(
+        days[:stop], prefix_fills, actions, uncertain, transfers
+    )
+    result["complete_years"] = {
+        "window": [str(days[0]), str(last_complete)],
+        "valid": not complete_conflicts and not complete["held_unpriced_sessions"],
+        "metrics": complete,
+        "recovery": peak_drawdown_recovery(days[:stop], curve[: stop + 1]),
+        "ending_nav_inr": curve[stop],
+        "unresolved_held_events": complete_conflicts,
+        "decision_regime_audit": daily_retention_switch_audit(
+            days[:stop],
+            decisions,
+            [plan for plan in plans if plan["review"] <= last_complete],
+            prefix_fills,
+            prefix_reasons,
+            retain_by_day,
+        ),
+    }
+    result["decision_regime_audit"] = daily_retention_switch_audit(
+        days, decisions, plans, fills, reasons, retain_by_day
+    )
+    for account in (result, result["complete_years"]):
+        buckets = account["decision_regime_audit"].values()
+        for metric in ("fees_inr", "turnover_inr"):
+            if not isclose(
+                sum(bucket[metric] for bucket in buckets),
+                account["metrics"][metric],
+                rel_tol=0,
+                abs_tol=0.01,
+            ):
+                raise ValueError(f"decision regime {metric} differs from the account")
+        if (
+            sum(bucket["reviews"] for bucket in buckets)
+            != account["metrics"]["sessions"]
+        ):
+            raise ValueError("decision regime reviews do not cover the account")
+
+
 def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and retention under matched accounting
     panel,
     features,
@@ -10499,6 +10702,8 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     bonus,
     uncertain,
     verified_marks,
+    *,
+    sideways_trial=False,
 ):
     days = panel[-1]
     source = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
@@ -10517,8 +10722,37 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     schedule = daily_rank_first_schedule(days)
     day_index = {day: i for i, day in enumerate(days)}
     retention_audit = []
+    holdings_at_review = {}
+    regime_evidence = {}
+    daily_frozen = None
+    if sideways_trial:
+        baseline = study.HERE / "nifty500_rank_first_daily_only_2026-12-17_v1.json"
+        daily_baseline_bytes = baseline.read_bytes()
+        daily_baseline_sha = hashlib.sha256(daily_baseline_bytes).hexdigest()
+        if (
+            daily_baseline_sha
+            != "c4d536147fd90d409fb64adbe33f78b03fab017bc0238fffa4ccd308fddf4299"
+        ):
+            raise ValueError("sideways trial requires the frozen daily control bytes")
+        daily_frozen = json.loads(daily_baseline_bytes)
+        if (
+            daily_frozen["native_source_sha256"]
+            != hashlib.sha256(source_bytes).hexdigest()
+            or daily_frozen["engine_sha256"]
+            != hashlib.sha256(Path(precommitted.__file__).read_bytes()).hexdigest()
+        ):
+            raise ValueError(
+                "sideways trial sources or execution engine differ from frozen controls"
+            )
+        regime_evidence = daily_retention_decision_regimes(features, daily_orders)
 
     def retain(day, book, weights):
+        if sideways_trial:
+            holdings_at_review[day] = book.copy()
+            if arm == "daily" or (
+                arm == "daily_top20_sideways" and regime_evidence[day][0] != "sideways"
+            ):
+                return weights
         veto = set((announced or {}).get(day, ()))
         order = daily_rank_first_retention(
             book, rankings[day_index[day]], weights, features[2], veto
@@ -10532,10 +10766,17 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
         )
         return order
 
+    arms = (
+        ("daily", "daily_top20_retention", "daily_top20_sideways")
+        if sideways_trial
+        else ("native_five_session", "daily", "daily_top20_retention", *PROFILES)
+    )
     results = []
     for bps in (25, 50):
-        for arm in ("native_five_session", "daily", "daily_top20_retention", *PROFILES):
-            is_daily = arm in {"daily", "daily_top20_retention"}
+        for arm in arms:
+            is_daily = arm.startswith("daily")
+            reasons = [] if sideways_trial else None
+            holdings_at_review.clear()
             is_control = arm in PROFILES
             decisions = daily_orders if is_daily else native_orders
             plans = [] if is_daily else None
@@ -10559,7 +10800,10 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                 bonus_trade_restrictions=bonus,
                 selection_events=plans,
                 review_schedule=schedule if is_daily else None,
-                rebalance_weights=retain if arm == "daily_top20_retention" else None,
+                fill_reasons=reasons,
+                rebalance_weights=retain
+                if sideways_trial or arm == "daily_top20_retention"
+                else None,
             )
             check_eq_chronology_fills(fills, verified_marks, control_exits=is_control)
             metrics, _ = summarize(
@@ -10619,6 +10863,25 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                     "nav_sha256": paper_digest(curve),
                 }
             )
+            if sideways_trial:
+                audit_sideways_daily_account(
+                    panel,
+                    curve,
+                    fills,
+                    reasons,
+                    plans,
+                    holdings_at_review,
+                    retention_audit,
+                    regime_evidence,
+                    daily_frozen,
+                    results[-1],
+                    cross,
+                    actions,
+                    transfers,
+                    marks,
+                    verified_marks,
+                    uncertain,
+                )
             print(f"daily-only {arm} at {bps} bps valid={valid}", flush=True)
     payload = {
         "window": frozen["window"],
@@ -10633,6 +10896,20 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
         "results": results,
     }
     path = study.HERE / "nifty500_rank_first_daily_only_2026-12-17_v1.json"
+    if sideways_trial:
+        path = (
+            study.HERE
+            / "nifty500_rank_first_daily_sideways_retention_2026-12-17_v1.json"
+        )
+        payload.update(
+            daily_control_sha256=daily_baseline_sha,
+            status="exploratory_retrospective",
+            decision_cohort="dated native liquid eligibility with 21 aligned adjusted EQ closes before trend and ranking filters",
+            sideways_median_return_pct_inclusive=[-2, 2],
+            decision_regime_evidence=[
+                [str(day), *regime_evidence[day]] for day in days
+            ],
+        )
     content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     try:
         with path.open("x") as output:
@@ -17895,6 +18172,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "new_issuer_retry",
             "retry_uncertainty",
             "daily_only",
+            "daily_sideways_retention",
             "daily_issuer_limit",
             "daily_persistence",
             "daily_entry",
@@ -18084,6 +18362,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "new_issuer_retry",
             "retry_uncertainty",
             "daily_only",
+            "daily_sideways_retention",
             "daily_issuer_limit",
             "daily_persistence",
             "daily_entry",
@@ -18099,6 +18378,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "new_issuer_retry",
                 "retry_uncertainty",
                 "daily_only",
+                "daily_sideways_retention",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -18155,6 +18435,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "new_issuer_retry",
                 "retry_uncertainty",
                 "daily_only",
+                "daily_sideways_retention",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -18390,6 +18671,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "new_issuer_retry",
                 "retry_uncertainty",
                 "daily_only",
+                "daily_sideways_retention",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -18417,7 +18699,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         dated_retry_issuer_lookup(expanded[0], key_by_isin),
                         persistence=residual_trial == "daily_persistence",
                     )
-                elif residual_trial == "daily_only":
+                elif residual_trial in {"daily_only", "daily_sideways_retention"}:
                     expanded_rank_first_daily_only(
                         expanded,
                         features,
@@ -18431,6 +18713,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         bonus,
                         uncertain,
                         be_marks,
+                        sideways_trial=residual_trial == "daily_sideways_retention",
                     )
                 elif residual_trial in {
                     "cash_shortfall_retry",
@@ -22123,6 +22406,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-new-issuer-retry",
         "--nifty500-rank-first-retry-uncertainty",
         "--nifty500-rank-first-daily-only",
+        "--nifty500-rank-first-daily-sideways-retention",
         "--nifty500-rank-first-daily-issuer-limit",
         "--nifty500-rank-first-daily-two-close",
         "--nifty500-daily-fresh-entries",
@@ -22147,6 +22431,7 @@ if __name__ == "__main__":
                 "--nifty500-rank-first-new-issuer-retry": "new_issuer_retry",
                 "--nifty500-rank-first-retry-uncertainty": "retry_uncertainty",
                 "--nifty500-rank-first-daily-only": "daily_only",
+                "--nifty500-rank-first-daily-sideways-retention": "daily_sideways_retention",
                 "--nifty500-rank-first-daily-issuer-limit": "daily_issuer_limit",
                 "--nifty500-rank-first-daily-two-close": "daily_persistence",
                 "--nifty500-daily-fresh-entries": "daily_entry",

@@ -5417,3 +5417,108 @@ def test_native_daily_morning_rechecks_prior_no_order_receipt(
         ValueError, match="PAPER_STATE_CHECKPOINT_REQUIRED|cash custody"
     ):
         r.paper_daily_morning(case.root, third_day)
+
+
+def test_daily_sideways_regime_uses_dated_eligible_names_and_aligned_past_only():
+    calendar = [date(2020, 1, 1) + timedelta(days=i) for i in range(25)]
+    names = {"LOW": 98, "HIGH": 102, "BEAR": 97, "RALLY": 103, "NOT_ELIGIBLE": 200}
+    data = {}
+    for name, final in names.items():
+        bars = [
+            SimpleNamespace(session=day, close=100 if i < 20 else final)
+            for i, day in enumerate(calendar)
+        ]
+        data[name] = SimpleNamespace(
+            bars=bars, date_to_idx={bar.session: i for i, bar in enumerate(bars)}
+        )
+    bars = [bar for bar in data["RALLY"].bars if bar.session != calendar[10]]
+    data["GAPPED"] = SimpleNamespace(
+        bars=bars, date_to_idx={bar.session: i for i, bar in enumerate(bars)}
+    )
+    days = calendar[19:]
+    orders = {
+        i: {"liquid": dict.fromkeys(picks), "breadth": {}}
+        for i, picks in enumerate(
+            (("LOW",), ("LOW", "GAPPED"), ("HIGH",), ("BEAR",), ("RALLY",), ())
+        )
+    }
+    observed = r.daily_retention_decision_regimes(
+        (data, (calendar,), {}, None, days), orders
+    )
+    assert list(observed.values()) == [
+        ("unknown", 1, 0, None),
+        ("sideways", 2, 1, -2.0),
+        ("sideways", 1, 1, 2.0),
+        ("bear", 1, 1, -3.0),
+        ("rally", 1, 1, 3.0),
+        ("unknown", 0, 0, None),
+    ]
+    assert r.daily_retention_decision_regimes(
+        (data, (calendar[:-3],), {}, None, days[:3]),
+        orders,
+    ) == {day: observed[day] for day in days[:3]}
+
+
+def test_daily_switch_audit_uses_previous_decision_and_excludes_partial_risk_legs():
+    first, second, third = date(2020, 1, 3), date(2020, 1, 6), date(2020, 1, 7)
+    days = (first, second, third)
+    decisions = {
+        first: ("sideways", 5, 4, 0),
+        second: ("bear", 5, 5, -5),
+        third: ("rally", 5, 5, 6),
+    }
+    plan = [
+        {
+            "review": first,
+            "sleeve": "0",
+            "shortlist": ("BUY1",),
+            "held": {"SELL1", "PARTIAL", "VETOED"},
+            "held_quantities": {"SELL1": 3, "PARTIAL": 5, "VETOED": 5},
+        },
+        {
+            "review": second,
+            "sleeve": "5",
+            "shortlist": ("BUY2",),
+            "held": set(),
+            "held_quantities": {},
+        },
+        {
+            "review": third,
+            "sleeve": "10",
+            "shortlist": (),
+            "held": set(),
+            "held_quantities": {},
+        },
+    ]
+    fills = [
+        (second, "OPEN", "BUY1", "BUY", 2, 100, 1, "0"),
+        (second, "OPEN", "SELL1", "SELL", 3, 100, 1.5, "0"),
+        (second, "OPEN", "PARTIAL", "SELL", 3, 100, 1.5, "0"),
+        (second, "OPEN", "VETOED", "SELL", 5, 100, 2.5, "0"),
+        (third, "OPEN", "BUY2", "BUY", 1, 100, 0.5, "5"),
+    ]
+    reasons = [
+        (fill[0], *fill[2:6], reason)
+        for fill, reason in zip(
+            fills,
+            (
+                "sleeve_entry",
+                "basket_removal",
+                "basket_removal",
+                "announced_exit",
+                "sleeve_entry",
+            ),
+            strict=True,
+        )
+    ]
+    result = r.daily_retention_switch_audit(days, decisions, plan, fills, reasons, {})
+    assert result["sideways"]["paired_target_switch_slots"] == 1
+    assert result["sideways"]["paired_filled_switch_slots"] == 1
+    assert result["sideways"]["switch_leg_fees_inr"] == 2.5
+    assert result["sideways"]["other_or_risk_fees_inr"] == 2.5
+    assert result["sideways"]["review_add_trim_or_partial_fees_inr"] == 1.5
+    assert result["sideways"]["fees_inr"] == 6.5
+    assert result["bear"]["fees_inr"] == 0.5
+    assert result["rally"]["fees_inr"] == 0
+    with pytest.raises(ValueError, match="reason does not match"):
+        r.daily_retention_switch_audit(days, decisions, plan, fills, reasons[::-1], {})
