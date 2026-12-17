@@ -5965,3 +5965,71 @@ def test_daily_switching_audit_separates_companies_and_adds_and_normalizes_each_
         audit["by_decision_regime"]["bear"]["mean_daily_fees_in_prior_nav_bps"] == 100
     )
     assert audit["by_decision_regime"]["sideways"]["observed_next_open_dates"] == 0
+
+
+def test_daily_chronology_retains_absolute_sleeve_phase_at_flat_start():
+    days = [
+        date(2020, 12, 30),
+        date(2020, 12, 31),
+        date(2021, 1, 1),
+        date(2021, 1, 4),
+        date(2021, 1, 5),
+        date(2021, 1, 6),
+    ]
+    schedule = r.daily_chronology_schedule(days, days[2:])
+    assert schedule == {days[2]: 10, days[3]: 15, days[4]: 0, days[5]: 5}
+    with pytest.raises(ValueError, match="continuous suffix"):
+        r.daily_chronology_schedule(days, [days[2], *days[4:]])
+
+
+def test_daily_chronology_control_match_preserves_unresolved_exceptions():
+    frozen = {
+        "profile": "swing-growth-v3",
+        "bps": 25,
+        "cagr": 13.78,
+        "accounting_valid_for_comparison": False,
+        "unresolved_held_events": [["2022-06-06", "INE200M01013"]],
+    }
+    actual = {**frozen, "unresolved_held_events": [("2022-06-06", "INE200M01013")]}
+    r.verify_daily_chronology_control(actual, frozen)
+    with pytest.raises(
+        ValueError, match="accounting_valid_for_comparison.*unresolved_held_events"
+    ):
+        r.verify_daily_chronology_control(
+            {
+                **actual,
+                "accounting_valid_for_comparison": True,
+                "unresolved_held_events": [],
+            },
+            frozen,
+        )
+    with pytest.raises(ValueError, match="fill"):
+        r.verify_daily_chronology_control(
+            {**actual, "nav_sha256": "n", "fills_sha256": "current"},
+            frozen,
+            {"nav_sha256": "n", "fills_sha256": "frozen"},
+        )
+
+
+def test_daily_chronology_reuses_existing_regime_rules_and_slot_sizes():
+    weights = {f"NEW{i}": 0.05 for i in range(10)}
+    ranking = ["HELD", "EXIT", *weights]
+    industries = {symbol: symbol for symbol in ranking}
+    book = {"HELD": 1, "EXIT": 1}
+    sideways = r.daily_chronology_weights(
+        ("sideways", 50, 50, -2.0), book, weights, ranking, industries, {"EXIT"}
+    )
+    assert list(sideways) == ["HELD", *list(weights)[:-1]]
+    assert set(sideways.values()) == {0.05}
+    bear = r.daily_chronology_weights(
+        ("bear", 50, 50, -2.01), book, weights, ranking, industries, {"EXIT"}
+    )
+    assert list(bear) == list(weights)
+    assert bear == pytest.approx(dict.fromkeys(weights, 0.04))
+    for evidence in (("rally", 50, 50, 3.0), ("unknown", 0, 0, None)):
+        assert (
+            r.daily_chronology_weights(
+                evidence, book, weights, ranking, industries, {"EXIT"}
+            )
+            == weights
+        )

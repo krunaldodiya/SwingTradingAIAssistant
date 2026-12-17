@@ -18535,6 +18535,409 @@ def check_eq_chronology_fills(fills, verified_marks, *, control_exits=False):
         )
 
 
+DAILY_CHRONOLOGY_NAME = "nifty500_daily_chronology_2021_v1"
+DAILY_CHRONOLOGY_CONTROLS = {
+    "nifty500_fixed_chronology_freeze_eq_scale_2021_ee6a72de272ba8b2.json": "65be7b8424dc33e9c267cc4743a38c67e0b916666a489020c5d576d8c345179e",
+    "nifty500_fixed_chronology_eq_scale_2021_ee6a72de272ba8b2.json": "4c83b965a2dfd9fab46cf00884fedda5015aa6fdc12d0ceb6b19cd31915759ac",
+    "nifty500_rank_first_execution_stress_2021_2026-12-17.json": "dd4d32a72fe9c8450391dfbe276ce441661777515aa0d8271ad429f42b358a81",
+    "nifty500_rank_first_daily_downside_2026-12-17_v1.json": "9dcc29e42ebcf0294e73c5ac7db5065ee86ed540f195ac045657ba79e6fe2cc1",
+}
+
+
+def freeze_daily_chronology(root):
+    """Pin research policy and all reference receipts before constructing score accounts."""
+    archived = {}
+    for name, digest in DAILY_CHRONOLOGY_CONTROLS.items():
+        raw = (study.HERE / name).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError(f"daily chronology reference digest changed: {name}")
+        archived[name] = json.loads(raw)
+    original, reference, stress, downside = archived.values()
+    if (
+        reference["freeze_sha256"] != next(iter(DAILY_CHRONOLOGY_CONTROLS.values()))
+        or retained_2021_warmup(root) != original["warmup_archive_digests"]
+        or original["profile"] != PAPER_PROFILE
+        or (
+            original["development_years"],
+            original["validation_years"],
+            original["warmup_sessions"],
+        )
+        != (5, 1, 252)
+        or original["round_trip_bps"] != [25, 50]
+        or original["start_inr"] != 1_000_000
+        or not original["rotation_whole_shares"]
+    ):
+        raise ValueError(
+            "daily chronology requires the original fold policy and eight raw warm-up receipts"
+        )
+    current = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in (
+            Path(__file__),
+            Path(precommitted.__file__),
+            Path(utilization.__file__),
+        )
+    }
+    if current["precommitted.py"] != downside["engine_sha256"]:
+        raise ValueError(
+            "daily chronology execution engine differs from the frozen daily variants"
+        )
+    for name, digest in original["source_sha256"].items():
+        if (
+            name not in current
+            and hashlib.sha256((study.HERE / name).read_bytes()).hexdigest() != digest
+        ):
+            raise ValueError(f"daily chronology original source changed: {name}")
+    freeze = {
+        "status": reference["status"],
+        "sources_sha256": {
+            **original["source_sha256"],
+            **DAILY_CHRONOLOGY_CONTROLS,
+            **current,
+        },
+        "warmup_archive_digests": original["warmup_archive_digests"],
+        "fold_policy": [5, 1, 252],
+        "window": [reference["scored_start"], reference["scored_end"]],
+        "last_complete_session": reference["last_complete_scored_session"],
+        "starting_cash_inr": original["start_inr"],
+        "round_trip_bps": original["round_trip_bps"],
+        "starting_book": "flat_then_continuous",
+        "phase_origin": "corrected_2015_replay_session_index",
+        "daily_sleeves": list(rotation.PHASES),
+        "native_phase_schedule_sha256": stress["absolute_review_schedule_sha256"],
+        "daily_arms": ["daily_plain", "daily_sideways_bear_80"],
+        "control_arms": [PAPER_PROFILE, *PROFILES],
+        "sideways_bounds_pct_inclusive": [-2, 2],
+        "bear_native_weight_multiplier": 0.8,
+        "previously_inspected_history": True,
+        "genuinely_unseen": False,
+    }
+    path = study.HERE / f"{DAILY_CHRONOLOGY_NAME}_freeze.json"
+    content = json.dumps(freeze, sort_keys=True, indent=2, allow_nan=False) + "\n"
+    try:
+        with path.open("x") as output:
+            output.write(content)
+    except FileExistsError:
+        if path.read_text() != content:
+            raise ValueError(
+                "daily chronology freeze exists with different source or policy bytes"
+            ) from None
+    return {
+        **original,
+        "daily_chronology": {
+            "freeze_sha256": hashlib.sha256(content.encode()).hexdigest(),
+            "reference": reference,
+            "stress": stress,
+        },
+    }
+
+
+def daily_chronology_schedule(days, scored):
+    if (
+        not scored
+        or sorted(set(days)) != list(days)
+        or list(scored) != list(days[-len(scored) :])
+    ):
+        raise ValueError(
+            "daily chronology requires a continuous suffix of the absolute replay grid"
+        )
+    absolute = daily_rank_first_schedule(days)
+    return {day: absolute[day] for day in scored}
+
+
+def verify_daily_chronology_control(actual, expected, native=None):
+    differences = sorted(
+        key
+        for key, value in expected.items()
+        if key != "controls" and paper_digest(actual.get(key)) != paper_digest(value)
+    )
+    if native is not None:
+        differences.extend(
+            key for key in ("nav_sha256", "fills_sha256") if actual[key] != native[key]
+        )
+    if differences:
+        raise ValueError(
+            f"daily chronology control {expected['profile']} at {expected['bps']} bps differs: "
+            + ", ".join(differences)
+        )
+
+
+def daily_chronology_account_record(
+    panel,
+    features,
+    curve,
+    fills,
+    label,
+    bps,
+    last_full,
+    cross,
+    actions,
+    transfers,
+    marks,
+    verified_marks,
+    uncertain,
+):
+    days = panel[-1]
+    yearly = []
+    metrics, _ = summarize(
+        panel,
+        curve,
+        fills,
+        bps,
+        cross,
+        share_actions=actions,
+        gap_marks=marks,
+        position_transfers=transfers,
+        audit_rows=yearly,
+        verified_close_marks=verified_marks,
+    )
+    conflicts = unresolved_positions_during_replay(
+        days, fills, actions, uncertain, transfers
+    )
+    stop = days.index(last_full) + 1
+    prefix = [fill for fill in fills if fill[0] <= last_full]
+    complete, _ = execution_closeout(
+        (*panel[:-1], days[:stop]),
+        curve[: stop + 1],
+        prefix,
+        bps,
+        cross,
+        actions,
+        transfers,
+        marks,
+        verified_marks,
+    )
+    historical = unresolved_positions_during_replay(
+        days[:stop], prefix, actions, uncertain, transfers
+    )
+    return {
+        "profile": label,
+        "bps": bps,
+        **metrics,
+        "by_fold": yearly[:-1],
+        "full_years_only": rotation.summary(
+            curve[: stop + 1], (last_full - days[0]).days + 1
+        ),
+        "peak_drawdown_recovery": peak_drawdown_recovery(days, curve),
+        "accounting_valid_for_comparison": not conflicts
+        and not metrics["held_unpriced_sessions"],
+        "unresolved_held_events": conflicts,
+        "dated_regimes": regime_metrics.summarize(days, curve, features[1]),
+        "nav_sha256": paper_digest(curve),
+        "fills_sha256": paper_digest([[str(day), *row] for day, *row in fills]),
+        "ending_nav_inr": curve[-1],
+        "net_profit_inr": curve[-1] - curve[0],
+        "complete_years": {
+            "window": [str(days[0]), str(last_full)],
+            "metrics": complete,
+            "peak_drawdown_recovery": peak_drawdown_recovery(
+                days[:stop], curve[: stop + 1]
+            ),
+            "ending_nav_inr": curve[stop],
+            "net_profit_inr": curve[stop] - curve[0],
+            "accounting_valid_for_comparison": not historical
+            and not complete["held_unpriced_sessions"],
+            "unresolved_held_events": historical,
+        },
+        "partial_2026": {
+            **yearly[-2],
+            "peak_drawdown_recovery": peak_drawdown_recovery(days[stop:], curve[stop:]),
+        },
+    }
+
+
+def daily_chronology_weights(regime, book, weights, ranking, industries, veto):
+    label, _, _, median = regime
+    if label == "bear":
+        return daily_downside_weights(weights, median)
+    if label == "sideways":
+        return daily_rank_first_retention(book, ranking, weights, industries, veto)
+    return weights
+
+
+def daily_retrospective_chronology(
+    days,
+    scored,
+    folds,
+    first,
+    last_full,
+    panel,
+    features,
+    native_orders,
+    absolute_phases,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    verified_marks,
+    report,
+    input_audit,
+    long_reference,
+):
+    reference, stress = report["reference"], report["stress"]
+    if (
+        reference["fold_coverage"] != folds
+        or [reference["scored_start"], reference["scored_end"]]
+        != [str(first), str(scored[-1])]
+        or reference["last_complete_scored_session"] != str(last_full)
+        or paper_digest(reference["input_audit"]) != paper_digest(input_audit)
+        or paper_digest(reference["long_reference_parity"])
+        != paper_digest(long_reference)
+        or stress["absolute_review_schedule_sha256"]
+        != paper_digest({str(day): phase for day, phase in absolute_phases.items()})
+        or stress["review_targets_sha256"] != paper_digest(native_orders)
+    ):
+        raise ValueError(
+            "daily chronology changed fold, warm-up, input, or absolute Rank-first schedule evidence"
+        )
+    daily_phases = daily_chronology_schedule(days, scored)
+    daily_orders, daily_rankings = rank_first_order_provenance(
+        features, panel[0], review_indices=range(len(scored))
+    )
+    if any(daily_orders[i] != target for i, target in native_orders.items()):
+        raise ValueError(
+            "daily chronology changed native decisions on shared review dates"
+        )
+    regimes = daily_retention_decision_regimes(features, daily_orders)
+    index = {day: i for i, day in enumerate(scored)}
+
+    def weak_sideways(day, book, weights):
+        return daily_chronology_weights(
+            regimes[day],
+            book,
+            weights,
+            daily_rankings[index[day]],
+            features[2],
+            set((announced or {}).get(day, ())),
+        )
+
+    results = []
+    with patch.object(study, "START", first):
+        ranks = matrix_rankings(panel, features, actions)
+        for bps in (25, 50):
+            for label in (
+                PAPER_PROFILE,
+                *PROFILES,
+                "daily_plain",
+                "daily_sideways_bear_80",
+            ):
+                daily = label.startswith("daily_")
+                model = label if label in PROFILES else "breadth_buffer"
+                plans = [] if daily else None
+                curve, fills = matrix_account(
+                    panel,
+                    features,
+                    ranks,
+                    daily_orders if daily else native_orders,
+                    model,
+                    bps,
+                    1_000_000,
+                    actions,
+                    locks,
+                    entry_blocked=blocked,
+                    gap_marks=marks,
+                    announced_exits=announced,
+                    reserve_by_rank=True,
+                    whole_shares=True,
+                    position_transfers=transfers,
+                    bonus_trade_restrictions=bonus,
+                    review_schedule=daily_phases if daily else absolute_phases,
+                    selection_events=plans,
+                    rebalance_weights=weak_sideways
+                    if label == "daily_sideways_bear_80"
+                    else None,
+                )
+                check_eq_chronology_fills(
+                    fills, verified_marks, control_exits=label in PROFILES
+                )
+                if curve[0] != 1_000_000 or any(fill[0] == first for fill in fills):
+                    raise ValueError(f"daily chronology {label} did not start flat")
+                row = daily_chronology_account_record(
+                    panel,
+                    features,
+                    curve,
+                    fills,
+                    label,
+                    bps,
+                    last_full,
+                    cross,
+                    actions,
+                    transfers,
+                    marks,
+                    verified_marks,
+                    uncertain,
+                )
+                if daily:
+                    row["daily_review_checks"] = audit_daily_rank_first_reviews(
+                        scored,
+                        daily_phases,
+                        panel[0],
+                        plans,
+                        fills,
+                    )
+                else:
+                    expected = next(
+                        r
+                        for r in reference["results"]
+                        if (r["profile"], r["bps"]) == (label, bps)
+                    )
+                    native = (
+                        next(
+                            r
+                            for r in stress["results"]
+                            if (r["arm"], r["bps"]) == ("native", bps)
+                        )
+                        if label == PAPER_PROFILE
+                        else None
+                    )
+                    verify_daily_chronology_control(row, expected, native)
+                results.append(row)
+                print(
+                    f"daily chronology {label} at {bps} bps valid={row['accounting_valid_for_comparison']}",
+                    flush=True,
+                )
+    payload = {
+        "status": reference["status"],
+        "freeze_sha256": report["freeze_sha256"],
+        "window": [str(first), str(scored[-1])],
+        "last_complete_scored_session": str(last_full),
+        "complete_retrospective_years": reference["complete_retrospective_years"],
+        "true_unseen_years": 0,
+        "required_full_years": reference["required_full_years"],
+        "fold_coverage": folds,
+        "input_audit": input_audit,
+        "long_reference_parity": long_reference,
+        "scored_session_sha256": paper_digest(list(map(str, scored))),
+        "absolute_five_session_schedule_sha256": stress[
+            "absolute_review_schedule_sha256"
+        ],
+        "absolute_daily_schedule_sha256": paper_digest(
+            {str(day): phase for day, phase in daily_phases.items()}
+        ),
+        "first_five_session_review": stress["first_review"],
+        "first_daily_review": [str(first), daily_phases[first]],
+        "native_targets_sha256": paper_digest(native_orders),
+        "daily_native_targets_sha256": paper_digest(daily_orders),
+        "daily_decision_regime_sessions": dict(
+            Counter(row[0] for row in regimes.values())
+        ),
+        "results": results,
+    }
+    path = study.HERE / f"{DAILY_CHRONOLOGY_NAME}.json"
+    content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    try:
+        with path.open("x") as output:
+            output.write(content)
+    except FileExistsError:
+        if path.read_text() != content:
+            raise ValueError("saved daily chronology differs") from None
+
+
 def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and matched accounts
     panel,
     features,
@@ -18600,6 +19003,32 @@ def expanded_chronological_accounts(  # noqa: C901 - bounded fold evidence and m
         for i, row in orders.items():
             _, _, current, prior = schedule[scored[i]]
             row["breadth"] = breadth_recovery_weights(row["breadth"], current, prior)
+    if daily := frozen.get("daily_chronology"):
+        daily_retrospective_chronology(
+            days,
+            scored,
+            folds,
+            first,
+            last_full,
+            window,
+            feature_window,
+            orders,
+            absolute_phases,
+            actions,
+            locks,
+            blocked,
+            marks,
+            announced,
+            cross,
+            transfers,
+            bonus,
+            uncertain,
+            verified_marks,
+            daily,
+            input_audit,
+            long_reference,
+        )
+        return
     if reference := frozen.get("execution_chronology_reference"):
         if (
             reference["fold_coverage"] != folds
@@ -23340,6 +23769,19 @@ if __name__ == "__main__":
             custody_repair_trial=True,
             calendar_restore=True,
             chronological_policy=frozen,
+            residual_trial="chronology_eq_scale",
+        )
+    elif len(sys.argv) == 3 and sys.argv[1] == "--nifty500-daily-chronology-2021":
+        root = Path(sys.argv[2])
+        run_historical_quote_recovery(
+            root,
+            announced=True,
+            factor_study=True,
+            membership_return_trial=True,
+            recovered_quotes_trial=True,
+            custody_repair_trial=True,
+            calendar_restore=True,
+            chronological_policy=freeze_daily_chronology(root),
             residual_trial="chronology_eq_scale",
         )
     elif len(sys.argv) == 3 and sys.argv[1] in {
