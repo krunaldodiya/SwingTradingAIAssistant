@@ -1,7 +1,11 @@
 """Frozen daily delivery comparison with an account-wide 0.5% EQ participation cap."""
 
+import argparse
+import hashlib
 import json
 from collections import defaultdict
+from contextlib import contextmanager
+from functools import partial
 from math import isclose
 from pathlib import Path
 from unittest.mock import patch
@@ -12,7 +16,13 @@ import portfolio_research as research
 import precommitted
 
 HERE = Path(__file__).resolve().parent
-OUTPUT = HERE / "delivery_reference_capacity_v1.json"
+OUTPUT = HERE / "delivery_reference_capacity_v2.json"
+INDEX_EVIDENCE = {
+    "official_nifty500_price.json": "235a05955323d974bad5f5a63b6beb5a5c7a5e133bd43652c55cde33467b678f",
+    "official_nifty500_tri.json": "761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c",
+    "official_nifty500_special_session.json": "a9a4d195fefe0a303418ac47f20eced0b5b13263bde0c4b7925cb78079233845",
+}
+VERSIONED_FILES = {"portfolio_research.py", "precommitted.py"}
 PARTICIPATION = 0.005
 TRANSFER_SCOPE_ERROR = "position transfers are scoped to the buffered research replay"
 
@@ -32,15 +42,18 @@ def transfer_blocker(error, budget, transfers):
 
 
 class UnverifiedMark(Exception):
-    def __init__(self, day):
+    def __init__(self, day, symbol, reason):
         self.day = day
-        super().__init__(str(day))
+        self.instrument_sha256 = hashlib.sha256(symbol.encode()).hexdigest()
+        self.reason = reason
+        super().__init__(f"{day} {reason}")
 
 
 class VerifiedMarks(dict):
     """Admit existing separately verified closes only, without creating gap values."""
 
     def __init__(self, marks, verification):
+        self.marks = marks
         super().__init__(
             {
                 day: VerifiedSession(day, marks.get(day, {}), observed)
@@ -49,16 +62,24 @@ class VerifiedMarks(dict):
         )
 
     def __missing__(self, day):
-        raise UnverifiedMark(day)
+        return VerifiedSession(day, self.marks.get(day, {}), {})
 
 
 class VerifiedSession(dict):
     def __init__(self, day, marks, observed):
-        super().__init__({name: marks[name] for name in observed if name in marks})
+        super().__init__(
+            {
+                name: value
+                for name, value in observed.items()
+                if value == marks.get(name) and value > 0
+            }
+        )
         self.day = day
+        self.candidates = marks
 
     def __missing__(self, symbol):
-        raise UnverifiedMark(self.day)
+        reason = "UNVERIFIED_GAP_MARK" if symbol in self.candidates else "NO_GAP_MARK"
+        raise UnverifiedMark(self.day, symbol, reason)
 
 
 class AuditedBudget(precommitted.LiquidityBudget):
@@ -226,9 +247,9 @@ def compare(  # noqa: C901 - preserve matched account and typed failure reportin
     verified,
     *,
     fee_context,
+    baseline,
     **options,
 ):
-    baseline, _ = reference_audit.references()
     frozen, frozen_hash = engine.daily_switching_frozen_source()
     days = panel[-1]
     if (
@@ -300,6 +321,7 @@ def compare(  # noqa: C901 - preserve matched account and typed failure reportin
                     review_schedule=schedule,
                     rebalance_weights=retain,
                     delivery_execution=fee_book,
+                    delivery_capacity_v2=capped,
                 )
             except UnverifiedMark as error:
                 if not capped:
@@ -307,6 +329,8 @@ def compare(  # noqa: C901 - preserve matched account and typed failure reportin
                 row = {
                     "status": "INVALID_VALUATION",
                     "first_unverified_close_encountered": str(error.day),
+                    "affected_instrument_sha256": error.instrument_sha256,
+                    "valuation_blocker": error.reason,
                 }
             except ValueError as error:
                 row = transfer_blocker(error, budget, transfers)
@@ -346,7 +370,14 @@ def compare(  # noqa: C901 - preserve matched account and typed failure reportin
         "sessions": len(days),
         "review_policy_sha256": frozen_hash,
         "frozen_receipts": reference_audit.BASELINES,
-        "diagnostic_sha256": reference_audit.checksum(Path(__file__)),
+        "index_evidence_sha256": INDEX_EVIDENCE,
+        "frozen_source_sha256": baseline["sources"],
+        "versioned_source_sha256": {
+            name: reference_audit.checksum(HERE / name)
+            for name in sorted(
+                VERSIONED_FILES | {Path(__file__).name, "delivery_costs.py"}
+            )
+        },
         "cap_fraction": PARTICIPATION,
         "results": results,
     }
@@ -355,11 +386,56 @@ def compare(  # noqa: C901 - preserve matched account and typed failure reportin
         handle.write("\n")
 
 
-def main():
-    reference_audit.references()
+def frozen_baseline(original):
+    """Read and verify original frozen sources separately from the v2 engine."""
+    for name, digest in reference_audit.BASELINES.items():
+        if any(
+            reference_audit.checksum(root / name) != digest for root in (HERE, original)
+        ):
+            raise ValueError(f"frozen receipt differs: {name}")
+    name = "nifty500_daily_angel_one_delivery_v1.json"
+    baseline = json.loads((original / name).read_bytes())
+    for source, digest in baseline["sources"].items():
+        if reference_audit.checksum(original / source) != digest or (
+            source not in VERSIONED_FILES
+            and reference_audit.checksum(HERE / source) != digest
+        ):
+            raise ValueError(f"original baseline source differs: {source}")
+    return baseline
+
+
+@contextmanager
+def retained_index_evidence(original):
+    """Supply only verified read-only inputs to the historical runner's fixed paths."""
+    links = []
+    try:
+        for name, digest in INDEX_EVIDENCE.items():
+            source = original / name
+            link = HERE / name
+            if reference_audit.checksum(source) != digest:
+                raise ValueError(f"original index evidence differs: {name}")
+            if link.exists():
+                if reference_audit.checksum(link) != digest:
+                    raise ValueError(f"local index evidence differs: {name}")
+            else:
+                link.symlink_to(source)
+                links.append((link, source))
+        yield
+    finally:
+        for link, source in links:
+            if link.is_symlink() and link.readlink() == source:
+                link.unlink()
+
+
+def main(original_repo):
+    original = original_repo.resolve(strict=True) / "research/rotation_challenger"
+    baseline = frozen_baseline(original)
     if OUTPUT.exists():
         raise FileExistsError(OUTPUT.name)
-    with patch.object(delivery_costs, "run_study", compare):
+    with (
+        retained_index_evidence(original),
+        patch.object(delivery_costs, "run_study", partial(compare, baseline=baseline)),
+    ):
         research.run_historical_quote_recovery(
             Path.home() / "SwingTradingAIAssistantData",
             announced=True,
@@ -373,4 +449,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--original-repo", required=True, type=Path)
+    main(parser.parse_args().original_repo)

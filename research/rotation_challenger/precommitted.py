@@ -707,7 +707,21 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
     review_schedule=None,
     observe_close=False,
     review_delay_audit=None,
+    delivery_capacity_v2=False,
 ):
+    if delivery_capacity_v2 and (
+        not isinstance(liquidity, LiquidityBudget)
+        or liquidity.participation != 0.005
+        or bps
+        or policy != "breadth"
+        or review_schedule is None
+        or not reserve_by_rank
+        or not whole_shares
+        or retry_followup
+        or observe_close
+        or allocation_events is not None
+    ):
+        raise ValueError("delivery capacity v2 requires a daily whole-share sleeve")
     if review_delay_audit is not None and (
         not whole_shares
         or not reserve_by_rank
@@ -734,7 +748,7 @@ def simulation_steps(  # noqa: C901 - chronological portfolio simulation
         or downside_features is not None
         or peak_exit_features is not None
         or exit_below_sma50
-        or liquidity is not None
+        or (liquidity is not None and not delivery_capacity_v2)
     ):
         raise ValueError(
             "position transfers are scoped to the buffered research replay"

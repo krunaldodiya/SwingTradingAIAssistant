@@ -122,6 +122,50 @@ def rotation_execution(
     return plan, execute
 
 
+def verify_delivery_capacity_transfers(
+    panel, transfers, locks, budget, execution, reserve_by_rank, whole_shares
+):
+    """Require dated locked handoffs and a shared, exact-security budget."""
+    if (
+        execution is None
+        or not isinstance(budget, precommitted.LiquidityBudget)
+        or budget.participation != 0.005
+        or not reserve_by_rank
+        or not whole_shares
+        or not transfers
+    ):
+        raise ValueError("delivery capacity v2 requires the daily delivery account")
+    data, _, _, _, days = panel
+    days = set(days)
+    identities = execution.security_ids
+    if len(set(identities.values())) != len(identities):
+        raise ValueError("delivery capacity v2 requires unique security identities")
+    for day, replacements in transfers.items():
+        locked = (locks or {}).get(day, ())
+        if day not in days or len(set(replacements.values())) != len(replacements):
+            raise ValueError(
+                "delivery capacity v2 has an invalid transfer session or target"
+            )
+        for old, new in replacements.items():
+            if not {old, new}.issubset(locked):
+                raise ValueError(
+                    "delivery capacity v2 requires a transfer custody lock"
+                )
+            if (
+                old == new
+                or old not in identities
+                or new not in identities
+                or identities[old] == identities[new]
+                or old not in data
+                or new not in data
+                or day in data[old].date_to_idx
+                or day not in data[new].date_to_idx
+            ):
+                raise ValueError(
+                    "delivery capacity v2 lacks a dated exact-identity handoff"
+                )
+
+
 def run_rotation(
     panel,
     orders,
@@ -158,7 +202,18 @@ def run_rotation(
     issuer_cap_audit=None,
     review_delay_audit=None,
     delivery_execution=None,
+    delivery_capacity_v2=False,
 ):
+    if delivery_capacity_v2:
+        verify_delivery_capacity_transfers(
+            panel,
+            position_transfers,
+            locked_symbols,
+            liquidity,
+            delivery_execution,
+            reserve_by_rank,
+            whole_shares,
+        )
     if followup is not None and daily_entry_audit is not None:
         raise ValueError(
             "daily fresh entries and sale-proceeds follow-ups are separate trials"
@@ -242,6 +297,7 @@ def run_rotation(
                 or issuer_cap_audit is not None
                 or daily_issuer_audit is not None,
                 review_delay_audit=review_delay_audit,
+                delivery_capacity_v2=delivery_capacity_v2,
             )
             for phase in rotation.PHASES
         ]
@@ -2256,9 +2312,12 @@ def matrix_account(
     issuer_cap_audit=None,
     review_delay_audit=None,
     delivery_execution=None,
+    delivery_capacity_v2=False,
 ):
     data, cross, industries, _, _ = panel
     fills = delivery_execution.fills if delivery_execution is not None else []
+    if delivery_capacity_v2 and delivery_execution is None:
+        raise ValueError("delivery capacity v2 requires delivery fee accounting")
     if delivery_execution is not None and (fills or model in PROFILES):
         raise ValueError("delivery replay requires an empty research fill ledger")
     if model in PROFILES:
@@ -2318,6 +2377,7 @@ def matrix_account(
             issuer_cap_audit=issuer_cap_audit,
             review_delay_audit=review_delay_audit,
             delivery_execution=delivery_execution,
+            delivery_capacity_v2=delivery_capacity_v2,
         )
     for day, phase, symbol, side, _, price, _, _ in fills:
         series = data[symbol]
