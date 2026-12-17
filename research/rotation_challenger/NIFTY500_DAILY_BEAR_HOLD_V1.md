@@ -53,3 +53,16 @@ Each row gives the 2.5th and 97.5th percentiles of the difference in percentage 
 All seven overlapping five-year calendar windows show higher growth at both costs. Removing the strongest candidate year, 2021, from both sides leaves +0.88 points at normal cost and +1.21 under stress. These windows inherit holdings and use the same eleven complete calendar years. Omissions compound the remaining annual returns without re-running the positions. They cannot replace fresh-start validation. All paired ranges include gains below one point, and the drawdown ranges span both signs. Results remain exploratory.
 
 [Volume-constrained baseline replay](https://github.com/krunaldodiya/SwingTradingAIAssistant/blob/060fd37e/research/rotation_challenger/delivery_reference_capacity_v2.md) uses one 0.5% participation limit across allocations. Annual growth moved to 12.56% at standard cost and 9.77% under stress. Corresponding drawdowns of 26.81% and 30.40% still fail. One unsold security remained marked. Apply the same limit to the candidate before comparing them.
+
+## Matched capacity follow-up
+
+The [isolated constrained comparison](https://github.com/krunaldodiya/SwingTradingAIAssistant/blob/7fce4568/research/rotation_challenger/delivery_bear_hold_capacity_v2.md) reproduced uncapped candidate and capped baseline hashes. All six accounts reconciled. Both constrained paths enforce 0.5% of trailing median traded value per security per session across sleeves.
+
+| Extra round-trip cost | Account | Net CAGR | Win rate | Drawdown | 2016–25 CAGR |
+|---|---|---:|---:|---:|---:|
+| None | Control | 12.56% | 45.42% | 26.81% | 12.83% |
+| None | Retention | 13.66% | 46.75% | 26.95% | 13.95% |
+| 25 bps | Control | 9.77% | 43.74% | 30.40% | 9.93% |
+| 25 bps | Retention | 11.22% | 45.15% | 29.66% | 11.49% |
+
+Both standard-cost portfolios recovered 119 sessions after the March 2020 trough. The challenger ended at ₹46.20 lakh including ₹1.57 lakh marked in the remaining sell queue. Both drawdown changes fall inside the one-point tolerance. Absolute risk still fails. The intervals above describe the uncapped comparison only.
