@@ -1,6 +1,6 @@
 """Offline parity check for an already filtered sleeve. Never writes a paper receipt."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from math import isfinite
 from re import fullmatch
@@ -271,7 +271,7 @@ def ranked_preview(root, day, calendar, cutoff, case):
     return _bound_preview(saved, diagnostic, roster, raw, case)
 
 
-def _bound_preview(saved, diagnostic, roster, raw, case):
+def _bound_preview(saved, diagnostic, roster, raw, case, *, confirmed_session=None):
     if not diagnostic["pool_sealed"] or "ranked_pool" not in saved:
         raise ValueError("full ranked receipt required")
     research.verify_paper_ranked_pool(saved, roster)
@@ -286,8 +286,9 @@ def _bound_preview(saved, diagnostic, roster, raw, case):
         or case["breadth_pct"] != saved["sources"]["breadth_pct"]
         or case["target_pct"] != saved["policy_exposure"]["target_pct"]
         or case["session"] != saved["session"]
-        or case["following"] != saved["next_session"]
-        or not saved["next_session"]
+        or saved["next_session"] not in {None, case["following"]}
+        or not case["following"]
+        or case["following"] != (confirmed_session or saved["next_session"])
         or case["source_digest"] != saved["digest"]
         or case["ranking"] != ranking
         or case["shortlist"] != saved["shortlist"]
@@ -304,3 +305,98 @@ def _bound_preview(saved, diagnostic, roster, raw, case):
     ):
         raise ValueError("shadow inputs differ from verified daily evidence")
     return evening(case)
+
+
+def _verified_forward(brief, retained, saved, following, cutoff):
+    """Bind an independently confirmed next open to the unchanged evening decision."""
+    evidence = brief.get("calendar_confirmation")
+    if (
+        not evidence
+        or evidence["status"] != "CONFIRMED_PREOPEN"
+        or evidence["confirmed_session"] != str(following)
+        or retained.get("planned_next_session") != str(following)
+        or not retained.get("forward_calendar_receipt_digest")
+        or evidence["planned_receipt_digest"]
+        != retained["forward_calendar_receipt_digest"]
+        or evidence["confirmed_open"] != retained.get("planned_next_open")
+        or evidence["confirmed_open"] != brief["confirmed_next_open"]
+        or not datetime.fromisoformat(retained["recorded_at"])
+        <= cutoff
+        < datetime.fromisoformat(evidence["confirmed_open"])
+        or retained["digest"] != brief["evening_digest"]
+        or retained["watchlist_digest"] != saved["digest"]
+        or brief["watchlist_digest"] != saved["digest"]
+        or brief["ranking"]["ranked_pool"] != saved["ranked_pool"]
+    ):
+        raise ValueError("unverified forward link")
+    return evidence["confirmed_session"]
+
+
+def audit_cash_handoff(root, following, cutoff, *, extra_bps=0):
+    """Reprice a verified all-cash daily handoff offline. Never create or advance custody."""
+    if cutoff.utcoffset() is None:
+        raise ValueError("explicit timezone required")
+    brief = research.paper_daily_morning(
+        root, following, now=cutoff, retain=False, ranked_source=True
+    )
+    if brief["status"] not in {
+        "CONFIRMED_NO_PAPER_ORDERS",
+        "CONFIRMED_CONDITIONAL_PAPER_LIMITS",
+    }:
+        raise ValueError("missing sealed account")
+    day = date.fromisoformat(brief["session"])
+    directory = research.paper_daily_directory(root)
+    retained = research.read_paper_daily_row(
+        directory / f"evening-{day}.json", "evening", cutoff
+    )
+    at = datetime.fromisoformat(retained["recorded_at"])
+    calendar = tuple(r for r in research.verified_paper_schedules(root) if r[0] <= at)
+    _, saved, header, _, _ = research.paper_daily_source(
+        root, day, calendar, at, ranked_source=True
+    )
+    confirmed = _verified_forward(brief, retained, saved, following, cutoff)
+    seed_path = directory / "inception.json"
+    seed = research.read_paper_daily_row(seed_path, "inception", cutoff)
+    research.verify_paper_daily_link(
+        retained, seed, research.paper_record_envelope(seed_path), saved, header
+    )
+    research.verify_retained_daily_cash(root, directory, seed, day, calendar, retained)
+    diagnostic, members, raw = _rebuild(root, day, saved)
+    roster = {name: (isin, sector) for isin, (name, sector) in members.items()}
+    shortlist = saved["shortlist"]
+    ids = {s: roster[s][0] for s in shortlist}
+    states = research.paper_daily_action_states(root, ids, following, at)
+    case = {
+        "session": str(day),
+        "following": confirmed,
+        "phase": retained["review_phase"],
+        "ranking": [r["symbol"] for r in saved["ranked_pool"]],
+        "shortlist": shortlist,
+        "symbols": roster,
+        "closes": {s: raw[s].bars[-1].close for s in shortlist},
+        "holdings": {},
+        "cash": retained["sleeve_cash_inr"],
+        "pending_cash": 0,
+        "target_pct": saved["policy_exposure"]["target_pct"],
+        "median_pct": diagnostic["regime"][-1],
+        "breadth_pct": saved["sources"]["breadth_pct"],
+        "action_states": states,
+        "source_digest": saved["digest"],
+        "account_digest": retained["digest"],
+        "extra_bps": extra_bps,
+    }
+    shadow = _bound_preview(
+        saved, diagnostic, roster, raw, case, confirmed_session=confirmed
+    )
+    projection = morning(shadow, case, brief["action_states"])
+    return {
+        "shadow_only": True,
+        "observed_purchases": 0,
+        "evening_reconstruction": shadow,
+        "projection": projection,
+        "evening_states": states,
+        "morning_states": brief["action_states"],
+        "source_digest": saved["digest"],
+        "account_digest": retained["digest"],
+        "calendar_digest": retained["forward_calendar_receipt_digest"],
+    }
