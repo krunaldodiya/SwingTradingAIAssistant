@@ -740,3 +740,17 @@ Of 143 complete months, 88 gained (61.54%) and 55 lost. The longest losing strea
 ### 17 December 2026 · Forward calendar evidence
 
 [Isolated next-session preview](../../research/rotation_challenger/NIFTY500_PAPER_FORWARD_CALENDAR_EVIDENCE.md) found the 18 December trade date and planned 09:15 IST open before the evening cutoff. Keep the dated plan separate from confirmed calendar coverage. A preview alone grants no eligibility or cash reservation. Remaining work is to seal the plan with the evening assessment and verify adjacency, amendments, identifiers and actual calendar evidence before the opening cutoff. Never add a new candidate or reconstruct a missing evening decision in the morning.
+
+### 17 December 2026 · Matched rolling benchmark
+
+[Window-level results](../../research/rotation_challenger/nifty500_rank_first_rolling_tri_2026-12-17.csv) use the 25 bps monthly portfolio above and the official gross Nifty 500 total-return series (SHA-256 761de1ca2f2db35d6871a4f72849a40e3aaf6fd4b06fd5934a203e7793bbcf4c). The existing reader verified response digests, source and index identities, positive levels and 2,961 unique dates. All 144 ending dates matched. Start at January 2015 month-end because the preceding December close is absent. End in November 2026 to exclude partial December. For each span divide ending by starting level, raise to the power 12/months for multi-year windows, subtract one and multiply by 100. Compare unrounded rates with the one-point tolerance. These windows overlap heavily and reuse research dates. They do not increase the independent walk-forward record.
+
+| Months | Windows | Higher return | Ahead ≥1 point | Within 1 point | Behind ≥1 point |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 142 | 72 | 56 | 26 | 60 |
+| 12 | 131 | 60 | 58 | 8 | 65 |
+| 36 | 107 | 59 | 49 | 19 | 39 |
+| 60 | 83 | 55 | 41 | 27 | 15 |
+| 120 | 23 | 7 | 5 | 9 | 9 |
+
+Ten-year net strategy CAGR ranged from 11.56% to 15.46%, with a median paired difference of −0.39 points. No ten-year period attained the 25% target. Retain these matched windows when evaluating challengers, with the portfolio drawdown limit still binding. The index includes gross dividends while the simulation can only count supported entitlements.
