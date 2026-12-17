@@ -279,8 +279,10 @@ def audit_rotation_closes(
             )
             fresh = daily_events["reservations"][start:]
         if cap_audit is not None and (i % 20 in rotation.PHASES or fresh):
-            cap_events, verified_marks, *trend = cap_audit
-            cap_issuer_reservations(
+            cap_events, verified_marks, *options = cap_audit
+            trend, replacement = (*options, None, None)[:2]
+            start = len(cap_events)
+            marked, pending = cap_issuer_reservations(
                 states,
                 i % 20,
                 raw,
@@ -289,8 +291,31 @@ def audit_rotation_closes(
                 successors,
                 cap_events,
                 fresh=fresh if i % 20 not in rotation.PHASES else None,
-                trend=trend[0] if trend else None,
+                trend=trend,
             )
+            if replacement is not None:
+                veto = set().union(
+                    (actions or {}).get(day, {}),
+                    (locks or {}).get(day, ()),
+                    (blocked or {}).get(day, ()),
+                    (announced or {}).get(day, ()),
+                )
+                replace_cap_blocked_slots(
+                    next(state for state in states if state["sleeve"] == i % 20),
+                    raw,
+                    day,
+                    fee,
+                    orders[i]["breadth"],
+                    replacement["rankings"][i],
+                    replacement["industries"],
+                    successors,
+                    marked,
+                    pending,
+                    veto,
+                    cap_events,
+                    cap_events[start:],
+                    replacement["slots"],
+                )
 
 
 def cap_issuer_reservations(
@@ -374,6 +399,123 @@ def cap_issuer_reservations(
                     else {}
                 ),
             }
+        )
+    return marked, pending
+
+
+def replace_cap_blocked_slots(  # noqa: C901 - frozen slot, issuer and reservation constraints
+    state,
+    data,
+    day,
+    fee,
+    weights,
+    ranking,
+    industries,
+    successors,
+    marked,
+    pending,
+    veto,
+    cap_events,
+    original,
+    slots,
+):
+    sleeve_issuers = {effective_issuer(symbol, successors) for symbol in state["book"]}
+    blocked = [
+        row
+        for row in original
+        if (
+            row["reserved"] == 0
+            and row["requested"] > 0
+            and row["symbol"] in weights
+            and row["issuer"] not in sleeve_issuers
+            and not row["missing_held_marks"]
+            and isfinite(row["nav_inr"])
+            and row["nav_inr"] > 0
+            and row["cap_inr"] - row["committed_value_inr"] < row["limit"]
+        )
+    ]
+    if not blocked:
+        return
+    available_slots = set(weights) - {row["symbol"] for row in blocked}
+    counts = Counter(industries[symbol] for symbol in available_slots)
+    original_issuers = {effective_issuer(symbol, successors) for symbol in weights}
+    occupied = original_issuers | {
+        issuer for issuer, amount in marked.items() if amount > 0
+    }
+    occupied.update(issuer for issuer, amount in pending.items() if amount > 0)
+    buys = state["pending"][1]
+    cash = state["cash"] - sum(qty * limit * (1 + fee) for qty, limit in buys.values())
+    for row in blocked:
+        limit_budget = row["requested"] * row["limit"] * (1 + fee)
+        slot = {
+            "decision": row["decision"],
+            "sleeve": row["sleeve"],
+            "blocked_symbol": row["symbol"],
+            "blocked_issuer": row["issuer"],
+            "blocked_reservation_inr": limit_budget,
+            "replacement": None,
+        }
+        for rank, symbol in enumerate(ranking, 1):
+            industry = industries.get(symbol)
+            issuer = effective_issuer(symbol, successors)
+            if (
+                symbol in veto
+                or issuer in occupied
+                or not industry
+                or counts[industry] >= 2
+            ):
+                continue
+            series = data[symbol]
+            close = series.bars[series.date_to_idx[day]].close
+            _, plan = buffer.buffered_plan(
+                {},
+                min(cash, limit_budget),
+                {symbol: weights[row["symbol"]]},
+                {symbol: close},
+                state["equity"],
+                fee,
+                reserve_by_rank=True,
+                whole_shares=True,
+            )
+            if symbol not in plan:
+                continue
+            requested, limit = plan[symbol]
+            before = marked.get(issuer, 0) + pending[issuer]
+            reserved = min(requested, int(max(0, row["cap_inr"] - before) / limit))
+            if not reserved:
+                continue
+            amount = reserved * limit * (1 + fee)
+            cash -= amount
+            buys[symbol] = reserved, limit
+            pending[issuer] += reserved * limit
+            counts[industry] += 1
+            occupied.add(issuer)
+            cap_events.append(
+                {
+                    **row,
+                    "symbol": symbol,
+                    "issuer": issuer,
+                    "held_value_inr": marked.get(issuer, 0),
+                    "committed_value_inr": before,
+                    "limit": limit,
+                    "requested": requested,
+                    "reserved": reserved,
+                }
+            )
+            slot.update(
+                replacement=symbol,
+                issuer=issuer,
+                rank=rank,
+                industry=industry,
+                limit=limit,
+                reserved=reserved,
+                reservation_inr=amount,
+            )
+            break
+        slots.append(slot)
+    if cash < -1e-6 or sum(counts.values()) > 10 or max(counts.values(), default=0) > 2:
+        raise ValueError(
+            "issuer replacement exceeded original cash or target basket limits"
         )
 
 
@@ -13876,16 +14018,22 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen controls with matche
             "issuer-cap interaction requires the frozen corrected calendar and phases"
         )
     conditional_trial = frozen.get("issuer_cap_trend", False)
+    replacement_trial = frozen.get("issuer_cap_replacements", False)
     arms = (
         ("reference", "issuer_cap", "trend_cap")
         if conditional_trial
+        else ("reference", "issuer_cap", "cap_replacements")
+        if replacement_trial
         else ("reference", "daily_fresh_entries", "issuer_cap", "combined")
     )
     candidate = arms[-1]
-    orders = {
-        i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
-        for i in range(0, len(days), 5 if conditional_trial else 1)
-    }
+    if replacement_trial:
+        orders, full_rankings = rank_first_order_provenance(features, panel[0])
+    else:
+        orders = {
+            i: rotation.targets(features, i, raw_series=panel[0], peer_relative=True)
+            for i in range(0, len(days), 5 if conditional_trial else 1)
+        }
     trend = (
         issuer_cap_trailing_returns(features, orders, uncertain)
         if conditional_trial
@@ -13922,10 +14070,22 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen controls with matche
                 if arm in ("daily_fresh_entries", "combined")
                 else None
             )
-            capped = [] if arm in ("issuer_cap", "combined", "trend_cap") else None
+            capped = (
+                []
+                if arm in ("issuer_cap", "combined", "trend_cap", "cap_replacements")
+                else None
+            )
+            if arm == "cap_replacements":
+                replacements = {
+                    "rankings": full_rankings,
+                    "industries": features[2],
+                    "slots": [],
+                }
             cap_config = (
                 (capped, verified_marks, trend)
                 if arm == "trend_cap"
+                else (capped, verified_marks, None, replacements)
+                if arm == "cap_replacements"
                 else (capped, verified_marks)
                 if capped is not None
                 else None
@@ -14018,7 +14178,7 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen controls with matche
                     "dated_regimes": regime_metrics.summarize(days, curve, features[1]),
                     "annual": annual,
                     "daily_assessment": daily,
-                    "cap_reservations": capped,
+                    "cap_reservations": capped if not replacement_trial else None,
                     "controls": {
                         name: practical_gates.compare(metrics, ref) if valid else None
                         for name, ref in controls.items()
@@ -14027,11 +14187,91 @@ def issuer_cap_interaction_accounts(  # noqa: C901 - frozen controls with matche
                     else None,
                 }
             )
+            if replacement_trial:
+                results[-1]["decision_close_ranking_sha256"] = paper_digest(
+                    full_rankings
+                )
+                if capped is not None:
+                    results[-1]["cap_reservations_sha256"] = paper_digest(capped)
+                if arm == "cap_replacements":
+                    results[-1]["replacement_audit"] = audit_cap_replacements(
+                        days,
+                        orders,
+                        full_rankings,
+                        capped,
+                        replacements["slots"],
+                        bps / 20_000,
+                    )
             print(
                 f"issuer-cap interaction {arm} {bps} bps: accounting valid={valid}",
                 flush=True,
             )
     return results
+
+
+def rank_first_order_provenance(features, raw):
+    orders, rankings = {}, {}
+    for i in range(0, len(features[-1]), 5):
+        captured = []
+
+        def overlay(model, scores, industries, _day, captured=captured):
+            rank = rotation.peer_relative_rank(scores, industries)
+            if model == "breadth":
+                captured.extend(
+                    sorted(rank, key=lambda symbol: (-rank[symbol], symbol))
+                )
+            return rank
+
+        observed = rotation.targets(features, i, raw_series=raw, rank_overlay=overlay)
+        native = rotation.targets(features, i, raw_series=raw, peer_relative=True)
+        if observed != native or rotation.choose(captured, features[2]) != list(
+            native["breadth"]
+        ):
+            raise ValueError(
+                "complete issuer replacement ranking changed the native shortlist"
+            )
+        orders[i], rankings[i] = native, captured
+    return orders, rankings
+
+
+def audit_cap_replacements(days, orders, rankings, events, slots, fee):
+    indices = {str(day): i for i, day in enumerate(days)}
+    plan = {(row["decision"], row["sleeve"], row["symbol"]): row for row in events}
+    occupied = set()
+    status = Counter()
+    for row in slots:
+        decision, phase = row["decision"], row["sleeve"]
+        i = indices[decision]
+        source = plan[decision, phase, row["blocked_symbol"]]
+        origin = (decision, phase, row["blocked_symbol"])
+        if (
+            origin in occupied
+            or phase != i % 20
+            or row["blocked_symbol"] not in orders[i]["breadth"]
+            or source["reserved"]
+        ):
+            raise ValueError("replacement lacks a unique, fully capped native slot")
+        occupied.add(origin)
+        symbol = row["replacement"]
+        if symbol is None:
+            status["no_replacement"] += 1
+            continue
+        replacement = plan[decision, phase, symbol]
+        if (
+            symbol in orders[i]["breadth"]
+            or rankings[i][row["rank"] - 1] != symbol
+            or replacement["reserved"] != row["reserved"]
+            or replacement["limit"] != row["limit"]
+            or row["reservation_inr"] != row["reserved"] * row["limit"] * (1 + fee)
+            or row["reservation_inr"]
+            > source["requested"] * source["limit"] * (1 + fee) + 1e-8
+        ):
+            raise ValueError(
+                "replacement violated the original ranking, quantity or budget"
+            )
+        row["filled"] = replacement.get("filled", False)
+        status["filled" if row["filled"] else "reserved_unfilled"] += 1
+    return {"counts": status, "slots": slots}
 
 
 def verify_delayed_review_fills(days, fills, reservations):
@@ -15129,12 +15369,22 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                                 "saved execution durability study differs"
                             ) from None
                     return
-                if chronological_policy.get(
-                    "issuer_cap_daily"
-                ) or chronological_policy.get("issuer_cap_trend"):
+                if any(
+                    chronological_policy.get(flag)
+                    for flag in (
+                        "issuer_cap_daily",
+                        "issuer_cap_trend",
+                        "issuer_cap_replacements",
+                    )
+                ):
                     trend_trial = chronological_policy.get("issuer_cap_trend")
+                    replacement_trial = chronological_policy.get(
+                        "issuer_cap_replacements"
+                    )
                     path = study.HERE / (
-                        "nifty500_rank_first_issuer_cap_trend_2026-12-17.json"
+                        "nifty500_rank_first_issuer_cap_replacements_2026-12-17.json"
+                        if replacement_trial
+                        else "nifty500_rank_first_issuer_cap_trend_2026-12-17.json"
                         if trend_trial
                         else "nifty500_rank_first_issuer_cap_daily_2026-12-17.json"
                     )
@@ -15167,6 +15417,10 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                                         "rule": "cap nonpositive or missing own 20-session EQ close return; native reviews only"
                                     }
                                     if trend_trial
+                                    else {
+                                        "rule": "one next-ranked unheld replacement per fully issuer-capped new sleeve position at its frozen decision close"
+                                    }
+                                    if replacement_trial
                                     else {}
                                 ),
                             },
@@ -18995,6 +19249,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-issuer-cap",
         "--nifty500-rank-first-issuer-cap-daily",
         "--nifty500-rank-first-issuer-cap-trend",
+        "--nifty500-rank-first-issuer-cap-replacements",
         "--nifty500-rank-first-execution-durability",
     }:
         source = (
@@ -19029,6 +19284,8 @@ if __name__ == "__main__":
             "issuer_cap": sys.argv[1] == "--nifty500-rank-first-issuer-cap",
             "issuer_cap_daily": sys.argv[1] == "--nifty500-rank-first-issuer-cap-daily",
             "issuer_cap_trend": sys.argv[1] == "--nifty500-rank-first-issuer-cap-trend",
+            "issuer_cap_replacements": sys.argv[1]
+            == "--nifty500-rank-first-issuer-cap-replacements",
             "execution_durability": sys.argv[1]
             == "--nifty500-rank-first-execution-durability",
         }
@@ -19037,7 +19294,11 @@ if __name__ == "__main__":
             attribution["source_sha256"][engine.name] = hashlib.sha256(
                 engine.read_bytes()
             ).hexdigest()
-        if attribution["issuer_cap_daily"] or attribution["issuer_cap_trend"]:
+        if (
+            attribution["issuer_cap_daily"]
+            or attribution["issuer_cap_trend"]
+            or attribution["issuer_cap_replacements"]
+        ):
             name = "nifty500_rank_first_issuer_cap_2026-12-17.json"
             raw = (study.HERE / name).read_bytes()
             cap_control = json.loads(raw)

@@ -1714,6 +1714,97 @@ def test_issuer_cap_counts_split_units_other_sleeves_and_pending_buys():
     assert reserve(10, 100) == reserve(20, 50)
 
 
+def test_cap_replacement_uses_only_fully_blocked_new_slots_and_original_close():
+    decision, next_open = date(2025, 1, 7), date(2025, 1, 8)
+    fee = 25 / 20_000
+    weights = dict.fromkeys(("A", "D", "C", "E", "F"), 0.1)
+    close_order = (*weights, "ALIAS", "VETO", "GROUP", "EXPENSIVE", "B", "LATER")
+    sectors = {name: name for name in close_order}
+    sectors.update(E="one", F="one", GROUP="one")
+    successors = {"ALIAS": "HELD"}
+
+    def reserve(future_open, missing=False):
+        data = {
+            name: SimpleNamespace(
+                date_to_idx={decision: 0, next_open: 1},
+                bars=[SimpleNamespace(close=price), SimpleNamespace(open=future_open)],
+            )
+            for name, price in {
+                **dict.fromkeys((*close_order, "HELD"), 100),
+                "B": 50,
+                "EXPENSIVE": 900,
+            }.items()
+        }
+        if missing:
+            data["HELD"].date_to_idx.pop(decision)
+        sells = {"D": 5}
+        states = [
+            {
+                "sleeve": 0,
+                "book": {"D": 60},
+                "cash": 1500,
+                "equity": 25_000,
+                "pending": (sells.copy(), dict.fromkeys(("A", "D", "C"), (4, 103))),
+            },
+            {
+                "sleeve": 5,
+                "book": {"A": 60, "C": 48, "HELD": 1},
+                "equity": 25_000,
+                "pending": ({}, {}),
+            },
+            {"sleeve": 10, "book": {}, "equity": 25_000, "pending": ({}, {})},
+            {"sleeve": 15, "book": {}, "equity": 25_000, "pending": ({}, {})},
+        ]
+        events, slots = [], []
+        marked, pending = r.cap_issuer_reservations(
+            states, 0, data, decision, {}, successors, events
+        )
+        r.replace_cap_blocked_slots(
+            states[0],
+            data,
+            decision,
+            fee,
+            weights,
+            close_order,
+            sectors,
+            successors,
+            marked,
+            pending,
+            {"VETO"},
+            events,
+            events.copy(),
+            slots,
+        )
+        assert states[0]["pending"][0] == sells
+        return states[0], events, slots
+
+    state, events, slots = reserve(50)
+    assert reserve(90) == (state, events, slots)
+    assert reserve(50, missing=True)[2] == []
+    assert [
+        (row["blocked_symbol"], row["replacement"], row["rank"]) for row in slots
+    ] == [("A", "B", 10)]
+    assert state["pending"][1] == {"C": (1, 103), "B": (8, 51.5)}
+    assert slots[0]["reservation_inr"] == pytest.approx(
+        slots[0]["blocked_reservation_inr"]
+    )
+    # The original quantity and limit, rather than a repriced substitute, own the opening fill.
+    actual = dict(state["book"])
+    r.precommitted.execute(actual, state["cash"], *state["pending"], {"B": 52}, fee)
+    assert "B" not in actual and "LATER" not in actual
+    fills = [(next_open, "OPEN", "B", "BUY", 8, 50, 8 * 50 * fee, "0")]
+    r.verify_issuer_cap_fills([decision, next_open], fills, events)
+    audit = r.audit_cap_replacements(
+        [decision, next_open],
+        {0: {"breadth": weights}},
+        {0: close_order},
+        events,
+        slots,
+        fee,
+    )
+    assert audit["counts"] == {"filled": 1}
+
+
 def test_trend_cap_uses_same_close_adjusted_returns_without_inheriting_successor_bars():
     days = [date(2025, 1, 6) + timedelta(days=i) for i in range(22)]
     feature_day = days[20]
