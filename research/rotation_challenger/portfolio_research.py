@@ -11918,6 +11918,19 @@ def paper_absolute_phase(calendar, day, anchor, anchor_index):
     return index, classified
 
 
+def paper_reference_phase(calendar, day):
+    timing_bytes = (
+        study.HERE / "nifty500_expanded_calendar_restoration.json"
+    ).read_bytes()
+    if hashlib.sha256(timing_bytes).hexdigest() != SWITCH_REFERENCE_SHA256:
+        raise ValueError("unverified absolute review calendar origin")
+    timing = json.loads(timing_bytes)
+    anchor = date.fromisoformat(timing["window"][-1])
+    anchor_index = timing["archive_audit_receipt"]["candidate_grid_count_if_added"] - 1
+    index, continuity = paper_absolute_phase(calendar, day, anchor, anchor_index)
+    return anchor, anchor_index, index, continuity
+
+
 def paper_sleeve_preview(
     shortlist, industries, closes, holdings, cash, target_pct, bps=25
 ):
@@ -11981,6 +11994,155 @@ def paper_sleeve_preview(
         "cash_after_reservation_inr": max(0.0, cash - reserved),
         "sale_proceeds_reserved_inr": 0,
     }
+
+
+def read_paper_no_order_confirmation(path):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 16_000:
+        raise ValueError("missing or unsafe paper no-order confirmation")
+    envelope = paper_record_envelope(path)
+    row = envelope["decision"]
+    signed = dict(row)
+    digest = signed.pop("digest", None)
+    assessed, retained, opening = (
+        datetime.fromisoformat(stamp)
+        for stamp in (row["confirmed_at"], envelope["recorded_at"], row["next_open"])
+    )
+    if (
+        row["schema"] != "rank-first-paper-no-order@v1"
+        or "receipt_digest" not in envelope
+        or digest != paper_digest(signed)
+        or not all(
+            stamp.utcoffset() is not None for stamp in (assessed, retained, opening)
+        )
+        or not assessed <= retained < opening
+    ):
+        raise ValueError("invalid or late paper no-order confirmation")
+    return row
+
+
+def paper_no_order_confirmation(root, following, *, now, schedules=None):
+    """Acknowledge a cash-book review without turning its preview into a plan."""
+    directory = root / "paper-observations-v1" / "rank-first"
+    if schedules is None:
+        schedules = verified_paper_schedules(root)
+    calendar = tuple(row for row in schedules if row[0] <= now)
+    day, _ = paper_calendar_pair(root, following, morning=True, calendar=calendar)
+    path = directory / f"paper-rank-first-entry-{day}.json"
+    morning = paper_daily_entry_morning(
+        root, following, path, now=now, schedules=calendar
+    )
+    watch, report = morning["decision"], morning["assessment"]
+    seed = verify_paper_inception_link(directory, watch)
+    opening = datetime.fromisoformat(morning["confirmed_next_open"])
+    _, _, review_index, _ = paper_reference_phase(calendar, day)
+    local = timezone(timedelta(hours=5, minutes=30))
+    capacity = report["portfolio_capacity"]
+    if (
+        now.astimezone(local).date() != following
+        or now >= opening
+        or not report["review_due"]
+        or review_index != report["absolute_session_index"]
+        or review_index % 20 != report["review_phase"]
+        or review_index % 20 not in rotation.PHASES
+        or report["daily_reservation_state"] != "NO_ACCOUNT_RESERVATION"
+        or seed is None
+        or capacity["status"]
+        not in {
+            "VERIFIED_FRESH_INCEPTION_CASH",
+            "VERIFIED_NO_ORDER_CASH_CARRY",
+        }
+        or capacity["holdings"] != []
+        or capacity["sleeve_cash_inr"] != seed["sleeve_cash_inr"]
+    ):
+        raise ValueError("no-order confirmation requires a timely cash-book review")
+    row = {
+        "schema": "rank-first-paper-no-order@v1",
+        "session": str(day),
+        "next_session": str(following),
+        "next_open": opening.isoformat(),
+        "confirmed_at": now.isoformat(),
+        "review_phase": report["review_phase"],
+        "absolute_session_index": report["absolute_session_index"],
+        "watchlist_digest": watch["digest"],
+        "assessment_digest": report["digest"],
+        "inception_digest": seed["digest"],
+        "profile": seed["profile"],
+        "status": "CONFIRMED_NO_PAPER_ORDERS",
+    }
+    return {**row, "digest": paper_digest(row)}
+
+
+def paper_completed_cash_reviews(root, directory, schedule, seed, day, reviews, now):
+    """Recheck each review against its saved pre-open confirmation and actual close."""
+    completed = []
+    provider = NseBhavcopyProvider(storage_root=root)
+    for reviewed, absolute_index in reviews:
+        _, following = paper_calendar_pair(root, reviewed, calendar=schedule)
+        path = directory / f"paper-rank-first-no-order-{reviewed}.json"
+        row = read_paper_no_order_confirmation(path)
+        final = paper_followup_calendar(root, schedule, following, now)
+        if (
+            following > day
+            or final["state"] != "TRADING"
+            or final["close"] > now
+            or final["open"].isoformat() != row["next_open"]
+            or row["session"] != str(reviewed)
+            or row["next_session"] != str(following)
+            or row["review_phase"] != absolute_index % 20
+            or row["absolute_session_index"] != absolute_index
+            or row["inception_digest"] != seed["digest"]
+            or row["profile"] != seed["profile"]
+            or row
+            != paper_no_order_confirmation(
+                root,
+                following,
+                now=datetime.fromisoformat(row["confirmed_at"]),
+                schedules=schedule,
+            )
+        ):
+            raise ValueError(f"unverified paper no-order outcome for review {reviewed}")
+        archive = paper_followup_archive(provider, following, final["close"], now)
+        if archive["state"] != "PRICE_VERIFIED" or not archive["archive"].rows:
+            raise ValueError(
+                f"verified completed-session Bhavcopy unavailable on {following}"
+            )
+        completed.append(
+            {
+                "review_session": str(reviewed),
+                "completed_session": str(following),
+                "review_phase": row["review_phase"],
+                "confirmation_digest": row["digest"],
+                "calendar_digests": final["digests"],
+                "bhavcopy_sha256": archive["digest"],
+            }
+        )
+    return completed
+
+
+def retain_paper_no_order_confirmation(root, following):
+    root = root.resolve()
+    parent = root / "paper-observations-v1"
+    directory = parent / "rank-first"
+    if (
+        parent.is_symlink()
+        or directory.is_symlink()
+        or not directory.is_dir()
+        or directory.stat().st_uid != os.geteuid()
+    ):
+        raise ValueError("unsafe isolated paper confirmation directory")
+    now = datetime.now(UTC)
+    row = paper_no_order_confirmation(root, following, now=now)
+    path = directory / f"paper-rank-first-no-order-{row['session']}.json"
+    if path.exists() or path.is_symlink():
+        retained = read_paper_no_order_confirmation(path)
+        if retained != paper_no_order_confirmation(
+            root, following, now=datetime.fromisoformat(retained["confirmed_at"])
+        ):
+            raise ValueError("conflicting immutable no-order confirmation")
+    else:
+        retain_immutable_paper_record(path, row, read_paper_no_order_confirmation)
+        retained = read_paper_no_order_confirmation(path)
+    return retained
 
 
 def paper_action_observations(root, isin, session, cutoff):
@@ -12050,18 +12212,10 @@ def paper_daily_entry_assessment(root, day, *, now=None, forward=None):  # noqa:
             "daily entry assessment requires a prior sealed same-session watchlist"
         )
     seed = verify_paper_inception_link(directory, record)
-    timing_bytes = (
-        study.HERE / "nifty500_expanded_calendar_restoration.json"
-    ).read_bytes()
-    if hashlib.sha256(timing_bytes).hexdigest() != SWITCH_REFERENCE_SHA256:
-        raise ValueError("unverified absolute review calendar origin")
-    timing = json.loads(timing_bytes)
-    first_index = timing["archive_audit_receipt"]["candidate_grid_count_if_added"] - 1
-    anchor = date.fromisoformat(timing["window"][-1])
     schedule = verified_paper_schedules(root)
     # Restrict dated evidence to publications actually available by the cutoff.
     schedule = tuple(item for item in schedule if item[0] <= current)
-    index, continuity = paper_absolute_phase(schedule, day, anchor, first_index)
+    anchor, first_index, index, continuity = paper_reference_phase(schedule, day)
     phase = index % 20
     today = current.astimezone(local).date()
     evidence = paper_followup_calendar(root, schedule, day, recorded)
@@ -12169,17 +12323,40 @@ def paper_daily_entry_assessment(root, day, *, now=None, forward=None):  # noqa:
         inception_index, _ = paper_absolute_phase(
             schedule, inception_day, anchor, first_index
         )
-        earlier_due = any(
-            i % 20 in rotation.PHASES for i in range(inception_index, index)
-        )
-        if earlier_due:
-            state["status"] = "PAPER_STATE_CHECKPOINT_REQUIRED"
-        else:
-            state = {
-                "status": "VERIFIED_FRESH_INCEPTION_CASH",
-                "holdings": seed["holdings"],
-                "sleeve_cash_inr": seed["sleeve_cash_inr"],
-            }
+        trading_indices = [(anchor, first_index)] + [
+            (date.fromisoformat(item["session"]), i)
+            for item in continuity
+            if (i := item["absolute_index"]) is not None
+        ]
+        reviews = [
+            (reviewed, i)
+            for reviewed, i in trading_indices
+            if inception_index <= i < index and i % 20 in rotation.PHASES
+        ]
+        state = {
+            "status": "VERIFIED_FRESH_INCEPTION_CASH",
+            "holdings": seed["holdings"],
+            "sleeve_cash_inr": seed["sleeve_cash_inr"],
+        }
+        if reviews:
+            try:
+                completed = paper_completed_cash_reviews(
+                    root, directory, schedule, seed, day, reviews, current
+                )
+            except (KeyError, OSError, TypeError, ValueError) as error:
+                state = {
+                    "status": "PAPER_STATE_CHECKPOINT_REQUIRED",
+                    "holdings": None,
+                    "sleeve_cash_inr": None,
+                    "checkpoint_reason": str(error),
+                }
+            else:
+                state.update(
+                    status="VERIFIED_NO_ORDER_CASH_CARRY",
+                    rebalance_confirmations=completed,
+                    fees_inr=0,
+                    pending_orders=0,
+                )
     projection = None
     if phase not in rotation.PHASES:
         review = "NO_SCHEDULED_REBALANCE"
@@ -12347,7 +12524,12 @@ def paper_entry_summary(  # noqa: C901 - preserve separate calendar, action and 
     capacity = report["portfolio_capacity"]
     cash = capacity["sleeve_cash_inr"]
     verified = (
-        capacity["status"] == "VERIFIED_FRESH_INCEPTION_CASH" and cash is not None
+        capacity["status"]
+        in {
+            "VERIFIED_FRESH_INCEPTION_CASH",
+            "VERIFIED_NO_ORDER_CASH_CARRY",
+        }
+        and cash is not None
     )
     preview = report["scheduled_sleeve_preview"] or {}
     plan = {row["symbol"]: row for row in preview.get("additions", [])}
@@ -12518,10 +12700,12 @@ def confirm_paper_forward_calendar(
     }
 
 
-def paper_daily_entry_morning(root, for_day, retained, *, now=None):
+def paper_daily_entry_morning(root, for_day, retained, *, now=None, schedules=None):
     directory = root / "paper-observations-v1" / "rank-first"
     now = datetime.now(UTC) if now is None else now
-    calendar = tuple(row for row in verified_paper_schedules(root) if row[0] <= now)
+    if schedules is None:
+        schedules = verified_paper_schedules(root)
+    calendar = tuple(row for row in schedules if row[0] <= now)
     day, following = paper_calendar_pair(root, for_day, morning=True, calendar=calendar)
     watch = paper_morning(directory, day, following)["decision"]
     open_at = paper_followup_calendar(root, calendar, following, now).get("open")
@@ -18392,6 +18576,15 @@ if __name__ == "__main__":
                 allow_nan=False,
             )
         )
+    elif len(sys.argv) == 4 and sys.argv[1] == "--paper-confirm-no-orders":
+        try:
+            confirmation = retain_paper_no_order_confirmation(
+                Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
+            )
+            print(json.dumps(confirmation, indent=2, allow_nan=False))
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            print(json.dumps({"status": "UNAVAILABLE", "reason": str(error)}))
+            sys.exit(1)
     elif len(sys.argv) == 5 and sys.argv[1] == "--paper-entry-morning":
         try:
             paper = paper_daily_entry_morning(

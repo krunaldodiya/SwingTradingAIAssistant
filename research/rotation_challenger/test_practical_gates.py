@@ -1185,8 +1185,9 @@ def test_paper_preview_does_not_invent_missing_or_unpriced_state():
         )
 
 
+@pytest.mark.parametrize("next_open", [100, 104])
 def test_paper_forward_replay_preserves_prefix_and_carries_pending_plan(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, next_open
 ):
 
     warm, end = date(2026, 12, 1), date(2026, 12, 21)
@@ -1207,7 +1208,14 @@ def test_paper_forward_replay_preserves_prefix_and_carries_pending_plan(
     )
     cross = (days, {}, {}, {}, {})
     array = [
-        w.DailyBar(day, 100, 103, 100, 102 if day == session else 100, 1000)
+        w.DailyBar(
+            day,
+            next_open if day == session else 100,
+            max(next_open, 103) if day == session else 103,
+            100,
+            102 if day == session else 100,
+            1000,
+        )
         for day in days
     ]
     before = (
@@ -1304,11 +1312,46 @@ def test_paper_forward_replay_preserves_prefix_and_carries_pending_plan(
     )
     decision = research.paper_morning(tmp_path, session, following)["decision"]
     assert decision["review"] is None and decision["shortlist"] == []
-    assert decision["closing_nav_inr"] > seed["closing_nav_inr"]
+    native_states = {}
+    native_curve, native_fills = research.matrix_account(
+        after,
+        after,
+        {},
+        weights,
+        "breadth_buffer",
+        25,
+        1_000_000,
+        {},
+        {},
+        gap_marks={},
+        reserve_by_rank=True,
+        terminal_state=native_states,
+    )
+    assert decision["closing_nav_inr"] == pytest.approx(native_curve[-1])
+    assert native_states.keys() == {str(p) for p in r.rotation.PHASES}
+    if next_open <= 103:
+        assert len(native_fills) == 1
+        _, _, symbol, side, qty, price, fee, phase = native_fills[0]
+        assert (symbol, side, price, phase) == ("A", "BUY", next_open, "0")
+        assert fee == pytest.approx(qty * price * 25 / 20_000)
+        assert native_states["0"]["holdings"] == {"A": qty}
+        assert native_states["0"]["cash_inr"] == pytest.approx(
+            250_000 - qty * price - fee
+        )
+    else:
+        assert native_fills == []
+        assert native_states["0"]["holdings"] == {}
+        assert native_states["0"]["cash_inr"] == 250_000
+    assert decision["sources"]["terminal_sleeve_state_sha256"] == r.paper_digest(
+        native_states
+    )
+    assert decision["sources"]["fill_ledger_sha256"] == r.paper_digest(
+        [[str(day), *row] for day, *row in native_fills]
+    )
     assert (
         decision["sources"]["fill_ledger_sha256"]
         != seed["sources"]["fill_ledger_sha256"]
-    )
+    ) == bool(native_fills)
     assert decision["sources"]["forward_sessions"] == {
         str(session): {"archive_sha256": "c" * 64}
     }
@@ -3219,6 +3262,143 @@ def test_due_day_preview_uses_fresh_cash_and_does_not_invent_overdue_plans(
     )
     assert old_result["review_status"] == "EARLIER_REVIEW_NO_RETROACTIVE_PLAN"
     assert old_result["scheduled_sleeve_preview"] is None
+
+
+def test_explicit_no_order_carry_rechecks_sealed_review_and_completed_session(
+    tmp_path, monkeypatch
+):
+    directory = tmp_path / "paper-observations-v1" / "rank-first"
+    directory.mkdir(parents=True)
+    day, following = (date(2026, 12, d) for d in (21, 22))
+    anchor, inception = (date(2026, 12, d) for d in (14, 16))
+    seed = r.retain_paper_inception(directory, inception, {})
+
+    def stamp(d, hour):
+        return datetime.combine(d, time(hour), UTC)
+
+    classified = frozenset(anchor + timedelta(days=n) for n in (0, 1, 2, 3, 4, 7, 8))
+    calendar = ((stamp(anchor, 10), "e" * 64, anchor, following, classified),)
+    open_at = stamp(following, 4)
+    official = {
+        "state": "PRICE_VERIFIED",
+        "digest": "c" * 64,
+        "archive": SimpleNamespace(rows=[1]),
+    }
+    current_open = [open_at]
+
+    def sealed(path, row, at):
+        envelope = {"recorded_at": at.isoformat(), "decision": row}
+        path.write_text(
+            json.dumps({**envelope, "receipt_digest": r.paper_digest(envelope)})
+        )
+
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda _: calendar)
+    monkeypatch.setattr(
+        r,
+        "paper_followup_calendar",
+        lambda _, __, d, cutoff: {
+            "state": "TRADING",
+            "open": current_open[0]
+            if d == following and cutoff > open_at
+            else stamp(d, 4),
+            "close": stamp(d, 10),
+            "digests": ["e" * 64],
+        },
+    )
+    monkeypatch.setattr(
+        r,
+        "paper_followup_identities",
+        lambda *_, with_industry=False: {
+            "ALPHA": ("INE002A01018", "Industry") if with_industry else "INE002A01018"
+        },
+    )
+    monkeypatch.setattr(r, "paper_followup_archive", lambda *_: official)
+    monkeypatch.setattr(
+        r,
+        "paper_followup_quote",
+        lambda *_: ("PRICE_VERIFIED", SimpleNamespace(close=Decimal(100))),
+    )
+    for d, next_day in ((day, following), (following, None)):
+        decision = r.paper_watch_decision(
+            d,
+            next_day,
+            ["ALPHA"],
+            {"bhavcopy_sha256": "a" * 64},
+            seed["digest"],
+            target_exposure={"target_pct": 100},
+        )
+        sealed(directory / f"paper-rank-first-{d}.json", decision, stamp(d, 11))
+    assessment_path = directory / f"paper-rank-first-entry-{day}.json"
+    assessment = r.paper_daily_entry_assessment(tmp_path, day, now=stamp(day, 12))
+    assert assessment["scheduled_sleeve_preview"]["additions"]
+    sealed(assessment_path, assessment, stamp(day, 12))
+    after = stamp(following, 12)
+
+    def capacity():
+        return r.paper_daily_entry_assessment(tmp_path, following, now=after)[
+            "portfolio_capacity"
+        ]
+
+    assert capacity()["status"] == "PAPER_STATE_CHECKPOINT_REQUIRED"
+    confirmed_at = stamp(following, 3)
+    path = directory / f"paper-rank-first-no-order-{day}.json"
+
+    class PreopenClock(datetime):
+        @classmethod
+        def now(cls, tz):
+            return confirmed_at.astimezone(tz)
+
+    with monkeypatch.context() as clock:
+        clock.setattr(r, "datetime", PreopenClock)
+        confirmation = r.retain_paper_no_order_confirmation(tmp_path, following)
+        saved = path.read_bytes()
+        assert r.retain_paper_no_order_confirmation(tmp_path, following) == confirmation
+        assert path.read_bytes() == saved
+    state = capacity()
+    assert state["status"] == "VERIFIED_NO_ORDER_CASH_CARRY"
+    assert state["sleeve_cash_inr"] == dict.fromkeys(
+        map(str, r.rotation.PHASES), 250_000
+    )
+    assert state["holdings"] == [] and state["fees_inr"] == state["pending_orders"] == 0
+    proof = state["rebalance_confirmations"]
+    assert len(proof) == 1 and proof[0]["confirmation_digest"] == confirmation["digest"]
+
+    with pytest.raises(ValueError, match="timely cash-book review"):
+        r.paper_no_order_confirmation(tmp_path, following, now=open_at)
+    sealed(path, confirmation, open_at)
+    assert capacity()["status"] == "PAPER_STATE_CHECKPOINT_REQUIRED"
+
+    altered = {**confirmation, "fills": [["ALPHA", 1], ["ALPHA", 1]]}
+    altered["digest"] = r.paper_digest(
+        {k: v for k, v in altered.items() if k != "digest"}
+    )
+    sealed(path, altered, confirmed_at)
+    assert capacity()["status"] == "PAPER_STATE_CHECKPOINT_REQUIRED"
+
+    sealed(path, confirmation, confirmed_at)
+    different = {
+        **assessment,
+        "signal_candidates": [
+            {**assessment["signal_candidates"][0], "isin": "INE467B01029"}
+        ],
+    }
+    different["digest"] = r.paper_digest(
+        {k: v for k, v in different.items() if k != "digest"}
+    )
+    sealed(assessment_path, different, stamp(day, 12))
+    assert capacity()["status"] == "PAPER_STATE_CHECKPOINT_REQUIRED"
+
+    sealed(assessment_path, assessment, stamp(day, 12))
+    for price_state in (
+        "PRICE_MISSING",
+        "PRICE_RETAINED_AFTER_CUTOFF",
+        "PRICE_REVISION_CONFLICT",
+    ):
+        official["state"] = price_state
+        assert capacity()["status"] == "PAPER_STATE_CHECKPOINT_REQUIRED"
+    official["state"] = "PRICE_VERIFIED"
+    current_open[0] = open_at + timedelta(minutes=15)
+    assert capacity()["status"] == "PAPER_STATE_CHECKPOINT_REQUIRED"
 
 
 def test_paper_action_cutoff_and_positive_only_veto(tmp_path):
