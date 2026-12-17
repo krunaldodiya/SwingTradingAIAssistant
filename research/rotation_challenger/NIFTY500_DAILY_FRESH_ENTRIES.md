@@ -42,3 +42,19 @@ Both controls reproduced the finalized EQ-only timing account. Both challenger a
 PYTHONPATH=.:research/rotation_challenger .venv/bin/python research/rotation_challenger/portfolio_research.py \
   --nifty500-daily-fresh-entries "$HOME/SwingTradingAIAssistantData"
 ```
+
+## How often a daily review added a purchase
+
+17 December 2026 · independent count from the [retained reservation ledger](nifty500_daily_fresh_entries_2026-12-16.json)
+
+| Measure | 25 bps | 50 bps |
+|---|---:|---:|
+| Additional review closes with a reservation out of 2,368 | 487 | 471 |
+| Additional review closes followed by a fill | 479 (20.23%) | 464 (19.59%) |
+| Median distinct additional fill days per complete month | 3 | 3 |
+| Complete months with no additional fill days | 22 of 143 | 20 of 143 |
+| Complete months with at least ten additional fill days | 2 of 143 | 1 of 143 |
+
+Count unique review dates for reservations and unique opening dates with positive filled shares for executions. Count each opening once across all four sleeves. Monthly counts use the execution month, include months with no such purchase, and exclude partial December 2026. One additional fill day in that partial month is included in each full-window total. Scheduled purchases are outside these counts.
+
+At base costs 21,200 of 23,658 qualifying stock observations represented an existing holding or reservation. Another 1,835 lacked available room under the slot, cash or exposure limits. Only 608 reservations remained after 15 action or lock exclusions. The same stock can appear on many evenings. A daily shortlist therefore substantially overstates the number of distinct new opportunities.
