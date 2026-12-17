@@ -4,9 +4,10 @@ import csv
 import json
 import sys
 from collections import Counter, defaultdict, deque
+from math import isfinite
 from pathlib import Path
 from random import Random
-from statistics import mean, pstdev, quantiles
+from statistics import correlation, mean, pstdev, quantiles
 
 import rotation
 import study
@@ -17,6 +18,75 @@ from swing_trading_ai_assistant.historical_evaluation import shared_strategy as 
 SIGNAL_COSTS = (25, 35, 50, 100)
 CONSISTENCY_ARM = "industry_momentum_consistency"
 PULLBACK_ARM = "industry_pullback_reclaim"
+
+
+def aligned_eq_returns(series, window):
+    """Read exactly 61 action-normalized closes from the review-date prefix."""
+    if series is None or len(window) != 61:
+        return "missing", ()
+    end = series.date_to_idx.get(window[-1], -1)
+    if end < 60:
+        return "missing", ()
+    bars = series.bars[end - 60 : end + 1]
+    if tuple(bar.session for bar in bars) != tuple(window) or any(
+        not isfinite(bar.close) or bar.close <= 0 for bar in bars
+    ):
+        return "missing", ()
+    returns = tuple(
+        current.close / previous.close - 1
+        for previous, current in zip(bars[:-1], bars[1:], strict=True)
+    )
+    if not all(map(isfinite, returns)):
+        return "missing", ()
+    if max(returns) - min(returns) <= 1e-12:
+        return "constant", ()
+    return "measurable", returns
+
+
+def correlation_shortlist(order, industries, series, window, uncertain):
+    """Apply the native industry cap and a fixed within-shortlist correlation veto."""
+    selected = {}
+    counts = Counter()
+    pairs = Counter()
+    rejected = []
+    for name in order:
+        industry = industries.get(name)
+        if not industry or counts[industry] == 2:
+            continue
+        candidate = (
+            ("uncertain", ())
+            if name in uncertain
+            else aligned_eq_returns(series.get(name), window)
+        )
+        status, returns = candidate
+        vetoes = []
+        for incumbent, (other_status, other_returns) in selected.items():
+            if status == other_status == "measurable":
+                pairs["measurable"] += 1
+                value = correlation(returns, other_returns)
+                if value >= 0.70:
+                    vetoes.append(
+                        {
+                            "selected": incumbent,
+                            "pearson": value,
+                            "cross_industry": industry != industries[incumbent],
+                        }
+                    )
+            else:
+                for limitation in {status, other_status} - {"measurable"}:
+                    pairs[limitation] += 1
+                pairs["unmeasurable"] += 1
+        if vetoes:
+            rejected.append({"candidate": name, "pairs": vetoes})
+            continue
+        selected[name] = candidate
+        counts[industry] += 1
+        if len(selected) == 10:
+            break
+    return list(selected), {
+        "pair_counts": dict(sorted(pairs.items())),
+        "correlation_rejections": rejected,
+    }
 
 
 def advancing_sessions(bars, end):

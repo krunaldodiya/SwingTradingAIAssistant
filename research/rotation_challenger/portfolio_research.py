@@ -8958,40 +8958,8 @@ def expanded_timing_robustness(  # noqa: C901 - validate frozen account and all 
             ) from None
 
 
-def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with matched execution and continuous prefixes
-    panel,
-    features,
-    ranks,
-    actions,
-    locks,
-    blocked,
-    marks,
-    announced,
-    cross,
-    transfers,
-    bonus,
-    uncertain,
-    receipt,
-    be_marks,
-):
+def signed_volume_targets(panel, features):
     days = panel[-1]
-    timing_path = (
-        study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
-    )
-    timing_bytes = timing_path.read_bytes()
-    timing = json.loads(timing_bytes)
-    restored = json.loads(
-        (study.HERE / "nifty500_expanded_calendar_restoration.json").read_bytes()
-    )
-    if (
-        timing["baseline_sha256"] != SWITCH_REFERENCE_SHA256
-        or timing["window"] != [str(days[0]), str(days[-1])]
-        or timing["scored_sessions"] != len(days)
-        or restored["archive_audit_receipt"] != receipt
-    ):
-        raise ValueError(
-            "volume trial requires the frozen corrected EQ-only timing account"
-        )
     market_calendar = features[1][0]
     scored_names = defaultdict(dict)
     unavailable_value = {}
@@ -9041,6 +9009,85 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
         }
         for i in targets["reference"]
     ]
+    return targets, selection
+
+
+def correlation_targets(panel, features, uncertain):
+    native, rankings = rank_first_order_provenance(features, panel[0])
+    series, cross, industries, _, days = features
+    calendar = cross[0]
+    indices = {day: idx for idx, day in enumerate(calendar)}
+    candidate, review_audit = {}, []
+    for idx, order in native.items():
+        day = days[idx]
+        end = indices[day]
+        window = calendar[max(0, end - 60) : end + 1]
+        uncertain_names = set().union(*(uncertain.get(d, ()) for d in window))
+        selected, audit = signal_funnel.correlation_shortlist(
+            rankings[idx], industries, series, window, uncertain_names
+        )
+        native_names = order["breadth"]
+        weight = next(iter(native_names.values()), 0)
+        candidate[idx] = {**order, "breadth": dict.fromkeys(selected, weight)}
+        review_audit.append(
+            {
+                "review": str(day),
+                "prior_close_regime": regime_name(day, cross),
+                "rank_pool_count": len(rankings[idx]),
+                "reference": list(native_names),
+                "correlation": selected,
+                "removed_slots": len(native_names.keys() - set(selected)),
+                "added_slots": len(set(selected) - native_names.keys()),
+                **audit,
+            }
+        )
+    return {"reference": native, "correlation": candidate}, review_audit
+
+
+def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with matched execution and continuous prefixes
+    panel,
+    features,
+    ranks,
+    actions,
+    locks,
+    blocked,
+    marks,
+    announced,
+    cross,
+    transfers,
+    bonus,
+    uncertain,
+    receipt,
+    be_marks,
+    *,
+    correlation_uncertain=None,
+):
+    days = panel[-1]
+    timing_path = (
+        study.HERE / "nifty500_calendar_timing_be_vtl_eq_scale_2026-12-16.json"
+    )
+    timing_bytes = timing_path.read_bytes()
+    timing = json.loads(timing_bytes)
+    restored = json.loads(
+        (study.HERE / "nifty500_expanded_calendar_restoration.json").read_bytes()
+    )
+    if (
+        timing["baseline_sha256"] != SWITCH_REFERENCE_SHA256
+        or timing["window"] != [str(days[0]), str(days[-1])]
+        or timing["scored_sessions"] != len(days)
+        or restored["archive_audit_receipt"] != receipt
+    ):
+        raise ValueError(
+            "matched signal trial requires the frozen corrected EQ-only timing account"
+        )
+    if correlation_uncertain is None:
+        targets, selection = signed_volume_targets(panel, features)
+        trial = "signed_traded_value"
+        filename = "nifty500_volume_confirmation_2026-12-16.json"
+    else:
+        targets, selection = correlation_targets(panel, features, correlation_uncertain)
+        trial = "correlation"
+        filename = "nifty500_rank_first_correlation_2026-12-17.json"
     split = next(i for i, day in enumerate(days) if day.year == 2026)
     results = []
     check = (
@@ -9081,7 +9128,7 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
                 for day, phase, name, *_ in fills
             ):
                 raise ValueError(
-                    "volume trial used execution other than an admitted raw EQ open"
+                    "matched signal trial used execution other than an admitted raw EQ open"
                 )
             conflicts = unresolved_positions_during_replay(
                 days, fills, actions, uncertain, transfers
@@ -9115,7 +9162,7 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
                 )
             ):
                 raise ValueError(
-                    "volume trial reference differs from the frozen corrected offset-0 account"
+                    "matched signal trial reference differs from the frozen corrected offset-0 account"
                 )
             prefix = days[:split]
             prefix_fills = [f for f in fills if f[0] <= prefix[-1]]
@@ -9160,7 +9207,7 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
                 if prefix_valid
                 else None,
             }
-        variant = records["signed_traded_value"]
+        variant = records[trial]
         reference = records["reference"]
         for period in ("full", "through_2025"):
             variant[f"{period}_comparison"] = (
@@ -9170,10 +9217,10 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
             )
         results.extend(records.values())
         print(
-            f"signed traded value {bps} bps: accounting valid={variant['accounting_valid']}",
+            f"{trial} {bps} bps: accounting valid={variant['accounting_valid']}",
             flush=True,
         )
-    out = study.HERE / "nifty500_volume_confirmation_2026-12-16.json"
+    out = study.HERE / filename
     payload = (
         json.dumps(
             {
@@ -9183,6 +9230,19 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
                 "scored_sessions": len(days),
                 "scores": results,
                 "selection": selection,
+                **(
+                    {
+                        "correlation_policy": {
+                            "minimum": 0.70,
+                            "returns": 60,
+                            "industry_limit": 2,
+                            "issuer_cap": None,
+                            "archived_runner_sha256": "78ab1de8ba0ad9e54f2458a713b72915633efca27488b40e5d8617de3c3ae710",
+                        }
+                    }
+                    if correlation_uncertain is not None
+                    else {}
+                ),
             },
             indent=2,
             allow_nan=False,
@@ -9195,7 +9255,7 @@ def expanded_volume_confirmation(  # noqa: C901 - frozen selection change with m
     except FileExistsError:
         if out.read_text() != payload:
             raise ValueError(
-                "saved signed traded-value result differs from this replay"
+                "saved matched signal result differs from this replay"
             ) from None
 
 
@@ -15485,6 +15545,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "timing_be_vtl_eq_scale",
             "chronology_eq_scale",
             "signed_volume",
+            "correlation",
             "daily_entry",
             "daily_entry_bear",
         }
@@ -15667,6 +15728,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "timing_be_vtl_eq_scale",
             "chronology_eq_scale",
             "signed_volume",
+            "correlation",
             "daily_entry",
             "daily_entry_bear",
         }:
@@ -15675,6 +15737,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "timing_be_vtl_eq_scale",
                 "chronology_eq_scale",
                 "signed_volume",
+                "correlation",
                 "daily_entry",
                 "daily_entry_bear",
             }
@@ -15724,6 +15787,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "timing_be_vtl_eq_scale",
                 "chronology_eq_scale",
                 "signed_volume",
+                "correlation",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -15938,7 +16002,12 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     long_reference=long_reference,
                 )
                 return
-            if residual_trial in {"signed_volume", "daily_entry", "daily_entry_bear"}:
+            if residual_trial in {
+                "signed_volume",
+                "correlation",
+                "daily_entry",
+                "daily_entry_bear",
+            }:
                 be_marks = be_audit[0]
                 merged = {
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
@@ -15977,6 +16046,19 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         uncertain,
                         calendar_receipt,
                         be_marks,
+                        correlation_uncertain=(
+                            {
+                                day: {
+                                    name
+                                    for name, reason in affected.items()
+                                    if reason != "dividend"
+                                    and name in uncertain.get(day, ())
+                                }
+                                for day, affected in unresolved.items()
+                            }
+                            if residual_trial == "correlation"
+                            else None
+                        ),
                     )
                 return
             expanded_timing_robustness(
@@ -19592,6 +19674,7 @@ if __name__ == "__main__":
         "--nifty500-calendar-timing-be-vtl",
         "--nifty500-calendar-timing-be-vtl-eq-scale",
         "--nifty500-signed-volume-confirmation",
+        "--nifty500-rank-first-correlation",
         "--nifty500-daily-fresh-entries",
         "--nifty500-daily-fresh-entries-bear-only",
     }:
@@ -19609,6 +19692,7 @@ if __name__ == "__main__":
                 "--nifty500-calendar-timing-be-vtl": "timing_be_vtl",
                 "--nifty500-calendar-timing-be-vtl-eq-scale": "timing_be_vtl_eq_scale",
                 "--nifty500-signed-volume-confirmation": "signed_volume",
+                "--nifty500-rank-first-correlation": "correlation",
                 "--nifty500-daily-fresh-entries": "daily_entry",
                 "--nifty500-daily-fresh-entries-bear-only": "daily_entry_bear",
             }.get(sys.argv[1], "timing"),
