@@ -58,3 +58,9 @@ PYTHONHASHSEED=0 PYTHONPATH=.:research/rotation_challenger .venv/bin/python \
 ```
 
 Use the exact runner in an isolated copy of the derived research directory when reproducing after a source change. Restore the archived bytes as `portfolio_research.py`. The run reads retained market evidence from the established data root. [Exact runner, gzip](portfolio_research.rank_first_issuer_cap_2026-12-17.py.gz)
+
+## Complete-year sensitivity
+
+Using only 2015–2025, the geometric mean of the eleven annual net returns fell from 13.52% to 11.46% at 25 bps and from 12.49% to 10.83% at 50 bps. The cap helped in 2016 and 2022 by more than one point at both costs. Its smaller 2024 gain was a practical tie. In 2023 alone the base-cost annual return fell from 36.64% to 24.65%.
+
+To check whether one year explained the entire result, omit each complete calendar year in turn from the retained annual return series for both arms. Take the tenth root of the product of the ten remaining growth factors, subtract one and compare the two rates. At base costs the cap trailed by 1.22–2.60 percentage points in every omission. At doubled costs it trailed by 0.83–2.17 points. Omitting 2023 gave the smallest gap in both cases. This is a sensitivity calculation on existing portfolio paths. Later years retain the effects of past holdings, and the omitted years are not independent validation sets.
