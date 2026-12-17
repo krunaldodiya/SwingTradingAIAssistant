@@ -1,0 +1,142 @@
+{
+  "accounts": [
+    {
+      "all_traded_instrument_days": 14841,
+      "cause_and_side_by_instrument_day": {
+        "gaps_after_first_admission/SELL": 13,
+        "thin_successor_history_with_documented_transfer/SELL": 15
+      },
+      "cause_by_instrument_day": {
+        "gaps_after_first_admission": 13,
+        "thin_successor_history_with_documented_transfer": 15
+      },
+      "delivery_extra_bps": 0,
+      "distinct_instruments": 15,
+      "distinct_sessions": 26,
+      "fill_counts_by_reason": {
+        "SELL:basket_removal": 15,
+        "SELL:mark_gap_exit": 47
+      },
+      "instrument_day_counts_by_reason": {
+        "SELL:basket_removal": 15,
+        "SELL:mark_gap_exit": 13
+      },
+      "instrument_days_missing": 28,
+      "missing_instrument_days_by_year": {
+        "2016": 8,
+        "2018": 1,
+        "2020": 3,
+        "2021": 9,
+        "2022": 3,
+        "2023": 1,
+        "2024": 2,
+        "2026": 1
+      },
+      "positive_prior_days_histogram": {
+        "0": 13,
+        "1": 3,
+        "2": 2,
+        "3": 3,
+        "4": 3,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1
+      },
+      "prior_archive_gaps_by_evidence": {
+        "no_exact_isin_row": 246,
+        "non_eq_series_only": 260
+      }
+    },
+    {
+      "all_traded_instrument_days": 14811,
+      "cause_and_side_by_instrument_day": {
+        "gaps_after_first_admission/SELL": 13,
+        "thin_successor_history_with_documented_transfer/SELL": 15
+      },
+      "cause_by_instrument_day": {
+        "gaps_after_first_admission": 13,
+        "thin_successor_history_with_documented_transfer": 15
+      },
+      "delivery_extra_bps": 25,
+      "distinct_instruments": 15,
+      "distinct_sessions": 26,
+      "fill_counts_by_reason": {
+        "SELL:basket_removal": 15,
+        "SELL:mark_gap_exit": 47
+      },
+      "instrument_day_counts_by_reason": {
+        "SELL:basket_removal": 15,
+        "SELL:mark_gap_exit": 13
+      },
+      "instrument_days_missing": 28,
+      "missing_instrument_days_by_year": {
+        "2016": 8,
+        "2018": 1,
+        "2020": 3,
+        "2021": 9,
+        "2022": 3,
+        "2023": 1,
+        "2024": 2,
+        "2026": 1
+      },
+      "positive_prior_days_histogram": {
+        "0": 13,
+        "1": 3,
+        "2": 2,
+        "3": 3,
+        "4": 3,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1
+      },
+      "prior_archive_gaps_by_evidence": {
+        "no_exact_isin_row": 246,
+        "non_eq_series_only": 260
+      }
+    }
+  ],
+  "diagnostic_sha256": "7660d3292cf17db0cc8fb24c98092dc17479ccae98a54553f15c896364a0a1b1",
+  "frozen_inputs": {
+    "nifty500_daily_angel_one_delivery_v1.json": "3f7012cc907c5e7697143aa15db8ba652d1c8dacd7bf0b274b719ccbe1ba1b9a",
+    "nifty500_daily_delivery_closeout_v1.json": "1bb3772dd303a02ad4f6307725ac8c8607571b6701725da5e92eeb7bd83a55ef"
+  },
+  "matched_controls": [
+    {
+      "delivery_extra_bps": null,
+      "fills_sha256": "02b580cb27f56e6e847c5d3866ea9f3691469e337e0fe8adaa06aa5864ad1962",
+      "flat_round_trip_bps": 25,
+      "nav_sha256": "d01893934e14842b06e578034e6f434ab32187b4c44e2c3912bf6fddc07010df",
+      "valid": true
+    },
+    {
+      "delivery_extra_bps": null,
+      "fills_sha256": "6096c5fad22e1394550f5c98696592967f99d24d8ea0ab08f34088419ab5c2d2",
+      "flat_round_trip_bps": 50,
+      "nav_sha256": "00a9c2692d6eb629fba9fe2939dab73ee48c285d581f216d89abc79c53759949",
+      "valid": true
+    },
+    {
+      "delivery_extra_bps": 0,
+      "fills_sha256": "94972cb3a6ddd04ac6084132d527043fb32627135725fe6f21b52306562244ad",
+      "flat_round_trip_bps": 0,
+      "nav_sha256": "45710b54a8c5b2091e4002eaa33aa8bbce7adbf80c08696274c621bcd5d0bb7a",
+      "valid": true
+    },
+    {
+      "delivery_extra_bps": 25,
+      "fills_sha256": "5f0e006eca792793ce007ee4d777aa0b2679c8df225e67934cafef2488a7315e",
+      "flat_round_trip_bps": 0,
+      "nav_sha256": "49e6706a8725fb292be9d39f46c354408c66e6fa19982a92aac3397213c8f822",
+      "valid": true
+    }
+  ],
+  "reference_window_sessions": 20,
+  "sessions": 2961,
+  "shared_missing_instrument_days": 28,
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ]
+}
