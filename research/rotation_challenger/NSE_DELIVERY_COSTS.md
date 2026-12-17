@@ -1,0 +1,9 @@
+# NSE equity delivery cost sensitivity
+
+17 December 2026 IST. [Angel One pricing](https://www.angelone.in/exchange-transaction-charges) supplies the standard post-offer, self-directed cash delivery tariff. The [calculator](https://www.angelone.in/calculators/brokerage-calculator) also covers other segments. Its default example has zero DP charges and cannot be used as an overnight sale. [Upstox](https://upstox.com/brokerage-charges/) lists ₹20 per executed delivery order and ₹20 per scrip per sale day. Do not apply Angel One's percentage discount to Upstox.
+
+The [estimate](delivery_costs.py) accepts one executed order after combining partial fills. Brokerage is 0.1% bounded by ₹5 and ₹20, subject to [NSE limits](https://nsearchives.nseindia.com/content/circulars/insp11532.htm). Each side pays STT 0.1%, NSE 0.0030699%, IPFT 0.0000001% and SEBI ₹10 per crore. Stamp duty is 0.015% on buys. Count ₹20 once per actual equity ISIN debit. Apply GST of 18% to brokerage, exchange, IPFT, SEBI and DP only. Use full precision before reporting. Do not treat four simulated sleeves as four demat accounts.
+
+For one ₹25,000 purchase and later sale of equal value, the estimates are ₹53.28515 and ₹73.13515. Total ₹126.42 versus ₹62.50 under the flat 25 bps control. No spread, market impact, personal capital gains tax, promotional discounts or account charges included. Contract-note rounding may differ.
+
+This is a current-tariff scenario. Historical charges require dated schedules. Audit order grouping, same-day offsets and debit counts before repricing. A simulation must reserve the buy fee at the limit, recompute at execution, deduct actual sale charges, and carry revised cash and whole shares forward. Never subtract a fee adjustment from headline CAGR. Preserve the 25 and 50 bps controls separately. No portfolio result is yet broker-calibrated.
