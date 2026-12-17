@@ -250,9 +250,15 @@ def run_rotation(
                     announced_exits,
                 )
         if daily_issuer_audit is not None:
-            lookup, restrict, decisions = daily_issuer_audit
+            lookup, restrict, decisions, *parameters = daily_issuer_audit
+            persistence = bool(parameters and parameters[0])
             for i, day in enumerate(panel[-1]):
                 states = [next(sleeve) for sleeve in steps]
+                previous_top_ten = (
+                    (remapped[i - 1]["breadth"].keys() if i else frozenset())
+                    if persistence
+                    else None
+                )
                 decision = daily_issuer_review(
                     states,
                     day,
@@ -262,6 +268,7 @@ def run_rotation(
                     panel[0],
                     lookup,
                     restrict,
+                    previous_top_ten=previous_top_ten,
                 )
                 decisions.append(decision)
         if daily_entry_audit is not None or issuer_cap_audit is not None:
@@ -10059,6 +10066,8 @@ def daily_issuer_review(  # noqa: C901 - close-time issuer and native reservatio
     data,
     lookup,
     restrict,
+    *,
+    previous_top_ten=None,
 ):
     """Remove disallowed reservations after the native plan, preserving its funding order."""
     if plan["review"] != day or int(plan["sleeve"]) != reviewed_sleeve:
@@ -10103,6 +10112,19 @@ def daily_issuer_review(  # noqa: C901 - close-time issuer and native reservatio
         quantity, limit = buys[name]
         if quantity != plan["reserved"].get(name):
             raise ValueError("issuer observer changed native reservation size")
+        if previous_top_ten is not None and qty <= 0 and name not in previous_top_ten:
+            reasons["not_in_previous_top_ten"] += 1
+            vetoes.append(
+                {
+                    "symbol": name,
+                    "issuer": issuer,
+                    "reason": "not_in_previous_top_ten",
+                    "occupancy": [],
+                    "quantity": quantity,
+                }
+            )
+            buys.pop(name)
+            continue
         flags = occupied.get(issuer, ())
         if restrict and qty <= 0 and (issuer is None or unknown or flags):
             cause = (
@@ -10249,6 +10271,47 @@ def daily_issuer_open_audit(  # noqa: C901 - align close reservations and next-o
     }
 
 
+def compact_daily_persistence_ledger(audit, orders, days):
+    """Reconcile candidate vetoes and summarize fresh issuers by actual fill month."""
+    dated = audit.pop("review_ledger")
+    monthly = defaultdict(Counter)
+    for i, row in enumerate(dated):
+        review = date.fromisoformat(row["review"])
+        if review != days[i]:
+            raise ValueError("two-close audit differs from the trading calendar")
+        close_month = monthly[review.strftime("%Y-%m")]
+        close_month["reviews"] += 1
+        close_month["empty_plans"] += not row["placed"]
+        prior = orders[i - 1]["breadth"] if i else {}
+        for event in row["vetoes"]:
+            if (
+                event["reason"] != "not_in_previous_top_ten"
+                or event["symbol"] in prior
+                or event["symbol"] not in orders[i]["breadth"]
+            ):
+                raise ValueError(
+                    "two-close veto differs from its two native shortlists"
+                )
+            close_month["two_close_vetoes"] += 1
+        if row["opening"] is None:
+            close_month["unobserved_open_orders"] += row["placed"]
+            continue
+        opening_month = monthly[row["opening"][:7]]
+        opening_month["observed_open_plans"] += bool(row["placed"])
+        opening_month["failed_open_orders"] += sum(row["opening_failures"].values())
+        opening_month["buy_dates"] += bool(row["filled"])
+        opening_month["fresh_issuer_buy_dates"] += (
+            row["filled"].get("new_portfolio_issuer", 0) > 0
+        )
+        opening_month.update(row["filled"])
+    audit["review_ledger_sha256"] = paper_digest(dated)
+    audit["review_sessions"] = len(dated)
+    audit["fresh_issuer_buy_dates"] = sum(
+        row["fresh_issuer_buy_dates"] for row in monthly.values()
+    )
+    audit["by_month"] = monthly
+
+
 def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, identity and accounting evidence
     panel,
     features,
@@ -10263,6 +10326,8 @@ def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, id
     uncertain,
     verified_marks,
     lookup,
+    *,
+    persistence=False,
 ):
     days = panel[-1]
     source = study.HERE / "nifty500_rank_first_daily_only_2026-12-17_v1.json"
@@ -10275,9 +10340,15 @@ def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, id
         for i in range(len(days))
     }
     schedule = daily_rank_first_schedule(days)
+    prior_issuer_path = (
+        study.HERE / "nifty500_rank_first_daily_issuer_limit_2026-12-17_v1.json"
+    )
+    prior_issuer_bytes = prior_issuer_path.read_bytes() if persistence else None
+    prior_issuer = json.loads(prior_issuer_bytes) if persistence else None
     results = []
     for bps in (25, 50):
-        for restrict in (False, True):
+        for candidate in (False, True):
+            restrict = candidate and not persistence
             plans, decisions = [], []
             curve, fills = matrix_account(
                 panel,
@@ -10298,7 +10369,12 @@ def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, id
                 bonus_trade_restrictions=bonus,
                 selection_events=plans,
                 review_schedule=schedule,
-                daily_issuer_audit=(lookup, restrict, decisions),
+                daily_issuer_audit=(
+                    lookup,
+                    restrict,
+                    decisions,
+                    persistence and candidate,
+                ),
             )
             # Preserve the old sleeve-major serialization for exact ledger comparisons.
             fills.sort(key=lambda row: int(row[-1]))
@@ -10324,8 +10400,12 @@ def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, id
             nav_hash = paper_digest(curve)
             fills_hash = paper_digest([[str(day), *row] for day, *row in fills])
             frequency = daily_buy_frequency(days, fills)
-            arm = "daily_issuer_limit" if restrict else "daily"
-            if not restrict:
+            arm = (
+                ("daily_two_close" if persistence else "daily_issuer_limit")
+                if candidate
+                else "daily"
+            )
+            if not candidate:
                 expected = next(
                     r
                     for r in frozen["results"]
@@ -10349,6 +10429,18 @@ def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, id
                 raise ValueError(
                     "daily issuer limit passed a duplicate or unresolved new holding"
                 )
+            if persistence:
+                if not candidate:
+                    previous_audit = next(
+                        r
+                        for r in prior_issuer["results"]
+                        if r["arm"] == "daily" and r["bps"] == bps
+                    )
+                    if any(audit[k] != previous_audit[k] for k in audit):
+                        raise ValueError(
+                            f"two-close daily decision and issuer baseline differs at {bps} bps"
+                        )
+                compact_daily_persistence_ledger(audit, orders, days)
             results.append(
                 {
                     "arm": arm,
@@ -10376,7 +10468,12 @@ def expanded_rank_first_daily_issuer_limit(  # noqa: C901 - paired execution, id
         ).hexdigest(),
         "results": results,
     }
-    path = study.HERE / "nifty500_rank_first_daily_issuer_limit_2026-12-17_v1.json"
+    path = prior_issuer_path
+    if persistence:
+        payload["prior_daily_issuer_audit_sha256"] = hashlib.sha256(
+            prior_issuer_bytes
+        ).hexdigest()
+        path = study.HERE / "nifty500_rank_first_daily_two_close_2026-12-17_v1.json"
     content = (
         json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
         + "\n"
@@ -17234,6 +17331,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "retry_uncertainty",
             "daily_only",
             "daily_issuer_limit",
+            "daily_persistence",
             "daily_entry",
             "daily_entry_bear",
         }
@@ -17422,6 +17520,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "retry_uncertainty",
             "daily_only",
             "daily_issuer_limit",
+            "daily_persistence",
             "daily_entry",
             "daily_entry_bear",
         }:
@@ -17436,6 +17535,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "retry_uncertainty",
                 "daily_only",
                 "daily_issuer_limit",
+                "daily_persistence",
                 "daily_entry",
                 "daily_entry_bear",
             }
@@ -17491,6 +17591,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "retry_uncertainty",
                 "daily_only",
                 "daily_issuer_limit",
+                "daily_persistence",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -17725,6 +17826,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "retry_uncertainty",
                 "daily_only",
                 "daily_issuer_limit",
+                "daily_persistence",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -17733,7 +17835,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
-                if residual_trial == "daily_issuer_limit":
+                if residual_trial in {"daily_issuer_limit", "daily_persistence"}:
                     expanded_rank_first_daily_issuer_limit(
                         expanded,
                         features,
@@ -17748,6 +17850,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         uncertain,
                         be_marks,
                         dated_retry_issuer_lookup(expanded[0], key_by_isin),
+                        persistence=residual_trial == "daily_persistence",
                     )
                 elif residual_trial == "daily_only":
                     expanded_rank_first_daily_only(
@@ -21456,6 +21559,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-retry-uncertainty",
         "--nifty500-rank-first-daily-only",
         "--nifty500-rank-first-daily-issuer-limit",
+        "--nifty500-rank-first-daily-two-close",
         "--nifty500-daily-fresh-entries",
         "--nifty500-daily-fresh-entries-bear-only",
     }:
@@ -21479,6 +21583,7 @@ if __name__ == "__main__":
                 "--nifty500-rank-first-retry-uncertainty": "retry_uncertainty",
                 "--nifty500-rank-first-daily-only": "daily_only",
                 "--nifty500-rank-first-daily-issuer-limit": "daily_issuer_limit",
+                "--nifty500-rank-first-daily-two-close": "daily_persistence",
                 "--nifty500-daily-fresh-entries": "daily_entry",
                 "--nifty500-daily-fresh-entries-bear-only": "daily_entry_bear",
             }.get(sys.argv[1], "timing"),

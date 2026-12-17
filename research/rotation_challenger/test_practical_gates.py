@@ -4967,3 +4967,93 @@ def test_daily_issuer_limit_flows_through_rotating_four_sleeve_replay():
     assert outcomes[True]["buy_fill_types"] == {"new_portfolio_issuer": 1}
     assert outcomes[True]["no_plan_reviews_by_reason"]["issuer_already_occupied"] == 4
     assert len(outcomes[True]["review_ledger"]) == len(days)
+
+
+def test_daily_two_close_preserves_native_adds_and_does_not_backfill():
+    day = date(2025, 1, 6)
+    plan = {
+        "review": day,
+        "sleeve": "0",
+        "shortlist": ("ADD", "PERSIST", "NEW", "UNFUNDED"),
+        "requested": {"ADD": 1, "PERSIST": 2, "NEW": 1, "UNFUNDED": 1},
+        "reserved": {"ADD": 1, "PERSIST": 2, "NEW": 1},
+    }
+    own = {
+        "sleeve": 0,
+        "book": {"ADD": 5, "EXIT": 2},
+        "equity": 10000,
+        "pending": (
+            {"EXIT": 2},
+            {"ADD": (1, 103), "PERSIST": (2, 103), "NEW": (1, 103)},
+        ),
+    }
+    others = [{"sleeve": 5, "book": {"PERSIST": 4}, "pending": ({}, {})}]
+    data = dict.fromkeys(
+        plan["shortlist"],
+        SimpleNamespace(date_to_idx={day: 0}, bars=[SimpleNamespace(close=100)]),
+    )
+    decision = r.daily_issuer_review(
+        [own, *others],
+        day,
+        0,
+        plan,
+        dict.fromkeys(data, 0.1),
+        data,
+        lambda _day, name: name,
+        False,
+        previous_top_ten={"PERSIST", "UNFUNDED"},
+    )
+    assert own["pending"] == ({"EXIT": 2}, {"ADD": (1, 103), "PERSIST": (2, 103)})
+    assert decision["vetoes"] == [
+        {
+            "symbol": "NEW",
+            "issuer": "NEW",
+            "reason": "not_in_previous_top_ten",
+            "occupancy": [],
+            "quantity": 1,
+        }
+    ]
+    assert decision["close_reasons"]["insufficient_cash_to_reserve"] == 1
+
+
+def test_daily_two_close_uses_immediately_previous_trading_close_without_future_lists():
+    days = [date(2025, 1, n) for n in (3, 6, 7, 8, 9, 10, 13)]
+    series = r.study.w.prepare_symbol_series(
+        [r.study.w.DailyBar(day, 100, 100, 100, 100, 1000) for day in days]
+    )
+    panel = ({"A": series, "B": series}, (days,), {"A": "a", "B": "b"}, None, days)
+    orders = {
+        i: {"breadth": {name: 0.1}}
+        for i, name in enumerate(["A", "A", "A", "B", "A", "A", "B"])
+    }
+    fills, plans, decisions = [], [], []
+    r.run_rotation(
+        panel,
+        orders,
+        "breadth_buffer",
+        25,
+        fills,
+        [],
+        reserve_by_rank=True,
+        whole_shares=True,
+        selection_events=plans,
+        review_schedule=r.daily_rank_first_schedule(days),
+        daily_issuer_audit=(lambda _day, name: name, False, decisions, True),
+    )
+    assert not decisions[0][
+        "orders"
+    ]  # first observation cannot use Monday's appearance
+    assert set(decisions[1]["orders"]) == {
+        "A"
+    }  # Friday and Monday are adjacent exchange closes
+    assert set(decisions[2]["orders"]) == {
+        "A"
+    }  # A is already held elsewhere and still allowed
+    assert not decisions[4][
+        "orders"
+    ]  # Wednesday's B prevents Thursday's A from qualifying
+    audit = r.daily_issuer_open_audit(days, panel[0], decisions, fills, {}, {}, {}, {})
+    assert audit["buy_fill_types"]["existing_issuer_new_holding"] == 1
+    r.compact_daily_persistence_ledger(audit, orders, days)
+    assert audit["by_month"]["2025-01"]["fresh_issuer_buy_dates"] == 1
+    assert audit["by_month"]["2025-01"]["two_close_vetoes"] == 4
