@@ -32,3 +32,24 @@ Compounding the carried annual balances over 2016–25 gives 13.48% versus 12.42
 [Reconciled accounts](delivery_bear_hold_v1.json) · [Replay](delivery_bear_hold.py) · [Regime calculations](delivery_regime_summary.py)
 
 Run both Python scripts from the project root with the repository interpreter and the project, src and research/rotation_challenger directories on PYTHONPATH. The replay uses the established private data root. Both control fill and value hashes matched. Paid fees, annual compounding and minimum cash reconciled. This comparison does not enforce the volume participation budget. Recheck delayed exits before interpreting the advantage as executable. No performance forecast follows from this test.
+
+## Reliability and cost sensitivity
+
+The [reliability replay](bear_reliability.py) matched all four original daily NAV hashes. The [paired estimates](delivery_bear_reliability_v1.json) use identical blocks for each account. The existing resampling utility calls the baseline native and labels the difference field paired_retry_minus_native. Here the compared arm is bear_hold. The extra bps field measures friction on top of delivery fees.
+
+Each row gives the 2.5th and 97.5th percentiles of the difference in percentage points across 2,000 paired draws using seed 500. Positive drawdown differences mean deeper losses.
+
+| Window | Block | Added bps | CAGR difference | Drawdown difference |
+|---|---:|---:|---:|---:|
+| 2015–25 | 20 | 0 | +0.002 to +2.111 | −3.758 to +2.226 |
+| 2015–25 | 60 | 0 | +0.013 to +2.042 | −3.354 to +2.589 |
+| 2015–25 | 20 | 25 | +0.252 to +2.378 | −4.728 to +1.831 |
+| 2015–25 | 60 | 25 | +0.268 to +2.294 | −4.899 to +1.965 |
+| Including partial 2026 | 20 | 0 | +0.144 to +2.232 | −3.450 to +2.073 |
+| Including partial 2026 | 60 | 0 | +0.045 to +2.089 | −3.723 to +2.451 |
+| Including partial 2026 | 20 | 25 | +0.281 to +2.460 | −4.483 to +1.792 |
+| Including partial 2026 | 60 | 25 | +0.229 to +2.315 | −5.245 to +2.025 |
+
+All seven overlapping five-year calendar windows show higher growth at both costs. Removing the strongest candidate year, 2021, from both sides leaves +0.88 points at normal cost and +1.21 under stress. These windows inherit holdings and use the same eleven complete calendar years. Omissions compound the remaining annual returns without re-running the positions. They cannot replace fresh-start validation. All paired ranges include gains below one point, and the drawdown ranges span both signs. Results remain exploratory.
+
+[Volume-constrained baseline replay](https://github.com/krunaldodiya/SwingTradingAIAssistant/blob/060fd37e/research/rotation_challenger/delivery_reference_capacity_v2.md) uses one 0.5% participation limit across allocations. Annual growth moved to 12.56% at standard cost and 9.77% under stress. Corresponding drawdowns of 26.81% and 30.40% still fail. One unsold security remained marked. Apply the same limit to the candidate before comparing them.
