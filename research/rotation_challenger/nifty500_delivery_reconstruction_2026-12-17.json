@@ -1,0 +1,17 @@
+{
+  "session": "2026-12-17",
+  "historical_only": true,
+  "source_digest": "5d09756332d0fd0c811d54008f1d728373bb5ad2e154b05d50e72b7040843fc0",
+  "pool_sealed": false,
+  "pool_digest": "f70dd21a27cc7d027172f5a6bd5fcfafc752f0db241163147f39c5043fe941e7",
+  "ranked": 154,
+  "shortlisted": 10,
+  "regime": [
+    "sideways",
+    345,
+    345,
+    1.6004951808294197
+  ],
+  "empty_book_target_sum": 0.9999999999999999,
+  "observed_orders": null
+}
