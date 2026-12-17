@@ -412,6 +412,26 @@ def reserve_sale_followups(  # noqa: C901 - ordered risk vetoes and one-session 
                     state["events"][symbol] = event
 
 
+def issuer_retry_snapshot(states, day, lookup):
+    """At the decision close, pending sales continue to occupy their issuer."""
+    occupied = defaultdict(set)
+    unresolved = set()
+    for state in states:
+        sales, buys = state["pending"]
+        for flag, names in (
+            ("held", state["book"]),
+            ("pending_sale", sales),
+            ("pending_buy", buys),
+        ):
+            for name in names:
+                issuer = lookup(day, name)
+                if issuer is None:
+                    unresolved.add(name)
+                else:
+                    occupied[issuer].add(flag)
+    return occupied, unresolved
+
+
 def reserve_cash_shortfall_retries(  # noqa: C901 - fixed reservation funnel
     states,
     raw,
@@ -427,6 +447,11 @@ def reserve_cash_shortfall_retries(  # noqa: C901 - fixed reservation funnel
     """At T+1 close, reserve up to the original unfunded shares at the original limit."""
     day = featured[-1][i]
     sectors = featured[2]
+    issuer_lookup = evidence.get("issuer_at_close")
+    if issuer_lookup is not None and any(
+        state["review"] is not None for state in states
+    ):
+        occupied, unresolved = issuer_retry_snapshot(states, day, issuer_lookup)
     for state in states:
         review = state["review"]
         if review is None:
@@ -439,6 +464,11 @@ def reserve_cash_shortfall_retries(  # noqa: C901 - fixed reservation funnel
         original_budget = budget
         counts = Counter(sectors.get(name) for name in state["book"])
         slots = len(state["book"])
+        starting_issuers = (
+            {key: sorted(flags) for key, flags in occupied.items()}
+            if issuer_lookup is not None
+            else None
+        )
         for name, (requested, reserved, limit) in review["shortfalls"].items():
             held = name in state["book"]
             event = {
@@ -460,6 +490,9 @@ def reserve_cash_shortfall_retries(  # noqa: C901 - fixed reservation funnel
                 "kind": "cash_shortfall",
             }
             evidence["opportunities"].append(event)
+            issuer = issuer_lookup(day, name) if issuer_lookup is not None else None
+            if issuer_lookup is not None:
+                event["issuer"] = issuer
             veto = pullback_veto(day, name, actions, locks, blocked, announced)
             if not proceeds:
                 event["status"] = "no_completed_sales"
@@ -488,6 +521,11 @@ def reserve_cash_shortfall_retries(  # noqa: C901 - fixed reservation funnel
                     event["status"] = "cash_or_exposure_limit"
                 elif i + 1 == len(featured[-1]):
                     event["status"] = "pending_at_cutoff"
+                elif issuer_lookup is not None and (issuer is None or unresolved):
+                    event["status"] = "issuer_identity_unavailable"
+                elif issuer_lookup is not None and issuer in occupied:
+                    event["status"] = "issuer_already_occupied"
+                    event["issuer_occupancy"] = sorted(occupied[issuer])
                 else:
                     reserve = qty * limit * (1 + fee)
                     budget -= reserve
@@ -497,6 +535,8 @@ def reserve_cash_shortfall_retries(  # noqa: C901 - fixed reservation funnel
                         counts[sectors[name]] += 1
                     state["pending"][1][name] = (qty, limit)
                     state["events"][name] = event
+                    if issuer_lookup is not None:
+                        occupied[issuer].add("supplemental_pending_buy")
         evidence["reviews"].append(
             {
                 "review": review["review"],
@@ -506,6 +546,14 @@ def reserve_cash_shortfall_retries(  # noqa: C901 - fixed reservation funnel
                 "planned_sells": review["sells"],
                 "denied_names": len(review["shortfalls"]),
                 "shortlist_rows": review["shortlist_rows"],
+                **(
+                    {
+                        "issuer_snapshot": starting_issuers,
+                        "unresolved_issuers": sorted(unresolved),
+                    }
+                    if issuer_lookup is not None
+                    else {}
+                ),
             }
         )
 

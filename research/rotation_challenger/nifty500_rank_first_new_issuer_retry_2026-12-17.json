@@ -1,0 +1,730 @@
+{
+  "capital_inr": 1000000,
+  "engine_sha256": "cc954e986d0ee5d41e18917ab31618b5a5251c3a3cbe48842c337a88e3dc611a",
+  "reference_sha256": "bc7c560cf0ecc98402e97b1afed113623b72db6c790e9ec20be4991eb181fbe5",
+  "results": [
+    {
+      "arm": "native",
+      "bps": 25,
+      "comparison": null,
+      "completed_review_count": 0,
+      "ending_nav_inr": 4866976.867900005,
+      "fills_sha256": "2160762b5bc3e55680484de420f252b0b71b5fee8ab45d8c49b5bf71a0a330f3",
+      "held_unpriced_sessions": 0,
+      "issuer_vetoes_by_occupancy": {},
+      "metrics": {
+        "annual_return_pct": {
+          "2015": 18.284657500000034,
+          "2016": -7.860305509190835,
+          "2017": 19.14773809508077,
+          "2018": 1.0306729858343688,
+          "2019": 6.740144375881907,
+          "2020": 21.703006453444228,
+          "2021": 47.33436945068592,
+          "2022": -0.16138308011984792,
+          "2023": 36.6377058987696,
+          "2024": 10.650161099590715,
+          "2025": 6.476296335726728,
+          "2026": 20.597355171642164
+        },
+        "cagr": 14.15491281278638,
+        "closed_round_trips": 802,
+        "daily_regimes": {
+          "bear": {
+            "mean_daily_bps": 4.806264881663893,
+            "sessions": 823
+          },
+          "rally": {
+            "mean_daily_bps": 8.282500698171486,
+            "sessions": 1193
+          },
+          "sideways": {
+            "mean_daily_bps": 3.776782594053679,
+            "sessions": 945
+          }
+        },
+        "dd": -24.54074017932797,
+        "ever_unpriced_symbols": [],
+        "fees_inr": 237894.28922500016,
+        "fully_deployed_sessions": 0,
+        "held_unpriced_instrument_sessions": 0,
+        "held_unpriced_sessions": 0,
+        "idle_sessions": 1,
+        "mean_cash_pct": 37.892858807411024,
+        "mean_exposure_pct": 62.184872282942656,
+        "mean_holdings": 14.459979736575482,
+        "median_cash_pct": 35.859306390412684,
+        "median_exposure_pct": 64.22096982186464,
+        "new_entries": 815,
+        "open_instruments": 13,
+        "return_quality": {
+          "annualized_downside_deviation_pct": 12.000956960361673,
+          "current_underwater_sessions": 3,
+          "longest_completed_recovery_sessions": 496,
+          "longest_underwater_sessions": 495,
+          "positive_252_session_windows_pct": 71.29151291512915,
+          "underwater_pct": 92.97534616683552,
+          "worst_252_session_return_pct": -15.645392009626391
+        },
+        "sessions": 2961,
+        "terminal_unpriced_positions": [],
+        "turnover_inr": 190315431.38000008,
+        "win_rate_pct": 52.61845386533666
+      },
+      "nav_sha256": "50c91fac783f55dd95f748063affd43cfed14fa48cbfe35eed9b02211f1b4d86",
+      "opportunity_count": 0,
+      "opportunity_receipt_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "recovery": {
+        "max_drawdown_pct": 24.54074017932797,
+        "peak": "2024-07-15",
+        "peak_to_recovery_sessions": 478,
+        "recovery": "2026-06-19",
+        "trough": "2025-03-03",
+        "trough_to_recovery_sessions": 319
+      },
+      "retry_counts": {},
+      "unresolved_held_events": [],
+      "valid": true
+    },
+    {
+      "arm": "cash_shortfall",
+      "bps": 25,
+      "comparison": {
+        "comfortable_margin": false,
+        "comparisons": {
+          "cagr": "improves",
+          "dd": "regresses",
+          "win_rate_pct": "tie"
+        },
+        "deltas_pp": {
+          "cagr": 1.834598230326279,
+          "dd": -1.22259008081863,
+          "win_rate_pct": 0.814040413839544
+        },
+        "drawdown_ceiling_pass": false,
+        "material_improvement": true,
+        "status": "fail"
+      },
+      "completed_review_count": 592,
+      "ending_nav_inr": 5888793.721150006,
+      "fills_sha256": "b130337fdcb91bcffa713a2122c89ed7a1f5c5e57c77ea5bcee44ecdfcba6997",
+      "held_unpriced_sessions": 0,
+      "issuer_vetoes_by_occupancy": {},
+      "metrics": {
+        "annual_return_pct": {
+          "2015": 15.110008568750043,
+          "2016": -7.40085566813411,
+          "2017": 31.416500545458636,
+          "2018": 0.7355187655492035,
+          "2019": 6.210436005051934,
+          "2020": 27.890544427643583,
+          "2021": 51.62461109240193,
+          "2022": 2.240427995600469,
+          "2023": 42.553717608823675,
+          "2024": 11.053990866307029,
+          "2025": 3.743127107974953,
+          "2026": 20.671223810400498
+        },
+        "cagr": 15.989511043112659,
+        "closed_round_trips": 874,
+        "daily_regimes": {
+          "bear": {
+            "mean_daily_bps": 6.5274607613387925,
+            "sessions": 823
+          },
+          "rally": {
+            "mean_daily_bps": 9.120197669990356,
+            "sessions": 1193
+          },
+          "sideways": {
+            "mean_daily_bps": 3.7047769374809434,
+            "sessions": 945
+          }
+        },
+        "dd": -25.7633302601466,
+        "ever_unpriced_symbols": [],
+        "fees_inr": 335764.26353749994,
+        "fully_deployed_sessions": 0,
+        "held_unpriced_instrument_sessions": 0,
+        "held_unpriced_sessions": 0,
+        "idle_sessions": 1,
+        "mean_cash_pct": 28.694119593666922,
+        "mean_exposure_pct": 71.39512431172272,
+        "mean_holdings": 15.512326916582236,
+        "median_cash_pct": 26.693946006703428,
+        "median_exposure_pct": 73.39780124485263,
+        "new_entries": 887,
+        "open_instruments": 13,
+        "return_quality": {
+          "annualized_downside_deviation_pct": 13.655348861146683,
+          "current_underwater_sessions": 3,
+          "longest_completed_recovery_sessions": 494,
+          "longest_underwater_sessions": 493,
+          "positive_252_session_windows_pct": 69.81549815498155,
+          "underwater_pct": 92.46876055386694,
+          "worst_252_session_return_pct": -15.327389625649202
+        },
+        "sessions": 2961,
+        "terminal_unpriced_positions": [],
+        "turnover_inr": 268611410.83000004,
+        "win_rate_pct": 53.432494279176204
+      },
+      "nav_sha256": "3d575fac30c4d339830295aaf3f12e7610ed07b59246a7cc260e698f9dff7dd9",
+      "opportunity_count": 1754,
+      "opportunity_receipt_sha256": "7421e3a9feda4d250813a87234572a418e3e51a57b8494bf720444d8b1a140b6",
+      "recovery": {
+        "max_drawdown_pct": 25.7633302601466,
+        "peak": "2018-09-07",
+        "peak_to_recovery_sessions": 494,
+        "recovery": "2020-09-10",
+        "trough": "2020-03-23",
+        "trough_to_recovery_sessions": 117
+      },
+      "retry_counts": {
+        "partial": {
+          "entry_blocked": 1,
+          "eq_close_or_valuation_unavailable": 111,
+          "filled": 436,
+          "filled_notional_inr": 16250472.770000003,
+          "filled_shares": 64369,
+          "no_completed_sales": 3,
+          "over_limit": 99,
+          "unreserved_shares": 109027
+        },
+        "wholly_denied": {
+          "cash_or_exposure_limit": 2,
+          "entry_blocked": 2,
+          "eq_close_or_valuation_unavailable": 173,
+          "filled": 812,
+          "filled_notional_inr": 38766398.69999999,
+          "filled_shares": 73537,
+          "identity_action_or_pending_veto": 1,
+          "over_limit": 112,
+          "share_action": 1,
+          "slot_or_industry_cap": 1,
+          "unreserved_shares": 117749
+        }
+      },
+      "unresolved_held_events": [],
+      "valid": true
+    },
+    {
+      "arm": "new_issuer_only",
+      "bps": 25,
+      "comparison": {
+        "comfortable_margin": false,
+        "comparisons": {
+          "cagr": "tie",
+          "dd": "tie",
+          "win_rate_pct": "tie"
+        },
+        "deltas_pp": {
+          "cagr": 0.749549336617328,
+          "dd": -0.150980971918844,
+          "win_rate_pct": -0.40115896511493
+        },
+        "drawdown_ceiling_pass": true,
+        "material_improvement": false,
+        "status": "pass"
+      },
+      "comparison_to_unrestricted": {
+        "comfortable_margin": false,
+        "comparisons": {
+          "cagr": "regresses",
+          "dd": "improves",
+          "win_rate_pct": "regresses"
+        },
+        "deltas_pp": {
+          "cagr": -1.085048893708951,
+          "dd": 1.071609108899786,
+          "win_rate_pct": -1.215199378954474
+        },
+        "drawdown_ceiling_pass": true,
+        "material_improvement": true,
+        "status": "fail"
+      },
+      "completed_review_count": 592,
+      "ending_nav_inr": 5263012.997825004,
+      "fills_sha256": "a4cfced031d5dbfd0d3e588905bd3d413f88d19dece9437d527f8297841af8ab",
+      "held_unpriced_sessions": 0,
+      "issuer_vetoes_by_occupancy": {
+        "held": 893
+      },
+      "issuer_vetoes_by_year": {
+        "2015": 66,
+        "2016": 98,
+        "2017": 104,
+        "2018": 41,
+        "2019": 80,
+        "2020": 109,
+        "2021": 58,
+        "2022": 59,
+        "2023": 79,
+        "2024": 89,
+        "2025": 71,
+        "2026": 39
+      },
+      "metrics": {
+        "annual_return_pct": {
+          "2015": 19.20333911875003,
+          "2016": -7.147415752349373,
+          "2017": 21.78973547833285,
+          "2018": -0.8197196571481546,
+          "2019": 7.053889829152471,
+          "2020": 25.983426768480665,
+          "2021": 45.12062359388376,
+          "2022": 1.0922099853790446,
+          "2023": 40.00277022091965,
+          "2024": 8.783882760314054,
+          "2025": 8.557580937708131,
+          "2026": 20.335002015413984
+        },
+        "cagr": 14.904462149403708,
+        "closed_round_trips": 902,
+        "daily_regimes": {
+          "bear": {
+            "mean_daily_bps": 4.970790787055262,
+            "sessions": 823
+          },
+          "rally": {
+            "mean_daily_bps": 8.704288271657463,
+            "sessions": 1193
+          },
+          "sideways": {
+            "mean_daily_bps": 3.9987066678749943,
+            "sessions": 945
+          }
+        },
+        "dd": -24.691721151246814,
+        "ever_unpriced_symbols": [],
+        "fees_inr": 264851.21973749995,
+        "fully_deployed_sessions": 0,
+        "held_unpriced_instrument_sessions": 0,
+        "held_unpriced_sessions": 0,
+        "idle_sessions": 1,
+        "mean_cash_pct": 35.845701222565246,
+        "mean_exposure_pct": 64.23459201745656,
+        "mean_holdings": 15.393448159405606,
+        "median_cash_pct": 33.78627735689044,
+        "median_exposure_pct": 66.29659338484062,
+        "new_entries": 915,
+        "open_instruments": 13,
+        "return_quality": {
+          "annualized_downside_deviation_pct": 12.261039821562056,
+          "current_underwater_sessions": 3,
+          "longest_completed_recovery_sessions": 496,
+          "longest_underwater_sessions": 495,
+          "positive_252_session_windows_pct": 71.29151291512915,
+          "underwater_pct": 92.40121580547113,
+          "worst_252_session_return_pct": -15.808465963531592
+        },
+        "sessions": 2961,
+        "terminal_unpriced_positions": [],
+        "turnover_inr": 211880975.79000005,
+        "win_rate_pct": 52.21729490022173
+      },
+      "nav_sha256": "1595d7b454457cfe84e54cfbf3fdfd9f0935ea12e9b55c4d32192ae33fc920ad",
+      "opportunity_count": 1432,
+      "opportunity_receipt_sha256": "b279f240c62179b40b47c33b6dd077453163cb1912280bc633e03307b494b3ce",
+      "recovery": {
+        "max_drawdown_pct": 24.691721151246814,
+        "peak": "2024-07-15",
+        "peak_to_recovery_sessions": 462,
+        "recovery": "2026-05-27",
+        "trough": "2025-03-03",
+        "trough_to_recovery_sessions": 303
+      },
+      "retry_counts": {
+        "partial": {
+          "eq_close_or_valuation_unavailable": 100,
+          "filled": 1,
+          "filled_notional_inr": 63911.25,
+          "filled_shares": 1035,
+          "issuer_already_occupied": 468,
+          "no_completed_sales": 3,
+          "unreserved_shares": 79674
+        },
+        "wholly_denied": {
+          "entry_blocked": 2,
+          "eq_close_or_valuation_unavailable": 169,
+          "filled": 230,
+          "filled_notional_inr": 11317705.750000004,
+          "filled_shares": 23306,
+          "identity_action_or_pending_veto": 1,
+          "issuer_already_occupied": 425,
+          "over_limit": 32,
+          "slot_or_industry_cap": 1,
+          "unreserved_shares": 88644
+        }
+      },
+      "strict_drawdown_pass": true,
+      "unresolved_held_events": [],
+      "valid": true
+    },
+    {
+      "arm": "native",
+      "bps": 50,
+      "comparison": null,
+      "completed_review_count": 0,
+      "ending_nav_inr": 4364199.873325009,
+      "fills_sha256": "96eb841e0a9111b443fc1c25ecab4b304e62b08b095d78004fe97ad817f5b692",
+      "held_unpriced_sessions": 0,
+      "issuer_vetoes_by_occupancy": {},
+      "metrics": {
+        "annual_return_pct": {
+          "2015": 17.25989476250005,
+          "2016": -8.707419144184014,
+          "2017": 18.552928641868217,
+          "2018": 0.33330009213645706,
+          "2019": 5.8060021144608065,
+          "2020": 20.05972291870446,
+          "2021": 45.99898556220437,
+          "2022": -0.9232806481259792,
+          "2023": 35.33954821210412,
+          "2024": 9.391505854794936,
+          "2025": 5.308335268166475,
+          "2026": 19.636058230667253
+        },
+        "cagr": 13.118339245958644,
+        "closed_round_trips": 808,
+        "daily_regimes": {
+          "bear": {
+            "mean_daily_bps": 4.451130833533526,
+            "sessions": 823
+          },
+          "rally": {
+            "mean_daily_bps": 7.87634233352873,
+            "sessions": 1193
+          },
+          "sideways": {
+            "mean_daily_bps": 3.4378430684732812,
+            "sessions": 945
+          }
+        },
+        "dd": -25.219475355752397,
+        "ever_unpriced_symbols": [],
+        "fees_inr": 445473.31605000026,
+        "fully_deployed_sessions": 0,
+        "held_unpriced_instrument_sessions": 0,
+        "held_unpriced_sessions": 0,
+        "idle_sessions": 1,
+        "mean_cash_pct": 37.942676512022025,
+        "mean_exposure_pct": 62.212855627045585,
+        "mean_holdings": 14.493752110773388,
+        "median_cash_pct": 36.023691164131876,
+        "median_exposure_pct": 64.13665046202318,
+        "new_entries": 821,
+        "open_instruments": 13,
+        "return_quality": {
+          "annualized_downside_deviation_pct": 12.003106261382488,
+          "current_underwater_sessions": 3,
+          "longest_completed_recovery_sessions": 510,
+          "longest_underwater_sessions": 509,
+          "positive_252_session_windows_pct": 68.96678966789668,
+          "underwater_pct": 93.54947652819993,
+          "worst_252_session_return_pct": -16.688329033374995
+        },
+        "sessions": 2961,
+        "terminal_unpriced_positions": [],
+        "turnover_inr": 178189326.41999996,
+        "win_rate_pct": 51.98019801980198
+      },
+      "nav_sha256": "218de9091467f3ed87d786f523cfafbc2b7fa606f079c4c44fda62b180c436d8",
+      "opportunity_count": 0,
+      "opportunity_receipt_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "recovery": {
+        "max_drawdown_pct": 25.219475355752397,
+        "peak": "2024-07-15",
+        "peak_to_recovery_sessions": 491,
+        "recovery": "2026-07-09",
+        "trough": "2025-03-03",
+        "trough_to_recovery_sessions": 332
+      },
+      "retry_counts": {},
+      "unresolved_held_events": [],
+      "valid": true
+    },
+    {
+      "arm": "cash_shortfall",
+      "bps": 50,
+      "comparison": {
+        "comfortable_margin": false,
+        "comparisons": {
+          "cagr": "improves",
+          "dd": "regresses",
+          "win_rate_pct": "tie"
+        },
+        "deltas_pp": {
+          "cagr": 1.796049042252612,
+          "dd": -1.772555875646799,
+          "win_rate_pct": 0.36265912305516
+        },
+        "drawdown_ceiling_pass": false,
+        "material_improvement": true,
+        "status": "fail"
+      },
+      "completed_review_count": 592,
+      "ending_nav_inr": 5268450.217500012,
+      "fills_sha256": "6a16fba582cdb1136c2d94f2c92e7913e7a23e1a4736ba8600190f48610755b6",
+      "held_unpriced_sessions": 0,
+      "issuer_vetoes_by_occupancy": {},
+      "metrics": {
+        "annual_return_pct": {
+          "2015": 13.628456912500052,
+          "2016": -8.594906485459441,
+          "2017": 29.533700106881945,
+          "2018": -0.21621731686152224,
+          "2019": 5.027402167421147,
+          "2020": 26.33624173380977,
+          "2021": 51.64798837057531,
+          "2022": 1.8846217211706762,
+          "2023": 41.03569146668256,
+          "2024": 10.060788018031408,
+          "2025": 3.064812561956165,
+          "2026": 19.656061547988468
+        },
+        "cagr": 14.914388288211256,
+        "closed_round_trips": 875,
+        "daily_regimes": {
+          "bear": {
+            "mean_daily_bps": 6.452657074705496,
+            "sessions": 823
+          },
+          "rally": {
+            "mean_daily_bps": 8.66296904023154,
+            "sessions": 1193
+          },
+          "sideways": {
+            "mean_daily_bps": 3.1926401981202672,
+            "sessions": 945
+          }
+        },
+        "dd": -26.992031231399196,
+        "ever_unpriced_symbols": [],
+        "fees_inr": 623268.0916249999,
+        "fully_deployed_sessions": 0,
+        "held_unpriced_instrument_sessions": 0,
+        "held_unpriced_sessions": 0,
+        "idle_sessions": 1,
+        "mean_cash_pct": 28.584380411937524,
+        "mean_exposure_pct": 71.59460610332077,
+        "mean_holdings": 15.52178318135765,
+        "median_cash_pct": 26.270162418507514,
+        "median_exposure_pct": 73.9146241418471,
+        "new_entries": 888,
+        "open_instruments": 13,
+        "return_quality": {
+          "annualized_downside_deviation_pct": 13.746976998613498,
+          "current_underwater_sessions": 3,
+          "longest_completed_recovery_sessions": 496,
+          "longest_underwater_sessions": 495,
+          "positive_252_session_windows_pct": 68.30258302583026,
+          "underwater_pct": 92.97534616683552,
+          "worst_252_session_return_pct": -16.124782852306772
+        },
+        "sessions": 2961,
+        "terminal_unpriced_positions": [],
+        "turnover_inr": 249307236.65000007,
+        "win_rate_pct": 52.34285714285714
+      },
+      "nav_sha256": "765a2d3b6e309237a3e44a97b655a3d93f4515181d226b6fbfc4323cdda3c9cc",
+      "opportunity_count": 1752,
+      "opportunity_receipt_sha256": "1a3fd340173894ae727d7a9ce5d1280ee5be355393b4c12c07aeb05c948dd4cd",
+      "recovery": {
+        "max_drawdown_pct": 26.992031231399196,
+        "peak": "2018-09-07",
+        "peak_to_recovery_sessions": 496,
+        "recovery": "2020-09-14",
+        "trough": "2020-03-23",
+        "trough_to_recovery_sessions": 119
+      },
+      "retry_counts": {
+        "partial": {
+          "entry_blocked": 1,
+          "eq_close_or_valuation_unavailable": 105,
+          "filled": 448,
+          "filled_notional_inr": 16275462.940000005,
+          "filled_shares": 62780,
+          "no_completed_sales": 4,
+          "over_limit": 95,
+          "unreserved_shares": 104667
+        },
+        "wholly_denied": {
+          "cash_or_exposure_limit": 1,
+          "entry_blocked": 2,
+          "eq_close_or_valuation_unavailable": 167,
+          "filled": 813,
+          "filled_notional_inr": 35796925.300000004,
+          "filled_shares": 68966,
+          "identity_action_or_pending_veto": 1,
+          "over_limit": 113,
+          "share_action": 1,
+          "slot_or_industry_cap": 1,
+          "unreserved_shares": 106701
+        }
+      },
+      "unresolved_held_events": [],
+      "valid": true
+    },
+    {
+      "arm": "new_issuer_only",
+      "bps": 50,
+      "comparison": {
+        "comfortable_margin": false,
+        "comparisons": {
+          "cagr": "tie",
+          "dd": "tie",
+          "win_rate_pct": "tie"
+        },
+        "deltas_pp": {
+          "cagr": 0.73225585005312,
+          "dd": -0.558907422350718,
+          "win_rate_pct": -0.86661227369953
+        },
+        "drawdown_ceiling_pass": false,
+        "material_improvement": false,
+        "status": "fail"
+      },
+      "comparison_to_unrestricted": {
+        "comfortable_margin": false,
+        "comparisons": {
+          "cagr": "regresses",
+          "dd": "improves",
+          "win_rate_pct": "regresses"
+        },
+        "deltas_pp": {
+          "cagr": -1.063793192199492,
+          "dd": 1.213648453296081,
+          "win_rate_pct": -1.22927139675469
+        },
+        "drawdown_ceiling_pass": false,
+        "material_improvement": true,
+        "status": "fail"
+      },
+      "completed_review_count": 592,
+      "ending_nav_inr": 4714130.707400009,
+      "fills_sha256": "c0babb2f8134fd8d76ba6bb78e6293c072b2c36cc2f4b422535c6d61cf262c23",
+      "held_unpriced_sessions": 0,
+      "issuer_vetoes_by_occupancy": {
+        "held": 895
+      },
+      "issuer_vetoes_by_year": {
+        "2015": 65,
+        "2016": 98,
+        "2017": 106,
+        "2018": 39,
+        "2019": 78,
+        "2020": 109,
+        "2021": 55,
+        "2022": 60,
+        "2023": 81,
+        "2024": 96,
+        "2025": 70,
+        "2026": 38
+      },
+      "metrics": {
+        "annual_return_pct": {
+          "2015": 18.11132750000004,
+          "2016": -7.320315403279098,
+          "2017": 19.4647704097223,
+          "2018": -1.430281996094418,
+          "2019": 5.8695252030900535,
+          "2020": 24.227215003660252,
+          "2021": 48.01624961561293,
+          "2022": -1.3210866095077822,
+          "2023": 38.90271322522598,
+          "2024": 6.934068343291866,
+          "2025": 7.140563631435781,
+          "2026": 19.629955263646394
+        },
+        "cagr": 13.850595096011764,
+        "closed_round_trips": 898,
+        "daily_regimes": {
+          "bear": {
+            "mean_daily_bps": 4.781420141771368,
+            "sessions": 823
+          },
+          "rally": {
+            "mean_daily_bps": 8.327612226199312,
+            "sessions": 1193
+          },
+          "sideways": {
+            "mean_daily_bps": 3.4727483875838994,
+            "sessions": 945
+          }
+        },
+        "dd": -25.778382778103115,
+        "ever_unpriced_symbols": [],
+        "fees_inr": 495418.2872249999,
+        "fully_deployed_sessions": 0,
+        "held_unpriced_instrument_sessions": 0,
+        "held_unpriced_sessions": 0,
+        "idle_sessions": 1,
+        "mean_cash_pct": 35.95699243996704,
+        "mean_exposure_pct": 64.20351635091023,
+        "mean_holdings": 15.361702127659575,
+        "median_cash_pct": 33.54632456299632,
+        "median_exposure_pct": 66.62022600200869,
+        "new_entries": 911,
+        "open_instruments": 13,
+        "return_quality": {
+          "annualized_downside_deviation_pct": 12.274568690206216,
+          "current_underwater_sessions": 3,
+          "longest_completed_recovery_sessions": 497,
+          "longest_underwater_sessions": 496,
+          "positive_252_session_windows_pct": 68.63468634686348,
+          "underwater_pct": 92.94157379263763,
+          "worst_252_session_return_pct": -17.810552125802648
+        },
+        "sessions": 2961,
+        "terminal_unpriced_positions": [],
+        "turnover_inr": 198167314.89000005,
+        "win_rate_pct": 51.11358574610245
+      },
+      "nav_sha256": "ab87a8f1c0532253428a74f123fb38a3212692cc21a339c65a8a2ac801b24f1d",
+      "opportunity_count": 1424,
+      "opportunity_receipt_sha256": "d3cad71151f787032ac0bc0efa2b1e1c4d36bd4a9ede422977159594b61bec30",
+      "recovery": {
+        "max_drawdown_pct": 25.778382778103115,
+        "peak": "2024-07-15",
+        "peak_to_recovery_sessions": 479,
+        "recovery": "2026-06-22",
+        "trough": "2025-03-03",
+        "trough_to_recovery_sessions": 320
+      },
+      "retry_counts": {
+        "partial": {
+          "eq_close_or_valuation_unavailable": 95,
+          "filled": 1,
+          "filled_notional_inr": 52178.75,
+          "filled_shares": 845,
+          "issuer_already_occupied": 471,
+          "no_completed_sales": 3,
+          "unreserved_shares": 75695
+        },
+        "wholly_denied": {
+          "entry_blocked": 2,
+          "eq_close_or_valuation_unavailable": 167,
+          "filled": 224,
+          "filled_notional_inr": 10602530.9,
+          "filled_shares": 20896,
+          "identity_action_or_pending_veto": 1,
+          "issuer_already_occupied": 424,
+          "over_limit": 35,
+          "slot_or_industry_cap": 1,
+          "unreserved_shares": 80553
+        }
+      },
+      "strict_drawdown_pass": false,
+      "unresolved_held_events": [],
+      "valid": true
+    }
+  ],
+  "runner_sha256": "3e1db241094f54e82bbd31da93979e42642b01a125a6c12b64954548b7f219e4",
+  "sessions": 2961,
+  "unrestricted_sha256": "5861dabe5b2a003caca1f67d4e2554cc6b809fd24dc60872b82b72f9eb93db03",
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ]
+}

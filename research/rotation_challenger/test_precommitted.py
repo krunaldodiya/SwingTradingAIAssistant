@@ -1983,3 +1983,106 @@ def test_cash_shortfall_retry_blocks_verified_transfer_and_pending_units():
         days[2]: set(),
         days[3]: {"U"},
     }
+
+
+def test_new_issuer_binding_is_causal_across_tickers_and_share_classes():
+    first = date(2025, 1, 2)
+    later = date(2025, 5, 1)
+    data = {
+        "OLD": SimpleNamespace(bars=[SimpleNamespace(session=first)]),
+        "RENAMED": SimpleNamespace(bars=[SimpleNamespace(session=later)]),
+        "DVR": SimpleNamespace(bars=[SimpleNamespace(session=later)]),
+    }
+    lookup = research.dated_retry_issuer_lookup(
+        data,
+        {"INE123A01018": "OLD", "INE123A01026": "RENAMED", "IN9123A01018": "DVR"},
+    )
+    assert lookup(first, "OLD") == "123A"
+    assert lookup(first, "RENAMED") is None
+    assert lookup(first, "DVR") is None
+    assert {lookup(later, name) for name in data} == {"123A"}
+    assert lookup(later, "UNKNOWN") is None
+
+
+@pytest.mark.parametrize("unknown_position", [False, True])
+def test_new_issuer_retry_checks_all_sleeves_and_keeps_pending_sales_occupied(
+    unknown_position,
+):
+    day = date(2025, 1, 3)
+    series = SimpleNamespace(date_to_idx={day: 0}, bars=[SimpleNamespace(volume=1000)])
+    candidates = dict.fromkeys(
+        ["HELD_CLASS", "QUEUED_CLASS", "FIRST", "SECOND"], (2, 0, 100)
+    )
+    issuers = {
+        "HELD_CLASS": "A",
+        "HELD_OTHER": "A",
+        "QUEUED_CLASS": "B",
+        "QUEUED_OTHER": "B",
+        "FIRST": "C",
+        "SECOND": "C",
+    }
+    review = {
+        "review": "2025-01-02",
+        "shortfalls": candidates,
+        "held": frozenset(),
+        "sale_proceeds": 500,
+        "sells": {},
+        "weights": dict.fromkeys(candidates, 0.2),
+        "shortlist_rows": len(candidates),
+    }
+    requesting = {
+        "review": review,
+        "sleeve": 0,
+        "book": {},
+        "pending": ({}, {}),
+        "events": {},
+        "cash": 1000,
+        "equity": 1000,
+        "gross_mark": 0,
+        "missing": False,
+    }
+    other = [
+        {"review": None, "book": {"HELD_OTHER": 3}, "pending": ({"HELD_OTHER": 3}, {})},
+        {"review": None, "book": {}, "pending": ({}, {"QUEUED_OTHER": (2, 100)})},
+        {
+            "review": None,
+            "book": {"UNKNOWN": 1} if unknown_position else {},
+            "pending": ({}, {}),
+        },
+    ]
+    audit = {
+        "reviews": [],
+        "opportunities": [],
+        "retry_blocks": {},
+        "issuer_at_close": lambda _day, name: issuers.get(name),
+    }
+    panel = (
+        dict.fromkeys(candidates, series),
+        (),
+        dict.fromkeys(candidates, "a"),
+        None,
+        [day, date(2025, 1, 6)],
+    )
+    core.reserve_cash_shortfall_retries(
+        [requesting, *other], panel[0], panel, 0, 0.00125, audit, {}, {}, {}, {}
+    )
+    groups = {row["symbol"]: row for row in audit["opportunities"]}
+    if unknown_position:
+        assert requesting["pending"][1] == {}
+        assert {row["status"] for row in groups.values()} == {
+            "issuer_identity_unavailable"
+        }
+    else:
+        assert requesting["pending"][1] == {"FIRST": (2, 100)}
+        assert groups["HELD_CLASS"]["issuer_occupancy"] == ["held", "pending_sale"]
+        assert groups["QUEUED_CLASS"]["issuer_occupancy"] == ["pending_buy"]
+        assert groups["SECOND"]["issuer_occupancy"] == ["supplemental_pending_buy"]
+        assert research.verify_retry_issuer_absence(audit) == {
+            "held": 1,
+            "pending_sale": 1,
+            "pending_buy": 1,
+            "supplemental_pending_buy": 1,
+        }
+        groups["SECOND"]["reserved_inr"] = 200.25
+        with pytest.raises(ValueError, match="existing or unknown issuer"):
+            research.verify_retry_issuer_absence(audit)

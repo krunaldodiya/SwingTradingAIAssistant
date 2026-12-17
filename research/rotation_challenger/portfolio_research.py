@@ -9364,6 +9364,49 @@ def verify_cash_shortfall_retries(days, fills, evidence, bps):  # noqa: C901 - f
         raise ValueError("cash-shortfall opportunity count differs")
 
 
+def dated_retry_issuer_lookup(data, key_by_isin):
+    """Bind replay securities to issuer IDs using their first admitted session."""
+    bindings = {}
+    for isin, name in key_by_isin.items():
+        if name not in data or not data[name].bars:
+            continue
+        if not _valid_isin(isin) or not isin.startswith(("INE", "IN9")):
+            continue
+        if name in bindings:
+            raise ValueError("ambiguous cash-shortfall issuer binding")
+        bindings[name] = (data[name].bars[0].session, isin[3:7])
+
+    def lookup(day, name):
+        active = bindings.get(name)
+        return active[1] if active is not None and active[0] <= day else None
+
+    return lookup
+
+
+def verify_retry_issuer_absence(evidence):
+    reviews = {(r["review"], r["sleeve"]): r for r in evidence["reviews"]}
+    used = set()
+    counts = Counter()
+    for event in evidence["opportunities"]:
+        decision = event["decision"]
+        issuer = event["issuer"]
+        review = reviews[event["review"], event["sleeve"]]
+        existing = set(review["issuer_snapshot"].get(issuer, ()))
+        if (decision, issuer) in used:
+            existing.add("supplemental_pending_buy")
+        if event["status"] == "issuer_already_occupied":
+            if not existing or existing != set(event["issuer_occupancy"]):
+                raise ValueError("incorrect retry issuer occupancy veto")
+            counts.update(existing)
+        if "reserved_inr" in event:
+            if issuer is None or existing or review["unresolved_issuers"]:
+                raise ValueError(
+                    "retry reservation was exposed to an existing or unknown issuer"
+                )
+            used.add((decision, issuer))
+    return counts
+
+
 def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native accounts and audit permissions
     panel,
     features,
@@ -9377,6 +9420,8 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
     bonus,
     uncertain,
     verified_marks,
+    *,
+    restricted_issuer_lookup=None,
 ):
     days = panel[-1]
     source = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
@@ -9398,6 +9443,21 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
     retry_blocks = cash_shortfall_retry_blocks(
         days, actions, transfers, bonus, uncertain
     )
+    restricted = restricted_issuer_lookup is not None
+    prior_path = study.HERE / "nifty500_rank_first_cash_shortfall_retry_2026-12-17.json"
+    prior_bytes = prior_path.read_bytes() if restricted else None
+    prior = json.loads(prior_bytes) if restricted else None
+    if restricted and (
+        prior["reference_sha256"] != hashlib.sha256(source_bytes).hexdigest()
+        or prior["window"] != previous["window"]
+        or prior["sessions"] != len(days)
+    ):
+        raise ValueError("restricted retry controls differ in frozen dates or inputs")
+    arms = (
+        ("native", "cash_shortfall", "new_issuer_only")
+        if restricted
+        else ("native", "cash_shortfall")
+    )
     results = []
     for bps in (25, 50):
         reference = next(
@@ -9405,9 +9465,11 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
             for row in previous["results"]
             if row["arm"] == "reference" and row["bps"] == bps
         )
-        native_metrics = None
-        for arm in ("native", "cash_shortfall"):
+        native_metrics = unrestricted_metrics = None
+        for arm in arms:
             audit = {"reviews": [], "opportunities": [], "retry_blocks": retry_blocks}
+            if arm == "new_issuer_only":
+                audit["issuer_at_close"] = restricted_issuer_lookup
             curve, fills = matrix_account(
                 panel,
                 features,
@@ -9425,11 +9487,16 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
                 whole_shares=True,
                 position_transfers=transfers,
                 bonus_trade_restrictions=bonus,
-                followup=(arm, features, audit) if arm == "cash_shortfall" else None,
+                followup=("cash_shortfall", features, audit)
+                if arm != "native"
+                else None,
             )
             check_eq_chronology_fills(fills, verified_marks)
-            if arm == "cash_shortfall":
+            if arm != "native":
                 verify_cash_shortfall_retries(days, fills, audit, bps)
+            issuer_vetoes = (
+                verify_retry_issuer_absence(audit) if arm == "new_issuer_only" else {}
+            )
             metrics, _ = summarize(
                 panel,
                 curve,
@@ -9453,6 +9520,8 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
                 ):
                     raise ValueError("cash-shortfall native control differs")
                 native_metrics = metrics
+            if arm == "cash_shortfall":
+                unrestricted_metrics = metrics if valid else None
             categories = defaultdict(Counter)
             for event in audit["opportunities"]:
                 status = event["status"]
@@ -9487,6 +9556,37 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
                     "nav_sha256": paper_digest(curve),
                 }
             )
+            if restricted:
+                record = results[-1]
+                if arm != "new_issuer_only":
+                    saved = next(
+                        row
+                        for row in prior["results"]
+                        if row["arm"] == arm and row["bps"] == bps
+                    )
+                    if record != saved:
+                        raise ValueError(
+                            f"issuer trial changed the frozen {arm} control at {bps} bps"
+                        )
+                record["completed_review_count"] = len(record.pop("review_audit"))
+                events = record.pop("opportunities")
+                record["opportunity_count"] = len(events)
+                record["opportunity_receipt_sha256"] = paper_digest(events)
+                record["issuer_vetoes_by_occupancy"] = issuer_vetoes
+                if arm == "new_issuer_only":
+                    record["strict_drawdown_pass"] = (
+                        valid and metrics["dd"] > -practical_gates.DRAWDOWN_CEILING
+                    )
+                    record["issuer_vetoes_by_year"] = Counter(
+                        row["decision"][:4]
+                        for row in events
+                        if row["status"] == "issuer_already_occupied"
+                    )
+                    record["comparison_to_unrestricted"] = (
+                        practical_gates.compare(metrics, unrestricted_metrics)
+                        if valid and unrestricted_metrics is not None
+                        else None
+                    )
             print(f"cash-shortfall {arm} at {bps} bps valid={valid}", flush=True)
     payload = {
         "window": previous["window"],
@@ -9499,7 +9599,10 @@ def expanded_cash_shortfall_retry(  # noqa: C901 - compare frozen native account
             Path(precommitted.__file__).read_bytes()
         ).hexdigest(),
     }
-    path = study.HERE / "nifty500_rank_first_cash_shortfall_retry_2026-12-17.json"
+    path = prior_path
+    if restricted:
+        payload["unrestricted_sha256"] = hashlib.sha256(prior_bytes).hexdigest()
+        path = study.HERE / "nifty500_rank_first_new_issuer_retry_2026-12-17.json"
     content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     try:
         with path.open("x") as output:
@@ -16164,6 +16267,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "signed_volume",
             "correlation",
             "cash_shortfall_retry",
+            "new_issuer_retry",
             "daily_entry",
             "daily_entry_bear",
         }
@@ -16348,6 +16452,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "signed_volume",
             "correlation",
             "cash_shortfall_retry",
+            "new_issuer_retry",
             "daily_entry",
             "daily_entry_bear",
         }:
@@ -16358,6 +16463,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "signed_volume",
                 "correlation",
                 "cash_shortfall_retry",
+                "new_issuer_retry",
                 "daily_entry",
                 "daily_entry_bear",
             }
@@ -16409,6 +16515,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "signed_volume",
                 "correlation",
                 "cash_shortfall_retry",
+                "new_issuer_retry",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -16639,6 +16746,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "signed_volume",
                 "correlation",
                 "cash_shortfall_retry",
+                "new_issuer_retry",
                 "daily_entry",
                 "daily_entry_bear",
             }:
@@ -16647,7 +16755,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                     day: {**expanded_marks.get(day, {}), **be_marks.get(day, {})}
                     for day in days
                 }
-                if residual_trial == "cash_shortfall_retry":
+                if residual_trial in {"cash_shortfall_retry", "new_issuer_retry"}:
                     expanded_cash_shortfall_retry(
                         expanded,
                         features,
@@ -16661,6 +16769,11 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         bonus,
                         uncertain,
                         be_marks,
+                        restricted_issuer_lookup=(
+                            dated_retry_issuer_lookup(expanded[0], key_by_isin)
+                            if residual_trial == "new_issuer_retry"
+                            else None
+                        ),
                     )
                 elif residual_trial in {"daily_entry", "daily_entry_bear"}:
                     expanded_daily_fresh_entries(
@@ -20325,6 +20438,7 @@ if __name__ == "__main__":
         "--nifty500-signed-volume-confirmation",
         "--nifty500-rank-first-correlation",
         "--nifty500-rank-first-cash-shortfall-retry",
+        "--nifty500-rank-first-new-issuer-retry",
         "--nifty500-daily-fresh-entries",
         "--nifty500-daily-fresh-entries-bear-only",
     }:
@@ -20344,6 +20458,7 @@ if __name__ == "__main__":
                 "--nifty500-signed-volume-confirmation": "signed_volume",
                 "--nifty500-rank-first-correlation": "correlation",
                 "--nifty500-rank-first-cash-shortfall-retry": "cash_shortfall_retry",
+                "--nifty500-rank-first-new-issuer-retry": "new_issuer_retry",
                 "--nifty500-daily-fresh-entries": "daily_entry",
                 "--nifty500-daily-fresh-entries-bear-only": "daily_entry_bear",
             }.get(sys.argv[1], "timing"),
