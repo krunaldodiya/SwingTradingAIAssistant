@@ -12720,12 +12720,26 @@ def paper_entry_summary(  # noqa: C901 - preserve separate calendar, action and 
         }
         and cash is not None
     )
+    confirmed = forward_check is not None
+    if confirmed and (
+        forward_check["status"] != "CONFIRMED_PREOPEN"
+        or not report.get("planned_next_session")
+        or forward_check["confirmed_session"] != report["planned_next_session"]
+        or forward_check["confirmed_open"] != report["planned_next_open"]
+        or forward_check["planned_receipt_digest"]
+        != report["forward_calendar_receipt_digest"]
+    ):
+        raise ValueError("morning summary differs from the original planned opening")
     preview = report["scheduled_sleeve_preview"] or {}
     plan = {row["symbol"]: row for row in preview.get("additions", [])}
     rows = []
     for item in report["signal_candidates"]:
         name = item["symbol"]
-        reasons = list(item["reasons"])
+        reasons = [
+            reason
+            for reason in item["reasons"]
+            if not confirmed or reason != "NEXT_SESSION_CALENDAR_UNVERIFIED"
+        ]
         if late_projection and "NEXT_OPEN_HAS_PASSED" not in reasons:
             reasons.append("NEXT_OPEN_HAS_PASSED")
         if name in vetoes:
@@ -12735,14 +12749,21 @@ def paper_entry_summary(  # noqa: C901 - preserve separate calendar, action and 
             if gate == "ACTION_COVERAGE_UNVERIFIED":
                 reasons.append(gate)
         if (
-            not report["next_session"]
+            not confirmed
+            and not report["next_session"]
             and "NEXT_SESSION_CALENDAR_UNVERIFIED" not in reasons
         ):
             reasons.append("NEXT_SESSION_CALENDAR_UNVERIFIED")
         if not verified:
             reasons.append("UNVERIFIED_CAPACITY")
         if report["review_status"] != "SIMULATED_REBALANCE_PREVIEW":
-            reasons.append(report["review_status"])
+            if (
+                confirmed
+                and report["review_status"] == "REVIEW_DUE_NEXT_SESSION_UNVERIFIED"
+            ):
+                reasons.append("NO_SEALED_EVENING_ALLOCATION")
+            else:
+                reasons.append(report["review_status"])
         if item["signal"] != "QUALIFIED" or item["next_open_entry"] != "QUALIFIED":
             reasons.append("ENTRY_NOT_QUALIFIED")
         if not reasons and name not in plan:
@@ -12754,6 +12775,7 @@ def paper_entry_summary(  # noqa: C901 - preserve separate calendar, action and 
                 "symbol": name,
                 "signal": item["signal"],
                 "next_open_entry": item["next_open_entry"],
+                "evening_reasons": list(item["reasons"]),
                 "status": "PREVIEW_ONLY" if addition else "NO_PAPER_ENTRY",
                 "hypothetical_shares": addition["shares"] if addition else None,
                 "preview_cost_limit_inr": addition["maximum_reserved_inr"]
@@ -12780,6 +12802,10 @@ def paper_entry_summary(  # noqa: C901 - preserve separate calendar, action and 
         "cash_before_inr": sum(cash.values()) if verified else None,
         "reservation_state": report["daily_reservation_state"],
         "ranked": len(rows),
+        "qualified_signals": sum(row["signal"] == "QUALIFIED" for row in rows),
+        "blocked_reason_counts": dict(
+            Counter(reason for row in rows for reason in sorted(set(row["reasons"])))
+        ),
         "preview_count": sum(row["status"] == "PREVIEW_ONLY" for row in rows),
         "candidates": rows,
     }

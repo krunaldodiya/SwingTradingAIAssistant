@@ -4339,6 +4339,24 @@ def test_forward_handoff_confirms_calendar_and_applies_action_veto_without_sizin
         row["hypothetical_shares"] is None
         for row in report["paper_summary"]["candidates"]
     )
+    summary = report["paper_summary"]
+    assert summary["qualified_signals"] == 2
+    reasons = summary["blocked_reason_counts"]
+    assert "NEXT_SESSION_CALENDAR_UNVERIFIED" not in reasons
+    assert reasons["NO_SEALED_EVENING_ALLOCATION"] == 2
+    assert reasons["MORNING_ACTION_VETO"] == 1
+    assert reasons["ACTION_COVERAGE_UNVERIFIED"] == 1
+    assert all(
+        row["evening_reasons"] == ["NEXT_SESSION_CALENDAR_UNVERIFIED"]
+        for row in summary["candidates"]
+    )
+    evening = r.paper_entry_summary(report["assessment"])
+    assert evening["blocked_reason_counts"]["NEXT_SESSION_CALENDAR_UNVERIFIED"] == 2
+    with pytest.raises(ValueError, match="original planned opening"):
+        r.paper_entry_summary(
+            report["assessment"],
+            forward_check={**check, "confirmed_session": "2027-01-01"},
+        )
     assert case.path.read_bytes() == sealed
 
 
