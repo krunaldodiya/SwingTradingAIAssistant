@@ -3,6 +3,7 @@ from datetime import date
 import delivery_costs
 import portfolio_research as engine
 import pytest
+import verify_delivery_chronology as audit
 
 
 def grid():
@@ -40,3 +41,14 @@ def test_session_or_reference_drift_rejected_even_if_phase_matches():
         check(days, scored[4:], engine.daily_chronology_schedule(days, scored[4:]))
     with pytest.raises(ValueError):
         check(days, scored[:5] + scored[6:], schedule)
+
+
+def test_frozen_chronology_totals_and_reject_fee_change():
+
+    audit.main()
+    row = audit.json.loads((audit.HERE / "delivery_chronology_v1.json").read_bytes())[
+        "results"
+    ][0]
+    row["by_calendar_year"][0]["fees_inr"] += 1
+    with pytest.raises(ValueError, match="ledger mismatch"):
+        audit.verify_period(row["by_calendar_year"], row)
