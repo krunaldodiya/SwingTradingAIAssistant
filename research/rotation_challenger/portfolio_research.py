@@ -10588,6 +10588,81 @@ def daily_retention_switch_audit(days, decisions, plans, fills, reasons, retenti
     return dict(groups)
 
 
+def daily_downside_weights(weights, median):
+    """Trim native targets at a verified strictly bear decision close."""
+    if median is None or not isfinite(median) or median >= -2:
+        return weights
+    return {name: weight * 0.8 for name, weight in weights.items()}
+
+
+def verify_daily_downside_review_scaling(reviews, decisions):
+    expected = {day for day, (label, _, _, _) in decisions.items() if label == "bear"}
+    if reviews.keys() != expected or any(
+        not isclose(scaled, native * 0.8, rel_tol=0, abs_tol=1e-12)
+        for _, native, scaled in reviews.values()
+    ):
+        raise ValueError("daily downside scaling did not match the dated bear reviews")
+
+
+def daily_downside_reference_episodes(days, curve):
+    """Lock each retrospective episode to the cost-matched reference NAV."""
+    episodes = return_quality.drawdown_episodes(curve)
+    return {
+        f"{first}–{last}": min(
+            (event for event in episodes if first <= days[event[1] - 1].year <= last),
+            key=lambda event: curve[event[1]] / curve[event[0]],
+        )
+        for first, last in ((2018, 2020), (2024, 2026))
+    }
+
+
+def daily_downside_episode_metrics(days, curve, daily, episodes):
+    date_at = [None, *map(str, days)]
+    metrics = {}
+    for label, (peak, trough, reference_recovery) in episodes.items():
+        end = reference_recovery if reference_recovery is not None else len(days)
+        recovered = next(
+            (i for i in range(trough + 1, len(curve)) if curve[i] >= curve[peak]),
+            None,
+        )
+        scoped = peak_drawdown_recovery(days[peak:end], curve[peak : end + 1])
+        if scoped["peak"] is None:
+            scoped["peak"] = date_at[peak]
+        metrics[label] = {
+            "reference_peak": date_at[peak],
+            "reference_trough": date_at[trough],
+            "reference_recovery": date_at[reference_recovery]
+            if reference_recovery
+            else None,
+            "matched_end": date_at[end],
+            "matched_peak_to_trough_return_pct": 100
+            * (curve[trough] / curve[peak] - 1),
+            "matched_trough_to_end_return_pct": 100 * (curve[end] / curve[trough] - 1),
+            "matched_peak_to_end_return_pct": 100 * (curve[end] / curve[peak] - 1),
+            "regained_reference_date_nav": date_at[recovered] if recovered else None,
+            "sessions_from_reference_trough_to_regain_nav": (
+                recovered - trough if recovered else None
+            ),
+            "worst_drawdown_in_matched_window": scoped,
+            "decline_activity": utilization.summarize(daily[peak:trough]),
+            "recovery_activity": utilization.summarize(daily[trough:end])
+            if end > trough
+            else None,
+        }
+    return metrics
+
+
+def daily_downside_frozen_source():
+    name = "nifty500_rank_first_daily_sideways_retention_2026-12-17_v1.json"
+    data = (study.HERE / name).read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != "d2738d37a71f00e42b965f597c6bb8fb81e6e17627e89d89b4cda3c49bf0075a":
+        raise ValueError(
+            "daily downside trial requires the frozen sideways-retention comparison"
+        )
+    return json.loads(data), digest
+
+
 def audit_sideways_daily_account(
     panel,
     curve,
@@ -10608,7 +10683,7 @@ def audit_sideways_daily_account(
 ):
     days = panel[-1]
     arm, bps = result["arm"], result["bps"]
-    if arm != "daily_top20_sideways":
+    if arm in {"daily", "daily_top20_retention"}:
         expected = next(
             row for row in frozen["results"] if (row["arm"], row["bps"]) == (arm, bps)
         )
@@ -10704,7 +10779,9 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     verified_marks,
     *,
     sideways_trial=False,
+    downside_trial=False,
 ):
+    sideways_trial = sideways_trial or downside_trial
     days = panel[-1]
     source = study.HERE / "nifty500_daily_fresh_entries_2026-12-16.json"
     source_bytes = source.read_bytes()
@@ -10718,13 +10795,18 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
     )
     if any(daily_orders[i] != order for i, order in native_orders.items()):
         raise ValueError("daily rank disagrees with the native ranking on common dates")
-    controls = matrix_rankings(panel, features, actions)
+    controls = {} if sideways_trial else matrix_rankings(panel, features, actions)
     schedule = daily_rank_first_schedule(days)
     day_index = {day: i for i, day in enumerate(days)}
     retention_audit = []
     holdings_at_review = {}
     regime_evidence = {}
     daily_frozen = None
+    downside_frozen, downside_sha = (
+        daily_downside_frozen_source() if downside_trial else (None, None)
+    )
+    downsize_reviews = {}
+    episode_bounds = {}
     if sideways_trial:
         baseline = study.HERE / "nifty500_rank_first_daily_only_2026-12-17_v1.json"
         daily_baseline_bytes = baseline.read_bytes()
@@ -10745,12 +10827,32 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                 "sideways trial sources or execution engine differ from frozen controls"
             )
         regime_evidence = daily_retention_decision_regimes(features, daily_orders)
+    regime_rows = [[str(day), *row] for day, row in regime_evidence.items()]
+    if downside_trial and (
+        regime_rows != downside_frozen["decision_regime_evidence"]
+        or downside_frozen["engine_sha256"] != daily_frozen["engine_sha256"]
+        or downside_frozen["daily_control_sha256"] != daily_baseline_sha
+        or downside_frozen["native_source_sha256"]
+        != daily_frozen["native_source_sha256"]
+    ):
+        raise ValueError(
+            "daily downside decision-close inputs do not match the frozen comparison"
+        )
 
     def retain(day, book, weights):
         if sideways_trial:
             holdings_at_review[day] = book.copy()
-            if arm == "daily" or (
-                arm == "daily_top20_sideways" and regime_evidence[day][0] != "sideways"
+            label, _, _, median = regime_evidence[day]
+            if arm == "daily_top20_sideways_bear_80" and label == "bear":
+                scaled = daily_downside_weights(weights, median)
+                downsize_reviews[day] = (
+                    len(weights),
+                    sum(weights.values()),
+                    sum(scaled.values()),
+                )
+                return scaled
+            if arm != "daily_top20_retention" and (
+                arm == "daily" or label != "sideways"
             ):
                 return weights
         veto = set((announced or {}).get(day, ()))
@@ -10771,11 +10873,15 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
         if sideways_trial
         else ("native_five_session", "daily", "daily_top20_retention", *PROFILES)
     )
+    if downside_trial:
+        arms = ("daily_top20_sideways", "daily_top20_sideways_bear_80")
     results = []
     for bps in (25, 50):
         for arm in arms:
             is_daily = arm.startswith("daily")
             reasons = [] if sideways_trial else None
+            daily_marks = [] if downside_trial else None
+            downsize_reviews.clear()
             holdings_at_review.clear()
             is_control = arm in PROFILES
             decisions = daily_orders if is_daily else native_orders
@@ -10816,6 +10922,7 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                 gap_marks=marks,
                 position_transfers=transfers,
                 verified_close_marks=verified_marks,
+                daily_audit=daily_marks,
             )
             conflicts = unresolved_positions_during_replay(
                 days, fills, actions, uncertain, transfers
@@ -10882,6 +10989,48 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
                     verified_marks,
                     uncertain,
                 )
+            if downside_trial:
+                account = results[-1]
+                if arm == "daily_top20_sideways":
+                    expected = next(
+                        row
+                        for row in downside_frozen["results"]
+                        if (row["arm"], row["bps"]) == (arm, bps)
+                    )
+                    if account != expected or not valid:
+                        raise ValueError(
+                            f"daily downside frozen NAV/fill/metric control differs at {bps} bps"
+                        )
+                    episode_bounds = daily_downside_reference_episodes(days, curve)
+                else:
+                    verify_daily_downside_review_scaling(
+                        downsize_reviews, regime_evidence
+                    )
+                account["net_profit_inr"] = curve[-1] - curve[0]
+                account["complete_years"]["net_profit_inr"] = (
+                    account["complete_years"]["ending_nav_inr"] - curve[0]
+                )
+                account["matched_drawdown_episodes"] = daily_downside_episode_metrics(
+                    days, curve, daily_marks, episode_bounds
+                )
+                account["downsizing"] = {
+                    "bear_reviews": len(downsize_reviews),
+                    "nonempty_bear_reviews": sum(
+                        count > 0 for count, _, _ in downsize_reviews.values()
+                    ),
+                    "native_target_weight_sum": sum(
+                        row[1] for row in downsize_reviews.values()
+                    ),
+                    "scaled_target_weight_sum": sum(
+                        row[2] for row in downsize_reviews.values()
+                    ),
+                    "review_sha256": paper_digest(
+                        [
+                            [str(day), *row]
+                            for day, row in sorted(downsize_reviews.items())
+                        ]
+                    ),
+                }
             print(f"daily-only {arm} at {bps} bps valid={valid}", flush=True)
     payload = {
         "window": frozen["window"],
@@ -10906,9 +11055,15 @@ def expanded_rank_first_daily_only(  # noqa: C901 - compare scheduling and reten
             status="exploratory_retrospective",
             decision_cohort="dated native liquid eligibility with 21 aligned adjusted EQ closes before trend and ranking filters",
             sideways_median_return_pct_inclusive=[-2, 2],
-            decision_regime_evidence=[
-                [str(day), *regime_evidence[day]] for day in days
-            ],
+            decision_regime_evidence=regime_rows,
+        )
+    if downside_trial:
+        path = study.HERE / "nifty500_rank_first_daily_downside_2026-12-17_v1.json"
+        payload.update(
+            prd_commit="8c05fed268cc2833d288b95e5ea6b4121edbd834",
+            sideways_control_sha256=downside_sha,
+            downside_median_strictly_below_pct=-2,
+            downside_native_target_multiplier=0.8,
         )
     content = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     try:
@@ -18449,6 +18604,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "retry_uncertainty",
             "daily_only",
             "daily_sideways_retention",
+            "daily_downside",
             "daily_issuer_limit",
             "daily_persistence",
             "daily_entry",
@@ -18639,6 +18795,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
             "retry_uncertainty",
             "daily_only",
             "daily_sideways_retention",
+            "daily_downside",
             "daily_issuer_limit",
             "daily_persistence",
             "daily_entry",
@@ -18655,6 +18812,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "retry_uncertainty",
                 "daily_only",
                 "daily_sideways_retention",
+                "daily_downside",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -18712,6 +18870,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "retry_uncertainty",
                 "daily_only",
                 "daily_sideways_retention",
+                "daily_downside",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -18948,6 +19107,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                 "retry_uncertainty",
                 "daily_only",
                 "daily_sideways_retention",
+                "daily_downside",
                 "daily_issuer_limit",
                 "daily_persistence",
                 "daily_entry",
@@ -18975,7 +19135,11 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         dated_retry_issuer_lookup(expanded[0], key_by_isin),
                         persistence=residual_trial == "daily_persistence",
                     )
-                elif residual_trial in {"daily_only", "daily_sideways_retention"}:
+                elif residual_trial in {
+                    "daily_only",
+                    "daily_sideways_retention",
+                    "daily_downside",
+                }:
                     expanded_rank_first_daily_only(
                         expanded,
                         features,
@@ -18990,6 +19154,7 @@ def recovered_quote_baseline(  # noqa: C901 - separate date-local identity and e
                         uncertain,
                         be_marks,
                         sideways_trial=residual_trial == "daily_sideways_retention",
+                        downside_trial=residual_trial == "daily_downside",
                     )
                 elif residual_trial in {
                     "cash_shortfall_retry",
@@ -22683,6 +22848,7 @@ if __name__ == "__main__":
         "--nifty500-rank-first-retry-uncertainty",
         "--nifty500-rank-first-daily-only",
         "--nifty500-rank-first-daily-sideways-retention",
+        "--nifty500-rank-first-daily-downside",
         "--nifty500-rank-first-daily-issuer-limit",
         "--nifty500-rank-first-daily-two-close",
         "--nifty500-daily-fresh-entries",
@@ -22708,6 +22874,7 @@ if __name__ == "__main__":
                 "--nifty500-rank-first-retry-uncertainty": "retry_uncertainty",
                 "--nifty500-rank-first-daily-only": "daily_only",
                 "--nifty500-rank-first-daily-sideways-retention": "daily_sideways_retention",
+                "--nifty500-rank-first-daily-downside": "daily_downside",
                 "--nifty500-rank-first-daily-issuer-limit": "daily_issuer_limit",
                 "--nifty500-rank-first-daily-two-close": "daily_persistence",
                 "--nifty500-daily-fresh-entries": "daily_entry",

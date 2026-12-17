@@ -5771,3 +5771,73 @@ def test_ranked_pool_verification_rejects_wrong_industry_and_reordered_scores():
     ranked[0]["score"] = 0.5
     with pytest.raises(ValueError, match="order or shortlist"):
         r.verify_paper_ranked_pool(watch, roster)
+
+
+@pytest.mark.parametrize(
+    ("median", "factor"),
+    [(-2.0000001, 0.8), (-2.0, 1.0), (2.0, 1.0), (None, 1.0), (float("nan"), 1.0)],
+)
+def test_daily_downside_scales_only_strict_bear_without_replacing_slots(median, factor):
+    weights = {"B": 0.05, "A": 0.05}
+    output = r.daily_downside_weights(weights, median)
+    assert list(output) == list(weights)
+    assert output == pytest.approx(dict.fromkeys(weights, 0.05 * factor))
+    assert weights == {"B": 0.05, "A": 0.05}
+    assert r.daily_downside_weights({}, median) == {}
+
+
+def test_daily_downside_audit_requires_exact_decision_dates_and_weight():
+    bear, sideways, unknown = date(2024, 1, 2), date(2024, 1, 3), date(2024, 1, 4)
+    decisions = {
+        bear: ("bear", 5, 5, -2.1),
+        sideways: ("sideways", 5, 5, -2.0),
+        unknown: ("unknown", 0, 0, None),
+    }
+    r.verify_daily_downside_review_scaling({bear: (2, 0.10, 0.08)}, decisions)
+    with pytest.raises(ValueError, match="dated bear"):
+        r.verify_daily_downside_review_scaling({sideways: (2, 0.10, 0.08)}, decisions)
+    with pytest.raises(ValueError, match="dated bear"):
+        r.verify_daily_downside_review_scaling({bear: (2, 0.10, 0.10)}, decisions)
+
+
+def test_daily_downside_episodes_share_reference_dates_but_reclaim_independently():
+    days = [
+        date(2018, 9, 7),
+        date(2019, 1, 1),
+        date(2020, 3, 23),
+        date(2020, 9, 10),
+        date(2024, 7, 11),
+        date(2025, 4, 7),
+        date(2026, 10, 1),
+    ]
+    control = [100, 110, 100, 75, 111, 120, 91, 122]
+    candidate = [100, 112, 100, 90, 109, 126, 100, 124]
+    activity = [
+        {
+            "exposure_pct": 80,
+            "cash_pct": 20,
+            "invested": 80,
+            "holdings": 5,
+            "new_entries": 0,
+            "turnover": 2,
+            "fees": 1,
+        }
+        for _ in days
+    ]
+    episodes = r.daily_downside_reference_episodes(days, control)
+    assert episodes == {"2018–2020": (1, 3, 4), "2024–2026": (5, 6, 7)}
+    result = r.daily_downside_episode_metrics(days, candidate, activity, episodes)
+    first, second = result["2018–2020"], result["2024–2026"]
+    assert first["reference_trough"] == "2020-03-23"
+    assert first["matched_peak_to_trough_return_pct"] == pytest.approx(
+        100 * (90 / 112 - 1)
+    )
+    assert first["matched_trough_to_end_return_pct"] == pytest.approx(
+        100 * (109 / 90 - 1)
+    )
+    assert first["regained_reference_date_nav"] == "2024-07-11"
+    assert first["decline_activity"]["sessions"] == 2
+    assert first["recovery_activity"]["turnover_inr"] == 2
+    assert first["worst_drawdown_in_matched_window"]["peak"] == "2018-09-07"
+    assert second["reference_recovery"] == "2026-10-01"
+    assert second["regained_reference_date_nav"] is None
