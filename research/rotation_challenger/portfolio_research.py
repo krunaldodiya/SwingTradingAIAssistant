@@ -10566,6 +10566,202 @@ def verified_paper_schedules(root):
     return _retained_schedules(root)
 
 
+_DECEMBER_CM_ROLLING_URL = (
+    "https://nsearchives.nseindia.in/content/circulars/CMPT77281.pdf"
+)
+_DECEMBER_CM_ROLLING_SHA256 = (
+    "00eabb65ad1927ab97383c3fd5cef74651d24734c03c4a043e230bb19c495960"
+)
+
+
+def paper_december_rolling_dates(text):
+    """Read only the audited normal equity T+1 annex, never the settlement dates."""
+    head, divider, annexes = text.partition(
+        "SETTLEMENT CALENDAR NORMAL SEGMENT (ROLLING T+1)"
+    )
+    annex, following, _ = annexes.partition("Annexure 'B'")
+    if (
+        "SEGMENT: CAPITAL MARKET SEGMENT" not in head
+        or "NCL/CMPT/77281" not in head
+        or "Date: Nov 04, 2026" not in head
+        or "Settlement calendar for December 2026" not in head
+        or not divider
+        or not following
+    ):
+        raise ValueError("unrecognized December capital-market schedule")
+    rows = {}
+    for match in re.finditer(
+        r"^[ \t]*M[ \t]+(\d{7})[ \t]+(\d{2}-[A-Za-z]{3}-\d{2})[ \t]+"
+        r"(\d{2}-[A-Za-z]{3}-\d{2})[ \t]+(\d{2}-[A-Za-z]{3}-\d{2})[ \t]+"
+        r"(\d{2}-[A-Za-z]{3}-\d{2})[ \t]*$",
+        annex,
+        re.MULTILINE,
+    ):
+        sequence, *labels = match.groups()
+        start, end, confirmation, settlement = (
+            datetime.strptime(label, "%d-%b-%y").date() for label in labels
+        )
+        if (
+            start in rows
+            or (start.year, start.month) != (2026, 12)
+            or start != end
+            or not end < confirmation <= settlement
+            or int(sequence) != 2026226 + len(rows)
+            or (rows and start <= max(rows))
+        ):
+            raise ValueError("conflicting December normal equity trade dates")
+        rows[start] = int(sequence)
+    if (
+        len(rows) != 22
+        or min(rows) != date(2026, 12, 1)
+        or max(rows) != date(2026, 12, 31)
+    ):
+        raise ValueError("incomplete December normal equity trade-date annex")
+    return rows
+
+
+def paper_forward_session_fact(target, trade_dates, closures, timing, current):
+    """Classify a published next-day plan without minting a confirmed session."""
+    from swing_trading_ai_assistant.market_data.current_evidence_acquisition import (  # noqa: PLC0415
+        _regular_opening,
+    )
+
+    listed = target in trade_dates
+    holiday = target in closures
+    times = timing.open_at, timing.close_at
+    if timing.trade_date != target or (times[0] is None) != (times[1] is None):
+        return "CONFLICT"
+    state = current["state"]
+    if state in {"CALENDAR_CONFLICT", "CALENDAR_INVALID"}:
+        return "CONFLICT"
+    if state == "CLOSED" and (listed or times[0] is not None):
+        return "CONFLICT"
+    if state == "TRADING" and (holiday or current["open"] != times[0]):
+        return "CONFLICT"
+    if holiday:
+        return "CONFLICT" if listed or times[0] is not None else "PUBLISHED_CLOSURE"
+    if times == (None, None):
+        return "AWAITING_DATED_TIMING" if listed else "UNKNOWN"
+    if not listed or times != _regular_opening(target):
+        return "UNRESOLVED_EXCEPTION"
+    return "SCHEDULED_TRADING"
+
+
+def paper_forward_calendar_preview(root, day, *, clock=None):
+    """Read-only, one-calendar-day preview using the audited December CM release."""
+    from swing_trading_ai_assistant.market_data import (  # noqa: PLC0415 - isolated preview adapter
+        current_evidence_acquisition as cal,
+    )
+
+    clock = clock or (lambda: datetime.now(UTC))
+    started = clock()
+    local = timezone(timedelta(hours=5, minutes=30))
+    target = day + timedelta(days=1)
+    if started.utcoffset() != timedelta() or started.astimezone(local).date() != day:
+        raise ValueError(
+            "preview requires a current local decision date and UTC observation clock"
+        )
+    if (target.year, target.month) != (2026, 12) or target.day == 1:
+        raise ValueError("no qualified forward source for this date boundary")
+    retained = tuple(row for row in verified_paper_schedules(root) if row[0] <= started)
+    if paper_calendar_status(retained, day) != "TRADING":
+        raise ValueError(
+            "forward preview requires a retained current trading-session anchor"
+        )
+    transport = cal.BoundedOfficialHttpSessionV1()
+    pdf = transport.get(
+        _DECEMBER_CM_ROLLING_URL,
+        {"Accept": "application/pdf", "User-Agent": cal.DEFAULT_USER_AGENT},
+    )
+    pdf_at = clock()
+    if (
+        pdf.status_code != 200
+        or pdf.response_url != _DECEMBER_CM_ROLLING_URL
+        or pdf.headers.get_single("Content-Type") != "application/pdf"
+        or hashlib.sha256(pdf.body).hexdigest() != _DECEMBER_CM_ROLLING_SHA256
+    ):
+        raise ValueError("December normal equity circular changed or is unavailable")
+    parser = which("pdftotext")
+    if parser is None:
+        raise ValueError("pdftotext required to verify the official schedule annex")
+    text = subprocess.run(  # noqa: S603 - fixed arguments, bounded digest-pinned public PDF via stdin
+        [parser, "-layout", "-", "-"],
+        input=pdf.body,
+        capture_output=True,
+        timeout=15,
+        check=True,
+    ).stdout.decode()
+    trades = paper_december_rolling_dates(text)
+    snapshots = [
+        cal._fetch_exact(
+            transport,
+            clock,
+            url=url,
+            headers={
+                "Accept": "application/json",
+                "Referer": "https://www.nseindia.com/resources/exchange-communication-holidays",
+            },
+            maximum_bytes=1_000_000,
+            content_type="application/json",
+            require_content_disposition=False,
+        )
+        for url in (
+            cal.nse_holiday_master_url_v1(target.year),
+            cal.upstox_market_timings_url_v1(target),
+        )
+    ]
+    master, timed = snapshots
+    finished = clock()
+    timestamps = [started, pdf_at, master.known_at, timed.known_at, finished]
+    if timestamps != sorted(timestamps) or any(
+        stamp.utcoffset() != timedelta() or stamp.astimezone(local).date() != day
+        for stamp in timestamps
+    ):
+        raise ValueError("forward evidence arrived outside the decision date")
+    timing = cal._parse_upstox_timing(timed.body, expected_date=target)
+    closures = {
+        row.trade_date
+        for row in cal._parse_nse_closures(master.body, expected_year=target.year)
+    }
+    state = paper_forward_session_fact(
+        target,
+        trades,
+        closures,
+        timing,
+        paper_followup_calendar(root, retained, target, started),
+    )
+    return {
+        "schema": "rank-first-forward-calendar-preview@v1",
+        "status": state,
+        "decision_session": day.isoformat(),
+        "adjacent_calendar_date": target.isoformat(),
+        "as_of": finished.isoformat(),
+        "scheduled_open": timing.open_at.isoformat()
+        if state == "SCHEDULED_TRADING"
+        else None,
+        "confirmed_morning_schedule_required": True,
+        "used_for_entry_assessment": False,
+        "rolling_coverage": ["2026-12-01", "2026-12-31"],
+        "positive_trade_dates_in_release": len(trades),
+        "target_normal_t1_settlement_number": trades.get(target),
+        "sources": [
+            {
+                "url": _DECEMBER_CM_ROLLING_URL,
+                "sha256": _DECEMBER_CM_ROLLING_SHA256,
+                "observed_at": pdf_at.isoformat(),
+            },
+            *(
+                {
+                    "url": row.request_url,
+                    "sha256": hashlib.sha256(row.body).hexdigest(),
+                    "observed_at": row.known_at.isoformat(),
+                }
+                for row in snapshots
+            ),
+        ],
+    }
+
+
 def paper_calendar_status(calendar, day):
     # Equal-time releases cannot be ordered by filename to settle a conflict.
     latest = None
@@ -17727,6 +17923,15 @@ if __name__ == "__main__":
             recovered_quotes_trial=True,
             custody_repair_trial=True,
             calendar_restore=True,
+        )
+    elif len(sys.argv) == 4 and sys.argv[1] == "--paper-forward-calendar-preview":
+        print(
+            json.dumps(
+                paper_forward_calendar_preview(
+                    Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
+                ),
+                indent=2,
+            )
         )
     elif len(sys.argv) == 4 and sys.argv[1] == "--paper-entry-assessment":
         print(

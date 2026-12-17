@@ -1,0 +1,33 @@
+{
+  "schema": "rank-first-forward-calendar-preview@v1",
+  "status": "SCHEDULED_TRADING",
+  "decision_session": "2026-12-17",
+  "adjacent_calendar_date": "2026-12-18",
+  "as_of": "2026-12-17T08:51:36.725693+00:00",
+  "scheduled_open": "2026-12-18T03:45:00+00:00",
+  "confirmed_morning_schedule_required": true,
+  "used_for_entry_assessment": false,
+  "rolling_coverage": [
+    "2026-12-01",
+    "2026-12-31"
+  ],
+  "positive_trade_dates_in_release": 22,
+  "target_normal_t1_settlement_number": 2026239,
+  "sources": [
+    {
+      "url": "https://nsearchives.nseindia.in/content/circulars/CMPT77281.pdf",
+      "sha256": "00eabb65ad1927ab97383c3fd5cef74651d24734c03c4a043e230bb19c495960",
+      "observed_at": "2026-12-17T08:51:36.292098+00:00"
+    },
+    {
+      "url": "https://www.nseindia.in/api/holiday-master?type=trading&year=2026",
+      "sha256": "ce67d605c3b638c37d85c1e021a0302161f7fa12e7971c1111edee59b8eeff16",
+      "observed_at": "2026-12-17T08:51:36.643933+00:00"
+    },
+    {
+      "url": "https://api.upstox.com/v2/market/timings/2026-12-18",
+      "sha256": "eccad140aae928a9f39c1270a42492ec292797b81592c351f607e033da13e9d6",
+      "observed_at": "2026-12-17T08:51:36.725460+00:00"
+    }
+  ]
+}

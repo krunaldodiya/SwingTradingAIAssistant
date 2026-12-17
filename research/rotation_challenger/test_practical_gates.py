@@ -1920,6 +1920,83 @@ def test_eq_chronology_allows_control_stops_but_never_valuation_only_fills():
             r.check_eq_chronology_fills([invalid], marks, control_exits=True)
 
 
+def test_paper_forward_calendar_uses_positive_trade_dates_and_vetoes_conflicts():
+    day = date(2026, 12, 18)
+    opening = datetime(2026, 12, 18, 3, 45, tzinfo=UTC)
+    continuous_end = datetime(2026, 12, 18, 10, 0, tzinfo=UTC)
+    normal = SimpleNamespace(trade_date=day, open_at=opening, close_at=continuous_end)
+    no_quote = SimpleNamespace(trade_date=day, open_at=None, close_at=None)
+    absent = {"state": "CALENDAR_UNKNOWN"}
+    positive = {day: 2026239}
+    cases = (
+        (positive, set(), normal, absent, "SCHEDULED_TRADING"),
+        ({}, set(), normal, absent, "UNRESOLVED_EXCEPTION"),
+        ({}, set(), no_quote, absent, "UNKNOWN"),
+        ({}, {day}, no_quote, absent, "PUBLISHED_CLOSURE"),
+        (positive, {day}, normal, absent, "CONFLICT"),
+        (positive, set(), no_quote, absent, "AWAITING_DATED_TIMING"),
+        (positive, set(), normal, {"state": "CALENDAR_CONFLICT"}, "CONFLICT"),
+        (positive, set(), normal, {"state": "CLOSED"}, "CONFLICT"),
+        (
+            positive,
+            set(),
+            normal,
+            {"state": "TRADING", "open": opening + timedelta(minutes=1)},
+            "CONFLICT",
+        ),
+        (
+            positive,
+            set(),
+            SimpleNamespace(
+                trade_date=day,
+                open_at=opening,
+                close_at=continuous_end + timedelta(minutes=10),
+            ),
+            absent,
+            "UNRESOLVED_EXCEPTION",
+        ),
+    )
+    for trades, holidays, timing, current, label in cases:
+        assert (
+            r.paper_forward_session_fact(day, trades, holidays, timing, current)
+            == label
+        )
+
+
+def test_paper_forward_annex_rejects_duplicates_and_skips_other_settlement_columns():
+    market_days = [
+        date(2026, 12, n)
+        for n in range(1, 32)
+        if date(2026, 12, n).weekday() < 5 and n != 25
+    ]
+    rows = [
+        f" M {2026226 + i} {day:%d-%b-%y} {day:%d-%b-%y} "
+        f"{day + timedelta(days=1):%d-%b-%y} {day + timedelta(days=1):%d-%b-%y}"
+        for i, day in enumerate(market_days)
+    ]
+    head = "SEGMENT: CAPITAL MARKET SEGMENT\nNCL/CMPT/77281 Date: Nov 04, 2026\nSettlement calendar for December 2026\n"
+    annex = "SETTLEMENT CALENDAR NORMAL SEGMENT (ROLLING T+1)\n"
+    tail = "\nAnnexure 'B'\n M 2026248 25-Dec-26 25-Dec-26 28-Dec-26 28-Dec-26\n"
+    decoded = r.paper_december_rolling_dates(head + annex + "\n".join(rows) + tail)
+    assert len(decoded) == 22 and decoded[date(2026, 12, 18)] == 2026239
+    assert date(2026, 12, 25) not in decoded and date(2027, 1, 1) not in decoded
+    with pytest.raises(ValueError, match="incomplete"):
+        r.paper_december_rolling_dates(head + annex + "\n".join(rows[:21]) + tail)
+    with pytest.raises(ValueError, match="conflicting"):
+        r.paper_december_rolling_dates(
+            head + annex + "\n".join([rows[0], *rows]) + tail
+        )
+
+
+def test_paper_forward_preview_rejects_backdating_before_acquisition(tmp_path):
+    with pytest.raises(ValueError, match="current local decision date"):
+        r.paper_forward_calendar_preview(
+            tmp_path,
+            date(2026, 12, 16),
+            clock=lambda: datetime(2026, 12, 17, 8, 0, tzinfo=UTC),
+        )
+
+
 def test_isolated_morning_reads_verified_schedule_beyond_first_200(tmp_path):
 
     base = tmp_path / "calendar-schedules" / "sha256"
