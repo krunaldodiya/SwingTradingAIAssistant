@@ -2666,6 +2666,180 @@ def test_followup_matures_without_crossing_calendar_gap_and_keeps_price_correcti
         r.paper_measure_watchlist(tmp_path, day, previous)
 
 
+def test_followup_reconciles_next_open_before_horizons_with_retained_zip(
+    tmp_path, monkeypatch
+):
+    day, following = date(2024, 1, 4), date(2024, 1, 5)
+
+    def at(session, hour):
+        return datetime.combine(session, time(hour), UTC)
+
+    symbols = {"ALPHA": "INE002A01018", "BETA": "INE467B01029", "GAMMA": "INE009A01021"}
+    provider = r.NseBhavcopyProvider(storage_root=tmp_path)
+
+    def store_archive(session, rows, retrieved):
+        csv_header = (
+            "TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,"
+            "OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,TtlTradgVol,"
+            "TtlTrfVal,TtlNbOfTxsExctd"
+        )
+        csv_rows = [
+            f"{session},{session},CM,NSE,STK,{instrument},{isin},{name},EQ,"
+            f"{opening},110,100,105,105,100,500,52500,20"
+            for instrument, (name, isin, opening) in enumerate(rows, 1)
+        ]
+        blob = io.BytesIO()
+        with ZipFile(blob, "w") as zipped:
+            zipped.writestr(
+                f"BhavCopy_NSE_CM_0_0_0_{session:%Y%m%d}_F_0000.csv",
+                "\n".join([csv_header, *csv_rows]),
+            )
+        body = blob.getvalue()
+        source = provider._parse_session(session, body)
+        provider._write_cached_session(source, body)
+        receipt = provider._cache_directory(session) / f"{source.sha256}.json"
+        captured = json.loads(receipt.read_bytes())
+        receipt.write_text(
+            json.dumps({**captured, "retrieved_at": retrieved.isoformat()})
+        )
+        return source.sha256
+
+    anchor_digest = store_archive(
+        day, [(s, i, "105") for s, i in symbols.items()], at(day, 11)
+    )
+    next_rows = [
+        ("ALPHA", symbols["ALPHA"], "108.15"),
+        ("BETA", symbols["BETA"], "108.16"),
+        ("RENAMED", symbols["GAMMA"], "106"),
+    ]
+    opening_digest = store_archive(following, next_rows, at(following, 11))
+    directory = tmp_path / "paper-observations-v1" / "rank-first"
+    directory.mkdir(parents=True)
+    sealed = r.paper_watch_decision(
+        day, following, list(symbols), {"bhavcopy_sha256": anchor_digest}
+    )
+    retained = directory / f"paper-rank-first-{day}.json"
+    retained.write_text(
+        json.dumps({"decision": sealed, "recorded_at": at(day, 12).isoformat()})
+    )
+    original = retained.read_bytes()
+
+    calendar_directory = tmp_path / "calendar-schedules" / "sha256"
+    calendar_directory.mkdir(parents=True)
+    calendar = {
+        "sessions": [
+            {
+                "trade_date": str(d),
+                "open_at": at(d, 4).isoformat(),
+                "close_at": at(d, 10).isoformat(),
+            }
+            for d in (day, following)
+        ]
+    }
+    calendar_digest = r.paper_digest(calendar)
+    (calendar_directory / f"{calendar_digest}.json").write_text(
+        json.dumps(calendar, sort_keys=True)
+    )
+    monkeypatch.setattr(
+        r,
+        "verified_paper_schedules",
+        lambda _: ((at(day, 11), calendar_digest, day, following, {day, following}),),
+    )
+    monkeypatch.setattr(r, "paper_followup_identities", lambda *_: symbols)
+
+    preclose = r.paper_measure_watchlist(tmp_path, day, as_of=at(following, 9))
+    assert preclose["next_open"]["counts"] == {"SESSION_NOT_CLOSED": 3}
+    assert r.paper_measure_watchlist(tmp_path, day, as_of=at(following, 10))[
+        "next_open"
+    ]["counts"] == {
+        "PRICE_RETAINED_AFTER_CUTOFF": 3,
+    }
+    at_first_quote = r.paper_measure_watchlist(tmp_path, day, as_of=at(following, 11))
+    assert at_first_quote["next_open"]["counts"] == {
+        "OPEN_PRICE_OBSERVED": 2,
+        "IDENTITY_CHANGED": 1,
+    }
+    assert at_first_quote["next_open"]["provisional_counts"] == {}
+    assert at_first_quote["price_sources"][str(following)]["digest"] == opening_digest
+
+    for isin in symbols.values():
+        snapshot = CorporateActionSnapshotV1(
+            1,
+            isin,
+            "upstox-fundamentals-v2",
+            "corporate-actions-v1",
+            at(following, 12),
+            (),
+        )
+        raw = snapshot.canonical_json_bytes()
+        path = (
+            tmp_path
+            / "corporate_action_snapshots"
+            / f"isin={isin}"
+            / f"sha256={hashlib.sha256(raw).hexdigest()}"
+        )
+        path.mkdir(parents=True)
+        (path / "snapshot.json").write_bytes(raw)
+
+    provisional = r.paper_measure_watchlist(tmp_path, day, as_of=at(following, 12))
+    rows = provisional["next_open"]["rows"]
+    assert rows[0]["official_open"] == "108.15"
+    assert rows[0]["provisional_opening_diagnostic"][
+        "opening_gap_pct"
+    ] == pytest.approx(3)
+    assert provisional["next_open"]["provisional_counts"] == {
+        "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT": 1,
+        "PROVISIONAL_RAW_OPEN_ABOVE_LIMIT": 1,
+    }
+    assert provisional["counts"] == {
+        "5": {"PENDING_SESSIONS": 3},
+        "20": {"PENDING_SESSIONS": 3},
+    }
+    assert all("net_return_pct" not in row for row in rows)
+
+    notice = [
+        {
+            "symbol": "BETA",
+            "isin": symbols["BETA"],
+            "exDate": "05-Jan-2024",
+            "subject": "Split",
+        }
+    ]
+    retain(
+        tmp_path,
+        following,
+        following,
+        json.dumps(notice).encode(),
+        at(following, 13),
+        None,
+    )
+    earlier_report = tmp_path / "opening-followup.json"
+    earlier_report.write_text(json.dumps(provisional))
+    revised = r.paper_measure_watchlist(
+        tmp_path, day, earlier_report, as_of=at(following, 13)
+    )
+    newer = revised["next_open"]["rows"][1]
+    assert newer["state"] == "UNAVAILABLE_ACTION_IN_WINDOW"
+    assert (
+        "official_open" not in newer and "provisional_opening_diagnostic" not in newer
+    )
+    assert revised["next_open_changes"] == [
+        {
+            "symbol": "BETA",
+            "prior": "OPEN_PRICE_OBSERVED",
+            "current": "UNAVAILABLE_ACTION_IN_WINDOW",
+        }
+    ]
+    assert (
+        r.paper_measure_watchlist(tmp_path, day, as_of=at(following, 12)) == provisional
+    )
+    assert (
+        r.paper_measure_watchlist(tmp_path, day, as_of=at(following, 11))
+        == at_first_quote
+    )
+    assert retained.read_bytes() == original
+
+
 def test_all_timing_offsets_cover_each_session_phase_once_and_gross_opposing_fills():
 
     phases = timing_review_sleeves()

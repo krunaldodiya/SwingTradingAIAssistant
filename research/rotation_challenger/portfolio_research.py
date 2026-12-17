@@ -11859,10 +11859,14 @@ def paper_followup_action_notices(root, first, last, cutoff):
     return admitted
 
 
+def paper_entry_limit(anchor):
+    return anchor.close * Decimal("1.03")
+
+
 def paper_followup_payoff(anchor, entry, terminal, action_state):
     if action_state == "UNAVAILABLE_ACTION_IN_WINDOW":
         return {"state": action_state}
-    limit = anchor.close * Decimal("1.03")
+    limit = paper_entry_limit(anchor)
     prices = {
         "entry_open": str(entry.open),
         "entry_limit": str(limit),
@@ -12145,8 +12149,8 @@ def retain_paper_no_order_confirmation(root, following):
     return retained
 
 
-def paper_action_observations(root, isin, session, cutoff):
-    """Retained positive evidence only. Missing notices never certify a clear session."""
+def paper_action_snapshots_at(root, isin, cutoff):
+    """Read digest-verified action snapshots available by the supplied cutoff."""
     from swing_trading_ai_assistant.market_data.corporate_actions import (  # noqa: PLC0415
         CorporateActionCorruptError,
         CorporateActionSnapshotV1,
@@ -12174,6 +12178,12 @@ def paper_action_observations(root, isin, session, cutoff):
                     snapshots.append((snapshot.retrieved_at, digest, snapshot.events))
             except (OSError, ValueError, TypeError, CorporateActionCorruptError):
                 continue
+    return snapshots
+
+
+def paper_action_observations(root, isin, session, cutoff):
+    """Retained positive evidence only. Missing notices never certify a clear session."""
+    snapshots = paper_action_snapshots_at(root, isin, cutoff)
     matches = sorted(
         {
             digest
@@ -12854,12 +12864,82 @@ def paper_morning_projection(root, destination, day):
     return projection
 
 
-def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evidence and explicit horizon states
-    from swing_trading_ai_assistant.historical_evaluation.outcome_evidence_adapter import (  # noqa: PLC0415
-        inspect_actions,
+def paper_followup_action_window(snapshots, day, terminal, closed, name, isin, notices):
+    matching = []
+    for digest, items in notices:
+        effective = {
+            str(d) for d, ticker, code in items if ticker == name or code == isin
+        }
+        if effective:
+            matching.append({"digest": digest, "effective_sessions": sorted(effective)})
+    observed = sorted(
+        {
+            event.event_digest_sha256
+            for _, _, events in snapshots
+            for event in events
+            if day < event.effective_date <= terminal
+        }
     )
+    post_close = max(
+        (record for record in snapshots if record[0] >= closed),
+        default=None,
+        key=lambda record: record[:2],
+    )
+    if observed or matching:
+        state = "UNAVAILABLE_ACTION_IN_WINDOW"
+    elif post_close:
+        state = "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN"
+    elif snapshots:
+        state = "UNAVAILABLE_STALE_ACTION_SNAPSHOT"
+    else:
+        state = "UNAVAILABLE_ACTION_SNAPSHOT"
+    return {
+        "state": state,
+        **(
+            {
+                "snapshot_sha256": post_close[1],
+                "retrieved_at": post_close[0].isoformat(),
+            }
+            if post_close
+            else {}
+        ),
+        **({"observed_event_digests": observed} if post_close or observed else {}),
+        **({"matching_bounded_notices": matching} if matching else {}),
+    }
 
-    cutoff = datetime.now(UTC)
+
+def paper_next_open_row(name, isin, anchor_evidence, entry_evidence, action):
+    anchor_state, anchor = paper_followup_quote(anchor_evidence, name, isin)
+    if anchor is None:
+        return {"state": f"ANCHOR_{anchor_state}"}
+    entry_state, entry = paper_followup_quote(entry_evidence, name, isin)
+    if entry is None:
+        return {"state": entry_state}
+    if action["state"] == "UNAVAILABLE_ACTION_IN_WINDOW":
+        return {"state": action["state"], "action_evidence": action}
+    row = {
+        "state": "OPEN_PRICE_OBSERVED",
+        "action_evidence": action,
+        "anchor_close": str(anchor.close),
+        "official_open": str(entry.open),
+    }
+    if action["state"] == "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN":
+        limit = paper_entry_limit(anchor)
+        row["provisional_opening_diagnostic"] = {
+            "state": "PROVISIONAL_RAW_OPEN_WITHIN_LIMIT"
+            if entry.open <= limit
+            else "PROVISIONAL_RAW_OPEN_ABOVE_LIMIT",
+            "opening_gap_pct": float(100 * (entry.open / anchor.close - 1)),
+            "opening_limit": str(limit),
+        }
+    return row
+
+
+def paper_measure_watchlist(root, day, prior=None, *, as_of=None):  # noqa: C901 - retained evidence and explicit horizon states
+    now = datetime.now(UTC)
+    cutoff = now if as_of is None else as_of
+    if cutoff.utcoffset() is None or cutoff > now:
+        raise ValueError("invalid watchlist evidence cutoff")
     local = timezone(timedelta(hours=5, minutes=30))
     if day > cutoff.astimezone(local).date():
         raise ValueError("watchlist follow-up cannot read a future decision")
@@ -12917,20 +12997,45 @@ def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evi
             if (cutoff >= timing["close"])
             else {"state": "SESSION_NOT_CLOSED"}
         )
+
+    @cache
+    def action_snapshots(isin):
+        return paper_action_snapshots_at(root, isin, cutoff)
+
+    @cache
+    def retained_notices(terminal):
+        return paper_followup_action_notices(root, entry_day, terminal, cutoff)
+
+    next_open = []
+    for name, isin in symbols.items():
+        if entry_day is None:
+            opening = {
+                "state": "PENDING_CALENDAR_EVIDENCE" if gap else "PENDING_SESSION"
+            }
+        elif recorded >= future[entry_day]["open"]:
+            opening = {"state": "LATE_DECISION"}
+        else:
+            action = (
+                paper_followup_action_window(
+                    action_snapshots(isin),
+                    day,
+                    entry_day,
+                    future[entry_day]["close"],
+                    name,
+                    isin,
+                    retained_notices(entry_day),
+                )
+                if prices[entry_day]["state"] == "PRICE_VERIFIED"
+                else None
+            )
+            opening = paper_next_open_row(
+                name, isin, prices[day], prices[entry_day], action
+            )
+        next_open.append({"symbol": name, "isin": isin, **opening})
+
     rows = []
     for horizon in (5, 20):
         window = tuple(future)[:horizon]
-        mature = len(window) == horizon and future[window[-1]]["close"] <= cutoff
-        notices = (
-            paper_followup_action_notices(
-                root,
-                window[0],
-                window[-1],
-                cutoff,
-            )
-            if mature
-            else ()
-        )
         for name, isin in symbols.items():
             row = {
                 "symbol": name,
@@ -12959,48 +13064,15 @@ def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evi
                 if missing:
                     row.update(state="UNAVAILABLE_PRICE_OR_IDENTITY", missing=missing)
                 else:
-                    action = inspect_actions(
-                        root, isin, day, window[-1], future[window[-1]]["close"]
+                    action = paper_followup_action_window(
+                        action_snapshots(isin),
+                        day,
+                        window[-1],
+                        future[window[-1]]["close"],
+                        name,
+                        isin,
+                        retained_notices(window[-1]),
                     )
-                    matching = [
-                        {
-                            "digest": digest,
-                            "effective_sessions": sorted(
-                                {
-                                    str(d)
-                                    for d, ticker, code in items
-                                    if ticker == name or code == isin
-                                }
-                            ),
-                        }
-                        for digest, items in notices
-                        if any(
-                            ticker == name or code == isin for _, ticker, code in items
-                        )
-                    ]
-                    if (
-                        action.get("retrieved_at")
-                        and datetime.fromisoformat(action["retrieved_at"]) > cutoff
-                    ):
-                        action = {"state": "UNAVAILABLE_ACTION_AT_CUTOFF"}
-                    earlier = inspect_actions(
-                        root, isin, day, window[-1], datetime.min.replace(tzinfo=UTC)
-                    )
-                    if (
-                        earlier.get("retrieved_at")
-                        and datetime.fromisoformat(earlier["retrieved_at"]) > cutoff
-                    ):
-                        action = {"state": "UNAVAILABLE_ACTION_AT_CUTOFF"}
-                    elif earlier["state"] == "UNAVAILABLE_ACTION_IN_WINDOW":
-                        action.update(
-                            state="UNAVAILABLE_ACTION_IN_WINDOW",
-                            observed_event_digests=earlier["observed_event_digests"],
-                        )
-                    if matching:
-                        action.update(
-                            state="UNAVAILABLE_ACTION_IN_WINDOW",
-                            matching_bounded_notices=matching,
-                        )
                     row.update(
                         paper_followup_payoff(
                             anchor, checks[0][1], checks[-1][1], action["state"]
@@ -13036,6 +13108,19 @@ def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evi
             ]
             for d, item in calendar_facts.items()
         },
+        "next_open": {
+            "observation_only": True,
+            "session": str(entry_day) if entry_day else None,
+            "rows": next_open,
+            "counts": dict(Counter(row["state"] for row in next_open)),
+            "provisional_counts": dict(
+                Counter(
+                    row["provisional_opening_diagnostic"]["state"]
+                    for row in next_open
+                    if "provisional_opening_diagnostic" in row
+                )
+            ),
+        },
         "counts": {
             str(h): dict(Counter(row["state"] for row in rows if row["horizon"] == h))
             for h in (5, 20)
@@ -13065,6 +13150,18 @@ def paper_measure_watchlist(root, day, prior=None):  # noqa: C901 - retained evi
             raise ValueError("previous paper follow-up is invalid or mismatched")
         entries = {(row["symbol"], row["horizon"]): row for row in old["rows"]}
         body["prior_followup_digest"] = old_digest
+        old_openings = {
+            row["symbol"]: row for row in old.get("next_open", {}).get("rows", ())
+        }
+        body["next_open_changes"] = [
+            {
+                "symbol": row["symbol"],
+                "prior": old_openings.get(row["symbol"], {}).get("state"),
+                "current": row["state"],
+            }
+            for row in next_open
+            if old_openings.get(row["symbol"]) != row
+        ]
         body["changes"] = [
             {
                 "symbol": row["symbol"],
