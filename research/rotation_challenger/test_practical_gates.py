@@ -2932,6 +2932,225 @@ def test_followup_reconciles_next_open_before_horizons_with_retained_zip(
     assert retained.read_bytes() == original
 
 
+def test_paper_forecast_baseline_admits_only_strictly_prior_matured_native_labels(
+    tmp_path, monkeypatch
+):
+    current = r.paper_pooled_forecast_baseline(date(2026, 12, 17))
+    equal_maturity = r.paper_pooled_forecast_baseline(date(2026, 12, 14))
+    assert current["observed_labels"] == 5208
+    assert current["positive_labels"] == {"25": 2747, "50": 2692}
+    assert current["observed_review_dates"] == 589
+    assert equal_maturity["latest_admitted_maturity"] < "2026-12-14"
+    assert equal_maturity["historical_status_counts"]["not_prior_matured"] > 0
+    assert r.paper_pooled_forecast_baseline(date(2015, 1, 2))["pooled_probability"] == {
+        "25": None,
+        "50": None,
+    }
+    monkeypatch.setattr(r.study, "HERE", tmp_path)
+    (tmp_path / r.PAPER_FORECAST_SOURCE).write_text("{}")
+    with pytest.raises(ValueError, match="frozen native shortlist"):
+        r.paper_pooled_forecast_baseline(date(2026, 12, 17))
+
+
+def test_prospective_forecast_receipt_rejects_late_or_substituted_evidence_and_scores_only_verified(
+    tmp_path, monkeypatch
+):
+    day, following = (date(2026, 12, n) for n in (17, 18))
+    upcoming = [following + timedelta(days=offset) for offset in range(31)]
+    trading = [d for d in upcoming if d.weekday() < 5][:20]
+    maturity = trading[-1]
+    directory = tmp_path / "paper-observations-v1" / "rank-first"
+    directory.mkdir(parents=True)
+
+    def at(d, hour):
+        return datetime.combine(d, time(hour), UTC)
+
+    current = [at(following, 3)]
+    clock_steps = []
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz):
+            return (clock_steps.pop(0) if clock_steps else current[0]).astimezone(tz)
+
+    monkeypatch.setattr(r, "datetime", Clock)
+    seed = r.retain_paper_inception(directory, day, {})
+    names = {
+        "A": "INE002A01018",
+        "B": "INE467B01029",
+        "C": "INE009A01021",
+        "D": "INE237A01036",
+        "E": "INE155A01022",
+    }
+    watch = r.paper_watch_decision(day, following, list(names), {}, seed["digest"])
+
+    def write_envelope(path, decision, recorded):
+        envelope = {"decision": decision, "recorded_at": recorded.isoformat()}
+        path.write_text(
+            json.dumps({**envelope, "receipt_digest": r.paper_digest(envelope)})
+        )
+
+    watch_file = directory / f"paper-rank-first-{day}.json"
+    write_envelope(watch_file, watch, at(day, 11))
+    original = watch_file.read_bytes()
+    monkeypatch.setattr(
+        r,
+        "verified_paper_schedules",
+        lambda _: ((at(day, 10), "d" * 64, day, following, {day, following}),),
+    )
+    monkeypatch.setattr(r, "paper_reference_phase", lambda *_: (day, 2963, 2963, ()))
+    monkeypatch.setattr(r, "paper_followup_identities", lambda *_: names)
+    monkeypatch.setattr(
+        r,
+        "paper_followup_calendar",
+        lambda _r, _s, d, _t: {
+            "state": "TRADING",
+            "open": at(d, 4),
+            "close": at(d, 10),
+            "digests": ["d" * 64],
+        },
+    )
+    receipt = directory / f"paper-rank-first-forecast-{day}.json"
+    clock_steps.extend((at(following, 3), at(following, 4)))
+    with pytest.raises(ValueError, match="retention missed the opening cutoff"):
+        r.retain_paper_forecast(tmp_path, day)
+    assert not receipt.exists()
+    clock_steps.extend((at(following, 3), at(following, 3), at(following, 4)))
+    with pytest.raises(ValueError, match="retention missed the opening cutoff"):
+        r.retain_paper_forecast(tmp_path, day)
+    assert not receipt.exists()
+    saved = r.retain_paper_forecast(tmp_path, day)
+    assert saved["forecast_scope"] == "off_review"
+    assert saved["ranks"] == [
+        {"rank": rank, "symbol": name, "isin": isin}
+        for rank, (name, isin) in enumerate(names.items(), 1)
+    ]
+    first_bytes = receipt.read_bytes()
+    assert r.retain_paper_forecast(tmp_path, day) == saved
+    assert receipt.read_bytes() == first_bytes
+    current[0] = at(following, 4)
+    with pytest.raises(ValueError, match="opening that has not occurred"):
+        r.retain_paper_forecast(tmp_path, day)
+    write_envelope(receipt, saved, current[0])
+    with pytest.raises(ValueError, match="late paper forecast"):
+        r.read_paper_forecast(receipt)
+    receipt.write_bytes(first_bytes)
+
+    cutoff = at(maturity, 11)
+    current[0] = cutoff
+    outcomes = [
+        {"symbol": name, "isin": isin, "horizon": 20, "state": state}
+        for (name, isin), state in zip(
+            names.items(),
+            (
+                "OBSERVED",
+                "UNAVAILABLE_ACTION_COVERAGE_NOT_PROVEN",
+                "ENTRY_ABOVE_LIMIT",
+                "PENDING_SESSIONS",
+                "UNAVAILABLE_ACTION_IN_WINDOW",
+            ),
+            strict=True,
+        )
+    ]
+    outcomes[0].update(
+        completed_sessions=20,
+        entry_session=str(following),
+        terminal_session=str(maturity),
+        action_evidence={
+            "state": "VERIFIED_NO_ACTION",
+            "snapshot_sha256": "b" * 64,
+            "retrieved_at": cutoff.isoformat(),
+        },
+        entry_open="100",
+        entry_limit="103",
+        net_return_pct={"25": 0.2, "50": -0.1},
+    )
+    outcomes[1]["provisional_raw_price_diagnostic"] = {
+        "state": "PROVISIONAL_RAW_OBSERVED",
+        "net_return_pct": {"25": 10, "50": 9},
+    }
+    report = {
+        "schema": "rank-first-paper-followup@v1",
+        "decision_digest": watch["digest"],
+        "decision_session": str(day),
+        "inception_digest": seed["digest"],
+        "profile": watch["profile"],
+        "as_of": cutoff.isoformat(),
+        "rows": outcomes,
+        "digest": "synthetic-followup",
+        "calendar_facts": {
+            str(d): ["TRADING", at(d, 4).isoformat(), at(d, 10).isoformat()]
+            if d in trading
+            else ["CLOSED", None, None]
+            for d in upcoming
+            if d <= maturity
+        },
+        "price_sources": {
+            str(d): {
+                "state": "PRICE_VERIFIED",
+                "retrieved_at": at(d, 11).isoformat(),
+                "digest": "a" * 64,
+            }
+            for d in trading
+        },
+    }
+    monkeypatch.setattr(r, "paper_measure_watchlist", lambda *_a, **_kw: report)
+    evidence = r.score_paper_forecasts(tmp_path)
+    rows = evidence["scopes"]["off_review"]
+    assert rows["outcome_counts"] == {
+        "VERIFIED_MATURE": 1,
+        "PROVISIONAL_EXCLUDED": 1,
+        "ENTRY_ABOVE_LIMIT": 1,
+        "PENDING_SESSIONS": 1,
+        "UNAVAILABLE_ACTION_IN_WINDOW": 1,
+    }
+    assert rows["costs"]["25"]["pooled"]["brier"] == pytest.approx(
+        (1 - saved["baseline"]["pooled_probability"]["25"]) ** 2
+    )
+    assert rows["costs"]["50"]["pooled"]["brier"] == pytest.approx(
+        saved["baseline"]["pooled_probability"]["50"] ** 2
+    )
+    assert rows["costs"]["25"]["fixed_50_percent"]["brier"] == 0.25
+    assert (
+        evidence["scopes"]["scheduled_review"]["costs"]["25"]["pooled"]["scored"] == 0
+    )
+
+    missing_day = str(trading[5])
+    lost_quote = report["price_sources"].pop(missing_day)
+    assert (
+        r.score_paper_forecasts(tmp_path)["scopes"]["all"]["outcome_counts"][
+            "UNVERIFIED_MATURITY_OR_PAYOFF"
+        ]
+        == 1
+    )
+    report["price_sources"][missing_day] = lost_quote
+    outcomes[0]["action_evidence"]["retrieved_at"] = (
+        cutoff + timedelta(seconds=1)
+    ).isoformat()
+    assert (
+        r.score_paper_forecasts(tmp_path)["scopes"]["all"]["outcome_counts"][
+            "UNVERIFIED_MATURITY_OR_PAYOFF"
+        ]
+        == 1
+    )
+    outcomes[0]["action_evidence"]["retrieved_at"] = cutoff.isoformat()
+
+    outcomes[1]["isin"] = names["A"]
+    invalid = r.score_paper_forecasts(tmp_path)
+    assert "substituted" in invalid["invalid_receipts"][0]["reason"]
+    assert invalid["scopes"]["all"]["costs"]["25"]["pooled"]["scored"] == 0
+    outcomes[1]["isin"] = names["B"]
+    different = {**saved, "baseline": {**saved["baseline"], "source_sha256": "0" * 64}}
+    different["digest"] = r.paper_digest(
+        {k: v for k, v in different.items() if k != "digest"}
+    )
+    write_envelope(receipt, different, at(following, 3))
+    assert (
+        "source" in r.score_paper_forecasts(tmp_path)["invalid_receipts"][0]["reason"]
+    )
+    assert watch_file.read_bytes() == original
+
+
 def test_all_timing_offsets_cover_each_session_phase_once_and_gross_opposing_fills():
 
     phases = timing_review_sleeves()

@@ -10675,10 +10675,13 @@ def retain_paper_replay(directory, row):
     retain_immutable_paper_record(target, row, read_paper_replay)
 
 
-def retain_immutable_paper_record(target, row, existing):
+def retain_immutable_paper_record(target, row, existing, *, before=None):
     with NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as handle:
         try:
-            receipt = {"recorded_at": datetime.now(UTC).isoformat(), "decision": row}
+            recorded = datetime.now(UTC)
+            if before is not None and recorded >= before:
+                raise ValueError("paper forecast retention missed the opening cutoff")
+            receipt = {"recorded_at": recorded.isoformat(), "decision": row}
             json.dump(
                 {**receipt, "receipt_digest": paper_digest(receipt)},
                 handle,
@@ -10687,6 +10690,8 @@ def retain_immutable_paper_record(target, row, existing):
             )
             handle.flush()
             os.fsync(handle.fileno())
+            if before is not None and datetime.now(UTC) >= before:
+                raise ValueError("paper forecast retention missed the opening cutoff")
             try:
                 os.link(handle.name, target)
             except FileExistsError:
@@ -13374,6 +13379,385 @@ def paper_measure_watchlist(root, day, prior=None, *, as_of=None):  # noqa: C901
             != row.get("action_evidence")
         ]
     return {**body, "digest": paper_digest(body)}
+
+
+PAPER_FORECAST_SOURCE = "nifty500_full_pool_volatility_diagnostic_2026-12-16.json"
+PAPER_FORECAST_SOURCE_SHA256 = (
+    "a87d65d05185b8e2df6b804efec33044e9524b6a7172a07cba462318125a130e"
+)
+PAPER_FORECAST_COSTS = (25, 50)
+PAPER_FORECAST_SCHEMA = "rank-first-paper-pooled-forecast@v1"
+
+
+def paper_pooled_forecast_baseline(day):
+    source = (study.HERE / PAPER_FORECAST_SOURCE).read_bytes()
+    if hashlib.sha256(source).hexdigest() != PAPER_FORECAST_SOURCE_SHA256:
+        raise ValueError("paper forecast requires the frozen native shortlist source")
+    evidence = json.loads(source)
+    states, wins = Counter(), Counter()
+    observed_dates = set()
+    final_maturity = None
+    for review in evidence["reviews"]:
+        review_date = date.fromisoformat(review["review"])
+        if review_date >= day:
+            break
+        for slot in review["shortlist_slots"]:
+            if slot["arm"] != "raw":
+                continue
+            if slot["status"] != "observed":
+                states[slot["status"]] += 1
+                continue
+            maturity = date.fromisoformat(slot["outcome_session"])
+            if maturity >= day:
+                states["not_prior_matured"] += 1
+                continue
+            gross = slot["gross"]
+            if (
+                slot["review"] != review["review"]
+                or slot["outcome_session"] != review["maturity"]
+                or not review_date
+                < date.fromisoformat(slot["entry_session"])
+                <= maturity
+                or not isfinite(gross)
+                or gross <= 0
+            ):
+                raise ValueError(
+                    "historical paper forecast label has invalid timing or value"
+                )
+            states["observed"] += 1
+            observed_dates.add(review_date)
+            final_maturity = max(final_maturity or maturity, maturity)
+            for bps in PAPER_FORECAST_COSTS:
+                fee = bps / 20_000
+                wins[bps] += gross * (1 - fee) / (1 + fee) > 1
+    admitted = states["observed"] >= 100 and len(observed_dates) >= 10
+    return {
+        "source": PAPER_FORECAST_SOURCE,
+        "source_sha256": PAPER_FORECAST_SOURCE_SHA256,
+        "training_population": "NATIVE_SCHEDULED_REVIEW_SHORTLIST",
+        "watchlist_session": str(day),
+        "latest_admitted_maturity": str(final_maturity) if final_maturity else None,
+        "observed_review_dates": len(observed_dates),
+        "observed_labels": states["observed"],
+        "historical_status_counts": dict(states),
+        "pooled_probability": {
+            str(bps): wins[bps] / states["observed"] if admitted else None
+            for bps in PAPER_FORECAST_COSTS
+        },
+        "positive_labels": {str(bps): wins[bps] for bps in PAPER_FORECAST_COSTS},
+        "fixed_reference_probability": 0.5,
+    }
+
+
+def paper_forecast_directory(root):
+    parent = root / "paper-observations-v1"
+    directory = parent / "rank-first"
+    if (
+        parent.is_symlink()
+        or directory.is_symlink()
+        or not directory.is_dir()
+        or directory.stat().st_uid != os.geteuid()
+    ):
+        raise ValueError("unsafe isolated paper forecast directory")
+    return directory
+
+
+def paper_forecast_payload(root, directory, day, at, schedules):
+    path = directory / f"paper-rank-first-{day}.json"
+    watch = read_paper_replay(path)
+    envelope = paper_record_envelope(path)
+    recorded = datetime.fromisoformat(envelope["recorded_at"])
+    if (
+        watch != envelope["decision"]
+        or watch["profile"] != PAPER_PROFILE
+        or watch["status"] != "WATCHLIST_ONLY"
+        or watch["session"] != str(day)
+        or recorded.utcoffset() is None
+        or not recorded <= at
+    ):
+        raise ValueError(
+            "forecast requires the original native Rank-first evening watchlist"
+        )
+    verify_paper_inception_link(directory, watch)
+    calendars = tuple(row for row in schedules if row[0] <= at)
+    anchor = paper_followup_calendar(root, calendars, day, recorded)
+    _, next_session = paper_calendar_pair(root, day, calendar=calendars)
+    next_open = paper_followup_calendar(root, calendars, next_session, at)
+    if (
+        anchor["state"] != "TRADING"
+        or recorded < anchor["close"]
+        or next_open["state"] != "TRADING"
+        or not at < next_open["open"]
+        or watch["next_session"] not in {None, str(next_session)}
+    ):
+        raise ValueError(
+            "forecast requires a verified adjacent opening that has not occurred"
+        )
+    symbols = paper_followup_identities(root, watch, recorded)
+    _, _, index, _ = paper_reference_phase(calendars, day)
+    row = {
+        "schema": PAPER_FORECAST_SCHEMA,
+        "session": str(day),
+        "written_at": at.isoformat(),
+        "forecast_scope": "scheduled_review"
+        if index % 20 in rotation.PHASES
+        else "off_review",
+        "absolute_session_index": index,
+        "decision_digest": watch["digest"],
+        "watch_envelope_digest": paper_digest(envelope),
+        "inception_digest": watch.get("inception_digest"),
+        "profile": watch["profile"],
+        "entry_session": str(next_session),
+        "entry_open_at": next_open["open"].isoformat(),
+        "preopen_calendar_digests": next_open["digests"],
+        "horizon_sessions": 20,
+        "baseline": paper_pooled_forecast_baseline(day),
+        "ranks": [
+            {"rank": rank, "symbol": symbol, "isin": symbols[symbol]}
+            for rank, symbol in enumerate(watch["shortlist"], 1)
+        ],
+    }
+    return {**row, "digest": paper_digest(row)}
+
+
+def read_paper_forecast(path):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 32_000:
+        raise ValueError("invalid or unsafe paper forecast receipt")
+    record = paper_record_envelope(path)
+    row = record["decision"]
+    payload = dict(row)
+    digest = payload.pop("digest", None)
+    written, retained, opening = (
+        datetime.fromisoformat(value)
+        for value in (row["written_at"], record["recorded_at"], row["entry_open_at"])
+    )
+    if (
+        "receipt_digest" not in record
+        or row["schema"] != PAPER_FORECAST_SCHEMA
+        or digest != paper_digest(payload)
+        or not all(ts.utcoffset() is not None for ts in (written, retained, opening))
+        or not written <= retained < opening
+        or path.name != f"paper-rank-first-forecast-{row['session']}.json"
+    ):
+        raise ValueError("invalid, backdated or late paper forecast receipt")
+    return row
+
+
+def retain_paper_forecast(root, day):
+    root = root.resolve()
+    directory = paper_forecast_directory(root)
+    now = datetime.now(UTC)
+    schedules = verified_paper_schedules(root)
+    row = paper_forecast_payload(root, directory, day, now, schedules)
+    path = directory / f"paper-rank-first-forecast-{day}.json"
+    if path.exists() or path.is_symlink():
+        prior = read_paper_forecast(path)
+        if datetime.fromisoformat(
+            paper_record_envelope(path)["recorded_at"]
+        ) > now or prior != paper_forecast_payload(
+            root, directory, day, datetime.fromisoformat(prior["written_at"]), schedules
+        ):
+            raise ValueError(
+                "stored paper forecast no longer matches its source evidence"
+            )
+        return prior
+    retain_immutable_paper_record(
+        path,
+        row,
+        read_paper_forecast,
+        before=datetime.fromisoformat(row["entry_open_at"]),
+    )
+    return read_paper_forecast(path)
+
+
+def paper_forecast_maturity(row, followup, cutoff):
+    day = date.fromisoformat(row["session"])
+    sessions = []
+    available_at = datetime.min.replace(tzinfo=UTC)
+    for offset in range(1, 61):
+        current = str(day + timedelta(days=offset))
+        fact = followup["calendar_facts"].get(current)
+        if fact and fact[0] == "CLOSED":
+            continue
+        if not fact or fact[0] != "TRADING" or not fact[2]:
+            return None
+        if not sessions and (
+            current != row["entry_session"] or fact[1] != row["entry_open_at"]
+        ):
+            return None
+        price = followup["price_sources"].get(current, {})
+        if (
+            price.get("state") != "PRICE_VERIFIED"
+            or not re.fullmatch(r"[0-9a-f]{64}", price.get("digest", ""))
+            or not datetime.fromisoformat(fact[2])
+            <= datetime.fromisoformat(price["retrieved_at"])
+            <= cutoff
+        ):
+            return None
+        available_at = max(available_at, datetime.fromisoformat(price["retrieved_at"]))
+        sessions.append(current)
+        if len(sessions) == row["horizon_sessions"]:
+            return current, datetime.fromisoformat(fact[2]), available_at
+    return None
+
+
+def paper_verified_forecast_outcomes(row, followup, cutoff):
+    if (
+        followup["schema"] != "rank-first-paper-followup@v1"
+        or followup["decision_digest"] != row["decision_digest"]
+        or followup["decision_session"] != row["session"]
+        or followup["inception_digest"] != row["inception_digest"]
+        or followup["profile"] != row["profile"]
+        or datetime.fromisoformat(followup["as_of"]) != cutoff
+    ):
+        raise ValueError("paper outcome does not match the sealed forecast")
+    ranked = [
+        outcome
+        for outcome in followup["rows"]
+        if outcome["horizon"] == row["horizon_sessions"]
+    ]
+    if [(x["symbol"], x["isin"]) for x in ranked] != [
+        (x["symbol"], x["isin"]) for x in row["ranks"]
+    ]:
+        raise ValueError("paper outcome substituted or reordered a forecast rank")
+    opening = followup["calendar_facts"].get(row["entry_session"])
+    mature = paper_forecast_maturity(row, followup, cutoff)
+    counts = Counter()
+    labels = []
+    for slot, outcome in zip(row["ranks"], ranked, strict=True):
+        if "provisional_raw_price_diagnostic" in outcome:
+            counts["PROVISIONAL_EXCLUDED"] += 1
+        elif outcome["state"] != "OBSERVED":
+            counts[outcome["state"]] += 1
+        elif (
+            opening is None
+            or opening[:2] != ["TRADING", row["entry_open_at"]]
+            or outcome["entry_session"] != row["entry_session"]
+            or outcome["completed_sessions"] != 20
+            or outcome.get("action_evidence", {}).get("state") != "VERIFIED_NO_ACTION"
+            or not 0 < Decimal(outcome["entry_open"]) <= Decimal(outcome["entry_limit"])
+        ):
+            counts["UNVERIFIED_ENTRY_OR_ACTION"] += 1
+        else:
+            action = outcome["action_evidence"]
+            known = (
+                datetime.fromisoformat(action["retrieved_at"])
+                if action.get("retrieved_at")
+                else None
+            )
+            if (
+                mature is None
+                or mature[0] != outcome["terminal_session"]
+                or not datetime.fromisoformat(row["entry_open_at"])
+                < mature[1]
+                <= cutoff
+                or not re.fullmatch(r"[0-9a-f]{64}", action.get("snapshot_sha256", ""))
+                or known is None
+                or known.utcoffset() is None
+                or not mature[1] <= known <= cutoff
+                or not all(
+                    isfinite(outcome["net_return_pct"][str(bps)])
+                    for bps in PAPER_FORECAST_COSTS
+                )
+            ):
+                counts["UNVERIFIED_MATURITY_OR_PAYOFF"] += 1
+                continue
+            counts["VERIFIED_MATURE"] += 1
+            labels.append(
+                (
+                    slot["rank"],
+                    max(mature[2], known).isoformat(),
+                    outcome["net_return_pct"],
+                )
+            )
+    return counts, labels
+
+
+def score_paper_forecasts(root):
+    root = root.resolve()
+    directory = paper_forecast_directory(root)
+    cutoff = datetime.now(UTC)
+    paths = sorted(directory.glob("paper-rank-first-forecast-????-??-??.json"))
+    schedules = verified_paper_schedules(root) if paths else ()
+    scopes = ("all", "scheduled_review", "off_review")
+    counts = {scope: Counter() for scope in scopes}
+    groups = defaultdict(list)
+    scored_receipts, invalid = [], []
+    for path in paths:
+        try:
+            row = read_paper_forecast(path)
+            day = date.fromisoformat(row["session"])
+            written = datetime.fromisoformat(row["written_at"])
+            retained = paper_record_envelope(path)["recorded_at"]
+            if datetime.fromisoformat(
+                retained
+            ) > cutoff or row != paper_forecast_payload(
+                root, directory, day, written, schedules
+            ):
+                raise ValueError(
+                    "forecast source does not match its retained decision or cutoff"
+                )
+            followup = paper_measure_watchlist(root, day, as_of=cutoff)
+            states, labels = paper_verified_forecast_outcomes(row, followup, cutoff)
+        except (OSError, KeyError, TypeError, ValueError, ArithmeticError) as error:
+            invalid.append({"receipt": path.name, "reason": str(error)})
+            continue
+        scored_receipts.append(
+            {
+                "forecast_digest": row["digest"],
+                "followup_digest": followup["digest"],
+                "scope": row["forecast_scope"],
+                "ranks": len(row["ranks"]),
+            }
+        )
+        for scope in ("all", row["forecast_scope"]):
+            counts[scope].update(states)
+            for bps in PAPER_FORECAST_COSTS:
+                cost = str(bps)
+                probability = row["baseline"]["pooled_probability"][cost]
+                for rank, maturity, net in labels:
+                    if probability is None:
+                        continue
+                    groups[scope, cost].append(
+                        {
+                            "id": f"{row['digest']}:{rank}",
+                            "forecast_at": retained,
+                            "outcome_at": maturity,
+                            "probability": probability,
+                            "outcome": int(net[cost] > 0),
+                        }
+                    )
+    return {
+        "schema": "rank-first-paper-probability-measurement@v1",
+        "as_of": cutoff.isoformat(),
+        "linked_receipts": scored_receipts,
+        "invalid_receipts": invalid,
+        "scopes": {
+            scope: {
+                "outcome_counts": dict(counts[scope]),
+                "costs": {
+                    str(bps): {
+                        "pooled": probability_measurement.evaluate(
+                            groups[scope, str(bps)], cutoff
+                        ),
+                        "fixed_50_percent": probability_measurement.evaluate(
+                            [
+                                {**value, "probability": 0.5}
+                                for value in groups[scope, str(bps)]
+                            ],
+                            cutoff,
+                        ),
+                        "verified_without_paired_baseline": counts[scope][
+                            "VERIFIED_MATURE"
+                        ]
+                        - len(groups[scope, str(bps)]),
+                    }
+                    for bps in PAPER_FORECAST_COSTS
+                },
+            }
+            for scope in scopes
+        },
+    }
 
 
 def forward_paper_sources(root, baseline_close, completed, following=None):
@@ -19417,6 +19801,29 @@ if __name__ == "__main__":
                 ),
                 indent=2,
                 allow_nan=False,
+            )
+        )
+    elif len(sys.argv) == 3 and sys.argv[1] == "--paper-forecast-baseline":
+        print(
+            json.dumps(
+                paper_pooled_forecast_baseline(date.fromisoformat(sys.argv[2])),
+                indent=2,
+                allow_nan=False,
+            )
+        )
+    elif len(sys.argv) == 4 and sys.argv[1] == "--paper-forecast":
+        try:
+            forecast = retain_paper_forecast(
+                Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
+            )
+            print(json.dumps(forecast, indent=2, allow_nan=False))
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            print(json.dumps({"status": "UNAVAILABLE", "reason": str(error)}))
+            sys.exit(1)
+    elif len(sys.argv) == 3 and sys.argv[1] == "--paper-forecast-score":
+        print(
+            json.dumps(
+                score_paper_forecasts(Path(sys.argv[2])), indent=2, allow_nan=False
             )
         )
     elif len(sys.argv) == 4 and sys.argv[1] == "--paper-confirm-no-orders":

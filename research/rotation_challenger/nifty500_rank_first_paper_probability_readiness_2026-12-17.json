@@ -1,0 +1,581 @@
+{
+  "schema": "rank-first-paper-probability-readiness@v1",
+  "observed_at": "2026-12-17T10:25:03.704882+00:00",
+  "published_forecast": false,
+  "expired_watchlist": "2026-12-16",
+  "expired_watchlist_rejection": "forecast requires a verified adjacent opening that has not occurred",
+  "earlier_artifacts_unchanged_sha256": {
+    "paper-rank-first-2026-12-16.json": "4bfc246b0e0f9f646b187559f95b7a04ade4c0800f2d9cd1661ff4dddde9b09d",
+    "paper-rank-first-inception.json": "8c86a1afca1749161b6b37963c6b249fccab7250becc496ca1dfbeb3c94a17c2"
+  },
+  "retrospective_baseline_reference": {
+    "source": "nifty500_full_pool_volatility_diagnostic_2026-12-16.json",
+    "source_sha256": "a87d65d05185b8e2df6b804efec33044e9524b6a7172a07cba462318125a130e",
+    "training_population": "NATIVE_SCHEDULED_REVIEW_SHORTLIST",
+    "watchlist_session": "2026-12-17",
+    "latest_admitted_maturity": "2026-12-14",
+    "observed_review_dates": 589,
+    "observed_labels": 5208,
+    "historical_status_counts": {
+      "observed": 5208,
+      "action_or_exit_uncertain": 602,
+      "next_open_above_limit": 58,
+      "entry_ineligible": 22,
+      "right_censored": 40
+    },
+    "pooled_probability": {
+      "25": 0.5274577572964669,
+      "50": 0.5168970814132104
+    },
+    "positive_labels": {
+      "25": 2747,
+      "50": 2692
+    },
+    "fixed_reference_probability": 0.5
+  },
+  "prospective": {
+    "schema": "rank-first-paper-probability-measurement@v1",
+    "as_of": "2026-12-17T10:25:03.653469+00:00",
+    "linked_receipts": [],
+    "invalid_receipts": [],
+    "scopes": {
+      "all": {
+        "outcome_counts": {},
+        "costs": {
+          "25": {
+            "pooled": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "fixed_50_percent": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "verified_without_paired_baseline": 0
+          },
+          "50": {
+            "pooled": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "fixed_50_percent": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "verified_without_paired_baseline": 0
+          }
+        }
+      },
+      "scheduled_review": {
+        "outcome_counts": {},
+        "costs": {
+          "25": {
+            "pooled": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "fixed_50_percent": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "verified_without_paired_baseline": 0
+          },
+          "50": {
+            "pooled": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "fixed_50_percent": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "verified_without_paired_baseline": 0
+          }
+        }
+      },
+      "off_review": {
+        "outcome_counts": {},
+        "costs": {
+          "25": {
+            "pooled": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "fixed_50_percent": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "verified_without_paired_baseline": 0
+          },
+          "50": {
+            "pooled": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "fixed_50_percent": {
+              "scored": 0,
+              "immature": 0,
+              "brier": null,
+              "bins": [
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                },
+                {
+                  "count": 0,
+                  "probability_sum": 0.0,
+                  "successes": 0,
+                  "mean_probability": null,
+                  "observed_rate": null
+                }
+              ]
+            },
+            "verified_without_paired_baseline": 0
+          }
+        }
+      }
+    }
+  }
+}
