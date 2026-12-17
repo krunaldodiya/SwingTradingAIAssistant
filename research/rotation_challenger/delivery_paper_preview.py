@@ -202,6 +202,10 @@ def reconstruct(root, day):
     )
     if saved["session"] != str(day) or saved["status"] != "WATCHLIST_ONLY":
         raise ValueError("wrong paper session")
+    return _rebuild(root, day, saved)[0]
+
+
+def _rebuild(root, day, saved):
     members, raw, bars, warmup, archive = research.paper_watch_inputs(root, day)
     grid = tuple(date.fromisoformat(x) for x in warmup["warmup_sessions"])
     shortlist, coverage = research.paper_watch_selection(
@@ -239,15 +243,64 @@ def reconstruct(root, day):
     weights = research.daily_chronology_weights(
         regime, {}, orders["breadth"], ranking, sectors, set()
     )
-    return {
-        "session": str(day),
-        "historical_only": True,
-        "source_digest": saved["digest"],
-        "pool_sealed": "ranked_pool" in saved,
-        "pool_digest": research.paper_digest(pool),
-        "ranked": len(pool),
-        "shortlisted": len(shortlist),
-        "regime": regime,
-        "empty_book_target_sum": sum(weights.values()),
-        "observed_orders": None,
-    }
+    return (
+        {
+            "session": str(day),
+            "historical_only": True,
+            "source_digest": saved["digest"],
+            "pool_sealed": "ranked_pool" in saved,
+            "pool_digest": research.paper_digest(pool),
+            "ranked": len(pool),
+            "shortlisted": len(shortlist),
+            "regime": regime,
+            "empty_book_target_sum": sum(weights.values()),
+            "observed_orders": None,
+        },
+        members,
+        raw,
+    )
+
+
+def ranked_preview(root, day, calendar, cutoff, case):
+    """Offline only. Bind a supplied shadow account to a verified daily source."""
+    _, saved, _, _, _ = research.paper_daily_source(
+        root, day, calendar, cutoff, ranked_source=True
+    )
+    diagnostic, members, raw = _rebuild(root, day, saved)
+    roster = {name: (isin, sector) for isin, (name, sector) in members.items()}
+    return _bound_preview(saved, diagnostic, roster, raw, case)
+
+
+def _bound_preview(saved, diagnostic, roster, raw, case):
+    if not diagnostic["pool_sealed"] or "ranked_pool" not in saved:
+        raise ValueError("full ranked receipt required")
+    research.verify_paper_ranked_pool(saved, roster)
+    _, cohort, available, median = diagnostic["regime"]
+    ranking = [r["symbol"] for r in saved["ranked_pool"]]
+    required = set(ranking) | set(case["holdings"])
+    if (
+        not cohort
+        or available != cohort
+        or median is None
+        or case["median_pct"] != median
+        or case["breadth_pct"] != saved["sources"]["breadth_pct"]
+        or case["target_pct"] != saved["policy_exposure"]["target_pct"]
+        or case["session"] != saved["session"]
+        or case["following"] != saved["next_session"]
+        or not saved["next_session"]
+        or case["source_digest"] != saved["digest"]
+        or case["ranking"] != ranking
+        or case["shortlist"] != saved["shortlist"]
+        or any(
+            name not in roster
+            or name not in case["symbols"]
+            or tuple(case["symbols"][name]) != roster[name]
+            for name in required
+        )
+        or any(
+            name not in raw or case["closes"].get(name) != raw[name].bars[-1].close
+            for name in set(case["shortlist"]) | set(case["holdings"])
+        )
+    ):
+        raise ValueError("shadow inputs differ from verified daily evidence")
+    return evening(case)

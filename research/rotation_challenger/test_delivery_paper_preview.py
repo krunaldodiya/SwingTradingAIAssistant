@@ -172,3 +172,92 @@ def test_phase_ids_match_daily_schedule():
     case["phase"] = 1
     with pytest.raises(ValueError, match="invalid sealed"):
         shadow.evening(case)
+
+
+def bound_inputs():
+    case = sealed_case()
+    roster = case["symbols"].copy()
+    saved = {
+        "session": case["session"],
+        "next_session": case["following"],
+        "policy_exposure": {"target_pct": 100},
+        "sources": {"breadth_pct": 60},
+        "shortlist": ["A", "B"],
+        "digest": case["source_digest"],
+        "ranked_pool": [
+            {
+                "symbol": name,
+                "score": 10 - i,
+                "rank": i,
+                "isin": isin,
+                "industry": sector,
+            }
+            for i, (name, (isin, sector)) in enumerate(roster.items(), 1)
+        ],
+    }
+    raw = {
+        name: shadow.SimpleNamespace(bars=[shadow.SimpleNamespace(close=price)])
+        for name, price in case["closes"].items()
+    }
+    diagnostic = {"regime": ("bear", 2, 2, -3), "pool_sealed": True}
+    return saved, diagnostic, roster, raw, case
+
+
+def test_daily_source_binding(monkeypatch):
+    saved, diagnostic, roster, raw, case = bound_inputs()
+    members = {isin: (name, sector) for name, (isin, sector) in roster.items()}
+
+    def source(root, day, calendar, cutoff, *, ranked_source):
+        assert ranked_source and cutoff == "as-of"
+        return None, saved, None, None, None
+
+    monkeypatch.setattr(shadow.research, "paper_daily_source", source)
+    monkeypatch.setattr(shadow, "_rebuild", lambda *args: (diagnostic, members, raw))
+    receipt = shadow.ranked_preview(None, None, None, "as-of", case)
+    assert receipt == shadow.evening(case)
+    assert (
+        shadow.morning(receipt, case, case["action_states"])["additions"]
+        == receipt["plan"]["additions"]
+    )
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "coverage",
+        "legacy",
+        "session",
+        "next",
+        "identity",
+        "close",
+        "median",
+        "source",
+        "breadth",
+        "ranking",
+    ],
+)
+def test_daily_source_binding_fails_closed(change):
+    saved, diagnostic, roster, raw, case = bound_inputs()
+    if change == "coverage":
+        diagnostic["regime"] = ("bear", 3, 2, -3)
+    if change == "legacy":
+        del saved["ranked_pool"]
+    saved.update(
+        {
+            "session": {"session": "2026-12-15"},
+            "next": {"next_session": None},
+            "source": {"digest": "f" * 64},
+        }.get(change, {})
+    )
+    if change == "identity":
+        case["symbols"]["A"] = ("INE003A01010", "industry")
+    if change == "close":
+        case["closes"]["A"] += 1
+    if change == "median":
+        case["median_pct"] = -1
+    if change == "breadth":
+        case["breadth_pct"] = 61
+    if change == "ranking":
+        case["ranking"].reverse()
+    with pytest.raises(ValueError):
+        shadow._bound_preview(saved, diagnostic, roster, raw, case)
