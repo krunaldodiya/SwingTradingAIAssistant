@@ -1,0 +1,37 @@
+{
+  "diagnostic_sha256": "a27858de4390f1108d35acbaec6d47c66c3aa6ac0166a25a98c4462c1333172e",
+  "engine_sha256": {
+    "delivery_costs.py": "61eecfaaad5b3f705c2ccfc0c8bf9f763ea673bc7c2089f5dcc8bd2db8b70764",
+    "delivery_reference_capacity.py": "8ff4000178ec6c56badfb04de346bfb20be5db41f35c4773eee4189ae121ecbe",
+    "portfolio_research.py": "023f37b593032eafdb455ed87b42d0855318384227acb74ea3fb4e56947c6b40",
+    "precommitted.py": "f977d6829b769eb73fc6f7ab5190af333b7b1f5afec144d0b350c187c95fd424"
+  },
+  "matched_baseline_receipt_sha256": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "predeclared_prd_commit": "09d6b295c205691915c3e87c0c9d04469e23129c",
+  "synthetic_scope_probes": [
+    {
+      "capped_synchronized_synthetic": {
+        "native_error": "delivery capacity v2 requires a daily whole-share sleeve",
+        "status": "BLOCKED_BEFORE_FIRST_CLOSE"
+      },
+      "capped_unsynchronized_synthetic_fills": 7,
+      "extra_round_trip_bps": 0,
+      "historical_candidate": "UNSCORED",
+      "uncapped_synthetic_fill_order_changed": true,
+      "uncapped_synthetic_fills": 7,
+      "uncapped_synthetic_matched": true
+    },
+    {
+      "capped_synchronized_synthetic": {
+        "native_error": "delivery capacity v2 requires a daily whole-share sleeve",
+        "status": "BLOCKED_BEFORE_FIRST_CLOSE"
+      },
+      "capped_unsynchronized_synthetic_fills": 7,
+      "extra_round_trip_bps": 25,
+      "historical_candidate": "UNSCORED",
+      "uncapped_synthetic_fill_order_changed": true,
+      "uncapped_synthetic_fills": 7,
+      "uncapped_synthetic_matched": true
+    }
+  ]
+}
