@@ -18,9 +18,11 @@ Monthly arithmetic means, computed on individual pairs before averaging. When om
 import csv
 from statistics import mean
 
+
 def read(label):
     with open(f"nifty500_rank_first_{label}_2026-12-17.csv") as f:
         return list(csv.DictReader(f))
+
 
 nav = read("monthly_nav")
 cash = read("monthly_cash")
@@ -28,8 +30,8 @@ pairs = [p for p in read("rolling_tri") if p["months"] == "1"]
 assert len(nav) == len(cash) == len(pairs) + 2 == 144
 observations = []
 for i, pair in enumerate(pairs, 1):
-    prior, current = cash[i-1], cash[i]
-    assert prior["last_close"] == pair["starting_close"] == nav[i-1]["Last session"]
+    prior, current = cash[i - 1], cash[i]
+    assert prior["last_close"] == pair["starting_close"] == nav[i - 1]["Last session"]
     assert current["last_close"] == pair["ending_close"] == nav[i]["Last session"]
     start = float(nav[i]["Start INR"])
     assert abs(start - float(prior["end_nav"])) < 0.01
@@ -38,18 +40,33 @@ for i, pair in enumerate(pairs, 1):
     assert 0 <= weight <= 1
     index = float(pair["gross_index_pct"])
     strategy = float(pair["net_strategy_pct"])
-    assert abs(strategy - 100*(float(current["end_nav"])/start-1)) < 1e-7
+    assert abs(strategy - 100 * (float(current["end_nav"]) / start - 1)) < 1e-7
     gap = strategy - index
     cash_effect = -weight * index
     residual = gap - cash_effect
-    observations.append((index, weight*100, gap, cash_effect, residual))
-for group in (observations, [r for r in observations if r[0]>0],
-              [r for r in observations if r[0]<0]):
+    observations.append((index, weight * 100, gap, cash_effect, residual))
+for group in (
+    observations,
+    [r for r in observations if r[0] > 0],
+    [r for r in observations if r[0] < 0],
+):
     print(len(group), [round(mean(col), 3) for col in zip(*group)])
-    print("positive residuals", sum(r[-1]>0 for r in group))
-    print("range of means omitting one calendar year", [
-        (round(min(means),3),round(max(means),3)) for j in (3,4)
-        for means in [[mean(r[j] for r,p in zip(observations,pairs)
-                            if r in group and int(p["ending_close"][:4])!=year)
-                       for year in range(2015,2027)]]])
+    print("positive residuals", sum(r[-1] > 0 for r in group))
+    print(
+        "range of means omitting one calendar year",
+        [
+            (round(min(means), 3), round(max(means), 3))
+            for j in (3, 4)
+            for means in [
+                [
+                    mean(
+                        r[j]
+                        for r, p in zip(observations, pairs)
+                        if r in group and int(p["ending_close"][:4]) != year
+                    )
+                    for year in range(2015, 2027)
+                ]
+            ]
+        ],
+    )
 ```
