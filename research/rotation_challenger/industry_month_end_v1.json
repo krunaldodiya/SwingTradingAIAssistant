@@ -1,0 +1,789 @@
+{
+  "months": {
+    "2015-01-30": {
+      "bhavcopy_sha256": "226f73b58789ed154adbe5dce6ba799c8d74b1bb3b3e8c15b049d837bb06c5d6",
+      "binding_digest": "999674d27a347b0968b03401366c47b9864184be8e6399fceeb99ba120401cf9",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-01",
+      "report_date": "2015-01-30",
+      "total": 500
+    },
+    "2015-02-28": {
+      "bhavcopy_sha256": "17741347f64e1ec11d188da503f5aa8ee48ebd45661b383e560f68519f08fb55",
+      "binding_digest": "6e4b58022c47e644a80f56760ad5c314e239415e0dfda3cf1b8867663ee689c4",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-02",
+      "report_date": "2015-02-28",
+      "total": 500
+    },
+    "2015-03-31": {
+      "bhavcopy_sha256": "d3684ed91c5bac6edadcd14f41a47664098c37a26286eb3923447c8d0ab2790c",
+      "binding_digest": "38f516f9d61065df32d8202bce9f0319f7e0c70009b1dce39aa3bce3320ec4d2",
+      "matched": 499,
+      "missing_pct": 0.010794445366144066,
+      "month": "2015-03",
+      "report_date": "2015-03-31",
+      "total": 500
+    },
+    "2015-04-30": {
+      "bhavcopy_sha256": "eb5977a5dbd9b1a214ef9d7bb91a3ac1dc2a563a6f1919e05b38bb67cf5bc039",
+      "binding_digest": "32bb4ada296a4782875806eac4ff7fb4aaef37bd99607fff636b5f1f640f8c9c",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-04",
+      "report_date": "2015-04-30",
+      "total": 500
+    },
+    "2015-05-29": {
+      "bhavcopy_sha256": "4d075216a51305306ef46f9681c8d07f07cd6839cad0ba89bd375ebe53d4f76a",
+      "binding_digest": "32098f147c7dde0a9491758ef98fef9c5fb028483971b8cc1d6a4178d22de19d",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-05",
+      "report_date": "2015-05-29",
+      "total": 500
+    },
+    "2015-06-30": {
+      "bhavcopy_sha256": "48da12067fb52d251863221ef45d63d6c1e26aa521323427f7227d2eab6517b1",
+      "binding_digest": "c73ef7aa9d6426e8042be067d9edbaeb613dd4c272199ac4b9a72d319d3061c3",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-06",
+      "report_date": "2015-06-30",
+      "total": 500
+    },
+    "2015-07-31": {
+      "bhavcopy_sha256": "876dd3fb2667294c6599f836e0e226d843d619f1a8ca0e4952402d90d095cbb0",
+      "binding_digest": "2b27124b0c69342e24c7d859909782d656b8f000c18904939c6aca72ca1c76cd",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-07",
+      "report_date": "2015-07-31",
+      "total": 500
+    },
+    "2015-08-31": {
+      "bhavcopy_sha256": "faf561966db3b27caa0b46606e59f5ccee2f886138137e91b9b4fb77f39e398a",
+      "binding_digest": "965bd5aaafe03f81db5e29141f55f8711a98ec12f4536273db054219965b3d11",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-08",
+      "report_date": "2015-08-31",
+      "total": 500
+    },
+    "2015-09-30": {
+      "bhavcopy_sha256": "0edb19494cca035a830f027eaeddf76ec40c718c77c47e3b2b8d98629d4bc707",
+      "binding_digest": "8ef8c78c64a7e26c08a481fd3d6447b2becdec140d241ed601f9ad9bb97c695c",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-09",
+      "report_date": "2015-09-30",
+      "total": 500
+    },
+    "2015-10-30": {
+      "bhavcopy_sha256": "e5247758462e8cb490202599ecb79fb9896d9838ad089c9f122843836c5c654a",
+      "binding_digest": "e7b5d1655caf3bcb075ade5f12790ef7d5a5cdab2d21af909023140215d53f7d",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-10",
+      "report_date": "2015-10-30",
+      "total": 500
+    },
+    "2015-11-30": {
+      "bhavcopy_sha256": "140c9e1ed848793d3310348f87b0561d527f69c2e8f23bbdb9a3ec31ea18b6ed",
+      "binding_digest": "3ee233b71a03868b967fd9ae659afdc605f40ec94886f179628638cc78129ca9",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-11",
+      "report_date": "2015-11-30",
+      "total": 500
+    },
+    "2015-12-31": {
+      "bhavcopy_sha256": "7362dbf580a6fa45c23159312ec4b5dab07fd1220762b7656e775cbf4fca2c18",
+      "binding_digest": "b7d0c850d3c09be9df6ba1626017cfc096feff198efbf16e53457bf872c2bccf",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2015-12",
+      "report_date": "2015-12-31",
+      "total": 500
+    },
+    "2016-01-29": {
+      "bhavcopy_sha256": "150dda3cee1aa92aaa41244ce74d1c0c6282e9b412011d0db89500181095fdd2",
+      "binding_digest": "7852442db8df1333595dcd5de0dcef3b67e63e29cc177ac8a7569d55494466a2",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2016-01",
+      "report_date": "2016-01-29",
+      "total": 500
+    },
+    "2016-02-29": {
+      "bhavcopy_sha256": "57657af8d7c3fa8e82f73522ae53db65d1eee0fab36569830c247c321d970fd1",
+      "binding_digest": "5de663791b0c504d94482dc88f7227e0f587adde5f575eca84134a667e4c3d0e",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2016-02",
+      "report_date": "2016-02-29",
+      "total": 500
+    },
+    "2016-03-31": {
+      "bhavcopy_sha256": "7ceed6c172bb81581999046ab83edd70bdc6a8c4580dfae285a70854da53d01f",
+      "binding_digest": "3a742f50aeea762bbc2e11f5575ddd03c9683fd77cdeeb488aa86a591932e81b",
+      "matched": 500,
+      "missing_pct": 0.0,
+      "month": "2016-03",
+      "report_date": "2016-03-31",
+      "total": 500
+    },
+    "2016-04-29": {
+      "bhavcopy_sha256": "e5f0321ed7dc911f93d5d392e5c649dc087e26e3981a91a2635354bd19ceb981",
+      "binding_digest": "d39b1ad8eecddceccf8860485c547cf3262f2322cafabd848bd8b1716b260ada",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-04",
+      "report_date": "2016-04-29",
+      "total": 501
+    },
+    "2016-05-31": {
+      "bhavcopy_sha256": "e71d9bd46c7906e68c1a248c0543646ce4161a41abe4944bbbd06f9ff0171cb0",
+      "binding_digest": "18bc25b0839ed6f1e489ee90bbbf53c0fcf789629bd8c47582e787ff603d9b63",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-05",
+      "report_date": "2016-05-31",
+      "total": 501
+    },
+    "2016-06-30": {
+      "bhavcopy_sha256": "c19e7bb6b9e3cd17cfffb61071e695578f7ab685f4ab190420060fae334f59d7",
+      "binding_digest": "a738adb98d537af9cae5df8193451d4c2ea672988bff0ffe3654d4d4087bac4e",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-06",
+      "report_date": "2016-06-30",
+      "total": 501
+    },
+    "2016-07-29": {
+      "bhavcopy_sha256": "cf836e611e66f1ced1032517044a8e4d14e84cdd3a652a4af1505d66a002c9c4",
+      "binding_digest": "7a37748de961939de24da4730cc5d6e9875e22aed0331ac1fd45cc6b56154184",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-07",
+      "report_date": "2016-07-29",
+      "total": 501
+    },
+    "2016-08-31": {
+      "bhavcopy_sha256": "d4001670774a28bc58d30945032588ffac900a69f2e994bf1bfe58111a914920",
+      "binding_digest": "91ccfd7d7b0c656f37209dc259248a2c5e6616c4eadf83bd849d4b0cf891e036",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-08",
+      "report_date": "2016-08-31",
+      "total": 501
+    },
+    "2016-09-30": {
+      "bhavcopy_sha256": "85d073115ed588f5a00e0e511f852c9259eef2d305cdc55196b566637fce6b57",
+      "binding_digest": "2aaf69dda0ca4e8dbe9c9aeb2589b1c379d747f5c21c1e897eb044e6573cd982",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-09",
+      "report_date": "2016-09-30",
+      "total": 501
+    },
+    "2016-10-30": {
+      "bhavcopy_sha256": "c2c0d671d8d4bbc8d20dbd5e18ebcb57267c603c3db8c8c69746fc73e86c624c",
+      "binding_digest": "8d31b5c9d347b6976977916b065bd3b571a421ca4049e312e4d2670dd2697041",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-10",
+      "report_date": "2016-10-30",
+      "total": 501
+    },
+    "2016-11-30": {
+      "bhavcopy_sha256": "7ed6faf0c8641b46256b77f5bf534e04ea2e83dc4284cd78905a288549ddf1af",
+      "binding_digest": "9db95c38ef8313349082db6da5a9ce8a06d071438a2c1944478ce3e4db7c4d36",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-11",
+      "report_date": "2016-11-30",
+      "total": 501
+    },
+    "2016-12-30": {
+      "bhavcopy_sha256": "c96736c70bf09c724ffc47eb4764da155f300c15970f90661eb43b64543e9175",
+      "binding_digest": "f6200a0f46899a7b80a9540e8ca8ad278b6af625e21c6fa6691677bdde656b55",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2016-12",
+      "report_date": "2016-12-30",
+      "total": 501
+    },
+    "2017-01-31": {
+      "bhavcopy_sha256": "5c6e6a7614e58bfc1d4781c05a6ff94fe9552c28f4f6f4f7669c862bc16c657f",
+      "binding_digest": "08537330d75ac02e66f200b94a23e9b473b0e8bc406246c36f74dcc4131df236",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-01",
+      "report_date": "2017-01-31",
+      "total": 501
+    },
+    "2017-02-28": {
+      "bhavcopy_sha256": "517b130be24b304054ac3c1b1cc017d150103085ef7206312dece39027ac00cd",
+      "binding_digest": "1a91967f0e4a5e5032044c3fb95b8673b6f4698faf0b536856fb9a6c1dc402a7",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-02",
+      "report_date": "2017-02-28",
+      "total": 501
+    },
+    "2017-03-31": {
+      "bhavcopy_sha256": "857aa015bb4ff716e97d8d745d1cca05e3b22150dcac2ef1cbda3f9b6337b909",
+      "binding_digest": "891b21480f8f635802ff7f349a1f7220ddcffb316dafb1378f1566d274007102",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-03",
+      "report_date": "2017-03-31",
+      "total": 501
+    },
+    "2017-04-28": {
+      "bhavcopy_sha256": "db8efa7f4bbef0e1ec3af099e063ef798e5b3ab29889b80b415de2c0f0e5907c",
+      "binding_digest": "a1dbb120152806cefad4bcaee72ef2959dd25fd3443952524b72f6eb18f3409b",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-04",
+      "report_date": "2017-04-28",
+      "total": 501
+    },
+    "2017-05-31": {
+      "bhavcopy_sha256": "b1905d14351cdb6ad9aabce024b6ca17f6f06dd3f0e653ab844491ef8c7f425d",
+      "binding_digest": "a72dfa46628ddf290a52861276f14bd78799267d3434e703d4b2ccdd99c18f63",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-05",
+      "report_date": "2017-05-31",
+      "total": 501
+    },
+    "2017-06-30": {
+      "bhavcopy_sha256": "dd3bf785d7a4c0a839c582fdfdc075f8a8526f2155683bb954b86d93b5c80816",
+      "binding_digest": "5f145861ee0cbcc9f2f33ff2e6244db4be1e38e121c8ea51e3d73db53da593fb",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-06",
+      "report_date": "2017-06-30",
+      "total": 501
+    },
+    "2017-07-31": {
+      "bhavcopy_sha256": "b54657b91665e2e449674be78efcca437206806e77a03332bcd8933f7368920a",
+      "binding_digest": "3f0aab07f1e42f69c95ce68c5c79a8a6851efd944a0d646c359a642880b22059",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-07",
+      "report_date": "2017-07-31",
+      "total": 501
+    },
+    "2017-08-31": {
+      "bhavcopy_sha256": "359070efd5103d8276f5d8f5abfff7060715662b0b7934760e6e1f67d9be14dc",
+      "binding_digest": "5a821bebd5dd7133d4342b74d15fe3407b03404d876796494011240a3c09a61a",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-08",
+      "report_date": "2017-08-31",
+      "total": 501
+    },
+    "2017-09-29": {
+      "bhavcopy_sha256": "02c7a906d55e08a0d3fde86d440577b23a47f21cd09581ef953e90ccc79f752e",
+      "binding_digest": "442de111bbb641991c533ad1a6c5f80f9bafc5d7018452bd70409bf4d03c6f9b",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-09",
+      "report_date": "2017-09-29",
+      "total": 501
+    },
+    "2017-10-31": {
+      "bhavcopy_sha256": "cafa4211c8a6cae844228b72d6c91a0eb83a07e058ce170fe5510b065e0f5981",
+      "binding_digest": "1231ec4aa92c641c0b9b7c556e95901d416a131b16c3dcc61916e395f8a788ec",
+      "matched": 500,
+      "missing_pct": 0.001661522040588325,
+      "month": "2017-10",
+      "report_date": "2017-10-31",
+      "total": 501
+    },
+    "2017-11-30": {
+      "bhavcopy_sha256": "b8939be095a9fd561e6769102c03083b0a8f007a19f551dff29757ab76039e7f",
+      "binding_digest": "0bf44ae072c78677bdba3b7bc6266a8c0bbc3abba7861227634586a101b4468b",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-11",
+      "report_date": "2017-11-30",
+      "total": 501
+    },
+    "2017-12-29": {
+      "bhavcopy_sha256": "f8842b24a4a02b84a8645f73d5891fd1165fbedcd2957b85684b1bb5c66d6816",
+      "binding_digest": "7bc7c953933d6e85e575ab3a6387dff5de525ba627ff1632a3240703ec142181",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2017-12",
+      "report_date": "2017-12-29",
+      "total": 501
+    },
+    "2018-01-31": {
+      "bhavcopy_sha256": "0a1f4347b287ec8700f531bc09c2a15bcf37b84ea6453d30639cde5e01a14509",
+      "binding_digest": "49111bad538a6fa997dffc6bdae2a56787aa68c792af8668976240ac320aa1c6",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-01",
+      "report_date": "2018-01-31",
+      "total": 501
+    },
+    "2018-02-28": {
+      "bhavcopy_sha256": "7bf309c1e55f5dd4bb66265c0ce5e1f2a0b304baa11d1bda04cc189a8a4ff298",
+      "binding_digest": "f3ac8f936e3c1e1e2eb003fad95b1269c5c71112debbcf1f0f0bff61fcca92ac",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-02",
+      "report_date": "2018-02-28",
+      "total": 501
+    },
+    "2018-03-28": {
+      "bhavcopy_sha256": "ed7c76452a9282138581af72b1a2bc11c18cd543127d40ac2ccbcdd0eebf7eb0",
+      "binding_digest": "1942cbb55f485a8633b8353a46e8f3a2bbc0cb40618fcbb81184fb18db97abdd",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-03",
+      "report_date": "2018-03-28",
+      "total": 501
+    },
+    "2018-04-30": {
+      "bhavcopy_sha256": "e451746b210aac30886cb9d28074e347e51dedaf89e0596607c7e8305320f34f",
+      "binding_digest": "3ddab960498b10431c79981c20964c124acf17ebd3cb389602ae696ebc4beb04",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-04",
+      "report_date": "2018-04-30",
+      "total": 501
+    },
+    "2018-05-31": {
+      "bhavcopy_sha256": "99d58a092e6e4113db992403ce1a79a1cf396e12427cc6bd13cc35c34843f182",
+      "binding_digest": "ce12c3e0999c5331a43cce7f1d2c2de9555afc0c471abb7f0325b6fb49f5ec1f",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-05",
+      "report_date": "2018-05-31",
+      "total": 501
+    },
+    "2018-06-29": {
+      "bhavcopy_sha256": "aa795d0ce670f06140837f43c89794fec9a3d551c7ee4f265fcc5acac468fb9f",
+      "binding_digest": "48a0cc36820b11df92c1c2e6ebfd568b76eecf99661760998172e8dd614f9b28",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-06",
+      "report_date": "2018-06-29",
+      "total": 501
+    },
+    "2018-07-31": {
+      "bhavcopy_sha256": "684b93cd146bd6eeb7adda597d70c908b3f2f4d3f67ce0eabc22fd04c7898f3e",
+      "binding_digest": "6a60ff947dcaeb59b5e2a9bb2e2b0e207630afcbd4d860efe8c207e355555ed2",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-07",
+      "report_date": "2018-07-31",
+      "total": 501
+    },
+    "2018-08-31": {
+      "bhavcopy_sha256": "7a7534810ce967cce81e78600d57dd5a2bae5ca1a4ee49930f3e9310cf6a49b3",
+      "binding_digest": "aa6c5aacf5ae8d0d8ec4995b1ea3b9758194db4a55bfb8670ebd900ac001b48a",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-08",
+      "report_date": "2018-08-31",
+      "total": 501
+    },
+    "2018-09-28": {
+      "bhavcopy_sha256": "57a874ce0a52a392cb7f615be8778a3f508180a87e864aadc604fa935a12384b",
+      "binding_digest": "5d600fb6108de94f611d811136e29fd641a1b3825451dcb8017493ec06c959df",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-09",
+      "report_date": "2018-09-28",
+      "total": 501
+    },
+    "2018-10-31": {
+      "bhavcopy_sha256": "d97117dae7cda519b102025a7767d3738ba02b151fde21b6c6f54953beb37668",
+      "binding_digest": "11b28721ba474b1f2641e27b67502fe02ae265e489d4092bac45a0d79e34aed3",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-10",
+      "report_date": "2018-10-31",
+      "total": 501
+    },
+    "2018-11-30": {
+      "bhavcopy_sha256": "9868d0d1d80775cd91efa1af909babaf0af15d4b8c6ca42d7b95d337916728a4",
+      "binding_digest": "1a119edef26fbe937d0aac4e71e7679d0324277924e896b8b5d81a32287954b1",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-11",
+      "report_date": "2018-11-30",
+      "total": 501
+    },
+    "2018-12-31": {
+      "bhavcopy_sha256": "0c53d3195aed4e2fc1af6aa8296359897b7c7d47ce28ce10367e33e55e036837",
+      "binding_digest": "7296e20834695d4c61987f6b4163bacd15c3d47a1af6db054ab0337bb1a62266",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2018-12",
+      "report_date": "2018-12-31",
+      "total": 501
+    },
+    "2019-01-31": {
+      "bhavcopy_sha256": "6c0a43c204e5fb5896bf8db01af4203b48a25f2027c35f1a9a07e40e1a536fb3",
+      "binding_digest": "f28b30e6694223399c8dd6e2462da4eae4592bcbc66cf1aafb624c27f15c20da",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-01",
+      "report_date": "2019-01-31",
+      "total": 501
+    },
+    "2019-02-28": {
+      "bhavcopy_sha256": "b2398108f047f88996af2d2e078ae1d975403d4abade15c265932c6791077139",
+      "binding_digest": "a1a1bfa996e04d40059f92ebd544b50904dd547bf1afd2939cd71abf00c471ca",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-02",
+      "report_date": "2019-02-28",
+      "total": 501
+    },
+    "2019-03-29": {
+      "bhavcopy_sha256": "bc4f1c5a82dfc96d24061f8a7a11d72482988813feffcb776af804e1960ac9a9",
+      "binding_digest": "5f951ada55e5b37f0e26da8f6dccea197b1af938ef445688949a05165dbe1349",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-03",
+      "report_date": "2019-03-29",
+      "total": 501
+    },
+    "2019-04-30": {
+      "bhavcopy_sha256": "6a4fe3a7b2bdd0d823a58adbcdcaf32c8481583da7c2eb9d376258976c75719f",
+      "binding_digest": "9c3d92c2292bf593036149a32c7a789beed3625625395fcfb2bc7a1318a99e7e",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-04",
+      "report_date": "2019-04-30",
+      "total": 501
+    },
+    "2019-05-31": {
+      "bhavcopy_sha256": "ab3763e924c2da9f2b94d5000f90531dc77384fec74df74f57c9cc46ec65484c",
+      "binding_digest": "5877d6e6d182f022c86fa12ced974de56a584c6e6d05a5bd1638f3a9abf2ad1f",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-05",
+      "report_date": "2019-05-31",
+      "total": 501
+    },
+    "2019-06-28": {
+      "bhavcopy_sha256": "1c4ea040b39742827eec88755db0d8567cb66b7b8258b41a1e881a7c18e454ce",
+      "binding_digest": "50daac12b872b8ee6cdffbdbbf3e3f0a53e8a1200831b0e9ea5fc2f1eb7c669b",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-06",
+      "report_date": "2019-06-28",
+      "total": 501
+    },
+    "2019-07-31": {
+      "bhavcopy_sha256": "c4608ba0d1eb0797c6d4dd6b192151cca53d7f3a4cbfbd8884679615ad6af8e9",
+      "binding_digest": "7ef7a08afa9e069772a20e30ab14ac0882df2dc3402cece02a0413455a7cd07e",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-07",
+      "report_date": "2019-07-31",
+      "total": 501
+    },
+    "2019-08-30": {
+      "bhavcopy_sha256": "b06e3e3de2e6c26038c51d95d20b2c2a65357d19a156867d3957007f5056ac8c",
+      "binding_digest": "ec6758a919c8bc1031cd5ae9a6b8367843e81f733cc994811ef33b767f33f89e",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-08",
+      "report_date": "2019-08-30",
+      "total": 501
+    },
+    "2019-09-30": {
+      "bhavcopy_sha256": "ff9496580483dbbc47f0d600d4a5effdb775c526c6749dd68efe623c07abc69c",
+      "binding_digest": "cbcd1f5553c4d26f6d2f478532fcb95e9c9cada5aa849b90080d5084009b217b",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-09",
+      "report_date": "2019-09-30",
+      "total": 501
+    },
+    "2019-10-31": {
+      "bhavcopy_sha256": "c4327f4b639fc4824d37476b504664d983a5544ab7379c757a68f2272f47c350",
+      "binding_digest": "14f41396847a7abc0a91a351fc93eb785b8318c4b3788111e40eb597c88872cf",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-10",
+      "report_date": "2019-10-31",
+      "total": 501
+    },
+    "2019-11-29": {
+      "bhavcopy_sha256": "3e11ef33f014d03bb9baf8318eca9de25cb58293f05d52231b20ca77c41b2a10",
+      "binding_digest": "14db8cbbc089cb57634933906c451dc31a672acba330b70a4ec0a6e0bf1a5bde",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-11",
+      "report_date": "2019-11-29",
+      "total": 501
+    },
+    "2019-12-31": {
+      "bhavcopy_sha256": "2eee01afd56a8afc38c90b550155089ce64ae42973210c496c0405d7fe620a4b",
+      "binding_digest": "d2299a8fe81aa8b72e0fb1af49fb12401bea63f0754b7c23f5ada5a07ac26659",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2019-12",
+      "report_date": "2019-12-31",
+      "total": 501
+    },
+    "2020-01-31": {
+      "bhavcopy_sha256": "13c2069e482a6e90b789c5de61415c1b389bd2ac543a941ffa7fb1e06d103439",
+      "binding_digest": "7216402d04bfa7cfb0d2a6311be8260bb6347ba9212ff955f1adbc7ba4a8a749",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-01",
+      "report_date": "2020-01-31",
+      "total": 501
+    },
+    "2020-02-28": {
+      "bhavcopy_sha256": "2c5b8348dec6e64e0064bb8a77abe5811a2cc4eb1f720ac001ff923d6ae86b33",
+      "binding_digest": "8aa775664728a053c6b73548977b3df12e75394b73479af5779af841b05c11d1",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-02",
+      "report_date": "2020-02-28",
+      "total": 501
+    },
+    "2020-03-31": {
+      "bhavcopy_sha256": "4c0db14d6cf4fe218dff20074d086886d93ba85a8c3ad803412fb1275a8b891b",
+      "binding_digest": "a9079612fd1f42a947e4fea26f6cb1d306373441582e1fabfc3cf6d76884d7c6",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-03",
+      "report_date": "2020-03-31",
+      "total": 501
+    },
+    "2020-04-30": {
+      "bhavcopy_sha256": "eb52be9f2bf529e5a5019fab90ebee4da8b3e9adac6e5ab6fb3fa5b088110814",
+      "binding_digest": "8fe321919f502a29495f10b482391646b93bb6015d797ddedae0934f77116832",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-04",
+      "report_date": "2020-04-30",
+      "total": 501
+    },
+    "2020-05-29": {
+      "bhavcopy_sha256": "3a0b1a004796e9466237122ef7cd7f492849250049a5a67e78ca2f2e515aecbb",
+      "binding_digest": "0f78033ecfa5265fb40e96213e6d532198dffd5707caea6834df767560f67a5e",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-05",
+      "report_date": "2020-05-29",
+      "total": 501
+    },
+    "2020-06-30": {
+      "bhavcopy_sha256": "d6a645a82bbd70903edbffaf541809682d9268d73548de5fcacdea70c7c0858a",
+      "binding_digest": "475fd18f3b128bbd44048ad9d6a0d295bae35d7e2b2e1cd9777b980d52ea8878",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-06",
+      "report_date": "2020-06-30",
+      "total": 501
+    },
+    "2020-07-31": {
+      "bhavcopy_sha256": "26cbb9286efe0123d66c0e988f90107e32b6f3ea8a2e63701ec97d73a20dd306",
+      "binding_digest": "4e4f0f362a5ab0b2c15ba2cf1abce5f5fbbf95695a401af3b0d13602e823cb9c",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-07",
+      "report_date": "2020-07-31",
+      "total": 501
+    },
+    "2020-08-31": {
+      "bhavcopy_sha256": "8140b9f8cea524172bf603fa274ba8a5f21b91584c54a2c0eb4dfa975f805204",
+      "binding_digest": "bb491ab13dddf2e0e5bc5ab667c11395ad22c7fe08f7508c9c8e085a86d15fc3",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-08",
+      "report_date": "2020-08-31",
+      "total": 501
+    },
+    "2020-09-30": {
+      "bhavcopy_sha256": "704313e2d8578e815d9f069e73e4e9a8a655f583dec0dd52e643132ef3d65c42",
+      "binding_digest": "dc4470d9ae83a34e1f2c18a53b969b46444bce078cc31fd57621d62c6b2d407f",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-09",
+      "report_date": "2020-09-30",
+      "total": 501
+    },
+    "2020-10-30": {
+      "bhavcopy_sha256": "8fb825502782f77fc4ad871b6aab326c4783d6f6e948d3415a54172a130af3bb",
+      "binding_digest": "edd2337f87b5380db45bc941d315c7599bac28faf6dd527afc9c28d8250b01c9",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-10",
+      "report_date": "2020-10-30",
+      "total": 501
+    },
+    "2020-11-27": {
+      "bhavcopy_sha256": "e1a86e5623bd5bd8f7ed8e8e7356fd6a2306e58b05c0304058cf60a4bcbe811d",
+      "binding_digest": "1eaef5d098aa52db10e895a2179ea9fcc41c104ff9b2b3f81b7549e2185dab9c",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-11",
+      "report_date": "2020-11-27",
+      "total": 501
+    },
+    "2020-12-31": {
+      "bhavcopy_sha256": "913177f995de74ace4fe2fe527481a6d7b85ef65231af306e8230301d3fe1d66",
+      "binding_digest": "cda6384230eddee4ac8a1070b3a2ae38d884d02b425579ca76999f719283a9ac",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2020-12",
+      "report_date": "2020-12-31",
+      "total": 501
+    },
+    "2021-01-29": {
+      "bhavcopy_sha256": "8ef7c9e4d6f6de463ecd7c10add4167bb261a4ace018fbea4e29f04605ed38ad",
+      "binding_digest": "7f4520922a15c22e4c78286d4b9e626ba1feb11749acbfa1d58a4933f08516c9",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-01",
+      "report_date": "2021-01-29",
+      "total": 501
+    },
+    "2021-02-26": {
+      "bhavcopy_sha256": "326de9e840c8c198db0acb22f353370c447f0aecd77964b9fa328e02bc3f13e8",
+      "binding_digest": "59ac5b98973470ab24a92a439082b3d5fe272a4cae4d9842949a0e4d20a7edb0",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-02",
+      "report_date": "2021-02-26",
+      "total": 501
+    },
+    "2021-03-31": {
+      "bhavcopy_sha256": "797314c384df3fc90d1d34afaba423e3876e292df0e7a5a4d3f1a0968c7622e8",
+      "binding_digest": "424c33d42f67b04af29d26c6772c78901a0ff9bd1f533107f1137b294a35830e",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-03",
+      "report_date": "2021-03-31",
+      "total": 501
+    },
+    "2021-04-30": {
+      "bhavcopy_sha256": "f79db7a67734e44f46bc3e2966b23d62c1d5caa5f01d0664aa7c8f4db13f0329",
+      "binding_digest": "6eab63aa90b334ed7072e63b746c3e4d01d6cb7c69e61bf7e8e9412f66179bc8",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-04",
+      "report_date": "2021-04-30",
+      "total": 501
+    },
+    "2021-05-31": {
+      "bhavcopy_sha256": "8deaba936c84e196948296a63a7dc64f5c729fa7dff1c91fa1f95c6f3804e28b",
+      "binding_digest": "a24929b4af313d475b52f1796c6009bab5b914bfe8d82da4f02aa537f7cb1b06",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-05",
+      "report_date": "2021-05-31",
+      "total": 501
+    },
+    "2021-06-30": {
+      "bhavcopy_sha256": "7e68a73d14449bfad0d879d91eccaa8db57b512a778013c0a4237687f905d841",
+      "binding_digest": "8972a6163a02e2bda5f947b1c40f83d1d69c309a3c31ea93d85a4ee452ea08ab",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-06",
+      "report_date": "2021-06-30",
+      "total": 501
+    },
+    "2021-07-30": {
+      "bhavcopy_sha256": "9f2c2a4e1ab2ddbcc5b591a425815cb3095b058a2c19c099cb6d57f12f3dc0cb",
+      "binding_digest": "55301146ec12beb6cffdcf0e714c728265d074fb7ccdee58726a146c49c43f3c",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-07",
+      "report_date": "2021-07-30",
+      "total": 501
+    },
+    "2021-08-31": {
+      "bhavcopy_sha256": "9e92e85c046ea43d0be096dd5244554b24e6244a0ee4c9783e22ea6eba22eac8",
+      "binding_digest": "bc35b2fecbfd24a6d63663112f7a7835f5a3fd327be0e72671c94168016370f7",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-08",
+      "report_date": "2021-08-31",
+      "total": 501
+    },
+    "2021-09-30": {
+      "bhavcopy_sha256": "cca157b9d316bedfad1a86650a22227ef3a4a21ae910574991902f9f7f37f17d",
+      "binding_digest": "ab2c95f01b4b5700c2c58b95fa084ab1819590bbd6ee512b951f9c15bf66b466",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-09",
+      "report_date": "2021-09-30",
+      "total": 501
+    },
+    "2021-10-29": {
+      "bhavcopy_sha256": "080ef0394d7ea605402147cc7d0cea083b50d668da008166504999d3a59d6bad",
+      "binding_digest": "85fc88bb1facc7c9ab0481a024595321094dbb130cd96012abe6aed23eea3782",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-10",
+      "report_date": "2021-10-29",
+      "total": 501
+    },
+    "2021-11-30": {
+      "bhavcopy_sha256": "e83321531754a6e0f0e847ac02f5937bf4352302f98c0bfa2ecc0d248ef7710c",
+      "binding_digest": "57c087ffa080d0fe88ec02a2f9f2855bf532e454e00708112236c0ebe03a8a44",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-11",
+      "report_date": "2021-11-30",
+      "total": 501
+    },
+    "2021-12-31": {
+      "bhavcopy_sha256": "2fe78bf6119e569626dc046d05dfe979ccf8047c4d0178fad2615d3a33366604",
+      "binding_digest": "c2b9eb4671461006752d011d51f3fbe1e2d177c5ef15e6211ad10152ad1419c9",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2021-12",
+      "report_date": "2021-12-31",
+      "total": 501
+    },
+    "2022-01-31": {
+      "bhavcopy_sha256": "b5d28220ecdeaac597bed9b3495f16c8cf29d886fc213633917c7536bc6111c4",
+      "binding_digest": "9a0e79ff3bcaec7f82f6743cdd3a92810f238d72ce8ddaeac7d7cfe032c295a3",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2022-01",
+      "report_date": "2022-01-31",
+      "total": 501
+    },
+    "2022-02-28": {
+      "bhavcopy_sha256": "9af2ce776477d87eb188d948f8101bee3aec78026d2de06bf4640d5575a96fe6",
+      "binding_digest": "2776a709bd95199ba30960d4d1d2a9566e61e8fa2065ccb1fbf0d5bb6c8fabcc",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2022-02",
+      "report_date": "2022-02-28",
+      "total": 501
+    },
+    "2022-03-31": {
+      "bhavcopy_sha256": "68cf87ac7f8b8823893a474b38844cf72922c2e5daacf8568dfdff177fab2c4e",
+      "binding_digest": "3a1a833ed9acca57a41752802e99e21d1e5ede90bb01396552bfe41fffb312ad",
+      "matched": 501,
+      "missing_pct": 0.0,
+      "month": "2022-03",
+      "report_date": "2022-03-31",
+      "total": 501
+    }
+  },
+  "runner": "caddbdb962097e5f71a46e69497a52fcf2c604a8af4bf516ca311d0cd6385246",
+  "source": "7e9c81c2233f260fd86d5e78a5564c5d67a4e39a39ef5b270e5b7d8bab1b503d"
+}

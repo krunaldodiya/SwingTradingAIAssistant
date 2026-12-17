@@ -1,0 +1,1055 @@
+{
+  "extractor_sha256": "a2f117eddc49c4d856f2e224bc8cde98566c0d6e88ab8cb043deaba29d48f042",
+  "months": {
+    "2014-12": {
+      "as_of": "2014-12-31",
+      "count": 500,
+      "industries": 72,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 19.80530019139757,
+      "pdf_sha256": "fcb0500787674687c058712b29171ea86abe6617912ccba214bc854a29e3dc1a",
+      "row_digest": "2939f6b5feaee9c859b52d093b876c9a426e2f7703881753b3ade8130c453d7e",
+      "top_ten_pct": 37.77739235325921
+    },
+    "2015-01": {
+      "as_of": "2015-01-30",
+      "count": 500,
+      "industries": 72,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 19.668889524343623,
+      "pdf_sha256": "d393c807f443c959aae56cd87a017a3a18914e0753e94151193fda547a0ae7db",
+      "row_digest": "23ea79cb590966f2375a6db0df1aa92d2f58c4ba68d7bfed120c4b85fc6a4f35",
+      "top_ten_pct": 37.99263551149325
+    },
+    "2015-02": {
+      "as_of": "2015-02-28",
+      "count": 500,
+      "industries": 72,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.98201444175739,
+      "pdf_sha256": "6b89440a7e37a525ce48f24931f7cbff6269493a82a94d296dcb5fcf9d7aa3a3",
+      "row_digest": "3d03af83f4e5a3cbc9cd74f9bbd46204d29855f804435b09873846bbea01da7e",
+      "top_ten_pct": 38.20233268897139
+    },
+    "2015-03": {
+      "as_of": "2015-03-31",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.240735373937188,
+      "pdf_sha256": "c2e541ef92fa62352cbd46ffc9a3d137f2a472cffb9009586a15d99efa9de231",
+      "row_digest": "5f9c460f189688ec84f666c8e56ae3961be096a29b079cddc644562a58a02c81",
+      "top_ten_pct": 37.388344955743946
+    },
+    "2015-04": {
+      "as_of": "2015-04-30",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 19.094118230552805,
+      "pdf_sha256": "3ae672d5de44858cac542c4dc09146ce619f03cbd0ce52c138ad9e96e5df6ed0",
+      "row_digest": "2cc8b7370c2c7cd107f45199e3e69fa38ba1fcd25dbf10833ce4d6a9094053e2",
+      "top_ten_pct": 37.00660025164453
+    },
+    "2015-05": {
+      "as_of": "2015-05-29",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 19.034249332826434,
+      "pdf_sha256": "ceee4051ef4f1f46fbd1af18dad0cc81775e9e93ee21daa2ff30ba474fda466f",
+      "row_digest": "35337717f6c88b0bf04785ede80fa5fde1a5ed532e0e995294de37feaf1ebdc7",
+      "top_ten_pct": 37.1052186657276
+    },
+    "2015-06": {
+      "as_of": "2015-06-30",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.695617780134206,
+      "pdf_sha256": "f939a571151ff699c7e10aae4d016ecde6cd11d3a249338867ef6f92057986d7",
+      "row_digest": "682dd753c77c8d7c563e124e0af4ed22b37924fb7a22b90f4245fbbc3df98dbf",
+      "top_ten_pct": 37.62071269519212
+    },
+    "2015-07": {
+      "as_of": "2015-07-31",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.66422013492279,
+      "pdf_sha256": "dd6e3bab682a3a04fef44c92865617f40df35466d3a244dfaae0aa277f36d4df",
+      "row_digest": "a2918c0903d8c246b45972f483b373013f8f475cba6a192e93f28a7c723ec9c9",
+      "top_ten_pct": 37.215019703144314
+    },
+    "2015-08": {
+      "as_of": "2015-08-31",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.142717507046893,
+      "pdf_sha256": "eb0f478e2e4a042b02e2c86ab5d900086799ff7942cd7d6d2d4751e4fbbfda23",
+      "row_digest": "46f58ffe89266b53564f2a38b7008d3bed7a2b3d9342092de95eda9961cf4323",
+      "top_ten_pct": 37.343615781058816
+    },
+    "2015-09": {
+      "as_of": "2015-09-30",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.235819568805816,
+      "pdf_sha256": "bb577068053a9f992e32ed0cefcf1d5c30bdd90c50918a92913a8dbceb976cd8",
+      "row_digest": "d4f1ed43c2e8aa2c0c3dbb89f0b4c5b4f62f78e74c662543c1ed6ff033af7c79",
+      "top_ten_pct": 37.5540885037851
+    },
+    "2015-10": {
+      "as_of": "2015-10-30",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.093313880576154,
+      "pdf_sha256": "61d279e90b2fefb98a7b32aef272020b341b7d64918723dfb6836a582b73f64f",
+      "row_digest": "bb50e80bae3a19288f9c9bca9b022e527109c2271fcd6906fb0f5634d89082ab",
+      "top_ten_pct": 37.50928601105514
+    },
+    "2015-11": {
+      "as_of": "2015-11-30",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.33219954648526,
+      "pdf_sha256": "4eb5dfeb9b30e1bc77e1d6935b3cd2b42e2327b0e9802f9425d3902b49604578",
+      "row_digest": "f3c6ec9d94b9e326104a5cc2c2939ac153c11f89c6d567786fdd7f127ae3dcab",
+      "top_ten_pct": 36.87246104115405
+    },
+    "2015-12": {
+      "as_of": "2015-12-31",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 17.686495876193835,
+      "pdf_sha256": "7e963a34bd7e405949a7996d0376750bb802249d89b4cdb41ec30d15b79a7113",
+      "row_digest": "dd6164d899420157b6fd2637873ccf9a5c53b275828d6d7d3f50b72fc65423b5",
+      "top_ten_pct": 36.718953603348105
+    },
+    "2016-01": {
+      "as_of": "2016-01-29",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 17.145485980392007,
+      "pdf_sha256": "abb9468bbb7319dd531e83f5cf6dc5d584e9709958c309e05efc1e4fdaec65b0",
+      "row_digest": "01fca664f2464fcfa7c1eb3ffe4ca9ec545929318d7c0f97ce6941ef1916a9b9",
+      "top_ten_pct": 37.86267089167745
+    },
+    "2016-02": {
+      "as_of": "2016-02-29",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 16.697247858167962,
+      "pdf_sha256": "a5ec1dce3313658750750c2e21d409b56afb130be6b18b1d760f288b5276100d",
+      "row_digest": "d4b6ad5de2928337c7e96324e0da1ec48afb31102c46de77a6e2a5cd4db96fef",
+      "top_ten_pct": 37.85693295275922
+    },
+    "2016-03": {
+      "as_of": "2016-03-31",
+      "count": 500,
+      "industries": 73,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 17.416630608316797,
+      "pdf_sha256": "61fde9dfc5ea4f46e797852e25fb53bde588fe310b1136e6643546eedae6d0f6",
+      "row_digest": "f6f84a28a395d662c405c2f4fdbe3095af4fcb5c5026395f23f03d62e6d9fc12",
+      "top_ten_pct": 37.834360374608956
+    },
+    "2016-04": {
+      "as_of": "2016-04-29",
+      "count": 501,
+      "industries": 71,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 17.509748500827442,
+      "pdf_sha256": "8ab8d283c707b0228c41cac0283f7cb65df07d8b293811705499af9740150a37",
+      "row_digest": "8554a5c3ed3e95a86e8cc280dbbfdd7d66eaae080476636939e9a65803a63f56",
+      "top_ten_pct": 36.66049764806667
+    },
+    "2016-05": {
+      "as_of": "2016-05-31",
+      "count": 501,
+      "industries": 71,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 17.874152949864303,
+      "pdf_sha256": "3234004b464357b1e931193d5d73514d5578154dbb77bf547897b7af15bca601",
+      "row_digest": "5d8c66337bc11e90b303727787441a363d138fcab6d58cd2306f4d41d8983486",
+      "top_ten_pct": 37.483142702487534
+    },
+    "2016-06": {
+      "as_of": "2016-06-30",
+      "count": 501,
+      "industries": 71,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 17.831131156086396,
+      "pdf_sha256": "c551016d958f5f45b14a4968a66dbacd6c21b12c634ad58a5c30f9a7775bb963",
+      "row_digest": "f402059eca42571377b5aff19ced8bacb4a44ec46ef5f8d07b6567d5c2329c10",
+      "top_ten_pct": 36.51598939328695
+    },
+    "2016-07": {
+      "as_of": "2016-07-29",
+      "count": 501,
+      "industries": 71,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 17.93572487842738,
+      "pdf_sha256": "3a081f24f57faed8624b3f6878afec0f07af94d95e7750fbdc6f552f519f1bc0",
+      "row_digest": "cba27545e10eb04079e83941cba0db2011964f1a004a7a76a4f29d6ec757ada4",
+      "top_ten_pct": 36.053784404387514
+    },
+    "2016-08": {
+      "as_of": "2016-08-31",
+      "count": 501,
+      "industries": 71,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.474752926685728,
+      "pdf_sha256": "0fb0644047d5460a5caab4f598cc70d2d777715041bd7e13d82c20e9c159d962",
+      "row_digest": "8cb92497646dfaae2c8da5d2611113ba238e26ca4ddedaac8d7aef542df78ff0",
+      "top_ten_pct": 35.645862038441315
+    },
+    "2016-09": {
+      "as_of": "2016-09-30",
+      "count": 501,
+      "industries": 70,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.3428290656465,
+      "pdf_sha256": "5fbda198d34018dc5a8bb04165e2dce69daa099e88679c9810b0362357d4ed3e",
+      "row_digest": "3754e2da268b1ca34e6c9757ebfa0e370358fdbf8802d2f63a810d49840b7083",
+      "top_ten_pct": 34.86053404456646
+    },
+    "2016-10": {
+      "as_of": "2016-10-30",
+      "count": 501,
+      "industries": 70,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.342820381848597,
+      "pdf_sha256": "87e91af112938091041c67819749a962a4d3ceac5f7a964be2b7049b764b4bfd",
+      "row_digest": "379e0987ccf7263ac1ed69d284165c9b4aeb1be41dc62e1bf53d10613f397bfd",
+      "top_ten_pct": 34.37879548585023
+    },
+    "2016-11": {
+      "as_of": "2016-11-30",
+      "count": 501,
+      "industries": 70,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.530903972982262,
+      "pdf_sha256": "30134dfea6be3421c6c7c8b0af1c7155863c175f13e6023e60955c58df7b9c72",
+      "row_digest": "8f40a23a35a61de6d011bcd274f51e680edeac4ee87f5e36c7f8bf5051baf7c4",
+      "top_ten_pct": 34.36866058419315
+    },
+    "2016-12": {
+      "as_of": "2016-12-30",
+      "count": 501,
+      "industries": 70,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.284580802733892,
+      "pdf_sha256": "570aba3118cc240b67cc6b7295518218f4bc7938204ca3d660e4f97e5a689406",
+      "row_digest": "a73cdf876b95673a8fdef2e55078109ecd3a7d398ff453a56d570e11347f5447",
+      "top_ten_pct": 35.42212223986209
+    },
+    "2017-01": {
+      "as_of": "2017-01-31",
+      "count": 501,
+      "industries": 70,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.68232931820007,
+      "pdf_sha256": "05ad5d6cf3e236b3efbf6a4f63545c5e9b9c4dd0ecf5a55a9b220a907d99cdb3",
+      "row_digest": "f52fb6422d15a35202bdd9e45beddbdc8cc90516d4aa6c8e978518870618d591",
+      "top_ten_pct": 34.57076316755006
+    },
+    "2017-02": {
+      "as_of": "2017-02-28",
+      "count": 501,
+      "industries": 70,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.971837102325733,
+      "pdf_sha256": "5e18f1787d0d3eba5f5820f570d967303d0f2796085b657d6e291e11f26f1058",
+      "row_digest": "d73b4ec820ef7eb0e46df60cfdb1c03457fff4b80e111f6cb7543d30ddb914a1",
+      "top_ten_pct": 34.631960304950624
+    },
+    "2017-03": {
+      "as_of": "2017-03-31",
+      "count": 501,
+      "industries": 71,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 18.898152540926937,
+      "pdf_sha256": "4d0dd4c37481390aef1fc965601b777b3f057e4944ee12d3ded18211e352b784",
+      "row_digest": "0cbf15c1b5c7291e3fbb55aea45017b5b76dc1f4cfc88a9bb341bc26ddb92a3d",
+      "top_ten_pct": 34.90027720185552
+    },
+    "2017-04": {
+      "as_of": "2017-04-28",
+      "count": 501,
+      "industries": 71,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 19.34466659242152,
+      "pdf_sha256": "c2083d38d58cd7f9757354536faffcf41d697b5b01311fcf16354e036818ba9e",
+      "row_digest": "6fc99d6d82875b50f2914a7ef86e989e75d80e193e40bda18de3c6ded977af63",
+      "top_ten_pct": 34.380358634054296
+    },
+    "2017-05": {
+      "as_of": "2017-05-31",
+      "count": 501,
+      "industries": 70,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 19.874765471156735,
+      "pdf_sha256": "0500dce123bb1d03adbf890c89729fef5ca3654cc38aa12a550a5526d72ae400",
+      "row_digest": "8d37d682d4f64a669c9c48b6afbf99d633bf2dc8660cbdd7ec7e769212f8cdc1",
+      "top_ten_pct": 35.91539475732582
+    },
+    "2017-06": {
+      "as_of": "2017-06-30",
+      "count": 501,
+      "industries": 70,
+      "largest_industry": "BANKS",
+      "largest_industry_pct": 20.030077415817594,
+      "pdf_sha256": "8af21b0fb5c1fa97508c6737049bfda17a76c9bcdb9507f8389b2114d9ed0966",
+      "row_digest": "efa7233eb9c45d76a79b7bc0fd36f047035353acba94a0515e13f59ad7a3f5f5",
+      "top_ten_pct": 36.02674787802926
+    },
+    "2017-07": {
+      "as_of": "2017-07-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.52957756630299,
+      "pdf_sha256": "9b7a1ca343ba4bb10c6e4fcb97a6d10ba2b4e0afd7431c5672cb0f3ad73af021",
+      "row_digest": "dc29ce9b252e2c9acf06670aaedd322b789199da19bb7eebf0d14ca6d468ca97",
+      "top_ten_pct": 36.247786576463135
+    },
+    "2017-08": {
+      "as_of": "2017-08-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.358265108222874,
+      "pdf_sha256": "b8425587f9f7309a89609123fe0317caee00b6db6bfb98760e6af4bccc490fe7",
+      "row_digest": "d3fe23535a2bcd7b806548957210fa25382d665f9eb43eb377940c8d26f52d6c",
+      "top_ten_pct": 35.64658015865954
+    },
+    "2017-09": {
+      "as_of": "2017-09-29",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.56891976167268,
+      "pdf_sha256": "86aa1d73ff2453f69fa348a4eb3c1d389820a3bea53dec07fbeb57fe941103df",
+      "row_digest": "b220a7269c9a3dab789b25fe8b88cdd1326e2b1e077aec247510acebfd3c0398",
+      "top_ten_pct": 35.11432887442936
+    },
+    "2017-10": {
+      "as_of": "2017-10-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.686002574029946,
+      "pdf_sha256": "ec51ccf96cf107e7c21865c8a29d0d56f39ba0cfb34dadadf40c42c28334618c",
+      "row_digest": "509556733a2d07ddf9d59e35c32608b0e4008f32ddcdf0f4aa091d5fc92908bd",
+      "top_ten_pct": 34.68970577435401
+    },
+    "2017-11": {
+      "as_of": "2017-11-30",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.58995113712813,
+      "pdf_sha256": "28d03cc01d2b529b7a37ed648bc56a2c1969a4aaf3c81af2e12168a48f1bb1fe",
+      "row_digest": "5858525ac77aa03ffbbec8f606f0766953345405e3f1d84be6cdb9f622f74ed7",
+      "top_ten_pct": 34.85254299207401
+    },
+    "2017-12": {
+      "as_of": "2017-12-29",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.02194643732454,
+      "pdf_sha256": "8cb2bcd896c186700e9055957b502156a95ba1d3db97aef193ff4461fc740804",
+      "row_digest": "6a50f289bf292e6db15f72bc82fbb8b0488f7431ff594dc29cd98a7ee66f881d",
+      "top_ten_pct": 34.40103254884236
+    },
+    "2018-01": {
+      "as_of": "2018-01-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.011513618895165,
+      "pdf_sha256": "d2a2bb804865af1b63d22d59afaf0b4a61fe49fd78b9c3a971aa4aff6d018f57",
+      "row_digest": "bc4d9dd71d1b59c47713dcd7ccd64d6be8362164458b20b6e7fa6a0eabe98369",
+      "top_ten_pct": 36.52761773664115
+    },
+    "2018-02": {
+      "as_of": "2018-02-28",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.323169805316958,
+      "pdf_sha256": "f0fced26e67eb207d2bc24c93e5a9935794fa0c0ea09f7a643bbd4019b2a1f45",
+      "row_digest": "0c7214e3710539f59d3ef5e38c224a6678918cc660f81148de4d665fe6b5dd3e",
+      "top_ten_pct": 36.53806905356669
+    },
+    "2018-03": {
+      "as_of": "2018-03-28",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.747587390237427,
+      "pdf_sha256": "2ef28a9a018bb78e75356a05305da11aae0973eed66316af5b4c52ecd86ce4c8",
+      "row_digest": "f2b9574d985dc4397d9bedb538de8f5134f47126cf6a640c5a771b6a501f0cfd",
+      "top_ten_pct": 36.65487559790469
+    },
+    "2018-04": {
+      "as_of": "2018-04-30",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.11473884879134,
+      "pdf_sha256": "a8c6a50db78b0b83ca9fce97a71f59eaae90932047421266ec05f3a8d77cb3ca",
+      "row_digest": "2f1ce525f9bd613cf6b70f2ec3866bb8edc81d14945b25ba923aefb5587574aa",
+      "top_ten_pct": 36.16520947695378
+    },
+    "2018-05": {
+      "as_of": "2018-05-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.41900942603056,
+      "pdf_sha256": "b4fcfebfd0b15340bad17ec484fbf519aa7c2df61e74fcd98ac03c7c764d91d5",
+      "row_digest": "04e8017417f9cc2fb7cbdb71014ec31a416357b06de729c90c6320a7f179aa25",
+      "top_ten_pct": 37.25025460752369
+    },
+    "2018-06": {
+      "as_of": "2018-06-29",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.11876208026603,
+      "pdf_sha256": "6b2c2a91fe4edffec98d157c98e6c7a7b7c9e9608ec89ddb8dc6355c13a3c2a0",
+      "row_digest": "262582696a7e38984be7024104cd59b9361a55152badcf092d631d73e660f8a3",
+      "top_ten_pct": 38.397895420674665
+    },
+    "2018-07": {
+      "as_of": "2018-07-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.66039601498158,
+      "pdf_sha256": "cef9895987ec0f7458ff5dc086815e8876f82d726c1860450abe7c683db67828",
+      "row_digest": "7fd4902b8b12c704a70eae82bc062dc43b05592b94441a7c8cabe4df3f9726d8",
+      "top_ten_pct": 39.14429725519262
+    },
+    "2018-08": {
+      "as_of": "2018-08-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.357923044780236,
+      "pdf_sha256": "b87d5b8e1941cc5cf9208c6ee1609178888bb9a9132026f192470f76949af50a",
+      "row_digest": "703982482904d1a04198751c24e034d3f8f04d495217e9cf684277e0a76a2286",
+      "top_ten_pct": 38.758661396207934
+    },
+    "2018-09": {
+      "as_of": "2018-09-28",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.5257918214832,
+      "pdf_sha256": "4ed0d9c47efdc8a3b37199e40a8d72fd72d4531b4d1c305f1687e990089d09a1",
+      "row_digest": "75aadf4a32ad353303f78ba39dcd80400eebd0c499714e523730f4e20cf59e6d",
+      "top_ten_pct": 40.33973491141899
+    },
+    "2018-10": {
+      "as_of": "2018-10-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.69138810412522,
+      "pdf_sha256": "93bd599c7c8f8465162cff5adcaaa205ad0efda17c20a0517caa10bd91504a4d",
+      "row_digest": "f4b7ce185b0ca4e40bd55205e94f002fde2c9af2a953b5cf470e1cf2ee2aaaaa",
+      "top_ten_pct": 40.18270602727241
+    },
+    "2018-11": {
+      "as_of": "2018-11-30",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.49751771483387,
+      "pdf_sha256": "d9a0e26a76f1e314e43dac0f51d0018e26e46f96c9d53ca7f9c29600304f2dd1",
+      "row_digest": "ce650ccb45c5fd61abf9b9d349836976e7b003b026f1776f8e5bd8f7551730f1",
+      "top_ten_pct": 41.20402032133295
+    },
+    "2018-12": {
+      "as_of": "2018-12-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.84217480671015,
+      "pdf_sha256": "37daea36a9662842bf11a237e75360d93fe1183ea48753bfc4d9f1317d1d5906",
+      "row_digest": "3844300f4d3373b18794fc5fc0ba2b93e72ab5e3a05ede3ea6b367eb39bdea0e",
+      "top_ten_pct": 40.37144054010522
+    },
+    "2019-01": {
+      "as_of": "2019-01-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.763274118360854,
+      "pdf_sha256": "3d6737696655a356fe6c039c1ce914e75225884486716f9b47e42697ea550601",
+      "row_digest": "9cc7ac74f8b715ea32a4dcf471523807e1219cc860b530eee92386cb7c918919",
+      "top_ten_pct": 41.89546199646231
+    },
+    "2019-02": {
+      "as_of": "2019-02-28",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.46109529052753,
+      "pdf_sha256": "43408a5dce424dc9434198c7ed0eca6e9bdb4a6beadcf40f67c9e274ad0f3f3e",
+      "row_digest": "aefa8d64bde6a1ff57c8dec82b555e2bf802f3ff928a2b9b08fc55f1eb5a3902",
+      "top_ten_pct": 41.421300653065515
+    },
+    "2019-03": {
+      "as_of": "2019-03-29",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 34.15156099377598,
+      "pdf_sha256": "202efc633b6a2d79e21c61e18ecb6dc80f2acb6ae2b4d8bf0c428a13edb1b7e5",
+      "row_digest": "5716ed8d9385f5b7e59d7d3abe3995a68a47b671d58e41b34295b9830791ad2b",
+      "top_ten_pct": 41.539531336587
+    },
+    "2019-04": {
+      "as_of": "2019-04-30",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 33.574093694952154,
+      "pdf_sha256": "2ecc691439a62ca6b281543d918856172d50bbf5eb037a464dd872e5a9b98cd5",
+      "row_digest": "d0d4a1610db5f2daa718ab7da505e096a9db83f7f5cc9a6df4f6d096f6672958",
+      "top_ten_pct": 42.24727721612877
+    },
+    "2019-05": {
+      "as_of": "2019-05-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 35.157711927592175,
+      "pdf_sha256": "b6cb6fc8f8e21eee4cd6bea0815a8c1809fc2f8776a393cd7c61b9d1a5ad48f8",
+      "row_digest": "76da8a007e942cf2277830b5a3ef51cfb8f5da165d9f56ce9b7228b3b87924d4",
+      "top_ten_pct": 42.53284059546587
+    },
+    "2019-06": {
+      "as_of": "2019-06-28",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 35.6234968587056,
+      "pdf_sha256": "d97de8ea795a340e4c56c2d00e310fd17fe7125f3b1a18a711dcca14344de35e",
+      "row_digest": "fe3d1c17dc54c85f4a342643901a3856512c04e4bae41b790571f4802dd3de76",
+      "top_ten_pct": 42.71311073077414
+    },
+    "2019-07": {
+      "as_of": "2019-07-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 35.46022440917696,
+      "pdf_sha256": "6bf105d98ab472222f2b3ecfa2bd6730ed8bf7a8d46d1b764158539ff18a5423",
+      "row_digest": "3d2f89748bb5b4797f4bf0e95e9483c363db4592963ad6773c22c677d26aeb28",
+      "top_ten_pct": 43.76327334570018
+    },
+    "2019-08": {
+      "as_of": "2019-08-30",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 34.81609310826461,
+      "pdf_sha256": "a74cb449df73ecd7246114584bb4b83f4bb1a7071114cbeac14cbe0e5544ac45",
+      "row_digest": "b1bc0e58e1d720034888ebad3492f9c396c12917bbb5f3466e1ae0ef1224cd98",
+      "top_ten_pct": 43.97487446835368
+    },
+    "2019-09": {
+      "as_of": "2019-09-30",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 34.67951704658984,
+      "pdf_sha256": "6eb511d710ba76f7490b55448fb7118ab8797372f5ab79e846dca82f98d574ef",
+      "row_digest": "888f7fb94bac6f816150c5a29ff16d72f64594b969b6ff6833597e5e9da64525",
+      "top_ten_pct": 43.25433631473602
+    },
+    "2019-10": {
+      "as_of": "2019-10-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 34.82419320355292,
+      "pdf_sha256": "c4adeed425800a8688992ed2310f332b6c21fb9c67961553880528c1e3b1aa79",
+      "row_digest": "5a717695a1ebc9e1a4586cdba424c7106bfa490b4a6ec2c28b8c9e82a0cd442a",
+      "top_ten_pct": 42.716404867089416
+    },
+    "2019-11": {
+      "as_of": "2019-11-29",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 36.51015645727093,
+      "pdf_sha256": "8ca4b07e72c8b262a630f6edd64ab9adc572bad34c59a03630e55ba253b25357",
+      "row_digest": "ac145b2720696386634a015b2e81e75d6fb134b074c9bca60b5f121691a3089a",
+      "top_ten_pct": 43.05699501702515
+    },
+    "2019-12": {
+      "as_of": "2019-12-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 37.09400233704943,
+      "pdf_sha256": "2636f72b2cbeec501bee8364e02e141c0e78990d0a31998c3601e09924839087",
+      "row_digest": "db39995de8f20b67a579b74ce100ed14f266ce2daabd9c1311c42466cbc653d0",
+      "top_ten_pct": 43.03147452465677
+    },
+    "2020-01": {
+      "as_of": "2020-01-31",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 36.318136373090525,
+      "pdf_sha256": "a3d0abc4a7ea2ad83832957b37aec0729f008348cfbc1259f22f4b27eff2e92e",
+      "row_digest": "8c2a070a7a4c5342163741d0264b146b41518744803de7440f8033a2d3bafbff",
+      "top_ten_pct": 42.25939230790729
+    },
+    "2020-02": {
+      "as_of": "2020-02-28",
+      "count": 501,
+      "industries": 18,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 36.52238885675404,
+      "pdf_sha256": "0b595d02d701fe6d6c295cfe220ea3d14adeeac128b9416096eb07b1610368f3",
+      "row_digest": "75af128f75a920e0b1a8780d1f0d023b2c57f030371b8a4644fc251423576ac2",
+      "top_ten_pct": 42.21140737842826
+    },
+    "2020-03": {
+      "as_of": "2020-03-31",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.29030698932224,
+      "pdf_sha256": "e8ebf6d80050c5ddda02bff6cfacd36edfde54d094e4cf648efb00d46ffe2e54",
+      "row_digest": "93601705c3329405df06de38621cd2db1d05f07de46c40ac07e58ea77129318a",
+      "top_ten_pct": 44.27061001513251
+    },
+    "2020-04": {
+      "as_of": "2020-04-30",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.03200855052719,
+      "pdf_sha256": "0e17238b6dac943bbbcbe7c2b81505520d54b02b088e323cd3143662b2872385",
+      "row_digest": "e637ab209c8ec8c69225501f024642e51314fc6d48542d25aeaa1dbb2c0b8ecc",
+      "top_ten_pct": 44.383184308429335
+    },
+    "2020-05": {
+      "as_of": "2020-05-29",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 29.676700936329656,
+      "pdf_sha256": "9ae131aab943724b93d618d69aafd50f979f28b1b69be24d49a09188eecc278c",
+      "row_digest": "8a2d2b604476c6b48d1bbb7b2250bc349e8891ff0daa82d9354257b8b1ef1912",
+      "top_ten_pct": 43.44158586609166
+    },
+    "2020-06": {
+      "as_of": "2020-06-30",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.722048788236084,
+      "pdf_sha256": "a4304fbe78247f1591849797b468e1b5e4d3eb0fa684dee95b855bb7846dda1c",
+      "row_digest": "1202923f54bfa32fb7b9fa1170bef37afc6103c44d1baffecff6571e74869238",
+      "top_ten_pct": 43.72325809238621
+    },
+    "2020-07": {
+      "as_of": "2020-07-31",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 29.651371860748185,
+      "pdf_sha256": "3c092eec92e4cab046adcaecf00136bb5b20a79a1d37c7836d1517ecf0d50757",
+      "row_digest": "04608d3959a2e723113e6a099333b20df8a8bd21f29c17546f74a6cf3d40f7d0",
+      "top_ten_pct": 44.256349214983075
+    },
+    "2020-08": {
+      "as_of": "2020-08-31",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.700475335556373,
+      "pdf_sha256": "a1bc6121b622aaa078c7b267ce859cffed8d762324953bec9e438655235bb931",
+      "row_digest": "7bd5a1e58da3d668d28c6928e01910be1ef81cb721b3007939cc90d445597bcb",
+      "top_ten_pct": 43.43894298164345
+    },
+    "2020-09": {
+      "as_of": "2020-09-30",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 28.991845894926634,
+      "pdf_sha256": "bb2fbb500ec2bab054a6f7a6ae15f32d8bf8d3a8a6d3a30b96ab23016211260b",
+      "row_digest": "979d802d6ec11b9e56d4b126b812f6b0cf23e1f41ac48e2d0b61f803de492b79",
+      "top_ten_pct": 43.31011648433697
+    },
+    "2020-10": {
+      "as_of": "2020-10-30",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.631813681773412,
+      "pdf_sha256": "f1b256a00bb8dcf22627e70f33ddc28c16a7184d99898adddaef325228bd9d60",
+      "row_digest": "ac35094bfa7366a6fa28423d000e05774697d95e6b8fbe61bdc675f57bb5c3da",
+      "top_ten_pct": 44.05235241657505
+    },
+    "2020-11": {
+      "as_of": "2020-11-27",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 33.524398409142016,
+      "pdf_sha256": "f47fd4d00d9b667bd1813251b917af2ca4c556b85d89e590de0e734fc9f79823",
+      "row_digest": "585f3bf2b17d0b099cc20abfb77848154147096604ab7951edec167c0d7102bb",
+      "top_ten_pct": 43.33894721097941
+    },
+    "2020-12": {
+      "as_of": "2020-12-31",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 33.14595607570816,
+      "pdf_sha256": "e646e450afceb659d7db856359c0c65ba21468f929dbe382ea0cd44bfc025985",
+      "row_digest": "b80c73cecf8f75b58be540f70d3eaa71a286f37aafad5c9a8e38e1873fc7af77",
+      "top_ten_pct": 43.18996767176229
+    },
+    "2021-01": {
+      "as_of": "2021-01-29",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.582144740290815,
+      "pdf_sha256": "bd4f6b72a172f3bac0dfdbfa4c34e3dad3fbc6d0351ef90fb33c520bb7021472",
+      "row_digest": "441360603e16dcb582d4e649030893930f5e1e0b4b5a90ed4bf4683026b3a96d",
+      "top_ten_pct": 42.37729105200813
+    },
+    "2021-02": {
+      "as_of": "2021-02-26",
+      "count": 501,
+      "industries": 19,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 33.67689075390268,
+      "pdf_sha256": "6517c90b33a0c728451283832b2dc4a982eca3fd07fe1d3b2e35c2c2433efcf3",
+      "row_digest": "b44b5e0613dfeb1b5869138f60d9a26458b8ca060fb88b25c9af6d861ced4a7c",
+      "top_ten_pct": 41.61280904790421
+    },
+    "2021-03": {
+      "as_of": "2021-03-31",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 32.21479894194513,
+      "pdf_sha256": "92b7f578240afadb17f6c54b756debeaa888af705e16c8b5210194b9c1ba0f02",
+      "row_digest": "ad5aa4dc42f50e19b0748fa192f4ad75aa43d5ca697abd747bd4ab233f0d2364",
+      "top_ten_pct": 41.1459616207295
+    },
+    "2021-04": {
+      "as_of": "2021-04-30",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.73665227950158,
+      "pdf_sha256": "582d5200836f13bd6a2c837f35bc5416b44146e5b2b70a474df38b1f3eb45beb",
+      "row_digest": "ede6a9f331e28622a8b7bd8396344a25c03c79918ed571cc7f05cfba7d133d75",
+      "top_ten_pct": 40.13497932346617
+    },
+    "2021-05": {
+      "as_of": "2021-05-31",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.83745567824612,
+      "pdf_sha256": "1043d43f81d2e19343d6e2af4c30aea184320fbf58cfc62e1bfed56efaf7cc84",
+      "row_digest": "87f8b9bb731484e6188c870c2bbcc0d820db1cd9f5d2a7d77637bee31589cc58",
+      "top_ten_pct": 39.775694451328455
+    },
+    "2021-06": {
+      "as_of": "2021-06-30",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.204158311626884,
+      "pdf_sha256": "e744959c067748681df3ab374dc3270a65240bd65691315690487d97b6664db4",
+      "row_digest": "3a669aebfd14731404d60dee572eaf53494a812e2ea421c467f3cdde3fb30383",
+      "top_ten_pct": 39.154067652016
+    },
+    "2021-07": {
+      "as_of": "2021-07-30",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.954984094491397,
+      "pdf_sha256": "f61868827a005a3607787baf3a09b3a2ceeb107dbb02b884e81a4e910b1c9dbf",
+      "row_digest": "75a7c83fc75ac93775f4979873bc2e8ae5a85f6616514164d5e25293a89b4927",
+      "top_ten_pct": 38.089384990540495
+    },
+    "2021-08": {
+      "as_of": "2021-08-31",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.280812743943894,
+      "pdf_sha256": "050c63b00c43cff69d67e382182e6bbea91a32e2cbe1cd04a47a42ac470ef172",
+      "row_digest": "1cd18d48db67a1cec9434a094e45b72cdc67db299d1866c3750990cdb77ce216",
+      "top_ten_pct": 39.42917864540562
+    },
+    "2021-09": {
+      "as_of": "2021-09-30",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.886244371687546,
+      "pdf_sha256": "93a689ee91f515789acdc5370f98fd4305b16ee81b3daf4b52f131a00acde37c",
+      "row_digest": "e2566fea8e37b2bde749461df69969bc1bed62ec2a1f989b827621d428560f57",
+      "top_ten_pct": 38.819743695309796
+    },
+    "2021-10": {
+      "as_of": "2021-10-29",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 31.66892773765502,
+      "pdf_sha256": "2e91e047180f588db265d175bf89c8e0e589da80c378188e798941e24bcf7846",
+      "row_digest": "c2c7210636172eed2c301dc9d00b3cff9862fde25ef7df5919b63ada9a96ebee",
+      "top_ten_pct": 38.896414199919946
+    },
+    "2021-11": {
+      "as_of": "2021-11-30",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.39136141923223,
+      "pdf_sha256": "37e8386d070b8ac95124224cacfc029177e50f694710b0061c5a17fb429bdb46",
+      "row_digest": "1d5e490eeaa96a1e2e803e2d2797380f77f6f9f226c13f5627ec1244ee0cfc3a",
+      "top_ten_pct": 38.574038567112495
+    },
+    "2021-12": {
+      "as_of": "2021-12-31",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 29.361561077643387,
+      "pdf_sha256": "99dd8f6d101fb735c3883c2926be42350471f44197c7c0795c44e88c797cdb0b",
+      "row_digest": "29b309da92544c824cafecc9bf1b1e5c534ab240aa652db04a3a2fb887e20dbb",
+      "top_ten_pct": 38.40574090325034
+    },
+    "2022-01": {
+      "as_of": "2022-01-31",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.432488265170104,
+      "pdf_sha256": "a53dd3cba28ff21414785c516d445685316dd13865a6870c9a62126daef4542b",
+      "row_digest": "b122d3823d1c8425d7cff4d2efe6a7c4432893736b844a582150d62d0ba4d48e",
+      "top_ten_pct": 38.53834784265869
+    },
+    "2022-02": {
+      "as_of": "2022-02-28",
+      "count": 501,
+      "industries": 20,
+      "largest_industry": "FINANCIAL SERVICES",
+      "largest_industry_pct": 30.009771234572625,
+      "pdf_sha256": "829d2d675e350cc5f4518cc9d99f6d95e31a51125797f5ef46d13afae8c9f649",
+      "row_digest": "fb0baa277cb8eeb8b0fc2b8d85aae7df091938b2fc3e5732409381cfbc2945e8",
+      "top_ten_pct": 38.731841198212074
+    },
+    "2022-03": {
+      "as_of": "2022-03-31",
+      "count": 501,
+      "industries": 21,
+      "largest_industry": "Financial Services",
+      "largest_industry_pct": 29.36718614862964,
+      "pdf_sha256": "804feaf625eb5ea1a47094349fe372eba652666c1854450ce0046e6ceac33b08",
+      "row_digest": "5bbbb633b8faf1470fa2f44c2b3b7f8d399b154cbf96d9b4e8ea86ab138a7b48",
+      "top_ten_pct": 38.81171279691506
+    },
+    "2022-04": {
+      "gap": "no report"
+    },
+    "2022-05": {
+      "gap": "no report"
+    },
+    "2022-06": {
+      "gap": "no report"
+    },
+    "2022-07": {
+      "gap": "no report"
+    },
+    "2022-08": {
+      "gap": "no report"
+    },
+    "2022-09": {
+      "gap": "no report"
+    },
+    "2022-10": {
+      "gap": "no report"
+    },
+    "2022-11": {
+      "gap": "no report"
+    },
+    "2022-12": {
+      "gap": "no report"
+    },
+    "2023-01": {
+      "gap": "no report"
+    },
+    "2023-02": {
+      "gap": "no report"
+    },
+    "2023-03": {
+      "gap": "no report"
+    },
+    "2023-04": {
+      "gap": "no report"
+    },
+    "2023-05": {
+      "gap": "no report"
+    },
+    "2023-06": {
+      "gap": "no report"
+    },
+    "2023-07": {
+      "gap": "no report"
+    },
+    "2023-08": {
+      "gap": "no report"
+    },
+    "2023-09": {
+      "gap": "no report"
+    },
+    "2023-10": {
+      "gap": "no report"
+    },
+    "2023-11": {
+      "gap": "no report"
+    },
+    "2023-12": {
+      "gap": "no report"
+    },
+    "2024-01": {
+      "gap": "no report"
+    },
+    "2024-02": {
+      "gap": "no report"
+    },
+    "2024-03": {
+      "gap": "no report"
+    },
+    "2024-04": {
+      "gap": "no report"
+    },
+    "2024-05": {
+      "gap": "no report"
+    },
+    "2024-06": {
+      "gap": "no report"
+    },
+    "2024-07": {
+      "gap": "no report"
+    },
+    "2024-08": {
+      "gap": "no report"
+    },
+    "2024-09": {
+      "gap": "no report"
+    },
+    "2024-10": {
+      "gap": "no report"
+    },
+    "2024-11": {
+      "gap": "no report"
+    },
+    "2024-12": {
+      "gap": "no report"
+    },
+    "2025-01": {
+      "gap": "no report"
+    },
+    "2025-02": {
+      "gap": "no report"
+    },
+    "2025-03": {
+      "gap": "no report"
+    },
+    "2025-04": {
+      "gap": "no report"
+    },
+    "2025-05": {
+      "gap": "no report"
+    },
+    "2025-06": {
+      "gap": "no report"
+    },
+    "2025-07": {
+      "gap": "no report"
+    },
+    "2025-08": {
+      "gap": "no report"
+    },
+    "2025-09": {
+      "gap": "no report"
+    },
+    "2025-10": {
+      "gap": "no report"
+    },
+    "2025-11": {
+      "gap": "no report"
+    },
+    "2025-12": {
+      "gap": "no report"
+    },
+    "2026-01": {
+      "gap": "no report"
+    },
+    "2026-02": {
+      "gap": "no report"
+    },
+    "2026-03": {
+      "gap": "no report"
+    },
+    "2026-04": {
+      "gap": "no report"
+    },
+    "2026-05": {
+      "gap": "no report"
+    },
+    "2026-06": {
+      "gap": "no report"
+    },
+    "2026-07": {
+      "gap": "no report"
+    },
+    "2026-08": {
+      "gap": "no report"
+    },
+    "2026-09": {
+      "gap": "no report"
+    },
+    "2026-10": {
+      "gap": "no report"
+    },
+    "2026-11": {
+      "gap": "no report"
+    }
+  },
+  "publication_dates_verified": false,
+  "use": "retrospective_only"
+}
