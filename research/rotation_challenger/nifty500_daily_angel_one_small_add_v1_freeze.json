@@ -1,0 +1,27 @@
+{
+  "baseline_sha256": "3f7012cc907c5e7697143aa15db8ba652d1c8dacd7bf0b274b719ccbe1ba1b9a",
+  "eligibility": "voluntary_BUY_of_security_already_held_in_the_reviewed_sleeve",
+  "filter_stage": "after_funding_all_native_reservations_without_refunding_later_slots",
+  "flat_control_sha256": "9dcc29e42ebcf0294e73c5ac7db5065ee86ed540f195ac045657ba79e6fe2cc1",
+  "minimum_add_limit_notional_inr": 10000,
+  "round_trip_stress_bps": [
+    0,
+    25
+  ],
+  "sources_sha256": {
+    "breadth_buffer_study.py": "72233b17c4795d5414a01604642aac16d944818bc0c7e5070c9e232f8ac3c66b",
+    "delivery_costs.py": "61eecfaaad5b3f705c2ccfc0c8bf9f763ea673bc7c2089f5dcc8bd2db8b70764",
+    "delivery_small_add_study.py": "9c618de6626eece61d0bc2b431f2a2a40fbc564cec616ccb6597cb16836d10c8",
+    "portfolio_research.py": "70d2f586c20d0c3725e0fc38eeebd691b67b86f5bcff3c4e29a7cda24764b73a",
+    "portfolio_utilization.py": "bab3ccf53729773a39593c74d8bb23541eb1ac536b3e4f7baf83aaa61adb4a94",
+    "precommitted.py": "cc954e986d0ee5d41e18917ab31618b5a5251c3a3cbe48842c337a88e3dc611a"
+  },
+  "starting_cash_inr": 1000000,
+  "status": "predeclared_retrospective",
+  "tariff": "angel-one-nse-delivery-2026-12-17",
+  "threshold_applies_below_not_at_limit": true,
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ]
+}
