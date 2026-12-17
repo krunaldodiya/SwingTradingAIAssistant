@@ -10572,6 +10572,36 @@ _DECEMBER_CM_ROLLING_URL = (
 _DECEMBER_CM_ROLLING_SHA256 = (
     "00eabb65ad1927ab97383c3fd5cef74651d24734c03c4a043e230bb19c495960"
 )
+_DECEMBER_CM_TRADE_NUMBERS = {
+    date(2026, 12, day): number
+    for number, day in enumerate(
+        (
+            1,
+            2,
+            3,
+            4,
+            7,
+            8,
+            9,
+            10,
+            11,
+            14,
+            15,
+            16,
+            17,
+            18,
+            21,
+            22,
+            23,
+            24,
+            28,
+            29,
+            30,
+            31,
+        ),
+        start=2026226,
+    )
+}
 
 
 def paper_december_rolling_dates(text):
@@ -10611,11 +10641,7 @@ def paper_december_rolling_dates(text):
         ):
             raise ValueError("conflicting December normal equity trade dates")
         rows[start] = int(sequence)
-    if (
-        len(rows) != 22
-        or min(rows) != date(2026, 12, 1)
-        or max(rows) != date(2026, 12, 31)
-    ):
+    if rows != _DECEMBER_CM_TRADE_NUMBERS:
         raise ValueError("incomplete December normal equity trade-date annex")
     return rows
 
@@ -10775,6 +10801,130 @@ def paper_calendar_status(calendar, day):
                 return "UNKNOWN"
             latest, state = stamp, candidate
     return state
+
+
+def validate_paper_forward_receipt(receipt, watch, watch_header, *, available_by):
+    """Bind the archived forward observations to exactly one sealed watchlist."""
+    from swing_trading_ai_assistant.market_data.current_evidence_acquisition import (  # noqa: PLC0415
+        _regular_opening,
+        nse_holiday_master_url_v1,
+        upstox_market_timings_url_v1,
+    )
+
+    payload = {key: value for key, value in receipt.items() if key != "digest"}
+    if (
+        receipt.get("digest") != paper_digest(payload)
+        or receipt.get("schema") != "rank-first-forward-calendar-receipt@v1"
+        or watch.get("status") != "WATCHLIST_ONLY"
+        or watch_header["decision"] != watch
+        or receipt.get("watchlist_digest") != watch["digest"]
+        or receipt.get("watchlist_receipt_digest") != watch_header.get("receipt_digest")
+        or not re.fullmatch(r"[0-9a-f]{64}", str(watch_header.get("receipt_digest")))
+        or receipt.get("profile") != watch["profile"]
+        or receipt.get("universe") != watch["universe"]
+        or receipt.get("inception_digest") != watch.get("inception_digest")
+        or receipt.get("session") != watch["session"]
+    ):
+        raise ValueError("forward receipt differs from the sealed evening watchlist")
+    day = date.fromisoformat(watch["session"])
+    target = day + timedelta(days=1)
+    evidence = receipt["evidence"]
+    opening, _ = _regular_opening(target)
+    observed = datetime.fromisoformat(evidence["as_of"])
+    recorded = datetime.fromisoformat(receipt["recorded_at"])
+    watch_at = datetime.fromisoformat(watch_header["recorded_at"])
+    local = timezone(timedelta(hours=5, minutes=30))
+    sources = evidence["sources"]
+    expected = [
+        _DECEMBER_CM_ROLLING_URL,
+        nse_holiday_master_url_v1(target.year),
+        upstox_market_timings_url_v1(target),
+    ]
+    if (
+        evidence.get("schema") != "rank-first-forward-calendar-preview@v1"
+        or evidence.get("status") != "SCHEDULED_TRADING"
+        or evidence.get("decision_session") != str(day)
+        or evidence.get("adjacent_calendar_date") != str(target)
+        or watch.get("next_session") not in {None, str(target)}
+        or evidence.get("scheduled_open") != opening.isoformat()
+        or evidence.get("rolling_coverage") != ["2026-12-01", "2026-12-31"]
+        or (target.year, target.month) != (2026, 12)
+        or target.day == 1
+        or evidence.get("positive_trade_dates_in_release") != 22
+        or target not in _DECEMBER_CM_TRADE_NUMBERS
+        or evidence.get("target_normal_t1_settlement_number")
+        != _DECEMBER_CM_TRADE_NUMBERS[target]
+        or evidence.get("confirmed_morning_schedule_required") is not True
+        or evidence.get("used_for_entry_assessment") is not False
+        or [row["url"] for row in sources] != expected
+        or sources[0].get("sha256") != _DECEMBER_CM_ROLLING_SHA256
+        or any(
+            not re.fullmatch(r"[0-9a-f]{64}", str(row.get("sha256"))) for row in sources
+        )
+    ):
+        raise ValueError(
+            "forward receipt lacks approved date, source or planned opening"
+        )
+    source_times = [datetime.fromisoformat(row["observed_at"]) for row in sources]
+    stamps = [*source_times, observed, recorded]
+    if (
+        any(
+            stamp.utcoffset() != timedelta() or stamp.astimezone(local).date() != day
+            for stamp in [*stamps, watch_at]
+        )
+        or stamps != sorted(stamps)
+        or not watch_at <= recorded <= available_by
+        or recorded >= opening
+    ):
+        raise ValueError("forward receipt was unavailable at the evening cutoff")
+    return target, opening, observed
+
+
+def read_paper_forward_receipt(path, *, available_by=None):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 16_000:
+        raise ValueError("unsafe or missing paper forward receipt")
+    envelope = paper_record_envelope(path)
+    row = envelope["decision"]
+    payload = {key: value for key, value in row.items() if key != "digest"}
+    stored = datetime.fromisoformat(envelope["recorded_at"])
+    assembled = datetime.fromisoformat(row["recorded_at"])
+    local = timezone(timedelta(hours=5, minutes=30))
+    if (
+        row.get("digest") != paper_digest(payload)
+        or stored.utcoffset() != timedelta()
+        or assembled.utcoffset() != timedelta()
+        or assembled > stored
+        or stored.astimezone(local).date() != date.fromisoformat(row["session"])
+        or (available_by is not None and stored > available_by)
+    ):
+        raise ValueError("invalid immutable paper forward receipt")
+    return row
+
+
+def retain_paper_forward_receipt(root, directory, day, watch, header):
+    path = directory / f"paper-rank-first-forward-calendar-{day}.json"
+    if path.exists() or path.is_symlink():
+        row = read_paper_forward_receipt(path)
+    else:
+        evidence = paper_forward_calendar_preview(root, day)
+        payload = {
+            "schema": "rank-first-forward-calendar-receipt@v1",
+            "session": str(day),
+            "watchlist_digest": watch["digest"],
+            "watchlist_receipt_digest": header.get("receipt_digest"),
+            "profile": watch["profile"],
+            "universe": watch["universe"],
+            "inception_digest": watch.get("inception_digest"),
+            "recorded_at": datetime.now(UTC).isoformat(),
+            "evidence": evidence,
+        }
+        row = {**payload, "digest": paper_digest(payload)}
+        validate_paper_forward_receipt(
+            row, watch, header, available_by=datetime.now(UTC)
+        )
+        retain_immutable_paper_record(path, row, read_paper_forward_receipt)
+    validate_paper_forward_receipt(row, watch, header, available_by=datetime.now(UTC))
+    return row
 
 
 def paper_calendar_pair(root, day, *, morning=False, calendar=None):
@@ -11859,7 +12009,7 @@ def paper_action_observations(root, isin, session, cutoff):
     }
 
 
-def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed signal and separate order-readiness evidence
+def paper_daily_entry_assessment(root, day, *, now=None, forward=None):  # noqa: C901 - sealed signal and separate order-readiness evidence
     current = datetime.now(UTC) if now is None else now
     local = timezone(timedelta(hours=5, minutes=30))
     root = root.resolve()
@@ -11908,6 +12058,18 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
         if following
         else None
     )
+    planned = None
+    if forward is not None:
+        planned, opening, _ = validate_paper_forward_receipt(
+            forward, record, header, available_by=current
+        )
+        fact = paper_followup_calendar(root, schedule, planned, current)
+        if (following is not None and following != planned) or (
+            fact["state"] != "CALENDAR_UNKNOWN"
+            and (fact["state"] != "TRADING" or fact["open"] != opening)
+        ):
+            raise ValueError("forward receipt conflicts with the evening calendar")
+    action_day = following or planned
     symbols = paper_followup_identities(root, record, recorded, with_industry=True)
     provider = NseBhavcopyProvider(storage_root=root)
     raw = paper_followup_archive(
@@ -11917,13 +12079,13 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
     # A declared action can veto readiness. Absence of received notices is not
     # promoted to authoritative proof of no event.
     notices = (
-        paper_followup_action_notices(root, following, following, current)
-        if following
+        paper_followup_action_notices(root, action_day, action_day, current)
+        if action_day
         else ()
     )
     for slot, (name, (isin, industry)) in enumerate(symbols.items(), 1):
         state, quote = paper_followup_quote(raw, name, isin)
-        observed = paper_action_observations(root, isin, following, current)
+        observed = paper_action_observations(root, isin, action_day, current)
         reasons = []
         signal_state = "QUALIFIED" if quote is not None else "INSUFFICIENT_EVIDENCE"
         if quote is None:
@@ -11932,16 +12094,20 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
             industries[name], closes[name] = industry, float(quote.close)
         if next_calendar is None or next_calendar["state"] != "TRADING":
             reasons.append("NEXT_SESSION_CALENDAR_UNVERIFIED")
-        elif observed["matching_snapshots"] or any(
-            ticker == name or code == isin
-            for _, terms in notices
-            for _, ticker, code in terms
+        if (following or forward is not None) and (
+            observed["matching_snapshots"]
+            or any(
+                ticker == name or code == isin
+                for _, terms in notices
+                for _, ticker, code in terms
+            )
         ):
             reasons.append("KNOWN_ACTION_ON_NEXT_SESSION")
-        elif recorded >= next_calendar["open"]:
-            reasons.append("LATE_WATCHLIST")
-        elif current >= next_calendar["open"]:
-            reasons.append("NEXT_OPEN_HAS_PASSED")
+        if next_calendar and next_calendar["state"] == "TRADING":
+            if recorded >= next_calendar["open"]:
+                reasons.append("LATE_WATCHLIST")
+            elif current >= next_calendar["open"]:
+                reasons.append("NEXT_OPEN_HAS_PASSED")
         entry = (
             "BLOCKED"
             if any(
@@ -12002,6 +12168,8 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
         review = "REVIEW_DUE_CAPACITY_UNVERIFIED"
     elif next_calendar is None or next_calendar["state"] != "TRADING":
         review = "REVIEW_DUE_NEXT_SESSION_UNVERIFIED"
+    elif forward is not None:
+        review = "FORWARD_HANDOFF_READ_ONLY"
     elif len(closes) != len(rows):
         review = "REVIEW_DUE_PRICE_EVIDENCE_INCOMPLETE"
     else:
@@ -12033,6 +12201,15 @@ def paper_daily_entry_assessment(root, day, *, now=None):  # noqa: C901 - sealed
         "portfolio_capacity": state,
         "scheduled_sleeve_preview": projection,
         "daily_reservation_state": "NO_ACCOUNT_RESERVATION",
+        **(
+            {
+                "forward_calendar_receipt_digest": forward["digest"],
+                "planned_next_session": str(planned),
+                "planned_next_open": forward["evidence"]["scheduled_open"],
+            }
+            if forward is not None
+            else {}
+        ),
     }
     return {**result, "digest": paper_digest(result)}
 
@@ -12054,6 +12231,17 @@ def read_paper_entry_assessment(path, *, available_by=None):
             raise ValueError("invalid evening receipt chronology")
         if available_by is not None and sealed > available_by:
             raise ValueError("late evening receipt")
+        if report.get("forward_calendar_receipt_digest"):
+            local = timezone(timedelta(hours=5, minutes=30))
+            if any(
+                stamp.utcoffset() != timedelta()
+                or stamp.astimezone(local).date()
+                != date.fromisoformat(report["session"])
+                for stamp in (assessed, sealed)
+            ):
+                raise ValueError(
+                    "forward assessment was not sealed on the evening decision date"
+                )
     else:
         report = raw
         if date.fromisoformat(report["session"]) > date(2026, 12, 16):
@@ -12087,14 +12275,16 @@ def verify_entry_shortlist(report, watch):
         raise ValueError("daily assessment differs from the sealed evening shortlist")
 
 
-def retain_current_paper_entry_assessment(root, directory, day):
+def retain_current_paper_entry_assessment(root, directory, day, *, with_forward=False):
     local = timezone(timedelta(hours=5, minutes=30))
     if day <= date(2026, 12, 16) or day != datetime.now(local).date():
         return None
     target = directory / f"paper-rank-first-entry-{day}.json"
+    forward_path = directory / f"paper-rank-first-forward-calendar-{day}.json"
+    watch_path = directory / f"paper-rank-first-{day}.json"
     if target.exists() or target.is_symlink():
         report = read_paper_entry_assessment(target)
-        decision = read_paper_replay(directory / f"paper-rank-first-{day}.json")
+        decision = read_paper_replay(watch_path)
         verify_entry_shortlist(report, decision)
         if report["watchlist_digest"] != decision["digest"] or report["session"] != str(
             day
@@ -12102,13 +12292,36 @@ def retain_current_paper_entry_assessment(root, directory, day):
             raise ValueError(
                 "daily entry assessment differs from the existing sealed watchlist"
             )
+        if with_forward and not report.get("forward_calendar_receipt_digest"):
+            raise ValueError("existing immutable assessment has no forward receipt")
+        if report.get("forward_calendar_receipt_digest"):
+            forward = read_paper_forward_receipt(forward_path)
+            if forward["digest"] != report["forward_calendar_receipt_digest"]:
+                raise ValueError("existing assessment forward receipt digest differs")
+            validate_paper_forward_receipt(
+                forward,
+                decision,
+                paper_record_envelope(watch_path),
+                available_by=datetime.fromisoformat(report["recorded_at"]),
+            )
         return report
-    report = paper_daily_entry_assessment(root, day)
+    forward = None
+    if with_forward:
+        watch = read_paper_replay(watch_path)
+        header = paper_record_envelope(watch_path)
+        forward = retain_paper_forward_receipt(root, directory, day, watch, header)
+    elif forward_path.exists() or forward_path.is_symlink():
+        raise ValueError(
+            "unfinished forward handoff requires the forward evening command"
+        )
+    report = paper_daily_entry_assessment(root, day, forward=forward)
     retain_immutable_paper_record(target, report, read_paper_entry_assessment)
     return report
 
 
-def paper_entry_summary(report, vetoes=(), *, late_projection=False):
+def paper_entry_summary(  # noqa: C901 - preserve separate calendar, action and allocation gates
+    report, vetoes=(), *, late_projection=False, forward_check=None
+):
     """Read-only projection. A veto never funds a substitute or changes the original."""
     capacity = report["portfolio_capacity"]
     cash = capacity["sleeve_cash_inr"]
@@ -12125,6 +12338,10 @@ def paper_entry_summary(report, vetoes=(), *, late_projection=False):
             reasons.append("NEXT_OPEN_HAS_PASSED")
         if name in vetoes:
             reasons.append("MORNING_ACTION_VETO")
+        if forward_check is not None:
+            gate = forward_check["candidate_confirmation"][name]
+            if gate == "ACTION_COVERAGE_UNVERIFIED":
+                reasons.append(gate)
         if (
             not report["next_session"]
             and "NEXT_SESSION_CALENDAR_UNVERIFIED" not in reasons
@@ -12159,6 +12376,14 @@ def paper_entry_summary(report, vetoes=(), *, late_projection=False):
         "late_projection": late_projection,
         "session": report["session"],
         "evening_next_session": report["next_session"],
+        **(
+            {
+                "planned_next_session": report["planned_next_session"],
+                "calendar_confirmation": forward_check or {"status": "PLANNED_ONLY"},
+            }
+            if "planned_next_session" in report
+            else {}
+        ),
         "review_status": report["review_status"],
         "cash_before_inr": sum(cash.values()) if verified else None,
         "reservation_state": report["daily_reservation_state"],
@@ -12168,9 +12393,113 @@ def paper_entry_summary(report, vetoes=(), *, late_projection=False):
     }
 
 
-def paper_daily_entry_morning(root, for_day, retained):
+def verify_paper_calendar_amendments(  # noqa: C901 - inspect date-scoped retained revisions
+    root, target, opening, observed, cutoff
+):
+    """Reject dated amendments, including unresolved releases excluded by the general reader."""
+    from swing_trading_ai_assistant.market_data.schedule_evidence import (  # noqa: PLC0415
+        MAX_SCHEDULE_BYTES,
+        parse_canonical_schedule_bytes,
+    )
+
+    label = str(target)
+    month = label[:7]
+    directory = root / "calendar-schedules" / "sha256"
+    if directory.is_symlink() or directory.parent.is_symlink():
+        raise ValueError("unsafe pre-open calendar store")
+    for path in directory.glob("*.json"):
+        if path.is_symlink() or not re.fullmatch(r"[0-9a-f]{64}", path.stem):
+            continue
+        if path.stat().st_size > MAX_SCHEDULE_BYTES:
+            continue
+        raw = path.read_bytes()
+        if month.encode() not in raw:
+            continue
+        data = json.loads(raw)
+        if (
+            not isinstance(data, dict)
+            or data.get("source") != "nse-upstox-composed-calendar"
+            or not re.fullmatch(
+                r"composed-calendar@v1=[0-9a-f]{64}", str(data.get("source_release"))
+            )
+            or not str(data.get("covered_from")) <= label <= str(data.get("covered_to"))
+        ):
+            continue
+        known = datetime.fromisoformat(data["as_of"].replace("Z", "+00:00"))
+        if not observed <= known <= cutoff:
+            continue
+        if hashlib.sha256(raw).hexdigest() != path.stem:
+            raise ValueError("invalid retained amendment digest")
+        schedule = parse_canonical_schedule_bytes(raw)
+        if any(closure.trade_date == target for closure in schedule.closures):
+            raise ValueError(
+                "pre-open calendar amendment closed or disputed the planned date"
+            )
+        session = next(
+            (item for item in schedule.sessions if item.trade_date == target), None
+        )
+        if session is None or session.open_at != opening or session.kind != "REGULAR":
+            raise ValueError("pre-open calendar amendment changed the planned opening")
+
+
+def confirm_paper_forward_calendar(
+    root, directory, report, watch, watch_header, following, preopen, cutoff
+):
+    digest = report.get("forward_calendar_receipt_digest")
+    path = directory / f"paper-rank-first-forward-calendar-{watch['session']}.json"
+    if digest is None:
+        if (
+            "planned_next_session" in report
+            or "planned_next_open" in report
+            or path.exists()
+            or path.is_symlink()
+        ):
+            raise ValueError("unbound forward calendar plan")
+        return None
+    assessment_at = datetime.fromisoformat(report["recorded_at"])
+    receipt = read_paper_forward_receipt(path, available_by=assessment_at)
+    target, opening, observed = validate_paper_forward_receipt(
+        receipt, watch, watch_header, available_by=assessment_at
+    )
+    matched = paper_followup_calendar(root, preopen, target, cutoff)
+    watch_at = datetime.fromisoformat(watch_header["recorded_at"])
+    prior_close = paper_followup_calendar(
+        root, preopen, date.fromisoformat(watch["session"]), watch_at
+    )
+    local = timezone(timedelta(hours=5, minutes=30))
+    if (
+        receipt["digest"] != digest
+        or target != following
+        or report.get("planned_next_session") != str(target)
+        or report.get("planned_next_open") != opening.isoformat()
+        or assessment_at > cutoff
+        or cutoff >= opening
+        or matched["state"] != "TRADING"
+        or matched["open"] != opening
+        or prior_close["state"] != "TRADING"
+        or prior_close["close"] > watch_at
+        or not any(
+            stamp.astimezone(local).date() == target and release in matched["digests"]
+            for stamp, release, _, _, _ in preopen
+        )
+        or report["scheduled_sleeve_preview"] is not None
+    ):
+        raise ValueError(
+            "planned calendar lacks matching same-day pre-open confirmation"
+        )
+    verify_paper_calendar_amendments(root, target, opening, observed, cutoff)
+    return {
+        "status": "CONFIRMED_PREOPEN",
+        "planned_receipt_digest": digest,
+        "confirmed_session": str(target),
+        "confirmed_open": opening.isoformat(),
+        "confirming_schedule_digests": matched["digests"],
+    }
+
+
+def paper_daily_entry_morning(root, for_day, retained, *, now=None):
     directory = root / "paper-observations-v1" / "rank-first"
-    now = datetime.now(UTC)
+    now = datetime.now(UTC) if now is None else now
     calendar = tuple(row for row in verified_paper_schedules(root) if row[0] <= now)
     day, following = paper_calendar_pair(root, for_day, morning=True, calendar=calendar)
     watch = paper_morning(directory, day, following)["decision"]
@@ -12212,6 +12541,9 @@ def paper_daily_entry_morning(root, for_day, retained):
         != (day, following)
     ):
         raise ValueError("morning requires matching pre-open calendar and assessment")
+    forward = confirm_paper_forward_calendar(
+        root, directory, report, watch, close_receipt, following, preopen, cutoff
+    )
     checks = {
         item["symbol"]: paper_action_observations(root, item["isin"], following, cutoff)
         for item in report.get("signal_candidates", [])
@@ -12243,8 +12575,29 @@ def paper_daily_entry_morning(root, for_day, retained):
         "decision": watch,
         "assessment": report,
     }
+    if forward is not None:
+        forward["candidate_confirmation"] = {
+            item["symbol"]: (
+                "ACTION_VETO"
+                if item["symbol"] in result["action_vetoes"]
+                or "KNOWN_ACTION_ON_NEXT_SESSION" in item["reasons"]
+                else "ACTION_COVERAGE_UNVERIFIED"
+                if not checks[item["symbol"]]["coverage_proven"]
+                else "SIGNAL_REUSED"
+            )
+            for item in report["signal_candidates"]
+        }
+        result["action_vetoes"] = [
+            name
+            for name, state in forward["candidate_confirmation"].items()
+            if state == "ACTION_VETO"
+        ]
+        result["calendar_confirmation"] = forward
     result["paper_summary"] = paper_entry_summary(
-        report, result["action_vetoes"], late_projection=now >= open_at
+        report,
+        result["action_vetoes"],
+        late_projection=now >= open_at,
+        forward_check=forward,
     )
     return result
 
@@ -12282,6 +12635,8 @@ def paper_morning_projection(root, destination, day):
             raise ValueError("evening decision changed during projection")
         projection["entry_assessment"] = follow["assessment"]
         projection["paper_summary"] = follow["paper_summary"]
+        if "calendar_confirmation" in follow:
+            projection["calendar_confirmation"] = follow["calendar_confirmation"]
         projection["morning_action_check"] = {
             key: follow[key]
             for key in (
@@ -17965,6 +18320,7 @@ if __name__ == "__main__":
         print(json.dumps(evidence, indent=2, allow_nan=False))
     elif len(sys.argv) in {4, 5} and sys.argv[1] in {
         "--paper-evening",
+        "--paper-evening-forward",
         "--paper-morning",
         "--paper-inception",
         "--paper-continuation",
@@ -17973,6 +18329,11 @@ if __name__ == "__main__":
             root, day = Path(sys.argv[2]), date.fromisoformat(sys.argv[3])
             dedicated = root.resolve() / "paper-observations-v1" / "rank-first"
             destination = Path(sys.argv[4]) if len(sys.argv) == 5 else dedicated
+            with_forward = sys.argv[1] == "--paper-evening-forward"
+            if with_forward and (destination != dedicated or day <= date(2026, 12, 16)):
+                raise ValueError(
+                    "forward handoff requires the dedicated current paper watchlist"
+                )
             if destination == dedicated and (
                 dedicated.parent.is_symlink() or not dedicated.parent.is_dir()
             ):
@@ -17990,7 +18351,8 @@ if __name__ == "__main__":
                 projection = paper_morning_projection(root, destination, day)
                 print(json.dumps(projection, indent=2))
             elif sys.argv[1] == "--paper-inception" or (
-                sys.argv[1] == "--paper-evening" and day > study.END
+                sys.argv[1] in {"--paper-evening", "--paper-evening-forward"}
+                and day > study.END
             ):
                 if destination == dedicated:
                     destination.mkdir(mode=0o700, exist_ok=True)
@@ -18002,7 +18364,7 @@ if __name__ == "__main__":
                 )
                 if destination == dedicated:
                     assessment = retain_current_paper_entry_assessment(
-                        root, destination, day
+                        root, destination, day, with_forward=with_forward
                     )
                     if assessment is not None:
                         print(

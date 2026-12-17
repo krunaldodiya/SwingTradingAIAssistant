@@ -754,3 +754,5 @@ Of 143 complete months, 88 gained (61.54%) and 55 lost. The longest losing strea
 | 120 | 23 | 7 | 5 | 9 | 9 |
 
 Ten-year net strategy CAGR ranged from 11.56% to 15.46%, with a median paired difference of −0.39 points. No ten-year period attained the 25% target. Retain these matched windows when evaluating challengers, with the portfolio drawdown limit still binding. The index includes gross dividends while the simulation can only count supported entitlements.
+
+**17 December · isolated handoff implemented.** The [optional forward path](../../research/rotation_challenger/NIFTY500_PAPER_FORWARD_CALENDAR_EVIDENCE.md) now binds the published plan to the sealed evening shortlist. The morning reader requires matching timely calendar evidence, security identities and ranks. A changed opening, closure or unresolved schedule blocks confirmation. Action vetoes remain separate. A confirmed planned date cannot create cash reservations, shares or orders. Synthetic replay and 110 independently repeated focused tests passed. Real evening receipt and next pre-open projection remain unverified. Installed timers and V3 are unchanged.

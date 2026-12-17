@@ -94,6 +94,12 @@ from swing_trading_ai_assistant.market_data import corporate_actions as ca
 from swing_trading_ai_assistant.market_data.corporate_actions import (
     CorporateActionSnapshotV1,
 )
+from swing_trading_ai_assistant.market_data.schedule_evidence import (
+    ExpectedSessionSchedule,
+    ScheduleClosure,
+    ScheduleSession,
+    canonical_schedule_bytes,
+)
 
 
 def test_ties_are_symmetric_and_exactly_one_point_is_meaningful():
@@ -3305,3 +3311,388 @@ def test_morning_requires_post_cutover_companion_and_same_decision(
     )
     with pytest.raises(ValueError, match="changed during projection"):
         r.paper_morning_projection(tmp_path, directory, following)
+
+
+@pytest.fixture
+def forward_handoff(tmp_path, monkeypatch):
+    day, following = date(2026, 12, 17), date(2026, 12, 18)
+    watch_at = datetime(2026, 12, 17, 11, 5, tzinfo=UTC)
+    assessment_at = watch_at + timedelta(minutes=2)
+    opening = datetime(2026, 12, 18, 3, 45, tzinfo=UTC)
+    now = opening - timedelta(minutes=5)
+    directory = tmp_path / "paper-observations-v1" / "rank-first"
+    directory.mkdir(parents=True)
+    calendar = tmp_path / "calendar-schedules" / "sha256"
+    calendar.mkdir(parents=True)
+
+    def seal(path, data, stamp):
+        payload = {k: v for k, v in data.items() if k != "digest"}
+        row = {**payload, "digest": r.paper_digest(payload)}
+        envelope = {"recorded_at": stamp.isoformat(), "decision": row}
+        envelope["receipt_digest"] = r.paper_digest(envelope)
+        path.write_text(json.dumps(envelope))
+        return envelope
+
+    def schedule(stamp, *, changed_open=None, closure=None):
+        sessions = [
+            ScheduleSession(
+                day,
+                opening - timedelta(days=1),
+                datetime(2026, 12, 17, 10, 0, tzinfo=UTC),
+                "REGULAR",
+            )
+        ]
+        if closure is None:
+            sessions.append(
+                ScheduleSession(
+                    following,
+                    changed_open or opening,
+                    datetime(2026, 12, 18, 10, 0, tzinfo=UTC),
+                    "REGULAR",
+                )
+            )
+        value = ExpectedSessionSchedule(
+            3,
+            "nse-upstox-composed-calendar",
+            f"composed-calendar@v1={'a' * 64}",
+            stamp,
+            "Asia/Kolkata",
+            day,
+            following,
+            tuple(sessions),
+            (ScheduleClosure(following, closure),) if closure else (),
+        )
+        body = canonical_schedule_bytes(value)
+        path = calendar / f"{hashlib.sha256(body).hexdigest()}.json"
+        path.write_bytes(body)
+        return path
+
+    initial = schedule(now - timedelta(minutes=10))
+    prior_body = canonical_schedule_bytes(
+        ExpectedSessionSchedule(
+            3,
+            "nse-upstox-composed-calendar",
+            f"composed-calendar@v1={'d' * 64}",
+            watch_at - timedelta(hours=1),
+            "Asia/Kolkata",
+            day,
+            day,
+            (
+                ScheduleSession(
+                    day,
+                    opening - timedelta(days=1),
+                    datetime(2026, 12, 17, 10, 0, tzinfo=UTC),
+                    "REGULAR",
+                ),
+            ),
+        )
+    )
+    prior = calendar / f"{hashlib.sha256(prior_body).hexdigest()}.json"
+    prior.write_bytes(prior_body)
+    watch = seal(
+        directory / f"paper-rank-first-{day}.json",
+        {
+            "schema": r.PAPER_SCHEMA,
+            "status": "WATCHLIST_ONLY",
+            "profile": r.PAPER_PROFILE,
+            "universe": "NIFTY_500",
+            "session": str(day),
+            "next_session": None,
+            "inception_digest": None,
+            "shortlist": ["A", "B"],
+            "sources": {"bhavcopy_sha256": "a" * 64},
+        },
+        watch_at,
+    )
+    seen = watch_at - timedelta(hours=1)
+    preview = {
+        "schema": "rank-first-forward-calendar-preview@v1",
+        "status": "SCHEDULED_TRADING",
+        "decision_session": str(day),
+        "adjacent_calendar_date": str(following),
+        "as_of": seen.isoformat(),
+        "scheduled_open": opening.isoformat(),
+        "confirmed_morning_schedule_required": True,
+        "used_for_entry_assessment": False,
+        "rolling_coverage": ["2026-12-01", "2026-12-31"],
+        "positive_trade_dates_in_release": 22,
+        "target_normal_t1_settlement_number": 2026239,
+        "sources": [
+            {
+                "url": url,
+                "sha256": sha,
+                "observed_at": (seen - timedelta(seconds=3 - i)).isoformat(),
+            }
+            for i, (url, sha) in enumerate(
+                (
+                    (r._DECEMBER_CM_ROLLING_URL, r._DECEMBER_CM_ROLLING_SHA256),
+                    (
+                        "https://www.nseindia.in/api/holiday-master?type=trading&year=2026",
+                        "b" * 64,
+                    ),
+                    ("https://api.upstox.com/v2/market/timings/2026-12-18", "c" * 64),
+                )
+            )
+        ],
+    }
+    forward_path = directory / f"paper-rank-first-forward-calendar-{day}.json"
+    proof = seal(
+        forward_path,
+        {
+            "schema": "rank-first-forward-calendar-receipt@v1",
+            "session": str(day),
+            "recorded_at": (watch_at + timedelta(minutes=1)).isoformat(),
+            "profile": r.PAPER_PROFILE,
+            "universe": "NIFTY_500",
+            "inception_digest": None,
+            "watchlist_digest": watch["decision"]["digest"],
+            "watchlist_receipt_digest": watch["receipt_digest"],
+            "evidence": preview,
+        },
+        assessment_at - timedelta(seconds=1),
+    )["decision"]
+    identities = {"A": "INE001A01036", "B": "INE002A01018"}
+    assessment_path = directory / f"paper-rank-first-entry-{day}.json"
+    assessment = seal(
+        assessment_path,
+        {
+            "schema": "rank-first-paper-daily-entry@v1",
+            "recorded_at": assessment_at.isoformat(),
+            "session": str(day),
+            "profile": r.PAPER_PROFILE,
+            "universe": "NIFTY_500",
+            "inception_digest": None,
+            "watchlist_digest": watch["decision"]["digest"],
+            "next_session": None,
+            "planned_next_session": str(following),
+            "planned_next_open": opening.isoformat(),
+            "forward_calendar_receipt_digest": proof["digest"],
+            "scheduled_sleeve_preview": None,
+            "review_status": "REVIEW_DUE_NEXT_SESSION_UNVERIFIED",
+            "daily_reservation_state": "NO_ACCOUNT_RESERVATION",
+            "portfolio_capacity": {
+                "status": "VERIFIED_FRESH_INCEPTION_CASH",
+                "sleeve_cash_inr": {"0": 250000},
+            },
+            "signal_candidates": [
+                {
+                    "rank": i,
+                    "symbol": symbol,
+                    "isin": isin,
+                    "signal": "QUALIFIED",
+                    "next_open_entry": "INSUFFICIENT_EVIDENCE",
+                    "reasons": ["NEXT_SESSION_CALENDAR_UNVERIFIED"],
+                }
+                for i, (symbol, isin) in enumerate(identities.items(), 1)
+            ],
+        },
+        assessment_at + timedelta(seconds=1),
+    )["decision"]
+    monkeypatch.setattr(r, "paper_followup_identities", lambda *_: identities)
+    monkeypatch.setattr(r, "paper_followup_action_notices", lambda *_: ())
+    monkeypatch.setattr(
+        r,
+        "paper_action_observations",
+        lambda *_: {"matching_snapshots": [], "coverage_proven": False},
+    )
+    return SimpleNamespace(
+        root=tmp_path,
+        day=day,
+        following=following,
+        now=now,
+        opening=opening,
+        watch=watch,
+        proof=proof,
+        forward_path=forward_path,
+        assessment=assessment,
+        path=assessment_path,
+        seal=seal,
+        schedule=schedule,
+        initial=initial,
+        prior=prior,
+        assessment_at=assessment_at,
+    )
+
+
+def test_forward_handoff_confirms_calendar_and_applies_action_veto_without_sizing(
+    forward_handoff, monkeypatch
+):
+    case = forward_handoff
+    monkeypatch.setattr(
+        r,
+        "paper_followup_action_notices",
+        lambda *_: (("later-nse-notice", ((case.following, "A", "INE001A01036"),)),),
+    )
+    sealed = case.path.read_bytes()
+    report = r.paper_daily_entry_morning(
+        case.root, case.following, case.path, now=case.now
+    )
+    check = report["calendar_confirmation"]
+    assert check["status"] == "CONFIRMED_PREOPEN"
+    assert check["confirmed_open"] == case.opening.isoformat()
+    assert check["candidate_confirmation"] == {
+        "A": "ACTION_VETO",
+        "B": "ACTION_COVERAGE_UNVERIFIED",
+    }
+    assert report["decision"]["shortlist"] == ["A", "B"]
+    assert report["paper_summary"]["preview_count"] == 0
+    assert all(
+        row["hypothetical_shares"] is None
+        for row in report["paper_summary"]["candidates"]
+    )
+    assert case.path.read_bytes() == sealed
+
+
+def test_forward_handoff_binds_fresh_evening_assessment_and_reuses_sealed_ranks(
+    forward_handoff, monkeypatch
+):
+    case = forward_handoff
+    case.path.unlink()
+    case.forward_path.unlink()
+    evening = case.assessment_at + timedelta(minutes=1)
+
+    class EveningClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return evening.astimezone(tz) if tz else evening.replace(tzinfo=None)
+
+    monkeypatch.setattr(r, "datetime", EveningClock)
+    monkeypatch.setattr(
+        r, "paper_forward_calendar_preview", lambda *_: case.proof["evidence"]
+    )
+    monkeypatch.setattr(r, "paper_absolute_phase", lambda *_: (2963, []))
+    monkeypatch.setattr(
+        r,
+        "paper_followup_identities",
+        lambda *_a, **kw: {
+            "A": ("INE001A01036", "Auto") if kw else "INE001A01036",
+            "B": ("INE002A01018", "Energy") if kw else "INE002A01018",
+        },
+    )
+    monkeypatch.setattr(r, "paper_followup_archive", lambda *_: object())
+    monkeypatch.setattr(
+        r,
+        "paper_followup_quote",
+        lambda *_: ("PRICE_VERIFIED", SimpleNamespace(close=Decimal("100"))),
+    )
+    directory = case.path.parent
+    old_watch = (directory / f"paper-rank-first-{case.day}.json").read_bytes()
+    assessment = r.retain_current_paper_entry_assessment(
+        case.root, directory, case.day, with_forward=True
+    )
+    assert assessment["next_session"] is None and assessment[
+        "planned_next_session"
+    ] == str(case.following)
+    assert (
+        r.paper_entry_summary(assessment)["calendar_confirmation"]["status"]
+        == "PLANNED_ONLY"
+    )
+    assert assessment["scheduled_sleeve_preview"] is None
+    assert (
+        r.read_paper_forward_receipt(case.forward_path)["digest"]
+        == assessment["forward_calendar_receipt_digest"]
+    )
+    assert (
+        r.retain_current_paper_entry_assessment(
+            case.root, directory, case.day, with_forward=True
+        )
+        == assessment
+    )
+    morning = r.paper_daily_entry_morning(
+        case.root, case.following, case.path, now=case.now
+    )
+    assert morning["calendar_confirmation"]["status"] == "CONFIRMED_PREOPEN"
+    assert morning["paper_summary"]["preview_count"] == 0
+    assert (directory / f"paper-rank-first-{case.day}.json").read_bytes() == old_watch
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "source",
+        "date",
+        "settlement",
+        "unbound",
+        "late_receipt",
+        "identity",
+        "buy_preview",
+    ],
+)
+def test_forward_handoff_rejects_substitution_or_late_evidence(forward_handoff, fault):
+    case = forward_handoff
+    proof = json.loads(json.dumps(case.proof))
+    assessment = json.loads(json.dumps(case.assessment))
+    if fault == "source":
+        proof["evidence"]["sources"][2]["url"] = (
+            "https://api.upstox.com/v2/market/timings/2026-12-19"
+        )
+    elif fault == "date":
+        proof["evidence"]["adjacent_calendar_date"] = "2026-12-19"
+    elif fault == "settlement":
+        proof["evidence"]["target_normal_t1_settlement_number"] = 2026240
+    elif fault == "unbound":
+        for key in (
+            "forward_calendar_receipt_digest",
+            "planned_next_session",
+            "planned_next_open",
+        ):
+            del assessment[key]
+    elif fault == "identity":
+        assessment["signal_candidates"][0]["isin"] = "INE002A01018"
+    elif fault == "buy_preview":
+        assessment["next_session"] = str(case.following)
+        assessment["scheduled_sleeve_preview"] = {
+            "additions": [{"symbol": "A", "shares": 1}]
+        }
+    stamp = case.assessment_at + timedelta(seconds=1 if fault == "late_receipt" else -1)
+    resealed = case.seal(case.forward_path, proof, stamp)["decision"]
+    if fault != "unbound":
+        assessment["forward_calendar_receipt_digest"] = resealed["digest"]
+    case.seal(case.path, assessment, case.assessment_at + timedelta(seconds=2))
+    with pytest.raises(ValueError, match="forward|identity|confirmation"):
+        r.paper_daily_entry_morning(case.root, case.following, case.path, now=case.now)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "unknown",
+        "after_open",
+        "changed_open",
+        "unresolved_amendment",
+        "closure",
+        "prior_close_unverified",
+    ],
+)
+def test_forward_handoff_fails_closed_on_calendar_amendments(forward_handoff, fault):
+    case = forward_handoff
+    if fault == "unknown":
+        case.initial.unlink()
+    elif fault == "prior_close_unverified":
+        case.prior.unlink()
+    elif fault == "after_open":
+        case.initial.unlink()
+        case.schedule(case.opening + timedelta(minutes=1))
+    elif fault == "changed_open":
+        case.schedule(
+            case.now - timedelta(minutes=1),
+            changed_open=case.opening + timedelta(minutes=10),
+        )
+    else:
+        case.schedule(
+            case.now - timedelta(minutes=1),
+            closure=(
+                "UNRESOLVED_SPECIAL_SESSION"
+                if fault == "unresolved_amendment"
+                else "NSE_CM_HOLIDAY"
+            ),
+        )
+    with pytest.raises(ValueError, match="calendar|confirmation"):
+        r.paper_daily_entry_morning(
+            case.root,
+            case.following,
+            case.path,
+            now=case.opening + timedelta(minutes=2)
+            if fault == "after_open"
+            else case.now,
+        )
