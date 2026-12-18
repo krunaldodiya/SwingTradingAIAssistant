@@ -544,3 +544,34 @@ def test_cash_ceiling(cash, net, expected):
             client.cash_ceiling()
     else:
         assert client.cash_ceiling() == Decimal(expected)
+
+
+@pytest.mark.parametrize(
+    ("payout", "expected"),
+    [
+        ("0", ()),
+        (None, ("PAYOUT_FIELD_MISSING",)),
+        ("1234", ("PAYOUT_USAGE_UNVERIFIED",)),
+        ("-2", ("PAYOUT_USAGE_UNVERIFIED",)),
+    ],
+)
+def test_payout_evidence(payout, expected):
+    class FundsTransport(FakeTransport):
+        def __call__(self, method, url, headers, body):
+            if url.endswith(angel_one.FUNDS_PATH):
+                return 200, {
+                    "status": True,
+                    "data": {
+                        "availablecash": "1234",
+                        "net": "1300",
+                        "utilisedpayout": payout,
+                    },
+                }
+            return super().__call__(method, url, headers, body)
+
+    client = _client(FundsTransport())
+    client.login()
+    evidence = client.funds_evidence()
+    assert evidence.limitations == expected
+    assert evidence.ceiling == 1234
+    assert "1234" not in repr(evidence)

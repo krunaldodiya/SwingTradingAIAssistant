@@ -254,6 +254,25 @@ def _percent(value: Decimal | None) -> float | None:
     return None if value is None else float(_q2(value))
 
 
+@dataclass(frozen=True, repr=False)
+class FundsEvidence:
+    available: Decimal
+    net: Decimal
+    payout: Decimal | None
+
+    @property
+    def ceiling(self) -> Decimal:
+        return max(Decimal(0), min(self.available, self.net))
+
+    @property
+    def limitations(self) -> tuple[str, ...]:
+        if self.payout is None:
+            return ("PAYOUT_FIELD_MISSING",)
+        if self.payout != 0:
+            return ("PAYOUT_USAGE_UNVERIFIED",)
+        return ()
+
+
 class AngelOneClient:
     """One short-lived, read-only Angel One session."""
 
@@ -329,6 +348,9 @@ class AngelOneClient:
 
     def cash_ceiling(self) -> Decimal:
         """Read a conservative RMS ceiling. Never add collateral or intraday credits."""
+        return self.funds_evidence().ceiling
+
+    def funds_evidence(self) -> FundsEvidence:
         status, payload = self._transport(
             "GET", f"{BASE_URL}{FUNDS_PATH}", self._authorized_headers(), None
         )
@@ -340,7 +362,9 @@ class AngelOneClient:
         fields = cast("dict[str, object]", data)
         cash = _decimal(fields.get("availablecash"), "availablecash")
         net = _decimal(fields.get("net"), "net")
-        return max(Decimal(0), min(cash, net))
+        return FundsEvidence(
+            cash, net, _optional_decimal(fields.get("utilisedpayout"), "utilisedpayout")
+        )
 
     def holdings(self) -> HoldingsSnapshot:
         if self._token is None:

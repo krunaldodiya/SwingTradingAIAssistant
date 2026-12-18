@@ -33,12 +33,19 @@ def index_book(book):
     owned = {}
     flags = {}
     seen = set()
+    symbols = set()
     for h in book:
         s = ticker(h.symbol)
-        if s in owned or not h.isin or h.isin in seen:
+        if s in symbols or not h.isin or h.isin in seen:
             raise ValueError("ambiguous holding")
         seen.add(h.isin)
-        owned[s] = h
+        symbols.add(s)
+        if h.quantity < 0 or h.t1_quantity < 0:
+            raise ValueError("invalid holding quantity")
+        if not h.quantity:
+            flags.setdefault(s, set()).add("zero_balance")
+        else:
+            owned[s] = h
         if h.t1_quantity:
             flags.setdefault(s, set()).add("unsettled")
 
@@ -82,9 +89,46 @@ def blockers(flags, limitations):
         reason for values in flags.values() for reason in risks.intersection(values)
     }
     reasons.update(
-        set(limitations) & {"GTT_RESULTS_TRUNCATED", "GTT_STATUS_UNAVAILABLE"}
+        set(limitations)
+        & {
+            "GTT_RESULTS_TRUNCATED",
+            "GTT_STATUS_UNAVAILABLE",
+            "PAYOUT_FIELD_MISSING",
+            "PAYOUT_USAGE_UNVERIFIED",
+        }
     )
     return sorted(reasons)
+
+
+def holding_review(owned, ranks, roster, raw, flags, day):
+    total = sum(h.current for h in owned.values())
+    rows = []
+    for s, h in owned.items():
+        same = roster.get(s, (None,))[0] == h.isin
+        close = raw[s].bars[-1] if same and s in raw and raw[s].bars else None
+        aligned = (
+            close is not None
+            and str(close.session) == day
+            and float(h.last_price) == float(close.close)
+        )
+        rows.append(
+            {
+                "symbol": s,
+                "shares": str(h.quantity),
+                "holding_weight_ex_cash_pct": round(float(100 * h.current / total), 4)
+                if total > 0
+                else None,
+                "unrealized_pct": float(h.pnl_pct) if h.pnl_pct is not None else None,
+                "sector": roster[s][1] if same else None,
+                "rank": ranks.get(s) if same else None,
+                "close_matches": aligned,
+                "state": "UNASSIGNED_TO_STRATEGY"
+                if aligned
+                else "CHECK_IDENTITY_OR_PRICE",
+                "flags": sorted(flags.get(s, ())),
+            }
+        )
+    return rows
 
 
 def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
@@ -125,17 +169,13 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
         "sizing_blockers": blocked,
         "provider_limitations": sorted(set(limitations)),
         "cash_ceiling_inr": str(cash),
-        "hypothetical_quarter_cash": budget,
-        "holding_review": [
-            {
-                "symbol": s,
-                "shares": str(h.quantity),
-                "rank": ranks.get(s) if roster.get(s, (None,))[0] == h.isin else None,
-                "state": "UNASSIGNED_TO_STRATEGY",
-                "flags": sorted(flags.get(s, ())),
-            }
-            for s, h in owned.items()
-        ],
+        "hypothetical_quarter_cash": None if blocked else budget,
+        "holding_review": holding_review(
+            owned, ranks, roster, raw, flags, saved["session"]
+        ),
+        "zero_quantity_rows": sorted(
+            s for s, f in flags.items() if "zero_balance" in f
+        ),
         "activity": {s: sorted(v) for s, v in flags.items()},
         "shortlist": [
             {
@@ -163,7 +203,7 @@ def read(root, day):
     _, client = _open_client(root, account.account_id)
     if not isinstance(client, AngelOneClient):
         raise ValueError("unsupported account")
-    cash = client.cash_ceiling()
+    funds = client.funds_evidence()
     sections = (
         client.holdings(),
         client.positions(),
@@ -180,9 +220,12 @@ def read(root, day):
         [broker_identity.resolve(row, lookup) for row in rules],
     )
     limitations = [reason for section in sections for reason in section.limitations]
-    if client.cash_ceiling() != cash:
+    limitations.extend(funds.limitations)
+    if client.funds_evidence() != funds:
         raise ValueError("cash changed during review")
-    result = assess(saved, members, raw, diagnostic, cash, owned, flags, limitations)
+    result = assess(
+        saved, members, raw, diagnostic, funds.ceiling, owned, flags, limitations
+    )
     result["bse_evidence"] = receipt
     return result
 

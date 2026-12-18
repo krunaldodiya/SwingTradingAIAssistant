@@ -1,7 +1,7 @@
 from types import SimpleNamespace as Row
 
 import pytest
-from broker_context import assess, blockers, reconcile
+from broker_context import assess, blockers, holding_review, reconcile
 
 
 def test_activity_is_not_added_to_holdings():
@@ -58,7 +58,10 @@ def test_unmapped_activity_and_mixed_cash_commitments():
 def test_two_symbols_one_identity_rejected():
     with pytest.raises(ValueError, match="ambiguous"):
         reconcile(
-            [Row(symbol=s, isin="IN0000000001", t1_quantity=0) for s in ("X", "Y")],
+            [
+                Row(symbol=s, isin="IN0000000001", quantity=1, t1_quantity=0)
+                for s in ("X", "Y")
+            ],
             [],
             [],
             [],
@@ -84,3 +87,33 @@ def test_blocked_is_not_zero_quantity():
     )
     assert report["shortlist"][0]["illustrative_shares_only"] is None
     assert report["orders"] == []
+
+
+def test_zero_balance_keeps_unsettled_and_sale_history():
+    held = Row(
+        symbol="A-EQ",
+        isin="IN0000000001",
+        quantity=2,
+        t1_quantity=0,
+        current=200,
+        pnl_pct=5,
+        last_price=100,
+    )
+    flat = Row(symbol="B-EQ", isin="IN0000000002", quantity=0, t1_quantity=1)
+    owned, flags = reconcile(
+        [held, flat], [], [], [Row(symbol="B-EQ", exchange="NSE")], []
+    )
+    assert list(owned) == ["A"]
+    assert flags["B"] == {"unsettled", "recent_fill", "zero_balance"}
+    roster = {"A": (held.isin, "sector")}
+    raw = {"A": Row(bars=[Row(session="2026-12-18", close=100)])}
+    (row,) = holding_review(owned, {"A": 4}, roster, raw, flags, "2026-12-18")
+    assert row["close_matches"] and row["holding_weight_ex_cash_pct"] == 100
+    assert row["rank"] == 4 and row["unrealized_pct"] == 5
+    (row,) = holding_review(owned, {"A": 4}, {}, raw, flags, "2026-12-18")
+    assert row["rank"] is None and not row["close_matches"]
+
+
+@pytest.mark.parametrize("reason", ["PAYOUT_FIELD_MISSING", "PAYOUT_USAGE_UNVERIFIED"])
+def test_ambiguous_cash_blocks_even_without_orders(reason):
+    assert blockers({}, [reason]) == [reason]
