@@ -1,5 +1,7 @@
 # Four-allocation closing risk
 
+**Classification caveat.** [Later identity audit](delivery_count_only_v1.md) found that the model included Unclassified as one industry bucket. Group exposure and limits here do not establish complete sector coverage.
+
 [Aggregates](delivery_portfolio_risk_v1.json) · [Reconstruction](delivery_portfolio_risk.py) · [Portfolio comparison](delivery_sector_hold_v1.md)
 
 Across all 2,961 sessions per account, aggregate actual shares after booked fills, share changes and custody transfers. Value with that day's EQ close or separately verified valuation evidence. Require cash plus position values to match saved equity within ₹0.01 every day. Group distinct instruments by dated issuer and use the strategy's industry mapping. Classification is historical research input, without a guarantee of point-in-time sector publication. Sector and industry in this table refer to the same available grouping.

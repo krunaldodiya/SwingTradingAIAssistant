@@ -1,5 +1,7 @@
 # Daily industry limits across four allocations
 
+**Classification caveat.** [Later identity audit](delivery_count_only_v1.md) found that the model included Unclassified as one industry bucket. Group exposure and limits here do not establish complete sector coverage.
+
 [Accounts](delivery_group_cap_v1.json) · [Matched declines](delivery_group_declines_v1.json) · [Entry checks](delivery_group_cap.py) · [Window reconciliation](delivery_group_declines.py)
 
 **Decision.** The two-company rule reduced maximum drawdown in both halves of the decade. Keep this as a lower-risk comparator only. At standard costs it lost 1.01 points of annual growth and 2.18 points of win rate versus the issuer-only limit. At higher costs both five-year windows still breached 25%. The industry weight ceiling alone had little impact.

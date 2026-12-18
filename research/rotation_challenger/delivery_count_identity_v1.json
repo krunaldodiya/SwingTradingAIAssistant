@@ -1,0 +1,38 @@
+{
+  "source": "1aaa4c0acce51a39795cd03e76914c03a752bec9c2b45f7cc3226e5f31e4f97a",
+  "runner": "a4d95f8e71bb7d5d022ffd4287e3bd08a6e2bffde5a1d2ee6b08d8126cfa5b13",
+  "reports": [
+    {
+      "extra": 0,
+      "unique_pairs": 1,
+      "counts": {
+        "new": 1424,
+        "other_security_industry_differs": 19
+      }
+    },
+    {
+      "extra": 0,
+      "unique_pairs": 1,
+      "counts": {
+        "new": 1432,
+        "other_security_industry_differs": 19
+      }
+    },
+    {
+      "extra": 25,
+      "unique_pairs": 1,
+      "counts": {
+        "new": 1419,
+        "other_security_industry_differs": 17
+      }
+    },
+    {
+      "extra": 25,
+      "unique_pairs": 1,
+      "counts": {
+        "new": 1402,
+        "other_security_industry_differs": 17
+      }
+    }
+  ]
+}
