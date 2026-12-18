@@ -7,3 +7,9 @@ Run broker_context.py manually from the project root with PYTHONPATH=.:src and t
 One quarter of cash illustrates a fresh allocation only. Exclude held tickers and matching ISINs, recent fills, positions and possible standing orders. An outstanding order blocks all sizing. Do not add fills, positions and holding quantities together. Do not interpret zero illustrative shares as a rejection by the historical strategy. The account may contain unrelated investments.
 
 Before recommending any change, reconcile broker and exchange identities including BSE aliases, settlement, active trigger reservations, existing positions, actual allocation attribution and entry history. Reuse the historical planner to compare target shares with owned and pending units. Separate new entries from increases, partial reductions from full exits, and unchanged holdings from missing evidence. Require portfolio-wide risk limits, confirmed action coverage, timely calendar, morning reread and price checks. A missing shortlist rank alone never authorizes an exit. Keep each recommendation explainable and subject to human review.
+
+## Sizing safeguards
+
+Suppress the whole hypothetical sizing column when the connector flags a missing trigger status or truncated trigger list, a potentially active buy trigger could consume cash, an order is open or has pending quantity, or relevant activity cannot be mapped directly to an NSE equity ticker. Block cross-exchange inference until a dated instrument identifier mapping exists. Keep broker limitations visible. A null quantity indicates an unavailable calculation. A zero may reflect exclusion or rounding. Neither is an instruction to transact.
+
+Next verify cross-exchange aliases by dated token and ISIN and recheck unresolved standing instructions using read-only broker evidence. Never infer that an absent status means a cancelled rule.
