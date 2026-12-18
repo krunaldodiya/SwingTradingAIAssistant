@@ -1,0 +1,72 @@
+{
+  "source": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "main_preview": "2c4fb2cbe1cc45378fc5c9e8123ebf84129c1f55dd4ae0483bdfae5a194e5403",
+  "hypothetical_clear_actions": true,
+  "runner": "bbfe4eb98aac28b5a641b0d6f03aaacf0785849fb678a2a41d68362d969144dc",
+  "accounts": [
+    {
+      "cohort": "original",
+      "extra": 0,
+      "reviews": 2961,
+      "results": {
+        "matched": 2488,
+        "purchase_difference": 178,
+        "sale_difference": 294,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "with_holdings": 2484,
+        "with_veto_test": 2303,
+        "cash_constrained": 1273
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 0,
+      "reviews": 2961,
+      "results": {
+        "matched": 2505,
+        "purchase_difference": 147,
+        "sale_difference": 308,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "with_holdings": 2501,
+        "with_veto_test": 2142,
+        "cash_constrained": 1259
+      }
+    },
+    {
+      "cohort": "original",
+      "extra": 25,
+      "reviews": 2961,
+      "results": {
+        "matched": 2488,
+        "purchase_difference": 175,
+        "sale_difference": 297,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "with_holdings": 2484,
+        "with_veto_test": 2306,
+        "cash_constrained": 1279
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 25,
+      "reviews": 2961,
+      "results": {
+        "matched": 2511,
+        "purchase_difference": 156,
+        "sale_difference": 293,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "with_holdings": 2507,
+        "with_veto_test": 2137,
+        "cash_constrained": 1253
+      }
+    }
+  ]
+}

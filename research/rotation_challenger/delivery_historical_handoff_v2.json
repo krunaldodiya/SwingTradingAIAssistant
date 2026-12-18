@@ -1,0 +1,80 @@
+{
+  "source": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "main_preview": "2c4fb2cbe1cc45378fc5c9e8123ebf84129c1f55dd4ae0483bdfae5a194e5403",
+  "hypothetical_clear_actions": true,
+  "runner": "0577c1b2b9c56f0654eb35e790afca1698f09077da415098a37ed73c31d7df90",
+  "accounts": [
+    {
+      "cohort": "original",
+      "extra": 0,
+      "reviews": 2961,
+      "results": {
+        "matched": 2439,
+        "blocked_incomplete_book": 521,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "with_holdings": 2435,
+        "with_veto_test": 2268,
+        "cash_constrained": 1249,
+        "incomplete_matched": 49,
+        "incomplete_purchase_difference": 178,
+        "incomplete_sale_difference": 294
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 0,
+      "reviews": 2961,
+      "results": {
+        "matched": 2439,
+        "blocked_incomplete_book": 521,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "with_holdings": 2435,
+        "with_veto_test": 2100,
+        "cash_constrained": 1231,
+        "incomplete_matched": 66,
+        "incomplete_purchase_difference": 147,
+        "incomplete_sale_difference": 308
+      }
+    },
+    {
+      "cohort": "original",
+      "extra": 25,
+      "reviews": 2961,
+      "results": {
+        "matched": 2439,
+        "blocked_incomplete_book": 521,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "with_holdings": 2435,
+        "with_veto_test": 2269,
+        "cash_constrained": 1256,
+        "incomplete_matched": 49,
+        "incomplete_purchase_difference": 175,
+        "incomplete_sale_difference": 297
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 25,
+      "reviews": 2961,
+      "results": {
+        "matched": 2439,
+        "blocked_incomplete_book": 521,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "with_holdings": 2435,
+        "with_veto_test": 2094,
+        "cash_constrained": 1227,
+        "incomplete_matched": 72,
+        "incomplete_purchase_difference": 156,
+        "incomplete_sale_difference": 293
+      }
+    }
+  ]
+}

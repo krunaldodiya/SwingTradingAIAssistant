@@ -1,0 +1,498 @@
+{
+  "source": "430939e1675c5774850e8127450d69e11abacdd6d8b5d778d54c7fcc32c42c83",
+  "runner": "c67e6e84291d2a0a5c7f9dc789a2749322de5e3cec6f809eadbcd0abf834c065",
+  "accounts": [
+    {
+      "cohort": "original",
+      "extra": 0,
+      "by_request": {
+        "all/new": {
+          "requests": 2430,
+          "short": 1355,
+          "zero": 819,
+          "partial": 536,
+          "short_at_close": 1308,
+          "gap_inr": 58123180.52999999,
+          "gap_at_close_inr": 56886190.76
+        },
+        "bear/new": {
+          "requests": 591,
+          "short": 79,
+          "zero": 46,
+          "partial": 33,
+          "short_at_close": 78,
+          "gap_inr": 2006238.3800000001,
+          "gap_at_close_inr": 1982282.5399999998
+        },
+        "all/other": {
+          "requests": 4322,
+          "short": 1680,
+          "zero": 701,
+          "partial": 979,
+          "short_at_close": 1592,
+          "gap_inr": 64819738.88999999,
+          "gap_at_close_inr": 62817840.40999999
+        },
+        "sideways/other": {
+          "requests": 752,
+          "short": 309,
+          "zero": 118,
+          "partial": 191,
+          "short_at_close": 291,
+          "gap_inr": 11136465.490000004,
+          "gap_at_close_inr": 10697873.070000004
+        },
+        "sideways/new": {
+          "requests": 389,
+          "short": 218,
+          "zero": 111,
+          "partial": 107,
+          "short_at_close": 209,
+          "gap_inr": 8819993.1,
+          "gap_at_close_inr": 8507258.419999996
+        },
+        "bear/other": {
+          "requests": 1241,
+          "short": 95,
+          "zero": 48,
+          "partial": 47,
+          "short_at_close": 93,
+          "gap_inr": 2122980.12,
+          "gap_at_close_inr": 2080571.79
+        },
+        "all/same": {
+          "requests": 3094,
+          "short": 715,
+          "zero": 364,
+          "partial": 351,
+          "short_at_close": 661,
+          "gap_inr": 19994110.290000003,
+          "gap_at_close_inr": 19153883.6
+        },
+        "sideways/same": {
+          "requests": 1290,
+          "short": 147,
+          "zero": 64,
+          "partial": 83,
+          "short_at_close": 129,
+          "gap_inr": 3711557.5,
+          "gap_at_close_inr": 3516747.6500000004
+        },
+        "rally/same": {
+          "requests": 1692,
+          "short": 557,
+          "zero": 294,
+          "partial": 263,
+          "short_at_close": 521,
+          "gap_inr": 16059422.540000001,
+          "gap_at_close_inr": 15420837.450000003
+        },
+        "rally/new": {
+          "requests": 1450,
+          "short": 1058,
+          "zero": 662,
+          "partial": 396,
+          "short_at_close": 1021,
+          "gap_inr": 47296949.050000004,
+          "gap_at_close_inr": 46396649.79999999
+        },
+        "rally/other": {
+          "requests": 2329,
+          "short": 1276,
+          "zero": 535,
+          "partial": 741,
+          "short_at_close": 1208,
+          "gap_inr": 51560293.28,
+          "gap_at_close_inr": 50039395.55
+        },
+        "bear/same": {
+          "requests": 112,
+          "short": 11,
+          "zero": 6,
+          "partial": 5,
+          "short_at_close": 11,
+          "gap_inr": 223130.25,
+          "gap_at_close_inr": 216298.5
+        }
+      },
+      "days": {
+        "with_spare": 1499,
+        "covered_after_targets": 1232,
+        "deficit_inr": 146823782.2586775,
+        "covered_inr": 119088579.03545423,
+        "short_days": 1577,
+        "new_short_days": 956,
+        "other_cash_ge_close_gap": 1369
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 0,
+      "by_request": {
+        "all/new": {
+          "requests": 2196,
+          "short": 1343,
+          "zero": 815,
+          "partial": 528,
+          "short_at_close": 1301,
+          "gap_inr": 64780943.42999999,
+          "gap_at_close_inr": 63445075.87999995
+        },
+        "bear/new": {
+          "requests": 305,
+          "short": 22,
+          "zero": 6,
+          "partial": 16,
+          "short_at_close": 20,
+          "gap_inr": 603037.3,
+          "gap_at_close_inr": 586292.6499999999
+        },
+        "all/other": {
+          "requests": 3664,
+          "short": 1629,
+          "zero": 652,
+          "partial": 977,
+          "short_at_close": 1522,
+          "gap_inr": 67471310.33,
+          "gap_at_close_inr": 65314443.40000004
+        },
+        "sideways/other": {
+          "requests": 719,
+          "short": 307,
+          "zero": 115,
+          "partial": 192,
+          "short_at_close": 288,
+          "gap_inr": 11304575.12,
+          "gap_at_close_inr": 10834946.309999999
+        },
+        "sideways/new": {
+          "requests": 387,
+          "short": 232,
+          "zero": 120,
+          "partial": 112,
+          "short_at_close": 222,
+          "gap_inr": 10333868.3,
+          "gap_at_close_inr": 9990552.97
+        },
+        "bear/other": {
+          "requests": 608,
+          "short": 30,
+          "zero": 12,
+          "partial": 18,
+          "short_at_close": 30,
+          "gap_inr": 498417.74999999994,
+          "gap_at_close_inr": 488815.8499999999
+        },
+        "all/same": {
+          "requests": 3113,
+          "short": 732,
+          "zero": 372,
+          "partial": 360,
+          "short_at_close": 673,
+          "gap_inr": 22514736.019999985,
+          "gap_at_close_inr": 21559812.669999998
+        },
+        "sideways/same": {
+          "requests": 1308,
+          "short": 157,
+          "zero": 65,
+          "partial": 92,
+          "short_at_close": 133,
+          "gap_inr": 4141741.1300000018,
+          "gap_at_close_inr": 3903574.95
+        },
+        "rally/same": {
+          "requests": 1669,
+          "short": 565,
+          "zero": 301,
+          "partial": 264,
+          "short_at_close": 530,
+          "gap_inr": 18135476.939999994,
+          "gap_at_close_inr": 17423797.119999997
+        },
+        "rally/new": {
+          "requests": 1504,
+          "short": 1089,
+          "zero": 689,
+          "partial": 400,
+          "short_at_close": 1059,
+          "gap_inr": 53844037.82999998,
+          "gap_at_close_inr": 52868230.25999996
+        },
+        "rally/other": {
+          "requests": 2337,
+          "short": 1292,
+          "zero": 525,
+          "partial": 767,
+          "short_at_close": 1204,
+          "gap_inr": 55668317.46000001,
+          "gap_at_close_inr": 53990681.24000005
+        },
+        "bear/same": {
+          "requests": 136,
+          "short": 10,
+          "zero": 6,
+          "partial": 4,
+          "short_at_close": 10,
+          "gap_inr": 237517.95,
+          "gap_at_close_inr": 232440.60000000003
+        }
+      },
+      "days": {
+        "with_spare": 1494,
+        "covered_after_targets": 1220,
+        "deficit_inr": 159024245.72101757,
+        "covered_inr": 130699225.52566415,
+        "short_days": 1548,
+        "new_short_days": 934,
+        "other_cash_ge_close_gap": 1340
+      }
+    },
+    {
+      "cohort": "original",
+      "extra": 25,
+      "by_request": {
+        "all/new": {
+          "requests": 2409,
+          "short": 1348,
+          "zero": 793,
+          "partial": 555,
+          "short_at_close": 1306,
+          "gap_inr": 47406568.709999986,
+          "gap_at_close_inr": 46361549.970000006
+        },
+        "bear/new": {
+          "requests": 582,
+          "short": 77,
+          "zero": 39,
+          "partial": 38,
+          "short_at_close": 75,
+          "gap_inr": 1593575.5399999998,
+          "gap_at_close_inr": 1563525.8
+        },
+        "all/other": {
+          "requests": 4314,
+          "short": 1682,
+          "zero": 683,
+          "partial": 999,
+          "short_at_close": 1589,
+          "gap_inr": 52846569.79000003,
+          "gap_at_close_inr": 51220075.38000001
+        },
+        "sideways/other": {
+          "requests": 760,
+          "short": 311,
+          "zero": 121,
+          "partial": 190,
+          "short_at_close": 293,
+          "gap_inr": 9167982.059999995,
+          "gap_at_close_inr": 8783677.619999995
+        },
+        "sideways/new": {
+          "requests": 379,
+          "short": 216,
+          "zero": 97,
+          "partial": 119,
+          "short_at_close": 206,
+          "gap_inr": 7069567.300000003,
+          "gap_at_close_inr": 6797105.6400000015
+        },
+        "bear/other": {
+          "requests": 1233,
+          "short": 92,
+          "zero": 46,
+          "partial": 46,
+          "short_at_close": 91,
+          "gap_inr": 1590387.2700000003,
+          "gap_at_close_inr": 1565368.2500000002
+        },
+        "all/same": {
+          "requests": 3129,
+          "short": 720,
+          "zero": 378,
+          "partial": 342,
+          "short_at_close": 671,
+          "gap_inr": 16575053.069999997,
+          "gap_at_close_inr": 15881996.909999989
+        },
+        "sideways/same": {
+          "requests": 1303,
+          "short": 142,
+          "zero": 60,
+          "partial": 82,
+          "short_at_close": 129,
+          "gap_inr": 2959710.17,
+          "gap_at_close_inr": 2804194.5499999993
+        },
+        "rally/same": {
+          "requests": 1703,
+          "short": 567,
+          "zero": 312,
+          "partial": 255,
+          "short_at_close": 531,
+          "gap_inr": 13430461.199999996,
+          "gap_at_close_inr": 12897427.259999992
+        },
+        "rally/new": {
+          "requests": 1448,
+          "short": 1055,
+          "zero": 657,
+          "partial": 398,
+          "short_at_close": 1025,
+          "gap_inr": 38743425.87000002,
+          "gap_at_close_inr": 38000918.52999998
+        },
+        "rally/other": {
+          "requests": 2321,
+          "short": 1279,
+          "zero": 516,
+          "partial": 763,
+          "short_at_close": 1205,
+          "gap_inr": 42088200.46,
+          "gap_at_close_inr": 40871029.510000005
+        },
+        "bear/same": {
+          "requests": 123,
+          "short": 11,
+          "zero": 6,
+          "partial": 5,
+          "short_at_close": 11,
+          "gap_inr": 184881.7,
+          "gap_at_close_inr": 180375.09999999998
+        }
+      },
+      "days": {
+        "with_spare": 1505,
+        "covered_after_targets": 1244,
+        "deficit_inr": 120032860.70174423,
+        "covered_inr": 97837886.9669285,
+        "short_days": 1585,
+        "new_short_days": 947,
+        "other_cash_ge_close_gap": 1383
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 25,
+      "by_request": {
+        "all/new": {
+          "requests": 2226,
+          "short": 1353,
+          "zero": 832,
+          "partial": 521,
+          "short_at_close": 1308,
+          "gap_inr": 55021260.6400001,
+          "gap_at_close_inr": 53963818.88000013
+        },
+        "bear/new": {
+          "requests": 311,
+          "short": 21,
+          "zero": 10,
+          "partial": 11,
+          "short_at_close": 21,
+          "gap_inr": 528367.15,
+          "gap_at_close_inr": 521169.50000000006
+        },
+        "all/other": {
+          "requests": 3656,
+          "short": 1610,
+          "zero": 646,
+          "partial": 964,
+          "short_at_close": 1506,
+          "gap_inr": 57357587.46,
+          "gap_at_close_inr": 55498975.649999976
+        },
+        "sideways/other": {
+          "requests": 713,
+          "short": 294,
+          "zero": 115,
+          "partial": 179,
+          "short_at_close": 277,
+          "gap_inr": 9815071.110000001,
+          "gap_at_close_inr": 9400595.690000003
+        },
+        "sideways/new": {
+          "requests": 401,
+          "short": 239,
+          "zero": 121,
+          "partial": 118,
+          "short_at_close": 227,
+          "gap_inr": 8637232.65,
+          "gap_at_close_inr": 8376731.76
+        },
+        "bear/other": {
+          "requests": 614,
+          "short": 32,
+          "zero": 14,
+          "partial": 18,
+          "short_at_close": 30,
+          "gap_inr": 490401.49999999994,
+          "gap_at_close_inr": 481178.89999999997
+        },
+        "all/same": {
+          "requests": 3093,
+          "short": 735,
+          "zero": 361,
+          "partial": 374,
+          "short_at_close": 686,
+          "gap_inr": 18747544.97000001,
+          "gap_at_close_inr": 17965019.06000001
+        },
+        "sideways/same": {
+          "requests": 1296,
+          "short": 148,
+          "zero": 60,
+          "partial": 88,
+          "short_at_close": 132,
+          "gap_inr": 3435052.2100000004,
+          "gap_at_close_inr": 3237058.8000000003
+        },
+        "rally/same": {
+          "requests": 1665,
+          "short": 576,
+          "zero": 294,
+          "partial": 282,
+          "short_at_close": 543,
+          "gap_inr": 15106613.759999998,
+          "gap_at_close_inr": 14524628.51
+        },
+        "rally/new": {
+          "requests": 1514,
+          "short": 1093,
+          "zero": 701,
+          "partial": 392,
+          "short_at_close": 1060,
+          "gap_inr": 45855660.840000056,
+          "gap_at_close_inr": 45065917.620000094
+        },
+        "rally/other": {
+          "requests": 2329,
+          "short": 1284,
+          "zero": 517,
+          "partial": 767,
+          "short_at_close": 1199,
+          "gap_inr": 47052114.84999998,
+          "gap_at_close_inr": 45617201.05999998
+        },
+        "bear/same": {
+          "requests": 132,
+          "short": 11,
+          "zero": 7,
+          "partial": 4,
+          "short_at_close": 11,
+          "gap_inr": 205879.0,
+          "gap_at_close_inr": 203331.75000000003
+        }
+      },
+      "days": {
+        "with_spare": 1488,
+        "covered_after_targets": 1210,
+        "deficit_inr": 134822259.90564826,
+        "covered_inr": 110099396.38902692,
+        "short_days": 1546,
+        "new_short_days": 934,
+        "other_cash_ge_close_gap": 1341
+      }
+    }
+  ]
+}

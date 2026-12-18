@@ -1,0 +1,254 @@
+{
+  "source": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "runner": "49d26f2e5c71dc8adcbc2c11b07bc9b04052ac032e6922b8a5cf3f76967be4e5",
+  "accounts": [
+    {
+      "cohort": "original",
+      "extra": 0,
+      "groups": {
+        "all": {
+          "reviews": 2960,
+          "empty": 0,
+          "underfunded": 1577,
+          "reserved_days": 2756,
+          "buy_days": 2739,
+          "no_fill_days": 17,
+          "cash_pct": 31.547992109181163,
+          "spent_pct": 14.051965125663358,
+          "limit_release_pct": 0.6407333806115474,
+          "target_cash_pct": 16.228732845272255,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.6265607576340088
+        },
+        "bear": {
+          "reviews": 735,
+          "empty": 0,
+          "underfunded": 77,
+          "reserved_days": 714,
+          "buy_days": 705,
+          "no_fill_days": 9,
+          "cash_pct": 49.97554963863447,
+          "spent_pct": 9.317502109999406,
+          "limit_release_pct": 0.5528360429622254,
+          "target_cash_pct": 40.009128500315356,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.09608298535748011
+        },
+        "sideways": {
+          "reviews": 870,
+          "empty": 0,
+          "underfunded": 358,
+          "reserved_days": 708,
+          "buy_days": 705,
+          "no_fill_days": 3,
+          "cash_pct": 31.133535455716146,
+          "spent_pct": 12.948160675778182,
+          "limit_release_pct": 0.5417093914036925,
+          "target_cash_pct": 16.09768518271539,
+          "no_target_pct": 0.0,
+          "other_free_pct": 1.545980205818897
+        },
+        "rally": {
+          "reviews": 1355,
+          "empty": 0,
+          "underfunded": 1142,
+          "reserved_days": 1334,
+          "buy_days": 1329,
+          "no_fill_days": 5,
+          "cash_pct": 21.818340820890754,
+          "spent_pct": 17.32882135290557,
+          "limit_release_pct": 0.7519919885695454,
+          "target_cash_pct": 3.4135451404514323,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.32398233896419243
+        }
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 0,
+      "groups": {
+        "all": {
+          "reviews": 2960,
+          "empty": 0,
+          "underfunded": 1548,
+          "reserved_days": 2560,
+          "buy_days": 2536,
+          "no_fill_days": 24,
+          "cash_pct": 31.03006243345983,
+          "spent_pct": 12.942253812661358,
+          "limit_release_pct": 0.5790851315090353,
+          "target_cash_pct": 16.904864397305065,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.6038590919844344
+        },
+        "bear": {
+          "reviews": 735,
+          "empty": 0,
+          "underfunded": 34,
+          "reserved_days": 519,
+          "buy_days": 505,
+          "no_fill_days": 14,
+          "cash_pct": 48.83213173514979,
+          "spent_pct": 5.177370059703005,
+          "limit_release_pct": 0.33710075896856123,
+          "target_cash_pct": 42.99215915175146,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.32550176472683456
+        },
+        "sideways": {
+          "reviews": 870,
+          "empty": 0,
+          "underfunded": 364,
+          "reserved_days": 708,
+          "buy_days": 704,
+          "no_fill_days": 4,
+          "cash_pct": 30.51089455675943,
+          "spent_pct": 12.625369054023553,
+          "limit_release_pct": 0.5202326863206027,
+          "target_cash_pct": 16.002265102037416,
+          "no_target_pct": 0.0,
+          "other_free_pct": 1.3630277143778626
+        },
+        "rally": {
+          "reviews": 1355,
+          "empty": 0,
+          "underfunded": 1150,
+          "reserved_days": 1333,
+          "buy_days": 1327,
+          "no_fill_days": 6,
+          "cash_pct": 21.70692967773103,
+          "spent_pct": 17.357662889000366,
+          "limit_release_pct": 0.7481332061445977,
+          "target_cash_pct": 3.3337202957292487,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.2674132868567966
+        }
+      }
+    },
+    {
+      "cohort": "original",
+      "extra": 25,
+      "groups": {
+        "all": {
+          "reviews": 2960,
+          "empty": 0,
+          "underfunded": 1585,
+          "reserved_days": 2761,
+          "buy_days": 2745,
+          "no_fill_days": 16,
+          "cash_pct": 31.677561166242935,
+          "spent_pct": 14.042221895073096,
+          "limit_release_pct": 0.6382524982388381,
+          "target_cash_pct": 16.349964797631102,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.6471219752998684
+        },
+        "bear": {
+          "reviews": 735,
+          "empty": 0,
+          "underfunded": 77,
+          "reserved_days": 714,
+          "buy_days": 705,
+          "no_fill_days": 9,
+          "cash_pct": 50.28724872417157,
+          "spent_pct": 9.255846242990453,
+          "limit_release_pct": 0.5492319412142666,
+          "target_cash_pct": 40.37467952853823,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.1074910114285978
+        },
+        "sideways": {
+          "reviews": 870,
+          "empty": 0,
+          "underfunded": 364,
+          "reserved_days": 712,
+          "buy_days": 710,
+          "no_fill_days": 2,
+          "cash_pct": 31.282503526685524,
+          "spent_pct": 12.967288230242147,
+          "limit_release_pct": 0.5427132468499388,
+          "target_cash_pct": 16.188874384784224,
+          "no_target_pct": 0.0,
+          "other_free_pct": 1.5836276648091943
+        },
+        "rally": {
+          "reviews": 1355,
+          "empty": 0,
+          "underfunded": 1144,
+          "reserved_days": 1335,
+          "buy_days": 1330,
+          "no_fill_days": 5,
+          "cash_pct": 21.836660643244656,
+          "spent_pct": 17.32870041365881,
+          "limit_release_pct": 0.747882947036924,
+          "target_cash_pct": 3.4215392123617687,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.3385380701871527
+        }
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 25,
+      "groups": {
+        "all": {
+          "reviews": 2960,
+          "empty": 0,
+          "underfunded": 1546,
+          "reserved_days": 2556,
+          "buy_days": 2529,
+          "no_fill_days": 27,
+          "cash_pct": 31.08414106925905,
+          "spent_pct": 12.95050215685421,
+          "limit_release_pct": 0.5806164557661111,
+          "target_cash_pct": 16.930570437316344,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.6224520193224041
+        },
+        "bear": {
+          "reviews": 735,
+          "empty": 0,
+          "underfunded": 34,
+          "reserved_days": 522,
+          "buy_days": 506,
+          "no_fill_days": 16,
+          "cash_pct": 48.99648491517178,
+          "spent_pct": 5.188714252388128,
+          "limit_release_pct": 0.3438187635459186,
+          "target_cash_pct": 43.15053407008638,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.31341782915136995
+        },
+        "sideways": {
+          "reviews": 870,
+          "empty": 0,
+          "underfunded": 362,
+          "reserved_days": 703,
+          "buy_days": 699,
+          "no_fill_days": 4,
+          "cash_pct": 30.549030437746804,
+          "spent_pct": 12.625847178023134,
+          "limit_release_pct": 0.5191176735857931,
+          "target_cash_pct": 15.9832250032751,
+          "no_target_pct": 0.0,
+          "other_free_pct": 1.4208405828628046
+        },
+        "rally": {
+          "reviews": 1355,
+          "empty": 0,
+          "underfunded": 1150,
+          "reserved_days": 1331,
+          "buy_days": 1324,
+          "no_fill_days": 7,
+          "cash_pct": 21.71142780185671,
+          "spent_pct": 17.369220932769817,
+          "limit_release_pct": 0.7485502153814009,
+          "target_cash_pct": 3.3161920295893115,
+          "no_target_pct": 0.0,
+          "other_free_pct": 0.2774646241161749
+        }
+      }
+    }
+  ]
+}

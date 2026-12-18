@@ -1,0 +1,698 @@
+{
+  "accounts": [
+    {
+      "cohort": "original",
+      "delivery_extra_round_trip_bps": 0,
+      "episodes": [
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -209619.7500000006,
+              "net_pnl_inr": -291723.1188563265,
+              "paid_fees_inr": 82103.36885632644
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": -10290.899999999983,
+              "net_pnl_inr": -43999.46042391589,
+              "paid_fees_inr": 33708.560423915944
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -79883.19999999998,
+              "net_pnl_inr": -83364.9358687568,
+              "paid_fees_inr": 3481.73586875682
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -126957.20000000019,
+              "net_pnl_inr": -216239.0499827288,
+              "paid_fees_inr": 89281.84998272924
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -13070.250000000056,
+              "net_pnl_inr": -36118.59342875632,
+              "paid_fees_inr": 23048.343428756318
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 532,
+            "days_with_unbound_held_identity": 0,
+            "held_share_action_legs": 3,
+            "verified_valuation_only_sleeve_marks": 364
+          },
+          "first_recovery": "2020-09-14",
+          "max_drawdown_pct": 26.81082141855552,
+          "mean_multi_sleeve_weight_pct": 56.05370927596757,
+          "nav_change_inr": -335722.57928024174,
+          "peak": "2018-01-23",
+          "peak_multi_sleeve_weight_pct": 78.96293252572484,
+          "peak_nav_inr": 1252190.5764807758,
+          "peak_to_trough_sessions": 532,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 1080,
+            "existing_company_add": 1097,
+            "new_company": 305,
+            "new_company_first_openings": 103,
+            "reopened_company_openings": 202
+          },
+          "trough": "2020-03-23",
+          "trough_nav_inr": 916467.9972005341,
+          "trough_to_recovery_sessions": 119
+        },
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -267674.9999999999,
+              "net_pnl_inr": -300944.5168376247,
+              "paid_fees_inr": 33269.516837625706
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": 4725.600000000013,
+              "net_pnl_inr": -7183.96405468769,
+              "paid_fees_inr": 11909.564054687697
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -75891.50000000001,
+              "net_pnl_inr": -78657.74192888271,
+              "paid_fees_inr": 2766.2419288826986
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -163227.19999999978,
+              "net_pnl_inr": -198098.01133738604,
+              "paid_fees_inr": 34870.811337385945
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -23830.699999999983,
+              "net_pnl_inr": -31372.727626044743,
+              "paid_fees_inr": 7542.0276260447545
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 208,
+            "days_with_unbound_held_identity": 0
+          },
+          "first_recovery": "2017-05-15",
+          "max_drawdown_pct": 26.593010294612707,
+          "mean_multi_sleeve_weight_pct": 61.084302042648375,
+          "nav_change_inr": -308128.4808923132,
+          "peak": "2015-08-19",
+          "peak_multi_sleeve_weight_pct": 68.40235737531687,
+          "peak_nav_inr": 1158682.2156600102,
+          "peak_to_trough_sessions": 208,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 492,
+            "existing_company_add": 505,
+            "new_company": 105,
+            "new_company_first_openings": 50,
+            "reopened_company_openings": 55
+          },
+          "trough": "2016-06-24",
+          "trough_nav_inr": 850553.734767697,
+          "trough_to_recovery_sessions": 218
+        },
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -836906.9300000006,
+              "net_pnl_inr": -894900.9148533533,
+              "paid_fees_inr": 57993.9848533523
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": -49777.439999999944,
+              "net_pnl_inr": -72156.23601775577,
+              "paid_fees_inr": 22378.796017755823
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -204874.97999999998,
+              "net_pnl_inr": -209581.06796123314,
+              "paid_fees_inr": 4706.0879612332365
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -598406.5600000005,
+              "net_pnl_inr": -661035.7743339164,
+              "paid_fees_inr": 62629.21433391445
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -83402.83000000007,
+              "net_pnl_inr": -96440.30857596052,
+              "paid_fees_inr": 13037.478575960411
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 171,
+            "days_with_unbound_held_identity": 0
+          },
+          "first_recovery": "2026-12-01",
+          "max_drawdown_pct": 24.10307916503195,
+          "mean_multi_sleeve_weight_pct": 54.18304610168947,
+          "nav_change_inr": -967057.1508711078,
+          "peak": "2024-07-31",
+          "peak_multi_sleeve_weight_pct": 61.40390189719665,
+          "peak_nav_inr": 4012172.6533350404,
+          "peak_to_trough_sessions": 171,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 397,
+            "existing_company_add": 404,
+            "new_company": 93,
+            "new_company_first_openings": 52,
+            "reopened_company_openings": 41
+          },
+          "trough": "2025-04-07",
+          "trough_nav_inr": 3045115.5024639326,
+          "trough_to_recovery_sessions": 408
+        }
+      ],
+      "fills_sha256": "fadbd25912fdad10851d6f5e32c046531e50a7c32cee32b66a2cf6085aea3490",
+      "nav_sha256": "485ce3f317b55ddac1482533be616039900b3c5e9113a036cb369355cc6f65cd",
+      "sessions_reconciled": 2961
+    },
+    {
+      "cohort": "bear_hold",
+      "delivery_extra_round_trip_bps": 0,
+      "episodes": [
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -254610.4500000004,
+              "net_pnl_inr": -312268.6820659497,
+              "paid_fees_inr": 57658.23206594967
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": -23956.45,
+              "net_pnl_inr": -47479.71141493015,
+              "paid_fees_inr": 23523.261414930104
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -142073.90000000005,
+              "net_pnl_inr": -145759.0054046991,
+              "paid_fees_inr": 3685.1054046991053
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -87557.6,
+              "net_pnl_inr": -149797.8246533288,
+              "paid_fees_inr": 62240.224653328725
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -48935.39999999999,
+              "net_pnl_inr": -64191.56342285198,
+              "paid_fees_inr": 15256.163422851967
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 377,
+            "days_with_unbound_held_identity": 0,
+            "verified_valuation_only_sleeve_marks": 128
+          },
+          "first_recovery": "2020-09-14",
+          "max_drawdown_pct": 26.95172417359152,
+          "mean_multi_sleeve_weight_pct": 56.88289719903713,
+          "nav_change_inr": -359748.3934808797,
+          "peak": "2018-09-07",
+          "peak_multi_sleeve_weight_pct": 88.81480098570188,
+          "peak_nav_inr": 1334788.0497878385,
+          "peak_to_trough_sessions": 377,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 687,
+            "existing_company_add": 710,
+            "new_company": 188,
+            "new_company_first_openings": 82,
+            "reopened_company_openings": 106
+          },
+          "trough": "2020-03-23",
+          "trough_nav_inr": 975039.6563069588,
+          "trough_to_recovery_sessions": 119
+        },
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -273404.9000000003,
+              "net_pnl_inr": -304725.44323004695,
+              "paid_fees_inr": 31320.543230046584
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": 8818.55,
+              "net_pnl_inr": -1506.2766642146971,
+              "paid_fees_inr": 10324.8266642147
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -79946.14999999995,
+              "net_pnl_inr": -82769.52927836688,
+              "paid_fees_inr": 2823.379278366946
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -156902.1500000003,
+              "net_pnl_inr": -189213.43541714665,
+              "paid_fees_inr": 32311.285417146108
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -27738.04999999999,
+              "net_pnl_inr": -34248.755198748244,
+              "paid_fees_inr": 6510.705198748229
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 208,
+            "days_with_unbound_held_identity": 0
+          },
+          "first_recovery": "2017-04-25",
+          "max_drawdown_pct": 26.038247496819455,
+          "mean_multi_sleeve_weight_pct": 61.78447348936011,
+          "nav_change_inr": -306231.71989426145,
+          "peak": "2015-08-19",
+          "peak_multi_sleeve_weight_pct": 68.76260955293341,
+          "peak_nav_inr": 1176084.2196913112,
+          "peak_to_trough_sessions": 208,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 450,
+            "existing_company_add": 458,
+            "new_company": 89,
+            "new_company_first_openings": 48,
+            "reopened_company_openings": 41
+          },
+          "trough": "2016-06-24",
+          "trough_nav_inr": 869852.4997970498,
+          "trough_to_recovery_sessions": 205
+        },
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -922319.0500000005,
+              "net_pnl_inr": -977640.03681307,
+              "paid_fees_inr": 55320.98681307009
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": -53339.2499999999,
+              "net_pnl_inr": -72672.63240192742,
+              "paid_fees_inr": 19333.38240192757
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -185414.70999999996,
+              "net_pnl_inr": -190558.92416634518,
+              "paid_fees_inr": 5144.214166345089
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -646568.3500000007,
+              "net_pnl_inr": -703812.7738273506,
+              "paid_fees_inr": 57244.423827350285
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -143675.23999999987,
+              "net_pnl_inr": -155940.97122130234,
+              "paid_fees_inr": 12265.731221302285
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 171,
+            "days_with_unbound_held_identity": 0
+          },
+          "first_recovery": "2026-11-30",
+          "max_drawdown_pct": 23.42942025838579,
+          "mean_multi_sleeve_weight_pct": 54.51479787286827,
+          "nav_change_inr": -1050312.6692149974,
+          "peak": "2024-07-31",
+          "peak_multi_sleeve_weight_pct": 60.05749679044479,
+          "peak_nav_inr": 4482879.463648156,
+          "peak_to_trough_sessions": 171,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 332,
+            "existing_company_add": 336,
+            "new_company": 75,
+            "new_company_first_openings": 47,
+            "reopened_company_openings": 28
+          },
+          "trough": "2025-04-07",
+          "trough_nav_inr": 3432566.794433159,
+          "trough_to_recovery_sessions": 407
+        }
+      ],
+      "fills_sha256": "248345ac2ccb19bc185b8bb45e149e7346a49ece9a9ebc714f546155d35dd33f",
+      "nav_sha256": "2cb8039ba036f7b5c6412a21c44ed473e98443f72ce3521ea02b1a3774c54cd4",
+      "sessions_reconciled": 2961
+    },
+    {
+      "cohort": "original",
+      "delivery_extra_round_trip_bps": 25,
+      "episodes": [
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -189066.00000000108,
+              "net_pnl_inr": -295739.0560519685,
+              "paid_fees_inr": 106673.05605196838
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": -9915.499999999973,
+              "net_pnl_inr": -54734.895004023594,
+              "paid_fees_inr": 44819.39500402361
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -72080.20000000006,
+              "net_pnl_inr": -76558.63779147873,
+              "paid_fees_inr": 4478.43779147867
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -117724.69999999959,
+              "net_pnl_inr": -235155.16479410778,
+              "paid_fees_inr": 117430.46479410796
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -9176.600000000019,
+              "net_pnl_inr": -38760.14847040537,
+              "paid_fees_inr": 29583.54847040536
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 532,
+            "days_with_unbound_held_identity": 0,
+            "held_share_action_legs": 3,
+            "verified_valuation_only_sleeve_marks": 364
+          },
+          "first_recovery": "2020-12-01",
+          "max_drawdown_pct": 30.39733880919838,
+          "mean_multi_sleeve_weight_pct": 56.07096174516133,
+          "nav_change_inr": -350473.9510559925,
+          "peak": "2018-01-23",
+          "peak_multi_sleeve_weight_pct": 80.07736800625364,
+          "peak_nav_inr": 1152975.7695431462,
+          "peak_to_trough_sessions": 532,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 1068,
+            "existing_company_add": 1087,
+            "new_company": 304,
+            "new_company_first_openings": 102,
+            "reopened_company_openings": 202
+          },
+          "trough": "2020-03-23",
+          "trough_nav_inr": 802501.8184871537,
+          "trough_to_recovery_sessions": 173
+        },
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -263577.9999999998,
+              "net_pnl_inr": -309142.0235405394,
+              "paid_fees_inr": 45564.02354053934
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": 5808.850000000026,
+              "net_pnl_inr": -11040.425140408272,
+              "paid_fees_inr": 16849.275140408303
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -75944.09999999998,
+              "net_pnl_inr": -79663.06117047105,
+              "paid_fees_inr": 3718.961170471066
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -160032.7999999998,
+              "net_pnl_inr": -208437.8332769447,
+              "paid_fees_inr": 48405.03327694424
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -21792.249999999993,
+              "net_pnl_inr": -32081.554233532388,
+              "paid_fees_inr": 10289.304233532357
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 208,
+            "days_with_unbound_held_identity": 0
+          },
+          "first_recovery": "2018-01-23",
+          "max_drawdown_pct": 27.98319372067568,
+          "mean_multi_sleeve_weight_pct": 61.13355701825936,
+          "nav_change_inr": -320182.44868094765,
+          "peak": "2015-08-19",
+          "peak_multi_sleeve_weight_pct": 69.785337086312,
+          "peak_nav_inr": 1144195.5191997166,
+          "peak_to_trough_sessions": 208,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 486,
+            "existing_company_add": 499,
+            "new_company": 106,
+            "new_company_first_openings": 50,
+            "reopened_company_openings": 56
+          },
+          "trough": "2016-06-24",
+          "trough_nav_inr": 824013.070518769,
+          "trough_to_recovery_sessions": 393
+        },
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -619336.5099999995,
+              "net_pnl_inr": -755442.2339159499,
+              "paid_fees_inr": 136105.7239159494
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": 750.259999999962,
+              "net_pnl_inr": -52753.95443595918,
+              "paid_fees_inr": 53504.214435959155
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -197691.3,
+              "net_pnl_inr": -205810.17803675754,
+              "paid_fees_inr": 8118.878036757442
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -388566.24999999977,
+              "net_pnl_inr": -537982.927905968,
+              "paid_fees_inr": 149416.67790596816
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -32328.700000000103,
+              "net_pnl_inr": -64403.08240918325,
+              "paid_fees_inr": 32074.38240918322
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 288,
+            "days_with_unbound_held_identity": 0,
+            "held_share_action_legs": 4,
+            "verified_valuation_only_sleeve_marks": 254
+          },
+          "first_recovery": null,
+          "max_drawdown_pct": 25.58012702397906,
+          "mean_multi_sleeve_weight_pct": 62.681524876344696,
+          "nav_change_inr": -808196.1883519096,
+          "peak": "2024-02-08",
+          "peak_multi_sleeve_weight_pct": 89.34084914255357,
+          "peak_nav_inr": 3159469.019033012,
+          "peak_to_trough_sessions": 288,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 633,
+            "existing_company_add": 647,
+            "new_company": 159,
+            "new_company_first_openings": 80,
+            "reopened_company_openings": 79
+          },
+          "trough": "2025-04-07",
+          "trough_nav_inr": 2351272.8306811024,
+          "trough_to_recovery_sessions": null
+        }
+      ],
+      "fills_sha256": "90feea71b73d057029ae801181a731f924a733e81e8e0b0cf43efdccfed5c43b",
+      "nav_sha256": "334233823632604b6420be483b7c376add79e9c9474d9712e21d2d39c4fed1d0",
+      "sessions_reconciled": 2961
+    },
+    {
+      "cohort": "bear_hold",
+      "delivery_extra_round_trip_bps": 25,
+      "episodes": [
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -231947.69999999934,
+              "net_pnl_inr": -308217.57368743507,
+              "paid_fees_inr": 76269.87368743612
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": -26902.599999999984,
+              "net_pnl_inr": -58991.3096989745,
+              "paid_fees_inr": 32088.709698974504
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -130820.45000000008,
+              "net_pnl_inr": -135604.08212056477,
+              "paid_fees_inr": 4783.632120564809
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -92044.24999999993,
+              "net_pnl_inr": -174586.11768676664,
+              "paid_fees_inr": 82541.86768676687
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -35985.60000000001,
+              "net_pnl_inr": -57018.68357907897,
+              "paid_fees_inr": 21033.083579078946
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 377,
+            "days_with_unbound_held_identity": 0,
+            "verified_valuation_only_sleeve_marks": 128
+          },
+          "first_recovery": "2020-11-24",
+          "max_drawdown_pct": 29.662584180371386,
+          "mean_multi_sleeve_weight_pct": 56.81849725734708,
+          "nav_change_inr": -367208.8833864104,
+          "peak": "2018-09-07",
+          "peak_multi_sleeve_weight_pct": 88.80759223123658,
+          "peak_nav_inr": 1237953.1100645084,
+          "peak_to_trough_sessions": 377,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 687,
+            "existing_company_add": 707,
+            "new_company": 186,
+            "new_company_first_openings": 82,
+            "reopened_company_openings": 104
+          },
+          "trough": "2020-03-23",
+          "trough_nav_inr": 870744.226678098,
+          "trough_to_recovery_sessions": 169
+        },
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -269847.94999999966,
+              "net_pnl_inr": -313176.8653338423,
+              "paid_fees_inr": 43328.9153338426
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": 10904.650000000023,
+              "net_pnl_inr": -3658.609478719676,
+              "paid_fees_inr": 14563.259478719694
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -78582.20000000006,
+              "net_pnl_inr": -82317.18445409779,
+              "paid_fees_inr": 3734.984454097703
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -154174.15000000026,
+              "net_pnl_inr": -199493.10762661335,
+              "paid_fees_inr": 45318.95762661281
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -26186.949999999997,
+              "net_pnl_inr": -35025.182731851746,
+              "paid_fees_inr": 8838.232731851775
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 208,
+            "days_with_unbound_held_identity": 0
+          },
+          "first_recovery": "2018-01-04",
+          "max_drawdown_pct": 27.276702352913716,
+          "mean_multi_sleeve_weight_pct": 61.70390853839443,
+          "nav_change_inr": -316835.4748125622,
+          "peak": "2015-08-19",
+          "peak_multi_sleeve_weight_pct": 68.28670252595859,
+          "peak_nav_inr": 1161560.7734148172,
+          "peak_to_trough_sessions": 208,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 452,
+            "existing_company_add": 459,
+            "new_company": 89,
+            "new_company_first_openings": 48,
+            "reopened_company_openings": 41
+          },
+          "trough": "2016-06-24",
+          "trough_nav_inr": 844725.298602255,
+          "trough_to_recovery_sessions": 380
+        },
+        {
+          "by_prior_close_sleeve_overlap": {
+            "multiple_sleeves_at_prior_close": {
+              "gross_price_and_trade_pnl_inr": -755764.7100000007,
+              "net_pnl_inr": -835323.7967209344,
+              "paid_fees_inr": 79559.08672093312
+            },
+            "other_bound_issuer": {
+              "gross_price_and_trade_pnl_inr": -42522.02,
+              "net_pnl_inr": -70978.5536156388,
+              "paid_fees_inr": 28456.533615638713
+            }
+          },
+          "by_purchase_cohort": {
+            "carried_at_peak": {
+              "gross_price_and_trade_pnl_inr": -153663.02000000014,
+              "net_pnl_inr": -161346.76930630082,
+              "paid_fees_inr": 7683.7493063006805
+            },
+            "existing_company_add": {
+              "gross_price_and_trade_pnl_inr": -529324.1600000006,
+              "net_pnl_inr": -611902.5521817548,
+              "paid_fees_inr": 82578.39218175487
+            },
+            "identity_unresolved": {},
+            "new_company": {
+              "gross_price_and_trade_pnl_inr": -115299.5499999999,
+              "net_pnl_inr": -133053.02884851617,
+              "paid_fees_inr": 17753.478848516257
+            }
+          },
+          "episode_counters": {
+            "days_with_multiple_sleeve_exposure": 171,
+            "days_with_unbound_held_identity": 0
+          },
+          "first_recovery": null,
+          "max_drawdown_pct": 24.789352671313846,
+          "mean_multi_sleeve_weight_pct": 54.498304871864654,
+          "nav_change_inr": -906302.3503365717,
+          "peak": "2024-07-31",
+          "peak_multi_sleeve_weight_pct": 60.18860362989778,
+          "peak_nav_inr": 3656014.5896239616,
+          "peak_to_trough_sessions": 171,
+          "purchase_counts": {
+            "adds_while_other_sleeve_held": 325,
+            "existing_company_add": 329,
+            "new_company": 74,
+            "new_company_first_openings": 46,
+            "reopened_company_openings": 28
+          },
+          "trough": "2025-04-07",
+          "trough_nav_inr": 2749712.23928739,
+          "trough_to_recovery_sessions": null
+        }
+      ],
+      "fills_sha256": "825ebf29d7434953e9635c3ce5b3f3f067009d170edbfa08a957e4ae2efc4ce2",
+      "nav_sha256": "de4e5b11233337be6b3b4ded29de44c3f07a3689e3eb9bd6df51b69144f9c645",
+      "sessions_reconciled": 2961
+    }
+  ],
+  "reference_sha256": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "study_sha256": "5b61f5c7573fa7dc94aef5e8779a915a572caba3214edc84090efe57b4ed16cb"
+}

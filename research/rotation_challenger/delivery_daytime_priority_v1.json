@@ -1,0 +1,580 @@
+{
+  "source": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "runner": "697e2f5d703ff86e82b45d3c5fdb62bbf83aa3871cde9b6f528d18d4dbcdbb98",
+  "trials": [
+    {
+      "counts": {
+        "reviews": 2961,
+        "missing": 32,
+        "reordered": 1726,
+        "different_reservations": 1227
+      },
+      "account": {
+        "cohort": "bear_hold",
+        "extra_round_trip_bps": 0,
+        "cap_fraction": 0.005,
+        "participation_attempts": {
+          "clipped_instrument_days_by_side": {
+            "BUY": 0,
+            "SELL": 141
+          },
+          "missing_reference_instrument_days_by_side": {
+            "BUY": 0,
+            "SELL": 139
+          },
+          "native_clipping_stats": {
+            "sell_clipped_attempts": 514,
+            "sell_partial_attempts": 2,
+            "sell_clipped_attempt_notional_inr": 19963988.099999987
+          }
+        },
+        "nav_sha256": "fa819681160774cb3db590916c29482f04460ba1b5a851031836b0b1fa83f4f0",
+        "fills_sha256": "c78288bda62c0a387306cf79d4733ec56c2e59f083e50e34deae4ebe50a701c2",
+        "status": "VERIFIED",
+        "metrics": {
+          "cagr": 12.886501497599067,
+          "dd": -27.73515319411001,
+          "sessions": 2961,
+          "mean_exposure_pct": 67.87441339622939,
+          "median_exposure_pct": 73.77389094773012,
+          "mean_cash_pct": 32.12558660377061,
+          "median_cash_pct": 26.226109052269884,
+          "idle_sessions": 1,
+          "fully_deployed_sessions": 3,
+          "mean_holdings": 12.926713947990544,
+          "new_entries": 1426,
+          "turnover_inr": 391302027.73000014,
+          "fees_inr": 845526.3151440688,
+          "win_rate_pct": 46.46393210749646,
+          "closed_round_trips": 1414,
+          "open_instruments": 12,
+          "annual_return_pct": {
+            "2015": 3.0240774850497587,
+            "2016": -5.097296679156105,
+            "2017": 17.750303876943608,
+            "2018": -7.577752053611809,
+            "2019": 0.4389611668292659,
+            "2020": 21.683658262363448,
+            "2021": 59.08824396997077,
+            "2022": -5.032352032701947,
+            "2023": 59.65929377096886,
+            "2024": 12.972246538626099,
+            "2025": -0.6059517008732529,
+            "2026": 20.899235370191427
+          },
+          "return_quality": {
+            "underwater_pct": 94.12360688956434,
+            "longest_underwater_sessions": 549,
+            "current_underwater_sessions": 3,
+            "longest_completed_recovery_sessions": 550,
+            "worst_252_session_return_pct": -18.566919070722886,
+            "positive_252_session_windows_pct": 62.80442804428044,
+            "annualized_downside_deviation_pct": 12.49836681282561
+          },
+          "daily_regimes": {
+            "sideways": {
+              "sessions": 945,
+              "mean_daily_bps": 2.722741682056356
+            },
+            "bear": {
+              "sessions": 823,
+              "mean_daily_bps": 4.671978101893576
+            },
+            "rally": {
+              "sessions": 1193,
+              "mean_daily_bps": 8.205475573198168
+            }
+          },
+          "held_unpriced_sessions": 0,
+          "held_unpriced_instrument_sessions": 0,
+          "ever_unpriced_symbols": [],
+          "terminal_unpriced_positions": []
+        },
+        "total_fills": 13692,
+        "minimum_sleeve_cash_inr": 39.15610943434805,
+        "ending_nav_inr": 4258474.244855931,
+        "ending_cash_inr": 275437.6948559313,
+        "recovery": {
+          "peak": "2018-09-07",
+          "trough": "2020-03-23",
+          "recovery": "2020-12-01",
+          "trough_to_recovery_sessions": 173,
+          "peak_to_recovery_sessions": 550,
+          "max_drawdown_pct": 27.73515319411001
+        },
+        "annual": {
+          "2015": {
+            "period_return_pct": 3.0240774850497587,
+            "drawdown_pct": 13.231702178069082,
+            "first": "2015-01-01",
+            "last": "2015-12-31"
+          },
+          "2016": {
+            "period_return_pct": -5.097296679156105,
+            "drawdown_pct": 14.254404021184207,
+            "first": "2016-01-01",
+            "last": "2016-12-30"
+          },
+          "2017": {
+            "period_return_pct": 17.750303876943608,
+            "drawdown_pct": 13.517803207590406,
+            "first": "2017-01-02",
+            "last": "2017-12-29"
+          },
+          "2018": {
+            "period_return_pct": -7.577752053611809,
+            "drawdown_pct": 17.534859433776194,
+            "first": "2018-01-01",
+            "last": "2018-12-31"
+          },
+          "2019": {
+            "period_return_pct": 0.4389611668292659,
+            "drawdown_pct": 6.690402146962649,
+            "first": "2019-01-01",
+            "last": "2019-12-31"
+          },
+          "2020": {
+            "period_return_pct": 21.683658262363448,
+            "drawdown_pct": 18.917355934607816,
+            "first": "2020-01-01",
+            "last": "2020-12-31"
+          },
+          "2021": {
+            "period_return_pct": 59.08824396997077,
+            "drawdown_pct": 12.040994161823681,
+            "first": "2021-01-01",
+            "last": "2021-12-31"
+          },
+          "2022": {
+            "period_return_pct": -5.032352032701947,
+            "drawdown_pct": 19.114537066266656,
+            "first": "2022-01-03",
+            "last": "2022-12-30"
+          },
+          "2023": {
+            "period_return_pct": 59.65929377096886,
+            "drawdown_pct": 8.275091609295393,
+            "first": "2023-01-02",
+            "last": "2023-12-29"
+          },
+          "2024": {
+            "period_return_pct": 12.972246538626099,
+            "drawdown_pct": 16.908910279060397,
+            "first": "2024-01-01",
+            "last": "2024-12-31"
+          },
+          "2025": {
+            "period_return_pct": -0.6059517008732529,
+            "drawdown_pct": 15.536342407365943,
+            "first": "2025-01-01",
+            "last": "2025-12-31"
+          },
+          "2026": {
+            "period_return_pct": 20.899235370191427,
+            "drawdown_pct": 7.712324704667295,
+            "first": "2026-01-01",
+            "last": "2026-12-14"
+          }
+        },
+        "complete_years": {
+          "cagr": 12.126629590960825,
+          "dd": -27.73515319411001
+        },
+        "capacity": {
+          "buy_fills": 7365,
+          "sell_fills": 6327,
+          "gross_traded_instrument_sessions": 13656,
+          "traded_instrument_sessions_multiple_sleeves": 14,
+          "traded_instrument_sessions_both_sides": 0,
+          "traded_instrument_sessions_without_prior_reference": 0,
+          "p95_gross_participation_pct": 0.015227849549811694,
+          "max_gross_participation_pct": 0.4999645061576151,
+          "traded_instrument_sessions_above_one_pct": 0,
+          "traded_instrument_sessions_above_half_pct": 0,
+          "buy_clipped_attempts": 0,
+          "sell_clipped_attempts": 514,
+          "buy_partial_attempts": 0,
+          "sell_partial_attempts": 2,
+          "buy_clipped_attempt_notional_inr": 0.0,
+          "sell_clipped_attempt_notional_inr": 19963988.099999987,
+          "queued_exits_at_cutoff": {
+            "sleeve_orders": 4,
+            "distinct_instruments": 1,
+            "shares": 815
+          }
+        },
+        "annual_balances": {
+          "2015": {
+            "through": "2015-12-31",
+            "ending_nav_inr": 1030240.7748504976,
+            "ending_cash_inr": 64340.02485049799,
+            "marked_holdings_inr": 965900.7499999997
+          },
+          "2016": {
+            "through": "2016-12-30",
+            "ending_nav_inr": 977726.3460467311,
+            "ending_cash_inr": 551727.046046732,
+            "marked_holdings_inr": 425999.2999999991
+          },
+          "2017": {
+            "through": "2017-12-29",
+            "ending_nav_inr": 1151275.743554963,
+            "ending_cash_inr": 131982.343554964,
+            "marked_holdings_inr": 1019293.399999999
+          },
+          "2018": {
+            "through": "2018-12-31",
+            "ending_nav_inr": 1064034.9222549922,
+            "ending_cash_inr": 144476.27225499356,
+            "marked_holdings_inr": 919558.6499999986
+          },
+          "2019": {
+            "through": "2019-12-31",
+            "ending_nav_inr": 1068705.6223651937,
+            "ending_cash_inr": 286907.7723651949,
+            "marked_holdings_inr": 781797.8499999987
+          },
+          "2020": {
+            "through": "2020-12-31",
+            "ending_nav_inr": 1300440.0973495266,
+            "ending_cash_inr": 328804.8973495279,
+            "marked_holdings_inr": 971635.1999999987
+          },
+          "2021": {
+            "through": "2021-12-31",
+            "ending_nav_inr": 2068847.3147547403,
+            "ending_cash_inr": 634804.9147547415,
+            "marked_holdings_inr": 1434042.399999999
+          },
+          "2022": {
+            "through": "2022-12-30",
+            "ending_nav_inr": 1964735.6348571805,
+            "ending_cash_inr": 1104505.6348571824,
+            "marked_holdings_inr": 860229.9999999981
+          },
+          "2023": {
+            "through": "2023-12-29",
+            "ending_nav_inr": 3136883.0390795358,
+            "ending_cash_inr": 478533.7890795373,
+            "marked_holdings_inr": 2658349.2499999986
+          },
+          "2024": {
+            "through": "2024-12-31",
+            "ending_nav_inr": 3543807.24053728,
+            "ending_cash_inr": 1900833.8905372825,
+            "marked_holdings_inr": 1642973.3499999978
+          },
+          "2025": {
+            "through": "2025-12-31",
+            "ending_nav_inr": 3522333.480287575,
+            "ending_cash_inr": 1888064.6802875753,
+            "marked_holdings_inr": 1634268.7999999998
+          },
+          "2026": {
+            "through": "2026-12-14",
+            "ending_nav_inr": 4258474.244855931,
+            "ending_cash_inr": 275437.69485593226,
+            "marked_holdings_inr": 3983036.549999999
+          }
+        },
+        "closing_queue": {
+          "through": "2026-12-14",
+          "sleeve_orders": 4,
+          "distinct_instruments": 1,
+          "shares": 815.0,
+          "marked_value_inr": 145135.2,
+          "mark_basis_by_instrument": {
+            "same_day_eq_close": 1
+          }
+        }
+      }
+    },
+    {
+      "counts": {
+        "reviews": 2961,
+        "missing": 32,
+        "reordered": 1727,
+        "different_reservations": 1233
+      },
+      "account": {
+        "cohort": "bear_hold",
+        "extra_round_trip_bps": 25,
+        "cap_fraction": 0.005,
+        "participation_attempts": {
+          "clipped_instrument_days_by_side": {
+            "BUY": 0,
+            "SELL": 140
+          },
+          "missing_reference_instrument_days_by_side": {
+            "BUY": 0,
+            "SELL": 139
+          },
+          "native_clipping_stats": {
+            "sell_clipped_attempts": 512,
+            "sell_partial_attempts": 1,
+            "sell_clipped_attempt_notional_inr": 16745815.849999988
+          }
+        },
+        "nav_sha256": "37e4a200a830a2ad9e20cb3eeb21641256c68d0b68f3ea99908724c7ba934968",
+        "fills_sha256": "62bc995e7f13a5eaa0978ae1b12e777f810012d9bae7a5fb902b075fa9de9a6b",
+        "status": "VERIFIED",
+        "metrics": {
+          "cagr": 10.030338656210947,
+          "dd": -29.945392269240866,
+          "sessions": 2961,
+          "mean_exposure_pct": 67.90219044051571,
+          "median_exposure_pct": 73.71396003156208,
+          "mean_cash_pct": 32.09780955948429,
+          "median_cash_pct": 26.286039968437926,
+          "idle_sessions": 1,
+          "fully_deployed_sessions": 3,
+          "mean_holdings": 12.918946301925025,
+          "new_entries": 1423,
+          "turnover_inr": 323042913.29000026,
+          "fees_inr": 1163661.1380864244,
+          "win_rate_pct": 44.861800141743444,
+          "closed_round_trips": 1411,
+          "open_instruments": 12,
+          "annual_return_pct": {
+            "2015": 0.9312095937098697,
+            "2016": -7.367446445429781,
+            "2017": 13.006075125150772,
+            "2018": -9.06852668163114,
+            "2019": -1.6116955467788463,
+            "2020": 18.7956776548144,
+            "2021": 54.3830628998939,
+            "2022": -7.904336388847488,
+            "2023": 56.272982135800035,
+            "2024": 10.298554129402993,
+            "2025": -3.743566009121868,
+            "2026": 18.34384935918887
+          },
+          "return_quality": {
+            "underwater_pct": 95.44072948328268,
+            "longest_underwater_sessions": 600,
+            "current_underwater_sessions": 3,
+            "longest_completed_recovery_sessions": 601,
+            "worst_252_session_return_pct": -20.089343947441407,
+            "positive_252_session_windows_pct": 56.53136531365314,
+            "annualized_downside_deviation_pct": 12.587287972820278
+          },
+          "daily_regimes": {
+            "sideways": {
+              "sessions": 945,
+              "mean_daily_bps": 1.6232571383883931
+            },
+            "bear": {
+              "sessions": 823,
+              "mean_daily_bps": 4.063799145635484
+            },
+            "rally": {
+              "sessions": 1193,
+              "mean_daily_bps": 6.9292502974831
+            }
+          },
+          "held_unpriced_sessions": 0,
+          "held_unpriced_instrument_sessions": 0,
+          "ever_unpriced_symbols": [],
+          "terminal_unpriced_positions": []
+        },
+        "total_fills": 13672,
+        "minimum_sleeve_cash_inr": 58.26431431383844,
+        "ending_nav_inr": 3134853.591913575,
+        "ending_cash_inr": 207497.35191357488,
+        "recovery": {
+          "peak": "2018-09-07",
+          "trough": "2020-03-23",
+          "recovery": "2021-01-04",
+          "trough_to_recovery_sessions": 196,
+          "peak_to_recovery_sessions": 573,
+          "max_drawdown_pct": 29.945392269240866
+        },
+        "annual": {
+          "2015": {
+            "period_return_pct": 0.9312095937098697,
+            "drawdown_pct": 13.80464072593568,
+            "first": "2015-01-01",
+            "last": "2015-12-31"
+          },
+          "2016": {
+            "period_return_pct": -7.367446445429781,
+            "drawdown_pct": 15.499255171265325,
+            "first": "2016-01-01",
+            "last": "2016-12-30"
+          },
+          "2017": {
+            "period_return_pct": 13.006075125150772,
+            "drawdown_pct": 14.540175892350582,
+            "first": "2017-01-02",
+            "last": "2017-12-29"
+          },
+          "2018": {
+            "period_return_pct": -9.06852668163114,
+            "drawdown_pct": 18.01350608075085,
+            "first": "2018-01-01",
+            "last": "2018-12-31"
+          },
+          "2019": {
+            "period_return_pct": -1.6116955467788463,
+            "drawdown_pct": 7.2797775039387,
+            "first": "2019-01-01",
+            "last": "2019-12-31"
+          },
+          "2020": {
+            "period_return_pct": 18.7956776548144,
+            "drawdown_pct": 18.92735147478173,
+            "first": "2020-01-01",
+            "last": "2020-12-31"
+          },
+          "2021": {
+            "period_return_pct": 54.3830628998939,
+            "drawdown_pct": 12.82315353714879,
+            "first": "2021-01-01",
+            "last": "2021-12-31"
+          },
+          "2022": {
+            "period_return_pct": -7.904336388847488,
+            "drawdown_pct": 20.18735782874138,
+            "first": "2022-01-03",
+            "last": "2022-12-30"
+          },
+          "2023": {
+            "period_return_pct": 56.272982135800035,
+            "drawdown_pct": 8.311812655617546,
+            "first": "2023-01-02",
+            "last": "2023-12-29"
+          },
+          "2024": {
+            "period_return_pct": 10.298554129402993,
+            "drawdown_pct": 17.187513928468846,
+            "first": "2024-01-01",
+            "last": "2024-12-31"
+          },
+          "2025": {
+            "period_return_pct": -3.743566009121868,
+            "drawdown_pct": 16.047405420851035,
+            "first": "2025-01-01",
+            "last": "2025-12-31"
+          },
+          "2026": {
+            "period_return_pct": 18.34384935918887,
+            "drawdown_pct": 7.9299815410473045,
+            "first": "2026-01-01",
+            "last": "2026-12-14"
+          }
+        },
+        "complete_years": {
+          "cagr": 9.259361667622867,
+          "dd": -29.945392269240866
+        },
+        "capacity": {
+          "buy_fills": 7358,
+          "sell_fills": 6314,
+          "gross_traded_instrument_sessions": 13636,
+          "traded_instrument_sessions_multiple_sleeves": 13,
+          "traded_instrument_sessions_both_sides": 0,
+          "traded_instrument_sessions_without_prior_reference": 0,
+          "p95_gross_participation_pct": 0.012419816116182971,
+          "max_gross_participation_pct": 0.498174371300549,
+          "traded_instrument_sessions_above_one_pct": 0,
+          "traded_instrument_sessions_above_half_pct": 0,
+          "buy_clipped_attempts": 0,
+          "sell_clipped_attempts": 512,
+          "buy_partial_attempts": 0,
+          "sell_partial_attempts": 1,
+          "buy_clipped_attempt_notional_inr": 0.0,
+          "sell_clipped_attempt_notional_inr": 16745815.849999988,
+          "queued_exits_at_cutoff": {
+            "sleeve_orders": 4,
+            "distinct_instruments": 1,
+            "shares": 603
+          }
+        },
+        "annual_balances": {
+          "2015": {
+            "through": "2015-12-31",
+            "ending_nav_inr": 1009312.0959370987,
+            "ending_cash_inr": 61093.34593709829,
+            "marked_holdings_inr": 948218.7500000005
+          },
+          "2016": {
+            "through": "2016-12-30",
+            "ending_nav_inr": 934951.5678016881,
+            "ending_cash_inr": 527881.8678016884,
+            "marked_holdings_inr": 407069.6999999997
+          },
+          "2017": {
+            "through": "2017-12-29",
+            "ending_nav_inr": 1056552.0710937507,
+            "ending_cash_inr": 146413.5710937508,
+            "marked_holdings_inr": 910138.4999999999
+          },
+          "2018": {
+            "through": "2018-12-31",
+            "ending_nav_inr": 960738.3646212874,
+            "ending_cash_inr": 129845.66462128791,
+            "marked_holdings_inr": 830892.6999999995
+          },
+          "2019": {
+            "through": "2019-12-31",
+            "ending_nav_inr": 945254.1871824902,
+            "ending_cash_inr": 257776.28718249046,
+            "marked_holdings_inr": 687477.8999999998
+          },
+          "2020": {
+            "through": "2020-12-31",
+            "ending_nav_inr": 1122921.117223947,
+            "ending_cash_inr": 280647.8172239467,
+            "marked_holdings_inr": 842273.3000000004
+          },
+          "2021": {
+            "through": "2021-12-31",
+            "ending_nav_inr": 1733600.0147200376,
+            "ending_cash_inr": 502439.41472003754,
+            "marked_holdings_inr": 1231160.6
+          },
+          "2022": {
+            "through": "2022-12-30",
+            "ending_nav_inr": 1596570.4379194563,
+            "ending_cash_inr": 902057.3379194557,
+            "marked_holdings_inr": 694513.1000000006
+          },
+          "2023": {
+            "through": "2023-12-29",
+            "ending_nav_inr": 2495008.2352353362,
+            "ending_cash_inr": 388972.7352353359,
+            "marked_holdings_inr": 2106035.5000000005
+          },
+          "2024": {
+            "through": "2024-12-31",
+            "ending_nav_inr": 2751958.00887411,
+            "ending_cash_inr": 1497327.9588741101,
+            "marked_holdings_inr": 1254630.0499999998
+          },
+          "2025": {
+            "through": "2025-12-31",
+            "ending_nav_inr": 2648936.644268592,
+            "ending_cash_inr": 1409092.994268592,
+            "marked_holdings_inr": 1239843.65
+          },
+          "2026": {
+            "through": "2026-12-14",
+            "ending_nav_inr": 3134853.591913575,
+            "ending_cash_inr": 207497.35191357462,
+            "marked_holdings_inr": 2927356.24
+          }
+        },
+        "closing_queue": {
+          "through": "2026-12-14",
+          "sleeve_orders": 4,
+          "distinct_instruments": 1,
+          "shares": 603.0,
+          "marked_value_inr": 107382.24,
+          "mark_basis_by_instrument": {
+            "same_day_eq_close": 1
+          }
+        }
+      }
+    }
+  ]
+}

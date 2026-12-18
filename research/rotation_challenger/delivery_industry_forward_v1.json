@@ -1,0 +1,3126 @@
+{
+  "runner": "f3fe90b45d398b17c4dca319f3fb1d933ba2f07ccd2650e596d83771d8152a2d",
+  "source": "e96e8a1846ae6a7315f5247d51db5f6556d5ef4b75e73bf0925617f22d16cd8d",
+  "accounts": [
+    {
+      "cohort": "original",
+      "extra_bps": 0,
+      "months": [
+        {
+          "from": "2015-01-30",
+          "to": "2015-02-28",
+          "portfolio_net_pct": -0.5853143060394528,
+          "benchmark_tri_pct": 1.0443851353883815,
+          "price_index_pct": 1.0151115576206626,
+          "top10_fixed_weight_relative_pp": -0.2040071894751636,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-02-28",
+          "to": "2015-03-31",
+          "portfolio_net_pct": 3.142537915109944,
+          "benchmark_tri_pct": -3.488282428181133,
+          "price_index_pct": -3.6093902161075775,
+          "top10_fixed_weight_relative_pp": 0.6896146224373657,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-03-31",
+          "to": "2015-04-30",
+          "portfolio_net_pct": -9.124389974932889,
+          "benchmark_tri_pct": -3.2681668773704153,
+          "price_index_pct": -3.2745068535356747,
+          "top10_fixed_weight_relative_pp": 0.23170621217615237,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-04-30",
+          "to": "2015-05-29",
+          "portfolio_net_pct": 2.3345021658309983,
+          "benchmark_tri_pct": 3.1808714853895026,
+          "price_index_pct": 3.114235552954603,
+          "top10_fixed_weight_relative_pp": 0.31392929342344533,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-05-29",
+          "to": "2015-06-30",
+          "portfolio_net_pct": -1.5473425883612002,
+          "benchmark_tri_pct": -0.6692952083326875,
+          "price_index_pct": -0.9001630782272674,
+          "top10_fixed_weight_relative_pp": -0.5335860035475162,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-06-30",
+          "to": "2015-07-31",
+          "portfolio_net_pct": 8.00441086711745,
+          "benchmark_tri_pct": 3.2478316844409605,
+          "price_index_pct": 3.030215159774974,
+          "top10_fixed_weight_relative_pp": 0.3693598453878798,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-07-31",
+          "to": "2015-08-31",
+          "portfolio_net_pct": -4.048841211522658,
+          "benchmark_tri_pct": -6.083939092433388,
+          "price_index_pct": -6.147448706763104,
+          "top10_fixed_weight_relative_pp": -0.19389119928219914,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-08-31",
+          "to": "2015-09-30",
+          "portfolio_net_pct": 0.0057166349543891215,
+          "benchmark_tri_pct": -0.258912001481304,
+          "price_index_pct": -0.34860968460195263,
+          "top10_fixed_weight_relative_pp": -0.35405265091270594,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-09-30",
+          "to": "2015-10-30",
+          "portfolio_net_pct": -2.3862517513249637,
+          "benchmark_tri_pct": 1.6467399043304631,
+          "price_index_pct": 1.577616948285443,
+          "top10_fixed_weight_relative_pp": 0.14216897443502663,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-10-30",
+          "to": "2015-11-30",
+          "portfolio_net_pct": -0.39675518842327007,
+          "benchmark_tri_pct": -0.9320647069994026,
+          "price_index_pct": -0.9606055444048578,
+          "top10_fixed_weight_relative_pp": 0.6690366039325852,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-11-30",
+          "to": "2015-12-31",
+          "portfolio_net_pct": -1.6938473216683736,
+          "benchmark_tri_pct": 0.585847687980845,
+          "price_index_pct": 0.5780649406978533,
+          "top10_fixed_weight_relative_pp": 0.11856044062861688,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-12-31",
+          "to": "2016-01-29",
+          "portfolio_net_pct": -6.836663816048949,
+          "benchmark_tri_pct": -5.708971776922944,
+          "price_index_pct": -5.729581025316932,
+          "top10_fixed_weight_relative_pp": -0.9528864271451283,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-01-29",
+          "to": "2016-02-29",
+          "portfolio_net_pct": -4.479656975083124,
+          "benchmark_tri_pct": -7.971894824265336,
+          "price_index_pct": -8.03697481642729,
+          "top10_fixed_weight_relative_pp": -0.0035566618766466767,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-02-29",
+          "to": "2016-03-31",
+          "portfolio_net_pct": 2.6662269631738678,
+          "benchmark_tri_pct": 10.886935149782673,
+          "price_index_pct": 10.672475750220833,
+          "top10_fixed_weight_relative_pp": 0.057254941500020085,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-03-31",
+          "to": "2016-04-29",
+          "portfolio_net_pct": -0.32883277875057626,
+          "benchmark_tri_pct": 2.1196070961653435,
+          "price_index_pct": 2.1140240075013805,
+          "top10_fixed_weight_relative_pp": -0.051192317488131064,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-04-29",
+          "to": "2016-05-31",
+          "portfolio_net_pct": -1.8031109937015177,
+          "benchmark_tri_pct": 3.4053394688509764,
+          "price_index_pct": 3.270067010191924,
+          "top10_fixed_weight_relative_pp": -0.8652477456526275,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-05-31",
+          "to": "2016-06-30",
+          "portfolio_net_pct": -2.561258109352671,
+          "benchmark_tri_pct": 2.8865163691223383,
+          "price_index_pct": 2.5984714873603876,
+          "top10_fixed_weight_relative_pp": 0.9945429230978486,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-06-30",
+          "to": "2016-07-29",
+          "portfolio_net_pct": 5.270517514455109,
+          "benchmark_tri_pct": 5.207830074122932,
+          "price_index_pct": 5.002292000916797,
+          "top10_fixed_weight_relative_pp": 1.7588213488418885,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-07-29",
+          "to": "2016-08-31",
+          "portfolio_net_pct": 8.943377985878698,
+          "benchmark_tri_pct": 2.320213075188904,
+          "price_index_pct": 2.1916780354706678,
+          "top10_fixed_weight_relative_pp": 0.6347959860876581,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-08-31",
+          "to": "2016-09-30",
+          "portfolio_net_pct": 2.691752068523834,
+          "benchmark_tri_pct": -1.1975111459869847,
+          "price_index_pct": -1.2789277299032675,
+          "top10_fixed_weight_relative_pp": 0.49030031165744026,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-09-30",
+          "to": "2016-10-30",
+          "portfolio_net_pct": 2.811825487907371,
+          "benchmark_tri_pct": 1.5077965415929429,
+          "price_index_pct": 1.4415437770880946,
+          "top10_fixed_weight_relative_pp": 0.7566530703187868,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-10-30",
+          "to": "2016-11-30",
+          "portfolio_net_pct": -6.617142174831736,
+          "benchmark_tri_pct": -5.571056341666846,
+          "price_index_pct": -5.626245592518786,
+          "top10_fixed_weight_relative_pp": -0.1922215450168967,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-11-30",
+          "to": "2016-12-30",
+          "portfolio_net_pct": -3.8311829853866275,
+          "benchmark_tri_pct": -1.3631531429420085,
+          "price_index_pct": -1.3645224171539905,
+          "top10_fixed_weight_relative_pp": -1.0289451697388634,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-12-30",
+          "to": "2017-01-31",
+          "portfolio_net_pct": 5.910957268803307,
+          "benchmark_tri_pct": 5.699440803974309,
+          "price_index_pct": 5.678237956120746,
+          "top10_fixed_weight_relative_pp": 0.9174741010564402,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-01-31",
+          "to": "2017-02-28",
+          "portfolio_net_pct": 5.540491456367347,
+          "benchmark_tri_pct": 4.6219377331258915,
+          "price_index_pct": 4.469258601764392,
+          "top10_fixed_weight_relative_pp": -0.20006067753339024,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-02-28",
+          "to": "2017-03-31",
+          "portfolio_net_pct": 3.379471669203915,
+          "benchmark_tri_pct": 3.899180982086947,
+          "price_index_pct": 3.7092527013529386,
+          "top10_fixed_weight_relative_pp": -0.23145001377360788,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-03-31",
+          "to": "2017-04-28",
+          "portfolio_net_pct": 1.6310554799684018,
+          "benchmark_tri_pct": 2.790755820720525,
+          "price_index_pct": 2.742321811620929,
+          "top10_fixed_weight_relative_pp": 0.46423718727402524,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-04-28",
+          "to": "2017-05-31",
+          "portfolio_net_pct": -1.8548586366311182,
+          "benchmark_tri_pct": 1.7145962956936378,
+          "price_index_pct": 1.6635623242394537,
+          "top10_fixed_weight_relative_pp": -1.399695283433908,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-05-31",
+          "to": "2017-06-30",
+          "portfolio_net_pct": -4.523300660992014,
+          "benchmark_tri_pct": 0.04815795810257928,
+          "price_index_pct": -0.23171016471180694,
+          "top10_fixed_weight_relative_pp": 0.27536941743221843,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-06-30",
+          "to": "2017-07-31",
+          "portfolio_net_pct": 2.351594353133768,
+          "benchmark_tri_pct": 5.80617509849497,
+          "price_index_pct": 5.54155264294971,
+          "top10_fixed_weight_relative_pp": 0.6527627192354264,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-07-31",
+          "to": "2017-08-31",
+          "portfolio_net_pct": -1.4893084748336949,
+          "benchmark_tri_pct": -1.0098122308569657,
+          "price_index_pct": -1.1184651950917002,
+          "top10_fixed_weight_relative_pp": 0.5919225991023304,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-08-31",
+          "to": "2017-09-29",
+          "portfolio_net_pct": -3.832365270059157,
+          "benchmark_tri_pct": -1.0187756592413333,
+          "price_index_pct": -1.0920131800642996,
+          "top10_fixed_weight_relative_pp": 0.460631203922081,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-09-29",
+          "to": "2017-10-31",
+          "portfolio_net_pct": 3.977259821822532,
+          "benchmark_tri_pct": 6.493904014565155,
+          "price_index_pct": 6.437209302325586,
+          "top10_fixed_weight_relative_pp": 0.686749646190309,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-10-31",
+          "to": "2017-11-30",
+          "portfolio_net_pct": 3.128434351576259,
+          "benchmark_tri_pct": 0.06696653539632891,
+          "price_index_pct": 0.009832197168324619,
+          "top10_fixed_weight_relative_pp": -0.27155814369081055,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-11-30",
+          "to": "2017-12-29",
+          "portfolio_net_pct": 4.392242253190082,
+          "benchmark_tri_pct": 3.672860966955449,
+          "price_index_pct": 3.671964607570044,
+          "top10_fixed_weight_relative_pp": 0.2828445636184499,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-12-29",
+          "to": "2018-01-31",
+          "portfolio_net_pct": 2.1292162366491674,
+          "benchmark_tri_pct": 2.2097694159910475,
+          "price_index_pct": 2.183728195645185,
+          "top10_fixed_weight_relative_pp": -2.1768699683812285,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-01-31",
+          "to": "2018-02-28",
+          "portfolio_net_pct": -1.3594359235414188,
+          "benchmark_tri_pct": -4.348349549288222,
+          "price_index_pct": -4.495818682395159,
+          "top10_fixed_weight_relative_pp": 0.03300520023589453,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-02-28",
+          "to": "2018-03-28",
+          "portfolio_net_pct": -2.307503896249541,
+          "benchmark_tri_pct": -3.6399864855813147,
+          "price_index_pct": -3.7767628672302545,
+          "top10_fixed_weight_relative_pp": -0.13930305632349965,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-03-28",
+          "to": "2018-04-30",
+          "portfolio_net_pct": 4.685581134030015,
+          "benchmark_tri_pct": 6.565131105539845,
+          "price_index_pct": 6.557377049180313,
+          "top10_fixed_weight_relative_pp": -0.21289253565453803,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-04-30",
+          "to": "2018-05-31",
+          "portfolio_net_pct": -0.7068360193458578,
+          "benchmark_tri_pct": -1.7547858774144331,
+          "price_index_pct": -1.9075448849576127,
+          "top10_fixed_weight_relative_pp": -1.0389767742987406,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-05-31",
+          "to": "2018-06-29",
+          "portfolio_net_pct": -2.1654549857923144,
+          "benchmark_tri_pct": -1.4762557257533726,
+          "price_index_pct": -1.641376867213784,
+          "top10_fixed_weight_relative_pp": -1.07048953640436,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-06-29",
+          "to": "2018-07-31",
+          "portfolio_net_pct": 4.571118243899819,
+          "benchmark_tri_pct": 5.58182487379002,
+          "price_index_pct": 5.327723480073554,
+          "top10_fixed_weight_relative_pp": -0.8133098559432965,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-07-31",
+          "to": "2018-08-31",
+          "portfolio_net_pct": 4.445559999969184,
+          "benchmark_tri_pct": 3.688919563835924,
+          "price_index_pct": 3.537603879551532,
+          "top10_fixed_weight_relative_pp": 0.49059103404654714,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-08-31",
+          "to": "2018-09-28",
+          "portfolio_net_pct": -8.510494465856844,
+          "benchmark_tri_pct": -8.70387845457098,
+          "price_index_pct": -8.767013610888707,
+          "top10_fixed_weight_relative_pp": -1.8852687970330244,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-09-28",
+          "to": "2018-10-31",
+          "portfolio_net_pct": -4.155220119052727,
+          "benchmark_tri_pct": -3.902043973663827,
+          "price_index_pct": -3.9770732777533957,
+          "top10_fixed_weight_relative_pp": 0.0616856755155873,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-10-31",
+          "to": "2018-11-30",
+          "portfolio_net_pct": -1.7415774216813507,
+          "benchmark_tri_pct": 4.1129160970667655,
+          "price_index_pct": 4.063540661110743,
+          "top10_fixed_weight_relative_pp": -1.0095127513692204,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-11-30",
+          "to": "2018-12-31",
+          "portfolio_net_pct": -4.0440508391452745,
+          "benchmark_tri_pct": 0.7114683634672492,
+          "price_index_pct": 0.6680096386600276,
+          "top10_fixed_weight_relative_pp": 0.5362335627359622,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-12-31",
+          "to": "2019-01-31",
+          "portfolio_net_pct": -1.775875008025607,
+          "benchmark_tri_pct": -1.7745988162478077,
+          "price_index_pct": -1.8118865866957434,
+          "top10_fixed_weight_relative_pp": -0.21360303417173337,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-01-31",
+          "to": "2019-02-28",
+          "portfolio_net_pct": 1.1163600024424847,
+          "benchmark_tri_pct": -0.4087499438530151,
+          "price_index_pct": -0.5319946467344461,
+          "top10_fixed_weight_relative_pp": 0.4776548998206019,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-02-28",
+          "to": "2019-03-29",
+          "portfolio_net_pct": 3.031518766736241,
+          "benchmark_tri_pct": 7.97845631126346,
+          "price_index_pct": 7.9025675668131345,
+          "top10_fixed_weight_relative_pp": -0.2457825268629515,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-03-29",
+          "to": "2019-04-30",
+          "portfolio_net_pct": -0.91369458402496,
+          "benchmark_tri_pct": 0.012113119831469454,
+          "price_index_pct": 0.00620880201163132,
+          "top10_fixed_weight_relative_pp": -0.877427862868569,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-04-30",
+          "to": "2019-05-31",
+          "portfolio_net_pct": -1.3793084688438761,
+          "benchmark_tri_pct": 1.5639345608795097,
+          "price_index_pct": 1.4563910474633346,
+          "top10_fixed_weight_relative_pp": -0.5304018875870251,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-05-31",
+          "to": "2019-06-28",
+          "portfolio_net_pct": 0.4390905979904991,
+          "benchmark_tri_pct": -1.3173179923802514,
+          "price_index_pct": -1.5002473215332768,
+          "top10_fixed_weight_relative_pp": -0.7470800029248075,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-06-28",
+          "to": "2019-07-31",
+          "portfolio_net_pct": -3.1920844821045513,
+          "benchmark_tri_pct": -6.088701836264121,
+          "price_index_pct": -6.347102646006652,
+          "top10_fixed_weight_relative_pp": -1.1414177105438599,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-07-31",
+          "to": "2019-08-30",
+          "portfolio_net_pct": 1.4832311047957125,
+          "benchmark_tri_pct": -0.5383779146730272,
+          "price_index_pct": -0.7451671927429238,
+          "top10_fixed_weight_relative_pp": -0.21063683634241914,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-08-30",
+          "to": "2019-09-30",
+          "portfolio_net_pct": 2.2617896793862835,
+          "benchmark_tri_pct": 4.07352055497312,
+          "price_index_pct": 4.0473180322025515,
+          "top10_fixed_weight_relative_pp": null,
+          "matched_names": 9
+        },
+        {
+          "from": "2019-09-30",
+          "to": "2019-10-31",
+          "portfolio_net_pct": 2.0470691338671188,
+          "benchmark_tri_pct": 3.8717139762637576,
+          "price_index_pct": 3.7335802759905334,
+          "top10_fixed_weight_relative_pp": 0.5900470304739603,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-10-31",
+          "to": "2019-11-29",
+          "portfolio_net_pct": -0.9191922286438392,
+          "benchmark_tri_pct": 1.3114988627211277,
+          "price_index_pct": 1.2797159856135165,
+          "top10_fixed_weight_relative_pp": -0.4533795197010114,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-11-29",
+          "to": "2019-12-31",
+          "portfolio_net_pct": -0.3134940721009061,
+          "benchmark_tri_pct": 0.6077487971638318,
+          "price_index_pct": 0.6001844369831755,
+          "top10_fixed_weight_relative_pp": -0.4248509459859005,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-12-31",
+          "to": "2020-01-31",
+          "portfolio_net_pct": 3.4381878717488323,
+          "benchmark_tri_pct": -0.09932999489180583,
+          "price_index_pct": -0.11243295805033471,
+          "top10_fixed_weight_relative_pp": 0.6755874538229619,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-01-31",
+          "to": "2020-02-28",
+          "portfolio_net_pct": -3.458246560072664,
+          "benchmark_tri_pct": -6.276642955519818,
+          "price_index_pct": -6.341866561205512,
+          "top10_fixed_weight_relative_pp": 0.18203711882063547,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-02-28",
+          "to": "2020-03-31",
+          "portfolio_net_pct": -10.053781200703071,
+          "benchmark_tri_pct": -24.03479842656108,
+          "price_index_pct": -24.24521305103372,
+          "top10_fixed_weight_relative_pp": -1.3652511291049119,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-03-31",
+          "to": "2020-04-30",
+          "portfolio_net_pct": 5.199885373502955,
+          "benchmark_tri_pct": 14.534511400388794,
+          "price_index_pct": 14.523171472469354,
+          "top10_fixed_weight_relative_pp": -0.788891747309673,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-04-30",
+          "to": "2020-05-29",
+          "portfolio_net_pct": -1.3052196675721328,
+          "benchmark_tri_pct": -2.310222548401608,
+          "price_index_pct": -2.3774164160291544,
+          "top10_fixed_weight_relative_pp": 1.2517978049285499,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-05-29",
+          "to": "2020-06-30",
+          "portfolio_net_pct": 4.0550747358202965,
+          "benchmark_tri_pct": 8.393754880854164,
+          "price_index_pct": 8.340151360196346,
+          "top10_fixed_weight_relative_pp": -0.5221349744034761,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-06-30",
+          "to": "2020-07-31",
+          "portfolio_net_pct": 9.227660756586253,
+          "benchmark_tri_pct": 6.816156827773412,
+          "price_index_pct": 6.619035257469208,
+          "top10_fixed_weight_relative_pp": -0.8697403138913623,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-07-31",
+          "to": "2020-08-31",
+          "portfolio_net_pct": 0.5103650929220382,
+          "benchmark_tri_pct": 3.8415090968077825,
+          "price_index_pct": 3.721882522203468,
+          "top10_fixed_weight_relative_pp": 0.9211677510706353,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-08-31",
+          "to": "2020-09-30",
+          "portfolio_net_pct": 9.513679386415074,
+          "benchmark_tri_pct": -0.27899747096832295,
+          "price_index_pct": -0.32330173227841374,
+          "top10_fixed_weight_relative_pp": 0.4938872221356766,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-09-30",
+          "to": "2020-10-30",
+          "portfolio_net_pct": -1.309613290772449,
+          "benchmark_tri_pct": 2.700042009140158,
+          "price_index_pct": 2.568041319881176,
+          "top10_fixed_weight_relative_pp": -0.6535644509736099,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-10-30",
+          "to": "2020-11-27",
+          "portfolio_net_pct": 10.76062974021037,
+          "benchmark_tri_pct": 11.94127903613662,
+          "price_index_pct": 11.870606837027031,
+          "top10_fixed_weight_relative_pp": 0.8343877215733999,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-11-27",
+          "to": "2020-12-31",
+          "portfolio_net_pct": 2.6477376624167936,
+          "benchmark_tri_pct": 7.475383897999577,
+          "price_index_pct": 7.456351075888246,
+          "top10_fixed_weight_relative_pp": 0.18239890019086413,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-12-31",
+          "to": "2021-01-29",
+          "portfolio_net_pct": 1.303074720554931,
+          "benchmark_tri_pct": -1.8517765939605524,
+          "price_index_pct": -1.874408549872808,
+          "top10_fixed_weight_relative_pp": 0.7046468469222462,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-01-29",
+          "to": "2021-02-26",
+          "portfolio_net_pct": 18.038550503172736,
+          "benchmark_tri_pct": 7.9172369712496415,
+          "price_index_pct": 7.7771092865232205,
+          "top10_fixed_weight_relative_pp": 0.8229126519329893,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-02-26",
+          "to": "2021-03-31",
+          "portfolio_net_pct": 5.676674413924188,
+          "benchmark_tri_pct": 1.1476984965030912,
+          "price_index_pct": 1.0860820595333998,
+          "top10_fixed_weight_relative_pp": 0.03052085643390146,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-03-31",
+          "to": "2021-04-30",
+          "portfolio_net_pct": 3.2426470537303853,
+          "benchmark_tri_pct": 0.45300482336070313,
+          "price_index_pct": 0.41133046931465245,
+          "top10_fixed_weight_relative_pp": 0.9907328421141073,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-04-30",
+          "to": "2021-05-31",
+          "portfolio_net_pct": 8.961954868367172,
+          "benchmark_tri_pct": 7.105988023633625,
+          "price_index_pct": 6.971656415420147,
+          "top10_fixed_weight_relative_pp": 0.42575795905033154,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-05-31",
+          "to": "2021-06-30",
+          "portfolio_net_pct": -5.721302104502312,
+          "benchmark_tri_pct": 2.0563012399382297,
+          "price_index_pct": 1.868996359539854,
+          "top10_fixed_weight_relative_pp": 0.6151367153907388,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-06-30",
+          "to": "2021-07-30",
+          "portfolio_net_pct": 4.265440596281933,
+          "benchmark_tri_pct": 1.57841982853415,
+          "price_index_pct": 1.4153656608688836,
+          "top10_fixed_weight_relative_pp": 1.0555893391035815,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-07-30",
+          "to": "2021-08-31",
+          "portfolio_net_pct": 9.439248753215445,
+          "benchmark_tri_pct": 6.595949532011924,
+          "price_index_pct": 6.525422178312024,
+          "top10_fixed_weight_relative_pp": -1.443858404048197,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-08-31",
+          "to": "2021-09-30",
+          "portfolio_net_pct": 6.2304491321196975,
+          "benchmark_tri_pct": 3.4846930453081626,
+          "price_index_pct": 3.41270550086219,
+          "top10_fixed_weight_relative_pp": 0.5251290262061248,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-09-30",
+          "to": "2021-10-29",
+          "portfolio_net_pct": -2.753809965336662,
+          "benchmark_tri_pct": 0.31217052526630873,
+          "price_index_pct": 0.22753468658343046,
+          "top10_fixed_weight_relative_pp": -0.06299542627910759,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-10-29",
+          "to": "2021-11-30",
+          "portfolio_net_pct": -1.6074390968668806,
+          "benchmark_tri_pct": -2.8277167582140494,
+          "price_index_pct": -2.906826452087563,
+          "top10_fixed_weight_relative_pp": 0.35375938006172747,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-11-30",
+          "to": "2021-12-31",
+          "portfolio_net_pct": 2.98969343294071,
+          "benchmark_tri_pct": 2.41957542273743,
+          "price_index_pct": 2.37467018469657,
+          "top10_fixed_weight_relative_pp": 0.35043944971759206,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-12-31",
+          "to": "2022-01-31",
+          "portfolio_net_pct": 4.546450675340141,
+          "benchmark_tri_pct": -0.47540590007864036,
+          "price_index_pct": -0.49845960976780956,
+          "top10_fixed_weight_relative_pp": -0.0128209856443062,
+          "matched_names": 10
+        },
+        {
+          "from": "2022-01-31",
+          "to": "2022-02-28",
+          "portfolio_net_pct": -6.001054434966779,
+          "benchmark_tri_pct": -3.9460998759700994,
+          "price_index_pct": -4.111530715848666,
+          "top10_fixed_weight_relative_pp": -0.14017208776865983,
+          "matched_names": 10
+        },
+        {
+          "from": "2022-02-28",
+          "to": "2022-03-31",
+          "portfolio_net_pct": 5.600352792328267,
+          "benchmark_tri_pct": 4.142611124887097,
+          "price_index_pct": 4.099469176227188,
+          "top10_fixed_weight_relative_pp": -0.005380597205409957,
+          "matched_names": 10
+        }
+      ]
+    },
+    {
+      "cohort": "bear_hold",
+      "extra_bps": 0,
+      "months": [
+        {
+          "from": "2015-01-30",
+          "to": "2015-02-28",
+          "portfolio_net_pct": -0.6277395547915843,
+          "benchmark_tri_pct": 1.0443851353883815,
+          "price_index_pct": 1.0151115576206626,
+          "top10_fixed_weight_relative_pp": -0.2040071894751636,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-02-28",
+          "to": "2015-03-31",
+          "portfolio_net_pct": 3.913481135186392,
+          "benchmark_tri_pct": -3.488282428181133,
+          "price_index_pct": -3.6093902161075775,
+          "top10_fixed_weight_relative_pp": 0.6896146224373657,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-03-31",
+          "to": "2015-04-30",
+          "portfolio_net_pct": -8.965314247363576,
+          "benchmark_tri_pct": -3.2681668773704153,
+          "price_index_pct": -3.2745068535356747,
+          "top10_fixed_weight_relative_pp": 0.23170621217615237,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-04-30",
+          "to": "2015-05-29",
+          "portfolio_net_pct": 2.5841201940075775,
+          "benchmark_tri_pct": 3.1808714853895026,
+          "price_index_pct": 3.114235552954603,
+          "top10_fixed_weight_relative_pp": 0.31392929342344533,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-05-29",
+          "to": "2015-06-30",
+          "portfolio_net_pct": -1.3413821362288192,
+          "benchmark_tri_pct": -0.6692952083326875,
+          "price_index_pct": -0.9001630782272674,
+          "top10_fixed_weight_relative_pp": -0.5335860035475162,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-06-30",
+          "to": "2015-07-31",
+          "portfolio_net_pct": 8.119933727692818,
+          "benchmark_tri_pct": 3.2478316844409605,
+          "price_index_pct": 3.030215159774974,
+          "top10_fixed_weight_relative_pp": 0.3693598453878798,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-07-31",
+          "to": "2015-08-31",
+          "portfolio_net_pct": -4.000261607576561,
+          "benchmark_tri_pct": -6.083939092433388,
+          "price_index_pct": -6.147448706763104,
+          "top10_fixed_weight_relative_pp": -0.19389119928219914,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-08-31",
+          "to": "2015-09-30",
+          "portfolio_net_pct": 0.09802147426218877,
+          "benchmark_tri_pct": -0.258912001481304,
+          "price_index_pct": -0.34860968460195263,
+          "top10_fixed_weight_relative_pp": -0.35405265091270594,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-09-30",
+          "to": "2015-10-30",
+          "portfolio_net_pct": -2.349352899843782,
+          "benchmark_tri_pct": 1.6467399043304631,
+          "price_index_pct": 1.577616948285443,
+          "top10_fixed_weight_relative_pp": 0.14216897443502663,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-10-30",
+          "to": "2015-11-30",
+          "portfolio_net_pct": -0.4202673634882581,
+          "benchmark_tri_pct": -0.9320647069994026,
+          "price_index_pct": -0.9606055444048578,
+          "top10_fixed_weight_relative_pp": 0.6690366039325852,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-11-30",
+          "to": "2015-12-31",
+          "portfolio_net_pct": -1.4439078405521721,
+          "benchmark_tri_pct": 0.585847687980845,
+          "price_index_pct": 0.5780649406978533,
+          "top10_fixed_weight_relative_pp": 0.11856044062861688,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-12-31",
+          "to": "2016-01-29",
+          "portfolio_net_pct": -7.230428181398974,
+          "benchmark_tri_pct": -5.708971776922944,
+          "price_index_pct": -5.729581025316932,
+          "top10_fixed_weight_relative_pp": -0.9528864271451283,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-01-29",
+          "to": "2016-02-29",
+          "portfolio_net_pct": -4.463929081224349,
+          "benchmark_tri_pct": -7.971894824265336,
+          "price_index_pct": -8.03697481642729,
+          "top10_fixed_weight_relative_pp": -0.0035566618766466767,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-02-29",
+          "to": "2016-03-31",
+          "portfolio_net_pct": 2.760731837395669,
+          "benchmark_tri_pct": 10.886935149782673,
+          "price_index_pct": 10.672475750220833,
+          "top10_fixed_weight_relative_pp": 0.04348219901129478,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-03-31",
+          "to": "2016-04-29",
+          "portfolio_net_pct": -0.28416373916918536,
+          "benchmark_tri_pct": 2.1196070961653435,
+          "price_index_pct": 2.1140240075013805,
+          "top10_fixed_weight_relative_pp": -0.06630438511201094,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-04-29",
+          "to": "2016-05-31",
+          "portfolio_net_pct": -1.304418583830702,
+          "benchmark_tri_pct": 3.4053394688509764,
+          "price_index_pct": 3.270067010191924,
+          "top10_fixed_weight_relative_pp": -0.8695091673096577,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-05-31",
+          "to": "2016-06-30",
+          "portfolio_net_pct": -2.3998532863748534,
+          "benchmark_tri_pct": 2.8865163691223383,
+          "price_index_pct": 2.5984714873603876,
+          "top10_fixed_weight_relative_pp": 0.9945429230978486,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-06-30",
+          "to": "2016-07-29",
+          "portfolio_net_pct": 5.337592438895555,
+          "benchmark_tri_pct": 5.207830074122932,
+          "price_index_pct": 5.002292000916797,
+          "top10_fixed_weight_relative_pp": 1.7489995743485993,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-07-29",
+          "to": "2016-08-31",
+          "portfolio_net_pct": 8.855180736573764,
+          "benchmark_tri_pct": 2.320213075188904,
+          "price_index_pct": 2.1916780354706678,
+          "top10_fixed_weight_relative_pp": 0.6319821506067351,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-08-31",
+          "to": "2016-09-30",
+          "portfolio_net_pct": 2.6312680353544504,
+          "benchmark_tri_pct": -1.1975111459869847,
+          "price_index_pct": -1.2789277299032675,
+          "top10_fixed_weight_relative_pp": 0.4902406153203608,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-09-30",
+          "to": "2016-10-30",
+          "portfolio_net_pct": 2.786683066610385,
+          "benchmark_tri_pct": 1.5077965415929429,
+          "price_index_pct": 1.4415437770880946,
+          "top10_fixed_weight_relative_pp": 0.7566530703187868,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-10-30",
+          "to": "2016-11-30",
+          "portfolio_net_pct": -5.9973850121183165,
+          "benchmark_tri_pct": -5.571056341666846,
+          "price_index_pct": -5.626245592518786,
+          "top10_fixed_weight_relative_pp": -0.1917135735219973,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-11-30",
+          "to": "2016-12-30",
+          "portfolio_net_pct": -3.7182883918671084,
+          "benchmark_tri_pct": -1.3631531429420085,
+          "price_index_pct": -1.3645224171539905,
+          "top10_fixed_weight_relative_pp": -1.0289451697388634,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-12-30",
+          "to": "2017-01-31",
+          "portfolio_net_pct": 6.1681045822644,
+          "benchmark_tri_pct": 5.699440803974309,
+          "price_index_pct": 5.678237956120746,
+          "top10_fixed_weight_relative_pp": 0.9174741010564402,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-01-31",
+          "to": "2017-02-28",
+          "portfolio_net_pct": 5.518226423784678,
+          "benchmark_tri_pct": 4.6219377331258915,
+          "price_index_pct": 4.469258601764392,
+          "top10_fixed_weight_relative_pp": -0.20006067753339024,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-02-28",
+          "to": "2017-03-31",
+          "portfolio_net_pct": 3.3988679683707668,
+          "benchmark_tri_pct": 3.899180982086947,
+          "price_index_pct": 3.7092527013529386,
+          "top10_fixed_weight_relative_pp": -0.23145001377360788,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-03-31",
+          "to": "2017-04-28",
+          "portfolio_net_pct": 1.705255155057861,
+          "benchmark_tri_pct": 2.790755820720525,
+          "price_index_pct": 2.742321811620929,
+          "top10_fixed_weight_relative_pp": 0.46423718727402524,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-04-28",
+          "to": "2017-05-31",
+          "portfolio_net_pct": -1.8837610277620875,
+          "benchmark_tri_pct": 1.7145962956936378,
+          "price_index_pct": 1.6635623242394537,
+          "top10_fixed_weight_relative_pp": -1.399695283433908,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-05-31",
+          "to": "2017-06-30",
+          "portfolio_net_pct": -4.71757194254624,
+          "benchmark_tri_pct": 0.04815795810257928,
+          "price_index_pct": -0.23171016471180694,
+          "top10_fixed_weight_relative_pp": 0.27536941743221843,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-06-30",
+          "to": "2017-07-31",
+          "portfolio_net_pct": 2.3916439639132925,
+          "benchmark_tri_pct": 5.80617509849497,
+          "price_index_pct": 5.54155264294971,
+          "top10_fixed_weight_relative_pp": 0.6527627192354264,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-07-31",
+          "to": "2017-08-31",
+          "portfolio_net_pct": -1.6162781044417596,
+          "benchmark_tri_pct": -1.0098122308569657,
+          "price_index_pct": -1.1184651950917002,
+          "top10_fixed_weight_relative_pp": 0.5919225991023304,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-08-31",
+          "to": "2017-09-29",
+          "portfolio_net_pct": -3.717734885047641,
+          "benchmark_tri_pct": -1.0187756592413333,
+          "price_index_pct": -1.0920131800642996,
+          "top10_fixed_weight_relative_pp": 0.4617916168424434,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-09-29",
+          "to": "2017-10-31",
+          "portfolio_net_pct": 3.9642554522024254,
+          "benchmark_tri_pct": 6.493904014565155,
+          "price_index_pct": 6.437209302325586,
+          "top10_fixed_weight_relative_pp": 0.6812821784596528,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-10-31",
+          "to": "2017-11-30",
+          "portfolio_net_pct": 3.1831698430848876,
+          "benchmark_tri_pct": 0.06696653539632891,
+          "price_index_pct": 0.009832197168324619,
+          "top10_fixed_weight_relative_pp": -0.2669284572223161,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-11-30",
+          "to": "2017-12-29",
+          "portfolio_net_pct": 6.436221617932958,
+          "benchmark_tri_pct": 3.672860966955449,
+          "price_index_pct": 3.671964607570044,
+          "top10_fixed_weight_relative_pp": 0.2784682148311105,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-12-29",
+          "to": "2018-01-31",
+          "portfolio_net_pct": 2.1599397084554717,
+          "benchmark_tri_pct": 2.2097694159910475,
+          "price_index_pct": 2.183728195645185,
+          "top10_fixed_weight_relative_pp": -2.180397144973541,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-01-31",
+          "to": "2018-02-28",
+          "portfolio_net_pct": -0.7262384021286095,
+          "benchmark_tri_pct": -4.348349549288222,
+          "price_index_pct": -4.495818682395159,
+          "top10_fixed_weight_relative_pp": 0.033516257037828734,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-02-28",
+          "to": "2018-03-28",
+          "portfolio_net_pct": -2.5592598552984236,
+          "benchmark_tri_pct": -3.6399864855813147,
+          "price_index_pct": -3.7767628672302545,
+          "top10_fixed_weight_relative_pp": -0.13930305632349965,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-03-28",
+          "to": "2018-04-30",
+          "portfolio_net_pct": 5.503125999923775,
+          "benchmark_tri_pct": 6.565131105539845,
+          "price_index_pct": 6.557377049180313,
+          "top10_fixed_weight_relative_pp": -0.21289253565453803,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-04-30",
+          "to": "2018-05-31",
+          "portfolio_net_pct": -0.6277343960390258,
+          "benchmark_tri_pct": -1.7547858774144331,
+          "price_index_pct": -1.9075448849576127,
+          "top10_fixed_weight_relative_pp": -1.0389767742987406,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-05-31",
+          "to": "2018-06-29",
+          "portfolio_net_pct": -2.3553459891335504,
+          "benchmark_tri_pct": -1.4762557257533726,
+          "price_index_pct": -1.641376867213784,
+          "top10_fixed_weight_relative_pp": -1.07048953640436,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-06-29",
+          "to": "2018-07-31",
+          "portfolio_net_pct": 4.301740625697614,
+          "benchmark_tri_pct": 5.58182487379002,
+          "price_index_pct": 5.327723480073554,
+          "top10_fixed_weight_relative_pp": -0.8133098559432965,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-07-31",
+          "to": "2018-08-31",
+          "portfolio_net_pct": 5.286835078854546,
+          "benchmark_tri_pct": 3.688919563835924,
+          "price_index_pct": 3.537603879551532,
+          "top10_fixed_weight_relative_pp": 0.49059103404654714,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-08-31",
+          "to": "2018-09-28",
+          "portfolio_net_pct": -8.884600440370704,
+          "benchmark_tri_pct": -8.70387845457098,
+          "price_index_pct": -8.767013610888707,
+          "top10_fixed_weight_relative_pp": -1.88172929247764,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-09-28",
+          "to": "2018-10-31",
+          "portfolio_net_pct": -3.250846547008912,
+          "benchmark_tri_pct": -3.902043973663827,
+          "price_index_pct": -3.9770732777533957,
+          "top10_fixed_weight_relative_pp": 0.1515960254328049,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-10-31",
+          "to": "2018-11-30",
+          "portfolio_net_pct": -1.7927950999639286,
+          "benchmark_tri_pct": 4.1129160970667655,
+          "price_index_pct": 4.063540661110743,
+          "top10_fixed_weight_relative_pp": -1.0680744894479037,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-11-30",
+          "to": "2018-12-31",
+          "portfolio_net_pct": -4.033129092513176,
+          "benchmark_tri_pct": 0.7114683634672492,
+          "price_index_pct": 0.6680096386600276,
+          "top10_fixed_weight_relative_pp": 0.5350489706357069,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-12-31",
+          "to": "2019-01-31",
+          "portfolio_net_pct": -1.2933705028547737,
+          "benchmark_tri_pct": -1.7745988162478077,
+          "price_index_pct": -1.8118865866957434,
+          "top10_fixed_weight_relative_pp": -0.30226806531983413,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-01-31",
+          "to": "2019-02-28",
+          "portfolio_net_pct": 0.898816495553767,
+          "benchmark_tri_pct": -0.4087499438530151,
+          "price_index_pct": -0.5319946467344461,
+          "top10_fixed_weight_relative_pp": 0.3171755920571172,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-02-28",
+          "to": "2019-03-29",
+          "portfolio_net_pct": 3.777398821785405,
+          "benchmark_tri_pct": 7.97845631126346,
+          "price_index_pct": 7.9025675668131345,
+          "top10_fixed_weight_relative_pp": -0.24072234388663885,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-03-29",
+          "to": "2019-04-30",
+          "portfolio_net_pct": -0.8914638076066739,
+          "benchmark_tri_pct": 0.012113119831469454,
+          "price_index_pct": 0.00620880201163132,
+          "top10_fixed_weight_relative_pp": -0.8779984451383926,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-04-30",
+          "to": "2019-05-31",
+          "portfolio_net_pct": -0.4162328250293501,
+          "benchmark_tri_pct": 1.5639345608795097,
+          "price_index_pct": 1.4563910474633346,
+          "top10_fixed_weight_relative_pp": -0.549135049427738,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-05-31",
+          "to": "2019-06-28",
+          "portfolio_net_pct": -0.06302106689630715,
+          "benchmark_tri_pct": -1.3173179923802514,
+          "price_index_pct": -1.5002473215332768,
+          "top10_fixed_weight_relative_pp": -0.6625320839068263,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-06-28",
+          "to": "2019-07-31",
+          "portfolio_net_pct": -2.8884788879398937,
+          "benchmark_tri_pct": -6.088701836264121,
+          "price_index_pct": -6.347102646006652,
+          "top10_fixed_weight_relative_pp": -1.0446378952404294,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-07-31",
+          "to": "2019-08-30",
+          "portfolio_net_pct": 1.1884523337427622,
+          "benchmark_tri_pct": -0.5383779146730272,
+          "price_index_pct": -0.7451671927429238,
+          "top10_fixed_weight_relative_pp": -0.21063683634241914,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-08-30",
+          "to": "2019-09-30",
+          "portfolio_net_pct": 2.1193413610416156,
+          "benchmark_tri_pct": 4.07352055497312,
+          "price_index_pct": 4.0473180322025515,
+          "top10_fixed_weight_relative_pp": null,
+          "matched_names": 9
+        },
+        {
+          "from": "2019-09-30",
+          "to": "2019-10-31",
+          "portfolio_net_pct": 2.2216033804230984,
+          "benchmark_tri_pct": 3.8717139762637576,
+          "price_index_pct": 3.7335802759905334,
+          "top10_fixed_weight_relative_pp": 0.5900470304739603,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-10-31",
+          "to": "2019-11-29",
+          "portfolio_net_pct": -0.950811552645392,
+          "benchmark_tri_pct": 1.3114988627211277,
+          "price_index_pct": 1.2797159856135165,
+          "top10_fixed_weight_relative_pp": -0.4533795197010114,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-11-29",
+          "to": "2019-12-31",
+          "portfolio_net_pct": -0.2936554038147188,
+          "benchmark_tri_pct": 0.6077487971638318,
+          "price_index_pct": 0.6001844369831755,
+          "top10_fixed_weight_relative_pp": -0.4248509459859005,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-12-31",
+          "to": "2020-01-31",
+          "portfolio_net_pct": 3.3021879741576887,
+          "benchmark_tri_pct": -0.09932999489180583,
+          "price_index_pct": -0.11243295805033471,
+          "top10_fixed_weight_relative_pp": 0.6755874538229619,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-01-31",
+          "to": "2020-02-28",
+          "portfolio_net_pct": -4.161165132550493,
+          "benchmark_tri_pct": -6.276642955519818,
+          "price_index_pct": -6.341866561205512,
+          "top10_fixed_weight_relative_pp": 0.18203711882063547,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-02-28",
+          "to": "2020-03-31",
+          "portfolio_net_pct": -11.229118173682695,
+          "benchmark_tri_pct": -24.03479842656108,
+          "price_index_pct": -24.24521305103372,
+          "top10_fixed_weight_relative_pp": -1.3652511291049119,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-03-31",
+          "to": "2020-04-30",
+          "portfolio_net_pct": 5.067514502069237,
+          "benchmark_tri_pct": 14.534511400388794,
+          "price_index_pct": 14.523171472469354,
+          "top10_fixed_weight_relative_pp": -0.7858177598672988,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-04-30",
+          "to": "2020-05-29",
+          "portfolio_net_pct": -1.3143905474361728,
+          "benchmark_tri_pct": -2.310222548401608,
+          "price_index_pct": -2.3774164160291544,
+          "top10_fixed_weight_relative_pp": 1.2466521325011526,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-05-29",
+          "to": "2020-06-30",
+          "portfolio_net_pct": 3.934559003199456,
+          "benchmark_tri_pct": 8.393754880854164,
+          "price_index_pct": 8.340151360196346,
+          "top10_fixed_weight_relative_pp": -0.5298048528105136,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-06-30",
+          "to": "2020-07-31",
+          "portfolio_net_pct": 9.396528149304784,
+          "benchmark_tri_pct": 6.816156827773412,
+          "price_index_pct": 6.619035257469208,
+          "top10_fixed_weight_relative_pp": -0.872971304750134,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-07-31",
+          "to": "2020-08-31",
+          "portfolio_net_pct": 0.5536177502432738,
+          "benchmark_tri_pct": 3.8415090968077825,
+          "price_index_pct": 3.721882522203468,
+          "top10_fixed_weight_relative_pp": 0.9211677510706353,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-08-31",
+          "to": "2020-09-30",
+          "portfolio_net_pct": 9.982355105897955,
+          "benchmark_tri_pct": -0.27899747096832295,
+          "price_index_pct": -0.32330173227841374,
+          "top10_fixed_weight_relative_pp": 0.5262738120134904,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-09-30",
+          "to": "2020-10-30",
+          "portfolio_net_pct": -1.2564554158372987,
+          "benchmark_tri_pct": 2.700042009140158,
+          "price_index_pct": 2.568041319881176,
+          "top10_fixed_weight_relative_pp": -0.6535644509736099,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-10-30",
+          "to": "2020-11-27",
+          "portfolio_net_pct": 10.732288937973467,
+          "benchmark_tri_pct": 11.94127903613662,
+          "price_index_pct": 11.870606837027031,
+          "top10_fixed_weight_relative_pp": 0.8343877215733999,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-11-27",
+          "to": "2020-12-31",
+          "portfolio_net_pct": 2.6432632001364587,
+          "benchmark_tri_pct": 7.475383897999577,
+          "price_index_pct": 7.456351075888246,
+          "top10_fixed_weight_relative_pp": 0.18239890019086413,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-12-31",
+          "to": "2021-01-29",
+          "portfolio_net_pct": 1.265049208424851,
+          "benchmark_tri_pct": -1.8517765939605524,
+          "price_index_pct": -1.874408549872808,
+          "top10_fixed_weight_relative_pp": 0.7046468469222462,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-01-29",
+          "to": "2021-02-26",
+          "portfolio_net_pct": 18.387054569884608,
+          "benchmark_tri_pct": 7.9172369712496415,
+          "price_index_pct": 7.7771092865232205,
+          "top10_fixed_weight_relative_pp": 0.8229126519329893,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-02-26",
+          "to": "2021-03-31",
+          "portfolio_net_pct": 5.829544175539869,
+          "benchmark_tri_pct": 1.1476984965030912,
+          "price_index_pct": 1.0860820595333998,
+          "top10_fixed_weight_relative_pp": 0.03052085643390146,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-03-31",
+          "to": "2021-04-30",
+          "portfolio_net_pct": 4.3581743268462425,
+          "benchmark_tri_pct": 0.45300482336070313,
+          "price_index_pct": 0.41133046931465245,
+          "top10_fixed_weight_relative_pp": 0.9907328421141073,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-04-30",
+          "to": "2021-05-31",
+          "portfolio_net_pct": 9.388170587623845,
+          "benchmark_tri_pct": 7.105988023633625,
+          "price_index_pct": 6.971656415420147,
+          "top10_fixed_weight_relative_pp": 0.42575795905033154,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-05-31",
+          "to": "2021-06-30",
+          "portfolio_net_pct": -5.50578447093415,
+          "benchmark_tri_pct": 2.0563012399382297,
+          "price_index_pct": 1.868996359539854,
+          "top10_fixed_weight_relative_pp": 0.6151367153907388,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-06-30",
+          "to": "2021-07-30",
+          "portfolio_net_pct": 4.196657356521061,
+          "benchmark_tri_pct": 1.57841982853415,
+          "price_index_pct": 1.4153656608688836,
+          "top10_fixed_weight_relative_pp": 1.0555893391035815,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-07-30",
+          "to": "2021-08-31",
+          "portfolio_net_pct": 9.215648648603935,
+          "benchmark_tri_pct": 6.595949532011924,
+          "price_index_pct": 6.525422178312024,
+          "top10_fixed_weight_relative_pp": -1.443858404048197,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-08-31",
+          "to": "2021-09-30",
+          "portfolio_net_pct": 6.145737064487844,
+          "benchmark_tri_pct": 3.4846930453081626,
+          "price_index_pct": 3.41270550086219,
+          "top10_fixed_weight_relative_pp": 0.5251290262061248,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-09-30",
+          "to": "2021-10-29",
+          "portfolio_net_pct": -3.0636654145361764,
+          "benchmark_tri_pct": 0.31217052526630873,
+          "price_index_pct": 0.22753468658343046,
+          "top10_fixed_weight_relative_pp": -0.06299542627910759,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-10-29",
+          "to": "2021-11-30",
+          "portfolio_net_pct": -1.6443061086199973,
+          "benchmark_tri_pct": -2.8277167582140494,
+          "price_index_pct": -2.906826452087563,
+          "top10_fixed_weight_relative_pp": 0.35375938006172747,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-11-30",
+          "to": "2021-12-31",
+          "portfolio_net_pct": 3.6379867998435955,
+          "benchmark_tri_pct": 2.41957542273743,
+          "price_index_pct": 2.37467018469657,
+          "top10_fixed_weight_relative_pp": 0.35043944971759206,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-12-31",
+          "to": "2022-01-31",
+          "portfolio_net_pct": 4.076451209430143,
+          "benchmark_tri_pct": -0.47540590007864036,
+          "price_index_pct": -0.49845960976780956,
+          "top10_fixed_weight_relative_pp": -0.0128209856443062,
+          "matched_names": 10
+        },
+        {
+          "from": "2022-01-31",
+          "to": "2022-02-28",
+          "portfolio_net_pct": -6.137200508149043,
+          "benchmark_tri_pct": -3.9460998759700994,
+          "price_index_pct": -4.111530715848666,
+          "top10_fixed_weight_relative_pp": -0.14017208776865983,
+          "matched_names": 10
+        },
+        {
+          "from": "2022-02-28",
+          "to": "2022-03-31",
+          "portfolio_net_pct": 6.527484684055729,
+          "benchmark_tri_pct": 4.142611124887097,
+          "price_index_pct": 4.099469176227188,
+          "top10_fixed_weight_relative_pp": -0.005380597205409957,
+          "matched_names": 10
+        }
+      ]
+    },
+    {
+      "cohort": "original",
+      "extra_bps": 25,
+      "months": [
+        {
+          "from": "2015-01-30",
+          "to": "2015-02-28",
+          "portfolio_net_pct": -0.7846438622009622,
+          "benchmark_tri_pct": 1.0443851353883815,
+          "price_index_pct": 1.0151115576206626,
+          "top10_fixed_weight_relative_pp": -0.2040071894751636,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-02-28",
+          "to": "2015-03-31",
+          "portfolio_net_pct": 3.002896367066743,
+          "benchmark_tri_pct": -3.488282428181133,
+          "price_index_pct": -3.6093902161075775,
+          "top10_fixed_weight_relative_pp": 0.6896146224373657,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-03-31",
+          "to": "2015-04-30",
+          "portfolio_net_pct": -9.268682784749792,
+          "benchmark_tri_pct": -3.2681668773704153,
+          "price_index_pct": -3.2745068535356747,
+          "top10_fixed_weight_relative_pp": 0.23170621217615237,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-04-30",
+          "to": "2015-05-29",
+          "portfolio_net_pct": 2.250325305979195,
+          "benchmark_tri_pct": 3.1808714853895026,
+          "price_index_pct": 3.114235552954603,
+          "top10_fixed_weight_relative_pp": 0.31392929342344533,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-05-29",
+          "to": "2015-06-30",
+          "portfolio_net_pct": -1.6207704330979844,
+          "benchmark_tri_pct": -0.6692952083326875,
+          "price_index_pct": -0.9001630782272674,
+          "top10_fixed_weight_relative_pp": -0.5335860035475162,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-06-30",
+          "to": "2015-07-31",
+          "portfolio_net_pct": 7.810850827494087,
+          "benchmark_tri_pct": 3.2478316844409605,
+          "price_index_pct": 3.030215159774974,
+          "top10_fixed_weight_relative_pp": 0.3693598453878798,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-07-31",
+          "to": "2015-08-31",
+          "portfolio_net_pct": -4.404666135739543,
+          "benchmark_tri_pct": -6.083939092433388,
+          "price_index_pct": -6.147448706763104,
+          "top10_fixed_weight_relative_pp": -0.19389119928219914,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-08-31",
+          "to": "2015-09-30",
+          "portfolio_net_pct": -0.055907665599197465,
+          "benchmark_tri_pct": -0.258912001481304,
+          "price_index_pct": -0.34860968460195263,
+          "top10_fixed_weight_relative_pp": -0.35405265091270594,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-09-30",
+          "to": "2015-10-30",
+          "portfolio_net_pct": -2.5875657484427994,
+          "benchmark_tri_pct": 1.6467399043304631,
+          "price_index_pct": 1.577616948285443,
+          "top10_fixed_weight_relative_pp": 0.14216897443502663,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-10-30",
+          "to": "2015-11-30",
+          "portfolio_net_pct": -0.7117015535433091,
+          "benchmark_tri_pct": -0.9320647069994026,
+          "price_index_pct": -0.9606055444048578,
+          "top10_fixed_weight_relative_pp": 0.6690366039325852,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-11-30",
+          "to": "2015-12-31",
+          "portfolio_net_pct": -1.766835801698119,
+          "benchmark_tri_pct": 0.585847687980845,
+          "price_index_pct": 0.5780649406978533,
+          "top10_fixed_weight_relative_pp": 0.11856044062861688,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-12-31",
+          "to": "2016-01-29",
+          "portfolio_net_pct": -6.988648118322571,
+          "benchmark_tri_pct": -5.708971776922944,
+          "price_index_pct": -5.729581025316932,
+          "top10_fixed_weight_relative_pp": -0.9528864271451283,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-01-29",
+          "to": "2016-02-29",
+          "portfolio_net_pct": -4.657615165599516,
+          "benchmark_tri_pct": -7.971894824265336,
+          "price_index_pct": -8.03697481642729,
+          "top10_fixed_weight_relative_pp": -0.0035566618766466767,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-02-29",
+          "to": "2016-03-31",
+          "portfolio_net_pct": 2.507193127798657,
+          "benchmark_tri_pct": 10.886935149782673,
+          "price_index_pct": 10.672475750220833,
+          "top10_fixed_weight_relative_pp": 0.06484232107743301,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-03-31",
+          "to": "2016-04-29",
+          "portfolio_net_pct": -0.41942308324507405,
+          "benchmark_tri_pct": 2.1196070961653435,
+          "price_index_pct": 2.1140240075013805,
+          "top10_fixed_weight_relative_pp": -0.0625182531859559,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-04-29",
+          "to": "2016-05-31",
+          "portfolio_net_pct": -2.026904844671873,
+          "benchmark_tri_pct": 3.4053394688509764,
+          "price_index_pct": 3.270067010191924,
+          "top10_fixed_weight_relative_pp": -0.8684552040122554,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-05-31",
+          "to": "2016-06-30",
+          "portfolio_net_pct": -2.832479821643774,
+          "benchmark_tri_pct": 2.8865163691223383,
+          "price_index_pct": 2.5984714873603876,
+          "top10_fixed_weight_relative_pp": 0.9945429230978486,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-06-30",
+          "to": "2016-07-29",
+          "portfolio_net_pct": 4.77213589922354,
+          "benchmark_tri_pct": 5.207830074122932,
+          "price_index_pct": 5.002292000916797,
+          "top10_fixed_weight_relative_pp": 1.766183017275213,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-07-29",
+          "to": "2016-08-31",
+          "portfolio_net_pct": 8.726964239377711,
+          "benchmark_tri_pct": 2.320213075188904,
+          "price_index_pct": 2.1916780354706678,
+          "top10_fixed_weight_relative_pp": 0.6317032101768535,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-08-31",
+          "to": "2016-09-30",
+          "portfolio_net_pct": 2.4217418738911256,
+          "benchmark_tri_pct": -1.1975111459869847,
+          "price_index_pct": -1.2789277299032675,
+          "top10_fixed_weight_relative_pp": 0.49029078909530627,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-09-30",
+          "to": "2016-10-30",
+          "portfolio_net_pct": 2.325201664935017,
+          "benchmark_tri_pct": 1.5077965415929429,
+          "price_index_pct": 1.4415437770880946,
+          "top10_fixed_weight_relative_pp": 0.7566530703187868,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-10-30",
+          "to": "2016-11-30",
+          "portfolio_net_pct": -6.804112857815047,
+          "benchmark_tri_pct": -5.571056341666846,
+          "price_index_pct": -5.626245592518786,
+          "top10_fixed_weight_relative_pp": -0.19364829259907382,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-11-30",
+          "to": "2016-12-30",
+          "portfolio_net_pct": -3.9656765927519655,
+          "benchmark_tri_pct": -1.3631531429420085,
+          "price_index_pct": -1.3645224171539905,
+          "top10_fixed_weight_relative_pp": -1.0289451697388634,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-12-30",
+          "to": "2017-01-31",
+          "portfolio_net_pct": 5.620562176328958,
+          "benchmark_tri_pct": 5.699440803974309,
+          "price_index_pct": 5.678237956120746,
+          "top10_fixed_weight_relative_pp": 0.9174741010564402,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-01-31",
+          "to": "2017-02-28",
+          "portfolio_net_pct": 5.27089101185354,
+          "benchmark_tri_pct": 4.6219377331258915,
+          "price_index_pct": 4.469258601764392,
+          "top10_fixed_weight_relative_pp": -0.20006067753339024,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-02-28",
+          "to": "2017-03-31",
+          "portfolio_net_pct": 3.3042024202772025,
+          "benchmark_tri_pct": 3.899180982086947,
+          "price_index_pct": 3.7092527013529386,
+          "top10_fixed_weight_relative_pp": -0.23145001377360788,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-03-31",
+          "to": "2017-04-28",
+          "portfolio_net_pct": 1.4301940332935414,
+          "benchmark_tri_pct": 2.790755820720525,
+          "price_index_pct": 2.742321811620929,
+          "top10_fixed_weight_relative_pp": 0.46423718727402524,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-04-28",
+          "to": "2017-05-31",
+          "portfolio_net_pct": -2.1465899276156497,
+          "benchmark_tri_pct": 1.7145962956936378,
+          "price_index_pct": 1.6635623242394537,
+          "top10_fixed_weight_relative_pp": -1.399695283433908,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-05-31",
+          "to": "2017-06-30",
+          "portfolio_net_pct": -4.8411720549113575,
+          "benchmark_tri_pct": 0.04815795810257928,
+          "price_index_pct": -0.23171016471180694,
+          "top10_fixed_weight_relative_pp": 0.27536941743221843,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-06-30",
+          "to": "2017-07-31",
+          "portfolio_net_pct": 1.9428258474621485,
+          "benchmark_tri_pct": 5.80617509849497,
+          "price_index_pct": 5.54155264294971,
+          "top10_fixed_weight_relative_pp": 0.6527627192354264,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-07-31",
+          "to": "2017-08-31",
+          "portfolio_net_pct": -1.6868618946244585,
+          "benchmark_tri_pct": -1.0098122308569657,
+          "price_index_pct": -1.1184651950917002,
+          "top10_fixed_weight_relative_pp": 0.5919225991023304,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-08-31",
+          "to": "2017-09-29",
+          "portfolio_net_pct": -4.124006500450372,
+          "benchmark_tri_pct": -1.0187756592413333,
+          "price_index_pct": -1.0920131800642996,
+          "top10_fixed_weight_relative_pp": 0.4608059630444582,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-09-29",
+          "to": "2017-10-31",
+          "portfolio_net_pct": 3.725028835908173,
+          "benchmark_tri_pct": 6.493904014565155,
+          "price_index_pct": 6.437209302325586,
+          "top10_fixed_weight_relative_pp": 0.6774249224025175,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-10-31",
+          "to": "2017-11-30",
+          "portfolio_net_pct": 2.8383561121386514,
+          "benchmark_tri_pct": 0.06696653539632891,
+          "price_index_pct": 0.009832197168324619,
+          "top10_fixed_weight_relative_pp": -0.26990276895636667,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-11-30",
+          "to": "2017-12-29",
+          "portfolio_net_pct": 4.1293051535027825,
+          "benchmark_tri_pct": 3.672860966955449,
+          "price_index_pct": 3.671964607570044,
+          "top10_fixed_weight_relative_pp": 0.2843399880160887,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-12-29",
+          "to": "2018-01-31",
+          "portfolio_net_pct": 1.8958491658278787,
+          "benchmark_tri_pct": 2.2097694159910475,
+          "price_index_pct": 2.183728195645185,
+          "top10_fixed_weight_relative_pp": -2.178485577576738,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-01-31",
+          "to": "2018-02-28",
+          "portfolio_net_pct": -1.5247207053879164,
+          "benchmark_tri_pct": -4.348349549288222,
+          "price_index_pct": -4.495818682395159,
+          "top10_fixed_weight_relative_pp": 0.03393043719187759,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-02-28",
+          "to": "2018-03-28",
+          "portfolio_net_pct": -2.3873750091082835,
+          "benchmark_tri_pct": -3.6399864855813147,
+          "price_index_pct": -3.7767628672302545,
+          "top10_fixed_weight_relative_pp": -0.13930305632349965,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-03-28",
+          "to": "2018-04-30",
+          "portfolio_net_pct": 4.607835187434528,
+          "benchmark_tri_pct": 6.565131105539845,
+          "price_index_pct": 6.557377049180313,
+          "top10_fixed_weight_relative_pp": -0.21289253565453803,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-04-30",
+          "to": "2018-05-31",
+          "portfolio_net_pct": -0.8665568431343584,
+          "benchmark_tri_pct": -1.7547858774144331,
+          "price_index_pct": -1.9075448849576127,
+          "top10_fixed_weight_relative_pp": -1.0389767742987406,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-05-31",
+          "to": "2018-06-29",
+          "portfolio_net_pct": -2.2157062170395037,
+          "benchmark_tri_pct": -1.4762557257533726,
+          "price_index_pct": -1.641376867213784,
+          "top10_fixed_weight_relative_pp": -1.07048953640436,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-06-29",
+          "to": "2018-07-31",
+          "portfolio_net_pct": 4.622912898629394,
+          "benchmark_tri_pct": 5.58182487379002,
+          "price_index_pct": 5.327723480073554,
+          "top10_fixed_weight_relative_pp": -0.8133098559432965,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-07-31",
+          "to": "2018-08-31",
+          "portfolio_net_pct": 4.141863470513796,
+          "benchmark_tri_pct": 3.688919563835924,
+          "price_index_pct": 3.537603879551532,
+          "top10_fixed_weight_relative_pp": 0.49059103404654714,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-08-31",
+          "to": "2018-09-28",
+          "portfolio_net_pct": -8.887083375572836,
+          "benchmark_tri_pct": -8.70387845457098,
+          "price_index_pct": -8.767013610888707,
+          "top10_fixed_weight_relative_pp": -1.882268235893584,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-09-28",
+          "to": "2018-10-31",
+          "portfolio_net_pct": -4.207432734416439,
+          "benchmark_tri_pct": -3.902043973663827,
+          "price_index_pct": -3.9770732777533957,
+          "top10_fixed_weight_relative_pp": 0.0668697326036328,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-10-31",
+          "to": "2018-11-30",
+          "portfolio_net_pct": -1.900590362229293,
+          "benchmark_tri_pct": 4.1129160970667655,
+          "price_index_pct": 4.063540661110743,
+          "top10_fixed_weight_relative_pp": -1.0096454493414988,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-11-30",
+          "to": "2018-12-31",
+          "portfolio_net_pct": -4.343379822089699,
+          "benchmark_tri_pct": 0.7114683634672492,
+          "price_index_pct": 0.6680096386600276,
+          "top10_fixed_weight_relative_pp": 0.5384037318935397,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-12-31",
+          "to": "2019-01-31",
+          "portfolio_net_pct": -2.0314042760440243,
+          "benchmark_tri_pct": -1.7745988162478077,
+          "price_index_pct": -1.8118865866957434,
+          "top10_fixed_weight_relative_pp": -0.35148800041638045,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-01-31",
+          "to": "2019-02-28",
+          "portfolio_net_pct": 0.9838250707063789,
+          "benchmark_tri_pct": -0.4087499438530151,
+          "price_index_pct": -0.5319946467344461,
+          "top10_fixed_weight_relative_pp": 0.4776548998206019,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-02-28",
+          "to": "2019-03-29",
+          "portfolio_net_pct": 2.696319607861941,
+          "benchmark_tri_pct": 7.97845631126346,
+          "price_index_pct": 7.9025675668131345,
+          "top10_fixed_weight_relative_pp": -0.24830803025688783,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-03-29",
+          "to": "2019-04-30",
+          "portfolio_net_pct": -1.1568869749841948,
+          "benchmark_tri_pct": 0.012113119831469454,
+          "price_index_pct": 0.00620880201163132,
+          "top10_fixed_weight_relative_pp": -0.8775007779953982,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-04-30",
+          "to": "2019-05-31",
+          "portfolio_net_pct": -1.4468586834731845,
+          "benchmark_tri_pct": 1.5639345608795097,
+          "price_index_pct": 1.4563910474633346,
+          "top10_fixed_weight_relative_pp": -0.5402164925624242,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-05-31",
+          "to": "2019-06-28",
+          "portfolio_net_pct": 0.24691863005998904,
+          "benchmark_tri_pct": -1.3173179923802514,
+          "price_index_pct": -1.5002473215332768,
+          "top10_fixed_weight_relative_pp": -0.7411873952870719,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-06-28",
+          "to": "2019-07-31",
+          "portfolio_net_pct": -3.4430244463530713,
+          "benchmark_tri_pct": -6.088701836264121,
+          "price_index_pct": -6.347102646006652,
+          "top10_fixed_weight_relative_pp": -1.1447300288101319,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-07-31",
+          "to": "2019-08-30",
+          "portfolio_net_pct": 1.3978131028533403,
+          "benchmark_tri_pct": -0.5383779146730272,
+          "price_index_pct": -0.7451671927429238,
+          "top10_fixed_weight_relative_pp": -0.21063683634241914,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-08-30",
+          "to": "2019-09-30",
+          "portfolio_net_pct": 2.082544081679649,
+          "benchmark_tri_pct": 4.07352055497312,
+          "price_index_pct": 4.0473180322025515,
+          "top10_fixed_weight_relative_pp": null,
+          "matched_names": 9
+        },
+        {
+          "from": "2019-09-30",
+          "to": "2019-10-31",
+          "portfolio_net_pct": 1.7266994514127498,
+          "benchmark_tri_pct": 3.8717139762637576,
+          "price_index_pct": 3.7335802759905334,
+          "top10_fixed_weight_relative_pp": 0.5900470304739603,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-10-31",
+          "to": "2019-11-29",
+          "portfolio_net_pct": -1.143555400865115,
+          "benchmark_tri_pct": 1.3114988627211277,
+          "price_index_pct": 1.2797159856135165,
+          "top10_fixed_weight_relative_pp": -0.4533795197010114,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-11-29",
+          "to": "2019-12-31",
+          "portfolio_net_pct": -0.7095158349542108,
+          "benchmark_tri_pct": 0.6077487971638318,
+          "price_index_pct": 0.6001844369831755,
+          "top10_fixed_weight_relative_pp": -0.4248509459859005,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-12-31",
+          "to": "2020-01-31",
+          "portfolio_net_pct": 3.1865018619116947,
+          "benchmark_tri_pct": -0.09932999489180583,
+          "price_index_pct": -0.11243295805033471,
+          "top10_fixed_weight_relative_pp": 0.6755874538229619,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-01-31",
+          "to": "2020-02-28",
+          "portfolio_net_pct": -3.856836384105411,
+          "benchmark_tri_pct": -6.276642955519818,
+          "price_index_pct": -6.341866561205512,
+          "top10_fixed_weight_relative_pp": 0.18203711882063547,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-02-28",
+          "to": "2020-03-31",
+          "portfolio_net_pct": -10.052249240541633,
+          "benchmark_tri_pct": -24.03479842656108,
+          "price_index_pct": -24.24521305103372,
+          "top10_fixed_weight_relative_pp": -1.3652511291049119,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-03-31",
+          "to": "2020-04-30",
+          "portfolio_net_pct": 5.01476633182798,
+          "benchmark_tri_pct": 14.534511400388794,
+          "price_index_pct": 14.523171472469354,
+          "top10_fixed_weight_relative_pp": -0.7888131592042857,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-04-30",
+          "to": "2020-05-29",
+          "portfolio_net_pct": -1.5395102398684024,
+          "benchmark_tri_pct": -2.310222548401608,
+          "price_index_pct": -2.3774164160291544,
+          "top10_fixed_weight_relative_pp": 1.244873920101309,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-05-29",
+          "to": "2020-06-30",
+          "portfolio_net_pct": 3.7800938879811286,
+          "benchmark_tri_pct": 8.393754880854164,
+          "price_index_pct": 8.340151360196346,
+          "top10_fixed_weight_relative_pp": -0.5204193828353586,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-06-30",
+          "to": "2020-07-31",
+          "portfolio_net_pct": 9.104155132863934,
+          "benchmark_tri_pct": 6.816156827773412,
+          "price_index_pct": 6.619035257469208,
+          "top10_fixed_weight_relative_pp": -0.8723966651974151,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-07-31",
+          "to": "2020-08-31",
+          "portfolio_net_pct": 0.2972182412752211,
+          "benchmark_tri_pct": 3.8415090968077825,
+          "price_index_pct": 3.721882522203468,
+          "top10_fixed_weight_relative_pp": 0.9211677510706353,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-08-31",
+          "to": "2020-09-30",
+          "portfolio_net_pct": 8.89724912126022,
+          "benchmark_tri_pct": -0.27899747096832295,
+          "price_index_pct": -0.32330173227841374,
+          "top10_fixed_weight_relative_pp": 0.4807669045771723,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-09-30",
+          "to": "2020-10-30",
+          "portfolio_net_pct": -1.4090252978083861,
+          "benchmark_tri_pct": 2.700042009140158,
+          "price_index_pct": 2.568041319881176,
+          "top10_fixed_weight_relative_pp": -0.6535644509736099,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-10-30",
+          "to": "2020-11-27",
+          "portfolio_net_pct": 10.66750451078191,
+          "benchmark_tri_pct": 11.94127903613662,
+          "price_index_pct": 11.870606837027031,
+          "top10_fixed_weight_relative_pp": 0.8343877215733999,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-11-27",
+          "to": "2020-12-31",
+          "portfolio_net_pct": 2.382260609344833,
+          "benchmark_tri_pct": 7.475383897999577,
+          "price_index_pct": 7.456351075888246,
+          "top10_fixed_weight_relative_pp": 0.18239890019086413,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-12-31",
+          "to": "2021-01-29",
+          "portfolio_net_pct": 0.835469785581977,
+          "benchmark_tri_pct": -1.8517765939605524,
+          "price_index_pct": -1.874408549872808,
+          "top10_fixed_weight_relative_pp": 0.7046468469222462,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-01-29",
+          "to": "2021-02-26",
+          "portfolio_net_pct": 18.49269188545741,
+          "benchmark_tri_pct": 7.9172369712496415,
+          "price_index_pct": 7.7771092865232205,
+          "top10_fixed_weight_relative_pp": 0.8229126519329893,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-02-26",
+          "to": "2021-03-31",
+          "portfolio_net_pct": 5.578827024255761,
+          "benchmark_tri_pct": 1.1476984965030912,
+          "price_index_pct": 1.0860820595333998,
+          "top10_fixed_weight_relative_pp": 0.03052085643390146,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-03-31",
+          "to": "2021-04-30",
+          "portfolio_net_pct": 2.564166511784305,
+          "benchmark_tri_pct": 0.45300482336070313,
+          "price_index_pct": 0.41133046931465245,
+          "top10_fixed_weight_relative_pp": 0.9907328421141073,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-04-30",
+          "to": "2021-05-31",
+          "portfolio_net_pct": 8.875994803135946,
+          "benchmark_tri_pct": 7.105988023633625,
+          "price_index_pct": 6.971656415420147,
+          "top10_fixed_weight_relative_pp": 0.42575795905033154,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-05-31",
+          "to": "2021-06-30",
+          "portfolio_net_pct": -5.675994587350153,
+          "benchmark_tri_pct": 2.0563012399382297,
+          "price_index_pct": 1.868996359539854,
+          "top10_fixed_weight_relative_pp": 0.6151367153907388,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-06-30",
+          "to": "2021-07-30",
+          "portfolio_net_pct": 3.944745966400376,
+          "benchmark_tri_pct": 1.57841982853415,
+          "price_index_pct": 1.4153656608688836,
+          "top10_fixed_weight_relative_pp": 1.0555893391035815,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-07-30",
+          "to": "2021-08-31",
+          "portfolio_net_pct": 8.979533572522147,
+          "benchmark_tri_pct": 6.595949532011924,
+          "price_index_pct": 6.525422178312024,
+          "top10_fixed_weight_relative_pp": -1.443858404048197,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-08-31",
+          "to": "2021-09-30",
+          "portfolio_net_pct": 5.720203911083699,
+          "benchmark_tri_pct": 3.4846930453081626,
+          "price_index_pct": 3.41270550086219,
+          "top10_fixed_weight_relative_pp": 0.5251290262061248,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-09-30",
+          "to": "2021-10-29",
+          "portfolio_net_pct": -2.67159581151879,
+          "benchmark_tri_pct": 0.31217052526630873,
+          "price_index_pct": 0.22753468658343046,
+          "top10_fixed_weight_relative_pp": -0.06299542627910759,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-10-29",
+          "to": "2021-11-30",
+          "portfolio_net_pct": -1.9110751299913797,
+          "benchmark_tri_pct": -2.8277167582140494,
+          "price_index_pct": -2.906826452087563,
+          "top10_fixed_weight_relative_pp": 0.35375938006172747,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-11-30",
+          "to": "2021-12-31",
+          "portfolio_net_pct": 2.95538307187595,
+          "benchmark_tri_pct": 2.41957542273743,
+          "price_index_pct": 2.37467018469657,
+          "top10_fixed_weight_relative_pp": 0.35043944971759206,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-12-31",
+          "to": "2022-01-31",
+          "portfolio_net_pct": 4.415094796946972,
+          "benchmark_tri_pct": -0.47540590007864036,
+          "price_index_pct": -0.49845960976780956,
+          "top10_fixed_weight_relative_pp": -0.0128209856443062,
+          "matched_names": 10
+        },
+        {
+          "from": "2022-01-31",
+          "to": "2022-02-28",
+          "portfolio_net_pct": -6.437697154565781,
+          "benchmark_tri_pct": -3.9460998759700994,
+          "price_index_pct": -4.111530715848666,
+          "top10_fixed_weight_relative_pp": -0.14017208776865983,
+          "matched_names": 10
+        },
+        {
+          "from": "2022-02-28",
+          "to": "2022-03-31",
+          "portfolio_net_pct": 5.6418321003640415,
+          "benchmark_tri_pct": 4.142611124887097,
+          "price_index_pct": 4.099469176227188,
+          "top10_fixed_weight_relative_pp": -0.005380597205409957,
+          "matched_names": 10
+        }
+      ]
+    },
+    {
+      "cohort": "bear_hold",
+      "extra_bps": 25,
+      "months": [
+        {
+          "from": "2015-01-30",
+          "to": "2015-02-28",
+          "portfolio_net_pct": -0.8112145593044406,
+          "benchmark_tri_pct": 1.0443851353883815,
+          "price_index_pct": 1.0151115576206626,
+          "top10_fixed_weight_relative_pp": -0.2040071894751636,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-02-28",
+          "to": "2015-03-31",
+          "portfolio_net_pct": 3.772059322928567,
+          "benchmark_tri_pct": -3.488282428181133,
+          "price_index_pct": -3.6093902161075775,
+          "top10_fixed_weight_relative_pp": 0.6896146224373657,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-03-31",
+          "to": "2015-04-30",
+          "portfolio_net_pct": -9.09941691317917,
+          "benchmark_tri_pct": -3.2681668773704153,
+          "price_index_pct": -3.2745068535356747,
+          "top10_fixed_weight_relative_pp": 0.23170621217615237,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-04-30",
+          "to": "2015-05-29",
+          "portfolio_net_pct": 2.4959483543476324,
+          "benchmark_tri_pct": 3.1808714853895026,
+          "price_index_pct": 3.114235552954603,
+          "top10_fixed_weight_relative_pp": 0.31392929342344533,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-05-29",
+          "to": "2015-06-30",
+          "portfolio_net_pct": -1.3834419231945838,
+          "benchmark_tri_pct": -0.6692952083326875,
+          "price_index_pct": -0.9001630782272674,
+          "top10_fixed_weight_relative_pp": -0.5335860035475162,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-06-30",
+          "to": "2015-07-31",
+          "portfolio_net_pct": 7.854355947705649,
+          "benchmark_tri_pct": 3.2478316844409605,
+          "price_index_pct": 3.030215159774974,
+          "top10_fixed_weight_relative_pp": 0.3693598453878798,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-07-31",
+          "to": "2015-08-31",
+          "portfolio_net_pct": -4.17883519776151,
+          "benchmark_tri_pct": -6.083939092433388,
+          "price_index_pct": -6.147448706763104,
+          "top10_fixed_weight_relative_pp": -0.19389119928219914,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-08-31",
+          "to": "2015-09-30",
+          "portfolio_net_pct": 0.062221592355093946,
+          "benchmark_tri_pct": -0.258912001481304,
+          "price_index_pct": -0.34860968460195263,
+          "top10_fixed_weight_relative_pp": -0.35405265091270594,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-09-30",
+          "to": "2015-10-30",
+          "portfolio_net_pct": -2.5657713374530267,
+          "benchmark_tri_pct": 1.6467399043304631,
+          "price_index_pct": 1.577616948285443,
+          "top10_fixed_weight_relative_pp": 0.14216897443502663,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-10-30",
+          "to": "2015-11-30",
+          "portfolio_net_pct": -0.6117715200619878,
+          "benchmark_tri_pct": -0.9320647069994026,
+          "price_index_pct": -0.9606055444048578,
+          "top10_fixed_weight_relative_pp": 0.6690366039325852,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-11-30",
+          "to": "2015-12-31",
+          "portfolio_net_pct": -1.5579311528326811,
+          "benchmark_tri_pct": 0.585847687980845,
+          "price_index_pct": 0.5780649406978533,
+          "top10_fixed_weight_relative_pp": 0.11856044062861688,
+          "matched_names": 10
+        },
+        {
+          "from": "2015-12-31",
+          "to": "2016-01-29",
+          "portfolio_net_pct": -7.360143589854296,
+          "benchmark_tri_pct": -5.708971776922944,
+          "price_index_pct": -5.729581025316932,
+          "top10_fixed_weight_relative_pp": -0.9528864271451283,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-01-29",
+          "to": "2016-02-29",
+          "portfolio_net_pct": -4.619253944675405,
+          "benchmark_tri_pct": -7.971894824265336,
+          "price_index_pct": -8.03697481642729,
+          "top10_fixed_weight_relative_pp": -0.0035566618766466767,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-02-29",
+          "to": "2016-03-31",
+          "portfolio_net_pct": 2.5979813442398747,
+          "benchmark_tri_pct": 10.886935149782673,
+          "price_index_pct": 10.672475750220833,
+          "top10_fixed_weight_relative_pp": 0.045215564753754385,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-03-31",
+          "to": "2016-04-29",
+          "portfolio_net_pct": -0.4369716357436326,
+          "benchmark_tri_pct": 2.1196070961653435,
+          "price_index_pct": 2.1140240075013805,
+          "top10_fixed_weight_relative_pp": -0.05714668797838442,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-04-29",
+          "to": "2016-05-31",
+          "portfolio_net_pct": -1.641140361003901,
+          "benchmark_tri_pct": 3.4053394688509764,
+          "price_index_pct": 3.270067010191924,
+          "top10_fixed_weight_relative_pp": -0.8662657723749184,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-05-31",
+          "to": "2016-06-30",
+          "portfolio_net_pct": -2.586159652050335,
+          "benchmark_tri_pct": 2.8865163691223383,
+          "price_index_pct": 2.5984714873603876,
+          "top10_fixed_weight_relative_pp": 0.9945429230978486,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-06-30",
+          "to": "2016-07-29",
+          "portfolio_net_pct": 4.961863176750625,
+          "benchmark_tri_pct": 5.207830074122932,
+          "price_index_pct": 5.002292000916797,
+          "top10_fixed_weight_relative_pp": 1.738570500605017,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-07-29",
+          "to": "2016-08-31",
+          "portfolio_net_pct": 8.745231465764757,
+          "benchmark_tri_pct": 2.320213075188904,
+          "price_index_pct": 2.1916780354706678,
+          "top10_fixed_weight_relative_pp": 0.6356994117849902,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-08-31",
+          "to": "2016-09-30",
+          "portfolio_net_pct": 2.629089265195117,
+          "benchmark_tri_pct": -1.1975111459869847,
+          "price_index_pct": -1.2789277299032675,
+          "top10_fixed_weight_relative_pp": 0.48997231566599897,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-09-30",
+          "to": "2016-10-30",
+          "portfolio_net_pct": 2.9116158766904876,
+          "benchmark_tri_pct": 1.5077965415929429,
+          "price_index_pct": 1.4415437770880946,
+          "top10_fixed_weight_relative_pp": 0.7566530703187868,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-10-30",
+          "to": "2016-11-30",
+          "portfolio_net_pct": -6.182675125479086,
+          "benchmark_tri_pct": -5.571056341666846,
+          "price_index_pct": -5.626245592518786,
+          "top10_fixed_weight_relative_pp": -0.19059747116866438,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-11-30",
+          "to": "2016-12-30",
+          "portfolio_net_pct": -3.803480818455307,
+          "benchmark_tri_pct": -1.3631531429420085,
+          "price_index_pct": -1.3645224171539905,
+          "top10_fixed_weight_relative_pp": -1.0289451697388634,
+          "matched_names": 10
+        },
+        {
+          "from": "2016-12-30",
+          "to": "2017-01-31",
+          "portfolio_net_pct": 5.883186022741715,
+          "benchmark_tri_pct": 5.699440803974309,
+          "price_index_pct": 5.678237956120746,
+          "top10_fixed_weight_relative_pp": 0.9174741010564402,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-01-31",
+          "to": "2017-02-28",
+          "portfolio_net_pct": 5.304115850648672,
+          "benchmark_tri_pct": 4.6219377331258915,
+          "price_index_pct": 4.469258601764392,
+          "top10_fixed_weight_relative_pp": -0.20006067753339024,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-02-28",
+          "to": "2017-03-31",
+          "portfolio_net_pct": 3.2797677034869466,
+          "benchmark_tri_pct": 3.899180982086947,
+          "price_index_pct": 3.7092527013529386,
+          "top10_fixed_weight_relative_pp": -0.23145001377360788,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-03-31",
+          "to": "2017-04-28",
+          "portfolio_net_pct": 1.4321913876041092,
+          "benchmark_tri_pct": 2.790755820720525,
+          "price_index_pct": 2.742321811620929,
+          "top10_fixed_weight_relative_pp": 0.46423718727402524,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-04-28",
+          "to": "2017-05-31",
+          "portfolio_net_pct": -2.1368981221707717,
+          "benchmark_tri_pct": 1.7145962956936378,
+          "price_index_pct": 1.6635623242394537,
+          "top10_fixed_weight_relative_pp": -1.399695283433908,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-05-31",
+          "to": "2017-06-30",
+          "portfolio_net_pct": -4.968467042070146,
+          "benchmark_tri_pct": 0.04815795810257928,
+          "price_index_pct": -0.23171016471180694,
+          "top10_fixed_weight_relative_pp": 0.27536941743221843,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-06-30",
+          "to": "2017-07-31",
+          "portfolio_net_pct": 2.14481075408981,
+          "benchmark_tri_pct": 5.80617509849497,
+          "price_index_pct": 5.54155264294971,
+          "top10_fixed_weight_relative_pp": 0.6527627192354264,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-07-31",
+          "to": "2017-08-31",
+          "portfolio_net_pct": -1.7798629072582117,
+          "benchmark_tri_pct": -1.0098122308569657,
+          "price_index_pct": -1.1184651950917002,
+          "top10_fixed_weight_relative_pp": 0.5919225991023304,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-08-31",
+          "to": "2017-09-29",
+          "portfolio_net_pct": -3.995769071515498,
+          "benchmark_tri_pct": -1.0187756592413333,
+          "price_index_pct": -1.0920131800642996,
+          "top10_fixed_weight_relative_pp": 0.46110206937986065,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-09-29",
+          "to": "2017-10-31",
+          "portfolio_net_pct": 3.7696919515243676,
+          "benchmark_tri_pct": 6.493904014565155,
+          "price_index_pct": 6.437209302325586,
+          "top10_fixed_weight_relative_pp": 0.6805872824252096,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-10-31",
+          "to": "2017-11-30",
+          "portfolio_net_pct": 2.9450438095594,
+          "benchmark_tri_pct": 0.06696653539632891,
+          "price_index_pct": 0.009832197168324619,
+          "top10_fixed_weight_relative_pp": -0.2703812124340937,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-11-30",
+          "to": "2017-12-29",
+          "portfolio_net_pct": 6.133440768468712,
+          "benchmark_tri_pct": 3.672860966955449,
+          "price_index_pct": 3.671964607570044,
+          "top10_fixed_weight_relative_pp": 0.2816104543449238,
+          "matched_names": 10
+        },
+        {
+          "from": "2017-12-29",
+          "to": "2018-01-31",
+          "portfolio_net_pct": 1.8889503139993158,
+          "benchmark_tri_pct": 2.2097694159910475,
+          "price_index_pct": 2.183728195645185,
+          "top10_fixed_weight_relative_pp": -2.180397144973541,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-01-31",
+          "to": "2018-02-28",
+          "portfolio_net_pct": -0.8557218489609886,
+          "benchmark_tri_pct": -4.348349549288222,
+          "price_index_pct": -4.495818682395159,
+          "top10_fixed_weight_relative_pp": 0.0338083697756752,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-02-28",
+          "to": "2018-03-28",
+          "portfolio_net_pct": -2.561684134228648,
+          "benchmark_tri_pct": -3.6399864855813147,
+          "price_index_pct": -3.7767628672302545,
+          "top10_fixed_weight_relative_pp": -0.13930305632349965,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-03-28",
+          "to": "2018-04-30",
+          "portfolio_net_pct": 5.344595662604301,
+          "benchmark_tri_pct": 6.565131105539845,
+          "price_index_pct": 6.557377049180313,
+          "top10_fixed_weight_relative_pp": -0.21289253565453803,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-04-30",
+          "to": "2018-05-31",
+          "portfolio_net_pct": -0.7367956424826128,
+          "benchmark_tri_pct": -1.7547858774144331,
+          "price_index_pct": -1.9075448849576127,
+          "top10_fixed_weight_relative_pp": -1.0389767742987406,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-05-31",
+          "to": "2018-06-29",
+          "portfolio_net_pct": -2.3548789687261373,
+          "benchmark_tri_pct": -1.4762557257533726,
+          "price_index_pct": -1.641376867213784,
+          "top10_fixed_weight_relative_pp": -1.07048953640436,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-06-29",
+          "to": "2018-07-31",
+          "portfolio_net_pct": 4.101519240958673,
+          "benchmark_tri_pct": 5.58182487379002,
+          "price_index_pct": 5.327723480073554,
+          "top10_fixed_weight_relative_pp": -0.8133098559432965,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-07-31",
+          "to": "2018-08-31",
+          "portfolio_net_pct": 5.021056434047844,
+          "benchmark_tri_pct": 3.688919563835924,
+          "price_index_pct": 3.537603879551532,
+          "top10_fixed_weight_relative_pp": 0.49059103404654714,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-08-31",
+          "to": "2018-09-28",
+          "portfolio_net_pct": -8.951968083882377,
+          "benchmark_tri_pct": -8.70387845457098,
+          "price_index_pct": -8.767013610888707,
+          "top10_fixed_weight_relative_pp": -1.8857341678879485,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-09-28",
+          "to": "2018-10-31",
+          "portfolio_net_pct": -3.2821821916679594,
+          "benchmark_tri_pct": -3.902043973663827,
+          "price_index_pct": -3.9770732777533957,
+          "top10_fixed_weight_relative_pp": 0.1515960254328049,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-10-31",
+          "to": "2018-11-30",
+          "portfolio_net_pct": -1.9925287560828675,
+          "benchmark_tri_pct": 4.1129160970667655,
+          "price_index_pct": 4.063540661110743,
+          "top10_fixed_weight_relative_pp": -1.0718253487486193,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-11-30",
+          "to": "2018-12-31",
+          "portfolio_net_pct": -4.263190845238762,
+          "benchmark_tri_pct": 0.7114683634672492,
+          "price_index_pct": 0.6680096386600276,
+          "top10_fixed_weight_relative_pp": 0.5301209523242422,
+          "matched_names": 10
+        },
+        {
+          "from": "2018-12-31",
+          "to": "2019-01-31",
+          "portfolio_net_pct": -1.4327644724910327,
+          "benchmark_tri_pct": -1.7745988162478077,
+          "price_index_pct": -1.8118865866957434,
+          "top10_fixed_weight_relative_pp": -0.24353295136549155,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-01-31",
+          "to": "2019-02-28",
+          "portfolio_net_pct": 0.6212839297942807,
+          "benchmark_tri_pct": -0.4087499438530151,
+          "price_index_pct": -0.5319946467344461,
+          "top10_fixed_weight_relative_pp": 0.3170076301693062,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-02-28",
+          "to": "2019-03-29",
+          "portfolio_net_pct": 3.1091111310362463,
+          "benchmark_tri_pct": 7.97845631126346,
+          "price_index_pct": 7.9025675668131345,
+          "top10_fixed_weight_relative_pp": -0.17483123441460427,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-03-29",
+          "to": "2019-04-30",
+          "portfolio_net_pct": -1.117579491029308,
+          "benchmark_tri_pct": 0.012113119831469454,
+          "price_index_pct": 0.00620880201163132,
+          "top10_fixed_weight_relative_pp": -0.8783813972685711,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-04-30",
+          "to": "2019-05-31",
+          "portfolio_net_pct": -0.643840391181083,
+          "benchmark_tri_pct": 1.5639345608795097,
+          "price_index_pct": 1.4563910474633346,
+          "top10_fixed_weight_relative_pp": -0.538632109526861,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-05-31",
+          "to": "2019-06-28",
+          "portfolio_net_pct": -0.3033561407453811,
+          "benchmark_tri_pct": -1.3173179923802514,
+          "price_index_pct": -1.5002473215332768,
+          "top10_fixed_weight_relative_pp": -0.6650677842112559,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-06-28",
+          "to": "2019-07-31",
+          "portfolio_net_pct": -2.8786639301207506,
+          "benchmark_tri_pct": -6.088701836264121,
+          "price_index_pct": -6.347102646006652,
+          "top10_fixed_weight_relative_pp": -1.0445112105435588,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-07-31",
+          "to": "2019-08-30",
+          "portfolio_net_pct": 1.0981421580684936,
+          "benchmark_tri_pct": -0.5383779146730272,
+          "price_index_pct": -0.7451671927429238,
+          "top10_fixed_weight_relative_pp": -0.21063683634241914,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-08-30",
+          "to": "2019-09-30",
+          "portfolio_net_pct": 1.8755425049765462,
+          "benchmark_tri_pct": 4.07352055497312,
+          "price_index_pct": 4.0473180322025515,
+          "top10_fixed_weight_relative_pp": null,
+          "matched_names": 9
+        },
+        {
+          "from": "2019-09-30",
+          "to": "2019-10-31",
+          "portfolio_net_pct": 1.9113385880711098,
+          "benchmark_tri_pct": 3.8717139762637576,
+          "price_index_pct": 3.7335802759905334,
+          "top10_fixed_weight_relative_pp": 0.5900470304739603,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-10-31",
+          "to": "2019-11-29",
+          "portfolio_net_pct": -1.1282118910173278,
+          "benchmark_tri_pct": 1.3114988627211277,
+          "price_index_pct": 1.2797159856135165,
+          "top10_fixed_weight_relative_pp": -0.4533795197010114,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-11-29",
+          "to": "2019-12-31",
+          "portfolio_net_pct": -0.7597670999425987,
+          "benchmark_tri_pct": 0.6077487971638318,
+          "price_index_pct": 0.6001844369831755,
+          "top10_fixed_weight_relative_pp": -0.4248509459859005,
+          "matched_names": 10
+        },
+        {
+          "from": "2019-12-31",
+          "to": "2020-01-31",
+          "portfolio_net_pct": 3.0305999416649243,
+          "benchmark_tri_pct": -0.09932999489180583,
+          "price_index_pct": -0.11243295805033471,
+          "top10_fixed_weight_relative_pp": 0.6755874538229619,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-01-31",
+          "to": "2020-02-28",
+          "portfolio_net_pct": -4.519925639150402,
+          "benchmark_tri_pct": -6.276642955519818,
+          "price_index_pct": -6.341866561205512,
+          "top10_fixed_weight_relative_pp": 0.18203711882063547,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-02-28",
+          "to": "2020-03-31",
+          "portfolio_net_pct": -11.062197149148123,
+          "benchmark_tri_pct": -24.03479842656108,
+          "price_index_pct": -24.24521305103372,
+          "top10_fixed_weight_relative_pp": -1.3652511291049119,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-03-31",
+          "to": "2020-04-30",
+          "portfolio_net_pct": 4.867364906033567,
+          "benchmark_tri_pct": 14.534511400388794,
+          "price_index_pct": 14.523171472469354,
+          "top10_fixed_weight_relative_pp": -0.7783985461705915,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-04-30",
+          "to": "2020-05-29",
+          "portfolio_net_pct": -1.447179871315074,
+          "benchmark_tri_pct": -2.310222548401608,
+          "price_index_pct": -2.3774164160291544,
+          "top10_fixed_weight_relative_pp": 1.2605244824079553,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-05-29",
+          "to": "2020-06-30",
+          "portfolio_net_pct": 3.5834677227203127,
+          "benchmark_tri_pct": 8.393754880854164,
+          "price_index_pct": 8.340151360196346,
+          "top10_fixed_weight_relative_pp": -0.5332991185505471,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-06-30",
+          "to": "2020-07-31",
+          "portfolio_net_pct": 9.02308594851744,
+          "benchmark_tri_pct": 6.816156827773412,
+          "price_index_pct": 6.619035257469208,
+          "top10_fixed_weight_relative_pp": -0.8721101155469921,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-07-31",
+          "to": "2020-08-31",
+          "portfolio_net_pct": 0.15973615843973832,
+          "benchmark_tri_pct": 3.8415090968077825,
+          "price_index_pct": 3.721882522203468,
+          "top10_fixed_weight_relative_pp": 0.9211677510706353,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-08-31",
+          "to": "2020-09-30",
+          "portfolio_net_pct": 9.269860592199276,
+          "benchmark_tri_pct": -0.27899747096832295,
+          "price_index_pct": -0.32330173227841374,
+          "top10_fixed_weight_relative_pp": 0.471026795731617,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-09-30",
+          "to": "2020-10-30",
+          "portfolio_net_pct": -1.2641190257609014,
+          "benchmark_tri_pct": 2.700042009140158,
+          "price_index_pct": 2.568041319881176,
+          "top10_fixed_weight_relative_pp": -0.6535644509736099,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-10-30",
+          "to": "2020-11-27",
+          "portfolio_net_pct": 10.755083508978537,
+          "benchmark_tri_pct": 11.94127903613662,
+          "price_index_pct": 11.870606837027031,
+          "top10_fixed_weight_relative_pp": 0.8343877215733999,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-11-27",
+          "to": "2020-12-31",
+          "portfolio_net_pct": 2.5110223356779704,
+          "benchmark_tri_pct": 7.475383897999577,
+          "price_index_pct": 7.456351075888246,
+          "top10_fixed_weight_relative_pp": 0.18239890019086413,
+          "matched_names": 10
+        },
+        {
+          "from": "2020-12-31",
+          "to": "2021-01-29",
+          "portfolio_net_pct": 1.039055392097965,
+          "benchmark_tri_pct": -1.8517765939605524,
+          "price_index_pct": -1.874408549872808,
+          "top10_fixed_weight_relative_pp": 0.7046468469222462,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-01-29",
+          "to": "2021-02-26",
+          "portfolio_net_pct": 18.081204179633236,
+          "benchmark_tri_pct": 7.9172369712496415,
+          "price_index_pct": 7.7771092865232205,
+          "top10_fixed_weight_relative_pp": 0.8229126519329893,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-02-26",
+          "to": "2021-03-31",
+          "portfolio_net_pct": 5.600064218823397,
+          "benchmark_tri_pct": 1.1476984965030912,
+          "price_index_pct": 1.0860820595333998,
+          "top10_fixed_weight_relative_pp": 0.03052085643390146,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-03-31",
+          "to": "2021-04-30",
+          "portfolio_net_pct": 3.932142157516716,
+          "benchmark_tri_pct": 0.45300482336070313,
+          "price_index_pct": 0.41133046931465245,
+          "top10_fixed_weight_relative_pp": 0.9907328421141073,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-04-30",
+          "to": "2021-05-31",
+          "portfolio_net_pct": 9.177475157174065,
+          "benchmark_tri_pct": 7.105988023633625,
+          "price_index_pct": 6.971656415420147,
+          "top10_fixed_weight_relative_pp": 0.42575795905033154,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-05-31",
+          "to": "2021-06-30",
+          "portfolio_net_pct": -5.7156819823816924,
+          "benchmark_tri_pct": 2.0563012399382297,
+          "price_index_pct": 1.868996359539854,
+          "top10_fixed_weight_relative_pp": 0.6151367153907388,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-06-30",
+          "to": "2021-07-30",
+          "portfolio_net_pct": 4.378770170899893,
+          "benchmark_tri_pct": 1.57841982853415,
+          "price_index_pct": 1.4153656608688836,
+          "top10_fixed_weight_relative_pp": 1.0555893391035815,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-07-30",
+          "to": "2021-08-31",
+          "portfolio_net_pct": 9.293809798418495,
+          "benchmark_tri_pct": 6.595949532011924,
+          "price_index_pct": 6.525422178312024,
+          "top10_fixed_weight_relative_pp": -1.443858404048197,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-08-31",
+          "to": "2021-09-30",
+          "portfolio_net_pct": 6.2454918270411275,
+          "benchmark_tri_pct": 3.4846930453081626,
+          "price_index_pct": 3.41270550086219,
+          "top10_fixed_weight_relative_pp": 0.5251290262061248,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-09-30",
+          "to": "2021-10-29",
+          "portfolio_net_pct": -2.88460740129598,
+          "benchmark_tri_pct": 0.31217052526630873,
+          "price_index_pct": 0.22753468658343046,
+          "top10_fixed_weight_relative_pp": -0.06299542627910759,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-10-29",
+          "to": "2021-11-30",
+          "portfolio_net_pct": -1.6118487930980918,
+          "benchmark_tri_pct": -2.8277167582140494,
+          "price_index_pct": -2.906826452087563,
+          "top10_fixed_weight_relative_pp": 0.35375938006172747,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-11-30",
+          "to": "2021-12-31",
+          "portfolio_net_pct": 3.4576399315026762,
+          "benchmark_tri_pct": 2.41957542273743,
+          "price_index_pct": 2.37467018469657,
+          "top10_fixed_weight_relative_pp": 0.35043944971759206,
+          "matched_names": 10
+        },
+        {
+          "from": "2021-12-31",
+          "to": "2022-01-31",
+          "portfolio_net_pct": 3.7069538912187117,
+          "benchmark_tri_pct": -0.47540590007864036,
+          "price_index_pct": -0.49845960976780956,
+          "top10_fixed_weight_relative_pp": -0.0128209856443062,
+          "matched_names": 10
+        },
+        {
+          "from": "2022-01-31",
+          "to": "2022-02-28",
+          "portfolio_net_pct": -5.803415099172538,
+          "benchmark_tri_pct": -3.9460998759700994,
+          "price_index_pct": -4.111530715848666,
+          "top10_fixed_weight_relative_pp": -0.14017208776865983,
+          "matched_names": 10
+        },
+        {
+          "from": "2022-02-28",
+          "to": "2022-03-31",
+          "portfolio_net_pct": 6.236585927508997,
+          "benchmark_tri_pct": 4.142611124887097,
+          "price_index_pct": 4.099469176227188,
+          "top10_fixed_weight_relative_pp": -0.005380597205409957,
+          "matched_names": 10
+        }
+      ]
+    }
+  ]
+}

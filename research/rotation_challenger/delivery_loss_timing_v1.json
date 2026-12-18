@@ -1,0 +1,1118 @@
+{
+  "source": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "runner": "69f5654637734de7fa9152a1ef00a5774b01f7a20ad3f2c82c4eda616a6fad46",
+  "accounts": [
+    {
+      "cohort": "original",
+      "extra": 0,
+      "full": {
+        "from_close": null,
+        "through": "2026-12-14",
+        "sessions": 2961,
+        "missing_days": 548,
+        "contributions_pp": {
+          "overnight": 1023.5738429999998,
+          "held_intraday": -581.926835,
+          "buy_intraday": -27.855800000000013,
+          "unresolved": -13.852519000000006,
+          "fees": -88.41871025401805
+        },
+        "net_pct": 311.519978745982,
+        "index_tri_pct": null
+      },
+      "early": {
+        "from_close": "2015-12-31",
+        "through": "2020-12-31",
+        "sessions": 1238,
+        "missing_days": 93,
+        "contributions_pp": {
+          "overnight": 183.38894396196594,
+          "held_intraday": -112.3512149097441,
+          "buy_intraday": -6.694911756242435,
+          "unresolved": -0.9411854601196015,
+          "fees": -27.22746472183712
+        },
+        "net_pct": 36.1741671140227,
+        "index_tri_pct": 81.93471057339646
+      },
+      "late": {
+        "from_close": "2020-12-31",
+        "through": "2025-12-31",
+        "sessions": 1240,
+        "missing_days": 392,
+        "contributions_pp": {
+          "overnight": 495.4014611877017,
+          "held_intraday": -298.4057223955793,
+          "buy_intraday": -11.569394714377047,
+          "unresolved": -6.479799161618809,
+          "fees": -33.341865841826824
+        },
+        "net_pct": 145.6046790742999,
+        "index_tri_pct": 118.08435680355606
+      },
+      "drawdowns": [
+        {
+          "from_close": "2018-01-23",
+          "through": "2020-03-23",
+          "sessions": 532,
+          "missing_days": 91,
+          "contributions_pp": {
+            "overnight": 22.70820475259862,
+            "held_intraday": -38.03664625384696,
+            "buy_intraday": -1.5474681221814397,
+            "unresolved": -0.6861655215572459,
+            "fees": -9.248746273568534
+          },
+          "net_pct": -26.81082141855552,
+          "index_tri_pct": -35.004649458485005
+        },
+        {
+          "from_close": "2015-08-19",
+          "through": "2016-06-24",
+          "sessions": 208,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 14.175741871246274,
+            "held_intraday": -35.08197454885897,
+            "buy_intraday": -1.7875997163037203,
+            "unresolved": 0.0,
+            "fees": -3.8991779006963037
+          },
+          "net_pct": -26.593010294612707,
+          "index_tri_pct": -4.080728133011724
+        },
+        {
+          "from_close": "2024-07-31",
+          "through": "2025-04-07",
+          "sessions": 171,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 4.926363770405107,
+            "held_intraday": -25.137361154227957,
+            "buy_intraday": -1.888858395388491,
+            "unresolved": 0.0,
+            "fees": -2.0032233858206436
+          },
+          "net_pct": -24.10307916503195,
+          "index_tri_pct": -14.114656850683971
+        }
+      ],
+      "annual": {
+        "2015": {
+          "from_close": null,
+          "through": "2015-12-31",
+          "sessions": 248,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 42.59562500000002,
+            "held_intraday": -34.17000500000001,
+            "buy_intraday": -2.3256299999999976,
+            "unresolved": 0.0,
+            "fees": -5.207547411763361
+          },
+          "net_pct": 0.8924425882366416,
+          "index_tri_pct": null
+        },
+        "2016": {
+          "from_close": "2015-12-31",
+          "through": "2016-12-30",
+          "sessions": 247,
+          "missing_days": 1,
+          "contributions_pp": {
+            "overnight": 33.398675991544266,
+            "held_intraday": -31.3447362247598,
+            "buy_intraday": -2.17659513801487,
+            "unresolved": -0.06417725484579495,
+            "fees": -5.068426564582298
+          },
+          "net_pct": -5.255259190658467,
+          "index_tri_pct": 5.124245270640371
+        },
+        "2017": {
+          "from_close": "2016-12-30",
+          "through": "2017-12-29",
+          "sessions": 248,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 54.399728973307944,
+            "held_intraday": -26.814759968103704,
+            "buy_intraday": -2.0085461986255204,
+            "unresolved": 0.0,
+            "fees": -6.128422222362289
+          },
+          "net_pct": 19.44800058421641,
+          "index_tri_pct": 37.65454662525942
+        },
+        "2018": {
+          "from_close": "2017-12-29",
+          "through": "2018-12-31",
+          "sessions": 246,
+          "missing_days": 91,
+          "contributions_pp": {
+            "overnight": 19.238630915827116,
+            "held_intraday": -23.140127140376684,
+            "buy_intraday": -0.5823226731218685,
+            "unresolved": -0.7525003218123643,
+            "fees": -4.38866769733697
+          },
+          "net_pct": -9.624986916820767,
+          "index_tri_pct": -2.1365110297768775
+        },
+        "2019": {
+          "from_close": "2018-12-31",
+          "through": "2019-12-31",
+          "sessions": 245,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 19.554808914201942,
+            "held_intraday": -11.309975580287418,
+            "buy_intraday": -0.9665202116516276,
+            "unresolved": 0.0,
+            "fees": -5.574053820996014
+          },
+          "net_pct": 1.7042593012668972,
+          "index_tri_pct": 8.972338671665048
+        },
+        "2020": {
+          "from_close": "2019-12-31",
+          "through": "2020-12-31",
+          "sessions": 252,
+          "missing_days": 1,
+          "contributions_pp": {
+            "overnight": 54.485685800405754,
+            "held_intraday": -17.155593298650167,
+            "buy_intraday": -0.930357466370923,
+            "unresolved": -0.024416517813565915,
+            "fees": -5.465199821984507
+          },
+          "net_pct": 30.910118695586597,
+          "index_tri_pct": 17.892220207580788
+        },
+        "2021": {
+          "from_close": "2020-12-31",
+          "through": "2021-12-31",
+          "sessions": 248,
+          "missing_days": 143,
+          "contributions_pp": {
+            "overnight": 84.7274595048962,
+            "held_intraday": -18.55038085447277,
+            "buy_intraday": -1.474228987494985,
+            "unresolved": -0.5015741989116728,
+            "fees": -4.1112203110961
+          },
+          "net_pct": 60.09005515292068,
+          "index_tri_pct": 31.596109849640452
+        },
+        "2022": {
+          "from_close": "2021-12-31",
+          "through": "2022-12-30",
+          "sessions": 248,
+          "missing_days": 89,
+          "contributions_pp": {
+            "overnight": 38.7166674796591,
+            "held_intraday": -38.157555094054366,
+            "buy_intraday": -0.1911439183525262,
+            "unresolved": -0.04650214661488491,
+            "fees": -4.275825854762904
+          },
+          "net_pct": -3.9543595341255955,
+          "index_tri_pct": 4.2462054519009085
+        },
+        "2023": {
+          "from_close": "2022-12-30",
+          "through": "2023-12-29",
+          "sessions": 246,
+          "missing_days": 63,
+          "contributions_pp": {
+            "overnight": 81.50068742874801,
+            "held_intraday": -19.103396328383933,
+            "buy_intraday": 0.17375675011513902,
+            "unresolved": -1.8593808954387967,
+            "fees": -3.8762365716347755
+          },
+          "net_pct": 56.83543038340568,
+          "index_tri_pct": 26.91470648121259
+        },
+        "2024": {
+          "from_close": "2023-12-29",
+          "through": "2024-12-31",
+          "sessions": 249,
+          "missing_days": 97,
+          "contributions_pp": {
+            "overnight": 73.10734913722033,
+            "held_intraday": -59.33799636851289,
+            "buy_intraday": -2.966292177010498,
+            "unresolved": -1.2626216339711815,
+            "fees": -3.388301940201585
+          },
+          "net_pct": 6.152137017524195,
+          "index_tri_pct": 16.240819520149397
+        },
+        "2025": {
+          "from_close": "2024-12-31",
+          "through": "2025-12-31",
+          "sessions": 249,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 18.391476652939925,
+            "held_intraday": -18.087908268236248,
+            "buy_intraday": -1.1341024716174009,
+            "unresolved": 0.0,
+            "fees": -3.2246081086931886
+          },
+          "net_pct": -4.055142195606898,
+          "index_tri_pct": 7.758266186623053
+        },
+        "2026": {
+          "from_close": "2025-12-31",
+          "through": "2026-12-14",
+          "sessions": 235,
+          "missing_days": 63,
+          "contributions_pp": {
+            "overnight": 34.17646559163741,
+            "held_intraday": -7.238428476885764,
+            "buy_intraday": -0.8536114632270634,
+            "unresolved": -1.185524669321929,
+            "fees": -2.943532128641161
+          },
+          "net_pct": 21.95536885356151,
+          "index_tri_pct": 2.3668895301075743
+        }
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 0,
+      "full": {
+        "from_close": null,
+        "through": "2026-12-14",
+        "sessions": 2961,
+        "missing_days": 548,
+        "contributions_pp": {
+          "overnight": 1128.957731,
+          "held_intraday": -644.0097260000001,
+          "buy_intraday": -22.044777,
+          "unresolved": -15.916621000000001,
+          "fees": -84.9996218440369
+        },
+        "net_pct": 361.9869851559631,
+        "index_tri_pct": null
+      },
+      "early": {
+        "from_close": "2015-12-31",
+        "through": "2020-12-31",
+        "sessions": 1238,
+        "missing_days": 93,
+        "contributions_pp": {
+          "overnight": 191.46235429932148,
+          "held_intraday": -115.25758695230972,
+          "buy_intraday": -6.741729426340946,
+          "unresolved": -1.029875084289207,
+          "fees": -25.23789370657372
+        },
+        "net_pct": 43.195269129807954,
+        "index_tri_pct": 81.93471057339646
+      },
+      "late": {
+        "from_close": "2020-12-31",
+        "through": "2025-12-31",
+        "sessions": 1240,
+        "missing_days": 392,
+        "contributions_pp": {
+          "overnight": 514.2954067133702,
+          "held_intraday": -309.31644574151585,
+          "buy_intraday": -9.64069826922611,
+          "unresolved": -7.091750719619453,
+          "fees": -30.381733875884734
+        },
+        "net_pct": 157.86477810712407,
+        "index_tri_pct": 118.08435680355606
+      },
+      "drawdowns": [
+        {
+          "from_close": "2018-09-07",
+          "through": "2020-03-23",
+          "sessions": 377,
+          "missing_days": 32,
+          "contributions_pp": {
+            "overnight": 11.665028018849009,
+            "held_intraday": -27.70558592120903,
+            "buy_intraday": -1.5551645074511597,
+            "unresolved": -3.27402541601614,
+            "fees": -6.081976347764232
+          },
+          "net_pct": -26.95172417359152,
+          "index_tri_pct": -35.66644129409479
+        },
+        {
+          "from_close": "2015-08-19",
+          "through": "2016-06-24",
+          "sessions": 208,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 14.752680726006169,
+            "held_intraday": -35.60091131142769,
+            "buy_intraday": -1.648997552665938,
+            "unresolved": 0.0,
+            "fees": -3.5410193587319814
+          },
+          "net_pct": -26.038247496819455,
+          "index_tri_pct": -4.080728133011724
+        },
+        {
+          "from_close": "2024-07-31",
+          "through": "2025-04-07",
+          "sessions": 171,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 5.283152311377589,
+            "held_intraday": -26.04120453084803,
+            "buy_intraday": -1.0060462335808138,
+            "unresolved": 0.0,
+            "fees": -1.6653218053345598
+          },
+          "net_pct": -23.42942025838579,
+          "index_tri_pct": -14.114656850683971
+        }
+      ],
+      "annual": {
+        "2015": {
+          "from_close": null,
+          "through": "2015-12-31",
+          "sessions": 248,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 43.57924499999999,
+            "held_intraday": -34.04478000000001,
+            "buy_intraday": -1.915564999999999,
+            "unresolved": 0.0,
+            "fees": -4.84527083404064
+          },
+          "net_pct": 2.773629165959357,
+          "index_tri_pct": null
+        },
+        "2016": {
+          "from_close": "2015-12-31",
+          "through": "2016-12-30",
+          "sessions": 247,
+          "missing_days": 1,
+          "contributions_pp": {
+            "overnight": 33.75369759880966,
+            "held_intraday": -31.38500631121398,
+            "buy_intraday": -1.9403469705052607,
+            "unresolved": -0.07200290638808175,
+            "fees": -4.582874710130447
+          },
+          "net_pct": -4.226533299428093,
+          "index_tri_pct": 5.124245270640371
+        },
+        "2017": {
+          "from_close": "2016-12-30",
+          "through": "2017-12-29",
+          "sessions": 248,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 54.78059288923406,
+            "held_intraday": -24.853076225518436,
+            "buy_intraday": -1.9497486368947337,
+            "unresolved": 0.0,
+            "fees": -6.008376380416358
+          },
+          "net_pct": 21.96939164640459,
+          "index_tri_pct": 37.65454662525942
+        },
+        "2018": {
+          "from_close": "2017-12-29",
+          "through": "2018-12-31",
+          "sessions": 246,
+          "missing_days": 91,
+          "contributions_pp": {
+            "overnight": 20.064993818606588,
+            "held_intraday": -22.183818196821704,
+            "buy_intraday": -1.1479387896707847,
+            "unresolved": -0.7892594570726388,
+            "fees": -3.6435014844219062
+          },
+          "net_pct": -7.699524109380462,
+          "index_tri_pct": -2.1365110297768775
+        },
+        "2019": {
+          "from_close": "2018-12-31",
+          "through": "2019-12-31",
+          "sessions": 245,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 20.632912704772064,
+            "held_intraday": -11.80138741039345,
+            "buy_intraday": -0.8802038069771312,
+            "unresolved": 0.0,
+            "fees": -4.678242470452692
+          },
+          "net_pct": 3.2730790169487767,
+          "index_tri_pct": 8.972338671665048
+        },
+        "2020": {
+          "from_close": "2019-12-31",
+          "through": "2020-12-31",
+          "sessions": 252,
+          "missing_days": 1,
+          "contributions_pp": {
+            "overnight": 53.48772462172121,
+            "held_intraday": -19.2473547229284,
+            "buy_intraday": -0.5784024429369086,
+            "unresolved": -0.032244640728153785,
+            "fees": -5.029553925920862
+          },
+          "net_pct": 28.600168889206913,
+          "index_tri_pct": 17.892220207580788
+        },
+        "2021": {
+          "from_close": "2020-12-31",
+          "through": "2021-12-31",
+          "sessions": 248,
+          "missing_days": 143,
+          "contributions_pp": {
+            "overnight": 87.59107816565336,
+            "held_intraday": -17.8382446344663,
+            "buy_intraday": -2.092881234080788,
+            "unresolved": -0.5586273691348219,
+            "fees": -3.75135556138181
+          },
+          "net_pct": 63.349969366589654,
+          "index_tri_pct": 31.596109849640452
+        },
+        "2022": {
+          "from_close": "2021-12-31",
+          "through": "2022-12-30",
+          "sessions": 248,
+          "missing_days": 89,
+          "contributions_pp": {
+            "overnight": 38.85552816052552,
+            "held_intraday": -38.774073387686045,
+            "buy_intraday": 0.055119192478070546,
+            "unresolved": -0.2427898410003376,
+            "fees": -3.733273137668014
+          },
+          "net_pct": -3.8394890133508164,
+          "index_tri_pct": 4.2462054519009085
+        },
+        "2023": {
+          "from_close": "2022-12-30",
+          "through": "2023-12-29",
+          "sessions": 246,
+          "missing_days": 63,
+          "contributions_pp": {
+            "overnight": 83.07602605845499,
+            "held_intraday": -18.72273964463531,
+            "buy_intraday": 0.3210576809514832,
+            "unresolved": -1.884934498496252,
+            "fees": -3.478433808095735
+          },
+          "net_pct": 59.310975788179164,
+          "index_tri_pct": 26.91470648121259
+        },
+        "2024": {
+          "from_close": "2023-12-29",
+          "through": "2024-12-31",
+          "sessions": 249,
+          "missing_days": 97,
+          "contributions_pp": {
+            "overnight": 73.8734603782755,
+            "held_intraday": -57.75951538980486,
+            "buy_intraday": -2.4755132749316617,
+            "unresolved": -1.2690499902528043,
+            "fees": -3.1451446267983587
+          },
+          "net_pct": 9.22423709648783,
+          "index_tri_pct": 16.240819520149397
+        },
+        "2025": {
+          "from_close": "2024-12-31",
+          "through": "2025-12-31",
+          "sessions": 249,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 17.516298554594712,
+            "held_intraday": -19.827047162820158,
+            "buy_intraday": -0.7124733378720938,
+            "unresolved": 0.0,
+            "fees": -2.633385736339346
+          },
+          "net_pct": -5.656607682436876,
+          "index_tri_pct": 7.758266186623053
+        },
+        "2026": {
+          "from_close": "2025-12-31",
+          "through": "2026-12-14",
+          "sessions": 235,
+          "missing_days": 63,
+          "contributions_pp": {
+            "overnight": 34.712920372531336,
+            "held_intraday": -9.565130431994175,
+            "buy_intraday": 0.2601985122332246,
+            "unresolved": -1.1651018754605706,
+            "fees": -2.5045529921172016
+          },
+          "net_pct": 21.73833358519257,
+          "index_tri_pct": 2.3668895301075743
+        }
+      }
+    },
+    {
+      "cohort": "original",
+      "extra": 25,
+      "full": {
+        "from_close": null,
+        "through": "2026-12-14",
+        "sessions": 2961,
+        "missing_days": 548,
+        "contributions_pp": {
+          "overnight": 844.709636,
+          "held_intraday": -483.488812,
+          "buy_intraday": -23.692555000000002,
+          "unresolved": -11.502061000000003,
+          "fees": -121.2096701874728
+        },
+        "net_pct": 204.8165378125273,
+        "index_tri_pct": null
+      },
+      "early": {
+        "from_close": "2015-12-31",
+        "through": "2020-12-31",
+        "sessions": 1238,
+        "missing_days": 93,
+        "contributions_pp": {
+          "overnight": 170.79554973878035,
+          "held_intraday": -106.81832001736888,
+          "buy_intraday": -6.54897791262581,
+          "unresolved": -0.8756398884115543,
+          "fees": -37.295239060751776
+        },
+        "net_pct": 19.257372859622347,
+        "index_tri_pct": 81.93471057339646
+      },
+      "late": {
+        "from_close": "2020-12-31",
+        "through": "2025-12-31",
+        "sessions": 1240,
+        "missing_days": 392,
+        "contributions_pp": {
+          "overnight": 465.31026268416434,
+          "held_intraday": -278.3603483002055,
+          "buy_intraday": -10.492705991553592,
+          "unresolved": -6.508490101545704,
+          "fees": -53.9318622388417
+        },
+        "net_pct": 116.01685605201797,
+        "index_tri_pct": 118.08435680355606
+      },
+      "drawdowns": [
+        {
+          "from_close": "2018-01-23",
+          "through": "2020-03-23",
+          "sessions": 532,
+          "missing_days": 91,
+          "contributions_pp": {
+            "overnight": 22.684279835614717,
+            "held_intraday": -37.5881576567496,
+            "buy_intraday": -1.6786389195038267,
+            "unresolved": -0.6755649342992128,
+            "fees": -13.139257134260443
+          },
+          "net_pct": -30.39733880919838,
+          "index_tri_pct": -35.004649458485005
+        },
+        {
+          "from_close": "2015-08-19",
+          "through": "2016-06-24",
+          "sessions": 208,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 13.992219626238105,
+            "held_intraday": -34.844272094235514,
+            "buy_intraday": -1.6763655929552737,
+            "unresolved": 0.0,
+            "fees": -5.454775659723031
+          },
+          "net_pct": -27.98319372067568,
+          "index_tri_pct": -4.080728133011724
+        },
+        {
+          "from_close": "2024-02-08",
+          "through": "2025-04-07",
+          "sessions": 288,
+          "missing_days": 76,
+          "contributions_pp": {
+            "overnight": 39.042003975007525,
+            "held_intraday": -54.78660241871213,
+            "buy_intraday": -3.18227016610444,
+            "unresolved": -0.6519354953606795,
+            "fees": -6.001322918809337
+          },
+          "net_pct": -25.58012702397906,
+          "index_tri_pct": 1.650031707430788
+        }
+      ],
+      "annual": {
+        "2015": {
+          "from_close": null,
+          "through": "2015-12-31",
+          "sessions": 248,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 42.19171,
+            "held_intraday": -33.84416000000001,
+            "buy_intraday": -2.1768249999999982,
+            "unresolved": 0.0,
+            "fees": -7.3646962374820895
+          },
+          "net_pct": -1.1939712374820721,
+          "index_tri_pct": null
+        },
+        "2016": {
+          "from_close": "2015-12-31",
+          "through": "2016-12-30",
+          "sessions": 247,
+          "missing_days": 1,
+          "contributions_pp": {
+            "overnight": 32.8702715884483,
+            "held_intraday": -31.436998722676353,
+            "buy_intraday": -2.183186620307026,
+            "unresolved": -0.06553243846651077,
+            "fees": -7.105690487125639
+          },
+          "net_pct": -7.921136680127205,
+          "index_tri_pct": 5.124245270640371
+        },
+        "2017": {
+          "from_close": "2016-12-30",
+          "through": "2017-12-29",
+          "sessions": 248,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 53.41983303965179,
+            "held_intraday": -26.58926292379956,
+            "buy_intraday": -2.079304306703284,
+            "unresolved": 0.0,
+            "fees": -8.965057419477441
+          },
+          "net_pct": 15.786208389671486,
+          "index_tri_pct": 37.65454662525942
+        },
+        "2018": {
+          "from_close": "2017-12-29",
+          "through": "2018-12-31",
+          "sessions": 246,
+          "missing_days": 91,
+          "contributions_pp": {
+            "overnight": 19.225154422201435,
+            "held_intraday": -22.87880806025663,
+            "buy_intraday": -0.6724214221449715,
+            "unresolved": -0.7394129512987271,
+            "fees": -6.302919148350206
+          },
+          "net_pct": -11.368407159849081,
+          "index_tri_pct": -2.1365110297768775
+        },
+        "2019": {
+          "from_close": "2018-12-31",
+          "through": "2019-12-31",
+          "sessions": 245,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 19.380678035971016,
+            "held_intraday": -11.430177285895777,
+            "buy_intraday": -0.8631567690680172,
+            "unresolved": 0.0,
+            "fees": -8.074212761650108
+          },
+          "net_pct": -0.9868687806429022,
+          "index_tri_pct": 8.972338671665048
+        },
+        "2020": {
+          "from_close": "2019-12-31",
+          "through": "2020-12-31",
+          "sessions": 252,
+          "missing_days": 1,
+          "contributions_pp": {
+            "overnight": 53.362058820509844,
+            "held_intraday": -16.78594423288599,
+            "buy_intraday": -0.9818744866022884,
+            "unresolved": -0.023284214130501097,
+            "fees": -8.107083953659066
+          },
+          "net_pct": 27.46387193323201,
+          "index_tri_pct": 17.892220207580788
+        },
+        "2021": {
+          "from_close": "2020-12-31",
+          "through": "2021-12-31",
+          "sessions": 248,
+          "missing_days": 143,
+          "contributions_pp": {
+            "overnight": 84.64527651176736,
+            "held_intraday": -19.569524000230583,
+            "buy_intraday": -1.361960183098465,
+            "unresolved": -0.719057132332091,
+            "fees": -6.591452070651301
+          },
+          "net_pct": 56.40328312545493,
+          "index_tri_pct": 31.596109849640452
+        },
+        "2022": {
+          "from_close": "2021-12-31",
+          "through": "2022-12-30",
+          "sessions": 248,
+          "missing_days": 89,
+          "contributions_pp": {
+            "overnight": 38.13854634949895,
+            "held_intraday": -37.67192325602921,
+            "buy_intraday": 0.2119531757352253,
+            "unresolved": -0.18035173967250423,
+            "fees": -7.008267401352627
+          },
+          "net_pct": -6.510042871820176,
+          "index_tri_pct": 4.2462054519009085
+        },
+        "2023": {
+          "from_close": "2022-12-30",
+          "through": "2023-12-29",
+          "sessions": 246,
+          "missing_days": 63,
+          "contributions_pp": {
+            "overnight": 80.37838057354226,
+            "held_intraday": -18.87059020116328,
+            "buy_intraday": 0.1450048281606077,
+            "unresolved": -1.832583833321814,
+            "fees": -6.609029035308818
+          },
+          "net_pct": 53.21118233190904,
+          "index_tri_pct": 26.91470648121259
+        },
+        "2024": {
+          "from_close": "2023-12-29",
+          "through": "2024-12-31",
+          "sessions": 249,
+          "missing_days": 97,
+          "contributions_pp": {
+            "overnight": 72.31166092132864,
+            "held_intraday": -58.550450596417576,
+            "buy_intraday": -2.906356007592101,
+            "unresolved": -1.262223680995098,
+            "fees": -6.108239230435488
+          },
+          "net_pct": 3.484391405888365,
+          "index_tri_pct": 16.240819520149397
+        },
+        "2025": {
+          "from_close": "2024-12-31",
+          "through": "2025-12-31",
+          "sessions": 249,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 17.895040664577653,
+            "held_intraday": -17.732024271687777,
+            "buy_intraday": -1.3644446899784777,
+            "unresolved": 0.0,
+            "fees": -5.620975754862456
+          },
+          "net_pct": -6.822404051951059,
+          "index_tri_pct": 7.758266186623053
+        },
+        "2026": {
+          "from_close": "2025-12-31",
+          "through": "2026-12-14",
+          "sessions": 235,
+          "missing_days": 63,
+          "contributions_pp": {
+            "overnight": 33.5783461129727,
+            "held_intraday": -6.325148302114022,
+            "buy_intraday": -1.053281704072171,
+            "unresolved": -1.1659047938934433,
+            "fees": -5.282169246310935
+          },
+          "net_pct": 19.751842066582135,
+          "index_tri_pct": 2.3668895301075743
+        }
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 25,
+      "full": {
+        "from_close": null,
+        "through": "2026-12-14",
+        "sessions": 2961,
+        "missing_days": 548,
+        "contributions_pp": {
+          "overnight": 955.2251959999999,
+          "held_intraday": -545.920774,
+          "buy_intraday": -19.714120000000012,
+          "unresolved": -12.489497000000004,
+          "fees": -120.5588521291681
+        },
+        "net_pct": 256.54195287083206,
+        "index_tri_pct": null
+      },
+      "early": {
+        "from_close": "2015-12-31",
+        "through": "2020-12-31",
+        "sessions": 1238,
+        "missing_days": 93,
+        "contributions_pp": {
+          "overnight": 179.9703166274728,
+          "held_intraday": -110.52417936911218,
+          "buy_intraday": -6.132917892135929,
+          "unresolved": -0.9709187854054996,
+          "fees": -35.14751610582314
+        },
+        "net_pct": 27.194784474996126,
+        "index_tri_pct": 81.93471057339646
+      },
+      "late": {
+        "from_close": "2020-12-31",
+        "through": "2025-12-31",
+        "sessions": 1240,
+        "missing_days": 392,
+        "contributions_pp": {
+          "overnight": 490.67970133457135,
+          "held_intraday": -290.46084787335076,
+          "buy_intraday": -10.168428241803872,
+          "unresolved": -6.295328065250763,
+          "fees": -50.472372685497675
+        },
+        "net_pct": 133.2827244686684,
+        "index_tri_pct": 118.08435680355606
+      },
+      "drawdowns": [
+        {
+          "from_close": "2018-09-07",
+          "through": "2020-03-23",
+          "sessions": 377,
+          "missing_days": 32,
+          "contributions_pp": {
+            "overnight": 11.568059309818079,
+            "held_intraday": -27.65417746574914,
+            "buy_intraday": -1.5326267082128266,
+            "unresolved": -3.2907950768730783,
+            "fees": -8.75304423935445
+          },
+          "net_pct": -29.662584180371386,
+          "index_tri_pct": -35.66644129409479
+        },
+        {
+          "from_close": "2015-08-19",
+          "through": "2016-06-24",
+          "sessions": 208,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 14.715872291165617,
+            "held_intraday": -35.37685753556786,
+            "buy_intraday": -1.6317183253597503,
+            "unresolved": 0.0,
+            "fees": -4.983998783151729
+          },
+          "net_pct": -27.276702352913716,
+          "index_tri_pct": -4.080728133011724
+        },
+        {
+          "from_close": "2024-07-31",
+          "through": "2025-04-07",
+          "sessions": 171,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 5.29807978747486,
+            "held_intraday": -26.149094227174032,
+            "buy_intraday": -0.9838746295511853,
+            "unresolved": 0.0,
+            "fees": -2.9544636020635155
+          },
+          "net_pct": -24.789352671313846,
+          "index_tri_pct": -14.114656850683971
+        }
+      ],
+      "annual": {
+        "2015": {
+          "from_close": null,
+          "through": "2015-12-31",
+          "sessions": 248,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 43.30377,
+            "held_intraday": -33.68404000000001,
+            "buy_intraday": -1.8531249999999992,
+            "unresolved": 0.0,
+            "fees": -6.849307412562689
+          },
+          "net_pct": 0.9172975874373268,
+          "index_tri_pct": null
+        },
+        "2016": {
+          "from_close": "2015-12-31",
+          "through": "2016-12-30",
+          "sessions": 247,
+          "missing_days": 1,
+          "contributions_pp": {
+            "overnight": 33.45715333959074,
+            "held_intraday": -30.996737673140007,
+            "buy_intraday": -1.8131975823218933,
+            "unresolved": -0.06416144858010982,
+            "fees": -6.491927468044923
+          },
+          "net_pct": -5.9088708324961825,
+          "index_tri_pct": 5.124245270640371
+        },
+        "2017": {
+          "from_close": "2016-12-30",
+          "through": "2017-12-29",
+          "sessions": 248,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 53.979915158357564,
+            "held_intraday": -24.58170770487776,
+            "buy_intraday": -1.9859411242295415,
+            "unresolved": 0.0,
+            "fees": -8.784719124589131
+          },
+          "net_pct": 18.627547204661198,
+          "index_tri_pct": 37.65454662525942
+        },
+        "2018": {
+          "from_close": "2017-12-29",
+          "through": "2018-12-31",
+          "sessions": 246,
+          "missing_days": 91,
+          "contributions_pp": {
+            "overnight": 19.941470630108764,
+            "held_intraday": -21.98005543278356,
+            "buy_intraday": -1.1022189381217324,
+            "unresolved": -0.7841666838839266,
+            "fees": -5.2879082041651
+          },
+          "net_pct": -9.212878628845578,
+          "index_tri_pct": -2.1365110297768775
+        },
+        "2019": {
+          "from_close": "2018-12-31",
+          "through": "2019-12-31",
+          "sessions": 245,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 19.782287816294623,
+            "held_intraday": -11.934725891157019,
+            "buy_intraday": -0.8484729480886325,
+            "unresolved": 0.0,
+            "fees": -6.809100967641504
+          },
+          "net_pct": 0.1899880094075046,
+          "index_tri_pct": 8.972338671665048
+        },
+        "2020": {
+          "from_close": "2019-12-31",
+          "through": "2020-12-31",
+          "sessions": 252,
+          "missing_days": 1,
+          "contributions_pp": {
+            "overnight": 52.61466622127229,
+            "held_intraday": -19.473099524968532,
+            "buy_intraday": -0.35562168791815685,
+            "unresolved": -0.031012526267888987,
+            "fees": -7.473560173054359
+          },
+          "net_pct": 25.281372309063332,
+          "index_tri_pct": 17.892220207580788
+        },
+        "2021": {
+          "from_close": "2020-12-31",
+          "through": "2021-12-31",
+          "sessions": 248,
+          "missing_days": 143,
+          "contributions_pp": {
+            "overnight": 86.69029736200088,
+            "held_intraday": -17.2153202149671,
+            "buy_intraday": -1.5364493234029608,
+            "unresolved": -0.4290225900882806,
+            "fees": -6.011072762225351
+          },
+          "net_pct": 61.49843247131719,
+          "index_tri_pct": 31.596109849640452
+        },
+        "2022": {
+          "from_close": "2021-12-31",
+          "through": "2022-12-30",
+          "sessions": 248,
+          "missing_days": 89,
+          "contributions_pp": {
+            "overnight": 38.47921805860898,
+            "held_intraday": -38.17643256566623,
+            "buy_intraday": -0.06654787898119888,
+            "unresolved": -0.02773732768959985,
+            "fees": -6.172564732677432
+          },
+          "net_pct": -5.964064446405503,
+          "index_tri_pct": 4.2462054519009085
+        },
+        "2023": {
+          "from_close": "2022-12-30",
+          "through": "2023-12-29",
+          "sessions": 246,
+          "missing_days": 63,
+          "contributions_pp": {
+            "overnight": 82.07421059047886,
+            "held_intraday": -18.09708656933023,
+            "buy_intraday": 0.2319144577224358,
+            "unresolved": -1.8529867192281004,
+            "fees": -6.025969931013344
+          },
+          "net_pct": 56.330081828629666,
+          "index_tri_pct": 26.91470648121259
+        },
+        "2024": {
+          "from_close": "2023-12-29",
+          "through": "2024-12-31",
+          "sessions": 249,
+          "missing_days": 97,
+          "contributions_pp": {
+            "overnight": 73.14240331251673,
+            "held_intraday": -57.2701399340238,
+            "buy_intraday": -2.446042350965495,
+            "unresolved": -1.2667551386387683,
+            "fees": -5.717985662434865
+          },
+          "net_pct": 6.441480226453855,
+          "index_tri_pct": 16.240819520149397
+        },
+        "2025": {
+          "from_close": "2024-12-31",
+          "through": "2025-12-31",
+          "sessions": 249,
+          "missing_days": 0,
+          "contributions_pp": {
+            "overnight": 17.23469931515354,
+            "held_intraday": -19.0501731084955,
+            "buy_intraday": -1.2146445654529876,
+            "unresolved": 0.0,
+            "fees": -4.656011826973496
+          },
+          "net_pct": -7.686130185768469,
+          "index_tri_pct": 7.758266186623053
+        },
+        "2026": {
+          "from_close": "2025-12-31",
+          "through": "2026-12-14",
+          "sessions": 235,
+          "missing_days": 63,
+          "contributions_pp": {
+            "overnight": 33.5474393592577,
+            "held_intraday": -9.303436853751608,
+            "buy_intraday": 0.4610294500112634,
+            "unresolved": -1.1450812715600138,
+            "fees": -4.49247560517892
+          },
+          "net_pct": 19.067475078778486,
+          "index_tri_pct": 2.3668895301075743
+        }
+      }
+    }
+  ]
+}
