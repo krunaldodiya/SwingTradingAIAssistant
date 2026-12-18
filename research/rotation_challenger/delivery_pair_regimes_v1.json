@@ -1,0 +1,1066 @@
+{
+  "runner": "9d99e1e36eee2494a053c67894e2f4bf132a9838608c72f4891f7d2e2c671d68",
+  "source": "158f51f44550e9e52056eb14f165974b3cab48ecc1bbe40a28e8854a0aadc847",
+  "groups": {
+    "0": {
+      "market/2016-2025/rally": {
+        "dates": 931,
+        "added": {
+          "return_pct": 1.3801422557472502,
+          "win_pct": 52.85944452969158
+        },
+        "displaced": {
+          "return_pct": 0.8746275658782942,
+          "win_pct": 50.00588205206895
+        },
+        "edge_pp": 0.5055146898689561
+      },
+      "market/2016-2025/broad": {
+        "dates": 1186,
+        "added": {
+          "return_pct": 1.465225861788818,
+          "win_pct": 53.20655665301533
+        },
+        "displaced": {
+          "return_pct": 0.5199093995499502,
+          "win_pct": 49.01790733156669
+        },
+        "edge_pp": 0.9453164622388679
+      },
+      "market/2016-2025/rally/broad": {
+        "dates": 859,
+        "added": {
+          "return_pct": 1.4001089883888205,
+          "win_pct": 52.80420200676312
+        },
+        "displaced": {
+          "return_pct": 0.8371944967493129,
+          "win_pct": 49.856976550806586
+        },
+        "edge_pp": 0.5629144916395076
+      },
+      "market/2016-2020/rally": {
+        "dates": 414,
+        "added": {
+          "return_pct": 1.734043156534124,
+          "win_pct": 55.46296296296296
+        },
+        "displaced": {
+          "return_pct": 0.29451695606792166,
+          "win_pct": 48.711755233494365
+        },
+        "edge_pp": 1.4395262004662024
+      },
+      "market/2016-2020/broad": {
+        "dates": 526,
+        "added": {
+          "return_pct": 1.8314901919223059,
+          "win_pct": 55.7192648922687
+        },
+        "displaced": {
+          "return_pct": -0.7776687298288217,
+          "win_pct": 46.60329531051964
+        },
+        "edge_pp": 2.6091589217511277
+      },
+      "market/2016-2020/rally/broad": {
+        "dates": 359,
+        "added": {
+          "return_pct": 1.715590377579243,
+          "win_pct": 55.385329619312905
+        },
+        "displaced": {
+          "return_pct": 0.17656038139708516,
+          "win_pct": 48.226555246053856
+        },
+        "edge_pp": 1.5390299961821579
+      },
+      "market/2016-2025/sideways": {
+        "dates": 587,
+        "added": {
+          "return_pct": 1.0954964232059008,
+          "win_pct": 54.36825667234526
+        },
+        "displaced": {
+          "return_pct": 0.06157276336914373,
+          "win_pct": 48.70203618074146
+        },
+        "edge_pp": 1.0339236598367572
+      },
+      "market/2016-2025/sideways/broad": {
+        "dates": 310,
+        "added": {
+          "return_pct": 1.5896239481953083,
+          "win_pct": 54.384408602150536
+        },
+        "displaced": {
+          "return_pct": -0.20482552851273253,
+          "win_pct": 47.644393241167435
+        },
+        "edge_pp": 1.7944494767080408
+      },
+      "market/2016-2020/sideways": {
+        "dates": 296,
+        "added": {
+          "return_pct": 1.5979489303777008,
+          "win_pct": 58.09121621621621
+        },
+        "displaced": {
+          "return_pct": -1.4082134802364028,
+          "win_pct": 48.10247747747748
+        },
+        "edge_pp": 3.0061624106141034
+      },
+      "market/2016-2020/sideways/broad": {
+        "dates": 159,
+        "added": {
+          "return_pct": 2.014456680281504,
+          "win_pct": 56.55136268343816
+        },
+        "displaced": {
+          "return_pct": -2.6567805777436115,
+          "win_pct": 44.0251572327044
+        },
+        "edge_pp": 4.671237258025116
+      },
+      "market/2016-2025/thin": {
+        "dates": 776,
+        "added": {
+          "return_pct": 0.37041914415362165,
+          "win_pct": 53.6656234658812
+        },
+        "displaced": {
+          "return_pct": 0.3026079270282977,
+          "win_pct": 49.400159548355425
+        },
+        "edge_pp": 0.06781121712532395
+      },
+      "market/2016-2025/sideways/thin": {
+        "dates": 277,
+        "added": {
+          "return_pct": 0.5425017201491631,
+          "win_pct": 54.35018050541516
+        },
+        "displaced": {
+          "return_pct": 0.3597080358723265,
+          "win_pct": 49.88567990373045
+        },
+        "edge_pp": 0.18279368427683657
+      },
+      "market/2016-2020/thin": {
+        "dates": 386,
+        "added": {
+          "return_pct": 0.00756203479485847,
+          "win_pct": 54.248704663212436
+        },
+        "displaced": {
+          "return_pct": -0.11000403928396606,
+          "win_pct": 49.77547495682211
+        },
+        "edge_pp": 0.11756607407882452
+      },
+      "market/2016-2020/sideways/thin": {
+        "dates": 137,
+        "added": {
+          "return_pct": 1.114556724284966,
+          "win_pct": 59.87834549878346
+        },
+        "displaced": {
+          "return_pct": 0.04085344314787594,
+          "win_pct": 52.83454987834549
+        },
+        "edge_pp": 1.0737032811370901
+      },
+      "market/2016-2025/bear": {
+        "dates": 444,
+        "added": {
+          "return_pct": 0.21899614284278154,
+          "win_pct": 53.20087945087945
+        },
+        "displaced": {
+          "return_pct": 0.002285638085181767,
+          "win_pct": 48.031960531960536
+        },
+        "edge_pp": 0.2167105047575998
+      },
+      "market/2016-2025/bear/thin": {
+        "dates": 427,
+        "added": {
+          "return_pct": 0.12869662835409612,
+          "win_pct": 53.24634771941563
+        },
+        "displaced": {
+          "return_pct": 0.09380897965408065,
+          "win_pct": 48.68350618936099
+        },
+        "edge_pp": 0.03488764870001547
+      },
+      "market/2016-2020/bear": {
+        "dates": 202,
+        "added": {
+          "return_pct": -1.1119008109652404,
+          "win_pct": 49.95874587458746
+        },
+        "displaced": {
+          "return_pct": -0.7753175282956212,
+          "win_pct": 46.146864686468646
+        },
+        "edge_pp": -0.33658328266961923
+      },
+      "market/2016-2020/bear/thin": {
+        "dates": 194,
+        "added": {
+          "return_pct": -1.2977950878886813,
+          "win_pct": 49.7852233676976
+        },
+        "displaced": {
+          "return_pct": -0.5495016688939995,
+          "win_pct": 47.01890034364261
+        },
+        "edge_pp": -0.7482934189946817
+      },
+      "market/2016-2025/rally/thin": {
+        "dates": 72,
+        "added": {
+          "return_pct": 1.141928042704072,
+          "win_pct": 53.51851851851852
+        },
+        "displaced": {
+          "return_pct": 1.3212248767365575,
+          "win_pct": 51.782407407407405
+        },
+        "edge_pp": -0.17929683403248542
+      },
+      "market/2016-2020/rally/thin": {
+        "dates": 55,
+        "added": {
+          "return_pct": 1.8544894773487122,
+          "win_pct": 55.96969696969697
+        },
+        "displaced": {
+          "return_pct": 1.0644516889193818,
+          "win_pct": 51.87878787878788
+        },
+        "edge_pp": 0.7900377884293304
+      },
+      "market/2016-2025/bear/broad": {
+        "dates": 17,
+        "added": {
+          "return_pct": 2.487107477352703,
+          "win_pct": 52.05882352941177
+        },
+        "displaced": {
+          "return_pct": -2.2965653530865726,
+          "win_pct": 31.666666666666664
+        },
+        "edge_pp": 4.783672830439276
+      },
+      "market/2016-2020/bear/broad": {
+        "dates": 8,
+        "added": {
+          "return_pct": 3.3960354044281984,
+          "win_pct": 54.166666666666664
+        },
+        "displaced": {
+          "return_pct": -6.251352118784948,
+          "win_pct": 25.0
+        },
+        "edge_pp": 9.647387523213146
+      },
+      "market/2021-2025/rally": {
+        "dates": 497,
+        "added": {
+          "return_pct": 0.8616144712050464,
+          "win_pct": 50.11832902174954
+        },
+        "displaced": {
+          "return_pct": 1.3011281651846862,
+          "win_pct": 51.412762288013795
+        },
+        "edge_pp": -0.4395136939796398
+      },
+      "market/2021-2025/broad": {
+        "dates": 640,
+        "added": {
+          "return_pct": 0.9931216406621107,
+          "win_pct": 50.70777529761905
+        },
+        "displaced": {
+          "return_pct": 1.531216802863153,
+          "win_pct": 51.22693452380952
+        },
+        "edge_pp": -0.5380951622010423
+      },
+      "market/2021-2025/rally/broad": {
+        "dates": 480,
+        "added": {
+          "return_pct": 0.9333343632674876,
+          "win_pct": 50.27876984126984
+        },
+        "displaced": {
+          "return_pct": 1.2709944788798395,
+          "win_pct": 51.410714285714285
+        },
+        "edge_pp": -0.3376601156123519
+      },
+      "market/2021-2025/sideways": {
+        "dates": 291,
+        "added": {
+          "return_pct": 0.5844107114435199,
+          "win_pct": 50.58132875143184
+        },
+        "displaced": {
+          "return_pct": 1.5566130661431703,
+          "win_pct": 49.31189657993782
+        },
+        "edge_pp": -0.9722023546996504
+      },
+      "market/2021-2025/sideways/broad": {
+        "dates": 151,
+        "added": {
+          "return_pct": 1.1422835216939498,
+          "win_pct": 52.102649006622514
+        },
+        "displaced": {
+          "return_pct": 2.3770344239886563,
+          "win_pct": 51.45537685272784
+        },
+        "edge_pp": -1.2347509022947065
+      },
+      "market/2021-2025/thin": {
+        "dates": 390,
+        "added": {
+          "return_pct": 0.7295546421343463,
+          "win_pct": 53.08852258852259
+        },
+        "displaced": {
+          "return_pct": 0.7109879757373588,
+          "win_pct": 49.02869352869353
+        },
+        "edge_pp": 0.018566666396987452
+      },
+      "market/2021-2025/sideways/thin": {
+        "dates": 140,
+        "added": {
+          "return_pct": -0.01729496246944398,
+          "win_pct": 48.94047619047619
+        },
+        "displaced": {
+          "return_pct": 0.6717300301812532,
+          "win_pct": 47.0
+        },
+        "edge_pp": -0.6890249926506972
+      },
+      "market/2021-2025/bear": {
+        "dates": 242,
+        "added": {
+          "return_pct": 1.3299101290792297,
+          "win_pct": 55.90712317985045
+        },
+        "displaced": {
+          "return_pct": 0.6513593554774223,
+          "win_pct": 49.60547028728847
+        },
+        "edge_pp": 0.6785507736018074
+      },
+      "market/2021-2025/bear/thin": {
+        "dates": 233,
+        "added": {
+          "return_pct": 1.316419344882417,
+          "win_pct": 56.12814224402207
+        },
+        "displaced": {
+          "return_pct": 0.6294410217928255,
+          "win_pct": 50.069487022276725
+        },
+        "edge_pp": 0.6869783230895916
+      },
+      "market/2021-2025/bear/broad": {
+        "dates": 9,
+        "added": {
+          "return_pct": 1.6791715421744853,
+          "win_pct": 50.18518518518519
+        },
+        "displaced": {
+          "return_pct": 1.2188006608675388,
+          "win_pct": 37.592592592592595
+        },
+        "edge_pp": 0.4603708813069465
+      },
+      "market/2021-2025/rally/thin": {
+        "dates": 17,
+        "added": {
+          "return_pct": -1.1634177752638815,
+          "win_pct": 45.588235294117645
+        },
+        "displaced": {
+          "return_pct": 2.1519616608509495,
+          "win_pct": 51.470588235294116
+        },
+        "edge_pp": -3.315379436114831
+      },
+      "market/2023-2025/bear": {
+        "dates": 143,
+        "added": {
+          "return_pct": -0.49531562687993624,
+          "win_pct": 49.58041958041958
+        },
+        "displaced": {
+          "return_pct": -0.8315747233569301,
+          "win_pct": 44.40559440559441
+        },
+        "edge_pp": 0.3362590964769938
+      },
+      "market/2023-2025/thin": {
+        "dates": 233,
+        "added": {
+          "return_pct": -1.0190233276224103,
+          "win_pct": 48.25464949928469
+        },
+        "displaced": {
+          "return_pct": -0.5327057886207522,
+          "win_pct": 44.15593705293276
+        },
+        "edge_pp": -0.4863175390016581
+      },
+      "market/2023-2025/bear/thin": {
+        "dates": 139,
+        "added": {
+          "return_pct": -0.40937074972652726,
+          "win_pct": 49.67625899280576
+        },
+        "displaced": {
+          "return_pct": -1.0129516507131655,
+          "win_pct": 44.02877697841727
+        },
+        "edge_pp": 0.6035809009866382
+      },
+      "market/2023-2025/sideways": {
+        "dates": 178,
+        "added": {
+          "return_pct": -0.26638156846779043,
+          "win_pct": 50.94101123595506
+        },
+        "displaced": {
+          "return_pct": 1.6037538144042307,
+          "win_pct": 49.20545746388443
+        },
+        "edge_pp": -1.870135382872021
+      },
+      "market/2023-2025/sideways/thin": {
+        "dates": 83,
+        "added": {
+          "return_pct": -2.041272984907944,
+          "win_pct": 46.14457831325301
+        },
+        "displaced": {
+          "return_pct": -0.3316828151480673,
+          "win_pct": 41.4859437751004
+        },
+        "edge_pp": -1.7095901697598765
+      },
+      "market/2023-2025/rally": {
+        "dates": 288,
+        "added": {
+          "return_pct": 1.6391897184208937,
+          "win_pct": 52.47271825396825
+        },
+        "displaced": {
+          "return_pct": 4.258478323835918,
+          "win_pct": 60.01901455026455
+        },
+        "edge_pp": -2.619288605415025
+      },
+      "market/2023-2025/rally/thin": {
+        "dates": 11,
+        "added": {
+          "return_pct": -1.0094766706068177,
+          "win_pct": 46.21212121212121
+        },
+        "displaced": {
+          "return_pct": 4.019045850707667,
+          "win_pct": 65.9090909090909
+        },
+        "edge_pp": -5.028522521314485
+      },
+      "market/2023-2025/broad": {
+        "dates": 376,
+        "added": {
+          "return_pct": 1.572534628750376,
+          "win_pct": 53.261461499493414
+        },
+        "displaced": {
+          "return_pct": 4.034880849833223,
+          "win_pct": 58.79179331306991
+        },
+        "edge_pp": -2.4623462210828464
+      },
+      "market/2023-2025/sideways/broad": {
+        "dates": 95,
+        "added": {
+          "return_pct": 1.2843130374746594,
+          "win_pct": 55.13157894736842
+        },
+        "displaced": {
+          "return_pct": 3.2947142381183436,
+          "win_pct": 55.9498746867168
+        },
+        "edge_pp": -2.010401200643684
+      },
+      "market/2023-2025/rally/broad": {
+        "dates": 277,
+        "added": {
+          "return_pct": 1.744371416180117,
+          "win_pct": 52.72133402097301
+        },
+        "displaced": {
+          "return_pct": 4.267986472588304,
+          "win_pct": 59.78511260099708
+        },
+        "edge_pp": -2.523615056408187
+      },
+      "market/2023-2025/bear/broad": {
+        "dates": 4,
+        "added": {
+          "return_pct": -3.4819001079608984,
+          "win_pct": 46.25
+        },
+        "displaced": {
+          "return_pct": 5.471273502272254,
+          "win_pct": 57.49999999999999
+        },
+        "edge_pp": -8.953173610233153
+      }
+    },
+    "25": {
+      "market/2016-2025/rally": {
+        "dates": 931,
+        "added": {
+          "return_pct": 1.126901784308977,
+          "win_pct": 52.09324331236254
+        },
+        "displaced": {
+          "return_pct": 0.6226511729480839,
+          "win_pct": 49.46064139941691
+        },
+        "edge_pp": 0.5042506113608931
+      },
+      "market/2016-2025/broad": {
+        "dates": 1186,
+        "added": {
+          "return_pct": 1.211773225142052,
+          "win_pct": 52.548883803099656
+        },
+        "displaced": {
+          "return_pct": 0.26881807537492625,
+          "win_pct": 48.36575523970127
+        },
+        "edge_pp": 0.9429551497671258
+      },
+      "market/2016-2025/rally/broad": {
+        "dates": 859,
+        "added": {
+          "return_pct": 1.1468188122824179,
+          "win_pct": 52.14840068739952
+        },
+        "displaced": {
+          "return_pct": 0.5853115774761161,
+          "win_pct": 49.26603470258883
+        },
+        "edge_pp": 0.5615072348063018
+      },
+      "market/2016-2020/rally": {
+        "dates": 414,
+        "added": {
+          "return_pct": 1.4799198784358594,
+          "win_pct": 54.637681159420296
+        },
+        "displaced": {
+          "return_pct": 0.04398901393894082,
+          "win_pct": 48.22061191626409
+        },
+        "edge_pp": 1.4359308644969186
+      },
+      "market/2016-2020/broad": {
+        "dates": 526,
+        "added": {
+          "return_pct": 1.5771244171886556,
+          "win_pct": 55.038022813688215
+        },
+        "displaced": {
+          "return_pct": -1.0255202900307416,
+          "win_pct": 45.91571609632446
+        },
+        "edge_pp": 2.6026447072193974
+      },
+      "market/2016-2020/rally/broad": {
+        "dates": 359,
+        "added": {
+          "return_pct": 1.461513322048346,
+          "win_pct": 54.7121634168988
+        },
+        "displaced": {
+          "return_pct": -0.07367305712967943,
+          "win_pct": 47.66016713091922
+        },
+        "edge_pp": 1.5351863791780256
+      },
+      "market/2016-2025/sideways": {
+        "dates": 587,
+        "added": {
+          "return_pct": 0.8429669135111845,
+          "win_pct": 53.38302101078932
+        },
+        "displaced": {
+          "return_pct": -0.18837547444990518,
+          "win_pct": 47.625943051837424
+        },
+        "edge_pp": 1.0313423879610897
+      },
+      "market/2016-2025/sideways/broad": {
+        "dates": 310,
+        "added": {
+          "return_pct": 1.335860782579917,
+          "win_pct": 53.685483870967744
+        },
+        "displaced": {
+          "return_pct": -0.45410892737412833,
+          "win_pct": 46.82718894009217
+        },
+        "edge_pp": 1.7899697099540453
+      },
+      "market/2016-2020/sideways": {
+        "dates": 296,
+        "added": {
+          "return_pct": 1.3441665047967346,
+          "win_pct": 56.89752252252253
+        },
+        "displaced": {
+          "return_pct": -1.6544907218693603,
+          "win_pct": 46.77927927927928
+        },
+        "edge_pp": 2.998657226666095
+      },
+      "market/2016-2020/sideways/broad": {
+        "dates": 159,
+        "added": {
+          "return_pct": 1.7596351675396338,
+          "win_pct": 55.81761006289309
+        },
+        "displaced": {
+          "return_pct": -2.8999415525323506,
+          "win_pct": 43.0293501048218
+        },
+        "edge_pp": 4.659576720071985
+      },
+      "market/2016-2025/thin": {
+        "dates": 776,
+        "added": {
+          "return_pct": 0.11969935955245066,
+          "win_pct": 52.168630338733436
+        },
+        "displaced": {
+          "return_pct": 0.0520584321502598,
+          "win_pct": 48.63340697103584
+        },
+        "edge_pp": 0.06764092740219085
+      },
+      "market/2016-2025/sideways/thin": {
+        "dates": 277,
+        "added": {
+          "return_pct": 0.29135283621404695,
+          "win_pct": 53.044524669073404
+        },
+        "displaced": {
+          "return_pct": 0.10901575445446009,
+          "win_pct": 48.51985559566787
+        },
+        "edge_pp": 0.18233708175958685
+      },
+      "market/2016-2020/thin": {
+        "dates": 386,
+        "added": {
+          "return_pct": -0.24225172114896018,
+          "win_pct": 52.469775474956826
+        },
+        "displaced": {
+          "return_pct": -0.35952193929780146,
+          "win_pct": 48.89032815198618
+        },
+        "edge_pp": 0.11727021814884128
+      },
+      "market/2016-2020/sideways/thin": {
+        "dates": 137,
+        "added": {
+          "return_pct": 0.8619802465768737,
+          "win_pct": 58.15085158150851
+        },
+        "displaced": {
+          "return_pct": -0.20904048774224016,
+          "win_pct": 51.131386861313864
+        },
+        "edge_pp": 1.0710207343191138
+      },
+      "market/2016-2025/bear": {
+        "dates": 444,
+        "added": {
+          "return_pct": -0.03134547610708867,
+          "win_pct": 51.73691548691549
+        },
+        "displaced": {
+          "return_pct": -0.2475140940750172,
+          "win_pct": 47.51581939081939
+        },
+        "edge_pp": 0.21616861796792852
+      },
+      "market/2016-2025/bear/thin": {
+        "dates": 427,
+        "added": {
+          "return_pct": -0.12141975189613616,
+          "win_pct": 51.72409947585591
+        },
+        "displaced": {
+          "return_pct": -0.15621924496010836,
+          "win_pct": 48.17609010817442
+        },
+        "edge_pp": 0.0347994930639722
+      },
+      "market/2016-2020/bear": {
+        "dates": 202,
+        "added": {
+          "return_pct": -1.358919980270025,
+          "win_pct": 48.226072607260726
+        },
+        "displaced": {
+          "return_pct": -1.0231749466461002,
+          "win_pct": 45.61056105610561
+        },
+        "edge_pp": -0.3357450336239247
+      },
+      "market/2016-2020/bear/thin": {
+        "dates": 194,
+        "added": {
+          "return_pct": -1.5443505422763908,
+          "win_pct": 47.98109965635739
+        },
+        "displaced": {
+          "return_pct": -0.7979226857141283,
+          "win_pct": 46.460481099656356
+        },
+        "edge_pp": -0.7464278565622625
+      },
+      "market/2016-2025/rally/thin": {
+        "dates": 72,
+        "added": {
+          "return_pct": 0.8892805755702895,
+          "win_pct": 51.43518518518518
+        },
+        "displaced": {
+          "return_pct": 1.068133291148367,
+          "win_pct": 51.782407407407405
+        },
+        "edge_pp": -0.17885271557807747
+      },
+      "market/2016-2020/rally/thin": {
+        "dates": 55,
+        "added": {
+          "return_pct": 1.6000644919470817,
+          "win_pct": 54.15151515151515
+        },
+        "displaced": {
+          "return_pct": 0.8120014414595713,
+          "win_pct": 51.87878787878788
+        },
+        "edge_pp": 0.7880630504875104
+      },
+      "market/2016-2025/bear/broad": {
+        "dates": 17,
+        "added": {
+          "return_pct": 2.2311083922413393,
+          "win_pct": 52.05882352941177
+        },
+        "displaced": {
+          "return_pct": -2.5406258924318457,
+          "win_pct": 30.93137254901961
+        },
+        "edge_pp": 4.771734284673185
+      },
+      "market/2016-2020/bear/broad": {
+        "dates": 8,
+        "added": {
+          "return_pct": 3.1377711483843496,
+          "win_pct": 54.166666666666664
+        },
+        "displaced": {
+          "return_pct": -6.48554227424642,
+          "win_pct": 25.0
+        },
+        "edge_pp": 9.623313422630769
+      },
+      "market/2021-2025/rally": {
+        "dates": 497,
+        "added": {
+          "return_pct": 0.609667638457597,
+          "win_pct": 49.41075021557919
+        },
+        "displaced": {
+          "return_pct": 1.0480867571000976,
+          "win_pct": 51.00843154163074
+        },
+        "edge_pp": -0.4384191186425006
+      },
+      "market/2021-2025/broad": {
+        "dates": 640,
+        "added": {
+          "return_pct": 0.7408463849553981,
+          "win_pct": 50.08017113095238
+        },
+        "displaced": {
+          "return_pct": 1.2776003718525568,
+          "win_pct": 50.74497767857142
+        },
+        "edge_pp": -0.5367539868971587
+      },
+      "market/2021-2025/rally/broad": {
+        "dates": 480,
+        "added": {
+          "return_pct": 0.6812086706863633,
+          "win_pct": 49.65029761904762
+        },
+        "displaced": {
+          "return_pct": 1.0180283345757135,
+          "win_pct": 50.99206349206349
+        },
+        "edge_pp": -0.33681966388935025
+      },
+      "market/2021-2025/sideways": {
+        "dates": 291,
+        "added": {
+          "return_pct": 0.333155645399422,
+          "win_pct": 49.80813287514319
+        },
+        "displaced": {
+          "return_pct": 1.3029307566021866,
+          "win_pct": 48.48715431189658
+        },
+        "edge_pp": -0.9697751112027646
+      },
+      "market/2021-2025/sideways/broad": {
+        "dates": 151,
+        "added": {
+          "return_pct": 0.8896347745759766,
+          "win_pct": 51.44039735099337
+        },
+        "displaced": {
+          "return_pct": 2.1213042342163178,
+          "win_pct": 50.82623777988017
+        },
+        "edge_pp": -1.231669459640341
+      },
+      "market/2021-2025/thin": {
+        "dates": 390,
+        "added": {
+          "return_pct": 0.4779381214774368,
+          "win_pct": 51.870573870573864
+        },
+        "displaced": {
+          "return_pct": 0.459417466455264,
+          "win_pct": 48.379120879120876
+        },
+        "edge_pp": 0.018520655022172816
+      },
+      "market/2021-2025/sideways/thin": {
+        "dates": 140,
+        "added": {
+          "return_pct": -0.2670468439267191,
+          "win_pct": 48.04761904761905
+        },
+        "displaced": {
+          "return_pct": 0.42025650574694534,
+          "win_pct": 45.964285714285715
+        },
+        "edge_pp": -0.6873033496736645
+      },
+      "market/2021-2025/bear": {
+        "dates": 242,
+        "added": {
+          "return_pct": 1.0767952257148663,
+          "win_pct": 54.667453758362846
+        },
+        "displaced": {
+          "return_pct": 0.3999383531124157,
+          "win_pct": 49.10615899252263
+        },
+        "edge_pp": 0.6768568726024506
+      },
+      "market/2021-2025/bear/thin": {
+        "dates": 233,
+        "added": {
+          "return_pct": 1.0633380735706854,
+          "win_pct": 54.8405885959534
+        },
+        "displaced": {
+          "return_pct": 0.3780746069981743,
+          "win_pct": 49.60453709380748
+        },
+        "edge_pp": 0.6852634665725111
+      },
+      "market/2021-2025/bear/broad": {
+        "dates": 9,
+        "added": {
+          "return_pct": 1.4251859423364412,
+          "win_pct": 50.18518518518519
+        },
+        "displaced": {
+          "return_pct": 0.9659664469588874,
+          "win_pct": 36.2037037037037
+        },
+        "edge_pp": 0.4592194953775538
+      },
+      "market/2021-2025/rally/thin": {
+        "dates": 17,
+        "added": {
+          "return_pct": -1.4103144480016858,
+          "win_pct": 42.64705882352941
+        },
+        "displaced": {
+          "return_pct": 1.8967951577885884,
+          "win_pct": 51.470588235294116
+        },
+        "edge_pp": -3.3071096057902745
+      },
+      "market/2023-2025/bear": {
+        "dates": 143,
+        "added": {
+          "return_pct": -0.7438765132697615,
+          "win_pct": 48.58974358974359
+        },
+        "displaced": {
+          "return_pct": -1.0792969067846008,
+          "win_pct": 43.88111888111888
+        },
+        "edge_pp": 0.3354203935148393
+      },
+      "market/2023-2025/thin": {
+        "dates": 233,
+        "added": {
+          "return_pct": -1.2662767343529102,
+          "win_pct": 46.89556509298999
+        },
+        "displaced": {
+          "return_pct": -0.7811748830295977,
+          "win_pct": 43.42632331902718
+        },
+        "edge_pp": -0.4851018513233125
+      },
+      "market/2023-2025/bear/thin": {
+        "dates": 139,
+        "added": {
+          "return_pct": -0.6581462750355753,
+          "win_pct": 48.65707434052758
+        },
+        "displaced": {
+          "return_pct": -1.260221372514357,
+          "win_pct": 43.489208633093526
+        },
+        "edge_pp": 0.6020750974787816
+      },
+      "market/2023-2025/sideways": {
+        "dates": 178,
+        "added": {
+          "return_pct": -0.5155143103146523,
+          "win_pct": 49.86423220973783
+        },
+        "displaced": {
+          "return_pct": 1.3499508763406305,
+          "win_pct": 48.3908507223114
+        },
+        "edge_pp": -1.8654651866552827
+      },
+      "market/2023-2025/sideways/thin": {
+        "dates": 83,
+        "added": {
+          "return_pct": -2.2859741792030466,
+          "win_pct": 44.63855421686747
+        },
+        "displaced": {
+          "return_pct": -0.5806551231341883,
+          "win_pct": 40.34136546184739
+        },
+        "edge_pp": -1.7053190560688583
+      },
+      "market/2023-2025/rally": {
+        "dates": 288,
+        "added": {
+          "return_pct": 1.3853014895032023,
+          "win_pct": 51.73776455026455
+        },
+        "displaced": {
+          "return_pct": 3.998055686291665,
+          "win_pct": 59.668485449735456
+        },
+        "edge_pp": -2.6127541967884627
+      },
+      "market/2023-2025/rally/thin": {
+        "dates": 11,
+        "added": {
+          "return_pct": -1.2567536364027487,
+          "win_pct": 41.66666666666667
+        },
+        "displaced": {
+          "return_pct": 3.759218023066999,
+          "win_pct": 65.9090909090909
+        },
+        "edge_pp": -5.015971659469748
+      },
+      "market/2023-2025/broad": {
+        "dates": 376,
+        "added": {
+          "return_pct": 1.3188122857648041,
+          "win_pct": 52.65419199594732
+        },
+        "displaced": {
+          "return_pct": 3.7750148503093888,
+          "win_pct": 58.3903242147923
+        },
+        "edge_pp": -2.4562025645445846
+      },
+      "market/2023-2025/sideways/broad": {
+        "dates": 95,
+        "added": {
+          "return_pct": 1.031308522503629,
+          "win_pct": 54.42982456140351
+        },
+        "displaced": {
+          "return_pct": 3.0366908548291565,
+          "win_pct": 55.42355889724311
+        },
+        "edge_pp": -2.0053823323255275
+      },
+      "market/2023-2025/rally/broad": {
+        "dates": 277,
+        "added": {
+          "return_pct": 1.4902206461276264,
+          "win_pct": 52.13769984528107
+        },
+        "displaced": {
+          "return_pct": 4.007540214434161,
+          "win_pct": 59.42066357228812
+        },
+        "edge_pp": -2.5173195683065344
+      },
+      "market/2023-2025/bear/broad": {
+        "dates": 4,
+        "added": {
+          "return_pct": -3.72300229190773,
+          "win_pct": 46.25
+        },
+        "displaced": {
+          "return_pct": 5.207828277324433,
+          "win_pct": 57.49999999999999
+        },
+        "edge_pp": -8.930830569232164
+      }
+    }
+  }
+}
