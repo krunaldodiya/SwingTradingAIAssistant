@@ -338,3 +338,49 @@ def test_end_to_end_offline_planner_parity(stress, cash):
             evening, {**case, "extra_bps": 25 - stress}, case["action_states"]
         )
     assert engine.paper_digest(evening) == digest
+
+
+@pytest.mark.parametrize("stress", [0, 25])
+def test_retention_leaves_incumbent_vs_control(stress):
+    case = sealed_case()
+    case.update(ranking=["A", "B", "C"], holdings={"C": 200}, extra_bps=stress)
+    case["symbols"]["C"] = ("INE003A01010", "industry")
+    case["closes"]["C"] = 100
+    case["action_states"]["C"] = "ACTION_COVERAGE_VERIFIED"
+    old = shadow.evening(case, profile=shadow.ORIGINAL)
+    new = shadow.evening(case, profile=shadow.RETENTION)
+    assert old["targets"] == ["A", "B"]
+    assert old["plan"]["reductions"] == [{"symbol": "C", "shares": 200}]
+    assert new["targets"] == ["C", "A"]
+    assert new["plan"]["reductions"] == []
+    assert new["plan"]["additions"][0]["shares"] == 216
+    with pytest.raises(ValueError, match="mismatch"):
+        shadow.morning(new, case, case["action_states"], profile=shadow.ORIGINAL)
+
+
+@pytest.mark.parametrize("stress", [0, 25])
+@pytest.mark.parametrize("profile", [shadow.ORIGINAL, shadow.RETENTION])
+def test_partial_funding_no_morning_refill(profile, stress):
+    case = sealed_case()
+    case.update(
+        cash=250000,
+        pending_cash=220000,
+        extra_bps=stress,
+        ranking=["B", "A"],
+        shortlist=["B", "A"],
+    )
+    receipt = shadow.evening(case, profile=profile)
+    digest = shadow.research.paper_digest(receipt)
+    first, partial = receipt["plan"]["additions"]
+    assert first["symbol"] == "B" and first["shares"] == 198
+    assert partial["symbol"] == "A" and 0 < partial["shares"] < 200
+    assert receipt["plan"]["unreserved_demand"] == {"A": 200 - partial["shares"]}
+    assert receipt["plan"]["cash_reserved_inr"] <= 30000
+    projected = shadow.morning(
+        receipt, case, {"A": "ACTION_COVERAGE_VERIFIED"}, profile=profile
+    )
+    assert projected["additions"] == [partial]
+    assert projected["cash_reserved_inr"] == partial["maximum_reserved_inr"]
+    assert shadow.research.paper_digest(receipt) == digest
+    with pytest.raises(ValueError, match="mismatch"):
+        shadow.morning(receipt, case, case["action_states"])

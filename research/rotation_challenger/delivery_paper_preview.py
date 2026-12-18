@@ -6,6 +6,7 @@ from math import isfinite
 from re import fullmatch
 from types import SimpleNamespace
 
+import delivery_bear_hold
 import delivery_costs as delivery
 import portfolio_research as research
 
@@ -81,7 +82,13 @@ def preview(
     return report
 
 
-def targets(case):
+ORIGINAL = "rank-first-daily"
+RETENTION = "rank-first-daily-weak-retention"
+
+
+def targets(case, *, profile=None):
+    if profile is not None and profile not in (ORIGINAL, RETENTION):
+        raise ValueError("unknown delivery research profile")
     ranking = case["ranking"]
     industries = {name: values[1] for name, values in case["symbols"].items()}
     median = case["median_pct"]
@@ -112,13 +119,17 @@ def targets(case):
         industries,
         veto,
     )
+    if profile == RETENTION:
+        weights = delivery_bear_hold.adjust(
+            median, case["holdings"], ranking, weights, industries, veto
+        )
     return list(weights), next(iter(weights.values()), 0) * 1000
 
 
-def evening(case):
+def evening(case, *, profile=None):
     """Rebuild a shadow reservation from upstream verified inputs, without storing orders."""
 
-    names, exposure = targets(case)
+    names, exposure = targets(case, profile=profile)
     symbols = case["symbols"]
     book = case["holdings"]
     universe = set(names) | set(book)
@@ -154,16 +165,17 @@ def evening(case):
         pending_cash=case["pending_cash"],
     )
     return {
-        "schema": "delivery-shadow-v1",
+        "schema": "delivery-shadow-v1" if profile is None else "delivery-shadow-v2",
+        **({"profile": profile} if profile is not None else {}),
         "targets": names,
         "inputs": research.paper_digest(case),
         "plan": plan,
     }
 
 
-def morning(receipt, case, updated_states):
+def morning(receipt, case, updated_states, *, profile=None):
     """Reproduce the prior decision first. Missing or adverse evidence can only remove buys."""
-    replay = evening(case)
+    replay = evening(case, profile=profile)
     if research.paper_digest(receipt) != research.paper_digest(replay):
         raise ValueError("evening delivery mismatch")
     plan = replay["plan"]
@@ -175,6 +187,7 @@ def morning(receipt, case, updated_states):
     return {
         "shadow_only": True,
         "evening_digest": research.paper_digest(receipt),
+        **({"profile": profile} if profile is not None else {}),
         "additions": retained,
         "cash_reserved_inr": sum(entry["maximum_reserved_inr"] for entry in retained),
     }
@@ -261,17 +274,19 @@ def _rebuild(root, day, saved):
     )
 
 
-def ranked_preview(root, day, calendar, cutoff, case):
+def ranked_preview(root, day, calendar, cutoff, case, *, profile=None):
     """Offline only. Bind a supplied shadow account to a verified daily source."""
     _, saved, _, _, _ = research.paper_daily_source(
         root, day, calendar, cutoff, ranked_source=True
     )
     diagnostic, members, raw = _rebuild(root, day, saved)
     roster = {name: (isin, sector) for isin, (name, sector) in members.items()}
-    return _bound_preview(saved, diagnostic, roster, raw, case)
+    return _bound_preview(saved, diagnostic, roster, raw, case, profile=profile)
 
 
-def _bound_preview(saved, diagnostic, roster, raw, case, *, confirmed_session=None):
+def _bound_preview(
+    saved, diagnostic, roster, raw, case, *, confirmed_session=None, profile=None
+):
     if not diagnostic["pool_sealed"] or "ranked_pool" not in saved:
         raise ValueError("full ranked receipt required")
     research.verify_paper_ranked_pool(saved, roster)
@@ -304,7 +319,7 @@ def _bound_preview(saved, diagnostic, roster, raw, case, *, confirmed_session=No
         )
     ):
         raise ValueError("shadow inputs differ from verified daily evidence")
-    return evening(case)
+    return evening(case, profile=profile)
 
 
 def _verified_forward(brief, retained, saved, following, cutoff):
@@ -332,7 +347,7 @@ def _verified_forward(brief, retained, saved, following, cutoff):
     return evidence["confirmed_session"]
 
 
-def audit_cash_handoff(root, following, cutoff, *, extra_bps=0):
+def audit_cash_handoff(root, following, cutoff, *, extra_bps=0, profile=None):
     """Reprice a verified all-cash daily handoff offline. Never create or advance custody."""
     if cutoff.utcoffset() is None:
         raise ValueError("explicit timezone required")
@@ -386,9 +401,15 @@ def audit_cash_handoff(root, following, cutoff, *, extra_bps=0):
         "extra_bps": extra_bps,
     }
     shadow = _bound_preview(
-        saved, diagnostic, roster, raw, case, confirmed_session=confirmed
+        saved,
+        diagnostic,
+        roster,
+        raw,
+        case,
+        confirmed_session=confirmed,
+        profile=profile,
     )
-    projection = morning(shadow, case, brief["action_states"])
+    projection = morning(shadow, case, brief["action_states"], profile=profile)
     return {
         "shadow_only": True,
         "observed_purchases": 0,
