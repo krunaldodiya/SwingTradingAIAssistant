@@ -1,0 +1,24 @@
+{
+  "results": {
+    "0": {
+      "sessions": 2960,
+      "fills": 13216,
+      "days_with_deferred": 617,
+      "days_with_restricted": 6,
+      "end_deferred": 4
+    },
+    "25": {
+      "sessions": 2960,
+      "fills": 13204,
+      "days_with_deferred": 615,
+      "days_with_restricted": 6,
+      "end_deferred": 4
+    }
+  },
+  "carry": "a8bad183831d146591583fd28cc50905bbe239c847343da776baa7559954387e",
+  "settlement": "35dd4a9411ca7e833a929b6a10bcf4bd57b3ffd15b89fdce92b6ef7d9a279fc1",
+  "runner": "72464f0073ff11170b3e1f51aea9b2f438c4e6aca732a50afb0d82c6dcf552b2",
+  "bridge": "f2e505a355eb90444c582cd9602f5ab0455748dbf81c2d4e2bdbb8a8ed543d98",
+  "view": "ed163152280daa03f3cb627f37b601de2f3df0efdaa5674c359aaf35bcba9dd6",
+  "control": "caede25cd1e994a39899afce1ef20a2bd287d6868baee327a8882873e3e5bf65"
+}
