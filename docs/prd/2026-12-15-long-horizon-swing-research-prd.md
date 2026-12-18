@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Nifty 200 priority evidence · 18 December 2026 IST.** [Historical coverage and Friday overlap](../../research/rotation_challenger/daily_nifty200_coverage.md) found no derived roster on 1,546 of 2,961 dates. Do not substitute current membership or interpret missing history as nonmembership. Evaluate observable liquidity independently.
 - **Component result · 18 December 2026 IST.** [Mixed portfolios](../../research/rotation_challenger/delivery_resilience_parts_v1.md) attribute most of the lift to the shortlist, with insufficient robustness outside 2021. Do not promote. Before any Nifty 200 priority test, verify dated coverage and exclude stale or future constituent labels.
 - **Attribution · 18 December 2026 IST.** Cross the original and declining-day shortlists with original and declining-day incumbent priority. Require identical top-twenty membership, original and combined control reproduction, both costs, and separate early and late results. No threshold search.
 - **Down-day strength result · 18 December 2026 IST.** [Keep experimental](../../research/rotation_challenger/delivery_resilience_v1.md). Ten-year net CAGR rose to 15.81%, but omitting 2021 reduced its lead to 0.20 points. The full-period trial reduced win rate and exceeded the drawdown ceiling. Isolate the effect of new selection from the effect of changed retention before further use.
