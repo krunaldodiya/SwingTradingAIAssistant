@@ -1,0 +1,580 @@
+{
+  "cases": [
+    {
+      "eq_ticker": "SOLARINDS",
+      "factor": 5,
+      "notice_isin": "INE343H01011",
+      "notice_symbol": "SOLARINDS",
+      "prior_month": "2016-06",
+      "quotes": [
+        {
+          "close": "3245.8",
+          "isin": "INE343H01011",
+          "session": "2016-07-12",
+          "sha256": "7b624215fc13e61f5f61012e5f41d278acf128b1cf6e3a7561013a326fdf7c5d"
+        },
+        {
+          "close": "649.55",
+          "isin": "INE343H01011",
+          "session": "2016-07-13",
+          "sha256": "5baaffcbe4253d9d1e831f5215c57919d20510d7df442ca902f6820a9267ab62"
+        },
+        {
+          "close": "688.7",
+          "isin": "INE343H01029",
+          "session": "2016-07-14",
+          "sha256": "754cdf1c9ac5e639d895a76cc46e470ab755d0056fa99fdf6221c4cc5f8a8d9d"
+        }
+      ],
+      "roster": "matched",
+      "roster_sha256": "9b8c653b15ed80556c7fc29c95e402be2a84784c8c0ce915193d9e61f7df76f4",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "CAPLIPOINT",
+      "factor": 5,
+      "notice_isin": "INE475E01018",
+      "notice_symbol": "CAPLIPOINT",
+      "prior_month": "2016-09",
+      "quotes": [
+        {
+          "close": "1455",
+          "isin": "INE475E01018",
+          "session": "2016-10-18",
+          "sha256": "7d2515bfadf81d6fb532ae605c0abc0481bf5b4ebd3558f090f1f70210291cce"
+        },
+        {
+          "close": "292.9",
+          "isin": "INE475E01018",
+          "session": "2016-10-19",
+          "sha256": "847318403e283ec6500b59a94dfcf58447982ad5337be36e3e5f05fd6fa5bea5"
+        },
+        {
+          "close": "351.45",
+          "isin": "INE475E01026",
+          "session": "2016-10-20",
+          "sha256": "f69a4232686385f4178a9aa92c661447ad0a94daf0d5a8474cc751420fcbb3c5"
+        }
+      ],
+      "roster": "matched",
+      "roster_sha256": "de6b2959a392130ba7025f300db78fe3efb340cad7f907b7d72e26e9f78952ca",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "VIJIFIN",
+      "factor": 10,
+      "notice_isin": "INE159N01019",
+      "notice_symbol": "VIJIFIN",
+      "prior_month": "2016-09",
+      "quotes": [
+        {
+          "close": "180.8",
+          "isin": "INE159N01019",
+          "session": "2016-10-24",
+          "sha256": "26d2842b529d321489f7616ba2a41eade7ad292b9710b1e7c6e25edad0e9b746"
+        },
+        {
+          "close": "17.85",
+          "isin": "INE159N01019",
+          "session": "2016-10-25",
+          "sha256": "2141aecb42800247d89641960f7ea5690c57d95b6c8c1840eb8e846e1ec1599c"
+        },
+        {
+          "close": "18.9",
+          "isin": "INE159N01027",
+          "session": "2016-10-26",
+          "sha256": "606e4bc8ea9bcc78e7183e5c5a66bae8cf0aa499c2af18001f47bda4302a97d8"
+        }
+      ],
+      "roster": "absent",
+      "roster_sha256": "de6b2959a392130ba7025f300db78fe3efb340cad7f907b7d72e26e9f78952ca",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "BHAGERIA",
+      "factor": 2,
+      "notice_isin": "INE354C01019",
+      "notice_symbol": "BHAGERIA",
+      "prior_month": "2016-09",
+      "quotes": [
+        {
+          "close": "710.55",
+          "isin": "INE354C01019",
+          "session": "2016-10-25",
+          "sha256": "2141aecb42800247d89641960f7ea5690c57d95b6c8c1840eb8e846e1ec1599c"
+        },
+        {
+          "close": "373.05",
+          "isin": "INE354C01019",
+          "session": "2016-10-26",
+          "sha256": "606e4bc8ea9bcc78e7183e5c5a66bae8cf0aa499c2af18001f47bda4302a97d8"
+        },
+        {
+          "close": "391.7",
+          "isin": "INE354C01027",
+          "session": "2016-10-27",
+          "sha256": "aedef70a1898341759d6d0edbf2c8ef642110618ebffcf3db9576c9cc7f7ca1f"
+        }
+      ],
+      "roster": "absent",
+      "roster_sha256": "de6b2959a392130ba7025f300db78fe3efb340cad7f907b7d72e26e9f78952ca",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "ICIL",
+      "factor": 5,
+      "notice_isin": "INE483B01018",
+      "notice_symbol": "ICIL",
+      "prior_month": "2016-10",
+      "quotes": [
+        {
+          "close": "799.8",
+          "isin": "INE483B01018",
+          "session": "2016-11-10",
+          "sha256": "cbd0e3d96479ef35d5fddc6ea709996b6ad7878a731137035fdeed063e044916"
+        },
+        {
+          "close": "150.05",
+          "isin": "INE483B01018",
+          "session": "2016-11-11",
+          "sha256": "86a642c650f04ca520f4d7b09293db123fae9492f311da3b8de10c1f02d50037"
+        },
+        {
+          "close": "142.45",
+          "isin": "INE483B01026",
+          "session": "2016-11-15",
+          "sha256": "a3ea7a045ef6d2ba2b1ff76a7aaeda480e4122c9177f1e907401cf68e7519185"
+        }
+      ],
+      "roster": "matched",
+      "roster_sha256": "624bd08a6d07f13d01f9140d387775806fb3ed97fe04c88935b7e0d4937d2647",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "KARURVYSYA",
+      "factor": 5,
+      "notice_isin": "INE036D01010",
+      "notice_symbol": "KARURVYSYA",
+      "prior_month": "2016-10",
+      "quotes": [
+        {
+          "close": "455.15",
+          "isin": "INE036D01010",
+          "session": "2016-11-16",
+          "sha256": "1138666faf54a526a0065b302da85441f8d3ddc2a03cc89e2f75f294f1786968"
+        },
+        {
+          "close": "90.9",
+          "isin": "INE036D01010",
+          "session": "2016-11-17",
+          "sha256": "088c51d7decb7f8acab04d6f95d8d0d8ac1589fba73aee8a6414a78c60535c7e"
+        },
+        {
+          "close": "90.95",
+          "isin": "INE036D01028",
+          "session": "2016-11-18",
+          "sha256": "e88f7b5d5fb4bbec80ddd7214b955eb1f4efc46afdb860eac288b7094d014ddd"
+        }
+      ],
+      "roster": "matched",
+      "roster_sha256": "624bd08a6d07f13d01f9140d387775806fb3ed97fe04c88935b7e0d4937d2647",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "CGCL",
+      "factor": 5,
+      "notice_isin": "INE180C01018",
+      "notice_symbol": "CGCL",
+      "prior_month": "2016-10",
+      "quotes": [
+        {
+          "close": "278.5",
+          "isin": "INE180C01018",
+          "session": "2016-11-22",
+          "sha256": "d52e8739412d7984f9c5dc4afb08681069cc3fd6b1633d0ccaa5b19dacd31275"
+        },
+        {
+          "close": "58.45",
+          "isin": "INE180C01018",
+          "session": "2016-11-23",
+          "sha256": "186140a15f0b27bcb72c75d38e0eb591f05b6875c80d6db21b96082708384ba1"
+        },
+        {
+          "close": "61.35",
+          "isin": "INE180C01026",
+          "session": "2016-11-24",
+          "sha256": "47d82e6bbeb93f884447560180773b80d2bdbdab7ec5917c71641cee27c11c18"
+        }
+      ],
+      "roster": "absent",
+      "roster_sha256": "624bd08a6d07f13d01f9140d387775806fb3ed97fe04c88935b7e0d4937d2647",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "KPRMILL",
+      "factor": 2,
+      "notice_isin": "INE930H01015",
+      "notice_symbol": "KPRMILL",
+      "prior_month": "2016-10",
+      "quotes": [
+        {
+          "close": "1129.9",
+          "isin": "INE930H01015",
+          "session": "2016-11-28",
+          "sha256": "7c3c3a10cbb0345e41aa6fd73ca277c3fce8c67b4609c0bc7e4a932f4cf4b475"
+        },
+        {
+          "close": "603.35",
+          "isin": "INE930H01015",
+          "session": "2016-11-29",
+          "sha256": "7f78c18f80a1e391bfd13d23ece13a5c9b62f248190133c161c20fd18e6ee4c8"
+        },
+        {
+          "close": "599.75",
+          "isin": "INE930H01023",
+          "session": "2016-11-30",
+          "sha256": "7ed6faf0c8641b46256b77f5bf534e04ea2e83dc4284cd78905a288549ddf1af"
+        }
+      ],
+      "roster": "matched",
+      "roster_sha256": "624bd08a6d07f13d01f9140d387775806fb3ed97fe04c88935b7e0d4937d2647",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "KNRCON",
+      "factor": 5,
+      "notice_isin": "INE634I01011",
+      "notice_symbol": "KNRCON",
+      "prior_month": "2016-11",
+      "quotes": [
+        {
+          "close": "804.15",
+          "isin": "INE634I01011",
+          "session": "2016-12-12",
+          "sha256": "f61028cefe47a941c36d91ad6683a2feb8ec204792c09fd3cd51f38abcf8babc"
+        },
+        {
+          "close": "170.25",
+          "isin": "INE634I01011",
+          "session": "2016-12-13",
+          "sha256": "78a480418adcbefab6509d7c647525d30f720c1591cebe8fd6bbb4d474ca736f"
+        },
+        {
+          "close": "172.7",
+          "isin": "INE634I01029",
+          "session": "2016-12-14",
+          "sha256": "a2909d299cb923ded4ab7d29269e04a2fcda147e7ccfec898f81a467e0a36f1e"
+        }
+      ],
+      "roster": "absent",
+      "roster_sha256": "d3e448c91f55109283f18519d7757ecef5dd94b3b7e1b51e315817ee2457ba29",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "ALANKIT",
+      "factor": 2,
+      "notice_isin": "INE914E01024",
+      "notice_symbol": "ALANKIT",
+      "prior_month": "2016-11",
+      "quotes": [
+        {
+          "close": "64.35",
+          "isin": "INE914E01032",
+          "session": "2016-12-14",
+          "sha256": "a2909d299cb923ded4ab7d29269e04a2fcda147e7ccfec898f81a467e0a36f1e"
+        },
+        {
+          "close": "36.1",
+          "isin": "INE914E01032",
+          "session": "2016-12-15",
+          "sha256": "4b36f3c98b825a1a66149f1cad303efc38c1d1e2768267bbebd84290e42af2dc"
+        },
+        {
+          "close": "36.95",
+          "isin": "INE914E01040",
+          "session": "2016-12-16",
+          "sha256": "26d16ca4ec46b6cdeeed384f05cba05a26dd32603053ba40362d6f1c1f894c5e"
+        }
+      ],
+      "roster": "absent",
+      "roster_sha256": "d3e448c91f55109283f18519d7757ecef5dd94b3b7e1b51e315817ee2457ba29",
+      "status": "identity_review"
+    },
+    {
+      "eq_ticker": "GULPOLY",
+      "factor": 5,
+      "notice_isin": "INE255D01016",
+      "notice_symbol": "GULPOLY",
+      "prior_month": "2016-11",
+      "quotes": [
+        {
+          "close": "371.25",
+          "isin": "INE255D01016",
+          "session": "2016-12-26",
+          "sha256": "e7b6e561e62a3fb9973f8087f690233d4e26aece20107200626f8075aa424d8c"
+        },
+        {
+          "close": "74.1",
+          "isin": "INE255D01016",
+          "session": "2016-12-27",
+          "sha256": "23262e93fd8adfae0bc11d5ca5e38766b64eaaca27fb333e11f96de15b8dc972"
+        },
+        {
+          "close": "73.55",
+          "isin": "INE255D01024",
+          "session": "2016-12-28",
+          "sha256": "d7dfc2bb811b55132a7ed8a2a4fc40076c32e43ffd10d793da69a19adeabb62f"
+        }
+      ],
+      "roster": "absent",
+      "roster_sha256": "d3e448c91f55109283f18519d7757ecef5dd94b3b7e1b51e315817ee2457ba29",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "JSWSTEEL",
+      "factor": 10,
+      "notice_isin": "INE019A01020",
+      "notice_symbol": "JSWSTEEL",
+      "prior_month": "2016-12",
+      "quotes": [
+        {
+          "close": "1644.55",
+          "isin": "INE019A01020",
+          "session": "2017-01-03",
+          "sha256": "5d96497723ce652976b5202026427e7742fe5086c7efee883ee76dd5a73c956c"
+        },
+        {
+          "close": "163.05",
+          "isin": "INE019A01020",
+          "session": "2017-01-04",
+          "sha256": "424612344b240079234a4ba24a65fd82b177031558470966bef1f3120d6ff8a8"
+        },
+        {
+          "close": "175.65",
+          "isin": "INE019A01038",
+          "session": "2017-01-05",
+          "sha256": "e433ed3e0344f9e149126132f0a282ab038d735ec7426e7b39e6e18154143636"
+        }
+      ],
+      "roster": "matched",
+      "roster_sha256": "5a85ef8774963d2ec7a60e8ea38c5fe25394fb217de26bb18e777ccdf81e85f4",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "STERTOOLS",
+      "factor": 5,
+      "notice_isin": "INE334A01015",
+      "notice_symbol": "STERTOOLS",
+      "prior_month": "2016-12",
+      "quotes": [
+        {
+          "close": "949",
+          "isin": "INE334A01015",
+          "session": "2017-01-06",
+          "sha256": "bdedec2c1372618c8808b32a831ec63fae6996ebdab3ee5e98e8267b4e491e30"
+        },
+        {
+          "close": "195.4",
+          "isin": "INE334A01015",
+          "session": "2017-01-09",
+          "sha256": "f818bf93e1beaa09f049ec3c968d8f73bd0bfc08134aa2ccb8d09085619ca016"
+        },
+        {
+          "close": "193.45",
+          "isin": "INE334A01023",
+          "session": "2017-01-10",
+          "sha256": "a3c0737a0d2309225b1e6ea6261b77988adf25cc21e59f4d8637c413d4fbae99"
+        }
+      ],
+      "roster": "absent",
+      "roster_sha256": "5a85ef8774963d2ec7a60e8ea38c5fe25394fb217de26bb18e777ccdf81e85f4",
+      "status": "candidate"
+    },
+    {
+      "eq_ticker": "DAAWAT",
+      "factor": 10,
+      "notice_isin": "INE818H01020",
+      "notice_symbol": "LTFOODS",
+      "prior_month": "2017-01",
+      "quotes": [
+        {
+          "close": "470.15",
+          "isin": "INE818H01012",
+          "session": "2017-02-06",
+          "sha256": "4f21b46afd3ac32fe8c9133fe2a6d82507667cb826b84efe69b980400c7fbaae"
+        },
+        {
+          "close": "50.7",
+          "isin": "INE818H01012",
+          "session": "2017-02-07",
+          "sha256": "2dbfe35585047e5697ba1312d8ed20a6ec5d6f668fdc9b56688537572c1be5d2"
+        },
+        {
+          "close": "60.8",
+          "isin": "INE818H01020",
+          "session": "2017-02-08",
+          "sha256": "39692647fa71bb6e81b5dd142a0db07b8b4ba5fa6f54c399fe34e28183a50dfc"
+        }
+      ],
+      "roster": "absent",
+      "roster_sha256": "9619db23d3de3e26c2987a384edb9dbbebbb5687a579bc603b2ebab8f396ef9f",
+      "status": "identity_review"
+    }
+  ],
+  "ledger": "1bb3772dd303a02ad4f6307725ac8c8607571b6701725da5e92eeb7bd83a55ef",
+  "other_screen_hits": {
+    "Agm/Spl Div- Rs.5/- Div-7.5/-": 1,
+    "Buyback Of Bonds": 1,
+    "Payment Of Amount Of Buyback To Bondholders": 1,
+    "Payment Of Interest & Buyback Amount To Bondholders": 1
+  },
+  "parser": "023f37b593032eafdb455ed87b42d0855318384227acb74ea3fb4e56947c6b40",
+  "runner": "fe5fcb294511a400c3285e2b129451a2f923862bd3abe779dd9afcb7d31627d4",
+  "years": {
+    "2013": {
+      "abbreviated": 0,
+      "receipts": [
+        "640ce836a80b836e8df4a97bbffa401f5e3ada369844b13c8928a3b5eaee9374",
+        "f4a070b9038f68529336175394c677782258a2bf0d86fba58ec1ef397a267901"
+      ],
+      "rows": 3796
+    },
+    "2014": {
+      "abbreviated": 0,
+      "receipts": [
+        "8ed3ed0e5a9a2646434890cd95073692e47beb71e3fed5f9f825b6eab8b86546",
+        "952f5a441c47d780401e8b2309eecb63976189b70341cc08c314226acc40bac4"
+      ],
+      "rows": 3862
+    },
+    "2015": {
+      "abbreviated": 0,
+      "receipts": [
+        "8c2343957868ba3df9d2d7f2bb7fafa68147aaa7c6171cfd48f65e3b98a10701",
+        "cca9ac2b5d4b5f3270876b03efa0ec2c61df62e1c89ae851b08e34186e18e447"
+      ],
+      "rows": 3822
+    },
+    "2016": {
+      "abbreviated": 11,
+      "receipts": [
+        "082a9dec86957448951e9c3d50c6e41cc08cc676ad555d8d97e8e38ba1e54104",
+        "2df745df5ea045781905b6e267da23f65da6892451cd1c3114ee3c4eef0efa4c"
+      ],
+      "rows": 4212
+    },
+    "2017": {
+      "abbreviated": 3,
+      "receipts": [
+        "10acebf4a9dc692aae1ffb7e23d0e3b0b412bde43ffce169aef179922ee016d2",
+        "36ceea63061b3ec8d591b3ba4b8c543419cc7eea97321965fb75d11e72e5851b"
+      ],
+      "rows": 4050
+    },
+    "2018": {
+      "abbreviated": 0,
+      "receipts": [
+        "040a50373282fffc44d650669169bfd9bd066531498bd2b60d415fa37f71420d",
+        "bd74f8f87be3354796a78e2fb6357c66cb893865379837b37503990a7e66c28c"
+      ],
+      "rows": 4024
+    },
+    "2019": {
+      "abbreviated": 0,
+      "receipts": [
+        "b6a5b7cf6ff31d640f7c36f9c048e300a754cce93ca4588e04f1d4e2e156c81d",
+        "c071e56e474feaafd8792c8def321aed3ed2290555dca43f76a38c0f421c7a35"
+      ],
+      "rows": 4296
+    },
+    "2020": {
+      "abbreviated": 0,
+      "receipts": [
+        "678e037c2431867bb237fc13d8320e0707acc43065a02737bfa2c9b925cc491d",
+        "ce943524aaab351080273269eb411f1a70464c6e47f1a93d74232d12e2fafbca"
+      ],
+      "rows": 4416
+    },
+    "2021": {
+      "abbreviated": 0,
+      "receipts": [
+        "343e036fb44ccab500ff788b188a00d7168f5bb08c7049b718c10f3b3048569d",
+        "84fe884978d6dbb0ea16cce3c983a18d04291c3e81ca624b16216aa2a5550f8c"
+      ],
+      "rows": 4648
+    },
+    "2022": {
+      "abbreviated": 0,
+      "receipts": [
+        "0880e241538efbbd9b0973159e8a4b1b63e321bb2f4e7bb5578a295eeebaf41b",
+        "25b8494d14f9f71136e3b3caa154d3fbf688a5e3e629532afdb230425e02c67b"
+      ],
+      "rows": 4964
+    },
+    "2023": {
+      "abbreviated": 0,
+      "receipts": [
+        "213b1d2b571e3ba1cbe002782dfea2de8e893c7ce36d21f3c47a81bd7de92c44",
+        "49415459c7e84ae14c4245728e88807f12379885049adfde1669f018945d64eb",
+        "4ecf71a3a64fe8c98263dc8af01c045289874cead74ead6b36f15ba1e644ef2d",
+        "ddf23822212339427ac95d334043bb6543226d90dc6998e4efa043688eb49ab1"
+      ],
+      "rows": 10344
+    },
+    "2024": {
+      "abbreviated": 0,
+      "receipts": [
+        "6d003cebd20abc1409521dc14f29552220fe733cad6e5efb4a6c8f3a9059da6e",
+        "8829117deecbde1a23059e8c7e7e0f469a938dfd48229d07051ce81757831768",
+        "f08fad10a24b3556b8cc0ad75ddee8a4843685649439fa9f9971e34c17f231e5",
+        "f107f191357631f82b26205c11653152bc78ea5421131826475748edfb3c8cfc"
+      ],
+      "rows": 10770
+    },
+    "2025": {
+      "abbreviated": 0,
+      "receipts": [
+        "298babb0ebe064f37189894123280ab2700a26f2904b1eeaa21a509fcaa49f23",
+        "9392ec79eff8c1553f876e06028d7eb12d36782db09f47ccfcc638533aaa4d2e",
+        "acc9b0bef33312d5889c18a74b4a620cf83b7050a6f6f5924db778018357dc02",
+        "d9ef4efc840be331813c52b69cb96d334754f0bdfc929c147c502a151e7ceb70",
+        "eddbabea3b40a4b85d0616b10ab134a0e24c7f01566654641b7ea2fc02bb9ea7"
+      ],
+      "rows": 9635
+    },
+    "2026": {
+      "abbreviated": 0,
+      "receipts": [
+        "18f22d2f89caf2ef0071d9394a0e741b4439e97ab099584e6b14be3e362bb896",
+        "1a023023f9dca07bc5be7c4361cd9f372663b8a7df824f27cbc081a57aa86a10",
+        "207fc4b9734f9b34c1f03c2b9aac1097a63c4881b9b13dbc554a9e97be4892a6",
+        "250c0c3e1fc429134fbe920fca38a82c5be23118e8666922918e0969ad91c52f",
+        "2547c9d518c33c1b66f2c6685ff7d5cb182aa5192cc168007cd5233f2e3921a9",
+        "25e41141df29a468d87f9d788a972a1188af86007869a05be477e57c23bbee8e",
+        "25ebca81f6d348e009ec155f97a02c956498fdd19e9ba96fca6c74dc25265e97",
+        "2636ece37af87c5f83e37178f583ff630c84748aed4a2fa8e6db525531929315",
+        "3854e1b9892ecdd2ee887fff3fbf0aa64125723ac068118b9e00aaa018a0fc55",
+        "3e5d29ce88e38ac07ac8d998086b3f7846fb5571aedc1ae3dd0b2cab42204f57",
+        "539f0aae57fc4ae7306f1c13ef974a94614c32985f360abdfecc3ab93d51cab1",
+        "627f33ccdb614e3d1bfbc867466e568555a419ff7364af624a2799eec7cdfe49",
+        "7bbddc8773c521b8e3585aa7e79aba5c19e72389888e3ffa488d0c84dd9bd97a",
+        "7d955dc7b178815f4b34ec87dfdb5199c6fcc44d47363bd144b3519ce269634b",
+        "809c387a5af157925e63cd953d58b204aa316538c2b33ebe82304607974d7bee",
+        "80d332f07ce0b90bab58e7d4ba2f74023cf04bb569a4311b04b461e570cc47ac",
+        "834babeb14cc7971edc12a04744dc91f6fea14945ff482cc22a5551497e88807",
+        "915fcaeddf812c49764d1178b096836c966f5ca25730db1be3e04a1a7e16fb4d",
+        "91ad6827e588a98cf8a652df11cebbcfac431a9e5520462b6161c64befcf3f0c",
+        "aaad99a037582e5b78b61bc4dd1ec9c20f028c0b5345383fb27a3dacdae9c98d",
+        "c415d89a548b9ce5828f2c09a032bac6385e6475229878a7ced9745d4610e1b7",
+        "d7122f9834a406cc3aa44fbf83220262847173753d9385f36a04c92bd61f1c11",
+        "e117bac8e596784f74ba1b42421c2b88caa8db166144397f06e9deb7af4ea37b",
+        "e3feaecad0e311506fd5b3a8f16d6089283f669e671e09f051c69de5f825e0fe",
+        "e7294dcc6b66eee5e4c8fe17e962330f1f44d0fa8efc6686457466b1b1c736b1",
+        "eacc9391a9493b3f8142fe5d60eda71a825218025416aa2ea62bebf26a14d463",
+        "f483054f90167e695ee8a9e0288def98aa17d4be59ec50c0b23f810e5bd9c787",
+        "f92925a2417d216f384135474fac1c475983c856f709463bda4849fcb6eb0648"
+      ],
+      "rows": 58463
+    }
+  }
+}
