@@ -60,3 +60,7 @@ The bridge checks calendar consistency, roster identities, and registration cont
 ## Holdings-only exposure check
 
 Before sizing, compare each shortlisted ISIN against positive holdings. Distinguish an existing holding from unmatched activity or a conflicting symbol. Show known peers from the retained roster and their combined weight in invested equity, excluding cash. Withhold the weight if any holding lacks a verified mark or industry. Pending activity is a separate review flag. No current holding does not establish an available allocation slot, cleared funds or purchase eligibility. These details stay in the private manual report.
+
+## Returned account identity
+
+Compare any returned clientid or clientcode on account records with the registered login identity. Reject mismatched list rows or funds. A mismatched individual rule cannot clear a missing status. The [broker API examples](https://smartapi.angelone.in/docs/Instruments) describe GTT filters and the [funds response](https://smartapi.angelone.in/docs/ResponseStructure) shows the payout field. Missing filtered rows do not establish a terminal rule status. The example does not establish spendable cash when the payout field is nonzero.

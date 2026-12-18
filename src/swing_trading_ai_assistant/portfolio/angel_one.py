@@ -350,6 +350,27 @@ class AngelOneClient:
         """Read a conservative RMS ceiling. Never add collateral or intraday credits."""
         return self.funds_evidence().ceiling
 
+    def _verify_accounts(self, records: list[object]) -> None:
+        for record in records:
+            self._verify_returned_account(record)
+
+    def _verify_returned_account(self, raw: object) -> None:
+        if not isinstance(raw, dict):
+            return
+        fields = cast("dict[str, object]", raw)
+        for key in ("clientid", "clientcode"):
+            if key not in fields:
+                continue
+            code = fields[key]
+            if (
+                not isinstance(code, str)
+                or not code.isascii()
+                or code.strip().upper() != self._credentials.client_code.strip().upper()
+            ):
+                raise PortfolioError(
+                    "IDENTITY_MISMATCH", "broker response account differs"
+                )
+
     def funds_evidence(self) -> FundsEvidence:
         status, payload = self._transport(
             "GET", f"{BASE_URL}{FUNDS_PATH}", self._authorized_headers(), None
@@ -360,6 +381,7 @@ class AngelOneClient:
         if not isinstance(data, dict):
             raise PortfolioError("MALFORMED_RESPONSE", "missing RMS funds")
         fields = cast("dict[str, object]", data)
+        self._verify_returned_account(fields)
         cash = _decimal(fields.get("availablecash"), "availablecash")
         net = _decimal(fields.get("net"), "net")
         return FundsEvidence(
@@ -382,6 +404,7 @@ class AngelOneClient:
             totals: object = None
         elif isinstance(data, dict):
             mapping = cast("dict[str, object]", data)
+            self._verify_returned_account(mapping)
             raw_rows = mapping.get("holdings")
             totals = mapping.get("totalholding")
         else:
@@ -392,6 +415,7 @@ class AngelOneClient:
             raise PortfolioError(
                 "MALFORMED_RESPONSE", "Angel One holdings list is missing"
             )
+        self._verify_accounts(cast("list[object]", raw_rows))
         with localcontext() as context:
             context.prec = 60
             try:
@@ -494,6 +518,7 @@ class AngelOneClient:
             raise PortfolioError(
                 "MALFORMED_RESPONSE", f"Angel One {label} rows are invalid"
             )
+        self._verify_accounts(cast("list[object]", data))
         return cast("list[object]", data)
 
     def positions(self) -> PositionsSnapshot:
@@ -572,6 +597,7 @@ class AngelOneClient:
             )
             if status != 200 or payload.get("status") is not True:
                 return snapshot
+            self._verify_returned_account(payload.get("data"))
             detail, limitations = _gtt_row(payload.get("data"))
         except (PortfolioError, DecimalException):
             return snapshot

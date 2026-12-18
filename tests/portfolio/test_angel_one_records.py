@@ -474,7 +474,15 @@ def test_only_read_endpoints_are_allowlisted() -> None:
 
 @pytest.mark.parametrize(
     "case",
-    ["matched", "no_id", "no_status", "other_id", "price_changed", "provider_error"],
+    [
+        "matched",
+        "no_id",
+        "no_status",
+        "other_id",
+        "price_changed",
+        "provider_error",
+        "wrong_account",
+    ],
 )
 def test_checked_gtt_details_require_identical_terms(case):
     class DetailTransport(FakeTransport):
@@ -486,6 +494,8 @@ def test_checked_gtt_details_require_identical_terms(case):
                     del row["id"]
                 if case == "no_status":
                     row["status"] = None
+                if case == "wrong_account":
+                    row["clientid"] = "OTHER"
                 if case == "price_changed":
                     row["price"] = 123456
                 return 200, {"status": case != "provider_error", "data": row}
@@ -504,3 +514,21 @@ def test_no_rule_lookup_for_complete_or_duplicate_listing():
         FakeTransport(gtt_pages={1: {"status": True, "data": rows}})
     ).checked_gtt_rules()
     assert "GTT_STATUS_UNAVAILABLE" in snapshot.limitations
+
+
+@pytest.mark.parametrize("value", ["OTHER", None, "", True, 123])
+def test_gtt_wrong_account(value: object) -> None:
+    row = _gtt_row(1)
+    row.update(clientid=value, clientcode=TEST_CLIENT)
+    client = _logged_in(FakeTransport(gtt_pages={1: {"status": True, "data": [row]}}))
+    with pytest.raises(PortfolioError) as err:
+        client.gtt_rules()
+    assert err.value.code == "IDENTITY_MISMATCH"
+    assert TEST_CLIENT not in str(err.value)
+
+
+def test_gtt_returned_account_matches() -> None:
+    row = _gtt_row(1)
+    row.update(clientid=TEST_CLIENT)
+    client = _logged_in(FakeTransport(gtt_pages={1: {"status": True, "data": [row]}}))
+    assert len(client.gtt_rules().rows) == 1
