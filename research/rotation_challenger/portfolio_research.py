@@ -13215,6 +13215,15 @@ def paper_forward_session_fact(target, trade_dates, closures, timing, current):
 
 def paper_forward_calendar_preview(root, day, *, clock=None):
     """Read-only, one-calendar-day preview using the audited December CM release."""
+    result = _paper_forward_date(root, day, day + timedelta(days=1), clock=clock)
+    if result["status"] == "NO_PUBLISHED_WEEKEND_HOURS":
+        result["status"] = "UNKNOWN"
+    return result
+
+
+def _paper_forward_date(root, day, target, *, clock=None):
+    if not 1 <= (target - day).days <= 3:
+        raise ValueError("unsupported preview distance")
     from swing_trading_ai_assistant.market_data import (  # noqa: PLC0415 - isolated preview adapter
         current_evidence_acquisition as cal,
     )
@@ -13222,7 +13231,6 @@ def paper_forward_calendar_preview(root, day, *, clock=None):
     clock = clock or (lambda: datetime.now(UTC))
     started = clock()
     local = timezone(timedelta(hours=5, minutes=30))
-    target = day + timedelta(days=1)
     if started.utcoffset() != timedelta() or started.astimezone(local).date() != day:
         raise ValueError(
             "preview requires a current local decision date and UTC observation clock"
@@ -13296,8 +13304,12 @@ def paper_forward_calendar_preview(root, day, *, clock=None):
         timing,
         paper_followup_calendar(root, retained, target, started),
     )
+    if target.weekday() >= 5 and state == "UNKNOWN" and timing.open_at is None:
+        state = "NO_PUBLISHED_WEEKEND_HOURS"
     return {
-        "schema": "rank-first-forward-calendar-preview@v1",
+        "schema": "rank-first-forward-calendar-preview@v1"
+        if target == day + timedelta(days=1)
+        else "isolated-forward-date@v1",
         "status": state,
         "decision_session": day.isoformat(),
         "adjacent_calendar_date": target.isoformat(),

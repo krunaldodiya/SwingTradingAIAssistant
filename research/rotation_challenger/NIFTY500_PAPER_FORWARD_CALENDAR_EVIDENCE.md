@@ -40,3 +40,7 @@ PYTHONPATH=.:research/rotation_challenger .venv/bin/python \
   research/rotation_challenger/portfolio_research.py --paper-morning \
   "$HOME/SwingTradingAIAssistantData" 2026-12-18
 ```
+
+## Isolated weekend preview
+
+On Friday 18 December after the saved scan, the [three-date preview](delivery_weekend_preview.py) checked 19–21 December against the pinned normal rolling annex, the same holiday master and each dated timing response. [Observed public evidence](delivery_weekend_preview_2026-12-18.json) shows no published NSE weekend hours and a planned Monday open of 09:15 IST, normal settlement 2026240. A weekend exception, conflict, changed master or unavailable source must stop this path. Empty weekend hours do not establish definitive closures. This December-specific preview is separate from the scheduled receipt validator and cannot authorize execution, change Friday or replace the current pre-open calendar. Require the actual adjacent-session check and portfolio evidence before any assessment.
