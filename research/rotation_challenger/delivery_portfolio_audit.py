@@ -1,0 +1,69 @@
+"""Read the synchronized replay at the close without changing reservations."""
+
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import delivery_portfolio_view as portfolio
+
+
+def main(original):
+    import delivery_weak_new_issuer_v3 as v  # noqa: PLC0415 - frozen engine
+
+    observe = v.research.observe_delivery_capacity_close
+    replay = v.replay
+    results = {}
+    source = v.OUTPUT
+
+    def run(context, extra, observer):
+        if observer is None or observer.enabled:
+            return replay(context, extra, observer)
+        tally = Counter()
+        days = context[1][-1]
+
+        def close(states, day, sleeve, callback):
+            observe(states, day, sleeve, callback)
+            if day == days[-1]:
+                return
+            if days[tally["sessions"]] != day:
+                raise ValueError("nonsequential review")
+            portfolio.count_close(states, lambda s: observer.issuer(day, s), tally)
+
+        with patch.object(v.research, "observe_delivery_capacity_close", close):
+            account = replay(context, extra, observer)
+        if tally["sessions"] != len(days) - 1:
+            raise ValueError("missing reviews")
+        results[extra] = dict(tally)
+        return account
+
+    with (
+        TemporaryDirectory(
+            dir=Path.home() / ".cache/swing-trading-ai-assistant/tmp"
+        ) as tmp,
+        patch.object(v, "OUTPUT", Path(tmp) / "result.json"),
+        patch.object(v, "replay", run),
+    ):
+        v.main(original)
+        if json.loads(v.OUTPUT.read_bytes()) != json.loads(source.read_bytes()) or set(
+            results
+        ) != {0, 25}:
+            raise ValueError("synchronized accounts changed")
+    with Path(__file__).with_name("delivery_portfolio_view_v1.json").open("x") as f:
+        json.dump(
+            {
+                "results": results,
+                "runner": v.checksum(Path(__file__)),
+                "view": v.checksum(Path(portfolio.__file__)),
+                "control": v.checksum(source),
+            },
+            f,
+            indent=2,
+        )
+        f.write("\n")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

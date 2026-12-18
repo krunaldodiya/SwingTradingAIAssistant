@@ -1,0 +1,37 @@
+{
+  "results": {
+    "0": {
+      "sessions": 2960,
+      "BUY": 1379,
+      "allocation_buy_BUY": 1379,
+      "ADD": 5712,
+      "UNCHANGED": 24301,
+      "allocation_buy_ADD": 3008,
+      "TRIM": 4820,
+      "EXIT": 2645,
+      "allocation_exit_EXIT": 6247,
+      "allocation_exit_TRIM": 2918,
+      "RECONCILE": 109,
+      "allocation_buy_RECONCILE": 18,
+      "allocation_exit_RECONCILE": 19
+    },
+    "25": {
+      "sessions": 2960,
+      "BUY": 1392,
+      "allocation_buy_BUY": 1392,
+      "ADD": 5699,
+      "UNCHANGED": 24401,
+      "allocation_buy_ADD": 3007,
+      "TRIM": 4796,
+      "EXIT": 2656,
+      "allocation_exit_EXIT": 6257,
+      "allocation_exit_TRIM": 2915,
+      "RECONCILE": 109,
+      "allocation_buy_RECONCILE": 18,
+      "allocation_exit_RECONCILE": 19
+    }
+  },
+  "runner": "5a3b6046a68cc3e64fa3d6fa12f85ba1d122c0804c4f7ac43453bcd50d9001b3",
+  "view": "ed163152280daa03f3cb627f37b601de2f3df0efdaa5674c359aaf35bcba9dd6",
+  "control": "caede25cd1e994a39899afce1ef20a2bd287d6868baee327a8882873e3e5bf65"
+}
