@@ -4,6 +4,7 @@ import argparse
 import json
 from collections import Counter
 from decimal import Decimal
+from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -50,6 +51,14 @@ def size(states, sleeve, identity, prices, nav, counts):
     return result
 
 
+def reconcile(states, prices):
+    for state in states:
+        value = state["cash"] + sum(prices[s] * q for s, q in state["book"].items())
+        if not isfinite(value) or abs(value - state["equity"]) > 0.01:
+            raise ValueError("closing balance mismatch")
+    return sum(s["equity"] for s in states)
+
+
 def evaluate(context, extra, identity, expected):
     engine = context[0]
     original = engine.observe_delivery_capacity_close
@@ -57,9 +66,10 @@ def evaluate(context, extra, identity, expected):
     nav = {}
 
     def observe(states, day, sleeve, observer):
-        if any(s["missing"] for s in states):
-            raise ValueError("unpriced holding")
-        nav[day] = sum(s["equity"] for s in states)
+        names = {name for state in states for name in state["book"]}
+        prices = price_book(names, context[1][0], day, context[5][3], context[5][9])
+        nav[day] = reconcile(states, prices)
+        counts["valuation_days"] += any(s["missing"] for s in states)
         original(states, day, sleeve, observer)
 
     def resize(states, day, sleeve):

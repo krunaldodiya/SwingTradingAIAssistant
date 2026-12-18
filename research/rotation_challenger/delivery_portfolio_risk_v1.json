@@ -1,0 +1,622 @@
+{
+  "source": "6d2489aed3b0e78c27612d42945230059b32170db39a998eddda2be44385e621",
+  "runner": "cbe7f29d5a779cecf6a3865c321e8ee22e3e33ed591d1cde5949d967bfcea2c3",
+  "reports": [
+    {
+      "extra": 0,
+      "arm": "control",
+      "all": {
+        "sessions": 2961,
+        "vol_sessions": 2337,
+        "annual_vol_pct": 16.687770981538765,
+        "largest_risk_share_pct": 18.908141759379394,
+        "counts": {
+          "issuer_over": 1557,
+          "sector_over": 125,
+          "industry_count_over": 1788,
+          "over_ten": 2756
+        },
+        "levels": {
+          "shock_pct": {
+            "mean": 6.907030206796428,
+            "max": 9.977965863760192
+          },
+          "largest_pct": {
+            "mean": 8.628748979709224,
+            "max": 18.87087962271089
+          },
+          "largest_sector_pct": {
+            "mean": 15.029862413277819,
+            "max": 31.861356610526524
+          },
+          "unknown_industry_pct": {
+            "mean": 0,
+            "max": 0
+          },
+          "issuer_count": {
+            "mean": 12.69807497467072,
+            "max": 20
+          }
+        }
+      },
+      "declines": [
+        {
+          "peak": "2018-09-07",
+          "trough": "2020-03-23",
+          "prior_closes": {
+            "sessions": 377,
+            "vol_sessions": 334,
+            "annual_vol_pct": 12.0867790940292,
+            "largest_risk_share_pct": 20.76126547407131,
+            "counts": {
+              "issuer_over": 124,
+              "sector_over": 3,
+              "industry_count_over": 359,
+              "over_ten": 372
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.108187203627441,
+                "max": 9.858583079845824
+              },
+              "largest_pct": {
+                "mean": 7.324349586539178,
+                "max": 12.339831633220667
+              },
+              "largest_sector_pct": {
+                "mean": 14.140816770373922,
+                "max": 25.693332050809055
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 13.16445623342175,
+                "max": 17
+              }
+            }
+          }
+        },
+        {
+          "peak": "2015-08-19",
+          "trough": "2016-06-24",
+          "prior_closes": {
+            "sessions": 208,
+            "vol_sessions": 208,
+            "annual_vol_pct": 16.41471520413879,
+            "largest_risk_share_pct": 18.55236392352224,
+            "counts": {
+              "issuer_over": 74,
+              "sector_over": 0,
+              "industry_count_over": 103,
+              "over_ten": 193
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.423419059594734,
+                "max": 9.845231774264834
+              },
+              "largest_pct": {
+                "mean": 7.565187108200701,
+                "max": 11.238984708488173
+              },
+              "largest_sector_pct": {
+                "mean": 13.666276391140785,
+                "max": 21.301437159429838
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 12.153846153846153,
+                "max": 16
+              }
+            }
+          }
+        },
+        {
+          "peak": "2024-07-31",
+          "trough": "2025-04-07",
+          "prior_closes": {
+            "sessions": 171,
+            "vol_sessions": 171,
+            "annual_vol_pct": 17.57475190949179,
+            "largest_risk_share_pct": 15.510314930688335,
+            "counts": {
+              "issuer_over": 48,
+              "sector_over": 0,
+              "industry_count_over": 56,
+              "over_ten": 170
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 5.74533537714443,
+                "max": 9.569605951371665
+              },
+              "largest_pct": {
+                "mean": 6.9387757432686366,
+                "max": 11.476211939378882
+              },
+              "largest_sector_pct": {
+                "mean": 10.619349880025391,
+                "max": 20.232091135573167
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 12.824561403508772,
+                "max": 17
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "extra": 0,
+      "arm": "peer",
+      "all": {
+        "sessions": 2961,
+        "vol_sessions": 2347,
+        "annual_vol_pct": 16.7348657130134,
+        "largest_risk_share_pct": 18.43332441207287,
+        "counts": {
+          "issuer_over": 1564,
+          "sector_over": 120,
+          "industry_count_over": 1958,
+          "over_ten": 2841
+        },
+        "levels": {
+          "shock_pct": {
+            "mean": 7.054819941404734,
+            "max": 9.987849635139874
+          },
+          "largest_pct": {
+            "mean": 8.656663470196602,
+            "max": 21.213285306178356
+          },
+          "largest_sector_pct": {
+            "mean": 15.322575360576254,
+            "max": 31.88752989065553
+          },
+          "unknown_industry_pct": {
+            "mean": 0,
+            "max": 0
+          },
+          "issuer_count": {
+            "mean": 13.044917257683215,
+            "max": 20
+          }
+        }
+      },
+      "declines": [
+        {
+          "peak": "2024-02-08",
+          "trough": "2025-04-07",
+          "prior_closes": {
+            "sessions": 288,
+            "vol_sessions": 201,
+            "annual_vol_pct": 19.763385086089873,
+            "largest_risk_share_pct": 15.514176220905808,
+            "counts": {
+              "issuer_over": 137,
+              "sector_over": 0,
+              "industry_count_over": 152,
+              "over_ten": 285
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.847071286223276,
+                "max": 9.86627046929326
+              },
+              "largest_pct": {
+                "mean": 8.375510577059469,
+                "max": 11.480243087386967
+              },
+              "largest_sector_pct": {
+                "mean": 14.071322571588318,
+                "max": 21.05409493619969
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 13.25,
+                "max": 18
+              }
+            }
+          }
+        },
+        {
+          "peak": "2018-08-31",
+          "trough": "2020-03-23",
+          "prior_closes": {
+            "sessions": 382,
+            "vol_sessions": 334,
+            "annual_vol_pct": 12.327386781006046,
+            "largest_risk_share_pct": 18.782094087349375,
+            "counts": {
+              "issuer_over": 135,
+              "sector_over": 6,
+              "industry_count_over": 327,
+              "over_ten": 381
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.3478927594001355,
+                "max": 9.716273551374407
+              },
+              "largest_pct": {
+                "mean": 7.315657802735577,
+                "max": 12.117253396965278
+              },
+              "largest_sector_pct": {
+                "mean": 14.346323864824683,
+                "max": 26.045327274200297
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 13.43193717277487,
+                "max": 19
+              }
+            }
+          }
+        },
+        {
+          "peak": "2015-08-19",
+          "trough": "2016-02-26",
+          "prior_closes": {
+            "sessions": 129,
+            "vol_sessions": 129,
+            "annual_vol_pct": 15.249005382650699,
+            "largest_risk_share_pct": 20.119300032906526,
+            "counts": {
+              "issuer_over": 27,
+              "sector_over": 0,
+              "industry_count_over": 101,
+              "over_ten": 129
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 5.786252505516838,
+                "max": 9.730235563573686
+              },
+              "largest_pct": {
+                "mean": 6.538420876590186,
+                "max": 10.875804502419467
+              },
+              "largest_sector_pct": {
+                "mean": 11.678412151231381,
+                "max": 20.106315911124923
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 13.10077519379845,
+                "max": 17
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "extra": 25,
+      "arm": "control",
+      "all": {
+        "sessions": 2961,
+        "vol_sessions": 2338,
+        "annual_vol_pct": 16.678312802248705,
+        "largest_risk_share_pct": 18.918347209793936,
+        "counts": {
+          "issuer_over": 1562,
+          "sector_over": 125,
+          "industry_count_over": 1816,
+          "over_ten": 2752
+        },
+        "levels": {
+          "shock_pct": {
+            "mean": 6.902458143058817,
+            "max": 9.986908243230602
+          },
+          "largest_pct": {
+            "mean": 8.658567783209131,
+            "max": 18.948641267236578
+          },
+          "largest_sector_pct": {
+            "mean": 15.048343579061022,
+            "max": 33.01059309730528
+          },
+          "unknown_industry_pct": {
+            "mean": 0,
+            "max": 0
+          },
+          "issuer_count": {
+            "mean": 12.72306653157717,
+            "max": 20
+          }
+        }
+      },
+      "declines": [
+        {
+          "peak": "2018-09-07",
+          "trough": "2020-03-23",
+          "prior_closes": {
+            "sessions": 377,
+            "vol_sessions": 334,
+            "annual_vol_pct": 12.057140495017473,
+            "largest_risk_share_pct": 20.832221948433624,
+            "counts": {
+              "issuer_over": 127,
+              "sector_over": 3,
+              "industry_count_over": 360,
+              "over_ten": 372
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.096925875923983,
+                "max": 9.904854491051193
+              },
+              "largest_pct": {
+                "mean": 7.326878991344213,
+                "max": 12.274854001876125
+              },
+              "largest_sector_pct": {
+                "mean": 14.11886078125716,
+                "max": 25.74623805363277
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 13.122015915119363,
+                "max": 17
+              }
+            }
+          }
+        },
+        {
+          "peak": "2015-08-19",
+          "trough": "2016-06-24",
+          "prior_closes": {
+            "sessions": 208,
+            "vol_sessions": 208,
+            "annual_vol_pct": 16.43480321337147,
+            "largest_risk_share_pct": 18.554040697465677,
+            "counts": {
+              "issuer_over": 70,
+              "sector_over": 0,
+              "industry_count_over": 103,
+              "over_ten": 193
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.416582310588904,
+                "max": 9.855540147807268
+              },
+              "largest_pct": {
+                "mean": 7.556992463478517,
+                "max": 11.2859285764112
+              },
+              "largest_sector_pct": {
+                "mean": 13.66805316728335,
+                "max": 21.444787093691787
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 12.16826923076923,
+                "max": 16
+              }
+            }
+          }
+        },
+        {
+          "peak": "2024-07-31",
+          "trough": "2025-04-07",
+          "prior_closes": {
+            "sessions": 171,
+            "vol_sessions": 171,
+            "annual_vol_pct": 17.590035623401008,
+            "largest_risk_share_pct": 15.451188259394195,
+            "counts": {
+              "issuer_over": 49,
+              "sector_over": 0,
+              "industry_count_over": 55,
+              "over_ten": 170
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 5.750328750171838,
+                "max": 9.544238795437574
+              },
+              "largest_pct": {
+                "mean": 6.916351667927065,
+                "max": 11.491265913895985
+              },
+              "largest_sector_pct": {
+                "mean": 10.554987870138861,
+                "max": 20.015985680738552
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 12.807017543859649,
+                "max": 17
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "extra": 25,
+      "arm": "peer",
+      "all": {
+        "sessions": 2961,
+        "vol_sessions": 2347,
+        "annual_vol_pct": 16.69670148630132,
+        "largest_risk_share_pct": 18.38752890020304,
+        "counts": {
+          "issuer_over": 1574,
+          "sector_over": 124,
+          "industry_count_over": 2074,
+          "over_ten": 2836
+        },
+        "levels": {
+          "shock_pct": {
+            "mean": 7.051169261032647,
+            "max": 9.986389700728257
+          },
+          "largest_pct": {
+            "mean": 8.649014260595541,
+            "max": 20.800395502355375
+          },
+          "largest_sector_pct": {
+            "mean": 15.342545667029441,
+            "max": 32.07065484438066
+          },
+          "unknown_industry_pct": {
+            "mean": 0,
+            "max": 0
+          },
+          "issuer_count": {
+            "mean": 13.056399864910503,
+            "max": 20
+          }
+        }
+      },
+      "declines": [
+        {
+          "peak": "2024-02-08",
+          "trough": "2025-04-07",
+          "prior_closes": {
+            "sessions": 288,
+            "vol_sessions": 201,
+            "annual_vol_pct": 19.706254295842687,
+            "largest_risk_share_pct": 15.511652355605653,
+            "counts": {
+              "issuer_over": 144,
+              "sector_over": 0,
+              "industry_count_over": 152,
+              "over_ten": 285
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.832191383576228,
+                "max": 9.862602853704317
+              },
+              "largest_pct": {
+                "mean": 8.358739226965325,
+                "max": 11.500656416188415
+              },
+              "largest_sector_pct": {
+                "mean": 14.047537425383938,
+                "max": 21.08473396587151
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 13.246527777777779,
+                "max": 18
+              }
+            }
+          }
+        },
+        {
+          "peak": "2018-08-31",
+          "trough": "2020-03-23",
+          "prior_closes": {
+            "sessions": 382,
+            "vol_sessions": 334,
+            "annual_vol_pct": 12.28720248040628,
+            "largest_risk_share_pct": 18.917798783149355,
+            "counts": {
+              "issuer_over": 131,
+              "sector_over": 8,
+              "industry_count_over": 347,
+              "over_ten": 381
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.332773903024522,
+                "max": 9.761072350587558
+              },
+              "largest_pct": {
+                "mean": 7.296484357111898,
+                "max": 12.335392457967448
+              },
+              "largest_sector_pct": {
+                "mean": 14.36424124953309,
+                "max": 26.60331416478874
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 13.5,
+                "max": 19
+              }
+            }
+          }
+        },
+        {
+          "peak": "2015-08-19",
+          "trough": "2016-06-24",
+          "prior_closes": {
+            "sessions": 208,
+            "vol_sessions": 208,
+            "annual_vol_pct": 15.685434091318905,
+            "largest_risk_share_pct": 18.725621907406126,
+            "counts": {
+              "issuer_over": 72,
+              "sector_over": 0,
+              "industry_count_over": 126,
+              "over_ten": 194
+            },
+            "levels": {
+              "shock_pct": {
+                "mean": 6.555179644339365,
+                "max": 9.779620611315789
+              },
+              "largest_pct": {
+                "mean": 7.469689554628994,
+                "max": 11.010166330230955
+              },
+              "largest_sector_pct": {
+                "mean": 13.57250224859191,
+                "max": 20.324644301984446
+              },
+              "unknown_industry_pct": {
+                "mean": 0,
+                "max": 0
+              },
+              "issuer_count": {
+                "mean": 12.552884615384615,
+                "max": 17
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
