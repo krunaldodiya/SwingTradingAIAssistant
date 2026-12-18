@@ -78,7 +78,11 @@ def evaluate(context, extra, identity, expected):
 
 def main(original, sync):
     reference = json.loads(base.OUTPUT.read_bytes())
-    if OUTPUT.exists() or checksum(Path(base.__file__)) != reference["runner"]:
+    if (
+        OUTPUT.exists()
+        or checksum(Path(base.__file__))
+        != "18d80b8e7b3bb984d084cf0336986a3a86909eefcde232b96fda8c5130a44afd"
+    ):
         raise ValueError("driver changed or output exists")
     with (
         TemporaryDirectory(
