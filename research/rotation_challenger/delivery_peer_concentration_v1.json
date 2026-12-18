@@ -1,0 +1,852 @@
+{
+  "runner": "916cadc485edc2014af3e49b318e46757f93c6858aa6cbcb273c9c098fe582d9",
+  "source": "d9531bba758455bf7a72c3b2203befe613b92058e9e1500b73506ae376bb235d",
+  "pairs": [
+    {
+      "extra": 0,
+      "control": [
+        {
+          "first": "2015-01-01",
+          "last": "2026-12-14",
+          "sessions": 2961,
+          "net_pp": 361.9869851559631,
+          "fees": -84.9996218440369,
+          "unresolved": -15.916621000000006,
+          "night": {
+            "single": {
+              "pp": 47.61291699999996,
+              "capital_days": 198981097.23,
+              "bps_per_rupee_session": 23.928361870959396
+            },
+            "two": {
+              "pp": 77.45997599999997,
+              "capital_days": 310317917.1,
+              "bps_per_rupee_session": 24.961490049908548
+            },
+            "three": {
+              "pp": 133.99156500000004,
+              "capital_days": 523947112.25,
+              "bps_per_rupee_session": 25.57349050452755
+            },
+            "four": {
+              "pp": 869.8932730000002,
+              "capital_days": 3169777063.28,
+              "bps_per_rupee_session": 27.44335818052321
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -31.862281,
+              "capital_days": 199416676.74,
+              "bps_per_rupee_session": -15.977741441124367
+            },
+            "two": {
+              "pp": -52.12891699999997,
+              "capital_days": 310840344.67,
+              "bps_per_rupee_session": -16.770318877152842
+            },
+            "three": {
+              "pp": -61.08565600000005,
+              "capital_days": 524589686.31,
+              "bps_per_rupee_session": -11.644463776953138
+            },
+            "four": {
+              "pp": -520.977649,
+              "capital_days": 3179289569.84,
+              "bps_per_rupee_session": -16.38660579842114
+            }
+          }
+        },
+        {
+          "first": "2018-09-10",
+          "last": "2020-03-23",
+          "sessions": 377,
+          "net_pp": -26.95172417359152,
+          "fees": -6.081976347764232,
+          "unresolved": -3.27402541601614,
+          "night": {
+            "single": {
+              "pp": 1.1876417385156939,
+              "capital_days": 17174390.6,
+              "bps_per_rupee_session": 9.230312952123036
+            },
+            "two": {
+              "pp": 1.3370137680537815,
+              "capital_days": 24899752.65,
+              "bps_per_rupee_session": 7.167259952680681
+            },
+            "three": {
+              "pp": 1.2581435683866993,
+              "capital_days": 39156761.15,
+              "bps_per_rupee_session": 4.288799560226125
+            },
+            "four": {
+              "pp": 7.88222894389285,
+              "capital_days": 179117994.1,
+              "bps_per_rupee_session": 5.8738403435481485
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -2.697656755746607,
+              "capital_days": 17229841.75,
+              "bps_per_rupee_session": -20.898624910469653
+            },
+            "two": {
+              "pp": -0.8016591099763569,
+              "capital_days": 24889838.25,
+              "bps_per_rupee_session": -4.29912396075935
+            },
+            "three": {
+              "pp": -4.112855221375854,
+              "capital_days": 39002060.95,
+              "bps_per_rupee_session": -14.07564078995165
+            },
+            "four": {
+              "pp": -21.648579341561373,
+              "capital_days": 178691463.75,
+              "bps_per_rupee_session": -16.17103827658359
+            }
+          }
+        },
+        {
+          "first": "2015-08-20",
+          "last": "2016-06-24",
+          "sessions": 208,
+          "net_pp": -26.038247496819455,
+          "fees": -3.5410193587319814,
+          "unresolved": 0.0,
+          "night": {
+            "single": {
+              "pp": 0.3897042340388653,
+              "capital_days": 5072338.65,
+              "bps_per_rupee_session": 9.035772877664606
+            },
+            "two": {
+              "pp": 0.28919697612239487,
+              "capital_days": 8876142.85,
+              "bps_per_rupee_session": 3.831844594524451
+            },
+            "three": {
+              "pp": 1.885502724100859,
+              "capital_days": 15859088.75,
+              "bps_per_rupee_session": 13.982581439302436
+            },
+            "four": {
+              "pp": 12.188276791744038,
+              "capital_days": 101443511.65,
+              "bps_per_rupee_session": 14.130465090223446
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -0.5243714605420601,
+              "capital_days": 5054688.65,
+              "bps_per_rupee_session": -12.200652556513086
+            },
+            "two": {
+              "pp": -1.1343065213052035,
+              "capital_days": 8962291.6,
+              "bps_per_rupee_session": -14.885032305799959
+            },
+            "three": {
+              "pp": -4.746420287371227,
+              "capital_days": 15847681.25,
+              "bps_per_rupee_session": -35.224017393711776
+            },
+            "four": {
+              "pp": -30.84481059487513,
+              "capital_days": 101693243.5,
+              "bps_per_rupee_session": -35.67207982701427
+            }
+          }
+        },
+        {
+          "first": "2024-08-01",
+          "last": "2025-04-07",
+          "sessions": 171,
+          "net_pp": -23.42942025838579,
+          "fees": -1.6653218053345598,
+          "unresolved": 0.0,
+          "night": {
+            "single": {
+              "pp": 0.8070683205601248,
+              "capital_days": 20487691.76,
+              "bps_per_rupee_session": 17.659334406151718
+            },
+            "two": {
+              "pp": 0.6898550418492164,
+              "capital_days": 29803898.9,
+              "bps_per_rupee_session": 10.376283352645489
+            },
+            "three": {
+              "pp": 1.2469634852619662,
+              "capital_days": 58211633.55,
+              "bps_per_rupee_session": 9.602869150199272
+            },
+            "four": {
+              "pp": 2.5392654637063004,
+              "capital_days": 287908063.79,
+              "bps_per_rupee_session": 3.953769425611817
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -2.231747268943571,
+              "capital_days": 20256009.85,
+              "bps_per_rupee_session": -49.391040358326
+            },
+            "two": {
+              "pp": -0.509400044885799,
+              "capital_days": 29370326.09,
+              "bps_per_rupee_session": -7.775123071505528
+            },
+            "three": {
+              "pp": -2.8541101994269913,
+              "capital_days": 58920071.77,
+              "bps_per_rupee_session": -21.71523492018992
+            },
+            "four": {
+              "pp": -21.451993251172482,
+              "capital_days": 288390503.35,
+              "bps_per_rupee_session": -33.34600095457684
+            }
+          }
+        }
+      ],
+      "trial": [
+        {
+          "first": "2015-01-01",
+          "last": "2026-12-14",
+          "sessions": 2961,
+          "net_pp": 438.9789257837933,
+          "fees": -82.42952121620677,
+          "unresolved": -14.993260000000006,
+          "night": {
+            "single": {
+              "pp": 60.405469999999966,
+              "capital_days": 260097345.2,
+              "bps_per_rupee_session": 23.22417783755217
+            },
+            "two": {
+              "pp": 99.58991299999994,
+              "capital_days": 399100758.57,
+              "bps_per_rupee_session": 24.953576474481302
+            },
+            "three": {
+              "pp": 156.88874,
+              "capital_days": 657271924.21,
+              "bps_per_rupee_session": 23.86968531914253
+            },
+            "four": {
+              "pp": 992.5131040000005,
+              "capital_days": 3564828746.53,
+              "bps_per_rupee_session": 27.841817225192415
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -42.253417000000006,
+              "capital_days": 260670967.07,
+              "bps_per_rupee_session": -16.20948334789174
+            },
+            "two": {
+              "pp": -52.748505999999985,
+              "capital_days": 399631089.63,
+              "bps_per_rupee_session": -13.199299896521412
+            },
+            "three": {
+              "pp": -105.26364599999995,
+              "capital_days": 658360526.77,
+              "bps_per_rupee_session": -15.988754143028093
+            },
+            "four": {
+              "pp": -572.7299510000003,
+              "capital_days": 3575554649.44,
+              "bps_per_rupee_session": -16.01793308038798
+            }
+          }
+        },
+        {
+          "first": "2024-02-09",
+          "last": "2025-04-07",
+          "sessions": 288,
+          "net_pp": -27.34883357852712,
+          "fees": -2.519006191717408,
+          "unresolved": -0.4911722810884377,
+          "night": {
+            "single": {
+              "pp": 0.44520847701128297,
+              "capital_days": 48933980.22,
+              "bps_per_rupee_session": 4.774369445314634
+            },
+            "two": {
+              "pp": 2.8803988334799246,
+              "capital_days": 69701261.55,
+              "bps_per_rupee_session": 21.68578396412106
+            },
+            "three": {
+              "pp": 2.9810863974786117,
+              "capital_days": 140185538.86,
+              "bps_per_rupee_session": 11.159236628267989
+            },
+            "four": {
+              "pp": 29.511377112656994,
+              "capital_days": 648347682.67,
+              "bps_per_rupee_session": 23.886067327678614
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -2.845418274960595,
+              "capital_days": 49035006.87,
+              "bps_per_rupee_session": -30.451102086283857
+            },
+            "two": {
+              "pp": -3.6513187771025284,
+              "capital_days": 70390363.42,
+              "bps_per_rupee_session": -27.220724640492243
+            },
+            "three": {
+              "pp": -5.144976715737783,
+              "capital_days": 140567804.76,
+              "bps_per_rupee_session": -19.20705103568838
+            },
+            "four": {
+              "pp": -48.515012158547165,
+              "capital_days": 648476975.51,
+              "bps_per_rupee_session": -39.25949626812529
+            }
+          }
+        },
+        {
+          "first": "2018-09-03",
+          "last": "2020-03-23",
+          "sessions": 382,
+          "net_pp": -25.93204551591165,
+          "fees": -5.147072921886824,
+          "unresolved": -3.0972310714820357,
+          "night": {
+            "single": {
+              "pp": 0.8537209828815799,
+              "capital_days": 19164610.8,
+              "bps_per_rupee_session": 6.353585850018921
+            },
+            "two": {
+              "pp": 1.2321125249230334,
+              "capital_days": 28968057.9,
+              "bps_per_rupee_session": 6.066440512051005
+            },
+            "three": {
+              "pp": 0.28104698924812455,
+              "capital_days": 41543215.75,
+              "bps_per_rupee_session": 0.9648988234619397
+            },
+            "four": {
+              "pp": 12.815227380945197,
+              "capital_days": 206136244.9,
+              "bps_per_rupee_session": 8.866963211087382
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -0.7461119223606844,
+              "capital_days": 19202316.9,
+              "bps_per_rupee_session": -5.541831256831305
+            },
+            "two": {
+              "pp": -1.2059008704561758,
+              "capital_days": 28936758.55,
+              "bps_per_rupee_session": -5.943806722608866
+            },
+            "three": {
+              "pp": -7.873515453133733,
+              "capital_days": 41689790.4,
+              "bps_per_rupee_session": -26.936547035266468
+            },
+            "four": {
+              "pp": -23.044321154590108,
+              "capital_days": 205574769.0,
+              "bps_per_rupee_session": -15.988107470523282
+            }
+          }
+        },
+        {
+          "first": "2015-08-20",
+          "last": "2016-02-26",
+          "sessions": 129,
+          "net_pp": -22.48463528560253,
+          "fees": -2.088058590199703,
+          "unresolved": 0.0,
+          "night": {
+            "single": {
+              "pp": 0.550085695937968,
+              "capital_days": 4112239.2,
+              "bps_per_rupee_session": 16.17476434736582
+            },
+            "two": {
+              "pp": 1.2102886000247428,
+              "capital_days": 8586949.9,
+              "bps_per_rupee_session": 17.042605547285177
+            },
+            "three": {
+              "pp": 0.024281195878696524,
+              "capital_days": 9944076.05,
+              "bps_per_rupee_session": 0.2952511611171191
+            },
+            "four": {
+              "pp": 6.889793465662493,
+              "capital_days": 55991070.1,
+              "bps_per_rupee_session": 14.878988712166057
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -1.1382637584349593,
+              "capital_days": 4097193.25,
+              "bps_per_rupee_session": -33.5925087253329
+            },
+            "two": {
+              "pp": -3.867028548545682,
+              "capital_days": 8513233.65,
+              "bps_per_rupee_session": -54.924840457068804
+            },
+            "three": {
+              "pp": -2.880265889328003,
+              "capital_days": 9968733.8,
+              "bps_per_rupee_session": -34.93643294999007
+            },
+            "four": {
+              "pp": -21.18546745659805,
+              "capital_days": 55898515.65,
+              "bps_per_rupee_session": -45.82724550396894
+            }
+          }
+        }
+      ]
+    },
+    {
+      "extra": 25,
+      "control": [
+        {
+          "first": "2015-01-01",
+          "last": "2026-12-14",
+          "sessions": 2961,
+          "net_pp": 256.54195287083206,
+          "fees": -120.5588521291681,
+          "unresolved": -12.489496999999997,
+          "night": {
+            "single": {
+              "pp": 41.15816599999999,
+              "capital_days": 171932005.24,
+              "bps_per_rupee_session": 23.938629659176762
+            },
+            "two": {
+              "pp": 67.27691900000003,
+              "capital_days": 268945824.3,
+              "bps_per_rupee_session": 25.015045009568503
+            },
+            "three": {
+              "pp": 118.943132,
+              "capital_days": 444838663.93,
+              "bps_per_rupee_session": 26.73848782594063
+            },
+            "four": {
+              "pp": 727.846979,
+              "capital_days": 2675485179.37,
+              "bps_per_rupee_session": 27.20429866748083
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -30.263202000000007,
+              "capital_days": 172336806.66,
+              "bps_per_rupee_session": -17.56049829779294
+            },
+            "two": {
+              "pp": -43.30736999999998,
+              "capital_days": 269379751.8,
+              "bps_per_rupee_session": -16.076698308102003
+            },
+            "three": {
+              "pp": -55.61626300000004,
+              "capital_days": 445421834.66,
+              "bps_per_rupee_session": -12.486200422225174
+            },
+            "four": {
+              "pp": -436.44805900000006,
+              "capital_days": 2683157502.4,
+              "bps_per_rupee_session": -16.26621093281371
+            }
+          }
+        },
+        {
+          "first": "2018-09-10",
+          "last": "2020-03-23",
+          "sessions": 377,
+          "net_pp": -29.662584180371386,
+          "fees": -8.75304423935445,
+          "unresolved": -3.2907950768730783,
+          "night": {
+            "single": {
+              "pp": 1.1437468741657115,
+              "capital_days": 15410014.1,
+              "bps_per_rupee_session": 9.188213526683294
+            },
+            "two": {
+              "pp": 1.7802895619246457,
+              "capital_days": 22769901.2,
+              "bps_per_rupee_session": 9.679071422584812
+            },
+            "three": {
+              "pp": 0.8496727310981761,
+              "capital_days": 37557727.1,
+              "bps_per_rupee_session": 2.8006353984077803
+            },
+            "four": {
+              "pp": 7.7943501426295425,
+              "capital_days": 160359955.85,
+              "bps_per_rupee_session": 6.017113155746724
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -2.7231766474776515,
+              "capital_days": 15460214.45,
+              "bps_per_rupee_session": -21.805421981064434
+            },
+            "two": {
+              "pp": -1.027441984400942,
+              "capital_days": 22766275.85,
+              "bps_per_rupee_session": -5.586882142605666
+            },
+            "three": {
+              "pp": -4.263578286680801,
+              "capital_days": 37409430.35,
+              "bps_per_rupee_session": -14.109036012092083
+            },
+            "four": {
+              "pp": -21.172607255402575,
+              "capital_days": 159945601.3,
+              "bps_per_rupee_session": -16.387255908862553
+            }
+          }
+        },
+        {
+          "first": "2015-08-20",
+          "last": "2016-06-24",
+          "sessions": 208,
+          "net_pp": -27.276702352913716,
+          "fees": -4.983998783151729,
+          "unresolved": 0.0,
+          "night": {
+            "single": {
+              "pp": 0.4271752381421015,
+              "capital_days": 4996449.75,
+              "bps_per_rupee_session": 9.93085140103727
+            },
+            "two": {
+              "pp": 0.23047438078764465,
+              "capital_days": 8758555.2,
+              "bps_per_rupee_session": 3.056554350425258
+            },
+            "three": {
+              "pp": 1.8608410764815777,
+              "capital_days": 14177205.5,
+              "bps_per_rupee_session": 15.246163991909423
+            },
+            "four": {
+              "pp": 12.19738159575429,
+              "capital_days": 100583687.35,
+              "bps_per_rupee_session": 14.085783066094775
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -0.5287454725200753,
+              "capital_days": 4971607.1,
+              "bps_per_rupee_session": -12.353550625511048
+            },
+            "two": {
+              "pp": -0.8944689109512091,
+              "capital_days": 8843062.75,
+              "bps_per_rupee_session": -11.749096770799186
+            },
+            "three": {
+              "pp": -4.967135712613762,
+              "capital_days": 14169273.1,
+              "bps_per_rupee_session": -40.71930831794046
+            },
+            "four": {
+              "pp": -30.61822576484256,
+              "capital_days": 100814698.1,
+              "bps_per_rupee_session": -35.277524676731645
+            }
+          }
+        },
+        {
+          "first": "2024-08-01",
+          "last": "2025-04-07",
+          "sessions": 171,
+          "net_pp": -24.789352671313846,
+          "fees": -2.9544636020635155,
+          "unresolved": 0.0,
+          "night": {
+            "single": {
+              "pp": 0.7969749377558388,
+              "capital_days": 16938260.95,
+              "bps_per_rupee_session": 17.20219099588258
+            },
+            "two": {
+              "pp": 0.9419762737747212,
+              "capital_days": 25679042.79,
+              "bps_per_rupee_session": 13.411243667311153
+            },
+            "three": {
+              "pp": 1.9486308999474669,
+              "capital_days": 45773441.01,
+              "bps_per_rupee_session": 15.564097526431539
+            },
+            "four": {
+              "pp": 1.6104976759968443,
+              "capital_days": 232386834.5,
+              "bps_per_rupee_session": 2.533707648571609
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -2.3320032759707656,
+              "capital_days": 16744550.03,
+              "bps_per_rupee_session": -50.9170923358637
+            },
+            "two": {
+              "pp": -1.1381193641319618,
+              "capital_days": 25340467.9,
+              "bps_per_rupee_session": -16.420300589635122
+            },
+            "three": {
+              "pp": -1.9778848860512233,
+              "capital_days": 46303535.12,
+              "bps_per_rupee_session": -15.616898323766689
+            },
+            "four": {
+              "pp": -21.684961330571266,
+              "capital_days": 232766755.17,
+              "bps_per_rupee_session": -34.0600765526408
+            }
+          }
+        }
+      ],
+      "trial": [
+        {
+          "first": "2015-01-01",
+          "last": "2026-12-14",
+          "sessions": 2961,
+          "net_pp": 308.3126954208429,
+          "fees": -118.63587057915699,
+          "unresolved": -12.177838999999999,
+          "night": {
+            "single": {
+              "pp": 52.23561800000001,
+              "capital_days": 221112817.29,
+              "bps_per_rupee_session": 23.623966552554258
+            },
+            "two": {
+              "pp": 82.33530499999999,
+              "capital_days": 330850939.88,
+              "bps_per_rupee_session": 24.885921445428895
+            },
+            "three": {
+              "pp": 136.990465,
+              "capital_days": 569338928.19,
+              "bps_per_rupee_session": 24.06132063295055
+            },
+            "four": {
+              "pp": 833.6389610000002,
+              "capital_days": 3016551916.39,
+              "bps_per_rupee_session": 27.635491916135873
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -34.279499,
+              "capital_days": 221548025.63,
+              "bps_per_rupee_session": -15.4727169887982
+            },
+            "two": {
+              "pp": -49.142697999999996,
+              "capital_days": 331342366.86,
+              "bps_per_rupee_session": -14.831395835584148
+            },
+            "three": {
+              "pp": -97.10955099999997,
+              "capital_days": 570396261.2,
+              "bps_per_rupee_session": -17.024927687236385
+            },
+            "four": {
+              "pp": -485.54219600000016,
+              "capital_days": 3025169650.88,
+              "bps_per_rupee_session": -16.050081550261467
+            }
+          }
+        },
+        {
+          "first": "2024-02-09",
+          "last": "2025-04-07",
+          "sessions": 288,
+          "net_pp": -29.219274453990174,
+          "fees": -4.5645847697232895,
+          "unresolved": -0.4931467925870719,
+          "night": {
+            "single": {
+              "pp": 0.4375602293172483,
+              "capital_days": 39683804.9,
+              "bps_per_rupee_session": 4.762154245950363
+            },
+            "two": {
+              "pp": 2.816781646865342,
+              "capital_days": 57567532.29,
+              "bps_per_rupee_session": 21.132675860961378
+            },
+            "three": {
+              "pp": 2.9331488510047308,
+              "capital_days": 112944007.02,
+              "bps_per_rupee_session": 11.216305613946188
+            },
+            "four": {
+              "pp": 29.310614953957096,
+              "capital_days": 525349509.68,
+              "bps_per_rupee_session": 24.09658630444125
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -2.8687999878782557,
+              "capital_days": 39759256.35,
+              "bps_per_rupee_session": -31.163120584874815
+            },
+            "two": {
+              "pp": -3.364291790848689,
+              "capital_days": 58121544.07,
+              "bps_per_rupee_session": -24.9997367284327
+            },
+            "three": {
+              "pp": -3.870814959805016,
+              "capital_days": 113191690.37,
+              "bps_per_rupee_session": -14.769533828280798
+            },
+            "four": {
+              "pp": -49.55574183429227,
+              "capital_days": 525460871.82,
+              "bps_per_rupee_session": -40.731698681708345
+            }
+          }
+        },
+        {
+          "first": "2018-09-03",
+          "last": "2020-03-23",
+          "sessions": 382,
+          "net_pp": -28.401008467784518,
+          "fees": -7.453563920097792,
+          "unresolved": -3.134108588731219,
+          "night": {
+            "single": {
+              "pp": 0.8606037076456546,
+              "capital_days": 17675148.35,
+              "bps_per_rupee_session": 6.478502908859619
+            },
+            "two": {
+              "pp": 1.2398913326857075,
+              "capital_days": 26572004.1,
+              "bps_per_rupee_session": 6.2086020828214386
+            },
+            "three": {
+              "pp": 0.1156317508654977,
+              "capital_days": 38426205.15,
+              "bps_per_rupee_session": 0.40039082547810745
+            },
+            "four": {
+              "pp": 12.998085787298768,
+              "capital_days": 188368589.5,
+              "bps_per_rupee_session": 9.181326380319886
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -0.8634859523862801,
+              "capital_days": 17709218.65,
+              "bps_per_rupee_session": -6.487694475442036
+            },
+            "two": {
+              "pp": -1.3779046346270554,
+              "capital_days": 26554426.15,
+              "bps_per_rupee_session": -6.904253888386125
+            },
+            "three": {
+              "pp": -6.588961789706891,
+              "capital_days": 38531295.95,
+              "bps_per_rupee_session": -22.752959078709637
+            },
+            "four": {
+              "pp": -24.197196160730925,
+              "capital_days": 187831658.1,
+              "bps_per_rupee_session": -17.140787301605567
+            }
+          }
+        },
+        {
+          "first": "2015-08-20",
+          "last": "2016-06-24",
+          "sessions": 208,
+          "net_pp": -23.423055684468853,
+          "fees": -4.330452663260526,
+          "unresolved": 0.0,
+          "night": {
+            "single": {
+              "pp": 0.6357592708643136,
+              "capital_days": 5616212.7,
+              "bps_per_rupee_session": 13.541331865867523
+            },
+            "two": {
+              "pp": 1.3632071149602722,
+              "capital_days": 12057285.15,
+              "bps_per_rupee_session": 13.524603422023223
+            },
+            "three": {
+              "pp": 0.05001156905162762,
+              "capital_days": 14252137.35,
+              "bps_per_rupee_session": 0.41976160158176723
+            },
+            "four": {
+              "pp": 12.65257168520159,
+              "capital_days": 104200429.1,
+              "bps_per_rupee_session": 14.525180107919537
+            }
+          },
+          "day": {
+            "single": {
+              "pp": -1.3666429285633201,
+              "capital_days": 5598702.4,
+              "bps_per_rupee_session": -29.199801725485536
+            },
+            "two": {
+              "pp": -3.26699895608735,
+              "capital_days": 12071083.25,
+              "bps_per_rupee_session": -32.37538768527667
+            },
+            "three": {
+              "pp": -2.880520083607522,
+              "capital_days": 14219365.4,
+              "bps_per_rupee_session": -24.23276217376057
+            },
+            "four": {
+              "pp": -26.27999069302794,
+              "capital_days": 104521936.2,
+              "bps_per_rupee_session": -30.07668642862358
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
