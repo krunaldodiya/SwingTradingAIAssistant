@@ -205,7 +205,7 @@ def session_check(root, day, saved, header, prior, cutoff):
     return following, None
 
 
-def read(root, day, *, ledger=None, prior=None):
+def read(root, day, *, ledger=None, prior=None, expected_account=None):
     now = datetime.now(UTC)
     if prior is None and day != now.astimezone(ZoneInfo("Asia/Kolkata")).date():
         raise ValueError("requires today's close")
@@ -215,7 +215,17 @@ def read(root, day, *, ledger=None, prior=None):
     diagnostic, members, raw = shadow._rebuild(root, day, saved)
     lookup, receipt = broker_identity.retained(root, day, members, now)
     (account,) = list_accounts(root)
-    _, client = _open_client(root, account.account_id)
+    if expected_account is not None and (
+        account.account_id,
+        account.identity_fingerprint,
+    ) != (expected_account.account_id, expected_account.identity_fingerprint):
+        raise ValueError("registered account changed")
+    opened, client = _open_client(root, account.account_id)
+    if (
+        opened.identity_fingerprint != account.identity_fingerprint
+        or opened.account_id != account.account_id
+    ):
+        raise ValueError("broker account changed at login")
     if not isinstance(client, AngelOneClient):
         raise ValueError("unsupported account")
     funds = client.funds_evidence()

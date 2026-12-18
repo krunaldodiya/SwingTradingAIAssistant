@@ -43,3 +43,16 @@ The morning reader requires the same timely, same-session evidence as the schedu
 ## Company-level explanation
 
 Show every shortlisted name, every positive holding and any remaining target once. Keep excluded zero balances in activity history. The evening view is provisional. The morning view replays the prior assessment before dropping vetoed changes. Show an opening limit only for a modeled purchase. Suppress the quantity and limit when evidence is incomplete. A missing assessment never implies that holding the position was an affirmative decision. No private reports are persisted.
+
+## Private two-stage account review
+
+The optional [in-memory bridge](broker_handoff.py) consumes one independently maintained allocation statement through a private pipe with a terminal for output. Run the script from the repository with the same private credential injection and Python path as the manual review. Disable terminal recording. Do not paste broker data into chat or the command line. No scheduled login or broker orders. The process holds the evening receipt in memory only. A blocked close ends the session. After a valid shadow close the operator can enter RECHECK in the same terminal before the confirmed next open. Closing the process discards the receipt.
+
+The input is a single JSON object with precisely these fields.
+
+- account_id is the local registered account alias. session is the current Indian trading date in ISO format.
+- phase_zero is the documented first phase-zero decision date. All calendar days through the review need verified evidence.
+- cash_paise maps string keys 0, 5, 10 and 15 to nonnegative integer paise for each allocation. pending must be an empty array.
+- open_lots contains the remaining shares of each original acquisition. Each entry supplies a unique fill_id, the fill date in session, a string allocation key, symbol, isin and positive integer shares. The allocation must match the preceding trading close. Existing positions outside the documented rotation cannot be assigned arbitrarily.
+
+The bridge checks calendar consistency, roster identities, and registration continuity. When other gates clear, the existing reviewer checks aggregate cash and holdings against fresh read-only broker data. The statement is an external prerequisite. The bridge cannot prove the historical fill attribution, resolve incomplete standing instructions or certify delivery cash from ambiguous payout fields. It does not infer any allocation from aggregate broker balances. This is research-only and does not activate either timer.

@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Private account review · 18 December 2026 IST.** [Two-stage handoff](../../research/rotation_challenger/broker_context.md#private-two-stage-account-review) consumes documented allocations in memory. Missing source history, payout ambiguity, uncertain standing instructions and calendar or action gaps still block actual quantities. Scheduled jobs remain public only.
 - **Repeat signals · 18 December 2026 IST.** [Matched shortlist study](../../research/rotation_challenger/delivery_signal_recency_v1.md) found no material return lead after twenty absent sessions. Keep daily eligibility and test sector constraints separately.
 - **Signal reliability · 18 December 2026 IST.** [Fixed-horizon evidence](../../research/rotation_challenger/delivery_signal_calibration_v1.md) shows no Brier advantage over 50% for pooled, rank or regime forecasts. Separate repeated appearances before considering probability-based ranking.
 - **Forecast reliability · 18 December 2026 IST.** [Decision-year checks](../../research/rotation_challenger/delivery_year_calibration.md) show higher rank-based Brier error than pooled history in all four accounts. Keep sizing independent of forecasts and test fixed-horizon signals separately.
