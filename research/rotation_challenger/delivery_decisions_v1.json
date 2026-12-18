@@ -1,0 +1,47 @@
+{
+  "accounts": {
+    "rank-first-daily_0": {
+      "reviews": 2960,
+      "BUY": 5248,
+      "EXIT": 5201,
+      "TRIM": 1757,
+      "sale_vetoes": 2513,
+      "ADD": 2714,
+      "HOLD": 18025,
+      "VALUATION_ONLY": 1112
+    },
+    "rank-first-daily-weak-retention_0": {
+      "reviews": 2960,
+      "BUY": 4405,
+      "EXIT": 4377,
+      "TRIM": 1915,
+      "sale_vetoes": 2342,
+      "ADD": 2729,
+      "HOLD": 18800,
+      "VALUATION_ONLY": 1112
+    },
+    "rank-first-daily_25": {
+      "reviews": 2960,
+      "BUY": 5262,
+      "EXIT": 5215,
+      "TRIM": 1756,
+      "sale_vetoes": 2517,
+      "ADD": 2736,
+      "HOLD": 18001,
+      "VALUATION_ONLY": 1112
+    },
+    "rank-first-daily-weak-retention_25": {
+      "reviews": 2960,
+      "BUY": 4417,
+      "EXIT": 4385,
+      "TRIM": 1894,
+      "sale_vetoes": 2339,
+      "ADD": 2719,
+      "HOLD": 18804,
+      "VALUATION_ONLY": 1112
+    }
+  },
+  "base": "921d24722ad94bca0bebd92234bec3c3bdfc63f720a7733d6c532117403ff4f3",
+  "classifier": "41802dec5b987fd65e0f21fb236eb5f0c202c00632443f9f54c888458b452b61",
+  "runner": "637f49d40660b167e23038a1f69defe1e4cdd00f96bfd987f3ca7df89891feff"
+}
