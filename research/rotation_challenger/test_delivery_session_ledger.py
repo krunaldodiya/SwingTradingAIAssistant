@@ -219,6 +219,18 @@ def test_calendar_confirmation_cannot_invent_a_plan(
     assert brief["shortlist"] == close["shortlist"]
     assert brief["purchase_count"] is brief["orders"] is None
     assert not list(directory.glob("*-plan-*.json"))
+    with pytest.raises(ValueError, match="verified open"):
+        ledger.advance(root, directory, fx.friday, fx.monday)
+    fx.case.clock.current = fx.monday_open + timedelta(hours=8)
+    carried = ledger.advance(root, directory, fx.friday, fx.monday)
+    assert carried == ledger.account(root, directory, fx.monday, fx.case.clock.current)
+    assert carried[0]["purchase_count"] is None and carried[0]["fills"] == []
+    assert carried[0]["next_phase"] == 5
+    assert sum(v["cash"] for v in carried[0]["allocations"].values()) == 1000000
+    assert ledger.advance(root, directory, fx.friday, fx.monday) == carried
+    (directory / f"open-plan-{fx.monday}.json").touch()
+    with pytest.raises(ValueError, match="cash-only"):
+        ledger.account(root, directory, fx.monday, fx.case.clock.current)
 
 
 def test_replay_keeps_decision_close_after_later_downloads(monkeypatch):
@@ -244,3 +256,19 @@ def test_replay_keeps_decision_close_after_later_downloads(monkeypatch):
     assert inputs[2]["A"] == values[:-1]
     assert len(values) == 21
     assert planner._liquidity(inputs, day, following, {"A": "id"}) == {"A": 95000}
+
+
+@pytest.mark.parametrize(
+    "key,value", [("book", {"A": 1}), ("restricted", {"A": 1}), ("deferred", {"A": 1})]
+)
+def test_cash_only_carry_refuses_unsettled_or_held_state(tmp_path, key, value):
+    day = date(2026, 12, 21)
+    now = ledger.datetime(2026, 12, 21, 17, tzinfo=ledger.IST)
+    prior = {
+        "session": "2026-12-18",
+        "held_ids": {},
+        "allocations": {"0": {"book": {}, "restricted": {}, "deferred": {}}},
+    }
+    prior["allocations"]["0"][key] = value
+    with pytest.raises(ValueError, match="cash-only"):
+        ledger.idle_session(tmp_path, tmp_path, prior, "x", day, now)

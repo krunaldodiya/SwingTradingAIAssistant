@@ -199,6 +199,11 @@ def advance(root, directory, previous_day, day):
     if directory.resolve().is_relative_to((root / "paper-observations-v1").resolve()):
         raise ValueError("scheduled custody is not an isolated simulation")
     now = engine.datetime.now(UTC)
+    blocked = directory / f"unassessed-open-{day}.json"
+    if blocked.exists() or blocked.is_symlink():
+        prior, link = account(root, directory, previous_day, now)
+        body = idle_session(root, directory, prior, link, day, now)
+        return publish(directory, day, body, now)
     row, digest = receipt(directory, day, "open-plan", now)
     cutoff = datetime.fromisoformat(row["recorded_at"])
     schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
@@ -437,7 +442,7 @@ def account(root, directory, day, cutoff):
         raise ValueError("not a simulated trading session")
     schedule = engine.daily_rank_first_schedule(days)
     previous = None
-    prior_day = None
+    prior_day = prior_row = None
     for current in days:
         row, link = receipt(directory, current, "simulation", cutoff)
         if current == anchor:
@@ -450,6 +455,11 @@ def account(root, directory, day, cutoff):
             )
             if row["digest"] != expected["digest"]:
                 raise ValueError("starting portfolio changed")
+        elif row.get("status") == "UNASSESSED_CASH_CARRY":
+            stamp = datetime.fromisoformat(row["recorded_at"])
+            idle = idle_session(root, directory, prior_row, previous, current, stamp)
+            if row != engine.seal_paper_daily_row("simulation", current, stamp, **idle):
+                raise ValueError("changed cash carry")
         else:
             plan, plan_link = receipt(
                 directory,
@@ -476,5 +486,84 @@ def account(root, directory, day, cutoff):
             ):
                 raise ValueError("simulation chain mismatch")
         previous = link
-        prior_day = current
+        prior_day, prior_row = current, row
     return row, link
+
+
+def idle_session(root, directory, prior, link, day, now):
+    """A sealed non-decision can carry cash only, with no valuation or fill inference."""
+    previous = date.fromisoformat(prior["session"])
+    paths = (
+        directory / f"close-plan-{previous}.json",
+        directory / f"open-plan-{day}.json",
+    )
+    if (
+        now.astimezone(IST).date() != day
+        or prior["held_ids"]
+        or any(p.exists() or p.is_symlink() for p in paths)
+        or any(
+            b["book"] or b["restricted"] or b["deferred"]
+            for b in prior["allocations"].values()
+        )
+    ):
+        raise ValueError("cash-only continuity unavailable")
+    brief, brief_link = receipt(directory, day, "unassessed-open", now)
+    stamp = datetime.fromisoformat(brief["recorded_at"])
+    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= now)
+    early = tuple(r for r in schedule if r[0] <= stamp)
+    fact = engine.paper_followup_calendar(root, early, day, stamp)
+    current = engine.paper_followup_calendar(root, schedule, day, now)
+    written = datetime.fromisoformat(
+        engine.paper_record_envelope(directory / f"unassessed-open-{day}.json")[
+            "recorded_at"
+        ]
+    )
+    if (
+        fact["state"] != "TRADING"
+        or current["state"] != "TRADING"
+        or not stamp <= written < fact["open"]
+        or now <= current["close"]
+        or (fact["open"], fact["close"]) != (current["open"], current["close"])
+        or not any(
+            t.astimezone(IST).date() == day and digest in fact["digests"]
+            for t, digest, *_ in early
+        )
+        or any(
+            engine.paper_calendar_pair(root, day, morning=True, calendar=c)
+            != (previous, day)
+            for c in (early, schedule)
+        )
+    ):
+        raise ValueError("cash carry requires verified open and close")
+    row, digest = receipt(directory, previous, "unassessed", stamp)
+    closed = datetime.fromisoformat(row["recorded_at"])
+    _, watch, header, _, _ = engine.paper_daily_source(
+        root,
+        previous,
+        tuple(r for r in early if r[0] <= closed),
+        closed,
+        ranked_source=True,
+    )
+    body = _unassessed(watch, header, link)
+    if row != engine.seal_paper_daily_row(
+        "unassessed", previous, closed, **body
+    ) or brief != engine.seal_paper_daily_row(
+        "unassessed-open",
+        day,
+        stamp,
+        **body,
+        evening_receipt=digest,
+        confirmed_session=str(day),
+    ):
+        raise ValueError("unbound non-decision")
+    return {
+        "status": "UNASSESSED_CASH_CARRY",
+        "previous_receipt": link,
+        "morning_receipt": brief_link,
+        "cash_profile": prior["cash_profile"],
+        "allocations": prior["allocations"],
+        "held_ids": {},
+        "next_phase": PHASES[(PHASES.index(prior["next_phase"]) + 1) % len(PHASES)],
+        "fills": [],
+        "purchase_count": None,
+    }
