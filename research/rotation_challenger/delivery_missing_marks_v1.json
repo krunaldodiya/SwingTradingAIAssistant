@@ -1,0 +1,58 @@
+{
+  "source": "592eb26b6382fd42b8352e988f25950a700acaca187ea497f43daa7122ce8c18",
+  "runner": "a1b20a7accfd3fff8b519bf3d4dbb1df4d307daee93567152b878a93edfd8e78",
+  "reports": [
+    {
+      "extra": 0,
+      "combined": true,
+      "stats": {
+        "absent_today/verified_marks": 632,
+        "verified_days": 515,
+        "verified_requests": 3639,
+        "missing/verified_marks": 65,
+        "missing/unverified": 20,
+        "other_days": 20,
+        "other_requests": 97
+      }
+    },
+    {
+      "extra": 0,
+      "combined": false,
+      "stats": {
+        "absent_today/verified_marks": 632,
+        "verified_days": 515,
+        "verified_requests": 3630,
+        "missing/verified_marks": 65,
+        "missing/unverified": 20,
+        "other_days": 20,
+        "other_requests": 98
+      }
+    },
+    {
+      "extra": 25,
+      "combined": true,
+      "stats": {
+        "absent_today/verified_marks": 632,
+        "verified_days": 514,
+        "verified_requests": 3630,
+        "missing/verified_marks": 64,
+        "missing/unverified": 20,
+        "other_days": 20,
+        "other_requests": 99
+      }
+    },
+    {
+      "extra": 25,
+      "combined": false,
+      "stats": {
+        "absent_today/verified_marks": 632,
+        "verified_days": 514,
+        "verified_requests": 3622,
+        "missing/verified_marks": 64,
+        "missing/unverified": 20,
+        "other_days": 20,
+        "other_requests": 99
+      }
+    }
+  ]
+}
