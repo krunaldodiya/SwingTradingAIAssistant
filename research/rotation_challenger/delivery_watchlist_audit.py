@@ -114,6 +114,16 @@ def audit(root, day, following=None, *, now=None):
             engine.paper_ranked_report(watch, header)
         ):
             raise ValueError("morning projection differs")
+        # Retrospective contradiction only. Never use a later price file
+        # to authorize a session or reconstruct an earlier decision.
+        provider = engine.NseBhavcopyProvider(storage_root=root)
+        for offset in range(1, (following - day).days):
+            skipped = day + timedelta(days=offset)
+            archive = provider._read_cached_session(skipped)
+            if archive is not None and any(
+                row.series == "EQ" and row.volume > 0 for row in archive.rows
+            ):
+                raise ValueError(f"intervening equity session on {skipped}")
         result.update(status="WATCHLIST_PAIR_MATCH", for_session=str(following))
         unchanged(root, "morning", following, current, morning, when)
     unchanged(root, "evening", day, current, evening, stamp)

@@ -1,6 +1,7 @@
 import json
 import os
 from datetime import timedelta
+from types import SimpleNamespace
 
 import delivery_watchlist_audit as audit
 import pytest
@@ -47,6 +48,21 @@ def test_pair_reproduces_without_rescanning(default_ranked_weekend, monkeypatch,
     assert check()["ranked"] == (0 if empty else 2)
     assert before == (first.read_bytes(), second.read_bytes())
     assert fx.calls == ([] if empty else [fx.friday])
+    with monkeypatch.context() as patch:
+        sunday = fx.monday - timedelta(days=1)
+        trade = SimpleNamespace(series="EQ", volume=1)
+        patch.setattr(
+            r.NseBhavcopyProvider,
+            "_read_cached_session",
+            lambda self, day: (
+                SimpleNamespace(session=day, rows=[trade]) if day == sunday else None
+            ),
+        )
+        with pytest.raises(ValueError, match="intervening equity session"):
+            check()
+        trade.volume = 0
+        assert check()["status"] == "WATCHLIST_PAIR_MATCH"
+        assert before == (first.read_bytes(), second.read_bytes())
     for key, val in [
         ("observed_purchases", False),
         ("watchlist_receipt_digest", "0" * 64),
