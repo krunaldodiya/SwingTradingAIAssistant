@@ -16,7 +16,8 @@ from bisect import bisect_left, bisect_right
 from calendar import month_abbr
 from collections import Counter, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
+from contextlib import contextmanager, suppress
+from contextvars import ContextVar
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
@@ -13821,7 +13822,32 @@ def paper_watch_exposure(directory, profile, current, lag_date):
     }
 
 
+_replay_close = ContextVar("replay_close", default=None)
+
+
+@contextmanager
+def replay_closing_inputs(root, day):
+    """Use one dated snapshot for ranking and liquidity in an isolated replay."""
+    members, raw, bars, warmup, archive = paper_watch_inputs(root, day)
+    history = {
+        name: [b for b in values if b.session <= day] for name, values in bars.items()
+    }
+    inputs = members, raw, history, warmup, archive
+    token = _replay_close.set((root, day, inputs))
+    try:
+        yield inputs
+    finally:
+        _replay_close.reset(token)
+
+
 def paper_watch_inputs(root, day):
+    snapshot = _replay_close.get()
+    if snapshot is not None and snapshot[:2] == (root, day):
+        return snapshot[2]
+    return _load_watch_inputs(root, day)
+
+
+def _load_watch_inputs(root, day):
     from swing_trading_ai_assistant.historical_evaluation.fresh_universe import (  # noqa: PLC0415
         is_supported_eq,
         read_nifty500,

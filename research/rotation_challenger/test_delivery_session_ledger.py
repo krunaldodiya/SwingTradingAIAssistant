@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace as Row
 
 import delivery_session_ledger as ledger
@@ -214,3 +214,28 @@ def test_calendar_confirmation_cannot_invent_a_plan(
     assert brief["shortlist"] == close["shortlist"]
     assert brief["purchase_count"] is brief["orders"] is None
     assert not list(directory.glob("*-plan-*.json"))
+
+
+def test_replay_keeps_decision_close_after_later_downloads(monkeypatch):
+
+    day = date(2026, 12, 18)
+    following = day + timedelta(days=3)
+    dates = [day - timedelta(days=i) for i in reversed(range(20))]
+    bar = ledger.engine.study.w.DailyBar
+    values = [bar(d, 90, 100, 80, 95, 1000) for d in dates]
+    values.append(bar(following, 500, 600, 400, 550, 999999))
+    source = (
+        {"id": ("A", "sector")},
+        {},
+        {"A": values},
+        {"warmup_sessions": list(map(str, dates))},
+        None,
+    )
+    monkeypatch.setattr(ledger.engine, "_load_watch_inputs", lambda *_: source)
+    with ledger.engine.replay_closing_inputs(None, day) as inputs:
+        assert ledger.engine.paper_watch_inputs(None, day) is inputs
+        assert ledger.engine.paper_watch_inputs(None, following) is source
+    assert ledger.engine.paper_watch_inputs(None, day) is source
+    assert inputs[2]["A"] == values[:-1]
+    assert len(values) == 21
+    assert planner._liquidity(inputs, day, following, {"A": "id"}) == {"A": 95000}

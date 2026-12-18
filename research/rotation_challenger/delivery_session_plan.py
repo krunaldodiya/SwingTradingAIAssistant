@@ -112,7 +112,8 @@ def bind_close(root, day, prior, link, cutoff):
         root, day, schedule, cutoff, ranked_source=True
     )
     _, following = engine.paper_calendar_pair(root, day, calendar=schedule)
-    diagnostic, members, raw = shadow._rebuild(root, day, saved)
+    with engine.replay_closing_inputs(root, day) as inputs:
+        diagnostic, members, raw = shadow._rebuild(root, day, saved)
     roster = {name: (isin, industry) for isin, (name, industry) in members.items()}
     ranking = [r["symbol"] for r in saved["ranked_pool"]]
     needed = set(ranking) | {
@@ -153,7 +154,7 @@ def bind_close(root, day, prior, link, cutoff):
         confirmed_session=str(following),
         profile=shadow.RETENTION,
     )
-    values = liquidity(root, day, following, ids)
+    values = _liquidity(inputs, day, following, ids)
     bound = proposal(case, prior, link, header["receipt_digest"], values)
     if engine.paper_digest(bound["receipt"]) != engine.paper_digest(checked):
         raise ValueError("planner drift")
@@ -161,7 +162,11 @@ def bind_close(root, day, prior, link, cutoff):
 
 
 def liquidity(root, day, following, ids):
-    members, _, bars, warmup, _ = engine.paper_watch_inputs(root, day)
+    return _liquidity(engine.paper_watch_inputs(root, day), day, following, ids)
+
+
+def _liquidity(inputs, day, following, ids):
+    members, _, bars, warmup, _ = inputs
     grid = [date.fromisoformat(d) for d in warmup["warmup_sessions"]][-20:]
     if (
         len(grid) != 20
