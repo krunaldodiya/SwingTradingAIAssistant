@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Independent portfolio checks.** [Reconciliation](../../research/rotation_challenger/broker_context.md#independent-reconciliation-on-blocked-reviews) must expose cash and holding discrepancies together when another broker issue prevents sizing. A matching cash ceiling alone never authorizes purchases.
 - **Private fill history · 18 December 2026 IST.** [Allocation reconstruction](../../research/rotation_challenger/broker_context.md#reconstructing-balances-from-attributed-fills) supports explicitly attributed partial and full sales from a documented cash origin. Synthetic replay passed. Actual attribution records remain missing and broker totals alone cannot establish the split.
 - **Private session evidence · 18 December 2026 IST.** [Calendar handoff](../../research/rotation_challenger/delivery_session_ledger.md#private-calendar-handoff) rechecks the published schedule across manual account reviews. Keep broker and simulated balances separate. Verify an eligible scheduled close and pre-open pair before claiming operational parity.
 - **Prospective vetoes · 18 December 2026 IST.** [Public notice capture](../../research/rotation_challenger/NIFTY500_PAPER_CORPORATE_ACTION_COVERAGE.md) supports future ex-dates and morning refresh in the isolated simulation. Verify scheduled receipts. No evidence of exhaustive coverage or authority to create a missing evening decision.

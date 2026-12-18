@@ -311,6 +311,23 @@ def _published_session(root, day, saved, header, cutoff, prior, following, openi
     )
 
 
+def _allocation_status(result, assessment, ledger, saved, owned, roster, funds):
+    audit = assessment.get("reconciliation")
+    if audit is None:
+        audit = broker_review.audit_ledger(
+            ledger, saved["session"], owned, roster, funds.ceiling
+        )
+    result["allocation_reconciliation"] = audit
+    if ledger is not None:
+        for item in result["holding_review"]:
+            if item["close_matches"]:
+                item["state"] = (
+                    "ALLOCATION_DISCREPANCY"
+                    if item["symbol"] in audit["differences"]
+                    else "LEDGER_QUANTITY_MATCHED"
+                )
+
+
 def read(root, day, *, ledger=None, prior=None, expected_account=None):
     now = datetime.now(UTC)
     if prior is None and day != now.astimezone(ZoneInfo("Asia/Kolkata")).date():
@@ -396,6 +413,7 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None):
         calendar_evidence=binding,
     )
     assessment = result["portfolio_assessment"]
+    _allocation_status(result, assessment, ledger, saved, owned, roster, funds)
     result["company_review"] = broker_review.explain(assessment, result)
     for item in result["company_review"]:
         item["action_evidence"] = states.get(

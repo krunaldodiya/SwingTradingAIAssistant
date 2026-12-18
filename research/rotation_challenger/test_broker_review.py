@@ -282,3 +282,45 @@ def test_private_calendar_never_overrides_missing_ledger(forward_handoff):  # no
                 c.assessment_at,
             ),
         )
+
+
+def test_blocked_account_keeps_independent_ledger_differences():
+    data = example()
+    data["blockers"] = ["PAYOUT_USAGE_UNVERIFIED", "standing_instruction"]
+    data["cash"] += 0.01
+    data["owned"]["A"].quantity += 1
+    data["owned"]["A"].t1_quantity = 1
+    data["owned"]["A"].isin = "OTHER"
+    del data["owned"]["C"]
+    data["owned"]["B"] = Row(quantity=1, t1_quantity=0, isin=data["roster"]["B"][0])
+    result = review(**data)
+    assert result["decisions"] is None
+    assert set(result["reasons"]) == {
+        "PAYOUT_USAGE_UNVERIFIED",
+        "standing_instruction",
+        "CASH_CEILING_UNRECONCILED",
+        "HOLDINGS_UNRECONCILED",
+    }
+    assert result["reconciliation"] == {
+        "cash_ceiling_matches": False,
+        "holdings_match": False,
+        "differences": {
+            "A": ["SHARES_DIFFER", "IDENTITY_UNVERIFIED", "UNSETTLED"],
+            "B": ["ABSENT_FROM_LEDGER"],
+            "C": ["ABSENT_FROM_BROKER"],
+        },
+    }
+
+
+def test_matched_ceiling_never_clears_payout():
+    data = example()
+    data["blockers"] = ["PAYOUT_USAGE_UNVERIFIED"]
+    result = review(**data)
+    assert result["reconciliation"] == {
+        "cash_ceiling_matches": True,
+        "holdings_match": True,
+        "differences": {},
+    }
+    assert result["decisions"] is None and result["reasons"] == data["blockers"]
+    data["ledger"] = None
+    assert all(x is None for x in review(**data)["reconciliation"].values())

@@ -11,7 +11,7 @@ import delivery_portfolio_view as portfolio
 CLEAR = "ACTION_COVERAGE_VERIFIED"
 
 
-def reconcile_ledger(ledger, session, owned, roster, cash):
+def _totals(ledger, session):
     """Require all four books, including inactive cash. Never infer acquisition lots."""
     phases = shadow.research.rotation.PHASES
     if (
@@ -39,14 +39,51 @@ def reconcile_ledger(ledger, session, owned, roster, cash):
             if type(qty) is not int or qty <= 0:
                 raise ValueError("invalid allocation shares")
             total[symbol] += qty
-    if balance != Decimal(str(cash)):
+    return dict(total), balance
+
+
+def audit_ledger(ledger, session, owned, roster, cash):
+    """Compare evidence independently. Matching a cash ceiling never clears payout risk."""
+    if ledger is None:
+        return {
+            "cash_ceiling_matches": None,
+            "holdings_match": None,
+            "differences": None,
+        }
+    total, balance = _totals(ledger, session)
+    differences = {}
+    for s in sorted(total.keys() | owned.keys()):
+        holding = owned.get(s)
+        issues = []
+        if holding is None:
+            issues.append("ABSENT_FROM_BROKER")
+        else:
+            if s not in total:
+                issues.append("ABSENT_FROM_LEDGER")
+            elif total[s] != holding.quantity:
+                issues.append("SHARES_DIFFER")
+            if s not in roster or roster[s][0] != holding.isin:
+                issues.append("IDENTITY_UNVERIFIED")
+            if holding.t1_quantity:
+                issues.append("UNSETTLED")
+        if issues:
+            differences[s] = issues
+    return {
+        "cash_ceiling_matches": balance == Decimal(str(cash))
+        if cash is not None
+        else None,
+        "holdings_match": not differences,
+        "differences": differences,
+    }
+
+
+def reconcile_ledger(ledger, session, owned, roster, cash):
+    audit = audit_ledger(ledger, session, owned, roster, cash)
+    if not audit["cash_ceiling_matches"]:
         raise ValueError("unreconciled cash")
-    if dict(total) != {s: h.quantity for s, h in owned.items()} or any(
-        s not in roster or roster[s][0] != h.isin or h.t1_quantity
-        for s, h in owned.items()
-    ):
+    if not audit["holdings_match"]:
         raise ValueError("unreconciled holdings")
-    return books[str(ledger["phase"])]
+    return ledger["allocations"][str(ledger["phase"])]
 
 
 def readiness(saved, ledger, flags, blockers):
@@ -69,6 +106,21 @@ def readiness(saved, ledger, flags, blockers):
             }
         )
     return reasons
+
+
+def _blocked_review(reasons, ledger, saved, owned, roster, cash):
+    audit = audit_ledger(ledger, saved["session"], owned, roster, cash)
+    if ledger is not None:
+        if not audit["cash_ceiling_matches"]:
+            reasons.add("CASH_CEILING_UNRECONCILED")
+        if not audit["holdings_match"]:
+            reasons.add("HOLDINGS_UNRECONCILED")
+    return {
+        "status": "NOT_ASSESSED",
+        "reasons": sorted(reasons),
+        "decisions": None,
+        "reconciliation": audit,
+    }
 
 
 def review(
@@ -109,7 +161,7 @@ def review(
     if prior is not None and prior.get("status") != "SHADOW_EVENING":
         reasons.add("EVENING_ASSESSMENT_MISSING")
     if reasons:
-        return {"status": "NOT_ASSESSED", "reasons": sorted(reasons), "decisions": None}
+        return _blocked_review(reasons, ledger, saved, owned, roster, cash)
     active = reconcile_ledger(ledger, saved["session"], owned, roster, cash)
     ranking = [r["symbol"] for r in saved["ranked_pool"]]
     needed = set(ranking) | set(owned)
