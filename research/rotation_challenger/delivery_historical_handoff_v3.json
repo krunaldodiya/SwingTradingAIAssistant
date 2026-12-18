@@ -1,0 +1,72 @@
+{
+  "source": "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8",
+  "main_preview": "0ea67e83abb61698d44579fbfc61083dfd5060ffe421eb884cfc7a41234097e4",
+  "hypothetical_clear_actions": true,
+  "runner": "645995d660580b1c2848f51921fa9b8302dd41862e13e722001cf9d612d0420e",
+  "accounts": [
+    {
+      "cohort": "original",
+      "extra": 0,
+      "reviews": 2961,
+      "results": {
+        "matched": 2960,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "marked_reviews": 521,
+        "marked_matches": 521,
+        "with_holdings": 2956,
+        "with_veto_test": 2756,
+        "cash_constrained": 1577
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 0,
+      "reviews": 2961,
+      "results": {
+        "matched": 2960,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "marked_reviews": 521,
+        "marked_matches": 521,
+        "with_holdings": 2956,
+        "with_veto_test": 2560,
+        "cash_constrained": 1548
+      }
+    },
+    {
+      "cohort": "original",
+      "extra": 25,
+      "reviews": 2961,
+      "results": {
+        "matched": 2960,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "marked_reviews": 521,
+        "marked_matches": 521,
+        "with_holdings": 2956,
+        "with_veto_test": 2761,
+        "cash_constrained": 1585
+      }
+    },
+    {
+      "cohort": "bear_hold",
+      "extra": 25,
+      "reviews": 2961,
+      "results": {
+        "matched": 2960,
+        "terminal": 1
+      },
+      "matched_cases": {
+        "marked_reviews": 521,
+        "marked_matches": 521,
+        "with_holdings": 2956,
+        "with_veto_test": 2556,
+        "cash_constrained": 1546
+      }
+    }
+  ]
+}

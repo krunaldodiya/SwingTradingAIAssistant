@@ -14,7 +14,7 @@ from delivery_costs import DeliveryExecution, buy_total
 from delivery_reference_diagnostic import checksum
 
 HERE = Path(__file__).parent
-OUTPUT = HERE / "delivery_historical_handoff_v2.json"
+OUTPUT = HERE / "delivery_historical_handoff_v3.json"
 REFERENCE = "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8"
 
 
@@ -92,6 +92,7 @@ def check(
         "ranking": rank,
         "shortlist": list(orders[i]["breadth"]),
         "symbols": {s: (security_ids[s], state["sectors"].get(s)) for s in names},
+        "valuation_only": state["valuation_only"],
         "holdings": {s: int(q) for s, q in book.items()},
         "cash": cash,
         "pending_cash": 0,
@@ -119,9 +120,13 @@ def classify(*args):
     return status
 
 
-def reconcile(status, full, quoted, closes, equity, cash, result, counts, requested):
+def validate_quoted(full, quoted, closes):
     if quoted != {k: q for k, q in full.items() if k in closes}:
         raise ValueError("changed quoted positions")
+
+
+def reconcile(status, full, quoted, closes, equity, cash, result, counts, requested):
+    validate_quoted(full, quoted, closes)
     missing = full.keys() - quoted.keys()
     visible = cash + sum(q * closes[s] for s, q in quoted.items())
     if missing:
@@ -191,6 +196,7 @@ def observers(accounts, shadow):
         )
         if not capped:
             return prior(*args, review, volume)
+        marks = study.capacity.VerifiedMarks(inputs[3], inputs[9])
         records = {}
         counts = Counter()
         profile = shadow.RETENTION if cohort == "bear_hold" else shadow.ORIGINAL
@@ -212,6 +218,11 @@ def observers(accounts, shadow):
                 day, full = context.pop()
                 if day in records:
                     raise ValueError("duplicate review")
+                validate_quoted(full, book, closes)
+                missing = full.keys() - book.keys()
+                values = {s: marks[day][s] for s in missing}
+                state["valuation_only"] = values
+                counts["marked_reviews"] += bool(values)
                 status = classify(
                     engine,
                     panel,
@@ -225,18 +236,19 @@ def observers(accounts, shadow):
                     shadow,
                     profile,
                     day,
-                    book,
+                    full,
                     cash,
                     weights,
                     closes,
                     result,
                     instance.stress,
                 )
+                counts["marked_matches"] += bool(values) and status == "matched"
                 records[day] = reconcile(
                     status,
                     full,
-                    book,
-                    closes,
+                    full,
+                    closes | values,
                     equity,
                     cash,
                     result,

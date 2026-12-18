@@ -384,3 +384,57 @@ def test_partial_funding_no_morning_refill(profile, stress):
     assert shadow.research.paper_digest(receipt) == digest
     with pytest.raises(ValueError, match="mismatch"):
         shadow.morning(receipt, case, case["action_states"])
+
+
+@pytest.mark.parametrize("profile", [shadow.ORIGINAL, shadow.RETENTION])
+@pytest.mark.parametrize("stress", [0, 25])
+def test_marked_equity_never_creates_cash_or_tradable_holding(profile, stress):
+    case = sealed_case()
+    case["symbols"]["C"] = ("INE003A01010", "other")
+    case["action_states"]["C"] = "ACTION_COVERAGE_VERIFIED"
+    case.update(holdings={"C": 1000}, valuation_only={"C": 100.0}, extra_bps=stress)
+    receipt = shadow.evening(case, profile=profile)
+    plan = receipt["plan"]
+    assert plan["reductions"] == []
+    assert [(e["symbol"], e["shares"]) for e in plan["additions"]] == [
+        ("A", 280),
+        ("B", 277),
+    ]
+    assert plan["sleeve_cash_before_inr"] == 240000
+    assert plan["cash_reserved_inr"] + plan[
+        "cash_after_reservation_inr"
+    ] == pytest.approx(240000)
+    result = shadow.morning(
+        receipt, case, {"B": "ACTION_COVERAGE_VERIFIED"}, profile=profile
+    )
+    assert result["additions"] == plan["additions"][1:]
+    with pytest.raises(ValueError, match="mismatch"):
+        shadow.morning(
+            receipt, dict(case, valuation_only={"C": 101.0}), {}, profile=profile
+        )
+    case["pending_cash"] = case["cash"]
+    assert not shadow.evening(case, profile=profile)["plan"]["additions"]
+
+
+@pytest.mark.parametrize(
+    "marks",
+    [
+        {},
+        {"C": 0},
+        {"C": True},
+        {"C": float("inf")},
+        {"C": -1},
+        {"D": 50},
+        {"C": 50, "A": 100},
+    ],
+)
+def test_incomplete_or_conflicting_marks_rejected(marks):
+    with pytest.raises(ValueError, match="valuation-only"):
+        preview(
+            ["A"], {"A": "one"}, {"A": 100}, {"C": 100}, 500, 100, valuation_only=marks
+        )
+
+
+def test_unquoted_target_cannot_trade_on_mark():
+    with pytest.raises(ValueError, match="valuation-only"):
+        preview(["C"], {"C": "one"}, {}, {"C": 100}, 500, 100, valuation_only={"C": 50})

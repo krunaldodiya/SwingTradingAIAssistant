@@ -21,24 +21,54 @@ def preview(
     *,
     extra_bps=0,
     pending_cash=0,
+    valuation_only=None,
 ):
     if not 0 <= pending_cash <= cash:
         raise ValueError("invalid pending cash")
     if any(type(q) is not int or q <= 0 for q in holdings.values()):
         raise ValueError("unresolved paper holding")
+    marks = {} if valuation_only is None else valuation_only
+    if (
+        not isinstance(marks, dict)
+        or set(marks) != holdings.keys() - closes.keys()
+        or set(marks).intersection(shortlist)
+        or any(
+            type(v) not in (float, int) or not isfinite(v) or v <= 0
+            for v in marks.values()
+        )
+    ):
+        raise ValueError("invalid valuation-only holdings")
+    quoted = {s: q for s, q in holdings.items() if s in closes}
     # Inherit the same caps, close validation and turnover buffer as the sealed preview.
     report = research.paper_sleeve_preview(
-        shortlist, industries, closes, holdings, cash, target_pct, bps=0
+        shortlist, industries, closes, quoted, cash, target_pct, bps=0
     )
     execution = delivery.DeliveryExecution([], {}, extra_bps=extra_bps)
     planner = execution.planner(research.buffer.buffered_plan)
     requested = {}
-    equity = cash + sum(q * closes[s] for s, q in holdings.items())
+    values = closes | marks
+    equity = cash + sum(q * values[s] for s, q in holdings.items())
+    if marks:
+        # Validated quotes above. Rebuild reductions using total marked equity.
+        reductions, _ = research.buffer.buffered_plan(
+            quoted,
+            cash,
+            dict.fromkeys(shortlist, target_pct / 1000),
+            closes,
+            equity,
+            0,
+            whole_shares=True,
+            reserve_by_rank=True,
+        )
+        report["reductions"] = [
+            {"symbol": s, "shares": q} for s, q in reductions.items()
+        ]
+        report["valuation_only"] = dict(marks)
     cash -= pending_cash
     report["sleeve_cash_before_inr"] = cash
     report["pending_cash_inr"] = pending_cash
     sells, buys = planner(
-        holdings,
+        quoted,
         cash,
         dict.fromkeys(shortlist, target_pct / 1000),
         closes,
@@ -163,6 +193,7 @@ def evening(case, *, profile=None):
         exposure,
         extra_bps=case["extra_bps"],
         pending_cash=case["pending_cash"],
+        valuation_only=case.get("valuation_only"),
     )
     return {
         "schema": "delivery-shadow-v1" if profile is None else "delivery-shadow-v2",

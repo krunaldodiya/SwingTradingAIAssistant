@@ -91,3 +91,29 @@ def test_account_reconciliation_requires_complete_equity():
         )
     with pytest.raises(ValueError, match="changed quoted"):
         audit.reconcile("matched", {"A": 2}, {}, {"A": 30}, 70, 10, ({}, {}), {}, {})
+
+
+def test_verified_full_book_replay_receipt():
+    report = audit.json.loads(
+        (audit.HERE / "delivery_historical_handoff_v3.json").read_bytes()
+    )
+    assert report["hypothetical_clear_actions"] is True
+    assert report["source"] == audit.checksum(
+        audit.HERE / "delivery_bear_hold_capacity_v2.json"
+    )
+    assert report["runner"] == audit.checksum(
+        audit.HERE / "delivery_historical_handoff.py"
+    )
+    assert report["main_preview"] == audit.checksum(
+        audit.HERE / "delivery_paper_preview.py"
+    )
+    assert sorted((row["cohort"], row["extra"]) for row in report["accounts"]) == [
+        (arm, extra) for arm in ("bear_hold", "original") for extra in (0, 25)
+    ]
+    for account in report["accounts"]:
+        assert account["reviews"] == 2961
+        assert account["results"] == {"matched": 2960, "terminal": 1}
+        cases = account["matched_cases"]
+        assert cases["marked_matches"] == cases["marked_reviews"] == 521
+        assert cases["with_holdings"] == 2956
+        assert 0 < cases["cash_constrained"] <= cases["with_veto_test"] <= 2960
