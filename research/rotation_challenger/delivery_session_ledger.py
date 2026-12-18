@@ -1,0 +1,235 @@
+"""Isolated paper transitions. Never reads a broker or writes the scheduled account."""
+
+import json
+import os
+from datetime import UTC, date, datetime
+from math import isfinite
+from zoneinfo import ZoneInfo
+
+import portfolio_research as engine
+from delivery_open_projection import project
+
+IST = ZoneInfo("Asia/Kolkata")
+PHASES = (0, 5, 10, 15)
+
+
+def receipt(directory, day, kind, cutoff):
+    path = directory / f"{kind}-{day}.json"
+    row = engine.read_paper_daily_row(path, kind, cutoff)
+    envelope = engine.paper_record_envelope(path)
+    assembled = datetime.fromisoformat(row["recorded_at"])
+    if (
+        envelope["decision"] != row
+        or row["session"] != str(day)
+        or assembled.astimezone(IST).date() != day
+    ):
+        raise ValueError("inconsistent settlement row")
+    return row, envelope["receipt_digest"]
+
+
+def unroll(previous, orders):
+    states = []
+    carry = {}
+    if set(previous) != set(map(str, PHASES)) or set(orders) != set(previous):
+        raise ValueError("incomplete paper account")
+    for phase in PHASES:
+        account = previous[str(phase)]
+        plan = orders[str(phase)]
+        states.append(
+            {
+                "sleeve": phase,
+                "book": account["book"],
+                "cash": account["cash"],
+                "pending": (plan["sells"], plan["buys"]),
+            }
+        )
+        restricted = {
+            k: (date.fromisoformat(v[0]), v[1])
+            for k, v in account["restricted"].items()
+        }
+        carry[phase] = {"deferred": account["deferred"], "restricted": restricted}
+    return states, carry
+
+
+def pack(result, carry):
+    output = {}
+    for phase, (cash, book) in result.items():
+        held = carry[phase]
+        output[str(phase)] = {
+            "cash": cash,
+            "book": book,
+            "deferred": held["deferred"],
+            "restricted": {
+                s: [str(day), q] for s, (day, q) in held["restricted"].items()
+            },
+        }
+    return output
+
+
+def validate_inputs(directory, previous_day, day, schedule, opening):
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or directory.stat().st_uid != os.geteuid()
+        or directory.stat().st_mode & 0o077
+    ):
+        raise ValueError("private ledger directory required")
+    if (
+        opening.utcoffset() is None
+        or opening.astimezone(IST).date() != day
+        or not previous_day < day
+    ):
+        raise ValueError("wrong opening")
+    if engine.paper_calendar_pair(None, day, morning=True, calendar=schedule) != (
+        previous_day,
+        day,
+    ):
+        raise ValueError("nonadjacent sessions")
+    prior, link = receipt(directory, previous_day, "simulation", opening)
+    morning, digest = receipt(directory, day, "open-plan", opening)
+    retained = datetime.fromisoformat(
+        engine.paper_record_envelope(directory / f"open-plan-{day}.json")["recorded_at"]
+    )
+    if (
+        retained >= opening
+        or morning["previous_receipt"] != link
+        or morning["opening"] != opening.isoformat()
+        or morning["previous_session"] != str(previous_day)
+        or morning["cash_profile"] != prior["cash_profile"]
+    ):
+        raise ValueError("late or inconsistent plan")
+    return prior, link, morning, digest
+
+
+def _advance(directory, previous_day, day, schedule, opening, market):
+    prior, link, morning, digest = validate_inputs(
+        directory, previous_day, day, schedule, opening
+    )
+    now = engine.datetime.now(UTC)
+    if (
+        now.astimezone(IST).date() != day
+        or now <= opening
+        or market["session"] != str(day)
+    ):
+        raise ValueError("wrong observation session")
+    states, carry = unroll(prior["allocations"], morning["orders"])
+    ids = morning["ids"]
+    required = {
+        s
+        for state in states
+        for side in (state["book"], *state["pending"])
+        for s in side
+    }
+    if not required <= ids.keys() or market["plan"] != digest:
+        raise ValueError("unbound instructions")
+    if (
+        ids != market["ids"]
+        or len(set(ids.values())) != len(ids)
+        or not all(ids.values())
+    ):
+        raise ValueError("security identity mismatch")
+    values = morning["prior_value"]
+    if set(values) != set(ids) or any(
+        not isfinite(v) or v < 0 for v in values.values()
+    ):
+        raise ValueError("missing participation evidence")
+    if set(market["opens"]) | set(market["missing"]) != set(ids) or set(
+        market["opens"]
+    ) & set(market["missing"]):
+        raise ValueError("incomplete opening evidence")
+    events = morning["events"]
+    terms = tuple(
+        events[k] for k in ("actions", "locks", "blocked", "announced", "transfers")
+    )
+    bonus = {s: (date.fromisoformat(d), q) for s, (d, q) in events["bonus"].items()}
+    result, after, fills = project(
+        states,
+        day,
+        carry,
+        market["opens"],
+        ids,
+        lambda s, _: values[s],
+        prior["cash_profile"],
+        (*terms, bonus),
+    )
+    body = {
+        "previous_receipt": link,
+        "plan_receipt": digest,
+        "market_digest": engine.paper_digest(market),
+        "cash_profile": prior["cash_profile"],
+        "allocations": pack(result, after),
+        "fills": [[str(row[0]), *row[1:]] for row in fills],
+    }
+    return publish(directory, day, body, now)
+
+
+def publish(directory, day, body, now):
+    path = directory / f"simulation-{day}.json"
+    candidate = engine.seal_paper_daily_row("simulation", day, now, **body)
+    if len(json.dumps(candidate, allow_nan=False)) > 126000:
+        raise ValueError("oversized simulation")
+    if not path.exists() and not path.is_symlink():
+        try:
+            engine.retain_immutable_paper_record(
+                path,
+                candidate,
+                lambda p: engine.read_paper_daily_row(
+                    p, "simulation", engine.datetime.now(UTC)
+                ),
+            )
+        except ValueError:
+            if not path.exists():
+                raise
+    saved, link = receipt(directory, day, "simulation", engine.datetime.now(UTC))
+    expected = engine.seal_paper_daily_row(
+        "simulation", day, datetime.fromisoformat(saved["recorded_at"]), **body
+    )
+    if engine.paper_digest(saved) != engine.paper_digest(expected):
+        raise ValueError("conflicting settlement")
+    return saved, link
+
+
+def advance(root, directory, previous_day, day):
+    if directory.resolve().is_relative_to((root / "paper-observations-v1").resolve()):
+        raise ValueError("scheduled custody is not an isolated simulation")
+    now = engine.datetime.now(UTC)
+    row, digest = receipt(directory, day, "open-plan", now)
+    cutoff = datetime.fromisoformat(row["recorded_at"])
+    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    fact = engine.paper_followup_calendar(root, schedule, day, cutoff)
+    if fact["state"] != "TRADING" or not any(
+        r[0].astimezone(IST).date() == day and r[1] in fact["digests"] for r in schedule
+    ):
+        raise ValueError("unverified morning calendar")
+    actual = engine.paper_followup_calendar(
+        root, engine.verified_paper_schedules(root), day, now
+    )
+    if (
+        actual.get("open") != fact["open"]
+        or actual["close"] != fact["close"]
+        or now < actual["close"]
+    ):
+        raise ValueError("session changed or incomplete")
+    archive = engine.paper_followup_archive(
+        engine.NseBhavcopyProvider(storage_root=root), day, actual["close"], now
+    )
+    if archive["state"] != "PRICE_VERIFIED":
+        raise ValueError("unverified archive")
+    market = {
+        "session": str(day),
+        "ids": row["ids"],
+        "plan": digest,
+        "archive": archive["archive"].sha256,
+        "schedules": fact["digests"],
+        "opens": {},
+        "missing": {},
+    }
+    for s, isin in row["ids"].items():
+        status, quote = engine.paper_followup_quote(archive, s, isin)
+        if quote is not None:
+            market["opens"][s] = float(quote.open)
+        elif status in {"INSTRUMENT_NOT_TRADED", "INSTRUMENT_PRICE_MISSING"}:
+            market["missing"][s] = status
+        else:
+            raise ValueError("ambiguous opening price")
+    return _advance(directory, previous_day, day, schedule, fact["open"], market)
