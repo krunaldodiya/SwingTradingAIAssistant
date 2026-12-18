@@ -1,0 +1,77 @@
+{
+  "runner": "c73173fb7cb4ae88b12de8dbc4b6d2318eafd0c571b50314fad2848020ce381f",
+  "source": "2e9b5e350a4185bd567e5395c77122959ac9734d5e5a611f2469e57e6b6e75ad",
+  "returns_source": "df6ac5ba70550fb997d1c113170367989a3ea2e52c0893be306b5ace28a4aea6",
+  "results": [
+    {
+      "counts": {
+        "measurable": 338800,
+        "grouped_three_plus": 182069,
+        "changed_dates": 2936,
+        "selected": 29606,
+        "isolated_missing_selected": 0,
+        "uncertain": 84
+      },
+      "weak_changes": 213,
+      "account": {
+        "cohort": "bear_hold",
+        "extra_round_trip_bps": 0,
+        "cap_fraction": 0.005,
+        "participation_attempts": {
+          "clipped_instrument_days_by_side": {
+            "BUY": 0,
+            "SELL": 111
+          },
+          "missing_reference_instrument_days_by_side": {
+            "BUY": 0,
+            "SELL": 111
+          },
+          "native_clipping_stats": {
+            "sell_clipped_attempts": 117,
+            "sell_partial_attempts": 0,
+            "sell_clipped_attempt_notional_inr": 4330690.3
+          }
+        },
+        "status": "INVALID_VALUATION",
+        "first_unverified_close_encountered": "2017-01-05",
+        "affected_instrument_sha256": "fa3b49bfddc2d8bb42815aa3607df43368d520036a5835aa29eba3bf0e52e521",
+        "valuation_blocker": "UNVERIFIED_GAP_MARK"
+      }
+    },
+    {
+      "counts": {
+        "measurable": 338800,
+        "grouped_three_plus": 182069,
+        "changed_dates": 2936,
+        "selected": 29606,
+        "isolated_missing_selected": 0,
+        "uncertain": 84
+      },
+      "weak_changes": 213,
+      "account": {
+        "cohort": "bear_hold",
+        "extra_round_trip_bps": 25,
+        "cap_fraction": 0.005,
+        "participation_attempts": {
+          "clipped_instrument_days_by_side": {
+            "BUY": 0,
+            "SELL": 111
+          },
+          "missing_reference_instrument_days_by_side": {
+            "BUY": 0,
+            "SELL": 111
+          },
+          "native_clipping_stats": {
+            "sell_clipped_attempts": 117,
+            "sell_partial_attempts": 0,
+            "sell_clipped_attempt_notional_inr": 3694495.5
+          }
+        },
+        "status": "INVALID_VALUATION",
+        "first_unverified_close_encountered": "2017-01-05",
+        "affected_instrument_sha256": "fa3b49bfddc2d8bb42815aa3607df43368d520036a5835aa29eba3bf0e52e521",
+        "valuation_blocker": "UNVERIFIED_GAP_MARK"
+      }
+    }
+  ]
+}
