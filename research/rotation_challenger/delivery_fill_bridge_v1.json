@@ -1,0 +1,48 @@
+{
+  "results": {
+    "0": {
+      "sleeve_checks": 11840,
+      "fills": 13216,
+      "BUY_exact": 1348,
+      "ADD_exact": 5631,
+      "TRIM_exact": 4783,
+      "EXIT_exact": 1333,
+      "ADD_unfilled": 81,
+      "unit_adjustments": 51,
+      "TRIM_unfilled": 34,
+      "transfers": 12,
+      "TRIM_different": 3,
+      "EXIT_unfilled": 1309,
+      "BUY_unfilled": 31,
+      "aliases_buy": 32,
+      "opposed_both": 1,
+      "aliases_sell": 22,
+      "aliases_neither": 54,
+      "EXIT_different": 3
+    },
+    "25": {
+      "sleeve_checks": 11840,
+      "fills": 13204,
+      "BUY_exact": 1360,
+      "ADD_exact": 5618,
+      "TRIM_exact": 4760,
+      "EXIT_exact": 1345,
+      "ADD_unfilled": 81,
+      "unit_adjustments": 51,
+      "TRIM_unfilled": 33,
+      "transfers": 12,
+      "TRIM_different": 3,
+      "EXIT_unfilled": 1309,
+      "BUY_unfilled": 32,
+      "aliases_buy": 34,
+      "opposed_both": 1,
+      "aliases_sell": 22,
+      "aliases_neither": 52,
+      "EXIT_different": 2
+    }
+  },
+  "runner": "6056ef13c1c0ff01df55b9b0be3f744efbc3fd94957f9bbb21aca3b875d741c6",
+  "bridge": "f2e505a355eb90444c582cd9602f5ab0455748dbf81c2d4e2bdbb8a8ed543d98",
+  "view": "ed163152280daa03f3cb627f37b601de2f3df0efdaa5674c359aaf35bcba9dd6",
+  "control": "caede25cd1e994a39899afce1ef20a2bd287d6868baee327a8882873e3e5bf65"
+}
