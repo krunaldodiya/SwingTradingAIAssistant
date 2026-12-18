@@ -18,3 +18,19 @@
 From ₹10 lakh, January 2015 through 14 December 2026. Daily Nifty 500 simulation with modeled Angel One delivery charges and 0.5% traded-value cap. Stress adds 25 basis points round trip. Recovery measures peak to recovery of the deepest drawdown. Each annual path compounds to ending equity within a paisa. Subperiods carry portfolio state. Omitting a year removes its return factor without undoing its effect on later holdings.
 
 The runner reproduces both the split-adjusted reference and combined experiment before crossing the two inputs. It requires unchanged top-twenty membership and identical remaining ranks. Shortlist means the ordered target portfolio before retention, including its funding priority. It can change subsequent exits and holdings. Retention means only the order supplied to the existing incumbent selector. Effects need not add. Use the [combined replay procedure](delivery_resilience_v1.md) with this runner. Static industry labels and retrospective membership limit interpretation. Keep the operational profile unchanged.
+
+## Rolling comparisons through 2025
+
+[Reproduce the comparison](delivery_shortlist_windows.py) using the linked native control and mixed accounts. These are differences in annualized percentage points for changing the shortlist alone. Returns use year-end balances after verifying each annual return and matching session boundaries. The account carries its 2015 holdings forward. Partial 2026 is excluded.
+
+| Years | Standard | Stressed |
+|---|---:|---:|
+| 2016–20 | +3.26 | +2.58 |
+| 2017–21 | +5.59 | +4.79 |
+| 2018–22 | +4.51 | +3.69 |
+| 2019–23 | +3.74 | +3.12 |
+| 2020–24 | +1.78 | +0.93 |
+| 2021–25 | +0.35 | −0.41 |
+| 2016–25 | +1.88 | +1.17 |
+
+Five windows include 2021, when the lead was 25.44 points at standard costs. The challenger trailed by 9.93, 7.53 and 2.28 points in 2023, 2024 and 2025 respectively. It also trailed in each of those years under stress. Both latest five-year results fall within the one-point tie range. These overlapping retrospective windows cannot establish independent walk-forward performance. Keep the baseline. Next isolate whether the displaced stocks had stronger subsequent returns or whether the portfolio held the replacements for different lengths of time.
