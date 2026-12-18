@@ -755,5 +755,11 @@ if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
     exit "$code"
   fi
   mv -fT -- "$report" "$LOG/rank-first-evening-$STAMP.json" || exit 75
+  if [ "${SWING_BSE_IDENTITY:-0}" = 1 ]; then
+    # Supplemental public reference only. No broker login, account, or new ranking.
+    PYTHONPATH="$REPO:$REPO/src" "$REPO/.venv/bin/python" -B \
+      "$REPO/research/rotation_challenger/capture_bse_identity.py" "$STORE" "$STAMP" ||
+      echo "BSE identity evidence unavailable for $STAMP; broker review must verify separately" >&2
+  fi
 fi
 exit 0

@@ -1,6 +1,7 @@
 import hashlib
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import UTC, date, datetime
+from types import SimpleNamespace
 
 import broker_identity as identity
 import pytest
@@ -58,3 +59,55 @@ def test_pinned_day_and_id(monkeypatch):
         monkeypatch.setitem(identity.PINS, str(day), hashlib.sha256(data).hexdigest())
         with pytest.raises(ValueError):
             identity.parse(data, day, members)
+
+
+def test_public_capture_persists_only_valid_same_day_evidence(tmp_path):
+    day = date(2026, 1, 2)
+    header = b"TradDt,BizDt,Src,Sgmt,FinInstrmId,FinInstrmTp,ISIN,TckrSymb\n"
+    row = b"2026-01-02,2026-01-02,BSE,CM,100,STK,IN0000000001,B\n"
+    members = {"IN0000000001": ("N", "Tech")}
+
+    class Source:
+        redirect = False
+        data = header + row
+
+        def get(self, url, headers):
+            assert headers == {}
+            assert (
+                url
+                == "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20260102_F_0000.CSV"
+            )
+            return SimpleNamespace(
+                request_url=url,
+                response_url="https://example.org" if self.redirect else url,
+                status_code=200,
+                body=self.data,
+            )
+
+    source = Source()
+
+    def run(hour=15):
+        return identity.capture(
+            tmp_path,
+            day,
+            members,
+            transport=source,
+            clock=lambda: datetime(2026, 1, 2, hour, tzinfo=UTC),
+        )
+
+    source.redirect = True
+    with pytest.raises(ValueError, match="response"):
+        run()
+    source.redirect = False
+    with pytest.raises(ValueError, match="date"):
+        run(19)
+    assert not list(tmp_path.iterdir())
+    lookup, receipt = run()
+    assert lookup == {"100": ("B", "N")}
+    assert receipt["sha256"] == hashlib.sha256(source.data).hexdigest()
+    assert run() == (lookup, receipt)
+    source.data = header + row.replace(b",B\n", b",C\n")
+    with pytest.raises(ValueError, match="conflicting"):
+        run()
+    assert next(tmp_path.rglob("*.CSV")).read_bytes() == header + row
+    assert len([p for p in tmp_path.rglob("*") if p.is_file()]) == 2

@@ -158,6 +158,7 @@ def read(root, day):
         root, day, research.verified_paper_schedules(root), now, ranked_source=True
     )
     diagnostic, members, raw = shadow._rebuild(root, day, saved)
+    lookup, receipt = broker_identity.capture(root, day, members)
     (account,) = list_accounts(root)
     _, client = _open_client(root, account.account_id)
     if not isinstance(client, AngelOneClient):
@@ -170,7 +171,6 @@ def read(root, day):
         client.trades(),
         client.checked_gtt_rules(),
     )
-    lookup = broker_identity.load(root, day, members)
     book, positions, orders, trades, rules = (section.rows for section in sections)
     owned, flags = reconcile(
         book,
@@ -182,7 +182,9 @@ def read(root, day):
     limitations = [reason for section in sections for reason in section.limitations]
     if client.cash_ceiling() != cash:
         raise ValueError("cash changed during review")
-    return assess(saved, members, raw, diagnostic, cash, owned, flags, limitations)
+    result = assess(saved, members, raw, diagnostic, cash, owned, flags, limitations)
+    result["bse_evidence"] = receipt
+    return result
 
 
 if __name__ == "__main__":

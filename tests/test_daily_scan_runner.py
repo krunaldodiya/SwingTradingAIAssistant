@@ -1462,8 +1462,16 @@ def test_isolated_daily_report_consumes_one_capture(
     worker = repo / "research/rotation_challenger/portfolio_research.py"
     worker.parent.mkdir(parents=True)
     worker.write_text("import sys\nprint(sys.argv[1])\n")
+    monkeypatch.setenv("SWING_BSE_IDENTITY", "1")
+    worker.with_name("capture_bse_identity.py").write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "Path(sys.argv[1], 'public_reference').write_text(sys.argv[2])\n"
+        "raise SystemExit(1)\n"
+    )
     result = _run_full(script, root, log, doppler, calls, source, capture=original)
     assert result.returncode == 0, result.stderr
+    assert (root / "public_reference").read_text() == "2026-10-23"
+    assert "BSE identity evidence unavailable" in result.stderr
     assert len(_capture_calls(root)) == 1
     assert sum(" scan " in line for line in calls.read_text().splitlines()) == 1
     report = log / "rank-first-evening-2026-10-23.json"

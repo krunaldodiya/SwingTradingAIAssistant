@@ -7,6 +7,7 @@ Wants=network-online.target
 [Service]
 # Rank-First Daily is the research report. The V3 scan remains a control.
 Environment=SWING_DAILY_PAPER=watchlist
+Environment=SWING_BSE_IDENTITY=1
 Type=oneshot
 WorkingDirectory=@REPO@
 ExecStart=@REPO@/scripts/daily_after_close_scan.sh
