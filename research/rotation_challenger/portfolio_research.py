@@ -16003,6 +16003,12 @@ def watchlist_checks(root, watch, stamp, closed, following, cutoff):
     rows = []
     for rank, name in enumerate(watch["shortlist"], 1):
         price, quote = paper_followup_quote(archive, name, symbols[name])
+        blockers = []
+        if price != "PRICE_VERIFIED":
+            blockers.append(price)
+        if actions[name] != "ACTION_COVERAGE_VERIFIED":
+            blockers.append(actions[name])
+        blockers.append("PORTFOLIO_NOT_ASSESSED")
         rows.append(
             {
                 "rank": rank,
@@ -16012,6 +16018,7 @@ def watchlist_checks(root, watch, stamp, closed, following, cutoff):
                 "decision_close": str(quote.close) if quote is not None else None,
                 "action_coverage": actions[name],
                 "portfolio_decision": "NOT_ASSESSED",
+                "quantity_blockers": blockers,
                 "shares": None,
             }
         )

@@ -46,6 +46,9 @@ def test_pair_reproduces_without_rescanning(default_ranked_weekend, monkeypatch,
     before = first.read_bytes(), second.read_bytes()
     assert check()["status"] == "WATCHLIST_PAIR_MATCH"
     assert check()["ranked"] == (0 if empty else 2)
+    pair = check()
+    assert pair["reconstructed_evening_checks"] == evening["watchlist_checks"]
+    assert pair["verified_morning_checks"] == morning["watchlist_checks"]
     assert before == (first.read_bytes(), second.read_bytes())
     assert fx.calls == ([] if empty else [fx.friday])
     with monkeypatch.context() as patch:
@@ -138,7 +141,16 @@ def test_public_checks_do_not_authorize_or_rerank(default_ranked_weekend, monkey
     assert checks["session_checked"] == str(fx.monday)
     assert checks["purchase_count"] is None
     assert checks["rows"][0]["action_coverage"] == "KNOWN_ACTION_ON_NEXT_SESSION"
+    assert checks["rows"][0]["quantity_blockers"] == [
+        "KNOWN_ACTION_ON_NEXT_SESSION",
+        "PORTFOLIO_NOT_ASSESSED",
+    ]
+    assert checks["rows"][1]["quantity_blockers"] == ["PORTFOLIO_NOT_ASSESSED"]
     for prior, row in zip(original["rows"], checks["rows"], strict=True):
-        assert row == {**prior, "action_coverage": row["action_coverage"]}
+        assert row == {
+            **prior,
+            "action_coverage": row["action_coverage"],
+            "quantity_blockers": row["quantity_blockers"],
+        }
         assert row["shares"] is None and row["portfolio_decision"] == "NOT_ASSESSED"
     assert fx.calls == [fx.friday]

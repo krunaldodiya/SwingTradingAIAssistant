@@ -109,6 +109,7 @@ def audit(root, day, following=None, *, now=None):
         raise ValueError("evening projection differs")
     result = {
         "status": "EVENING_MATCH_ONLY",
+        "reconstructed_evening_checks": checks,
         "research_only": True,
         "session": str(day),
         "verified_closes": sum(
@@ -143,6 +144,7 @@ def audit(root, day, following=None, *, now=None):
             ):
                 raise ValueError(f"intervening equity session on {skipped}")
         result.update(status="WATCHLIST_PAIR_MATCH", for_session=str(following))
+        result["verified_morning_checks"] = morning["watchlist_checks"]
         unchanged(root, "morning", following, current, morning, when)
     unchanged(root, "evening", day, current, evening, stamp)
     require_watchlist(root, day)
