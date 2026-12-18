@@ -1,0 +1,42 @@
+{
+  "status": "EVENING_RANK_PARITY_ONLY",
+  "session": "2026-12-18",
+  "research_only": true,
+  "confirmed_paper_limits": [],
+  "receipt": "ebb4e20702e34a95c453d93183706dc2f6dcf008816a920519ab85b223dc260f",
+  "runner": "28f2ff5069bf5100a00b6531771f326619d2395f8f94280199789056ee95f72b",
+  "engine": "023f37b593032eafdb455ed87b42d0855318384227acb74ea3fb4e56947c6b40",
+  "rotation": "ad95d5b6efaae7c72c451971c76257ffc30a4bae9075e5d148b39de48c4d94ef",
+  "supported": 496,
+  "aligned": 481,
+  "pool_size": 164,
+  "pool_sha256": "bac60e4d08f68ef3fa6514ce0bf850a232d62d0325a7eef056377ff2f7e3a514",
+  "shortlist_size": 10,
+  "breadth_pct": 56.048387096774185,
+  "base_exposure_pct": 100,
+  "market_state": "sideways",
+  "liquid_count": 344,
+  "median_sample": 344,
+  "median_20_session_pct": 0.5308127804205046,
+  "calendar_coverage": {
+    "price_sessions": {
+      "UNKNOWN": 145,
+      "TRADING": 95,
+      "CLOSED": 1
+    },
+    "closed_with_prices": [
+      {
+        "date": "2026-11-08",
+        "observed": 496,
+        "ranked": 164
+      }
+    ],
+    "trading_without_prices": []
+  },
+  "warmup_status_counts": {
+    "aligned": 481,
+    "short_observed_history": 10,
+    "raw_history_gap": 5
+  },
+  "retained_schedule_admission": "INCOMPLETE"
+}
