@@ -185,3 +185,32 @@ def test_private_origin(default_ranked_weekend):  # noqa: F811
     assert init(root, directory, fx.friday, extra=25) == original
     with pytest.raises(ValueError, match="different simulation origin"):
         init(root, directory, fx.friday, extra=0)
+
+
+def test_calendar_confirmation_cannot_invent_a_plan(
+    default_ranked_weekend,  # noqa: F811
+    monkeypatch,
+):
+    fx = default_ranked_weekend
+    root = fx.case.root
+    directory = root / "calendar-case"
+    directory.mkdir(mode=0o700)
+    r = ledger.engine
+    r.paper_daily_ranked_evening(root, fx.friday)
+    ledger.initialize_simulation(root, directory, fx.friday, extra=0)
+    original = r.paper_calendar_pair
+
+    def missing(*a, **kw):
+        if not kw.get("morning"):
+            raise r.AdjacentSessionUnavailable()
+        return original(*a, **kw)
+
+    monkeypatch.setattr(r, "paper_calendar_pair", missing)
+    close, link = ledger.plan_session(root, directory, fx.friday, morning=False)
+    assert close["status"] == "NOT_ASSESSED"
+    fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
+    brief, _ = ledger.plan_session(root, directory, fx.monday, morning=True)
+    assert brief["evening_receipt"] == link
+    assert brief["shortlist"] == close["shortlist"]
+    assert brief["purchase_count"] is brief["orders"] is None
+    assert not list(directory.glob("*-plan-*.json"))

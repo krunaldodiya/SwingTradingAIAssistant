@@ -13466,6 +13466,10 @@ def retain_paper_forward_receipt(root, directory, day, watch, header):
     return row
 
 
+class AdjacentSessionUnavailable(ValueError):
+    """The current session is verified but its neighbor is unknown."""
+
+
 def paper_calendar_pair(root, day, *, morning=False, calendar=None):
     calendar = verified_paper_schedules(root) if calendar is None else calendar
     if paper_calendar_status(calendar, day) != "TRADING":
@@ -13477,7 +13481,9 @@ def paper_calendar_pair(root, day, *, morning=False, calendar=None):
             return (adjacent, day) if morning else (day, adjacent)
         if state == "UNKNOWN":
             break
-    raise ValueError("adjacent paper session lacks trading-calendar evidence")
+    raise AdjacentSessionUnavailable(
+        "adjacent paper session lacks trading-calendar evidence"
+    )
 
 
 def paper_watch_selection(

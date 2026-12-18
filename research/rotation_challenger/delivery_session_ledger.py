@@ -262,6 +262,19 @@ def _retain_plan(directory, kind, day, body, now, before):
     return saved, digest
 
 
+def _unassessed(watch, header, link):
+    return {
+        "status": "NOT_ASSESSED",
+        "reason": "NEXT_SESSION_UNVERIFIED_AT_CLOSE",
+        "account_receipt": link,
+        "ranking_receipt": header["receipt_digest"],
+        "source_digest": watch["digest"],
+        "shortlist": watch["shortlist"],
+        "purchase_count": None,
+        "orders": None,
+    }
+
+
 def plan_session(root, directory, day, *, morning):
     now = engine.datetime.now(UTC)
     if (
@@ -275,7 +288,21 @@ def plan_session(root, directory, day, *, morning):
         raise ValueError("unsafe simulation plan destination or day")
     if not morning:
         prior, link = account(root, directory, day, now)
-        body = planner.bind_close(root, day, prior, link, now)
+        try:
+            body = planner.bind_close(root, day, prior, link, now)
+        except engine.AdjacentSessionUnavailable:
+            schedule = tuple(
+                r for r in engine.verified_paper_schedules(root) if r[0] <= now
+            )
+            _, watch, header, _, _ = engine.paper_daily_source(
+                root, day, schedule, now, ranked_source=True
+            )
+            body = _unassessed(watch, header, link)
+            if (directory / f"close-plan-{day}.json").exists():
+                raise ValueError("existing closing decision") from None
+            return _retain_plan(directory, "unassessed", day, body, now, None)
+        if (directory / f"unassessed-{day}.json").exists():
+            raise ValueError("existing unassessed close")
         return _retain_plan(directory, "close-plan", day, body, now, None)
     schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= now)
     previous, _ = engine.paper_calendar_pair(root, day, morning=True, calendar=schedule)
@@ -290,10 +317,28 @@ def plan_session(root, directory, day, *, morning):
     ):
         raise ValueError("missing current pre-open confirmation")
     prior, link = account(root, directory, previous, now)
-    evening, digest = receipt(directory, previous, "close-plan", now)
     _, watch, header, _, _ = engine.paper_daily_source(
         root, previous, schedule, now, ranked_source=True
     )
+    if (directory / f"unassessed-{previous}.json").exists():
+        blocked, digest = receipt(directory, previous, "unassessed", now)
+        stamp = datetime.fromisoformat(blocked["recorded_at"])
+        body = _unassessed(watch, header, link)
+        if (
+            directory / f"close-plan-{previous}.json"
+        ).exists() or blocked != engine.seal_paper_daily_row(
+            "unassessed", previous, stamp, **body
+        ):
+            raise ValueError("conflicting closing evidence")
+        return _retain_plan(
+            directory,
+            "unassessed-open",
+            day,
+            {**body, "evening_receipt": digest, "confirmed_session": str(day)},
+            now,
+            fact["open"],
+        )
+    evening, digest = receipt(directory, previous, "close-plan", now)
     case = evening["case"]
     if (
         evening["ranking_receipt"] != header["receipt_digest"]
