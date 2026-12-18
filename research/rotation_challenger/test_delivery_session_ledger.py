@@ -128,7 +128,7 @@ def test_plan_producer_reuses_close_without_new_selection(
     )
     calls = []
 
-    def source(root, day, prior, link, cutoff):
+    def source(root, day, prior, link, cutoff, directory):
         calls.append(day)
         return planner.proposal(
             {**case, "account_digest": link},

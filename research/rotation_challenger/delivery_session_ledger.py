@@ -2,7 +2,7 @@
 
 import json
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from math import isfinite
 from zoneinfo import ZoneInfo
 
@@ -280,6 +280,50 @@ def _unassessed(watch, header, link):
     }
 
 
+def _capture_schedule(root, directory, day, now):
+    target = day + timedelta(days=1)
+    paths = [
+        planner.forward_path(directory, day),
+        directory / f"unassessed-{day}.json",
+        directory / f"close-plan-{day}.json",
+    ]
+    if target not in engine._DECEMBER_CM_TRADE_NUMBERS or any(
+        p.exists() or p.is_symlink() for p in paths
+    ):
+        return now
+    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= now)
+    if (
+        engine.paper_followup_calendar(root, schedule, target, now)["state"]
+        != "CALENDAR_UNKNOWN"
+    ):
+        return now
+    _, watch, header, _, _ = engine.paper_daily_source(
+        root, day, schedule, now, ranked_source=True
+    )
+    try:
+        engine.retain_paper_forward_receipt(root, directory, day, watch, header)
+    except (OSError, ValueError):
+        if paths[0].exists() or paths[0].is_symlink():
+            raise
+    stamp = engine.datetime.now(UTC)
+    if stamp < now or stamp.astimezone(IST).date() != day:
+        raise ValueError("forward acquisition crossed decision date")
+    return stamp
+
+
+def _confirm_open(directory, previous, watch, header, evening, opening):
+    binding = None
+    if "forward" in evening or planner.forward_path(directory, previous).exists():
+        binding = planner.forward_binding(
+            directory,
+            previous,
+            watch,
+            header,
+            datetime.fromisoformat(evening["recorded_at"]),
+        )
+    planner.check_open(binding, evening, opening)
+
+
 def plan_session(root, directory, day, *, morning):
     now = engine.datetime.now(UTC)
     if (
@@ -294,7 +338,8 @@ def plan_session(root, directory, day, *, morning):
     if not morning:
         prior, link = account(root, directory, day, now)
         try:
-            body = planner.bind_close(root, day, prior, link, now)
+            now = _capture_schedule(root, directory, day, now)
+            body = planner.bind_close(root, day, prior, link, now, directory)
         except engine.AdjacentSessionUnavailable:
             schedule = tuple(
                 r for r in engine.verified_paper_schedules(root) if r[0] <= now
@@ -344,6 +389,7 @@ def plan_session(root, directory, day, *, morning):
             fact["open"],
         )
     evening, digest = receipt(directory, previous, "close-plan", now)
+    _confirm_open(directory, previous, watch, header, evening, fact["open"])
     case = evening["case"]
     if (
         evening["ranking_receipt"] != header["receipt_digest"]

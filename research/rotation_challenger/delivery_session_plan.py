@@ -1,6 +1,6 @@
 """Derive simulated opening instructions from a sealed close and prior portfolio."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import delivery_decisions
@@ -91,8 +91,14 @@ def verify(root, directory, previous_day, day, prior, link, morning, opening, re
     stamp = datetime.fromisoformat(morning["recorded_at"])
     evening, digest = reader(directory, previous_day, "close-plan", stamp)
     expected_close = bind_close(
-        root, previous_day, prior, link, datetime.fromisoformat(evening["recorded_at"])
+        root,
+        previous_day,
+        prior,
+        link,
+        datetime.fromisoformat(evening["recorded_at"]),
+        directory,
     )
+    check_open(expected_close.get("forward"), evening, opening)
     if any(
         engine.paper_digest(evening[k]) != engine.paper_digest(v)
         for k, v in expected_close.items()
@@ -105,13 +111,58 @@ def verify(root, directory, previous_day, day, prior, link, morning, opening, re
         raise ValueError("morning decision differs from planner")
 
 
-def bind_close(root, day, prior, link, cutoff):
+def forward_path(directory, day):
+    return directory / f"paper-rank-first-forward-calendar-{day}.json"
+
+
+def forward_binding(directory, day, watch, header, cutoff):
+    proof = engine.read_paper_forward_receipt(
+        forward_path(directory, day), available_by=cutoff
+    )
+    target, opening, _ = engine.validate_paper_forward_receipt(
+        proof, watch, header, available_by=cutoff
+    )
+    if target != day + timedelta(days=1):
+        raise ValueError("nonadjacent forward date")
+    return {
+        "digest": proof["digest"],
+        "opening": opening.isoformat(),
+        "target": str(target),
+    }
+
+
+def check_open(binding, evening, opening):
+    if binding != evening.get("forward") or (
+        binding is not None
+        and (
+            datetime.fromisoformat(binding["opening"]) != opening
+            or binding["target"] != evening["case"]["following"]
+        )
+    ):
+        raise ValueError("forward schedule differs from confirmed opening")
+
+
+def bind_close(root, day, prior, link, cutoff, directory=None):
     """Recompute the evening case from immutable public inputs and prior simulation."""
     schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
     _, saved, header, _, _ = engine.paper_daily_source(
         root, day, schedule, cutoff, ranked_source=True
     )
-    _, following = engine.paper_calendar_pair(root, day, calendar=schedule)
+    forward = None
+    try:
+        _, following = engine.paper_calendar_pair(root, day, calendar=schedule)
+    except engine.AdjacentSessionUnavailable:
+        if (
+            directory is None
+            or not forward_path(directory, day).exists()
+            or engine.paper_followup_calendar(
+                root, schedule, day + timedelta(days=1), cutoff
+            )["state"]
+            != "CALENDAR_UNKNOWN"
+        ):
+            raise
+        forward = forward_binding(directory, day, saved, header, cutoff)
+        following = date.fromisoformat(forward["target"])
     with engine.replay_closing_inputs(root, day) as inputs:
         diagnostic, members, raw = shadow._rebuild(root, day, saved)
     roster = {name: (isin, industry) for isin, (name, industry) in members.items()}
@@ -158,6 +209,8 @@ def bind_close(root, day, prior, link, cutoff):
     bound = proposal(case, prior, link, header["receipt_digest"], values)
     if engine.paper_digest(bound["receipt"]) != engine.paper_digest(checked):
         raise ValueError("planner drift")
+    if forward:
+        bound["forward"] = forward
     return bound
 
 

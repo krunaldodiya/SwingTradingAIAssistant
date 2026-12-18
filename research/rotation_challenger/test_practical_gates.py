@@ -11,6 +11,8 @@ from statistics import stdev
 from types import SimpleNamespace
 from zipfile import ZipFile
 
+import delivery_session_ledger as simulation_ledger
+import delivery_session_plan as planner
 import portfolio_research
 import portfolio_research as r
 import portfolio_research as research
@@ -6033,3 +6035,51 @@ def test_daily_chronology_reuses_existing_regime_rules_and_slot_sizes():
             )
             == weights
         )
+
+
+def test_simulation_forward_binding(forward_handoff):
+
+    c = forward_handoff
+
+    def bind(cutoff):
+        return planner.forward_binding(
+            c.forward_path.parent, c.day, c.watch["decision"], c.watch, cutoff
+        )
+
+    binding = bind(c.assessment_at)
+    evening = {"forward": binding, "case": {"following": str(c.following)}}
+    planner.check_open(binding, evening, c.opening)
+    with pytest.raises(ValueError):
+        bind(c.assessment_at - timedelta(seconds=2))
+    with pytest.raises(ValueError):
+        planner.check_open(binding, evening, c.opening + timedelta(minutes=1))
+    with pytest.raises(ValueError):
+        planner.check_open(binding, {**evening, "forward": None}, c.opening)
+
+
+def test_capture_only_before_close_plan(forward_handoff, monkeypatch):
+    c = forward_handoff
+    folder = c.root / "pilot"
+    folder.mkdir()
+    calls = []
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda _: ())
+    monkeypatch.setattr(
+        r,
+        "paper_daily_source",
+        lambda *a, **k: (folder, c.watch["decision"], c.watch, None, None),
+    )
+    monkeypatch.setattr(
+        r, "retain_paper_forward_receipt", lambda *args: calls.append(args)
+    )
+    monkeypatch.setattr(r, "datetime", SimpleNamespace(now=lambda _: c.assessment_at))
+
+    def capture():
+        return simulation_ledger._capture_schedule(
+            c.root, folder, c.day, c.assessment_at
+        )
+
+    assert capture() == c.assessment_at
+    assert calls == [(c.root, folder, c.day, c.watch["decision"], c.watch)]
+    (folder / f"unassessed-{c.day}.json").touch()
+    capture()
+    assert len(calls) == 1

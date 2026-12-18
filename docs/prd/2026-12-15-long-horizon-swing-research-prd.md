@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Daily simulation calendar · 18 December 2026 IST.** [Adjacent session plan](../../research/rotation_challenger/delivery_session_ledger.md) requires independent pre-open confirmation. Verify the next eligible scheduled run. Broker allocation, cash and standing instruction checks remain open.
 - **Separate paper pilot · 18 December 2026 IST.** [Prospective simulation](../../research/rotation_challenger/delivery_session_ledger.md#prospective-isolated-pilot) was explicitly initialized after the close with four ₹2.5 lakh simulated cash allocations. Friday remains unassessed. Verify the scheduled morning receipt and cash-only carry at the next close. No broker account was initialized or changed.
 - **Scheduled simulation companion · 18 December 2026 IST.** [Opt-in ledger projection](../../research/rotation_challenger/delivery_session_ledger.md#opt-in-simulation-companion) links existing watchlist jobs to a separately initialized research ledger. No automatic initialization or broker access. Real scheduled continuity and evidence coverage remain unverified.
 - **Weekend calendar · 18 December 2026 IST.** [Provisional public evidence](../../research/rotation_challenger/NIFTY500_PAPER_FORWARD_CALENDAR_EVIDENCE.md#isolated-weekend-preview) supports a planned Monday open. The morning must independently establish continuity and verify the original account decision. No retrospective sizing.
