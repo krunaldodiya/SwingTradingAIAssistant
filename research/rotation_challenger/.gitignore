@@ -1,0 +1,15 @@
+# Local historical inputs used by the offline replay and archive audit.
+/backfill-data/
+/official_nifty500_price.json
+/official_nifty500_special_session.json
+/official_nifty500_tri.json
+
+# Private order-level outputs retained for local reconciliation.
+/action_matrix_fills.csv
+/breadth_reconciliation_raw_fills.csv
+/portfolio_fills.csv
+/selective_fills.csv
+/signal_exit_fills.csv
+
+# Disposable runner diagnostics in this directory only.
+/*.log
