@@ -1,3 +1,4 @@
+import json
 from datetime import date, timedelta
 from types import SimpleNamespace as Row
 
@@ -105,6 +106,33 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
     with pytest.raises(ValueError, match="conflicting"):
         run()
     assert path.read_bytes() == first
+    with pytest.raises(ValueError, match="settlement differs"):
+        ledger.account(root, directory, fx.monday, clock.current)
+    archive.sha256 = "d" * 64
+    for field in ("cash", "shares", "fills", "identity", "deferred"):
+        envelope = json.loads(first)
+        saved = envelope["decision"]
+        allocation = saved["allocations"]["0"]
+        if field == "cash":
+            allocation["cash"] += 0.01
+        elif field == "shares":
+            allocation["book"]["A"] = qty
+        elif field == "identity":
+            saved["held_ids"]["A"] = "INE002A01010"
+        elif field == "deferred":
+            allocation["deferred"]["A"] = 1
+        else:
+            saved["fills"][0][4] = qty
+        saved["digest"] = r.paper_digest(
+            {k: v for k, v in saved.items() if k != "digest"}
+        )
+        envelope.pop("receipt_digest")
+        envelope["receipt_digest"] = r.paper_digest(envelope)
+        path.write_text(json.dumps(envelope))
+        with pytest.raises(ValueError, match="settlement differs"):
+            ledger.account(root, directory, fx.monday, clock.current)
+    path.write_bytes(first)
+    assert ledger.account(root, directory, fx.monday, clock.current) == result
 
 
 @pytest.mark.parametrize("blocked", [True, False])

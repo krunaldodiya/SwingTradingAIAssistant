@@ -116,6 +116,11 @@ def _advance(root, directory, previous_day, day, schedule, opening, market):
         or market["session"] != str(day)
     ):
         raise ValueError("wrong observation session")
+    body = _settlement(prior, link, morning, digest, day, market)
+    return publish(directory, day, body, now)
+
+
+def _settlement(prior, link, morning, digest, day, market):
     states, carry = unroll(prior["allocations"], morning["orders"])
     ids = morning["ids"]
     required = {
@@ -166,7 +171,7 @@ def _advance(root, directory, previous_day, day, schedule, opening, market):
         "allocations": pack(result, after),
         "fills": [[str(row[0]), *row[1:]] for row in fills],
     }
-    return publish(directory, day, body, now)
+    return body
 
 
 def publish(directory, day, body, now):
@@ -205,6 +210,11 @@ def advance(root, directory, previous_day, day):
         body = idle_session(root, directory, prior, link, day, now)
         return publish(directory, day, body, now)
     row, digest = receipt(directory, day, "open-plan", now)
+    schedule, opening, market = _opening_market(root, day, row, digest, now)
+    return _advance(root, directory, previous_day, day, schedule, opening, market)
+
+
+def _opening_market(root, day, row, digest, now):
     cutoff = datetime.fromisoformat(row["recorded_at"])
     schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
     fact = engine.paper_followup_calendar(root, schedule, day, cutoff)
@@ -243,7 +253,7 @@ def advance(root, directory, previous_day, day):
             market["missing"][s] = status
         else:
             raise ValueError("ambiguous opening price")
-    return _advance(root, directory, previous_day, day, schedule, fact["open"], market)
+    return schedule, fact["open"], market
 
 
 def _retain_plan(directory, kind, day, body, now, before):
@@ -480,6 +490,31 @@ def initialize_simulation(root, directory, day, *, extra):
     )
 
 
+def _verify_settlement(root, directory, prior_day, prior, link, day, row):
+    """Recompute from the archived decision and market as of settlement, without reranking."""
+    stamp = datetime.fromisoformat(row["recorded_at"])
+    plan, digest = receipt(directory, day, "open-plan", stamp)
+    cutoff = datetime.fromisoformat(plan["recorded_at"])
+    evening, evening_link = receipt(directory, prior_day, "close-plan", cutoff)
+    schedule, opening, market = _opening_market(root, day, plan, digest, stamp)
+    retained = datetime.fromisoformat(
+        engine.paper_record_envelope(directory / f"open-plan-{day}.json")["recorded_at"]
+    )
+    if retained >= opening or engine.paper_calendar_pair(
+        root, day, morning=True, calendar=schedule
+    ) != (prior_day, day):
+        raise ValueError("late or nonadjacent simulation plan")
+    updated = engine.paper_daily_action_states(root, plan["ids"], day, cutoff)
+    body = planner.orders(evening, prior, link, updated, opening, evening_link)
+    expected = engine.seal_paper_daily_row("open-plan", day, cutoff, **body)
+    if plan["digest"] != expected["digest"]:
+        raise ValueError("simulation opening decision changed")
+    settlement = _settlement(prior, link, plan, digest, day, market)
+    expected = engine.seal_paper_daily_row("simulation", day, stamp, **settlement)
+    if row["digest"] != expected["digest"]:
+        raise ValueError("simulation settlement differs from replay")
+
+
 def account(root, directory, day, cutoff):
     anchor, body, digest = _origin(root, directory, cutoff)
     calendar = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
@@ -507,27 +542,11 @@ def account(root, directory, day, cutoff):
             if row != engine.seal_paper_daily_row("simulation", current, stamp, **idle):
                 raise ValueError("changed cash carry")
         else:
-            plan, plan_link = receipt(
-                directory,
-                current,
-                "open-plan",
-                datetime.fromisoformat(row["recorded_at"]),
-            )
-            evening, evening_link = receipt(
-                directory,
-                prior_day,
-                "close-plan",
-                datetime.fromisoformat(plan["recorded_at"]),
+            _verify_settlement(
+                root, directory, prior_day, prior_row, previous, current, row
             )
             if (
-                evening["account_receipt"] != previous
-                or plan["evening_receipt"] != evening_link
-                or plan["previous_session"] != str(prior_day)
-                or plan["cash_profile"] != body["cash_profile"]
-                or row["previous_receipt"] != previous
-                or plan["previous_receipt"] != previous
-                or row["plan_receipt"] != plan_link
-                or row["next_phase"] != schedule[current]
+                row["next_phase"] != schedule[current]
                 or row["cash_profile"] != body["cash_profile"]
             ):
                 raise ValueError("simulation chain mismatch")
