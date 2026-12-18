@@ -1,0 +1,27 @@
+{
+  "runner": "bdf890761bd2ee28aeba4d04a17843731523d553befa1992d09bc54d93258a40",
+  "source": "4dfa6d3eaf6994f2c2459ac8a474ced1717685049432c72bcd69fb249dbf9f6a",
+  "restored": "fbb63a75cd0be53640989b6f904b0517d2b0ba7c724f24c8a195ac9bc8dd9d88",
+  "results": [
+    {
+      "name": "DIXON",
+      "first": "2020-12-22",
+      "split": "2021-03-18",
+      "transition": "2021-03-19",
+      "verified_old": 60,
+      "verified_new": 1,
+      "split_return_pct": 5.611720079003932,
+      "transition_return_pct": 0.6355682380963611
+    },
+    {
+      "name": "LAURUSLABS",
+      "first": "2020-07-08",
+      "split": "2020-09-29",
+      "transition": "2020-09-30",
+      "verified_old": 60,
+      "verified_new": 1,
+      "split_return_pct": -1.0165314714036349,
+      "transition_return_pct": -0.7088520055325035
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "runner": "eab6200cec5a875df6b9c0529d64043ef99ec9804b93c19c08a7df303c7acfc1",
+  "source": "31b0b33037199336b9c6abcc2abcae72695f5206200af6ae7b2419b4c4355bbc",
+  "reports": [
+    {
+      "extra": 0,
+      "combined": true,
+      "sessions": 120,
+      "securities": 2,
+      "security_sessions": 120,
+      "affected_dates": 20,
+      "occurrences": 1110
+    },
+    {
+      "extra": 0,
+      "combined": false,
+      "sessions": 120,
+      "securities": 2,
+      "security_sessions": 120,
+      "affected_dates": 20,
+      "occurrences": 1110
+    },
+    {
+      "extra": 25,
+      "combined": true,
+      "sessions": 120,
+      "securities": 2,
+      "security_sessions": 120,
+      "affected_dates": 20,
+      "occurrences": 1110
+    },
+    {
+      "extra": 25,
+      "combined": false,
+      "sessions": 120,
+      "securities": 2,
+      "security_sessions": 120,
+      "affected_dates": 20,
+      "occurrences": 1110
+    }
+  ]
+}
