@@ -1,0 +1,82 @@
+{
+  "start_close": "2024-02-08",
+  "end_close": "2025-04-07",
+  "source": "6d2489aed3b0e78c27612d42945230059b32170db39a998eddda2be44385e621",
+  "runner": "8788e57f70a80f5c613c86338064ce75e7c37907f8fa08a2908719c87ed6b610",
+  "pairs": [
+    {
+      "extra": 0,
+      "control": {
+        "net_pct": -22.18555561082368,
+        "sessions": 288,
+        "contributions_pp": {
+          "overnight": 39.69825365755405,
+          "unresolved": -0.6559794369065203,
+          "fees": -2.963812958895401,
+          "retained": 0.0,
+          "displaced": -1.925110481990402,
+          "other": -56.33890639058538
+        },
+        "average_open_value_pct_prior_nav": {
+          "retained": 0.0,
+          "displaced": 3.2852474363893616,
+          "other": 61.5557677719646
+        }
+      },
+      "trial": {
+        "net_pct": -27.34883357852712,
+        "sessions": 288,
+        "contributions_pp": {
+          "overnight": 35.818070820626815,
+          "unresolved": -0.4911722810884377,
+          "fees": -2.519006191717408,
+          "retained": -2.818675722296356,
+          "displaced": 0.0,
+          "other": -57.33805020405171
+        },
+        "average_open_value_pct_prior_nav": {
+          "retained": 4.195892875070758,
+          "displaced": 0.0,
+          "other": 62.564085297149596
+        }
+      }
+    },
+    {
+      "extra": 25,
+      "control": {
+        "net_pct": -24.579241730120017,
+        "sessions": 288,
+        "contributions_pp": {
+          "overnight": 39.406739886041414,
+          "unresolved": -0.6552802353739032,
+          "fees": -5.306546345104256,
+          "retained": 0.0,
+          "displaced": -1.8667066127828547,
+          "other": -56.15744842290042
+        },
+        "average_open_value_pct_prior_nav": {
+          "retained": 0.0,
+          "displaced": 3.2905542884416072,
+          "other": 61.542619109356174
+        }
+      },
+      "trial": {
+        "net_pct": -29.219274453990174,
+        "sessions": 288,
+        "contributions_pp": {
+          "overnight": 35.49810568114442,
+          "unresolved": -0.4931467925870719,
+          "fees": -4.5645847697232895,
+          "retained": -2.807712791543896,
+          "displaced": 0.0,
+          "other": -56.85193578128033
+        },
+        "average_open_value_pct_prior_nav": {
+          "retained": 4.193146322220614,
+          "displaced": 0.0,
+          "other": 62.39732437870953
+        }
+      }
+    }
+  ]
+}
