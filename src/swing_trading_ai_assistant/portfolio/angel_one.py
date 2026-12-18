@@ -1,7 +1,7 @@
 """Read-only Angel One SmartAPI connector.
 
 Only the documented read endpoints for login, holdings, positions, the order
-book, the trade book, and GTT rule listing are implemented. No order placement,
+book, trades, funds, GTT listings and rule details are implemented. No order placement,
 modification, cancellation, position conversion, GTT mutation, profile, or
 generic request surface exists.
 """
@@ -22,7 +22,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, DecimalException, InvalidOperation, localcontext
 from typing import Any, TypeVar, cast
@@ -53,6 +53,7 @@ HOLDINGS_PATH = "/rest/secure/angelbroking/portfolio/v1/getAllHolding"
 POSITIONS_PATH = "/rest/secure/angelbroking/order/v1/getPosition"
 ORDERS_PATH = "/rest/secure/angelbroking/order/v1/getOrderBook"
 TRADES_PATH = "/rest/secure/angelbroking/order/v1/getTradeBook"
+GTT_DETAIL_PATH = "/rest/secure/angelbroking/gtt/v1/ruleDetails"
 GTT_LIST_PATH = "/rest/secure/angelbroking/gtt/v1/ruleList"
 FUNDS_PATH = "/rest/secure/angelbroking/user/v1/getRMS"
 ALLOWED_URLS = frozenset(
@@ -64,6 +65,7 @@ ALLOWED_URLS = frozenset(
         f"{BASE_URL}{ORDERS_PATH}",
         f"{BASE_URL}{TRADES_PATH}",
         f"{BASE_URL}{GTT_LIST_PATH}",
+        f"{BASE_URL}{GTT_DETAIL_PATH}",
     }
 )
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
@@ -525,6 +527,37 @@ class AngelOneClient:
         return GttSnapshot(
             rows=tuple(records),
             limitations=tuple(dict.fromkeys(limitations)),
+            retrieved_at=self._retrieved_at(),
+        )
+
+    def checked_gtt_rules(self) -> GttSnapshot:
+        """Attempt one missing status lookup without overriding conflicting evidence."""
+        snapshot = self.gtt_rules()
+        missing = [row for row in snapshot.rows if row.status is None]
+        if len(missing) != 1 or len({row.rule_id for row in snapshot.rows}) != len(
+            snapshot.rows
+        ):
+            return snapshot
+        original = missing[0]
+        try:
+            status, payload = self._transport(
+                "POST",
+                f"{BASE_URL}{GTT_DETAIL_PATH}",
+                self._authorized_headers(),
+                json.dumps({"id": original.rule_id}).encode("utf-8"),
+            )
+            if status != 200 or payload.get("status") is not True:
+                return snapshot
+            detail, limitations = _gtt_row(payload.get("data"))
+        except (PortfolioError, DecimalException):
+            return snapshot
+        if limitations or not detail.status or replace(detail, status=None) != original:
+            return snapshot
+        return GttSnapshot(
+            rows=tuple(detail if row == original else row for row in snapshot.rows),
+            limitations=tuple(
+                x for x in snapshot.limitations if x != "GTT_STATUS_UNAVAILABLE"
+            ),
             retrieved_at=self._retrieved_at(),
         )
 

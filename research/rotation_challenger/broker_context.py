@@ -167,7 +167,7 @@ def read(root, day):
         client.positions(),
         client.orders(),
         client.trades(),
-        client.gtt_rules(),
+        client.checked_gtt_rules(),
     )
     owned, flags = reconcile(*(section.rows for section in sections))
     limitations = [reason for section in sections for reason in section.limitations]

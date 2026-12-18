@@ -469,3 +469,37 @@ def test_only_read_endpoints_are_allowlisted() -> None:
         with pytest.raises(PortfolioError) as error:
             angel_one._default_transport("POST", url, {}, b"{}")
         assert error.value.code == "PROVIDER_UNAVAILABLE"
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["matched", "no_id", "no_status", "other_id", "price_changed", "provider_error"],
+)
+def test_checked_gtt_details_require_identical_terms(case):
+    class DetailTransport(FakeTransport):
+        def __call__(self, method, url, headers, body):
+            if url.endswith(angel_one.GTT_DETAIL_PATH):
+                assert method == "POST" and json.loads(body) == {"id": "1"}
+                row = _gtt_row(2 if case == "other_id" else 1)
+                if case == "no_id":
+                    del row["id"]
+                if case == "no_status":
+                    row["status"] = None
+                if case == "price_changed":
+                    row["price"] = 123456
+                return 200, {"status": case != "provider_error", "data": row}
+            return super().__call__(method, url, headers, body)
+
+    payload = {"status": True, "data": [_gtt_row(1, status=None)]}
+    result = _logged_in(DetailTransport(gtt_pages={1: payload})).checked_gtt_rules()
+    assert result.rows[0].status == ("NEW" if case == "matched" else None)
+    assert ("GTT_STATUS_UNAVAILABLE" in result.limitations) == (case != "matched")
+
+
+def test_no_rule_lookup_for_complete_or_duplicate_listing():
+    rows = [_gtt_row(1), _gtt_row(1, status=None)]
+    assert _logged_in(FakeTransport()).checked_gtt_rules().rows[0].status == "NEW"
+    snapshot = _logged_in(
+        FakeTransport(gtt_pages={1: {"status": True, "data": rows}})
+    ).checked_gtt_rules()
+    assert "GTT_STATUS_UNAVAILABLE" in snapshot.limitations
