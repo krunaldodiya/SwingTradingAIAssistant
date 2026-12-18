@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Forecast reliability · 18 December 2026 IST.** [Decision-year checks](../../research/rotation_challenger/delivery_year_calibration.md) show higher rank-based Brier error than pooled history in all four accounts. Keep sizing independent of forecasts and test fixed-horizon signals separately.
 - **Market conditions · 18 December 2026 IST.** [Regime comparison and sector hypothesis](../../research/rotation_challenger/delivery_pair_regimes_v1.md) shows reversals across five-year periods. Keep daily ranking unchanged. Require dated issuer and product exposure before testing trade-policy claims.
 - **Matched outcomes · 18 December 2026 IST.** [Shortlist substitutions](../../research/rotation_challenger/delivery_shortlist_pairs_v1.md) trail by 1.71 points in 2023–25 over equal twenty-session horizons. Retain baseline and examine decision-close breadth before testing a new rule.
 - **Stock selection · 18 December 2026 IST.** [Rolling shortlist comparison](../../research/rotation_challenger/delivery_resilience_parts_v1.md#rolling-comparisons-through-2025) ties in 2021–25 and trails in each of the last three complete years at both costs. Compare replacement and displaced names on equal horizons before changing ranking.
