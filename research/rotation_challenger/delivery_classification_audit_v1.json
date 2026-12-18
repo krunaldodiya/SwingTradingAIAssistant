@@ -1,0 +1,1398 @@
+{
+  "source": "0f563b6dc0ae6b5a2977335d67a8d740c0f71aa951d26572d4ecf82f54f5d2bd",
+  "runner": "6baa40c3eefbf3fba94ce603cbe6233a580bb3e5ada531666641893c990b72a7",
+  "manifest": "f1c5a957300dbe853020e435830e501ce30831e52327fe3f7b98a7f7fe1d7771",
+  "monthly": "66c6c81e13460ca3c5e63be9aa45368e2db41ab386ea5c038bc14fb5df410b60",
+  "reports": [
+    {
+      "extra": 0,
+      "counts": {
+        "top20/all/known": {
+          "observations": 46929,
+          "no_month": 22690,
+          "effective": 5,
+          "receipt": 792,
+          "effective_matches": 5,
+          "prior_exact_id": 24214,
+          "prior_same_text": 227,
+          "has_month": 24239
+        },
+        "top20/2015/known": {
+          "observations": 3261,
+          "no_month": 420,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 2839,
+          "prior_same_text": 0,
+          "has_month": 2841
+        },
+        "shortlist/all/known": {
+          "observations": 25714,
+          "no_month": 11359,
+          "effective": 0,
+          "receipt": 400,
+          "effective_matches": 0,
+          "prior_exact_id": 14332,
+          "prior_same_text": 136,
+          "has_month": 14355
+        },
+        "shortlist/2015/known": {
+          "observations": 2030,
+          "no_month": 210,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1820,
+          "prior_same_text": 0,
+          "has_month": 1820
+        },
+        "proposed/all/known": {
+          "observations": 5788,
+          "no_month": 2667,
+          "effective": 0,
+          "receipt": 87,
+          "effective_matches": 0,
+          "prior_exact_id": 3111,
+          "prior_same_text": 37,
+          "has_month": 3121
+        },
+        "proposed/2015/known": {
+          "observations": 492,
+          "no_month": 82,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 410,
+          "prior_same_text": 0,
+          "has_month": 410
+        },
+        "top20/all/unknown": {
+          "observations": 12142,
+          "has_month": 11472,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 11356,
+          "prior_same_text": 0,
+          "no_month": 670
+        },
+        "top20/2015/unknown": {
+          "observations": 1699,
+          "has_month": 1699,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1686,
+          "prior_same_text": 0
+        },
+        "shortlist/all/unknown": {
+          "observations": 3874,
+          "has_month": 3553,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3493,
+          "prior_same_text": 0,
+          "no_month": 321
+        },
+        "shortlist/2015/unknown": {
+          "observations": 450,
+          "has_month": 450,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 450,
+          "prior_same_text": 0
+        },
+        "proposed/all/unknown": {
+          "observations": 3501,
+          "has_month": 3257,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3199,
+          "prior_same_text": 0,
+          "no_month": 244
+        },
+        "proposed/2015/unknown": {
+          "observations": 423,
+          "has_month": 423,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 423,
+          "prior_same_text": 0
+        },
+        "top20/2016/known": {
+          "observations": 3109,
+          "has_month": 3109,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3109,
+          "prior_same_text": 0
+        },
+        "top20/2016/unknown": {
+          "observations": 1751,
+          "has_month": 1751,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1711,
+          "prior_same_text": 0
+        },
+        "shortlist/2016/known": {
+          "observations": 1971,
+          "has_month": 1971,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1971,
+          "prior_same_text": 0
+        },
+        "shortlist/2016/unknown": {
+          "observations": 494,
+          "has_month": 494,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 467,
+          "prior_same_text": 0
+        },
+        "proposed/2016/unknown": {
+          "observations": 475,
+          "has_month": 475,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 449,
+          "prior_same_text": 0
+        },
+        "proposed/2016/known": {
+          "observations": 394,
+          "has_month": 394,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 394,
+          "prior_same_text": 0
+        },
+        "top20/2017/known": {
+          "observations": 2894,
+          "has_month": 2894,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 2893,
+          "prior_same_text": 0
+        },
+        "top20/2017/unknown": {
+          "observations": 2066,
+          "has_month": 2066,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 2058,
+          "prior_same_text": 0
+        },
+        "shortlist/2017/known": {
+          "observations": 1984,
+          "has_month": 1984,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1983,
+          "prior_same_text": 0
+        },
+        "shortlist/2017/unknown": {
+          "observations": 496,
+          "has_month": 496,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 493,
+          "prior_same_text": 0
+        },
+        "proposed/2017/unknown": {
+          "observations": 484,
+          "has_month": 484,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 481,
+          "prior_same_text": 0
+        },
+        "proposed/2017/known": {
+          "observations": 495,
+          "has_month": 495,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 494,
+          "prior_same_text": 0
+        },
+        "top20/2018/unknown": {
+          "observations": 1746,
+          "has_month": 1746,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1725,
+          "prior_same_text": 0
+        },
+        "top20/2018/known": {
+          "observations": 3174,
+          "has_month": 3174,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3153,
+          "prior_same_text": 0
+        },
+        "shortlist/2018/unknown": {
+          "observations": 491,
+          "has_month": 491,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 470,
+          "prior_same_text": 0
+        },
+        "shortlist/2018/known": {
+          "observations": 1969,
+          "has_month": 1969,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1948,
+          "prior_same_text": 0
+        },
+        "proposed/2018/unknown": {
+          "observations": 486,
+          "has_month": 486,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 465,
+          "prior_same_text": 0
+        },
+        "proposed/2018/known": {
+          "observations": 370,
+          "has_month": 370,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 362,
+          "prior_same_text": 0
+        },
+        "top20/2019/unknown": {
+          "observations": 1144,
+          "has_month": 1144,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1141,
+          "prior_same_text": 0
+        },
+        "top20/2019/known": {
+          "observations": 3756,
+          "has_month": 3756,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3756,
+          "prior_same_text": 0
+        },
+        "shortlist/2019/unknown": {
+          "observations": 489,
+          "has_month": 489,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 489,
+          "prior_same_text": 0
+        },
+        "shortlist/2019/known": {
+          "observations": 1961,
+          "has_month": 1961,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1961,
+          "prior_same_text": 0
+        },
+        "proposed/2019/known": {
+          "observations": 418,
+          "has_month": 418,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 418,
+          "prior_same_text": 0
+        },
+        "proposed/2019/unknown": {
+          "observations": 443,
+          "has_month": 443,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 443,
+          "prior_same_text": 0
+        },
+        "top20/2020/known": {
+          "observations": 3645,
+          "has_month": 3645,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3645,
+          "prior_same_text": 0
+        },
+        "top20/2020/unknown": {
+          "observations": 1326,
+          "has_month": 1326,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1315,
+          "prior_same_text": 0
+        },
+        "shortlist/2020/known": {
+          "observations": 1999,
+          "has_month": 1999,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1999,
+          "prior_same_text": 0
+        },
+        "shortlist/2020/unknown": {
+          "observations": 504,
+          "has_month": 504,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 496,
+          "prior_same_text": 0
+        },
+        "proposed/2020/known": {
+          "observations": 476,
+          "has_month": 476,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 476,
+          "prior_same_text": 0
+        },
+        "proposed/2020/unknown": {
+          "observations": 462,
+          "has_month": 462,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 455,
+          "prior_same_text": 0
+        },
+        "top20/2021/known": {
+          "observations": 3688,
+          "has_month": 3688,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3687,
+          "prior_same_text": 0
+        },
+        "top20/2021/unknown": {
+          "observations": 1272,
+          "has_month": 1272,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1252,
+          "prior_same_text": 0
+        },
+        "shortlist/2021/known": {
+          "observations": 2011,
+          "has_month": 2011,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 2010,
+          "prior_same_text": 0
+        },
+        "shortlist/2021/unknown": {
+          "observations": 469,
+          "has_month": 469,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 468,
+          "prior_same_text": 0
+        },
+        "proposed/2021/unknown": {
+          "observations": 360,
+          "has_month": 360,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 359,
+          "prior_same_text": 0
+        },
+        "proposed/2021/known": {
+          "observations": 403,
+          "has_month": 403,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 402,
+          "prior_same_text": 0
+        },
+        "top20/2022/known": {
+          "observations": 4153,
+          "has_month": 1132,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1132,
+          "prior_same_text": 227,
+          "no_month": 3021
+        },
+        "top20/2022/unknown": {
+          "observations": 807,
+          "has_month": 468,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 468,
+          "prior_same_text": 0,
+          "no_month": 339
+        },
+        "shortlist/2022/known": {
+          "observations": 2201,
+          "has_month": 640,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 640,
+          "prior_same_text": 136,
+          "no_month": 1561
+        },
+        "shortlist/2022/unknown": {
+          "observations": 279,
+          "has_month": 160,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 160,
+          "prior_same_text": 0,
+          "no_month": 119
+        },
+        "proposed/2022/known": {
+          "observations": 590,
+          "has_month": 155,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 155,
+          "prior_same_text": 37,
+          "no_month": 435
+        },
+        "proposed/2022/unknown": {
+          "observations": 228,
+          "has_month": 124,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 124,
+          "prior_same_text": 0,
+          "no_month": 104
+        },
+        "top20/2023/known": {
+          "observations": 4777,
+          "no_month": 4777,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2023/unknown": {
+          "observations": 143,
+          "no_month": 143,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2023/known": {
+          "observations": 2358,
+          "no_month": 2358,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2023/unknown": {
+          "observations": 102,
+          "no_month": 102,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2023/unknown": {
+          "observations": 77,
+          "no_month": 77,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2023/known": {
+          "observations": 495,
+          "no_month": 495,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2024/known": {
+          "observations": 4864,
+          "no_month": 4864,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2024/unknown": {
+          "observations": 116,
+          "no_month": 116,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2024/known": {
+          "observations": 2438,
+          "no_month": 2438,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2024/unknown": {
+          "observations": 52,
+          "no_month": 52,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2024/unknown": {
+          "observations": 29,
+          "no_month": 29,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2024/known": {
+          "observations": 542,
+          "no_month": 542,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2025/known": {
+          "observations": 4908,
+          "no_month": 4908,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2025/known": {
+          "observations": 2442,
+          "no_month": 2442,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2025/known": {
+          "observations": 580,
+          "no_month": 580,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2025/unknown": {
+          "observations": 72,
+          "no_month": 72,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2025/unknown": {
+          "observations": 48,
+          "no_month": 48,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2025/unknown": {
+          "observations": 34,
+          "no_month": 34,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2026/known": {
+          "observations": 4700,
+          "no_month": 4700,
+          "effective": 5,
+          "receipt": 792,
+          "effective_matches": 5,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2026/known": {
+          "observations": 2350,
+          "no_month": 2350,
+          "effective": 0,
+          "receipt": 400,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2026/known": {
+          "observations": 533,
+          "no_month": 533,
+          "effective": 0,
+          "receipt": 87,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        }
+      }
+    },
+    {
+      "extra": 25,
+      "counts": {
+        "top20/all/known": {
+          "observations": 46929,
+          "no_month": 22690,
+          "effective": 5,
+          "receipt": 792,
+          "effective_matches": 5,
+          "prior_exact_id": 24214,
+          "prior_same_text": 227,
+          "has_month": 24239
+        },
+        "top20/2015/known": {
+          "observations": 3261,
+          "no_month": 420,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 2839,
+          "prior_same_text": 0,
+          "has_month": 2841
+        },
+        "shortlist/all/known": {
+          "observations": 25714,
+          "no_month": 11359,
+          "effective": 0,
+          "receipt": 400,
+          "effective_matches": 0,
+          "prior_exact_id": 14332,
+          "prior_same_text": 136,
+          "has_month": 14355
+        },
+        "shortlist/2015/known": {
+          "observations": 2030,
+          "no_month": 210,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1820,
+          "prior_same_text": 0,
+          "has_month": 1820
+        },
+        "proposed/all/known": {
+          "observations": 5785,
+          "no_month": 2646,
+          "effective": 0,
+          "receipt": 86,
+          "effective_matches": 0,
+          "prior_exact_id": 3129,
+          "prior_same_text": 39,
+          "has_month": 3139
+        },
+        "proposed/2015/known": {
+          "observations": 489,
+          "no_month": 81,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 408,
+          "prior_same_text": 0,
+          "has_month": 408
+        },
+        "top20/all/unknown": {
+          "observations": 12142,
+          "has_month": 11472,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 11356,
+          "prior_same_text": 0,
+          "no_month": 670
+        },
+        "top20/2015/unknown": {
+          "observations": 1699,
+          "has_month": 1699,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1686,
+          "prior_same_text": 0
+        },
+        "shortlist/all/unknown": {
+          "observations": 3874,
+          "has_month": 3553,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3493,
+          "prior_same_text": 0,
+          "no_month": 321
+        },
+        "shortlist/2015/unknown": {
+          "observations": 450,
+          "has_month": 450,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 450,
+          "prior_same_text": 0
+        },
+        "proposed/all/unknown": {
+          "observations": 3508,
+          "has_month": 3265,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3206,
+          "prior_same_text": 0,
+          "no_month": 243
+        },
+        "proposed/2015/unknown": {
+          "observations": 423,
+          "has_month": 423,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 423,
+          "prior_same_text": 0
+        },
+        "top20/2016/known": {
+          "observations": 3109,
+          "has_month": 3109,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3109,
+          "prior_same_text": 0
+        },
+        "top20/2016/unknown": {
+          "observations": 1751,
+          "has_month": 1751,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1711,
+          "prior_same_text": 0
+        },
+        "shortlist/2016/known": {
+          "observations": 1971,
+          "has_month": 1971,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1971,
+          "prior_same_text": 0
+        },
+        "shortlist/2016/unknown": {
+          "observations": 494,
+          "has_month": 494,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 467,
+          "prior_same_text": 0
+        },
+        "proposed/2016/unknown": {
+          "observations": 475,
+          "has_month": 475,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 448,
+          "prior_same_text": 0
+        },
+        "proposed/2016/known": {
+          "observations": 401,
+          "has_month": 401,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 401,
+          "prior_same_text": 0
+        },
+        "top20/2017/known": {
+          "observations": 2894,
+          "has_month": 2894,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 2893,
+          "prior_same_text": 0
+        },
+        "top20/2017/unknown": {
+          "observations": 2066,
+          "has_month": 2066,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 2058,
+          "prior_same_text": 0
+        },
+        "shortlist/2017/known": {
+          "observations": 1984,
+          "has_month": 1984,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1983,
+          "prior_same_text": 0
+        },
+        "shortlist/2017/unknown": {
+          "observations": 496,
+          "has_month": 496,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 493,
+          "prior_same_text": 0
+        },
+        "proposed/2017/unknown": {
+          "observations": 484,
+          "has_month": 484,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 481,
+          "prior_same_text": 0
+        },
+        "proposed/2017/known": {
+          "observations": 496,
+          "has_month": 496,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 495,
+          "prior_same_text": 0
+        },
+        "top20/2018/unknown": {
+          "observations": 1746,
+          "has_month": 1746,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1725,
+          "prior_same_text": 0
+        },
+        "top20/2018/known": {
+          "observations": 3174,
+          "has_month": 3174,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3153,
+          "prior_same_text": 0
+        },
+        "shortlist/2018/unknown": {
+          "observations": 491,
+          "has_month": 491,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 470,
+          "prior_same_text": 0
+        },
+        "shortlist/2018/known": {
+          "observations": 1969,
+          "has_month": 1969,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1948,
+          "prior_same_text": 0
+        },
+        "proposed/2018/unknown": {
+          "observations": 486,
+          "has_month": 486,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 465,
+          "prior_same_text": 0
+        },
+        "proposed/2018/known": {
+          "observations": 370,
+          "has_month": 370,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 362,
+          "prior_same_text": 0
+        },
+        "top20/2019/unknown": {
+          "observations": 1144,
+          "has_month": 1144,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1141,
+          "prior_same_text": 0
+        },
+        "top20/2019/known": {
+          "observations": 3756,
+          "has_month": 3756,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3756,
+          "prior_same_text": 0
+        },
+        "shortlist/2019/unknown": {
+          "observations": 489,
+          "has_month": 489,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 489,
+          "prior_same_text": 0
+        },
+        "shortlist/2019/known": {
+          "observations": 1961,
+          "has_month": 1961,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1961,
+          "prior_same_text": 0
+        },
+        "proposed/2019/known": {
+          "observations": 420,
+          "has_month": 420,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 420,
+          "prior_same_text": 0
+        },
+        "proposed/2019/unknown": {
+          "observations": 447,
+          "has_month": 447,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 447,
+          "prior_same_text": 0
+        },
+        "top20/2020/known": {
+          "observations": 3645,
+          "has_month": 3645,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3645,
+          "prior_same_text": 0
+        },
+        "top20/2020/unknown": {
+          "observations": 1326,
+          "has_month": 1326,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1315,
+          "prior_same_text": 0
+        },
+        "shortlist/2020/known": {
+          "observations": 1999,
+          "has_month": 1999,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1999,
+          "prior_same_text": 0
+        },
+        "shortlist/2020/unknown": {
+          "observations": 504,
+          "has_month": 504,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 496,
+          "prior_same_text": 0
+        },
+        "proposed/2020/known": {
+          "observations": 476,
+          "has_month": 476,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 476,
+          "prior_same_text": 0
+        },
+        "proposed/2020/unknown": {
+          "observations": 466,
+          "has_month": 466,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 459,
+          "prior_same_text": 0
+        },
+        "top20/2021/known": {
+          "observations": 3688,
+          "has_month": 3688,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 3687,
+          "prior_same_text": 0
+        },
+        "top20/2021/unknown": {
+          "observations": 1272,
+          "has_month": 1272,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1252,
+          "prior_same_text": 0
+        },
+        "shortlist/2021/known": {
+          "observations": 2011,
+          "has_month": 2011,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 2010,
+          "prior_same_text": 0
+        },
+        "shortlist/2021/unknown": {
+          "observations": 469,
+          "has_month": 469,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 468,
+          "prior_same_text": 0
+        },
+        "proposed/2021/unknown": {
+          "observations": 362,
+          "has_month": 362,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 361,
+          "prior_same_text": 0
+        },
+        "proposed/2021/known": {
+          "observations": 408,
+          "has_month": 408,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 407,
+          "prior_same_text": 0
+        },
+        "top20/2022/known": {
+          "observations": 4153,
+          "has_month": 1132,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 1132,
+          "prior_same_text": 227,
+          "no_month": 3021
+        },
+        "top20/2022/unknown": {
+          "observations": 807,
+          "has_month": 468,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 468,
+          "prior_same_text": 0,
+          "no_month": 339
+        },
+        "shortlist/2022/known": {
+          "observations": 2201,
+          "has_month": 640,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 640,
+          "prior_same_text": 136,
+          "no_month": 1561
+        },
+        "shortlist/2022/unknown": {
+          "observations": 279,
+          "has_month": 160,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 160,
+          "prior_same_text": 0,
+          "no_month": 119
+        },
+        "proposed/2022/known": {
+          "observations": 587,
+          "has_month": 160,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 160,
+          "prior_same_text": 39,
+          "no_month": 427
+        },
+        "proposed/2022/unknown": {
+          "observations": 228,
+          "has_month": 122,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 122,
+          "prior_same_text": 0,
+          "no_month": 106
+        },
+        "top20/2023/known": {
+          "observations": 4777,
+          "no_month": 4777,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2023/unknown": {
+          "observations": 143,
+          "no_month": 143,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2023/known": {
+          "observations": 2358,
+          "no_month": 2358,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2023/unknown": {
+          "observations": 102,
+          "no_month": 102,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2023/unknown": {
+          "observations": 75,
+          "no_month": 75,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2023/known": {
+          "observations": 487,
+          "no_month": 487,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2024/known": {
+          "observations": 4864,
+          "no_month": 4864,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2024/unknown": {
+          "observations": 116,
+          "no_month": 116,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2024/known": {
+          "observations": 2438,
+          "no_month": 2438,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2024/unknown": {
+          "observations": 52,
+          "no_month": 52,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2024/unknown": {
+          "observations": 30,
+          "no_month": 30,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2024/known": {
+          "observations": 541,
+          "no_month": 541,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2025/known": {
+          "observations": 4908,
+          "no_month": 4908,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2025/known": {
+          "observations": 2442,
+          "no_month": 2442,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2025/known": {
+          "observations": 578,
+          "no_month": 578,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2025/unknown": {
+          "observations": 72,
+          "no_month": 72,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2025/unknown": {
+          "observations": 48,
+          "no_month": 48,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2025/unknown": {
+          "observations": 32,
+          "no_month": 32,
+          "effective": 0,
+          "receipt": 0,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "top20/2026/known": {
+          "observations": 4700,
+          "no_month": 4700,
+          "effective": 5,
+          "receipt": 792,
+          "effective_matches": 5,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "shortlist/2026/known": {
+          "observations": 2350,
+          "no_month": 2350,
+          "effective": 0,
+          "receipt": 400,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        },
+        "proposed/2026/known": {
+          "observations": 532,
+          "no_month": 532,
+          "effective": 0,
+          "receipt": 86,
+          "effective_matches": 0,
+          "prior_exact_id": 0,
+          "prior_same_text": 0
+        }
+      }
+    }
+  ]
+}

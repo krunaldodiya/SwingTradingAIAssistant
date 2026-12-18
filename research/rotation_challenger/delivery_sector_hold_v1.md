@@ -1,5 +1,7 @@
 # Keeping a top-20 industry peer during rallies
 
+**Sensitivity warning.** This trial treated unclassified stocks as industry peers. [Removing those comparisons](delivery_neutral_industry_v1.md) lowered net CAGR from 15.13% to 13.98%. Historical industry timing is unverified.
+
 [Predeclared rule](delivery_sector_hold.py) at b6fc49d3. [Trial](delivery_sector_hold_v1.json) and [control](delivery_bear_hold_capacity_v2.json). Run the trial against the frozen ffaeec2d execution checkout first on the module path with the main repository as the original evidence root. All six original accounts reproduced. Both arms use daily reviews, weak-market retention, delivery fees and the shared 0.5% liquidity cap.
 
 | January 2015 through 14 December 2026 | Net CAGR | Wins | Maximum decline | Modeled costs |

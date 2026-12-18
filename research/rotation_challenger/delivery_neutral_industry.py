@@ -11,6 +11,7 @@ from unittest.mock import patch
 import delivery_sector_hold as peer
 from delivery_reference_diagnostic import checksum
 
+NATIVE_REVIEW = peer.study.retention_review
 OUTPUT = Path(__file__).with_name("delivery_neutral_industry_v1.json")
 
 
@@ -43,11 +44,14 @@ def arm(replay, args, prepared, remove_matching):
     sectors = features[2]
     indices = {d: i for i, d in enumerate(panel[-1])}
     announced = args[9][4]
-    native = peer.study.retention_review(
+    native = NATIVE_REVIEW(
         True, [], engine, rankings, indices, regimes, sectors, announced
     )
     eligible = (
-        {s: v for s, v in sectors.items() if engine.rotation.has_industry_label(v)}
+        {
+            s: v if engine.rotation.has_industry_label(v) else None
+            for s, v in sectors.items()
+        }
         if remove_matching
         else sectors
     )
@@ -81,8 +85,9 @@ def main(original):
             seen.add(args[7])
             if not prepared:
                 prepared.append(rules(args))
-            for remove in (False, True):
-                results.append(arm(prior, args, prepared[0], remove))
+            results.extend(
+                arm(prior, args, prepared[0], remove) for remove in (False, True)
+            )
         return control
 
     with (
