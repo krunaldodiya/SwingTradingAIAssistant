@@ -3,11 +3,13 @@
 import argparse
 import json
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import delivery_portfolio_view
 import delivery_session_ledger as ledger
+
+from swing_trading_ai_assistant.historical_evaluation import bounded_actions
 
 DIRECTORY = "rank-first-delivery-simulation-v1"
 
@@ -64,7 +66,44 @@ def _selection(close, morning=None):
     }
 
 
-def report(root, day, *, morning):
+def _capture_notices(root, day, morning):
+    first, last = (
+        (day, day) if morning else (day + timedelta(days=1), day + timedelta(days=3))
+    )
+    try:
+        response = bounded_actions.capture(root, first, last, prospective=True)
+    except (ValueError, OSError):
+        return {"state": "UNAVAILABLE", "coverage_proven": False}
+    return {
+        "state": "OBSERVED_ONLY",
+        "coverage_proven": False,
+        "digest": response["identity"],
+        "row_count": len(response["rows"]),
+    }
+
+
+def _observations(root, day, row):
+    engine = ledger.engine
+    cutoff = datetime.fromisoformat(row["recorded_at"])
+    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    previous, _ = engine.paper_calendar_pair(root, day, morning=True, calendar=schedule)
+    _, watch, header, stamp, _ = engine.paper_daily_source(
+        root, previous, schedule, cutoff, ranked_source=True
+    )
+    if (
+        header["receipt_digest"] != row["ranking_receipt"]
+        or row["shortlist"] != watch["shortlist"]
+    ):
+        raise ValueError("different unassessed ranking")
+    ids = engine.paper_followup_identities(root, watch, stamp)
+    states = engine.paper_daily_action_states(root, ids, day, cutoff)
+    fact = engine.paper_followup_calendar(root, schedule, day, cutoff)
+    if fact["state"] != "TRADING" or engine.datetime.now(UTC) >= fact["open"]:
+        raise ValueError("late unassessed projection")
+    return states
+
+
+def report(root, day, *, morning, collect_notices=False):
     directory = root / DIRECTORY
     now = ledger.engine.datetime.now(UTC)
     if (
@@ -84,10 +123,12 @@ def report(root, day, *, morning):
             root, day, morning=True, calendar=calendar
         )
         ledger.advance(root, directory, previous, day)
+    observation = _capture_notices(root, day, morning) if collect_notices else None
     row, digest = ledger.plan_session(root, directory, day, morning=morning)
     result = {
         "session": str(day),
         "research_only": True,
+        "notice_capture": observation,
         "account": "ISOLATED_SIMULATION",
         "plan_receipt": digest,
         "stage": "morning" if morning else "evening",
@@ -99,6 +140,7 @@ def report(root, day, *, morning):
             "status": "NOT_ASSESSED",
             "reason": row["reason"],
             "shortlist": row["shortlist"],
+            "action_states": _observations(root, day, row) if morning else None,
             "purchase_count": None,
             "companies": None,
         }
@@ -144,7 +186,12 @@ if __name__ == "__main__":
     try:
         print(
             json.dumps(
-                report(args.root, args.day, morning=args.stage == "morning"),
+                report(
+                    args.root,
+                    args.day,
+                    morning=args.stage == "morning",
+                    collect_notices=True,
+                ),
                 allow_nan=False,
             )
         )

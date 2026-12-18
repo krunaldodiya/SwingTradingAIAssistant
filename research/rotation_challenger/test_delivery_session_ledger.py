@@ -209,7 +209,7 @@ def test_calendar_confirmation_cannot_invent_a_plan(
 ):
     fx = default_ranked_weekend
     root = fx.case.root
-    directory = root / "calendar-case"
+    directory = root / runner.DIRECTORY
     directory.mkdir(mode=0o700)
     r = ledger.engine
     r.paper_daily_ranked_evening(root, fx.friday)
@@ -226,6 +226,9 @@ def test_calendar_confirmation_cannot_invent_a_plan(
     assert close["status"] == "NOT_ASSESSED"
     fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
     brief, _ = ledger.plan_session(root, directory, fx.monday, morning=True)
+    output = runner.report(root, fx.monday, morning=True)
+    assert set(output["action_states"]) == set(close["shortlist"])
+    assert output["purchase_count"] is None
     assert brief["evening_receipt"] == link
     assert brief["shortlist"] == close["shortlist"]
     assert brief["purchase_count"] is brief["orders"] is None

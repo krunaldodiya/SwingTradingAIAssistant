@@ -1,6 +1,6 @@
 import json
 import subprocess
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import delivery_session_runner as runner
@@ -101,3 +101,49 @@ def test_blocked_targets_remain_distinct_from_rejected_and_unfunded():
     morning["orders"]["0"]["buys"]["A"] = [1, 120]
     with pytest.raises(ValueError, match="reservation"):
         runner._selection(close, morning)
+
+
+def test_prospective_veto_isolated_and_timed(tmp_path, monkeypatch):
+    engine = runner.ledger.engine
+    day = date(2026, 1, 2)
+    target = date(2026, 1, 5)
+    stamp = datetime(2026, 1, 2, 12, tzinfo=UTC)
+    raw = b'[{"symbol":"OLD","isin":"INE000A01000","exDate":"05-Jan-2026"}]'
+    retain = runner.bounded_actions.retain
+    with pytest.raises(ValueError):
+        retain(tmp_path, target, target, raw, stamp, None)
+    retain(tmp_path, target, target, b"[]", stamp, None, prospective=True)
+    ids = {"NEW": "INE000A01000", "OTHER": "INE000A01001"}
+    assert engine.paper_followup_action_notices(tmp_path, target, target, stamp) == []
+    retain(tmp_path, target, target, raw, stamp, None, prospective=True)
+    assert not (tmp_path / "strategy-action-evidence").exists()
+    assert (
+        engine.paper_followup_action_notices(
+            tmp_path, target, target, stamp - timedelta(seconds=1)
+        )
+        == []
+    )
+    assert engine.paper_daily_action_states(tmp_path, ids, target, stamp) == {
+        "NEW": "KNOWN_ACTION_ON_NEXT_SESSION",
+        "OTHER": "ACTION_COVERAGE_UNVERIFIED",
+    }
+    with pytest.raises(ValueError):
+        retain(
+            tmp_path,
+            day,
+            target + timedelta(days=1),
+            raw,
+            stamp,
+            None,
+            prospective=True,
+        )
+
+    def unavailable(root, start, end, *, prospective):
+        assert prospective and start == day + timedelta(days=1) and end == target
+        raise TimeoutError
+
+    monkeypatch.setattr(runner.bounded_actions, "capture", unavailable)
+    assert runner._capture_notices(tmp_path, day, False) == {
+        "state": "UNAVAILABLE",
+        "coverage_proven": False,
+    }

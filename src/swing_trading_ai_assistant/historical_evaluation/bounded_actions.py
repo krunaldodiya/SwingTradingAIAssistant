@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import urllib.request
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, TypeGuard, cast
 
@@ -33,13 +33,19 @@ def retain(  # noqa: C901 - explicit evidence checks
     body: bytes,
     retrieved: datetime,
     source_date: str | None,
+    *,
+    prospective: bool = False,
 ) -> dict[str, Any]:
     if (
         retrieved.utcoffset() is None
         or retrieved > datetime.now(UTC)
-        or retrieved.date() < end
+        or (not prospective and retrieved.date() < end)
     ):
         raise ValueError("invalid source timestamp")
+    if prospective:
+        today = retrieved.astimezone(timezone(timedelta(hours=5, minutes=30))).date()
+        if not today <= start <= end <= today + timedelta(days=3):
+            raise ValueError("invalid prospective notice window")
     if not 1 <= len(body) <= 8_000_000:
         raise ValueError("invalid action response size")
     rows: object = json.loads(body)
@@ -60,7 +66,9 @@ def retain(  # noqa: C901 - explicit evidence checks
         if not start <= effective <= end:
             raise ValueError("action outside requested range")
     manifest: dict[str, object] = {
-        "schema": "nse-bounded-action-response@v1",
+        "schema": "nse-prospective-veto-only@v1"
+        if prospective
+        else "nse-bounded-action-response@v1",
         "request_url": request_url(start, end),
         "from": str(start),
         "through": str(end),
@@ -78,7 +86,9 @@ def retain(  # noqa: C901 - explicit evidence checks
         allow_nan=False,
     ).encode()
     identity = hashlib.sha256(encoded).hexdigest()
-    directory = root / "strategy-action-evidence"
+    directory = root / (
+        "strategy-action-veto-only" if prospective else "strategy-action-evidence"
+    )
     directory.mkdir(mode=0o700, exist_ok=True)
     if directory.is_symlink() or directory.stat().st_uid != os.geteuid():
         raise ValueError("unsafe action evidence directory")
@@ -96,7 +106,9 @@ def retain(  # noqa: C901 - explicit evidence checks
     return {"identity": identity, "manifest": manifest, "rows": rows}
 
 
-def capture(root: Path, start: date, end: date) -> dict[str, Any]:
+def capture(
+    root: Path, start: date, end: date, *, prospective: bool = False
+) -> dict[str, Any]:
     url = request_url(start, end)
     request = urllib.request.Request(  # noqa: S310 - fixed NSE endpoint
         url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
@@ -106,4 +118,6 @@ def capture(root: Path, start: date, end: date) -> dict[str, Any]:
             raise ValueError("unexpected action source response")
         body = response.read(8_000_001)
         source_date = response.headers.get("Date")
-    return retain(root, start, end, body, datetime.now(UTC), source_date)
+    return retain(
+        root, start, end, body, datetime.now(UTC), source_date, prospective=prospective
+    )

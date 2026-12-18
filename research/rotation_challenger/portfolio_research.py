@@ -14462,12 +14462,20 @@ def paper_followup_quote(evidence, name, isin):
 
 def paper_followup_action_notices(root, first, last, cutoff):
     """Admit matching notice rows. Empty bounded responses cannot prove coverage."""
+    return _notice_rows(root, first, last, cutoff, False) + _notice_rows(
+        root, first, last, cutoff, True
+    )
+
+
+def _notice_rows(root, first, last, cutoff, prospective):
     from swing_trading_ai_assistant.historical_evaluation.bounded_actions import (  # noqa: PLC0415
         request_url,
     )
     from swing_trading_ai_assistant.market_data import nse_bhavcopy  # noqa: PLC0415
 
-    directory = root / "strategy-action-evidence"
+    directory = root / (
+        "strategy-action-veto-only" if prospective else "strategy-action-evidence"
+    )
     admitted = []
     for path in sorted(directory.glob("*.json")) if not directory.is_symlink() else ():
         if path.is_symlink() or path.stat().st_size > 12_000_000:
@@ -14483,13 +14491,18 @@ def paper_followup_action_notices(root, first, last, cutoff):
             )
             stamp = datetime.fromisoformat(manifest["retrieved_at"])
             if (
-                manifest["schema"] != "nse-bounded-action-response@v1"
+                manifest["schema"]
+                != (
+                    "nse-prospective-veto-only@v1"
+                    if prospective
+                    else "nse-bounded-action-response@v1"
+                )
                 or manifest["request_url"] != request_url(start, end)
                 or start > last
                 or end < first
                 or stamp.utcoffset() is None
                 or stamp > cutoff
-                or stamp.date() < end
+                or (not prospective and stamp.date() < end)
             ):
                 continue
             body = base64.b64decode(evidence["response_base64"], validate=True)
@@ -14513,6 +14526,14 @@ def paper_followup_action_notices(root, first, last, cutoff):
             ]
             if any(not start <= day <= end for day, _, _ in dated):
                 continue
+            if prospective:
+                today = stamp.astimezone(
+                    timezone(timedelta(hours=5, minutes=30))
+                ).date()
+                if not today <= start <= end <= today + timedelta(days=3) or not any(
+                    first <= d <= last for d, _, _ in dated
+                ):
+                    continue
             admitted.append(
                 (path.stem, tuple(item for item in dated if first <= item[0] <= last))
             )
