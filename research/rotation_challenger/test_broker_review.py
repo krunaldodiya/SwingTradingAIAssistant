@@ -4,6 +4,7 @@ from types import SimpleNamespace as Row
 import broker_context
 import pytest
 from broker_review import CLEAR, explain, review
+from test_practical_gates import forward_handoff  # noqa: F401
 
 
 def example():
@@ -171,3 +172,113 @@ def test_closing_review_and_morning_reasons():
     for r in blocked:
         assert r["reasons"] == ["ALLOCATION_LEDGER_MISSING"]
         assert r["assessment"] == "NOT_ASSESSED" and r["modeled_delta"] is None
+
+
+def test_calendar_binding_cannot_create_or_change_previous_plan(
+    forward_handoff,  # noqa: F811
+    monkeypatch,
+):
+    c = forward_handoff
+    engine = broker_context.research
+    monkeypatch.setattr(engine, "verified_paper_schedules", lambda _: ())
+    sim = broker_context.simulation
+    folder = c.root / sim.DIRECTORY
+    folder.mkdir(mode=0o700)
+    watch = c.watch["decision"]
+    args = (c.root, c.day, watch, c.watch)
+
+    def evening():
+        return broker_context._published_session(
+            *args, c.assessment_at, None, None, None
+        )
+
+    assert evening() is None
+    (folder / c.forward_path.name).write_bytes(c.forward_path.read_bytes())
+    proof = sim.ledger.planner.forward_binding(
+        folder, c.day, watch, c.watch, c.assessment_at
+    )
+    row = engine.seal_paper_daily_row(
+        "close-plan",
+        c.day,
+        c.assessment_at,
+        forward=proof,
+        ranking_receipt=c.watch["receipt_digest"],
+        case={"following": str(c.following), "source_digest": watch["digest"]},
+    )
+    c.seal(folder / f"close-plan-{c.day}.json", row, c.assessment_at)
+    evidence = evening()
+    binding = evidence[0]
+    assert binding["schedule"] == proof
+    prior = {"calendar_binding": binding}
+
+    def morning(opening):
+        return broker_context._published_session(
+            *args, c.now, prior, c.following, opening
+        )
+
+    assert morning(c.opening) == evidence
+    with pytest.raises(ValueError, match="opening"):
+        morning(c.opening.replace(minute=32))
+    prior["calendar_binding"] = {**binding, "close_receipt": "d" * 64}
+    with pytest.raises(ValueError, match="different"):
+        morning(c.opening)
+    assert watch["next_session"] is None
+
+
+def test_private_calendar_never_overrides_missing_ledger(forward_handoff):  # noqa: F811
+    c = forward_handoff
+    data = example()
+    saved = data["saved"]
+    saved.update(
+        next_session=None,
+        session=str(c.day),
+        profile=c.watch["decision"]["profile"],
+        universe="NIFTY_500",
+        status="WATCHLIST_ONLY",
+    )
+    data["ledger"]["session"] = str(c.day)
+    for row in data["raw"].values():
+        row.bars[-1].session = c.day
+    header = c.seal(
+        c.root / "watch.json", saved, datetime.fromisoformat(c.watch["recorded_at"])
+    )
+    data["saved"] = header["decision"]
+    proof = c.seal(
+        c.forward_path,
+        {
+            **c.proof,
+            "watchlist_receipt_digest": header["receipt_digest"],
+            "watchlist_digest": header["decision"]["digest"],
+        },
+        c.assessment_at,
+    )["decision"]
+    binding = {
+        "close_receipt": "a" * 64,
+        "schedule": {
+            "target": str(c.following),
+            "opening": c.opening.isoformat(),
+            "digest": proof["digest"],
+        },
+    }
+    evidence = binding, proof, header, c.assessment_at
+    assert (
+        review(**{**data, "ledger": None}, calendar_evidence=evidence)["decisions"]
+        is None
+    )
+    evening = review(**data, calendar_evidence=evidence)
+    assert evening["status"] == "SHADOW_EVENING"
+    with pytest.raises(ValueError, match="changed calendar"):
+        review(**data, prior=evening)
+    brief = review(**data, prior=evening, calendar_evidence=evidence)
+    assert brief["decisions"]["B"]["action"] == "BUY"
+    assert data["saved"]["next_session"] is None
+    with pytest.raises(ValueError, match="calendar evidence"):
+        review(
+            **data,
+            calendar_evidence=(
+                {"schedule": {**binding["schedule"], "target": "2026-12-21"}},
+                proof,
+                header,
+                c.assessment_at,
+            ),
+        )

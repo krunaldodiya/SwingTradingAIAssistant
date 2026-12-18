@@ -43,3 +43,9 @@ The isolated simulation can retain the audited December 2026 calendar evidence f
 For an assessed simulation the companion now lists each shortlist member and retained target, evening and morning clearance states, and simulated purchase shares only for surviving reservations. A blocked target count accompanies the simulated purchase count. A target blocked in the evening cannot be added in the morning. A clearance failure is distinct from no addition reserved or exclusion from allocation targets. An unassessed close still has no purchase count.
 
 The current bounded action adapter always rejects exhaustive coverage, even for a valid empty response. Under that adapter alone, an otherwise valid simulation with an empty book can select targets but cannot clear them. Positive-path tests use synthetic clearance. They do not demonstrate production clearance. Obtain dated, exhaustive evidence before relying on scheduled sizing.
+
+### Private calendar handoff
+
+The manual read-only account review may reuse the public adjacent-date receipt attached to a timely simulation close when the original watchlist has no next date. It checks the ranking and source digests, rejects a competing unassessed record, and validates the receipt against the original close cutoff. Only the schedule binding, public proof, ranking header and cutoff reach the private calculation. No simulated cash, positions or orders cross into the broker portfolio. The morning requires the same evidence and a matching current opening before the bell. A later calendar cannot create an evening assessment.
+
+The private report shows action evidence even without a ledger when the session is known. Cash reconciliation, verified allocations and standing instructions remain independent requirements. Synthetic checks exercised positive sizing and rejected changes. The archived 18 December ranking retained all ten names with no eligible schedule binding. No live sizing was verified.

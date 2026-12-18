@@ -1,6 +1,7 @@
 """Ephemeral portfolio review against a separately reconciled daily ledger."""
 
 from collections import Counter
+from datetime import datetime
 from decimal import Decimal
 
 import delivery_decisions
@@ -83,8 +84,28 @@ def review(
     states,
     *,
     prior=None,
+    calendar_evidence=None,
 ):
-    reasons = readiness(saved, ledger, flags, blockers)
+    following = saved["next_session"]
+    calendar_binding = None
+    if calendar_evidence is not None:
+        calendar_binding, proof, header, cutoff = calendar_evidence
+        target, opening, _ = shadow.research.validate_paper_forward_receipt(
+            proof, saved, header, available_by=cutoff
+        )
+        schedule = calendar_binding["schedule"]
+        if (
+            schedule["digest"] != proof["digest"]
+            or schedule["target"] != str(target)
+            or datetime.fromisoformat(schedule["opening"]) != opening
+        ):
+            raise ValueError("calendar evidence mismatch")
+        if following:
+            raise ValueError("duplicate session authority")
+        following = calendar_binding["schedule"]["target"]
+    if prior is not None and prior.get("calendar_binding") != calendar_binding:
+        raise ValueError("changed calendar binding")
+    reasons = readiness({**saved, "next_session": following}, ledger, flags, blockers)
     if prior is not None and prior.get("status") != "SHADOW_EVENING":
         reasons.add("EVENING_ASSESSMENT_MISSING")
     if reasons:
@@ -105,7 +126,7 @@ def review(
         }
     case = {
         "session": saved["session"],
-        "following": saved["next_session"],
+        "following": following,
         "phase": ledger["phase"],
         "shortlist": saved["shortlist"],
         "symbols": {s: roster[s] for s in sorted(needed)},
@@ -124,11 +145,18 @@ def review(
     }
     profile = shadow.RETENTION
     receipt = shadow._bound_preview(
-        saved, diagnostic, roster, raw, case, profile=profile
+        saved,
+        diagnostic,
+        roster,
+        raw,
+        case,
+        confirmed_session=following,
+        profile=profile,
     )
     if prior is None:
         return {
             "status": "SHADOW_EVENING",
+            **({"calendar_binding": calendar_binding} if calendar_binding else {}),
             "states": dict(before),
             "receipt": receipt,
             "provisional": company_rows(

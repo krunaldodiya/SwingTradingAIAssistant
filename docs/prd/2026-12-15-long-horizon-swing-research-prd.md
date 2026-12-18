@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Private session evidence · 18 December 2026 IST.** [Calendar handoff](../../research/rotation_challenger/delivery_session_ledger.md#private-calendar-handoff) rechecks the published schedule across manual account reviews. Keep broker and simulated balances separate. Verify an eligible scheduled close and pre-open pair before claiming operational parity.
 - **Prospective vetoes · 18 December 2026 IST.** [Public notice capture](../../research/rotation_challenger/NIFTY500_PAPER_CORPORATE_ACTION_COVERAGE.md) supports future ex-dates and morning refresh in the isolated simulation. Verify scheduled receipts. No evidence of exhaustive coverage or authority to create a missing evening decision.
 - **Selection versus clearance · 18 December 2026 IST.** [Paper report](../../research/rotation_challenger/delivery_session_ledger.md#selection-and-clearance) separates targets blocked by evidence from unreserved and excluded names. The current action adapter cannot certify complete coverage. A scheduled positive purchase path remains unverified.
 - **Daily simulation calendar · 18 December 2026 IST.** [Adjacent session plan](../../research/rotation_challenger/delivery_session_ledger.md) requires independent pre-open confirmation. Verify the next eligible scheduled run. Broker allocation, cash and standing instruction checks remain open.

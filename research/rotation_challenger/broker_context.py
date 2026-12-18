@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import broker_identity
 import broker_review
 import delivery_paper_preview as shadow
+import delivery_session_runner as simulation
 import portfolio_research as research
 
 from swing_trading_ai_assistant.portfolio.accounts import list_accounts
@@ -249,6 +250,67 @@ def session_check(root, day, saved, header, prior, cutoff):
     return following, None
 
 
+def _published_session(root, day, saved, header, cutoff, prior, following, opening):
+    """Read calendar evidence only. No simulated book enters the private review."""
+    if saved.get("next_session") or (
+        prior is not None and not prior.get("calendar_binding")
+    ):
+        return None
+    directory = root / simulation.DIRECTORY
+    path = directory / f"close-plan-{day}.json"
+    if directory.is_symlink() or path.is_symlink():
+        raise ValueError("unsafe calendar plan")
+    if not path.exists() and prior is None:
+        return None
+    unassessed = directory / f"unassessed-{day}.json"
+    if unassessed.exists() or unassessed.is_symlink():
+        raise ValueError("conflicting evening status")
+    close, digest = simulation.ledger.receipt(directory, day, "close-plan", cutoff)
+    if "forward" not in close and prior is None:
+        return None
+    stamp = datetime.fromisoformat(close["recorded_at"])
+    proof = simulation.ledger.planner.forward_binding(
+        directory, day, saved, header, stamp
+    )
+    planned = datetime.fromisoformat(proof["opening"])
+    simulation.ledger.planner.check_open(
+        proof, close, planned if prior is None else opening
+    )
+    target = date.fromisoformat(proof["target"])
+    binding = {"close_receipt": digest, "schedule": proof}
+    if (
+        close["ranking_receipt"] != header["receipt_digest"]
+        or close["case"]["source_digest"] != saved["digest"]
+        or (
+            prior is None
+            and (
+                cutoff.astimezone(ZoneInfo("Asia/Kolkata")).date() != day
+                or cutoff >= planned
+            )
+        )
+        or (
+            prior is not None
+            and (prior["calendar_binding"] != binding or following != target)
+        )
+    ):
+        raise ValueError("different private review calendar")
+    if prior is None:
+        schedules = research.verified_paper_schedules(root)
+        fact = research.paper_followup_calendar(root, schedules, target, cutoff)
+        if fact["state"] != "CALENDAR_UNKNOWN" and (
+            fact["state"] != "TRADING" or fact["open"] != planned
+        ):
+            raise ValueError("amended private review calendar")
+    return (
+        binding,
+        research.read_paper_forward_receipt(
+            simulation.ledger.planner.forward_path(directory, day), available_by=stamp
+        ),
+        header,
+        stamp,
+    )
+
+
 def read(root, day, *, ledger=None, prior=None, expected_account=None):
     now = datetime.now(UTC)
     if prior is None and day != now.astimezone(ZoneInfo("Asia/Kolkata")).date():
@@ -298,6 +360,11 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None):
     roster = {s: (isin, sector) for isin, (s, sector) in members.items()}
     cutoff = datetime.now(UTC)
     following, opening = session_check(root, day, saved, header, prior, cutoff)
+    binding = _published_session(
+        root, day, saved, header, cutoff, prior, following, opening
+    )
+    if binding:
+        following = date.fromisoformat(binding[0]["schedule"]["target"])
     states = (
         research.paper_daily_action_states(
             root,
@@ -309,7 +376,7 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None):
             following,
             cutoff,
         )
-        if ledger is not None
+        if following is not None
         else {}
     )
     if any(not row["close_matches"] for row in result["holding_review"]):
@@ -326,9 +393,15 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None):
         ledger,
         states,
         prior=prior,
+        calendar_evidence=binding,
     )
     assessment = result["portfolio_assessment"]
     result["company_review"] = broker_review.explain(assessment, result)
+    for item in result["company_review"]:
+        item["action_evidence"] = states.get(
+            item["symbol"],
+            "IDENTITY_UNVERIFIED" if following else "NEXT_SESSION_UNVERIFIED",
+        )
     result["sizing_blockers"] = sorted(
         set(result["sizing_blockers"]) | set(assessment.get("reasons", []))
     )
