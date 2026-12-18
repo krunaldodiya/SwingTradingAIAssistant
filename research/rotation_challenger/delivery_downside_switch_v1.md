@@ -26,3 +26,11 @@ Only on rally closes, pair an outgoing top-20 incumbent with a proposed new posi
 The replay verifies the original and split-adjusted controls before evaluating either variant. The 2,961 native ordered targets must match. Industry labels still lack historical timing evidence, so treat both trials as retrospective. Unclassified stocks can still affect the underlying native ranking.
 
 With holdings carried forward, standard selective CAGR was 7.10% in 2016–20 and 21.08% in 2021–25 versus 7.44% and 20.86% for native. The ten complete years yielded 13.88% selective, 14.41% unconditional and 13.95% native. No independent forward performance claim. Further tuning of this threshold is unwarranted.
+
+## Risk carried across years
+
+The six saved accounts all bottomed on 23 March 2020 after peaks in August or September 2018. All 60 calendar returns for 2016–25 reconcile to the previous December NAV and year-end cash plus marked holdings within ₹0.01. For the native account at ordinary costs, 2020 returned +28.60% and its within-year drawdown was 19.39%. The continuous decline reached 26.95%.
+
+A lower bound on the loss already present at the end of 2019 is 1 − (1 − continuous drawdown) / (1 − 2020 drawdown). The annual calculation includes the previous December close, so the fall from that close to the March trough cannot exceed the within-year maximum. Using unrounded account values, the minimum prior loss was 9.38% for native, 10.58% for peer retention and 12.20% for selective retention at ordinary costs. At stressed costs those bounds were 12.94%, 12.77% and 14.78%.
+
+For each of the ten complete years, drop its return factor and take the ninth root of the product of the remaining nine. The peer retention advantage over native ranged from +0.04 to +1.02 percentage points at ordinary costs and −0.01 to +0.85 at stressed costs. This sensitivity check leaves subsequent holdings unchanged. It cannot establish a forward edge. Evaluate risk against the running portfolio peak across year boundaries.
