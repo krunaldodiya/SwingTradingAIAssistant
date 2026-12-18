@@ -1,11 +1,12 @@
 """Manual read-only bridge. No broker snapshots, secrets or orders are written."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import broker_identity
+import broker_review
 import delivery_paper_preview as shadow
 import portfolio_research as research
 
@@ -140,28 +141,7 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
     held_ids = {h.isin for h in owned.values()}
     names = saved["shortlist"]
     conflicts = {s for s in names if roster[s][0] in held_ids}
-    exposure = saved["policy_exposure"]["target_pct"]
-    if diagnostic["regime"][-1] is None:
-        raise ValueError("unknown regime")
-    if diagnostic["regime"][-1] < -2:
-        exposure *= 0.8
-    budget = int(cash // 4)
-    modeled = {}
     blocked = blockers(flags, limitations)
-    if budget and names and not blocked:
-        unique = [
-            s for s in names if s not in flags and s not in conflicts and s not in owned
-        ]
-        if unique:
-            plan = shadow.preview(
-                unique,
-                {s: roster[s][1] for s in unique},
-                {s: float(raw[s].bars[-1].close) for s in unique},
-                {},
-                budget,
-                exposure,
-            )
-            modeled = {row["symbol"]: row["shares"] for row in plan["additions"]}
     return {
         "research_only": True,
         "session": saved["session"],
@@ -169,7 +149,7 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
         "sizing_blockers": blocked,
         "provider_limitations": sorted(set(limitations)),
         "cash_ceiling_inr": str(cash),
-        "hypothetical_quarter_cash": None if blocked else budget,
+        "hypothetical_quarter_cash": None,
         "holding_review": holding_review(
             owned, ranks, roster, raw, flags, saved["session"]
         ),
@@ -182,17 +162,42 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
                 "symbol": s,
                 "overlap": s in conflicts or s in owned,
                 "flags": sorted(flags.get(s, ())),
-                "illustrative_shares_only": None if blocked else modeled.get(s, 0),
+                "illustrative_shares_only": None,
             }
             for s in names
         ],
-        "limits": "No sleeve mapping, action clearance or opening-price check. Cash-only illustration, no approved trades.",
+        "limits": "Portfolio assessment is separate. No approved trades.",
     }
 
 
-def read(root, day):
+def session_check(root, day, saved, prior):
+    following = (
+        date.fromisoformat(saved["next_session"]) if saved.get("next_session") else None
+    )
+    cutoff = datetime.now(UTC)
+    session = None
+    calendar = ()
+    if following is not None:
+        calendar = tuple(
+            row for row in research.verified_paper_schedules(root) if row[0] <= cutoff
+        )
+        if research.paper_calendar_pair(root, day, calendar=calendar) != (
+            day,
+            following,
+        ):
+            raise ValueError("next session differs")
+    if prior is not None:
+        if following != cutoff.astimezone(ZoneInfo("Asia/Kolkata")).date():
+            raise ValueError("wrong morning session")
+        session = research.paper_followup_calendar(root, calendar, following, cutoff)
+        if session["state"] != "TRADING" or cutoff >= session["open"]:
+            raise ValueError("morning session unavailable")
+    return following, cutoff, session
+
+
+def read(root, day, *, ledger=None, prior=None):
     now = datetime.now(UTC)
-    if day != now.astimezone(ZoneInfo("Asia/Kolkata")).date():
+    if prior is None and day != now.astimezone(ZoneInfo("Asia/Kolkata")).date():
         raise ValueError("requires today's close")
     _, saved, _, _, _ = research.paper_daily_source(
         root, day, research.verified_paper_schedules(root), now, ranked_source=True
@@ -226,6 +231,39 @@ def read(root, day):
     result = assess(
         saved, members, raw, diagnostic, funds.ceiling, owned, flags, limitations
     )
+    roster = {s: (isin, sector) for isin, (s, sector) in members.items()}
+    following, cutoff, session = session_check(root, day, saved, prior)
+    states = (
+        research.paper_daily_action_states(
+            root,
+            {
+                s: roster[s][0]
+                for s in ({r["symbol"] for r in saved["ranked_pool"]} | set(owned))
+                if s in roster
+            },
+            following,
+            cutoff,
+        )
+        if ledger is not None
+        else {}
+    )
+    if any(not row["close_matches"] for row in result["holding_review"]):
+        limitations.append("HOLDING_MARK_UNVERIFIED")
+    result["portfolio_assessment"] = broker_review.review(
+        saved,
+        diagnostic,
+        roster,
+        raw,
+        funds.ceiling,
+        owned,
+        flags,
+        set(result["sizing_blockers"]) | set(limitations),
+        ledger,
+        states,
+        prior=prior,
+    )
+    if prior is not None and datetime.now(UTC) >= session["open"]:
+        raise ValueError("review crossed the open")
     result["bse_evidence"] = receipt
     return result
 
