@@ -110,3 +110,103 @@ def test_session_carries_only_evening_review(monkeypatch, blocked):
     if not blocked:
         assert calls[1]["prior"] is prior
         assert calls[0]["ledger"] == calls[1]["ledger"]
+
+
+def history(monkeypatch):
+    args = fixture(monkeypatch)
+    source = args[0]
+    days = [date(2026, 12, n) for n in (10, 11, 14, 15, 16, 17, 18)]
+    source["phase_zero"] = str(days[0])
+    monkeypatch.setattr(
+        handoff.context.research, "paper_daily_phase", lambda *_: (6, 10, days)
+    )
+    lot = source.pop("open_lots")[0]
+    buy = {
+        **lot,
+        "session": str(days[1]),
+        "shares": 5,
+        "side": "BUY",
+        "sold_lots": {},
+        "net_paise": 500,
+    }
+    source["initial_cash_paise"] = {**source["cash_paise"], "0": 501, "5": 400}
+    source["executions"] = [
+        buy,
+        {
+            **buy,
+            "session": str(days[2]),
+            "fill_id": "two",
+            "allocation": "5",
+            "shares": 2,
+            "net_paise": 200,
+        },
+        {
+            **buy,
+            "session": str(days[5]),
+            "fill_id": "three",
+            "side": "SELL",
+            "shares": 1,
+            "net_paise": 100,
+            "sold_lots": {"one": 1},
+        },
+    ]
+    return args
+
+
+def test_history_partial_exit_and_cross_book_totals(monkeypatch):
+    args = history(monkeypatch)
+    ledger = handoff.prepare(*args)
+    assert ledger["allocations"]["0"]["book"] == {"A": 4}
+    assert ledger["allocations"]["5"]["book"] == {"A": 2}
+    broker_review.reconcile_ledger(
+        ledger,
+        ledger["session"],
+        {"A": SimpleNamespace(quantity=6, isin="ID", t1_quantity=0)},
+        {"A": ("ID", "Industry")},
+        "10.01",
+    )
+    sale = args[0]["executions"][-1]
+    sale.update(shares=5, sold_lots={"one": 5}, net_paise=500)
+    args[0]["cash_paise"]["0"] += 400
+    ledger = handoff.prepare(*args)
+    assert ledger["allocations"]["0"]["book"] == {}
+    assert ledger["allocations"]["5"]["book"] == {"A": 2}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"sold_lots": {"two": 1}},
+        {"sold_lots": {"one": 6}, "shares": 6},
+        {"sold_lots": {"one": True}},
+        {"sold_lots": {"one": 2}},
+        {"sold_lots": {}},
+        {"fill_id": "one"},
+        {"net_paise": 101},
+        {"allocation": "5"},
+        {"session": "2026-12-11"},
+        {"side": "TRANSFER"},
+        {"net_paise": True},
+    ],
+)
+def test_history_mismatch(monkeypatch, change):
+    args = history(monkeypatch)
+    args[0]["executions"][-1].update(change)
+    with pytest.raises(ValueError):
+        handoff.prepare(*args)
+
+
+def test_no_reuse_of_unsettled_sale(monkeypatch):
+    args = history(monkeypatch)
+    events = args[0]["executions"]
+    events.append(
+        {
+            **events[0],
+            "fill_id": "four",
+            "session": events[-1]["session"],
+            "net_paise": 100,
+        }
+    )
+    args[0]["cash_paise"]["0"] = 1
+    with pytest.raises(ValueError, match="unfunded"):
+        handoff.prepare(*args)

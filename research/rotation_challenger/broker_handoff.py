@@ -19,10 +19,124 @@ def unique(pairs):
     return dict(pairs)
 
 
-def prepare(source, account, day, calendar, roster):
+def _cash(amounts, phases):
     if (
-        set(source)
-        != {"account_id", "session", "phase_zero", "cash_paise", "open_lots", "pending"}
+        not isinstance(amounts, dict)
+        or set(amounts) != phases
+        or any(type(n) is not int or n < 0 for n in amounts.values())
+    ):
+        raise ValueError("invalid cash balances")
+    return amounts.copy()
+
+
+def _history(source, phases, fills, roster):
+    """Reconstruct an externally documented, initially empty four-book account."""
+    cash = _cash(source["initial_cash_paise"], phases)
+    events = source["executions"]
+    if not isinstance(events, list):
+        raise ValueError("missing execution history")
+    lots = {}
+    seen = set()
+    session = ""
+    proceeds = dict.fromkeys(phases, 0)
+    for event in events:
+        if not isinstance(event, dict) or set(event) != {
+            "fill_id",
+            "session",
+            "allocation",
+            "symbol",
+            "isin",
+            "shares",
+            "side",
+            "net_paise",
+            "sold_lots",
+        }:
+            raise ValueError("incomplete execution")
+        key = event["fill_id"]
+        stamp = event["session"]
+        phase = event["allocation"]
+        qty = event["shares"]
+        amount = event["net_paise"]
+        if (
+            not isinstance(key, str)
+            or not key
+            or key.strip() != key
+            or key in seen
+            or not isinstance(stamp, str)
+            or stamp < session
+            or stamp not in fills
+            or phase != fills[stamp]
+            or type(qty) is not int
+            or qty <= 0
+            or type(amount) is not int
+            or amount <= 0
+            or not isinstance(event["symbol"], str)
+            or not event["symbol"]
+            or not isinstance(event["isin"], str)
+            or not event["isin"]
+            or roster.get(event["isin"], (None,))[0] != event["symbol"]
+        ):
+            raise ValueError("unverified execution or allocation")
+        seen.add(key)
+        if stamp != session:
+            cash = {k: cash[k] + proceeds[k] for k in phases}
+            proceeds = dict.fromkeys(phases, 0)
+            session = stamp
+        if event["side"] == "BUY":
+            if event["sold_lots"] != {} or amount > cash[phase]:
+                raise ValueError("unfunded or invalid acquisition")
+            cash[phase] -= amount
+            lots[key] = {
+                k: event[k]
+                for k in (
+                    "fill_id",
+                    "session",
+                    "allocation",
+                    "symbol",
+                    "isin",
+                    "shares",
+                )
+            }
+        elif event["side"] == "SELL":
+            _reduce(lots, event)
+            proceeds[phase] += amount
+        else:
+            raise ValueError("unsupported execution")
+    if any(cash[k] + proceeds[k] != source["cash_paise"][k] for k in phases):
+        raise ValueError("execution cash mismatch")
+    return [v for v in lots.values() if v["shares"]]
+
+
+def _reduce(lots, event):
+    mapping = event["sold_lots"]
+    if not isinstance(mapping, dict) or not mapping:
+        raise ValueError("missing sale lots")
+    for key, count in mapping.items():
+        lot = lots.get(key)
+        if (
+            not lot
+            or type(count) is not int
+            or not 0 < count <= lot["shares"]
+            or lot["session"] >= event["session"]
+            or any(
+                lot[field] != event[field] for field in ("symbol", "isin", "allocation")
+            )
+        ):
+            raise ValueError("invalid sale attribution")
+        lot["shares"] -= count
+    if sum(mapping.values()) != event["shares"]:
+        raise ValueError("sale quantity mismatch")
+
+
+def prepare(source, account, day, calendar, roster):
+    required = {"account_id", "session", "phase_zero", "cash_paise", "pending"}
+    if (
+        not isinstance(source, dict)
+        or set(source)
+        not in (
+            required | {"open_lots"},
+            required | {"initial_cash_paise", "executions"},
+        )
         or source["account_id"] != account.account_id
         or source["session"] != str(day)
         or source["pending"] != []
@@ -35,21 +149,22 @@ def prepare(source, account, day, calendar, roster):
     if days[-1] != day:
         raise ValueError("not a trading session")
     phases = set(map(str, context.research.rotation.PHASES))
-    amounts = source["cash_paise"]
-    if set(amounts) != phases or any(
-        type(n) is not int or n < 0 for n in amounts.values()
-    ):
-        raise ValueError("invalid cash balances")
+    amounts = _cash(source["cash_paise"], phases)
     books = {
         k: {"book": {}, "cash": f"{n // 100}.{n % 100:02d}", "pending": []}
         for k, n in amounts.items()
     }
     schedule = context.research.daily_rank_first_schedule(days)
     fills = {str(b): str(schedule[a]) for a, b in zip(days[:-1], days[1:], strict=True)}
-    if not isinstance(source["open_lots"], list):
+    records = (
+        source["open_lots"]
+        if "open_lots" in source
+        else _history(source, phases, fills, roster)
+    )
+    if not isinstance(records, list):
         raise ValueError("missing lot records")
     seen = set()
-    for lot in source["open_lots"]:
+    for lot in records:
         if set(lot) != {"fill_id", "allocation", "symbol", "isin", "shares", "session"}:
             raise ValueError("incomplete lot")
         key = lot["fill_id"]
