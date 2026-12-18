@@ -1,0 +1,930 @@
+{
+  "source": "7e6acfbf0d632f72df8903d7a21b1212b68aff3419cac93623fba1de5a583348",
+  "runner": "bcedb25cf2f93379cb74487fe36477e5345d821a1a4a395cefd5304723fb2fef",
+  "results": {
+    "0": {
+      "counts": {
+        "repeat/measured": 27002,
+        "fresh/measured": 1050,
+        "fresh/size": 7,
+        "repeat/size": 243,
+        "repeat/above_limit": 365,
+        "fresh/above_limit": 18,
+        "repeat/event_or_block": 273,
+        "fresh/event_or_block": 10,
+        "fresh/missing_quote": 7,
+        "repeat/missing_quote": 203
+      },
+      "paired": {
+        "decade": {
+          "dates": 754,
+          "fresh": {
+            "mean_pct": 0.6962521845641054,
+            "wins_pct": 49.98894783377542
+          },
+          "repeat": {
+            "mean_pct": 1.0186355532596265,
+            "wins_pct": 51.14826744137089
+          }
+        },
+        "offset_17": {
+          "dates": 38,
+          "fresh": {
+            "mean_pct": 6.700528731600904,
+            "wins_pct": 73.68421052631578
+          },
+          "repeat": {
+            "mean_pct": 2.415926824054408,
+            "wins_pct": 57.18984962406015
+          }
+        },
+        "early": {
+          "dates": 369,
+          "fresh": {
+            "mean_pct": 0.122503822187805,
+            "wins_pct": 50.135501355013545
+          },
+          "repeat": {
+            "mean_pct": 0.39056047093552093,
+            "wins_pct": 52.02585279821052
+          }
+        },
+        "offset_18": {
+          "dates": 40,
+          "fresh": {
+            "mean_pct": -0.4948902423048688,
+            "wins_pct": 48.75
+          },
+          "repeat": {
+            "mean_pct": 1.130347476381737,
+            "wins_pct": 49.96031746031746
+          }
+        },
+        "offset_19": {
+          "dates": 39,
+          "fresh": {
+            "mean_pct": 1.4791675320310125,
+            "wins_pct": 46.15384615384615
+          },
+          "repeat": {
+            "mean_pct": 0.3511969782142812,
+            "wins_pct": 49.21143671143671
+          }
+        },
+        "offset_20": {
+          "dates": 29,
+          "fresh": {
+            "mean_pct": -1.2140252977303099,
+            "wins_pct": 51.724137931034484
+          },
+          "repeat": {
+            "mean_pct": -0.7747335578127055,
+            "wins_pct": 48.95320197044335
+          }
+        },
+        "offset_0": {
+          "dates": 39,
+          "fresh": {
+            "mean_pct": 3.697938260270824,
+            "wins_pct": 47.863247863247864
+          },
+          "repeat": {
+            "mean_pct": 0.3099497376625527,
+            "wins_pct": 47.471509971509974
+          }
+        },
+        "offset_1": {
+          "dates": 25,
+          "fresh": {
+            "mean_pct": 2.516970493415943,
+            "wins_pct": 62.0
+          },
+          "repeat": {
+            "mean_pct": 2.959325536486549,
+            "wins_pct": 54.41269841269841
+          }
+        },
+        "offset_2": {
+          "dates": 34,
+          "fresh": {
+            "mean_pct": 0.37664038912756453,
+            "wins_pct": 47.05882352941176
+          },
+          "repeat": {
+            "mean_pct": 1.969506783217316,
+            "wins_pct": 56.34920634920635
+          }
+        },
+        "offset_3": {
+          "dates": 40,
+          "fresh": {
+            "mean_pct": 0.6142331919281775,
+            "wins_pct": 46.666666666666664
+          },
+          "repeat": {
+            "mean_pct": 3.0804438609955813,
+            "wins_pct": 60.972222222222214
+          }
+        },
+        "offset_4": {
+          "dates": 34,
+          "fresh": {
+            "mean_pct": 2.429700919876041,
+            "wins_pct": 52.450980392156865
+          },
+          "repeat": {
+            "mean_pct": 0.2137734347627941,
+            "wins_pct": 52.55018674136321
+          }
+        },
+        "offset_5": {
+          "dates": 38,
+          "fresh": {
+            "mean_pct": -1.8396027736382086,
+            "wins_pct": 45.614035087719294
+          },
+          "repeat": {
+            "mean_pct": -0.06782147465019979,
+            "wins_pct": 47.404970760233915
+          }
+        },
+        "offset_6": {
+          "dates": 39,
+          "fresh": {
+            "mean_pct": 3.116587653081136,
+            "wins_pct": 47.863247863247864
+          },
+          "repeat": {
+            "mean_pct": 2.3781335352567914,
+            "wins_pct": 53.61212861212861
+          }
+        },
+        "offset_7": {
+          "dates": 33,
+          "fresh": {
+            "mean_pct": -4.21596123753862,
+            "wins_pct": 31.818181818181817
+          },
+          "repeat": {
+            "mean_pct": 1.6830787958963729,
+            "wins_pct": 55.032467532467535
+          }
+        },
+        "offset_8": {
+          "dates": 50,
+          "fresh": {
+            "mean_pct": 2.722175336128929,
+            "wins_pct": 52.666666666666664
+          },
+          "repeat": {
+            "mean_pct": 2.4661895853736335,
+            "wins_pct": 54.08730158730158
+          }
+        },
+        "offset_9": {
+          "dates": 39,
+          "fresh": {
+            "mean_pct": -0.06182361334488422,
+            "wins_pct": 51.28205128205128
+          },
+          "repeat": {
+            "mean_pct": -0.0038010039502813786,
+            "wins_pct": 45.7977207977208
+          }
+        },
+        "offset_10": {
+          "dates": 34,
+          "fresh": {
+            "mean_pct": 0.31528691087249805,
+            "wins_pct": 47.05882352941176
+          },
+          "repeat": {
+            "mean_pct": 1.6441785693645485,
+            "wins_pct": 51.31302521008403
+          }
+        },
+        "offset_11": {
+          "dates": 36,
+          "fresh": {
+            "mean_pct": -2.0828665859938225,
+            "wins_pct": 57.638888888888886
+          },
+          "repeat": {
+            "mean_pct": -0.832998269051609,
+            "wins_pct": 43.75
+          }
+        },
+        "offset_12": {
+          "dates": 38,
+          "fresh": {
+            "mean_pct": -0.6883080972227061,
+            "wins_pct": 43.859649122807014
+          },
+          "repeat": {
+            "mean_pct": 0.49448939954755394,
+            "wins_pct": 50.88241436925648
+          }
+        },
+        "offset_13": {
+          "dates": 42,
+          "fresh": {
+            "mean_pct": 0.33077282419971055,
+            "wins_pct": 48.80952380952381
+          },
+          "repeat": {
+            "mean_pct": 1.124887271490623,
+            "wins_pct": 50.885298563869995
+          }
+        },
+        "offset_14": {
+          "dates": 31,
+          "fresh": {
+            "mean_pct": -1.552452819764693,
+            "wins_pct": 41.39784946236559
+          },
+          "repeat": {
+            "mean_pct": -1.9832370236870067,
+            "wins_pct": 41.94188428059395
+          }
+        },
+        "offset_15": {
+          "dates": 25,
+          "fresh": {
+            "mean_pct": -4.155955206994278,
+            "wins_pct": 38.666666666666664
+          },
+          "repeat": {
+            "mean_pct": -0.3511574177930114,
+            "wins_pct": 45.48571428571429
+          }
+        },
+        "offset_16": {
+          "dates": 31,
+          "fresh": {
+            "mean_pct": 3.9638306110022987,
+            "wins_pct": 66.12903225806451
+          },
+          "repeat": {
+            "mean_pct": 2.1199572414886103,
+            "wins_pct": 54.05145929339478
+          }
+        },
+        "late": {
+          "dates": 383,
+          "fresh": {
+            "mean_pct": 1.265812779473747,
+            "wins_pct": 50.02175805047868
+          },
+          "repeat": {
+            "mean_pct": 1.61317297235632,
+            "wins_pct": 50.296323925566746
+          }
+        }
+      },
+      "fresh_scores": {
+        "decade/pool": {
+          "n": 633,
+          "wins": 314,
+          "predicted": 0.49522152570380057,
+          "brier": 0.2509279016120875
+        },
+        "decade/pool/5": {
+          "n": 199,
+          "wins": 91,
+          "predicted": 0.5062247584308347,
+          "brier": 0.251369396454669
+        },
+        "decade/rank": {
+          "n": 633,
+          "wins": 314,
+          "predicted": 0.4975980584005267,
+          "brier": 0.251390499874134
+        },
+        "decade/rank/5": {
+          "n": 261,
+          "wins": 120,
+          "predicted": 0.5098805833064723,
+          "brier": 0.2517036654323088
+        },
+        "decade/market": {
+          "n": 633,
+          "wins": 314,
+          "predicted": 0.5016724484120281,
+          "brier": 0.25555265474653005
+        },
+        "decade/market/6": {
+          "n": 12,
+          "wins": 4,
+          "predicted": 0.6178256193443108,
+          "brier": 0.30266504906375363
+        },
+        "early/pool": {
+          "n": 158,
+          "wins": 74,
+          "predicted": 0.4971770590757915,
+          "brier": 0.2513787328514674
+        },
+        "early/pool/5": {
+          "n": 42,
+          "wins": 19,
+          "predicted": 0.5143724093888783,
+          "brier": 0.25416692024922644
+        },
+        "early/rank": {
+          "n": 158,
+          "wins": 74,
+          "predicted": 0.5068999341106415,
+          "brier": 0.2529660186744005
+        },
+        "early/rank/5": {
+          "n": 100,
+          "wins": 44,
+          "predicted": 0.5167091032099383,
+          "brier": 0.2538766616569291
+        },
+        "early/market": {
+          "n": 158,
+          "wins": 74,
+          "predicted": 0.5184552491349987,
+          "brier": 0.2543408440265744
+        },
+        "early/market/6": {
+          "n": 12,
+          "wins": 4,
+          "predicted": 0.6178256193443108,
+          "brier": 0.30266504906375363
+        },
+        "decade/market/5": {
+          "n": 411,
+          "wins": 205,
+          "predicted": 0.5309618280495132,
+          "brier": 0.2541693567402356
+        },
+        "early/market/5": {
+          "n": 84,
+          "wins": 43,
+          "predicted": 0.5614332834713406,
+          "brier": 0.2538571632628441
+        },
+        "decade/market/4": {
+          "n": 210,
+          "wins": 105,
+          "predicted": 0.4377116242111034,
+          "brier": 0.2555678297407195
+        },
+        "early/market/4": {
+          "n": 62,
+          "wins": 27,
+          "predicted": 0.44099396967105664,
+          "brier": 0.24564308150572278
+        },
+        "decade/pool/4": {
+          "n": 434,
+          "wins": 223,
+          "predicted": 0.49017626461467734,
+          "brier": 0.25072546503680226
+        },
+        "early/pool/4": {
+          "n": 116,
+          "wins": 55,
+          "predicted": 0.490951156376225,
+          "brier": 0.25036921672469253
+        },
+        "decade/rank/4": {
+          "n": 372,
+          "wins": 194,
+          "predicted": 0.4889804804423233,
+          "brier": 0.2511707788776735
+        },
+        "early/rank/4": {
+          "n": 58,
+          "wins": 30,
+          "predicted": 0.489987573594613,
+          "brier": 0.2513959445665926
+        },
+        "late/pool": {
+          "n": 471,
+          "wins": 239,
+          "predicted": 0.4945399340225845,
+          "brier": 0.25079094468222707
+        },
+        "late/pool/4": {
+          "n": 314,
+          "wins": 167,
+          "predicted": 0.4897873350039318,
+          "brier": 0.25087590987680697
+        },
+        "late/rank": {
+          "n": 471,
+          "wins": 239,
+          "predicted": 0.49448065830671334,
+          "brier": 0.25091213197852014
+        },
+        "late/rank/5": {
+          "n": 158,
+          "wins": 75,
+          "predicted": 0.5056653233075691,
+          "brier": 0.2503278897080085
+        },
+        "late/market": {
+          "n": 471,
+          "wins": 239,
+          "predicted": 0.495490226952843,
+          "brier": 0.2556824066776643
+        },
+        "late/market/5": {
+          "n": 323,
+          "wins": 161,
+          "predicted": 0.5225946808980287,
+          "brier": 0.253829846294067
+        },
+        "late/market/4": {
+          "n": 148,
+          "wins": 78,
+          "predicted": 0.4363365875995001,
+          "brier": 0.259725494541867
+        },
+        "late/rank/4": {
+          "n": 313,
+          "wins": 164,
+          "predicted": 0.4888347251752919,
+          "brier": 0.2512070529968617
+        },
+        "late/pool/5": {
+          "n": 157,
+          "wins": 72,
+          "predicted": 0.5040451320598923,
+          "brier": 0.2506210142930677
+        }
+      }
+    },
+    "25": {
+      "counts": {
+        "repeat/measured": 27002,
+        "fresh/measured": 1050,
+        "fresh/size": 7,
+        "repeat/size": 243,
+        "repeat/above_limit": 365,
+        "fresh/above_limit": 18,
+        "repeat/event_or_block": 273,
+        "fresh/event_or_block": 10,
+        "fresh/missing_quote": 7,
+        "repeat/missing_quote": 203
+      },
+      "paired": {
+        "decade": {
+          "dates": 754,
+          "fresh": {
+            "mean_pct": 0.44472006747007686,
+            "wins_pct": 48.90583554376658
+          },
+          "repeat": {
+            "mean_pct": 0.7662984106351134,
+            "wins_pct": 50.01278893520272
+          }
+        },
+        "offset_17": {
+          "dates": 38,
+          "fresh": {
+            "mean_pct": 6.434013257181395,
+            "wins_pct": 73.68421052631578
+          },
+          "repeat": {
+            "mean_pct": 2.160102665044989,
+            "wins_pct": 56.60505430242272
+          }
+        },
+        "early": {
+          "dates": 369,
+          "fresh": {
+            "mean_pct": -0.12759534505115583,
+            "wins_pct": 48.32881662149955
+          },
+          "repeat": {
+            "mean_pct": 0.13979229701040316,
+            "wins_pct": 50.825697939519074
+          }
+        },
+        "offset_18": {
+          "dates": 40,
+          "fresh": {
+            "mean_pct": -0.7434489276049849,
+            "wins_pct": 48.75
+          },
+          "repeat": {
+            "mean_pct": 0.8777312610618809,
+            "wins_pct": 48.84920634920635
+          }
+        },
+        "offset_19": {
+          "dates": 39,
+          "fresh": {
+            "mean_pct": 1.2256801487756932,
+            "wins_pct": 46.15384615384615
+          },
+          "repeat": {
+            "mean_pct": 0.1005251249226981,
+            "wins_pct": 48.606023606023605
+          }
+        },
+        "offset_20": {
+          "dates": 29,
+          "fresh": {
+            "mean_pct": -1.460794198077819,
+            "wins_pct": 48.275862068965516
+          },
+          "repeat": {
+            "mean_pct": -1.0225956576206827,
+            "wins_pct": 47.755883962780516
+          }
+        },
+        "offset_0": {
+          "dates": 39,
+          "fresh": {
+            "mean_pct": 3.4389132444081243,
+            "wins_pct": 47.863247863247864
+          },
+          "repeat": {
+            "mean_pct": 0.05938093109774517,
+            "wins_pct": 46.01139601139601
+          }
+        },
+        "offset_1": {
+          "dates": 25,
+          "fresh": {
+            "mean_pct": 2.2608938212176306,
+            "wins_pct": 62.0
+          },
+          "repeat": {
+            "mean_pct": 2.702143629625803,
+            "wins_pct": 53.52380952380952
+          }
+        },
+        "offset_2": {
+          "dates": 34,
+          "fresh": {
+            "mean_pct": 0.12590714662671962,
+            "wins_pct": 47.05882352941176
+          },
+          "repeat": {
+            "mean_pct": 1.7147971033329819,
+            "wins_pct": 54.592670401493926
+          }
+        },
+        "offset_3": {
+          "dates": 40,
+          "fresh": {
+            "mean_pct": 0.362907117325104,
+            "wins_pct": 44.58333333333333
+          },
+          "repeat": {
+            "mean_pct": 2.8229614255479762,
+            "wins_pct": 59.68750000000001
+          }
+        },
+        "offset_4": {
+          "dates": 34,
+          "fresh": {
+            "mean_pct": 2.1738432501833946,
+            "wins_pct": 52.450980392156865
+          },
+          "repeat": {
+            "mean_pct": -0.03655378453131271,
+            "wins_pct": 50.03501400560224
+          }
+        },
+        "offset_5": {
+          "dates": 38,
+          "fresh": {
+            "mean_pct": -2.0848064136398645,
+            "wins_pct": 42.98245614035088
+          },
+          "repeat": {
+            "mean_pct": -0.3174470188033303,
+            "wins_pct": 47.11257309941521
+          }
+        },
+        "offset_6": {
+          "dates": 39,
+          "fresh": {
+            "mean_pct": 2.8590142950433255,
+            "wins_pct": 47.863247863247864
+          },
+          "repeat": {
+            "mean_pct": 2.122404135873531,
+            "wins_pct": 52.401302401302395
+          }
+        },
+        "offset_7": {
+          "dates": 33,
+          "fresh": {
+            "mean_pct": -4.45523543866103,
+            "wins_pct": 31.818181818181817
+          },
+          "repeat": {
+            "mean_pct": 1.4290845629233466,
+            "wins_pct": 54.359066859066864
+          }
+        },
+        "offset_8": {
+          "dates": 50,
+          "fresh": {
+            "mean_pct": 2.465586151488055,
+            "wins_pct": 50.66666666666667
+          },
+          "repeat": {
+            "mean_pct": 2.210239298276549,
+            "wins_pct": 53.39285714285714
+          }
+        },
+        "offset_9": {
+          "dates": 39,
+          "fresh": {
+            "mean_pct": -0.31146185774721397,
+            "wins_pct": 50.0
+          },
+          "repeat": {
+            "mean_pct": -0.2535864987363976,
+            "wins_pct": 44.82600732600733
+          }
+        },
+        "offset_10": {
+          "dates": 34,
+          "fresh": {
+            "mean_pct": 0.0647048985011669,
+            "wins_pct": 47.05882352941176
+          },
+          "repeat": {
+            "mean_pct": 1.390278530950993,
+            "wins_pct": 50.29178338001867
+          }
+        },
+        "offset_11": {
+          "dates": 36,
+          "fresh": {
+            "mean_pct": -2.327463145498616,
+            "wins_pct": 54.861111111111114
+          },
+          "repeat": {
+            "mean_pct": -1.080714496930059,
+            "wins_pct": 42.824074074074076
+          }
+        },
+        "offset_12": {
+          "dates": 38,
+          "fresh": {
+            "mean_pct": -0.9363841049477518,
+            "wins_pct": 41.228070175438596
+          },
+          "repeat": {
+            "mean_pct": 0.24346085060606792,
+            "wins_pct": 49.38387635756057
+          }
+        },
+        "offset_13": {
+          "dates": 42,
+          "fresh": {
+            "mean_pct": 0.08015309780180727,
+            "wins_pct": 44.44444444444444
+          },
+          "repeat": {
+            "mean_pct": 0.8722851715819325,
+            "wins_pct": 49.08068783068783
+          }
+        },
+        "offset_14": {
+          "dates": 31,
+          "fresh": {
+            "mean_pct": -1.7983718437596123,
+            "wins_pct": 41.39784946236559
+          },
+          "repeat": {
+            "mean_pct": -2.2280810637845097,
+            "wins_pct": 40.86661546338966
+          }
+        },
+        "offset_15": {
+          "dates": 25,
+          "fresh": {
+            "mean_pct": -4.3953749539222216,
+            "wins_pct": 38.666666666666664
+          },
+          "repeat": {
+            "mean_pct": -0.6000761602871871,
+            "wins_pct": 44.15238095238095
+          }
+        },
+        "offset_16": {
+          "dates": 31,
+          "fresh": {
+            "mean_pct": 3.7041440012217373,
+            "wins_pct": 66.12903225806451
+          },
+          "repeat": {
+            "mean_pct": 1.8648706405525453,
+            "wins_pct": 52.931387608806965
+          }
+        },
+        "late": {
+          "dates": 383,
+          "fresh": {
+            "mean_pct": 1.0128581881171586,
+            "wins_pct": 49.63011314186249
+          },
+          "repeat": {
+            "mean_pct": 1.3593506808265086,
+            "wins_pct": 49.21722823158854
+          }
+        }
+      },
+      "fresh_scores": {
+        "decade/pool": {
+          "n": 633,
+          "wins": 307,
+          "predicted": 0.4821518920043669,
+          "brier": 0.25056958075594055
+        },
+        "decade/pool/5": {
+          "n": 14,
+          "wins": 4,
+          "predicted": 0.5189239563629873,
+          "brier": 0.25612749884986463
+        },
+        "decade/rank": {
+          "n": 633,
+          "wins": 307,
+          "predicted": 0.48528760977711743,
+          "brier": 0.25113418419590927
+        },
+        "decade/rank/5": {
+          "n": 97,
+          "wins": 43,
+          "predicted": 0.5092254202022158,
+          "brier": 0.2519421262626394
+        },
+        "decade/market": {
+          "n": 633,
+          "wins": 307,
+          "predicted": 0.48780063058828804,
+          "brier": 0.2549903032839866
+        },
+        "decade/market/6": {
+          "n": 6,
+          "wins": 2,
+          "predicted": 0.6083333333333333,
+          "brier": 0.2967499999999999
+        },
+        "early/pool": {
+          "n": 158,
+          "wins": 70,
+          "predicted": 0.4835075628228502,
+          "brier": 0.2494051098224705
+        },
+        "early/pool/5": {
+          "n": 14,
+          "wins": 4,
+          "predicted": 0.5189239563629873,
+          "brier": 0.25612749884986463
+        },
+        "early/rank": {
+          "n": 158,
+          "wins": 70,
+          "predicted": 0.4962207982999872,
+          "brier": 0.25135085547847413
+        },
+        "early/rank/5": {
+          "n": 74,
+          "wins": 32,
+          "predicted": 0.5110721353563101,
+          "brier": 0.252961304631553
+        },
+        "early/market": {
+          "n": 158,
+          "wins": 70,
+          "predicted": 0.5029619082577672,
+          "brier": 0.2543693724938861
+        },
+        "early/market/6": {
+          "n": 6,
+          "wins": 2,
+          "predicted": 0.6083333333333333,
+          "brier": 0.2967499999999999
+        },
+        "decade/market/5": {
+          "n": 318,
+          "wins": 140,
+          "predicted": 0.521817697329492,
+          "brier": 0.25478985943105065
+        },
+        "early/market/5": {
+          "n": 88,
+          "wins": 40,
+          "predicted": 0.5455193028986273,
+          "brier": 0.2576308280185194
+        },
+        "decade/pool/4": {
+          "n": 619,
+          "wins": 303,
+          "predicted": 0.4813202136505371,
+          "brier": 0.25044387663103757
+        },
+        "early/pool/4": {
+          "n": 144,
+          "wins": 66,
+          "predicted": 0.48006430233978187,
+          "brier": 0.2487515442225849
+        },
+        "decade/market/4": {
+          "n": 297,
+          "wins": 159,
+          "predicted": 0.452581420360194,
+          "brier": 0.25413643378193035
+        },
+        "early/market/4": {
+          "n": 60,
+          "wins": 26,
+          "predicted": 0.43715111171229437,
+          "brier": 0.24489533794770585
+        },
+        "decade/rank/4": {
+          "n": 536,
+          "wins": 264,
+          "predicted": 0.48095558065167887,
+          "brier": 0.250987970799505
+        },
+        "early/rank/4": {
+          "n": 84,
+          "wins": 38,
+          "predicted": 0.4831374775598934,
+          "brier": 0.24993212646266655
+        },
+        "decade/market/3": {
+          "n": 12,
+          "wins": 6,
+          "predicted": 0.3977574637193278,
+          "brier": 0.26055548720468696
+        },
+        "early/market/3": {
+          "n": 4,
+          "wins": 2,
+          "predicted": 0.39580403672760367,
+          "brier": 0.2611569278854917
+        },
+        "late/pool": {
+          "n": 471,
+          "wins": 236,
+          "predicted": 0.48169757943481295,
+          "brier": 0.2510373068715853
+        },
+        "late/pool/4": {
+          "n": 471,
+          "wins": 236,
+          "predicted": 0.48169757943481295,
+          "brier": 0.2510373068715853
+        },
+        "late/rank": {
+          "n": 471,
+          "wins": 236,
+          "predicted": 0.4816566928098589,
+          "brier": 0.2511792147408818
+        },
+        "late/rank/4": {
+          "n": 448,
+          "wins": 225,
+          "predicted": 0.48054637180847243,
+          "brier": 0.25130839383529957
+        },
+        "late/market": {
+          "n": 471,
+          "wins": 236,
+          "predicted": 0.48228519267579945,
+          "brier": 0.255062815505086
+        },
+        "late/market/5": {
+          "n": 226,
+          "wins": 99,
+          "predicted": 0.5122957397714144,
+          "brier": 0.2533971124407529
+        },
+        "late/market/3": {
+          "n": 8,
+          "wins": 4,
+          "predicted": 0.39873417721518983,
+          "brier": 0.26025476686428456
+        },
+        "late/market/4": {
+          "n": 237,
+          "wins": 133,
+          "predicted": 0.45648782761282586,
+          "brier": 0.2564759517146458
+        },
+        "late/rank/5": {
+          "n": 23,
+          "wins": 11,
+          "predicted": 0.5032838149238248,
+          "brier": 0.24866303064091752
+        }
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Repeat signals · 18 December 2026 IST.** [Matched shortlist study](../../research/rotation_challenger/delivery_signal_recency_v1.md) found no material return lead after twenty absent sessions. Keep daily eligibility and test sector constraints separately.
 - **Signal reliability · 18 December 2026 IST.** [Fixed-horizon evidence](../../research/rotation_challenger/delivery_signal_calibration_v1.md) shows no Brier advantage over 50% for pooled, rank or regime forecasts. Separate repeated appearances before considering probability-based ranking.
 - **Forecast reliability · 18 December 2026 IST.** [Decision-year checks](../../research/rotation_challenger/delivery_year_calibration.md) show higher rank-based Brier error than pooled history in all four accounts. Keep sizing independent of forecasts and test fixed-horizon signals separately.
 - **Market conditions · 18 December 2026 IST.** [Regime comparison and sector hypothesis](../../research/rotation_challenger/delivery_pair_regimes_v1.md) shows reversals across five-year periods. Keep daily ranking unchanged. Require dated issuer and product exposure before testing trade-policy claims.
