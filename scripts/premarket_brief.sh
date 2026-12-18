@@ -45,6 +45,9 @@ paper_mode=${SWING_DAILY_PAPER:-0}
 if [ "$paper_mode" = watchlist ] || [ "$paper_mode" = 1 ]; then
   [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 78
   projection="$STORE/daily-scan/rank-first-morning-$STAMP.json"
+  if [ -e "$STORE/daily-scan/rank-first-simulation-morning-$STAMP.json" ]; then
+    bash "$REPO/scripts/daily_delivery_simulation.sh" "$STORE" "$STAMP" morning invalidate "$REPO" || exit 75
+  fi
   if [ -e "$projection" ] || [ -L "$projection" ]; then
     [ ! -L "$STORE/daily-scan" ] || exit 75
     (
@@ -208,5 +211,8 @@ if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
     exit "$code"
   fi
   mv -fT -- "$report" "$STORE/daily-scan/rank-first-morning-$STAMP.json" || exit 75
+  if [ "$paper_mode" = watchlist ] && [ -d "$STORE/rank-first-delivery-simulation-v1" ]; then
+    bash "$REPO/scripts/daily_delivery_simulation.sh" "$STORE" "$STAMP" morning project "$REPO" || exit 75
+  fi
 fi
 exit 0

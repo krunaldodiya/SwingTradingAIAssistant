@@ -139,6 +139,9 @@ paper_mode=${SWING_DAILY_PAPER:-0}
 if [ "$paper_mode" = watchlist ] || [ "$paper_mode" = 1 ]; then
   [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 78
   projection="$LOG/rank-first-evening-$STAMP.json"
+  if [ -e "$STORE/daily-scan/rank-first-simulation-evening-$STAMP.json" ]; then
+    bash "$REPO/scripts/daily_delivery_simulation.sh" "$STORE" "$STAMP" evening invalidate "$REPO" || exit 75
+  fi
   if [ -e "$projection" ] || [ -L "$projection" ]; then
     [ ! -L "$LOG" ] || exit 75
     (
@@ -760,6 +763,9 @@ if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
     PYTHONPATH="$REPO:$REPO/src" "$REPO/.venv/bin/python" -B \
       "$REPO/research/rotation_challenger/capture_bse_identity.py" "$STORE" "$STAMP" ||
       echo "BSE identity evidence unavailable for $STAMP; broker review must verify separately" >&2
+  fi
+  if [ "$paper_mode" = watchlist ] && [ -d "$STORE/rank-first-delivery-simulation-v1" ]; then
+    bash "$REPO/scripts/daily_delivery_simulation.sh" "$STORE" "$STAMP" evening project "$REPO" || exit 75
   fi
 fi
 exit 0

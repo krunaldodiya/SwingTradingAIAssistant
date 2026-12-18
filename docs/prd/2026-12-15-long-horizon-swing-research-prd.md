@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Scheduled simulation companion · 18 December 2026 IST.** [Opt-in ledger projection](../../research/rotation_challenger/delivery_session_ledger.md#opt-in-simulation-companion) links existing watchlist jobs to a separately initialized research ledger. No automatic initialization or broker access. Real scheduled continuity and evidence coverage remain unverified.
 - **Weekend calendar · 18 December 2026 IST.** [Provisional public evidence](../../research/rotation_challenger/NIFTY500_PAPER_FORWARD_CALENDAR_EVIDENCE.md#isolated-weekend-preview) supports a planned Monday open. The morning must independently establish continuity and verify the original account decision. No retrospective sizing.
 - **Holdings-only capacity · 18 December 2026 IST.** [Account exposure check](../../research/rotation_challenger/broker_context.md#holdings-only-exposure-check) separates direct overlap, activity and existing industry exposure before sizing. Portfolio-wide weights do not establish allocation capacity.
 - **Private account review · 18 December 2026 IST.** [Two-stage handoff](../../research/rotation_challenger/broker_context.md#private-two-stage-account-review) consumes documented allocations in memory. Missing source history, payout ambiguity, uncertain standing instructions and calendar or action gaps still block actual quantities. Scheduled jobs remain public only.

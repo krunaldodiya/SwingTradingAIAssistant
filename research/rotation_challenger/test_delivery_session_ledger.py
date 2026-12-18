@@ -3,6 +3,7 @@ from types import SimpleNamespace as Row
 
 import delivery_session_ledger as ledger
 import delivery_session_plan as planner
+import delivery_session_runner as runner
 import pytest
 from test_delivery_paper_preview import sealed_case
 from test_practical_gates import (  # noqa: F401
@@ -113,7 +114,7 @@ def test_plan_producer_reuses_close_without_new_selection(
     fx = default_ranked_weekend
     root = fx.case.root
     r = ledger.engine
-    directory = root / "isolated"
+    directory = root / runner.DIRECTORY
     directory.mkdir(mode=0o700)
     r.paper_daily_ranked_evening(root, fx.friday)
     prior, link = ledger.initialize_simulation(root, directory, fx.friday, extra=0)
@@ -156,9 +157,13 @@ def test_plan_producer_reuses_close_without_new_selection(
     monkeypatch.setattr(
         r, "paper_daily_action_states", lambda *_: case["action_states"]
     )
-    ledger.plan_session(root, directory, fx.friday, morning=False)
+    close = runner.report(root, fx.friday, morning=False)
+    assert close["purchase_count"] == 2 and close["orders"] == []
     fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
     first = ledger.plan_session(root, directory, fx.monday, morning=True)
+    brief = runner.report(root, fx.monday, morning=True)
+    assert brief["purchase_count"] == 2 and brief["orders"] == []
+    assert brief["companies"]["A"]["action"] == "BUY"
     assert first[0]["orders"]["0"]["buys"].keys() == {"A", "B"}
     assert first == ledger.plan_session(root, directory, fx.monday, morning=True)
     watch["ranked_pool"].reverse()
