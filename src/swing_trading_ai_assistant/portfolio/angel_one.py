@@ -929,6 +929,7 @@ def _order_row(raw: object) -> tuple[OrderRecord, tuple[str, ...]]:
         OrderRecord(
             order_id=order_id,
             exchange_order_id=exchange_order_id,
+            trade_order_id=_optional_identifier(row.get("orderid"), "orderid"),
             parent_order_id=parent_order_id,
             symbol=symbol,
             exchange=exchange,

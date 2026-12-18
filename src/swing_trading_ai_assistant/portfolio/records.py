@@ -106,6 +106,7 @@ class OrderRecord:
     average_fill_price: Decimal | None
     validity: str | None
     reported_at: str | None
+    trade_order_id: str | None = None
 
 
 @dataclass(frozen=True)

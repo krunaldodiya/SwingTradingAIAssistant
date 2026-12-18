@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import broker_identity
 import delivery_paper_preview as shadow
 import portfolio_research as research
 
@@ -169,7 +170,15 @@ def read(root, day):
         client.trades(),
         client.checked_gtt_rules(),
     )
-    owned, flags = reconcile(*(section.rows for section in sections))
+    lookup = broker_identity.load(root, day, members)
+    book, positions, orders, trades, rules = (section.rows for section in sections)
+    owned, flags = reconcile(
+        book,
+        [broker_identity.resolve(row, lookup) for row in positions],
+        [broker_identity.resolve(row, lookup) for row in orders],
+        [broker_identity.resolve(row, lookup, orders) for row in trades],
+        [broker_identity.resolve(row, lookup) for row in rules],
+    )
     limitations = [reason for section in sections for reason in section.limitations]
     if client.cash_ceiling() != cash:
         raise ValueError("cash changed during review")

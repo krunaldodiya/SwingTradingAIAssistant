@@ -15,3 +15,9 @@ Suppress the whole hypothetical sizing column when the connector flags a missing
 Next verify cross-exchange aliases by dated token and ISIN and recheck unresolved standing instructions using read-only broker evidence. Never infer that an absent status means a cancelled rule.
 
 For exactly one missing status in a listing with distinct IDs, the account review also checks [SmartAPI GTT Rule Details](https://smartapi.angelone.in/docs/Edis/). Accept only a complete parsed response identical to the listed record apart from its status. An incomplete or conflicting response leaves the original limitation in force. Normal portfolio listing does not issue this additional lookup.
+
+## Dated BSE identities
+
+The [18 December BSE equity file](https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_20261218_F_0000.CSV) is retained locally under agent-research/bse-identity in the dedicated root. Its pinned digest, trade and business dates, exchange, segment and 5,126 distinct instrument IDs were checked. It was acquired after the scan and is used for the current read-only comparison only. No earlier decision or historical simulation uses it.
+
+Require a matching numeric instrument ID and exact BSE symbol before mapping a stock through ISIN to the same-session roster. For a trade also require a unique order by broker order ID, matching side, product, exchange, symbol, sufficient filled quantity and no conflicting token. Preserve the separate unique order identifier. This is an identity check only, not a reconstruction of settled quantities. Mapping applies only to temporary activity flags. Missing or unpinned dates cannot reuse this file. Automating daily acquisition and validation remains open.

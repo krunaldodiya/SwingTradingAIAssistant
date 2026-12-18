@@ -315,6 +315,7 @@ def test_orders_parse_status_and_ids() -> None:
     snapshot = _logged_in(FakeTransport()).orders()
     row = snapshot.rows[0]
     assert row.order_id == "order-uuid-1"
+    assert row.trade_order_id == "201020000000080"
     assert row.exchange_order_id == "1100000000048358"
     assert row.side == "BUY"
     assert row.status == "COMPLETE"
