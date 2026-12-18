@@ -43,3 +43,11 @@ The optional [preflight service](../../scripts/systemd/swing-calendar-preopen.se
 The [calendar command](../../scripts/retain_current_calendar.py) with `--preopen-only` accepts one explicit closure or one session before its actual opening. It checks the acquisition and retention times. A retention crossing the open may have persisted an archive, but returns failure without a success receipt. Never use that failure as pre-open proof. The reader must independently check the session, conflicting records, freshness and its own observation time. A calendar does not certify corporate-action coverage.
 
 Before installation, verify a real prospective IST capture, service permissions, matching storage roots and the next morning projection from an immutable ranked evening. Block promotion until the applicable PRD controls pass. Templates were syntax checked with the local checkout substituted. No timer was installed.
+
+## Public checks before portfolio assessment
+
+Both watchlist projections now show each selected symbol, its dated identifier, decision close and action coverage. The evening check uses evidence available at the sealed ranking time. The pre-open projection reuses the same identities and closing prices and checks event coverage again for the confirmed session. No broker login or second ranking is involved.
+
+In watchlist mode, portfolio_checked is false. Null shares, cash reserved and purchase count indicate that sizing never ran. Zero observed purchases counts recorded activity only. A verified close or absence of a notice cannot establish account eligibility. Keep the separate portfolio assessment and timely session evidence requirements.
+
+The [paired audit](delivery_watchlist_audit.py) reproduces both public projections and permits the original December 18 evening receipt to omit this new section. All ten closes in that receipt were independently verified without changing the saved file. The first natural paired run remains outstanding. Keep prior simulator receipts pinned to their original sources.

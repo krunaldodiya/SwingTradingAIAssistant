@@ -115,3 +115,30 @@ def test_unsafe_projections(tmp_path):
     path.symlink_to(tmp_path / "missing")
     with pytest.raises(ValueError, match="unsafe"):
         check()
+
+
+def test_public_checks_do_not_authorize_or_rerank(default_ranked_weekend, monkeypatch):  # noqa: F811
+    fx = default_ranked_weekend
+    root = fx.case.root
+    r = audit.engine
+    evening = r.paper_daily_ranked_evening(root, fx.friday)
+    original = evening["watchlist_checks"]
+    assert original["purchase_count"] is original["cash_reserved_inr"] is None
+    assert not original["portfolio_checked"]
+    assert [row["symbol"] for row in original["rows"]] == ["A", "B"]
+    fx.case.clock.current = fx.monday_open - timedelta(minutes=2)
+
+    def notice(root, symbols, following, cutoff):
+        assert following == fx.monday and cutoff == fx.case.clock.current
+        return {"A": "KNOWN_ACTION_ON_NEXT_SESSION", "B": "ACTION_COVERAGE_VERIFIED"}
+
+    monkeypatch.setattr(r, "paper_daily_action_states", notice)
+    morning = r.paper_daily_morning(root, fx.monday, ranked_source=True)
+    checks = morning["watchlist_checks"]
+    assert checks["session_checked"] == str(fx.monday)
+    assert checks["purchase_count"] is None
+    assert checks["rows"][0]["action_coverage"] == "KNOWN_ACTION_ON_NEXT_SESSION"
+    for prior, row in zip(original["rows"], checks["rows"], strict=True):
+        assert row == {**prior, "action_coverage": row["action_coverage"]}
+        assert row["shares"] is None and row["portfolio_decision"] == "NOT_ASSESSED"
+    assert fx.calls == [fx.friday]

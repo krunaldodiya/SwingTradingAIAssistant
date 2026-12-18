@@ -15953,6 +15953,45 @@ def verify_paper_daily_link(evening, seed, seed_header, watch, header):
         )
 
 
+def watchlist_checks(root, watch, stamp, closed, following, cutoff):
+    """Run account-independent checks only. No sizing without portfolio evidence."""
+    symbols = paper_followup_identities(root, watch, stamp)
+    archive = paper_followup_archive(
+        NseBhavcopyProvider(storage_root=root),
+        date.fromisoformat(watch["session"]),
+        closed["close"],
+        stamp,
+        watch["sources"]["bhavcopy_sha256"],
+    )
+    if archive["state"] != "PRICE_VERIFIED":
+        raise ValueError("watchlist close unavailable")
+    actions = (
+        paper_daily_action_states(root, symbols, following, cutoff) if symbols else {}
+    )
+    rows = []
+    for rank, name in enumerate(watch["shortlist"], 1):
+        price, quote = paper_followup_quote(archive, name, symbols[name])
+        rows.append(
+            {
+                "rank": rank,
+                "symbol": name,
+                "isin": symbols[name],
+                "price_status": price,
+                "decision_close": str(quote.close) if quote is not None else None,
+                "action_coverage": actions[name],
+                "portfolio_decision": "NOT_ASSESSED",
+                "shares": None,
+            }
+        )
+    return {
+        "session_checked": str(following) if following else None,
+        "rows": rows,
+        "portfolio_checked": False,
+        "cash_reserved_inr": None,
+        "purchase_count": None,
+    }
+
+
 def paper_daily_ranked_evening(root, day, *, initialize=False, with_forward=False):
     root = root.resolve()
     current = datetime.now(UTC)
@@ -15964,7 +16003,7 @@ def paper_daily_ranked_evening(root, day, *, initialize=False, with_forward=Fals
     directory = paper_daily_ranked_directory(root)
     paper_watchlist(root, day, directory, ranked_source=True)
     calendar = verified_paper_schedules(root)
-    _, watch, header, _, _ = paper_daily_source(
+    _, watch, header, stamp, closed = paper_daily_source(
         root, day, calendar, datetime.now(UTC), ranked_source=True
     )
     account = paper_daily_directory(root)
@@ -16009,6 +16048,18 @@ def paper_daily_ranked_evening(root, day, *, initialize=False, with_forward=Fals
         "custody_blocker": reason,
         "forward_calendar_blocker": forward_unavailable,
         "entry_assessment": assessment,
+        "watchlist_checks": watchlist_checks(
+            root,
+            watch,
+            stamp,
+            closed,
+            date.fromisoformat(watch["next_session"])
+            if watch["next_session"]
+            else None,
+            stamp,
+        )
+        if assessment is None
+        else None,
         "observed_purchases": 0,
         "forecast": None,
     }
@@ -16017,7 +16068,7 @@ def paper_daily_ranked_evening(root, day, *, initialize=False, with_forward=Fals
 def paper_daily_rank_only_morning(
     root, day, following, calendar, current, fact, retain
 ):
-    _, watch, header, _, _ = paper_daily_source(
+    _, watch, header, stamp, closed = paper_daily_source(
         root, day, calendar, current, ranked_source=True
     )
     if watch["next_session"] not in {None, str(following)}:
@@ -16030,6 +16081,9 @@ def paper_daily_rank_only_morning(
         "status": "WATCHLIST_ONLY",
         "research_only": True,
         "ranking": paper_ranked_report(watch, header),
+        "watchlist_checks": watchlist_checks(
+            root, watch, stamp, closed, following, current
+        ),
         "for_session": str(following),
         "confirmed_next_open": fact["open"].isoformat(),
         "confirming_schedule_digests": fact["digests"],

@@ -77,7 +77,7 @@ def audit(root, day, following=None, *, now=None):
     calendar = tuple(
         row for row in engine.verified_paper_schedules(root) if row[0] <= stamp
     )
-    _, watch, header, _, _ = engine.paper_daily_source(
+    _, watch, header, sealed, closed = engine.paper_daily_source(
         root, day, calendar, stamp, ranked_source=True
     )
     expected = {
@@ -90,12 +90,30 @@ def audit(root, day, following=None, *, now=None):
         "observed_purchases": 0,
         "forecast": None,
     }
+    checks = engine.watchlist_checks(
+        root,
+        watch,
+        sealed,
+        closed,
+        date.fromisoformat(watch["next_session"]) if watch["next_session"] else None,
+        sealed,
+    )
+    # Only the already archived first projection predates per-stock checks.
+    if (
+        "watchlist_checks" in evening
+        or header["receipt_digest"]
+        != "ebb4e20702e34a95c453d93183706dc2f6dcf008816a920519ab85b223dc260f"
+    ):
+        expected["watchlist_checks"] = checks
     if engine.paper_digest(evening) != engine.paper_digest(expected):
         raise ValueError("evening projection differs")
     result = {
         "status": "EVENING_MATCH_ONLY",
         "research_only": True,
         "session": str(day),
+        "verified_closes": sum(
+            row["price_status"] == "PRICE_VERIFIED" for row in checks["rows"]
+        ),
         "ranked": evening["ranked_pool_count"],
         "shortlisted": len(evening["shortlist"]),
         "watchlist_receipt_digest": evening["watchlist_receipt_digest"],
