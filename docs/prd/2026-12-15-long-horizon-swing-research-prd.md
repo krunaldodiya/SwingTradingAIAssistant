@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Pending exits · 18 December 2026 IST.** [Consecutive exit requests](../../research/rotation_challenger/delivery_exit_runs_v1.md) explain 1,296 repeated misses. Track first request, age and residual exposure separately from fresh decisions. Require evidence of a fill before releasing cash. Audit missing opening quotes against dated exchange records.
 - **Account-aware handoff · 18 December 2026 IST.** [Read-only review](../../research/rotation_challenger/broker_context.md#portfolio-handoff) retires quarter-cash sizing. Reconcile the four allocations, full holdings and fresh cash before replay. Preserve null decisions when evidence is missing. Synthetic parity does not verify real assignment history, overnight receipt custody or scheduled readiness.
 - **Execution reconciliation · 18 December 2026 IST.** [Plans versus fills](../../research/rotation_challenger/delivery_fill_bridge_v1.md) distinguishes rankings, planned company actions and executed quantities. Separate repeated exits before interpreting fill rates.
 - **Company-level review · 18 December 2026 IST.** [Four-allocation audit](../../research/rotation_challenger/delivery_portfolio_view_v1.md) requires issuer-level classification before describing a position as new or fully exited. Withhold direction when identifiers or sides conflict. Distinguish reservations from fills and keep broker attribution separate.
