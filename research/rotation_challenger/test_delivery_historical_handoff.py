@@ -1,3 +1,4 @@
+from collections import Counter
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -66,3 +67,27 @@ def test_detect_projection_changes(change):
         == change
     )
     assert len(case["action_states"]) == 2
+
+
+@pytest.mark.parametrize(
+    "status", ["matched", "purchase_difference", "sale_difference"]
+)
+def test_valuation_only_holdings_never_count_as_parity(status):
+
+    counts = Counter()
+    assert (
+        audit.reconcile(
+            status, {"A": 2, "B": 4}, {"A": 2}, {"A": 30}, 150, 10, ({}, {}), counts, {}
+        )
+        == "blocked_incomplete_book"
+    )
+    assert counts == {"incomplete_" + status: 1}
+
+
+def test_account_reconciliation_requires_complete_equity():
+    with pytest.raises(ValueError, match="equity"):
+        audit.reconcile(
+            "matched", {"A": 2}, {"A": 2}, {"A": 30}, 150, 10, ({}, {}), {}, {}
+        )
+    with pytest.raises(ValueError, match="changed quoted"):
+        audit.reconcile("matched", {"A": 2}, {}, {"A": 30}, 70, 10, ({}, {}), {}, {})

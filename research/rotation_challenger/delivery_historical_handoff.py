@@ -14,7 +14,7 @@ from delivery_costs import DeliveryExecution, buy_total
 from delivery_reference_diagnostic import checksum
 
 HERE = Path(__file__).parent
-OUTPUT = HERE / "delivery_historical_handoff_v1.json"
+OUTPUT = HERE / "delivery_historical_handoff_v2.json"
 REFERENCE = "1bbdefc60957327b32844e390eb68008dcae6b1ec1bf31e169a7c39226f8d3c8"
 
 
@@ -119,16 +119,28 @@ def classify(*args):
     return status
 
 
-def main(original_repo):
-    if OUTPUT.exists() or checksum(study.OUTPUT) != REFERENCE:
-        raise ValueError("existing output or changed reference")
-    base = json.loads(study.OUTPUT.read_bytes())
-    accounts = []
-    source = original_repo / "research/rotation_challenger/delivery_paper_preview.py"
-    digest = checksum(source)
-    spec = importlib.util.spec_from_file_location("main_preview", source)
-    shadow = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(shadow)
+def reconcile(status, full, quoted, closes, equity, cash, result, counts, requested):
+    if quoted != {k: q for k, q in full.items() if k in closes}:
+        raise ValueError("changed quoted positions")
+    missing = full.keys() - quoted.keys()
+    visible = cash + sum(q * closes[s] for s, q in quoted.items())
+    if missing:
+        if visible >= equity:
+            raise ValueError("missing position lacks positive valuation")
+        counts["incomplete_" + status] += 1
+        return "blocked_incomplete_book"
+    if abs(visible - equity) > 0.005:
+        raise ValueError("unexplained equity")
+    if status == "matched":
+        counts["with_holdings"] += bool(full)
+        counts["with_veto_test"] += bool(result[1])
+        counts["cash_constrained"] += any(
+            result[1].get(s, (0,))[0] < q for s, (q, _) in requested.items()
+        )
+    return status
+
+
+def observers(accounts, shadow):
     original_factory = study.retention_review
     state = {}
 
@@ -186,7 +198,7 @@ def main(original_repo):
         context = []
 
         def observe(day, book, weights):
-            context.append(day)
+            context.append((day, dict(book)))
             return review(day, book, weights)
 
         executions = []
@@ -197,7 +209,7 @@ def main(original_repo):
 
             def wrapped(book, cash, weights, closes, equity, *args, **kwargs):
                 result = plan(book, cash, weights, closes, equity, *args, **kwargs)
-                day = context.pop()
+                day, full = context.pop()
                 if day in records:
                     raise ValueError("duplicate review")
                 status = classify(
@@ -220,14 +232,17 @@ def main(original_repo):
                     result,
                     instance.stress,
                 )
-                records[day] = status
-                if status == "matched":
-                    counts["with_holdings"] += bool(book)
-                    counts["with_veto_test"] += bool(result[1])
-                    counts["cash_constrained"] += any(
-                        result[1].get(s, (0,))[0] < q
-                        for s, (q, _) in kwargs["requested"].items()
-                    )
+                records[day] = reconcile(
+                    status,
+                    full,
+                    book,
+                    closes,
+                    equity,
+                    cash,
+                    result,
+                    counts,
+                    kwargs["requested"],
+                )
                 return result
 
             return wrapped
@@ -247,6 +262,21 @@ def main(original_repo):
             }
         )
         return row
+
+    return factory, replay
+
+
+def main(original_repo):
+    if OUTPUT.exists() or checksum(study.OUTPUT) != REFERENCE:
+        raise ValueError("existing output or changed reference")
+    base = json.loads(study.OUTPUT.read_bytes())
+    accounts = []
+    source = original_repo / "research/rotation_challenger/delivery_paper_preview.py"
+    digest = checksum(source)
+    spec = importlib.util.spec_from_file_location("main_preview", source)
+    shadow = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(shadow)
+    factory, replay = observers(accounts, shadow)
 
     with (
         TemporaryDirectory(
