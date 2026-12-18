@@ -1,0 +1,89 @@
+from datetime import date, timedelta
+from types import SimpleNamespace
+
+import delivery_daily_parity as parity
+import pytest
+
+
+def fixture(trending):
+    r = parity.engine
+    w = r.study.w
+    days = tuple(date(2025, 1, 1) + timedelta(days=i) for i in range(241))
+    members = {f"ID{i}": (f"S{i}", "A" if i < 4 else "B") for i in range(6)}
+    bars = {}
+    for n, (symbol, _) in enumerate(members.values()):
+        rate = 0.1 + 0.03 * n if trending else -0.1
+        bars[symbol] = [
+            w.DailyBar(day, v, v + 4, v - 4, v, 5_000_000)
+            for i, day in enumerate(days)
+            for v in [150 + i * rate]
+        ]
+    bars["S5"] = bars["S5"][-60:]
+    raw = {s: w.prepare_symbol_series(rows[-1:]) for s, rows in bars.items()}
+    day = days[-1]
+    shortlist, coverage = r.paper_watch_selection(
+        day, members, raw, bars, days, include_ranked_pool=True
+    )
+    warmup = {
+        "warmup_sessions": list(map(str, days)),
+        "roster_sha256": "r",
+        "status_counts": {"aligned": 5, "short": 1},
+    }
+    pool = coverage.pop("ranked_pool")
+    watch = {
+        "session": str(day),
+        "ranked_pool": pool,
+        "shortlist": shortlist,
+        "policy_exposure": {"target_pct": 100 if trending else 50},
+        "sources": {
+            "warmup_status_counts": warmup["status_counts"],
+            "member_source_sha256": "r",
+            "bhavcopy_sha256": "q",
+            **coverage,
+        },
+    }
+    return day, watch, members, raw, bars, warmup, SimpleNamespace(sha256="q")
+
+
+@pytest.mark.parametrize("trending", [True, False])
+def test_daily_rank_parity_including_empty(trending):
+    args = fixture(trending)
+    result = parity.compare(*args)
+    assert result["supported"] == 6 and result["aligned"] == 5
+    assert result["pool_size"] == (5 if trending else 0)
+    assert result["shortlist_size"] == (3 if trending else 0)
+    args[1]["policy_exposure"]["target_pct"] = 75
+    with pytest.raises(ValueError, match="target mismatch"):
+        parity.compare(*args)
+
+
+def test_change_outside_shortlist_or_prior_adjustment_rejected():
+    args = fixture(True)
+    watch = args[1]
+    spare = next(
+        v for v in watch["ranked_pool"] if v["symbol"] not in watch["shortlist"]
+    )
+    original = spare["score"]
+    spare["score"] += 0.001
+    with pytest.raises(ValueError, match="selection differs"):
+        parity.compare(*args)
+    spare["score"] = original
+    watch["sources"]["adjusted_bar_series_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="selection differs"):
+        parity.compare(*args)
+
+
+def test_calendar_conflicts_remain_distinct_from_unknown():
+    days = [date(2026, 11, d) for d in range(6, 10)]
+    calendar = [(1, "d", days[1], days[3], {days[1], days[3]})]
+    result = parity.calendar_coverage(
+        [days[0], days[2], days[3]],
+        calendar,
+        {"a": [SimpleNamespace(session=days[2])]},
+        {"a"},
+    )
+    assert result == {
+        "price_sessions": {"UNKNOWN": 1, "CLOSED": 1, "TRADING": 1},
+        "closed_with_prices": [{"date": "2026-11-08", "observed": 1, "ranked": 1}],
+        "trading_without_prices": ["2026-11-07"],
+    }
