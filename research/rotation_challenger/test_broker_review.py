@@ -1,5 +1,7 @@
+from datetime import date, datetime
 from types import SimpleNamespace as Row
 
+import broker_context
 import pytest
 from broker_review import CLEAR, review
 
@@ -110,3 +112,34 @@ def test_incomplete_evening_cannot_be_upgraded():
     data["ledger"]["allocations"]["5"]["pending"] = ["sell"]
     with pytest.raises(ValueError, match="pending"):
         review(**data)
+
+
+def test_later_calendar_verifies_session_only(monkeypatch):
+    data = example()
+    saved = data["saved"]
+    saved["next_session"] = None
+    header = {"receipt_digest": "b" * 64}
+    morning = datetime.fromisoformat("2026-12-21T08:30:00+05:30")
+    opening = datetime.fromisoformat("2026-12-21T09:15:00+05:30")
+    brief = {
+        "status": "WATCHLIST_ONLY",
+        "for_session": "2026-12-21",
+        "confirmed_next_open": opening.isoformat(),
+        "ranking": broker_context.research.paper_ranked_report(saved, header),
+    }
+
+    def check(root, today, *, now, ranked_source):
+        assert ranked_source and today == morning.date() and now in (morning, opening)
+        return brief
+
+    monkeypatch.setattr(broker_context.research, "paper_daily_morning", check)
+    prior = review(**data)
+    args = (None, date.fromisoformat(saved["session"]), saved, header, prior)
+    assert broker_context.session_check(*args, morning) == (morning.date(), opening)
+    assert saved["next_session"] is None
+    assert review(**data, prior=prior)["decisions"] is None
+    with pytest.raises(ValueError, match="unavailable"):
+        broker_context.session_check(*args, opening)
+    header["receipt_digest"] = "d" * 64
+    with pytest.raises(ValueError, match="differs"):
+        broker_context.session_check(*args, morning)

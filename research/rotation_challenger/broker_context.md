@@ -35,3 +35,7 @@ Use the existing bounded HTTP transport. Require a successful exact URL response
 Friday's manual capture and retry matched all 5,126 instrument IDs, with 494 rows mapping to the supported roster. The installed service configuration was verified. The next natural scheduled capture remains to be observed. The unresolved standing instruction continues to block quantities.
 
 Only positive settled quantity rows appear in the active holdings view. Preserve zero-quantity records as activity flags and track T1 separately. Compare weights excluding cash, unrealized return against cost and matching dated quotes. Missing or nonzero RMS payout usage blocks hypothetical budgets and share quantities until the broker field is reconciled. Do not infer a withdrawal, subtract the field again or treat the cash ceiling as guaranteed purchasing power. Both reads must match on cash, net and payout fields.
+
+## Calendar confirmation
+
+The morning reader requires the same timely, same-session evidence as the scheduled watchlist. Match the previous close's original ranking and its receipt before accepting the opening time. A later confirmation establishes the session only. It cannot backdate a missing evening plan, clear corporate actions, or establish available funds. The verified morning session is reported separately from the evening calendar state.

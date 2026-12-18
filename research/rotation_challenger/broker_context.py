@@ -170,13 +170,29 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
     }
 
 
-def session_check(root, day, saved, prior):
+def session_check(root, day, saved, header, prior, cutoff):
     following = (
         date.fromisoformat(saved["next_session"]) if saved.get("next_session") else None
     )
-    cutoff = datetime.now(UTC)
-    session = None
-    calendar = ()
+    if prior is not None:
+        today = cutoff.astimezone(ZoneInfo("Asia/Kolkata")).date()
+        brief = research.paper_daily_morning(
+            root, today, now=cutoff, ranked_source=True
+        )
+        if (
+            brief.get("status") != "WATCHLIST_ONLY"
+            or brief.get("for_session") != str(today)
+            or following not in (None, today)
+            or brief.get("ranking") != research.paper_ranked_report(saved, header)
+        ):
+            raise ValueError("morning ranking or session differs")
+        opening = datetime.fromisoformat(brief["confirmed_next_open"])
+        if (
+            opening.astimezone(ZoneInfo("Asia/Kolkata")).date() != today
+            or cutoff >= opening
+        ):
+            raise ValueError("morning session unavailable")
+        return today, opening
     if following is not None:
         calendar = tuple(
             row for row in research.verified_paper_schedules(root) if row[0] <= cutoff
@@ -186,20 +202,14 @@ def session_check(root, day, saved, prior):
             following,
         ):
             raise ValueError("next session differs")
-    if prior is not None:
-        if following != cutoff.astimezone(ZoneInfo("Asia/Kolkata")).date():
-            raise ValueError("wrong morning session")
-        session = research.paper_followup_calendar(root, calendar, following, cutoff)
-        if session["state"] != "TRADING" or cutoff >= session["open"]:
-            raise ValueError("morning session unavailable")
-    return following, cutoff, session
+    return following, None
 
 
 def read(root, day, *, ledger=None, prior=None):
     now = datetime.now(UTC)
     if prior is None and day != now.astimezone(ZoneInfo("Asia/Kolkata")).date():
         raise ValueError("requires today's close")
-    _, saved, _, _, _ = research.paper_daily_source(
+    _, saved, header, _, _ = research.paper_daily_source(
         root, day, research.verified_paper_schedules(root), now, ranked_source=True
     )
     diagnostic, members, raw = shadow._rebuild(root, day, saved)
@@ -232,7 +242,8 @@ def read(root, day, *, ledger=None, prior=None):
         saved, members, raw, diagnostic, funds.ceiling, owned, flags, limitations
     )
     roster = {s: (isin, sector) for isin, (s, sector) in members.items()}
-    following, cutoff, session = session_check(root, day, saved, prior)
+    cutoff = datetime.now(UTC)
+    following, opening = session_check(root, day, saved, header, prior, cutoff)
     states = (
         research.paper_daily_action_states(
             root,
@@ -262,8 +273,9 @@ def read(root, day, *, ledger=None, prior=None):
         states,
         prior=prior,
     )
-    if prior is not None and datetime.now(UTC) >= session["open"]:
+    if opening is not None and datetime.now(UTC) >= opening:
         raise ValueError("review crossed the open")
+    result["verified_morning_session"] = str(following) if opening is not None else None
     result["bse_evidence"] = receipt
     return result
 
