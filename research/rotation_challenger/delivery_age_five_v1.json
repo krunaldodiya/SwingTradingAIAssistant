@@ -1,0 +1,2266 @@
+{
+  "source": "6d2489aed3b0e78c27612d42945230059b32170db39a998eddda2be44385e621",
+  "runner": "083ae31d5ef9c4ab2956793835dec9944f0b7323a242e4796dcdee21e5aa3783",
+  "reports": [
+    {
+      "extra": 0,
+      "arm": "control",
+      "counts": {
+        "high_measured": 545,
+        "low_measured": 527,
+        "low_event_or_block": 7,
+        "high_event_or_block": 9,
+        "conversion": 5,
+        "low_above_limit": 9,
+        "high_missing_quote": 3,
+        "high_size": 2,
+        "high_above_limit": 5,
+        "low_missing_quote": 3,
+        "missing_bar": 1,
+        "high_incomplete": 2,
+        "low_incomplete": 2
+      },
+      "unpaired_pct": {
+        "high": 0.8309533809531359,
+        "low": 0.8644336610535297
+      },
+      "pairs": {
+        "all": {
+          "dates": 64,
+          "high": {
+            "observations": 72,
+            "net_pct": -0.3255345155680592,
+            "win_pct": 48.10267857142857,
+            "loss_pct": -5.105125240000224,
+            "down_10_pct": 22.65625
+          },
+          "low": {
+            "observations": 71,
+            "net_pct": 0.2050628490659886,
+            "win_pct": 50.78125,
+            "loss_pct": -4.959428511350232,
+            "down_10_pct": 13.28125
+          },
+          "mean_pp": -0.5305973646340477,
+          "median_pp": -1.8933717459561503,
+          "positive_dates": 29
+        },
+        "sideways": {
+          "dates": 24,
+          "high": {
+            "observations": 30,
+            "net_pct": 0.22770393074378392,
+            "win_pct": 42.857142857142854,
+            "loss_pct": -5.20440711848139,
+            "down_10_pct": 16.666666666666664
+          },
+          "low": {
+            "observations": 27,
+            "net_pct": -0.18956650553580118,
+            "win_pct": 50.0,
+            "loss_pct": -5.903131836091301,
+            "down_10_pct": 12.5
+          },
+          "mean_pp": 0.417270436279585,
+          "median_pp": -2.8868724066770577,
+          "positive_dates": 10
+        },
+        "phase_5": {
+          "dates": 2,
+          "high": {
+            "observations": 8,
+            "net_pct": -5.170555741504314,
+            "win_pct": 14.285714285714285,
+            "loss_pct": -6.856268627252436,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": 2.374966786433766,
+            "win_pct": 75.0,
+            "loss_pct": -2.3669276433169126,
+            "down_10_pct": 0
+          },
+          "mean_pp": -7.545522527938079,
+          "median_pp": -7.545522527938079,
+          "positive_dates": 0
+        },
+        "complete": {
+          "dates": 62,
+          "high": {
+            "observations": 70,
+            "net_pct": -0.0019597330598859954,
+            "win_pct": 49.65437788018433,
+            "loss_pct": -4.9357308034414755,
+            "down_10_pct": 21.774193548387096
+          },
+          "low": {
+            "observations": 69,
+            "net_pct": 0.42114056202946976,
+            "win_pct": 52.41935483870967,
+            "loss_pct": -4.9099472938840485,
+            "down_10_pct": 13.709677419354838
+          },
+          "mean_pp": -0.4231002950893557,
+          "median_pp": -1.8933717459561503,
+          "positive_dates": 28
+        },
+        "rally": {
+          "dates": 25,
+          "high": {
+            "observations": 25,
+            "net_pct": 0.6834403979837236,
+            "win_pct": 56.00000000000001,
+            "loss_pct": -4.582379239329434,
+            "down_10_pct": 28.000000000000004
+          },
+          "low": {
+            "observations": 27,
+            "net_pct": 1.338299520305046,
+            "win_pct": 50.0,
+            "loss_pct": -3.271518356448602,
+            "down_10_pct": 6.0
+          },
+          "mean_pp": -0.6548591223213225,
+          "median_pp": -0.11024548998883432,
+          "positive_dates": 12
+        },
+        "phase_7": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": -9.482169252970806,
+            "win_pct": 25.0,
+            "loss_pct": -9.490553092453418,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 5,
+            "net_pct": 1.6936904025749386,
+            "win_pct": 50.0,
+            "loss_pct": -6.411580045852625,
+            "down_10_pct": 25.0
+          },
+          "mean_pp": -11.175859655545745,
+          "median_pp": -10.383251295649387,
+          "positive_dates": 1
+        },
+        "phase_10": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -0.24433750620422434,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -1.7293365506017633,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 1.4991352413565995,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -1.9320278363526764,
+            "down_10_pct": 0
+          },
+          "mean_pp": -1.7434727475608238,
+          "median_pp": -1.728291384854959,
+          "positive_dates": 1
+        },
+        "bear": {
+          "dates": 15,
+          "high": {
+            "observations": 17,
+            "net_pct": -2.892340885586646,
+            "win_pct": 43.333333333333336,
+            "loss_pct": -5.817517568881677,
+            "down_10_pct": 23.333333333333332
+          },
+          "low": {
+            "observations": 17,
+            "net_pct": -1.052257968969577,
+            "win_pct": 53.333333333333336,
+            "loss_pct": -6.262686783267237,
+            "down_10_pct": 26.666666666666668
+          },
+          "mean_pp": -1.840082916617069,
+          "median_pp": -3.2649245085099907,
+          "positive_dates": 7
+        },
+        "phase_17": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": 2.179829673673572,
+            "win_pct": 50.0,
+            "loss_pct": -1.4714771910705657,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": 0.2057936642545559,
+            "win_pct": 50.0,
+            "loss_pct": -4.122887437446115,
+            "down_10_pct": 0
+          },
+          "mean_pp": 1.9740360094190161,
+          "median_pp": 4.014816625958735,
+          "positive_dates": 3
+        },
+        "early": {
+          "dates": 37,
+          "high": {
+            "observations": 38,
+            "net_pct": -0.6144129769388489,
+            "win_pct": 52.702702702702695,
+            "loss_pct": -5.431155489233193,
+            "down_10_pct": 24.324324324324326
+          },
+          "low": {
+            "observations": 40,
+            "net_pct": -0.3329502076291601,
+            "win_pct": 55.4054054054054,
+            "loss_pct": -5.559077387161411,
+            "down_10_pct": 14.864864864864865
+          },
+          "mean_pp": -0.28146276930968883,
+          "median_pp": -2.0584521070573416,
+          "positive_dates": 17
+        },
+        "phase_2": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": -1.4701446252502124,
+            "win_pct": 50.0,
+            "loss_pct": -3.7484858363399622,
+            "down_10_pct": 25.0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": -0.7554032084282384,
+            "win_pct": 75.0,
+            "loss_pct": -3.959012860707184,
+            "down_10_pct": 25.0
+          },
+          "mean_pp": -0.714741416821974,
+          "median_pp": -0.7156828742055927,
+          "positive_dates": 2
+        },
+        "phase_8": {
+          "dates": 1,
+          "high": {
+            "observations": 2,
+            "net_pct": 0.4563392384222231,
+            "win_pct": 50.0,
+            "loss_pct": -1.1573725952493588,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": 4.058687718978764,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -3.6023484805565404,
+          "median_pp": -3.6023484805565404,
+          "positive_dates": 0
+        },
+        "phase_4": {
+          "dates": 6,
+          "high": {
+            "observations": 6,
+            "net_pct": -4.327120717358314,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -9.150293935212591,
+            "down_10_pct": 16.666666666666664
+          },
+          "low": {
+            "observations": 6,
+            "net_pct": 1.8669342932169746,
+            "win_pct": 50.0,
+            "loss_pct": -4.8330529473451795,
+            "down_10_pct": 16.666666666666664
+          },
+          "mean_pp": -6.194055010575289,
+          "median_pp": -5.189075185054751,
+          "positive_dates": 2
+        },
+        "phase_3": {
+          "dates": 5,
+          "high": {
+            "observations": 5,
+            "net_pct": -5.161273610224492,
+            "win_pct": 40.0,
+            "loss_pct": -8.39155295910204,
+            "down_10_pct": 40.0
+          },
+          "low": {
+            "observations": 7,
+            "net_pct": 0.23843406678507167,
+            "win_pct": 60.0,
+            "loss_pct": -4.659945971668326,
+            "down_10_pct": 20.0
+          },
+          "mean_pp": -5.399707677009563,
+          "median_pp": 0.6826168238408608,
+          "positive_dates": 3
+        },
+        "phase_13": {
+          "dates": 6,
+          "high": {
+            "observations": 6,
+            "net_pct": 6.0390991008807005,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -2.793279606411759,
+            "down_10_pct": 16.666666666666664
+          },
+          "low": {
+            "observations": 7,
+            "net_pct": -6.903152586426125,
+            "win_pct": 25.0,
+            "loss_pct": -8.617336310067149,
+            "down_10_pct": 41.66666666666667
+          },
+          "mean_pp": 12.942251687306825,
+          "median_pp": 11.57901251106666,
+          "positive_dates": 5
+        },
+        "phase_20": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -0.276379422910038,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -2.1416885576348847,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 6.096526811932839,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -1.4555378552824374,
+            "down_10_pct": 0
+          },
+          "mean_pp": -6.372906234842877,
+          "median_pp": -5.873520827871971,
+          "positive_dates": 0
+        },
+        "phase_15": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": 13.121936083070722,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -6.569386846374459,
+            "win_pct": 0,
+            "loss_pct": -6.569386846374459,
+            "down_10_pct": 0
+          },
+          "mean_pp": 19.69132292944518,
+          "median_pp": 19.69132292944518,
+          "positive_dates": 1
+        },
+        "phase_18": {
+          "dates": 3,
+          "high": {
+            "observations": 4,
+            "net_pct": -2.907339304927173,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -8.423839085005868,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 2.4310867215364405,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -1.4034441400902793,
+            "down_10_pct": 0
+          },
+          "mean_pp": -5.338426026463613,
+          "median_pp": -14.03788538227722,
+          "positive_dates": 1
+        },
+        "phase_19": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": -6.599100182607116,
+            "win_pct": 25.0,
+            "loss_pct": -9.649960544546108,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": -2.1440174452233127,
+            "win_pct": 50.0,
+            "loss_pct": -5.751330215567286,
+            "down_10_pct": 25.0
+          },
+          "mean_pp": -4.455082737383804,
+          "median_pp": -6.163085335682134,
+          "positive_dates": 1
+        },
+        "phase_16": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -4.1658056699554455,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -6.667268577400385,
+            "down_10_pct": 33.33333333333333
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": -17.667421158386336,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -20.133406646632523,
+            "down_10_pct": 33.33333333333333
+          },
+          "mean_pp": 13.50161548843089,
+          "median_pp": 16.14237192895166,
+          "positive_dates": 2
+        },
+        "phase_14": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": 26.154418936223347,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": -2.2615949714001196,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -6.4522448558999885,
+            "down_10_pct": 0
+          },
+          "mean_pp": 28.416013907623466,
+          "median_pp": 28.08749375648405,
+          "positive_dates": 3
+        },
+        "phase_9": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -5.285970888721505,
+            "win_pct": 50.0,
+            "loss_pct": -5.838750944628204,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 22.664513001866762,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -27.950483890588266,
+          "median_pp": -27.950483890588266,
+          "positive_dates": 0
+        },
+        "phase_0": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -1.7959256942352704,
+            "win_pct": 0,
+            "loss_pct": -1.7959256942352704,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": 25.312505254423417,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -27.108430948658686,
+          "median_pp": -27.108430948658686,
+          "positive_dates": 0
+        },
+        "phase_6": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": 2.12106384143042,
+            "win_pct": 50.0,
+            "loss_pct": -2.0331794243567765,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 5,
+            "net_pct": -2.38931768312709,
+            "win_pct": 37.5,
+            "loss_pct": -4.333010611946071,
+            "down_10_pct": 0
+          },
+          "mean_pp": 4.51038152455751,
+          "median_pp": 7.807520851248016,
+          "positive_dates": 3
+        },
+        "phase_1": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": 6.933168999928265,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -0.8854485625916054,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 6.076342853823311,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -1.3200117156241813,
+            "down_10_pct": 0
+          },
+          "mean_pp": 0.8568261461049532,
+          "median_pp": -4.519622827825669,
+          "positive_dates": 1
+        },
+        "late": {
+          "dates": 21,
+          "high": {
+            "observations": 22,
+            "net_pct": 0.14399551272434835,
+            "win_pct": 42.857142857142854,
+            "loss_pct": -4.654512090840604,
+            "down_10_pct": 21.428571428571427
+          },
+          "low": {
+            "observations": 21,
+            "net_pct": 0.12951416345730343,
+            "win_pct": 42.857142857142854,
+            "loss_pct": -4.566334777527289,
+            "down_10_pct": 14.285714285714285
+          },
+          "mean_pp": 0.014481349267044977,
+          "median_pp": -0.4265290769915826,
+          "positive_dates": 10
+        },
+        "phase_11": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -9.824051763370651,
+            "win_pct": 0,
+            "loss_pct": -9.824051763370651,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -2.8484066774337897,
+            "win_pct": 0,
+            "loss_pct": -2.8484066774337897,
+            "down_10_pct": 0
+          },
+          "mean_pp": -6.975645085936862,
+          "median_pp": -6.975645085936862,
+          "positive_dates": 0
+        }
+      }
+    },
+    {
+      "extra": 0,
+      "arm": "peer",
+      "counts": {
+        "high_measured": 475,
+        "low_measured": 466,
+        "low_above_limit": 10,
+        "low_event_or_block": 6,
+        "high_missing_quote": 5,
+        "conversion": 3,
+        "high_size": 1,
+        "high_above_limit": 5,
+        "high_event_or_block": 5,
+        "low_missing_quote": 3,
+        "missing_bar": 1,
+        "high_incomplete": 2,
+        "low_incomplete": 2
+      },
+      "unpaired_pct": {
+        "high": 0.42471374487964086,
+        "low": 1.8121240158683751
+      },
+      "pairs": {
+        "all": {
+          "dates": 43,
+          "high": {
+            "observations": 53,
+            "net_pct": -0.8200239603316936,
+            "win_pct": 39.03654485049834,
+            "loss_pct": -4.591966553325527,
+            "down_10_pct": 20.930232558139537
+          },
+          "low": {
+            "observations": 49,
+            "net_pct": -1.2939304836412358,
+            "win_pct": 43.02325581395349,
+            "loss_pct": -4.964123428181695,
+            "down_10_pct": 11.627906976744185
+          },
+          "mean_pp": 0.47390652330954225,
+          "median_pp": -1.7465793066673418,
+          "positive_dates": 17
+        },
+        "sideways": {
+          "dates": 17,
+          "high": {
+            "observations": 23,
+            "net_pct": -1.1464763639576447,
+            "win_pct": 36.97478991596639,
+            "loss_pct": -3.7054272777725736,
+            "down_10_pct": 17.647058823529413
+          },
+          "low": {
+            "observations": 20,
+            "net_pct": -1.6637795827718265,
+            "win_pct": 41.17647058823529,
+            "loss_pct": -5.303723632070752,
+            "down_10_pct": 5.88235294117647
+          },
+          "mean_pp": 0.5173032188141815,
+          "median_pp": -1.728291384854959,
+          "positive_dates": 6
+        },
+        "phase_5": {
+          "dates": 2,
+          "high": {
+            "observations": 8,
+            "net_pct": -5.170555741504314,
+            "win_pct": 14.285714285714285,
+            "loss_pct": -6.856268627252436,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": 2.374966786433766,
+            "win_pct": 75.0,
+            "loss_pct": -2.3669276433169126,
+            "down_10_pct": 0
+          },
+          "mean_pp": -7.545522527938079,
+          "median_pp": -7.545522527938079,
+          "positive_dates": 0
+        },
+        "complete": {
+          "dates": 43,
+          "high": {
+            "observations": 53,
+            "net_pct": -0.8200239603316936,
+            "win_pct": 39.03654485049834,
+            "loss_pct": -4.591966553325527,
+            "down_10_pct": 20.930232558139537
+          },
+          "low": {
+            "observations": 49,
+            "net_pct": -1.2939304836412358,
+            "win_pct": 43.02325581395349,
+            "loss_pct": -4.964123428181695,
+            "down_10_pct": 11.627906976744185
+          },
+          "mean_pp": 0.47390652330954225,
+          "median_pp": -1.7465793066673418,
+          "positive_dates": 17
+        },
+        "rally": {
+          "dates": 10,
+          "high": {
+            "observations": 11,
+            "net_pct": 0.0792018847702499,
+            "win_pct": 40.0,
+            "loss_pct": -4.169899586956913,
+            "down_10_pct": 25.0
+          },
+          "low": {
+            "observations": 10,
+            "net_pct": 3.095438649282146,
+            "win_pct": 50.0,
+            "loss_pct": -2.622688175049381,
+            "down_10_pct": 0
+          },
+          "mean_pp": -3.0162367645118957,
+          "median_pp": -6.349253201768884,
+          "positive_dates": 4
+        },
+        "phase_7": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": 3.9430074785492684,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -0.671572363986222,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 10.50175978271514,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -0.8606170730913364,
+            "down_10_pct": 0
+          },
+          "mean_pp": -6.558752304165871,
+          "median_pp": -0.4265290769915826,
+          "positive_dates": 1
+        },
+        "phase_10": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -3.3541743830186315,
+            "win_pct": 0,
+            "loss_pct": -3.3541743830186315,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -1.6258829981636724,
+            "win_pct": 0,
+            "loss_pct": -1.6258829981636724,
+            "down_10_pct": 0
+          },
+          "mean_pp": -1.728291384854959,
+          "median_pp": -1.728291384854959,
+          "positive_dates": 0
+        },
+        "bear": {
+          "dates": 16,
+          "high": {
+            "observations": 19,
+            "net_pct": -1.035184434667835,
+            "win_pct": 40.625,
+            "loss_pct": -5.797706387580923,
+            "down_10_pct": 21.875
+          },
+          "low": {
+            "observations": 19,
+            "net_pct": -3.6443215238920965,
+            "win_pct": 40.625,
+            "loss_pct": -6.066695244757269,
+            "down_10_pct": 25.0
+          },
+          "mean_pp": 2.609137089224262,
+          "median_pp": -1.4484793602978974,
+          "positive_dates": 7
+        },
+        "phase_2": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -4.150472966474282,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -4.997981115119949,
+            "down_10_pct": 33.33333333333333
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": -1.0513258408143005,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -5.278683814276246,
+            "down_10_pct": 33.33333333333333
+          },
+          "mean_pp": -3.0991471256599814,
+          "median_pp": -3.2649245085099907,
+          "positive_dates": 1
+        },
+        "early": {
+          "dates": 19,
+          "high": {
+            "observations": 20,
+            "net_pct": 0.7088498551944197,
+            "win_pct": 44.73684210526316,
+            "loss_pct": -4.825682839819105,
+            "down_10_pct": 26.31578947368421
+          },
+          "low": {
+            "observations": 20,
+            "net_pct": -5.117848483976747,
+            "win_pct": 44.73684210526316,
+            "loss_pct": -7.54213837240497,
+            "down_10_pct": 21.052631578947366
+          },
+          "mean_pp": 5.826698339171167,
+          "median_pp": -1.7465793066673418,
+          "positive_dates": 9
+        },
+        "phase_8": {
+          "dates": 2,
+          "high": {
+            "observations": 3,
+            "net_pct": 12.047786847258386,
+            "win_pct": 75.0,
+            "loss_pct": -0.5786862976246794,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 3.1521635914902966,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": 8.89562325576809,
+          "median_pp": 8.89562325576809,
+          "positive_dates": 1
+        },
+        "phase_13": {
+          "dates": 6,
+          "high": {
+            "observations": 6,
+            "net_pct": 6.699586135578673,
+            "win_pct": 50.0,
+            "loss_pct": -2.1879470597858126,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 6,
+            "net_pct": -3.443900453188103,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -5.767397836377778,
+            "down_10_pct": 16.666666666666664
+          },
+          "mean_pp": 10.143486588766777,
+          "median_pp": 9.50190909908542,
+          "positive_dates": 4
+        },
+        "phase_14": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -6.152010384830658,
+            "win_pct": 0,
+            "loss_pct": -6.152010384830658,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": -0.13012844027298742,
+            "win_pct": 25.0,
+            "loss_pct": -4.244425467153821,
+            "down_10_pct": 0
+          },
+          "mean_pp": -6.021881944557671,
+          "median_pp": -6.021881944557671,
+          "positive_dates": 0
+        },
+        "phase_15": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": 13.121936083070722,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -6.569386846374459,
+            "win_pct": 0,
+            "loss_pct": -6.569386846374459,
+            "down_10_pct": 0
+          },
+          "mean_pp": 19.69132292944518,
+          "median_pp": 19.69132292944518,
+          "positive_dates": 1
+        },
+        "phase_3": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": -3.831101836028124,
+            "win_pct": 50.0,
+            "loss_pct": -6.924157490620937,
+            "down_10_pct": 25.0
+          },
+          "low": {
+            "observations": 6,
+            "net_pct": -3.98519925181125,
+            "win_pct": 25.0,
+            "loss_pct": -6.581799606944108,
+            "down_10_pct": 25.0
+          },
+          "mean_pp": 0.1540974157831262,
+          "median_pp": 7.107839262669591,
+          "positive_dates": 3
+        },
+        "phase_1": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": 1.8551665105451807,
+            "win_pct": 50.0,
+            "loss_pct": -0.7510851839221504,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 5.739119622652044,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -3.883953112106864,
+          "median_pp": -3.883953112106864,
+          "positive_dates": 0
+        },
+        "phase_19": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -8.65452481017874,
+            "win_pct": 50.0,
+            "loss_pct": -12.736019740270546,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -5.295937040204435,
+            "win_pct": 50.0,
+            "loss_pct": -10.64490917081494,
+            "down_10_pct": 50.0
+          },
+          "mean_pp": -3.3585877699743056,
+          "median_pp": -3.3585877699743056,
+          "positive_dates": 0
+        },
+        "phase_16": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -2.438287599458886,
+            "win_pct": 50.0,
+            "loss_pct": -6.190481960626296,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -30.200109969948784,
+            "win_pct": 0,
+            "loss_pct": -30.200109969948784,
+            "down_10_pct": 50.0
+          },
+          "mean_pp": 27.761822370489895,
+          "median_pp": 27.761822370489895,
+          "positive_dates": 2
+        },
+        "phase_20": {
+          "dates": 2,
+          "high": {
+            "observations": 3,
+            "net_pct": -5.0018661116603695,
+            "win_pct": 0,
+            "loss_pct": -5.0018661116603695,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -3.553386751362472,
+            "win_pct": 0,
+            "loss_pct": -3.553386751362472,
+            "down_10_pct": 0
+          },
+          "mean_pp": -1.4484793602978974,
+          "median_pp": -1.4484793602978974,
+          "positive_dates": 0
+        },
+        "phase_9": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -11.677501889256408,
+            "win_pct": 0,
+            "loss_pct": -11.677501889256408,
+            "down_10_pct": 100
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": 5.15306088756462,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -16.83056277682103,
+          "median_pp": -16.83056277682103,
+          "positive_dates": 0
+        },
+        "phase_6": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": 8.308486531574394,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -0.6967352657743717,
+            "win_pct": 50.0,
+            "loss_pct": -2.6328759693200734,
+            "down_10_pct": 0
+          },
+          "mean_pp": 9.005221797348765,
+          "median_pp": 9.005221797348765,
+          "positive_dates": 2
+        },
+        "phase_17": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -1.3827152090311317,
+            "win_pct": 0,
+            "loss_pct": -1.3827152090311317,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -7.395473335685347,
+            "win_pct": 0,
+            "loss_pct": -7.395473335685347,
+            "down_10_pct": 0
+          },
+          "mean_pp": 6.012758126654216,
+          "median_pp": 6.012758126654216,
+          "positive_dates": 1
+        },
+        "late": {
+          "dates": 18,
+          "high": {
+            "observations": 21,
+            "net_pct": -1.7759829827565912,
+            "win_pct": 27.77777777777778,
+            "loss_pct": -4.455587068321996,
+            "down_10_pct": 16.666666666666664
+          },
+          "low": {
+            "observations": 20,
+            "net_pct": -0.7492344526654213,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -3.6390737093622207,
+            "down_10_pct": 5.555555555555555
+          },
+          "mean_pp": -1.0267485300911696,
+          "median_pp": -1.2760739616712236,
+          "positive_dates": 7
+        },
+        "phase_18": {
+          "dates": 1,
+          "high": {
+            "observations": 2,
+            "net_pct": -7.023299452469546,
+            "win_pct": 0,
+            "loss_pct": -7.023299452469546,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 1.4110953975196807,
+            "win_pct": 50.0,
+            "loss_pct": -4.12246187417498,
+            "down_10_pct": 0
+          },
+          "mean_pp": -8.434394849989227,
+          "median_pp": -8.434394849989227,
+          "positive_dates": 0
+        },
+        "phase_11": {
+          "dates": 2,
+          "high": {
+            "observations": 3,
+            "net_pct": -9.046638841091225,
+            "win_pct": 0,
+            "loss_pct": -9.046638841091225,
+            "down_10_pct": 25.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -2.8484066774337897,
+            "win_pct": 0,
+            "loss_pct": -2.8484066774337897,
+            "down_10_pct": 0
+          },
+          "mean_pp": -6.198232163657436,
+          "median_pp": -6.198232163657436,
+          "positive_dates": 0
+        },
+        "phase_4": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -6.147900552166149,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -6.436794737398886,
+            "down_10_pct": 33.33333333333333
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 7.13568993229292,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -0.47084365018900126,
+            "down_10_pct": 0
+          },
+          "mean_pp": -13.283590484459069,
+          "median_pp": -10.267904880120668,
+          "positive_dates": 1
+        },
+        "phase_0": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -2.2473995939514184,
+            "win_pct": 0,
+            "loss_pct": -2.2473995939514184,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": 3.150312491199835,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -5.3977120851512534,
+          "median_pp": -5.3977120851512534,
+          "positive_dates": 0
+        }
+      }
+    },
+    {
+      "extra": 25,
+      "arm": "control",
+      "counts": {
+        "high_measured": 545,
+        "low_measured": 533,
+        "low_event_or_block": 7,
+        "high_event_or_block": 9,
+        "conversion": 5,
+        "low_above_limit": 9,
+        "high_missing_quote": 4,
+        "high_size": 2,
+        "high_above_limit": 4,
+        "low_missing_quote": 3,
+        "missing_bar": 1,
+        "high_incomplete": 1,
+        "low_incomplete": 3
+      },
+      "unpaired_pct": {
+        "high": 0.6627513291872295,
+        "low": 0.7948571603076013
+      },
+      "pairs": {
+        "all": {
+          "dates": 68,
+          "high": {
+            "observations": 77,
+            "net_pct": -1.4495228710713428,
+            "win_pct": 41.596638655462186,
+            "loss_pct": -6.058523650069764,
+            "down_10_pct": 22.058823529411764
+          },
+          "low": {
+            "observations": 76,
+            "net_pct": -0.24321032726834302,
+            "win_pct": 49.26470588235294,
+            "loss_pct": -5.281985607736023,
+            "down_10_pct": 15.441176470588236
+          },
+          "mean_pp": -1.2063125438029998,
+          "median_pp": -1.2644996372587163,
+          "positive_dates": 31
+        },
+        "sideways": {
+          "dates": 25,
+          "high": {
+            "observations": 31,
+            "net_pct": -2.8171036034057213,
+            "win_pct": 33.14285714285714,
+            "loss_pct": -7.635550543216544,
+            "down_10_pct": 20.0
+          },
+          "low": {
+            "observations": 28,
+            "net_pct": -1.0325350617671818,
+            "win_pct": 48.0,
+            "loss_pct": -6.356142949991984,
+            "down_10_pct": 16.0
+          },
+          "mean_pp": -1.7845685416385395,
+          "median_pp": -4.035362305297793,
+          "positive_dates": 9
+        },
+        "phase_5": {
+          "dates": 2,
+          "high": {
+            "observations": 8,
+            "net_pct": -5.407445785200466,
+            "win_pct": 14.285714285714285,
+            "loss_pct": -7.05326742743562,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": 2.1192473523916586,
+            "win_pct": 75.0,
+            "loss_pct": -2.4234695425958774,
+            "down_10_pct": 0
+          },
+          "mean_pp": -7.526693137592124,
+          "median_pp": -7.526693137592124,
+          "positive_dates": 0
+        },
+        "complete": {
+          "dates": 66,
+          "high": {
+            "observations": 75,
+            "net_pct": -1.172832583709079,
+            "win_pct": 42.857142857142854,
+            "loss_pct": -5.92150005298018,
+            "down_10_pct": 21.21212121212121
+          },
+          "low": {
+            "observations": 74,
+            "net_pct": -0.04673378328600421,
+            "win_pct": 50.75757575757576,
+            "loss_pct": -5.2381992237678565,
+            "down_10_pct": 15.909090909090908
+          },
+          "mean_pp": -1.1260988004230748,
+          "median_pp": -1.2644996372587163,
+          "positive_dates": 30
+        },
+        "rally": {
+          "dates": 27,
+          "high": {
+            "observations": 28,
+            "net_pct": 0.7222094259564852,
+            "win_pct": 50.0,
+            "loss_pct": -4.8632140257241385,
+            "down_10_pct": 24.074074074074073
+          },
+          "low": {
+            "observations": 29,
+            "net_pct": 1.263701466419537,
+            "win_pct": 50.0,
+            "loss_pct": -3.6838348264664242,
+            "down_10_pct": 9.25925925925926
+          },
+          "mean_pp": -0.5414920404630519,
+          "median_pp": 0.5338382172698815,
+          "positive_dates": 14
+        },
+        "phase_7": {
+          "dates": 5,
+          "high": {
+            "observations": 5,
+            "net_pct": -4.244962204717956,
+            "win_pct": 20.0,
+            "loss_pct": -7.766651644297101,
+            "down_10_pct": 40.0
+          },
+          "low": {
+            "observations": 6,
+            "net_pct": 2.2493969818197286,
+            "win_pct": 60.0,
+            "loss_pct": -5.216381622128473,
+            "down_10_pct": 20.0
+          },
+          "mean_pp": -6.494359186537684,
+          "median_pp": -0.4254530840496096,
+          "positive_dates": 2
+        },
+        "phase_10": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -2.8373243228116003,
+            "win_pct": 0,
+            "loss_pct": -2.8373243228116003,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -3.1406063816716188,
+            "win_pct": 0,
+            "loss_pct": -3.1406063816716188,
+            "down_10_pct": 0
+          },
+          "mean_pp": 0.30328205886001824,
+          "median_pp": 0.30328205886001824,
+          "positive_dates": 1
+        },
+        "bear": {
+          "dates": 16,
+          "high": {
+            "observations": 18,
+            "net_pct": -2.9774762280333364,
+            "win_pct": 40.625,
+            "loss_pct": -5.611504120611167,
+            "down_10_pct": 21.875
+          },
+          "low": {
+            "observations": 19,
+            "net_pct": -1.5528040814622048,
+            "win_pct": 50.0,
+            "loss_pct": -6.300494203853534,
+            "down_10_pct": 25.0
+          },
+          "mean_pp": -1.4246721465711312,
+          "median_pp": -1.2879266466093515,
+          "positive_dates": 8
+        },
+        "phase_17": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": 5.109695081640643,
+            "win_pct": 50.0,
+            "loss_pct": -1.5927015897838115,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": 3.1551709187734325,
+            "win_pct": 50.0,
+            "loss_pct": -4.237496546578017,
+            "down_10_pct": 0
+          },
+          "mean_pp": 1.9545241628672108,
+          "median_pp": 3.9756271762702173,
+          "positive_dates": 3
+        },
+        "early": {
+          "dates": 35,
+          "high": {
+            "observations": 36,
+            "net_pct": -3.074562640211058,
+            "win_pct": 41.42857142857143,
+            "loss_pct": -7.171296975548087,
+            "down_10_pct": 25.71428571428571
+          },
+          "low": {
+            "observations": 39,
+            "net_pct": -0.9625729445387922,
+            "win_pct": 52.85714285714286,
+            "loss_pct": -6.384949622781626,
+            "down_10_pct": 18.571428571428573
+          },
+          "mean_pp": -2.111989695672266,
+          "median_pp": -3.256773348135005,
+          "positive_dates": 15
+        },
+        "phase_2": {
+          "dates": 5,
+          "high": {
+            "observations": 5,
+            "net_pct": -2.9573875700127235,
+            "win_pct": 20.0,
+            "loss_pct": -3.414665454761098,
+            "down_10_pct": 20.0
+          },
+          "low": {
+            "observations": 6,
+            "net_pct": -1.889070269191366,
+            "win_pct": 40.0,
+            "loss_pct": -4.3192380060398365,
+            "down_10_pct": 20.0
+          },
+          "mean_pp": -1.0683173008213576,
+          "median_pp": -0.8050245042729105,
+          "positive_dates": 2
+        },
+        "phase_8": {
+          "dates": 1,
+          "high": {
+            "observations": 2,
+            "net_pct": 0.20540557842430962,
+            "win_pct": 50.0,
+            "loss_pct": -1.279384210473605,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": 3.7987673487372886,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -3.593361770312979,
+          "median_pp": -3.593361770312979,
+          "positive_dates": 0
+        },
+        "phase_4": {
+          "dates": 6,
+          "high": {
+            "observations": 6,
+            "net_pct": -4.566133530064448,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -9.210718899618005,
+            "down_10_pct": 16.666666666666664
+          },
+          "low": {
+            "observations": 6,
+            "net_pct": 1.6124823885663135,
+            "win_pct": 50.0,
+            "loss_pct": -4.945888805509976,
+            "down_10_pct": 16.666666666666664
+          },
+          "mean_pp": -6.178615918630762,
+          "median_pp": -5.176137818224064,
+          "positive_dates": 2
+        },
+        "phase_3": {
+          "dates": 6,
+          "high": {
+            "observations": 6,
+            "net_pct": -4.652366662789704,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -7.254284855743872,
+            "down_10_pct": 33.33333333333333
+          },
+          "low": {
+            "observations": 8,
+            "net_pct": 1.2749870431187478,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -3.956861493821605,
+            "down_10_pct": 16.666666666666664
+          },
+          "mean_pp": -5.927353705908452,
+          "median_pp": -3.976023271964342,
+          "positive_dates": 3
+        },
+        "phase_13": {
+          "dates": 6,
+          "high": {
+            "observations": 6,
+            "net_pct": 6.679214002698685,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -2.8695731080071427,
+            "down_10_pct": 16.666666666666664
+          },
+          "low": {
+            "observations": 7,
+            "net_pct": -7.585025659527636,
+            "win_pct": 25.0,
+            "loss_pct": -9.232482001893244,
+            "down_10_pct": 41.66666666666667
+          },
+          "mean_pp": 14.264239662226322,
+          "median_pp": 15.612975096169945,
+          "positive_dates": 5
+        },
+        "phase_20": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": -13.880441216911613,
+            "win_pct": 25.0,
+            "loss_pct": -15.185891753563919,
+            "down_10_pct": 25.0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": 0.6502362906614378,
+            "win_pct": 50.0,
+            "loss_pct": -4.874781761101312,
+            "down_10_pct": 25.0
+          },
+          "mean_pp": -14.530677507573051,
+          "median_pp": -8.50884971066102,
+          "positive_dates": 0
+        },
+        "phase_0": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -3.0924161847880427,
+            "win_pct": 0,
+            "loss_pct": -3.0924161847880427,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 15.11329558971273,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -18.20571177450077,
+          "median_pp": -18.20571177450077,
+          "positive_dates": 0
+        },
+        "phase_16": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -4.405221884818047,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -6.817160940538381,
+            "down_10_pct": 33.33333333333333
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": -17.87311110021272,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -20.249676566163814,
+            "down_10_pct": 33.33333333333333
+          },
+          "mean_pp": 13.467889215394672,
+          "median_pp": 16.102038303397855,
+          "positive_dates": 2
+        },
+        "phase_14": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": 25.83935374138299,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": -2.5057438415233935,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -6.60267168781714,
+            "down_10_pct": 33.33333333333333
+          },
+          "mean_pp": 28.345097582906384,
+          "median_pp": 28.017402467832966,
+          "positive_dates": 3
+        },
+        "phase_19": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -6.0860549037372955,
+            "win_pct": 50.0,
+            "loss_pct": -12.829127483293293,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -9.92812311651963,
+            "win_pct": 50.0,
+            "loss_pct": -10.743238260012232,
+            "down_10_pct": 50.0
+          },
+          "mean_pp": 3.842068212782335,
+          "median_pp": 3.842068212782335,
+          "positive_dates": 1
+        },
+        "phase_9": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -1.8442209289769815,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -3.966054508181402,
+            "down_10_pct": 33.33333333333333
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 15.774272848480171,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -17.618493777457154,
+          "median_pp": -16.788566030396918,
+          "positive_dates": 1
+        },
+        "phase_6": {
+          "dates": 5,
+          "high": {
+            "observations": 6,
+            "net_pct": -0.14794209427496394,
+            "win_pct": 50.0,
+            "loss_pct": -3.6318108425109568,
+            "down_10_pct": 10.0
+          },
+          "low": {
+            "observations": 6,
+            "net_pct": -3.854036707535851,
+            "win_pct": 30.0,
+            "loss_pct": -5.330168815565197,
+            "down_10_pct": 0
+          },
+          "mean_pp": 3.706094613260887,
+          "median_pp": 6.296120120148251,
+          "positive_dates": 4
+        },
+        "phase_1": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": 2.6839930906978937,
+            "win_pct": 50.0,
+            "loss_pct": -3.0404405800818806,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": 2.735128602353227,
+            "win_pct": 50.0,
+            "loss_pct": -2.6733973424948756,
+            "down_10_pct": 0
+          },
+          "mean_pp": -0.051135511655333366,
+          "median_pp": -3.638474704845881,
+          "positive_dates": 1
+        },
+        "phase_18": {
+          "dates": 3,
+          "high": {
+            "observations": 4,
+            "net_pct": -4.897664673003298,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -8.569347237324703,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 5.303828285828748,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -1.4832061982483873,
+            "down_10_pct": 0
+          },
+          "mean_pp": -10.201492958832047,
+          "median_pp": -14.002852270829305,
+          "positive_dates": 1
+        },
+        "late": {
+          "dates": 27,
+          "high": {
+            "observations": 29,
+            "net_pct": 0.4319668839026445,
+            "win_pct": 46.2962962962963,
+            "loss_pct": -4.88442394518102,
+            "down_10_pct": 18.51851851851852
+          },
+          "low": {
+            "observations": 27,
+            "net_pct": -0.14874617226057815,
+            "win_pct": 44.44444444444444,
+            "loss_pct": -4.413605450972275,
+            "down_10_pct": 14.814814814814813
+          },
+          "mean_pp": 0.5807130561632227,
+          "median_pp": 0.5338382172698815,
+          "positive_dates": 14
+        },
+        "phase_12": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -23.886072445827633,
+            "win_pct": 0,
+            "loss_pct": -23.886072445827633,
+            "down_10_pct": 100
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -7.523097207512749,
+            "win_pct": 0,
+            "loss_pct": -7.523097207512749,
+            "down_10_pct": 0
+          },
+          "mean_pp": -16.362975238314885,
+          "median_pp": -16.362975238314885,
+          "positive_dates": 0
+        },
+        "phase_11": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -7.782956071873848,
+            "win_pct": 0,
+            "loss_pct": -7.782956071873848,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -3.747593766576055,
+            "win_pct": 0,
+            "loss_pct": -3.747593766576055,
+            "down_10_pct": 0
+          },
+          "mean_pp": -4.035362305297793,
+          "median_pp": -4.035362305297793,
+          "positive_dates": 0
+        }
+      }
+    },
+    {
+      "extra": 25,
+      "arm": "peer",
+      "counts": {
+        "high_measured": 477,
+        "low_measured": 463,
+        "low_above_limit": 8,
+        "low_event_or_block": 6,
+        "high_missing_quote": 5,
+        "conversion": 3,
+        "high_size": 1,
+        "high_above_limit": 5,
+        "high_event_or_block": 5,
+        "low_missing_quote": 3,
+        "missing_bar": 1,
+        "high_incomplete": 2,
+        "low_incomplete": 1
+      },
+      "unpaired_pct": {
+        "high": 0.2248951829906326,
+        "low": 1.5877183404691744
+      },
+      "pairs": {
+        "all": {
+          "dates": 37,
+          "high": {
+            "observations": 46,
+            "net_pct": -0.5490517737934567,
+            "win_pct": 34.55598455598455,
+            "loss_pct": -4.841047586281959,
+            "down_10_pct": 21.62162162162162
+          },
+          "low": {
+            "observations": 43,
+            "net_pct": -1.4289352501905674,
+            "win_pct": 50.0,
+            "loss_pct": -5.376292604707045,
+            "down_10_pct": 13.513513513513514
+          },
+          "mean_pp": 0.8798834763971106,
+          "median_pp": -2.5286361033450477,
+          "positive_dates": 15
+        },
+        "sideways": {
+          "dates": 13,
+          "high": {
+            "observations": 19,
+            "net_pct": -1.0878857197638618,
+            "win_pct": 25.274725274725274,
+            "loss_pct": -3.881903295529441,
+            "down_10_pct": 15.384615384615385
+          },
+          "low": {
+            "observations": 16,
+            "net_pct": -3.271244149887354,
+            "win_pct": 46.15384615384615,
+            "loss_pct": -6.547512861512086,
+            "down_10_pct": 7.6923076923076925
+          },
+          "mean_pp": 2.183358430123492,
+          "median_pp": -2.5286361033450477,
+          "positive_dates": 4
+        },
+        "phase_5": {
+          "dates": 2,
+          "high": {
+            "observations": 8,
+            "net_pct": -5.407445785200466,
+            "win_pct": 14.285714285714285,
+            "loss_pct": -7.05326742743562,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": 2.1192473523916586,
+            "win_pct": 75.0,
+            "loss_pct": -2.4234695425958774,
+            "down_10_pct": 0
+          },
+          "mean_pp": -7.526693137592124,
+          "median_pp": -7.526693137592124,
+          "positive_dates": 0
+        },
+        "complete": {
+          "dates": 36,
+          "high": {
+            "observations": 45,
+            "net_pct": -0.24527315651436132,
+            "win_pct": 35.51587301587302,
+            "loss_pct": -4.656491074905322,
+            "down_10_pct": 19.444444444444446
+          },
+          "low": {
+            "observations": 42,
+            "net_pct": -1.7983869364236265,
+            "win_pct": 48.61111111111111,
+            "loss_pct": -5.525634065948907,
+            "down_10_pct": 13.88888888888889
+          },
+          "mean_pp": 1.553113779909265,
+          "median_pp": -2.1354286704452843,
+          "positive_dates": 15
+        },
+        "rally": {
+          "dates": 9,
+          "high": {
+            "observations": 10,
+            "net_pct": 1.150383145737446,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -4.193519801649307,
+            "down_10_pct": 27.77777777777778
+          },
+          "low": {
+            "observations": 9,
+            "net_pct": 5.441210512283072,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -1.9391386807114417,
+            "down_10_pct": 0
+          },
+          "mean_pp": -4.290827366545626,
+          "median_pp": -5.48853287685916,
+          "positive_dates": 4
+        },
+        "phase_7": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": 3.6833541543859796,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -0.8252944262498042,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 10.225755614570051,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -1.0250022404823163,
+            "down_10_pct": 0
+          },
+          "mean_pp": -6.542401460184072,
+          "median_pp": -0.4254530840496096,
+          "positive_dates": 1
+        },
+        "phase_10": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -3.5955981242355914,
+            "win_pct": 0,
+            "loss_pct": -3.5955981242355914,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -1.8716233539910694,
+            "win_pct": 0,
+            "loss_pct": -1.8716233539910694,
+            "down_10_pct": 0
+          },
+          "mean_pp": -1.723974770244522,
+          "median_pp": -1.723974770244522,
+          "positive_dates": 0
+        },
+        "bear": {
+          "dates": 15,
+          "high": {
+            "observations": 17,
+            "net_pct": -1.1017233056709808,
+            "win_pct": 43.333333333333336,
+            "loss_pct": -6.0608226423803995,
+            "down_10_pct": 23.333333333333332
+          },
+          "low": {
+            "observations": 18,
+            "net_pct": -3.954354994604203,
+            "win_pct": 43.333333333333336,
+            "loss_pct": -6.4235274032067045,
+            "down_10_pct": 26.666666666666668
+          },
+          "mean_pp": 2.852631688933222,
+          "median_pp": -1.7422212375455208,
+          "positive_dates": 7
+        },
+        "phase_2": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -4.389907949992406,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -5.1520377579063625,
+            "down_10_pct": 33.33333333333333
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": -1.2984966449544177,
+            "win_pct": 66.66666666666666,
+            "loss_pct": -5.3487762063685365,
+            "down_10_pct": 33.33333333333333
+          },
+          "mean_pp": -3.0914113050379877,
+          "median_pp": -3.256773348135005,
+          "positive_dates": 1
+        },
+        "early": {
+          "dates": 19,
+          "high": {
+            "observations": 20,
+            "net_pct": 0.9053904581795261,
+            "win_pct": 44.73684210526316,
+            "loss_pct": -4.503580891201365,
+            "down_10_pct": 21.052631578947366
+          },
+          "low": {
+            "observations": 20,
+            "net_pct": -4.673198118698215,
+            "win_pct": 50.0,
+            "loss_pct": -7.426844533340077,
+            "down_10_pct": 21.052631578947366
+          },
+          "mean_pp": 5.578588576877741,
+          "median_pp": -1.7422212375455208,
+          "positive_dates": 9
+        },
+        "phase_8": {
+          "dates": 2,
+          "high": {
+            "observations": 3,
+            "net_pct": 11.7679281848889,
+            "win_pct": 75.0,
+            "loss_pct": -0.6396921052368025,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 2.8944979878872807,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": 8.873430197001621,
+          "median_pp": 8.873430197001621,
+          "positive_dates": 1
+        },
+        "phase_13": {
+          "dates": 4,
+          "high": {
+            "observations": 4,
+            "net_pct": 12.638065662207703,
+            "win_pct": 75.0,
+            "loss_pct": -0.4726207085941908,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 4,
+            "net_pct": -6.6847715398020195,
+            "win_pct": 25.0,
+            "loss_pct": -7.595283341612015,
+            "down_10_pct": 25.0
+          },
+          "mean_pp": 19.322837202009723,
+          "median_pp": 20.78669927899864,
+          "positive_dates": 4
+        },
+        "phase_4": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -4.885076164587884,
+            "win_pct": 0,
+            "loss_pct": -4.885076164587884,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 6.044092945259356,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -10.92916910984724,
+          "median_pp": -10.92916910984724,
+          "positive_dates": 0
+        },
+        "phase_15": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": 11.554962116666452,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 0.8619955431877142,
+            "win_pct": 50.0,
+            "loss_pct": -3.4013925442039485,
+            "down_10_pct": 0
+          },
+          "mean_pp": 10.692966573478737,
+          "median_pp": 10.692966573478737,
+          "positive_dates": 2
+        },
+        "phase_3": {
+          "dates": 3,
+          "high": {
+            "observations": 3,
+            "net_pct": -5.4073837444180155,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -9.37570058579965,
+            "down_10_pct": 33.33333333333333
+          },
+          "low": {
+            "observations": 5,
+            "net_pct": -4.543495119833525,
+            "win_pct": 33.33333333333333,
+            "loss_pct": -7.91372298764321,
+            "down_10_pct": 33.33333333333333
+          },
+          "mean_pp": -0.8638886245844901,
+          "median_pp": 10.973680557889576,
+          "positive_dates": 2
+        },
+        "phase_1": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -5.5052327293455745,
+            "win_pct": 0,
+            "loss_pct": -5.5052327293455745,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -1.3766635273243126,
+            "win_pct": 50.0,
+            "loss_pct": -3.246822442183285,
+            "down_10_pct": 0
+          },
+          "mean_pp": -4.128569202021262,
+          "median_pp": -4.128569202021262,
+          "positive_dates": 0
+        },
+        "phase_19": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -8.882717611393327,
+            "win_pct": 50.0,
+            "loss_pct": -12.829127483293293,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -5.532510336439742,
+            "win_pct": 50.0,
+            "loss_pct": -10.743238260012232,
+            "down_10_pct": 50.0
+          },
+          "mean_pp": -3.350207274953585,
+          "median_pp": -3.350207274953585,
+          "positive_dates": 0
+        },
+        "phase_16": {
+          "dates": 2,
+          "high": {
+            "observations": 2,
+            "net_pct": -2.682025153135779,
+            "win_pct": 50.0,
+            "loss_pct": -6.299933736716279,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": -30.37451484924572,
+            "win_pct": 0,
+            "loss_pct": -30.37451484924572,
+            "down_10_pct": 50.0
+          },
+          "mean_pp": 27.69248969610994,
+          "median_pp": 27.69248969610994,
+          "positive_dates": 2
+        },
+        "phase_20": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -6.485830835461229,
+            "win_pct": 0,
+            "loss_pct": -6.485830835461229,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -4.743609597915708,
+            "win_pct": 0,
+            "loss_pct": -4.743609597915708,
+            "down_10_pct": 0
+          },
+          "mean_pp": -1.7422212375455208,
+          "median_pp": -1.7422212375455208,
+          "positive_dates": 0
+        },
+        "phase_9": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -11.898163524544206,
+            "win_pct": 0,
+            "loss_pct": -11.898163524544206,
+            "down_10_pct": 100
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": 4.890402505852713,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -16.788566030396918,
+          "median_pp": -16.788566030396918,
+          "positive_dates": 0
+        },
+        "phase_6": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": 12.29836888005733,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": 3.612825088854371,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": 8.68554379120296,
+          "median_pp": 8.68554379120296,
+          "positive_dates": 1
+        },
+        "phase_17": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -1.6290575383500572,
+            "win_pct": 0,
+            "loss_pct": -1.6290575383500572,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -7.626811693983661,
+            "win_pct": 0,
+            "loss_pct": -7.626811693983661,
+            "down_10_pct": 0
+          },
+          "mean_pp": 5.997754155633603,
+          "median_pp": 5.997754155633603,
+          "positive_dates": 1
+        },
+        "late": {
+          "dates": 13,
+          "high": {
+            "observations": 15,
+            "net_pct": -0.22517399432326896,
+            "win_pct": 30.76923076923077,
+            "loss_pct": -4.282231389659219,
+            "down_10_pct": 15.384615384615385
+          },
+          "low": {
+            "observations": 15,
+            "net_pct": -1.9585596789372226,
+            "win_pct": 38.46153846153847,
+            "loss_pct": -4.303165914362164,
+            "down_10_pct": 7.6923076923076925
+          },
+          "mean_pp": 1.7333856846139537,
+          "median_pp": -0.4254530840496096,
+          "positive_dates": 6
+        },
+        "phase_18": {
+          "dates": 2,
+          "high": {
+            "observations": 3,
+            "net_pct": -9.370326421120268,
+            "win_pct": 0,
+            "loss_pct": -9.370326421120268,
+            "down_10_pct": 75.0
+          },
+          "low": {
+            "observations": 3,
+            "net_pct": 6.514552964916928,
+            "win_pct": 75.0,
+            "loss_pct": -2.1185358157367813,
+            "down_10_pct": 0
+          },
+          "mean_pp": -15.884879386037197,
+          "median_pp": -15.884879386037197,
+          "positive_dates": 0
+        },
+        "phase_14": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -1.1388746763530353,
+            "win_pct": 0,
+            "loss_pct": -1.1388746763530353,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 2,
+            "net_pct": 3.6965503404900346,
+            "win_pct": 50.0,
+            "loss_pct": -4.3866076134294065,
+            "down_10_pct": 0
+          },
+          "mean_pp": -4.83542501684307,
+          "median_pp": -4.83542501684307,
+          "positive_dates": 0
+        },
+        "phase_11": {
+          "dates": 1,
+          "high": {
+            "observations": 2,
+            "net_pct": -10.764759362302557,
+            "win_pct": 0,
+            "loss_pct": -10.764759362302557,
+            "down_10_pct": 50.0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": -2.4345895369548805,
+            "win_pct": 0,
+            "loss_pct": -2.4345895369548805,
+            "down_10_pct": 0
+          },
+          "mean_pp": -8.330169825347678,
+          "median_pp": -8.330169825347678,
+          "positive_dates": 0
+        },
+        "phase_0": {
+          "dates": 1,
+          "high": {
+            "observations": 1,
+            "net_pct": -2.4915833514701515,
+            "win_pct": 0,
+            "loss_pct": -2.4915833514701515,
+            "down_10_pct": 0
+          },
+          "low": {
+            "observations": 1,
+            "net_pct": 2.8926504391926353,
+            "win_pct": 100,
+            "loss_pct": 0,
+            "down_10_pct": 0
+          },
+          "mean_pp": -5.384233790662787,
+          "median_pp": -5.384233790662787,
+          "positive_dates": 0
+        }
+      }
+    }
+  ]
+}
