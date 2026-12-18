@@ -117,3 +117,34 @@ def test_zero_balance_keeps_unsettled_and_sale_history():
 @pytest.mark.parametrize("reason", ["PAYOUT_FIELD_MISSING", "PAYOUT_USAGE_UNVERIFIED"])
 def test_ambiguous_cash_blocks_even_without_orders(reason):
     assert blockers({}, [reason]) == [reason]
+
+
+def test_existing_and_new_industry_exposure():
+    saved = {
+        "session": "2026-12-18",
+        "ranked_pool": [{"symbol": x} for x in "ABC"],
+        "shortlist": list("ABC"),
+    }
+    members = {
+        s: (s, sector)
+        for s, sector in zip("ABC", ("Tech", "Tech", "Other"), strict=True)
+    }
+    owned = {"A": Row(quantity=3, isin="A", current=300, pnl_pct=1, last_price=100)}
+    raw = {"A": Row(bars=[Row(session=saved["session"], close=100)])}
+
+    def run(flags):
+        data = assess(saved, members, raw, {}, 0, owned, flags)
+        return [r["exposure_check"] for r in data["shortlist"]]
+
+    a, b, c = run({})
+    assert a["relationship"] == "EXISTING_HOLDING"
+    assert b["relationship"] == "NO_CURRENT_HOLDING"
+    assert b["known_industry_holdings"] == ["A"]
+    assert (
+        b["industry_weight_ex_cash_pct"] == 100
+        and c["industry_weight_ex_cash_pct"] == 0
+    )
+    assert run({"B": {"unsettled"}})[1]["relationship"] == "ACTIVITY_REVIEW"
+    assert run({"Z": {"identity_unverified"}})[2]["activity_review_required"]
+    raw.clear()
+    assert all(r["industry_weight_ex_cash_pct"] is None for r in run({}))

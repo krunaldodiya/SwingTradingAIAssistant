@@ -132,6 +132,49 @@ def holding_review(owned, ranks, roster, raw, flags, day):
     return rows
 
 
+def exposure_checks(names, roster, owned, flags, holdings):
+    """Report current equity exposure only, never inferred free strategy slots."""
+    total = sum(h.current for h in owned.values())
+    complete = all(row["close_matches"] and row["sector"] for row in holdings)
+    usable = complete and (not owned or total > 0)
+    checks = {}
+    for name in names:
+        isin, sector = roster[name]
+        matched = [s for s, h in owned.items() if h.isin == isin]
+        peers = sorted(
+            row["symbol"] for row in holdings if sector and row["sector"] == sector
+        )
+        labels = set(flags.get(name, ()))
+        for s in matched:
+            labels.update(flags.get(s, ()))
+        uncertain = any("identity_unverified" in f for f in flags.values())
+        if (name in owned and owned[name].isin != isin) or (
+            matched and name not in matched
+        ):
+            relationship = "IDENTITY_REVIEW"
+        elif matched:
+            relationship = "EXISTING_HOLDING"
+        elif uncertain or labels - {"zero_balance"}:
+            relationship = "ACTIVITY_REVIEW"
+        else:
+            relationship = "NO_CURRENT_HOLDING"
+        weight = None
+        if usable and sector:
+            weight = (
+                round(float(100 * sum(owned[s].current for s in peers) / total), 4)
+                if total
+                else 0.0
+            )
+        checks[name] = {
+            "relationship": relationship,
+            "industry": sector,
+            "known_industry_holdings": peers,
+            "industry_weight_ex_cash_pct": weight,
+            "activity_review_required": uncertain or bool(labels - {"zero_balance"}),
+        }
+    return checks
+
+
 def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
     ranking = [r["symbol"] for r in saved["ranked_pool"]]
     ranks = {s: i for i, s in enumerate(ranking, 1)}
@@ -142,6 +185,8 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
     names = saved["shortlist"]
     conflicts = {s for s in names if roster[s][0] in held_ids}
     blocked = blockers(flags, limitations)
+    holdings = holding_review(owned, ranks, roster, raw, flags, saved["session"])
+    checked = exposure_checks(names, roster, owned, flags, holdings)
     return {
         "research_only": True,
         "session": saved["session"],
@@ -150,9 +195,7 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
         "provider_limitations": sorted(set(limitations)),
         "cash_ceiling_inr": str(cash),
         "hypothetical_quarter_cash": None,
-        "holding_review": holding_review(
-            owned, ranks, roster, raw, flags, saved["session"]
-        ),
+        "holding_review": holdings,
         "zero_quantity_rows": sorted(
             s for s, f in flags.items() if "zero_balance" in f
         ),
@@ -163,6 +206,7 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
                 "overlap": s in conflicts or s in owned,
                 "flags": sorted(flags.get(s, ())),
                 "illustrative_shares_only": None,
+                "exposure_check": checked[s],
             }
             for s in names
         ],

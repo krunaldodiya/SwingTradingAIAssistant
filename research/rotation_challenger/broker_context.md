@@ -56,3 +56,7 @@ The input is a single JSON object with precisely these fields.
 - open_lots contains the remaining shares of each original acquisition. Each entry supplies a unique fill_id, the fill date in session, a string allocation key, symbol, isin and positive integer shares. The allocation must match the preceding trading close. Existing positions outside the documented rotation cannot be assigned arbitrarily.
 
 The bridge checks calendar consistency, roster identities, and registration continuity. When other gates clear, the existing reviewer checks aggregate cash and holdings against fresh read-only broker data. The statement is an external prerequisite. The bridge cannot prove the historical fill attribution, resolve incomplete standing instructions or certify delivery cash from ambiguous payout fields. It does not infer any allocation from aggregate broker balances. This is research-only and does not activate either timer.
+
+## Holdings-only exposure check
+
+Before sizing, compare each shortlisted ISIN against positive holdings. Distinguish an existing holding from unmatched activity or a conflicting symbol. Show known peers from the retained roster and their combined weight in invested equity, excluding cash. Withhold the weight if any holding lacks a verified mark or industry. Pending activity is a separate review flag. No current holding does not establish an available allocation slot, cleared funds or purchase eligibility. These details stay in the private manual report.
