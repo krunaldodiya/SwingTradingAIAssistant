@@ -28,7 +28,7 @@ Require a matching numeric instrument ID and exact BSE symbol before mapping a s
 
 ## Automatic public reference
 
-With SWING_BSE_IDENTITY=1, the existing after-close service requests the full public BSE equity reference after publishing the Rank-First Daily report. No holdings, credentials or individual symbols enter this request. A failure leaves the research ranking intact and emits a warning. The interactive broker review independently checks a fresh public response before login. The service has no new brokerage access.
+With SWING_BSE_IDENTITY=1, the existing after-close service requests the full public BSE equity reference after publishing the Rank-First Daily report. No holdings, credentials or individual symbols enter this request. A failure leaves the research ranking intact and emits a warning. The interactive review rechecks the original dated file, checksum and receipt before login. Morning review uses the prior close’s evidence without downloading an earlier session again. Missing or altered files block review. The service has no new brokerage access.
 
 Use the existing bounded HTTP transport. Require a successful exact URL response on the same India date, consistent trade and business dates, BSE cash segment, distinct numeric IDs and a nonempty roster intersection. Retain the first bytes, checksum and scheduled capture receipt in the dedicated private root. Reject changed bytes. The original Friday pin remains enforced. A first observation on a new day is a local checksum of the HTTPS response, not an exchange signature. Roster overlap does not imply complete coverage.
 
@@ -39,3 +39,7 @@ Only positive settled quantity rows appear in the active holdings view. Preserve
 ## Calendar confirmation
 
 The morning reader requires the same timely, same-session evidence as the scheduled watchlist. Match the previous close's original ranking and its receipt before accepting the opening time. A later confirmation establishes the session only. It cannot backdate a missing evening plan, clear corporate actions, or establish available funds. The verified morning session is reported separately from the evening calendar state.
+
+## Company-level explanation
+
+Show every shortlisted name, every positive holding and any remaining target once. Keep excluded zero balances in activity history. The evening view is provisional. The morning view replays the prior assessment before dropping vetoed changes. Show an opening limit only for a modeled purchase. Suppress the quantity and limit when evidence is incomplete. A missing assessment never implies that holding the position was an affirmative decision. No private reports are persisted.

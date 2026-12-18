@@ -213,7 +213,7 @@ def read(root, day, *, ledger=None, prior=None):
         root, day, research.verified_paper_schedules(root), now, ranked_source=True
     )
     diagnostic, members, raw = shadow._rebuild(root, day, saved)
-    lookup, receipt = broker_identity.capture(root, day, members)
+    lookup, receipt = broker_identity.retained(root, day, members, now)
     (account,) = list_accounts(root)
     _, client = _open_client(root, account.account_id)
     if not isinstance(client, AngelOneClient):
@@ -272,6 +272,11 @@ def read(root, day, *, ledger=None, prior=None):
         ledger,
         states,
         prior=prior,
+    )
+    assessment = result["portfolio_assessment"]
+    result["company_review"] = broker_review.explain(assessment, result)
+    result["sizing_blockers"] = sorted(
+        set(result["sizing_blockers"]) | set(assessment.get("reasons", []))
     )
     if opening is not None and datetime.now(UTC) >= opening:
         raise ValueError("review crossed the open")

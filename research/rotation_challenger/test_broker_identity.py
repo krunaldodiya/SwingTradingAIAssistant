@@ -1,6 +1,7 @@
 import hashlib
+import json
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import broker_identity as identity
@@ -111,3 +112,27 @@ def test_public_capture_persists_only_valid_same_day_evidence(tmp_path):
         run()
     assert next(tmp_path.rglob("*.CSV")).read_bytes() == header + row
     assert len([p for p in tmp_path.rglob("*") if p.is_file()]) == 2
+    directory = tmp_path / "agent-research" / "bse-identity"
+    path = directory / f"{day}.json"
+    path.touch(mode=0o600)
+    future = max(datetime.now(UTC), datetime(2026, 1, 2, tzinfo=UTC)) + timedelta(
+        days=2
+    )
+    path.write_bytes(json.dumps(receipt, sort_keys=True).encode())
+    assert identity.retained(tmp_path, day, members, future) == (lookup, receipt)
+    with pytest.raises(ValueError, match="late"):
+        identity.retained(tmp_path, day, members, datetime(2025, 1, 1, tzinfo=UTC))
+    with pytest.raises(ValueError, match="receipt"):
+        identity.retained(tmp_path, day, {}, future)
+    path.write_bytes(json.dumps(receipt | {"instruments": 10}, sort_keys=True).encode())
+    with pytest.raises(ValueError, match="receipt"):
+        identity.retained(tmp_path, day, members, future)
+    path.write_bytes(json.dumps(receipt, sort_keys=True).encode())
+    checksum = next(directory.glob("*.sha256"))
+    checksum.write_bytes(b"0" * 64)
+    with pytest.raises(ValueError, match="checksum"):
+        identity.retained(tmp_path, day, members, future)
+    checksum.unlink()
+    checksum.symlink_to(path)
+    with pytest.raises(ValueError, match="unsafe"):
+        identity.retained(tmp_path, day, members, future)

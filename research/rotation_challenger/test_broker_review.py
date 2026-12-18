@@ -3,7 +3,7 @@ from types import SimpleNamespace as Row
 
 import broker_context
 import pytest
-from broker_review import CLEAR, review
+from broker_review import CLEAR, explain, review
 
 
 def example():
@@ -143,3 +143,31 @@ def test_later_calendar_verifies_session_only(monkeypatch):
     header["receipt_digest"] = "d" * 64
     with pytest.raises(ValueError, match="differs"):
         broker_context.session_check(*args, morning)
+
+
+def test_closing_review_and_morning_reasons():
+    data = example()
+    context = {
+        "holding_review": [
+            {"symbol": s, "shares": str(h.quantity), "close_matches": True}
+            for s, h in data["owned"].items()
+        ],
+        "shortlist": [{"symbol": s, "overlap": s == "A"} for s in ("A", "B")],
+    }
+    evening = review(**data)
+    rows = explain(evening, context)
+    assert [r["assessment"] for r in rows] == ["ADD", "BUY", "TRIM"]
+    assert rows[0]["overlap"] and rows[0]["maximum_modeled_open_inr"] > 0
+    assert rows[2]["modeled_delta"] == -5
+    assert explain(review(**data, prior=evening), context) == rows
+    data["states"]["A"] = "UNKNOWN"
+    morning = explain(review(**data, prior=evening), context)
+    assert morning[0]["reasons"] == ["MORNING_CLEARANCE_LOST"]
+    assert morning[0]["modeled_delta"] is morning[0]["maximum_modeled_open_inr"] is None
+    assert morning[1:] == rows[1:]
+    data["ledger"] = None
+    blocked = explain(review(**data), context)
+    assert len(blocked) == 3
+    for r in blocked:
+        assert r["reasons"] == ["ALLOCATION_LEDGER_MISSING"]
+        assert r["assessment"] == "NOT_ASSESSED" and r["modeled_delta"] is None

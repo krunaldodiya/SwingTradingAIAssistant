@@ -131,11 +131,19 @@ def review(
             "status": "SHADOW_EVENING",
             "states": dict(before),
             "receipt": receipt,
+            "provisional": company_rows(
+                saved, owned, ledger, receipt, before, states, receipt["plan"]
+            ),
             "decisions": None,
         }
     brief = delivery_decisions.project(
         shadow, prior["receipt"], case, states, profile=profile
     )
+    rows = company_rows(saved, owned, ledger, receipt, before, states, brief)
+    return {"status": "SHADOW_MORNING", "decisions": rows, "orders": []}
+
+
+def company_rows(saved, owned, ledger, receipt, before, states, brief):
     sells = {r["symbol"]: r["shares"] for r in brief["reductions"]}
     buys = {
         r["symbol"]: (r["shares"], r["maximum_modeled_open_inr"])
@@ -155,4 +163,74 @@ def review(
             rows[s] = {"action": "BLOCKED", "delta": None}
         elif s not in rows:
             rows[s] = {"action": "NO_PURCHASE", "delta": 0}
-    return {"status": "SHADOW_MORNING", "decisions": rows, "orders": []}
+    limits = {r["symbol"]: r["maximum_modeled_open_inr"] for r in brief["additions"]}
+    for name, row in rows.items():
+        row["reason"] = reason(name, row, ledger, receipt, before)
+        if name in limits and row["action"] in {"BUY", "ADD"}:
+            row["maximum_modeled_open_inr"] = limits[name]
+    return rows
+
+
+def reason(name, row, ledger, receipt, before):
+    action = row["action"]
+    if action == "BLOCKED":
+        return (
+            "EVENING_CLEARANCE_MISSING"
+            if before.get(name) != CLEAR
+            else "MORNING_CLEARANCE_LOST"
+        )
+    if name in receipt["plan"]["unreserved_demand"]:
+        return "REQUEST_EXCEEDS_RESERVATION"
+    if action == "UNCHANGED":
+        if (
+            name not in ledger["allocations"][str(ledger["phase"])]["book"]
+            and name not in receipt["targets"]
+        ):
+            return "HELD_OUTSIDE_REVIEWED_ALLOCATION"
+        return "NO_PLANNED_CHANGE"
+    if action == "NO_PURCHASE":
+        return (
+            "NO_WHOLE_SHARE_PLANNED"
+            if name in receipt["targets"]
+            else "OUTSIDE_FINAL_TARGETS"
+        )
+    return {
+        "BUY": "NEW_COMPANY_TARGET",
+        "ADD": "INCREASE_EXISTING_EXPOSURE",
+        "TRIM": "REDUCTION_LEAVES_SHARES",
+        "EXIT": "REDUCTION_REMOVES_ALL_SHARES",
+    }[action]
+
+
+def explain(result, context):
+    """Account-wide diagnostics. No share quantity is inferred from a missing review."""
+    plan = result.get("decisions") or result.get("provisional") or {}
+    held = {r["symbol"]: r for r in context["holding_review"]}
+    candidates = {r["symbol"]: r for r in context["shortlist"]}
+    output = []
+    for name in dict.fromkeys([*candidates, *held, *sorted(plan)]):
+        row = plan.get(name)
+        reasons = list(result.get("reasons", []))
+        if name in held and not held[name]["close_matches"]:
+            reasons.append("CHECK_IDENTITY_OR_PRICE")
+        if row is None:
+            action = "NOT_ASSESSED"
+        else:
+            action = row["action"]
+            reasons.append(row["reason"])
+        output.append(
+            {
+                "symbol": name,
+                "held_shares": held.get(name, {}).get("shares"),
+                "shortlisted": name in candidates,
+                "overlap": candidates.get(name, {}).get("overlap", False),
+                "assessment": action,
+                "reasons": sorted(set(reasons)),
+                "modeled_delta": row["delta"] if row else None,
+                "maximum_modeled_open_inr": row.get("maximum_modeled_open_inr")
+                if row
+                else None,
+                "research_only": True,
+            }
+        )
+    return output

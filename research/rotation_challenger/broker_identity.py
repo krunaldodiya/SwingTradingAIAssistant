@@ -3,8 +3,10 @@
 import csv
 import hashlib
 import io
+import json
 import os
 import re
+import stat
 from dataclasses import replace
 from datetime import UTC, datetime
 from tempfile import NamedTemporaryFile
@@ -145,3 +147,67 @@ def resolve(row, lookup, orders=None):
     if pair is None or pair[0] != row.symbol:
         return row
     return replace(row, symbol=pair[1] + "-EQ", exchange="NSE", symbol_token=None)
+
+
+def _read(path, limit, cutoff):
+    info = path.lstat()
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or info.st_uid != os.geteuid()
+        or info.st_mode & 0o022
+        or not 0 < info.st_size <= limit
+        or info.st_mtime > cutoff.timestamp()
+    ):
+        raise ValueError("unsafe or late BSE evidence")
+    with os.fdopen(
+        os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
+    ) as file:
+        raw = file.read(limit + 1)
+        after = os.fstat(file.fileno())
+    if (
+        info[0:7] != after[0:7]
+        or info.st_ctime_ns != after.st_ctime_ns
+        or len(raw) != info.st_size
+        or path.lstat().st_ino != info.st_ino
+    ):
+        raise ValueError("BSE evidence changed")
+    return raw
+
+
+def retained(root, day, members, cutoff):
+    """Revalidate all three public objects without downloading yesterday's file."""
+    directory = root / "agent-research" / "bse-identity"
+    if (
+        cutoff.utcoffset() is None
+        or directory.parent.is_symlink()
+        or directory.is_symlink()
+    ):
+        raise ValueError("invalid evidence root or cutoff")
+    name = f"BhavCopy_BSE_CM_0_0_0_{day:%Y%m%d}_F_0000.CSV"
+    payload = _read(directory / f"{day}.json", 4096, cutoff)
+    receipt = json.loads(payload)
+    received = datetime.fromisoformat(receipt["received_at"])
+    if (
+        received.utcoffset() is None
+        or received > cutoff
+        or received.astimezone(ZoneInfo("Asia/Kolkata")).date() != day
+    ):
+        raise ValueError("invalid BSE receipt time")
+    raw = _read(directory / name, 8000000, cutoff)
+    digest = hashlib.sha256(raw).hexdigest()
+    if _read(directory / (name + ".sha256"), 64, cutoff) != digest.encode():
+        raise ValueError("BSE checksum mismatch")
+    lookup = parse(raw, day, members) if str(day) in PINS else _rows(raw, day, members)
+    expected = {
+        "session": str(day),
+        "received_at": receipt["received_at"],
+        "instruments": len(lookup),
+        "sha256": digest,
+        "url": "https://www.bseindia.com/download/BhavCopy/Equity/" + name,
+    }
+    if (
+        not any(lookup.values())
+        or payload != json.dumps(expected, sort_keys=True).encode()
+    ):
+        raise ValueError("invalid BSE receipt")
+    return lookup, expected
