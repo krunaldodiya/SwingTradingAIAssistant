@@ -9,6 +9,8 @@ from pathlib import Path
 SCRIPT = Path(__file__).parents[1] / "scripts" / "install_research_schedule.sh"
 _TEMPLATE_DIR = Path(__file__).parents[1] / "scripts" / "systemd"
 _UNITS = (
+    "swing-calendar-preopen.service",
+    "swing-calendar-preopen.timer",
     "swing-premarket.service",
     "swing-premarket.timer",
     "swing-daily-scan.service",
@@ -202,3 +204,17 @@ def test_check_rejects_unsupported_rclone_characters(tmp_path: Path) -> None:
 
     assert result.returncode == 3
     assert "unsupported characters" in result.stderr
+
+
+def test_default_daily_research_schedule(tmp_path: Path) -> None:
+    units = SCRIPT.parent / "systemd"
+    for job in ("swing-daily-scan", "swing-premarket"):
+        unit = _render(units / f"{job}.service", tmp_path)
+        assert [line for line in unit.splitlines() if "SWING_DAILY_PAPER=" in line] == [
+            "Environment=SWING_DAILY_PAPER=watchlist"
+        ]
+    calendar = _render(units / "swing-calendar-preopen.service", tmp_path)
+    assert f'--storage-root "{tmp_path / "data"}" --preopen-only' in calendar
+    result = _run(_env(tmp_path, missing="swing-calendar-preopen.timer"))
+    assert result.returncode != 0
+    assert "MISSING: swing-calendar-preopen.timer" in result.stderr

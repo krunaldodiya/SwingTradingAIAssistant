@@ -2,6 +2,7 @@
 # Install (or reinstall) the repository-owned research scheduling units.
 #
 # The research schedule lives here, owned by this repository:
+#   swing-calendar-preopen.timer retains NSE evidence at 08:15 IST
 #   swing-premarket.timer      projects the prior completed session at 08:30 IST
 #   swing-daily-scan.timer     runs capture + the after-close Nifty 500 research
 #                              pass at 16:45 IST (research target 17:30 IST)
@@ -35,6 +36,8 @@ PROJECT=${SWING_DOPPLER_PROJECT:-swing-trading}
 CONFIG=${SWING_DOPPLER_CONFIG:-dev}
 BACKUP_CONFIG=${SWING_BACKUP_DOPPLER_CONFIG:-dev_backup}
 
+CALENDAR_SERVICE=swing-calendar-preopen.service
+CALENDAR_TIMER=swing-calendar-preopen.timer
 PREMARKET_SERVICE=swing-premarket.service
 PREMARKET_TIMER=swing-premarket.timer
 SCAN_SERVICE=swing-daily-scan.service
@@ -45,7 +48,7 @@ BACKUP_SERVICE=swing-data-backup.service
 BACKUP_TIMER=swing-data-backup.timer
 
 status() {
-  systemctl --user list-timers "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER" --no-pager 2>/dev/null || true
+  systemctl --user list-timers "$CALENDAR_TIMER" "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER" --no-pager 2>/dev/null || true
 }
 
 require_rclone() {
@@ -86,7 +89,7 @@ render() {
 
 verify() {
   local failed=0
-  for unit in "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
+  for unit in "$CALENDAR_TIMER" "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
     if systemctl --user is-enabled "$unit" >/dev/null 2>&1; then
       echo "enabled: $unit"
     else
@@ -94,7 +97,7 @@ verify() {
       failed=1
     fi
   done
-  for unit in "$PREMARKET_SERVICE" "$PREMARKET_TIMER" "$SCAN_SERVICE" \
+  for unit in "$CALENDAR_SERVICE" "$CALENDAR_TIMER" "$PREMARKET_SERVICE" "$PREMARKET_TIMER" "$SCAN_SERVICE" \
       "$SCAN_TIMER" "$SYNC_SERVICE" "$SYNC_TIMER" "$BACKUP_SERVICE" \
       "$BACKUP_TIMER"; do
     if [ ! -f "$UNIT_DST/$unit" ]; then
@@ -124,15 +127,16 @@ case "${1:-}" in
     exit $?
     ;;
   --uninstall)
-    for unit in "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
+    for unit in "$CALENDAR_TIMER" "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
       systemctl --user disable --now "$unit" 2>/dev/null || true
     done
+    rm -f "$UNIT_DST/$CALENDAR_TIMER" "$UNIT_DST/$CALENDAR_SERVICE"
     rm -f "$UNIT_DST/$PREMARKET_TIMER" "$UNIT_DST/$PREMARKET_SERVICE"
     rm -f "$UNIT_DST/$SCAN_TIMER" "$UNIT_DST/$SCAN_SERVICE"
     rm -f "$UNIT_DST/$SYNC_TIMER" "$UNIT_DST/$SYNC_SERVICE"
     rm -f "$UNIT_DST/$BACKUP_TIMER" "$UNIT_DST/$BACKUP_SERVICE"
     systemctl --user daemon-reload
-    echo "removed the pre-market, daily scan, ledger sync and data backup units"
+    echo "removed the calendar, pre-market, daily scan, ledger sync and data backup units"
     exit 0
     ;;
   "")
@@ -149,6 +153,9 @@ mkdir -p "$UNIT_DST" "$LOGDIR"
   echo "install_failed: the checkout-local Python environment could not be prepared" >&2
   exit 3
 }
+render "$UNIT_SRC/$CALENDAR_SERVICE" > "$UNIT_DST/$CALENDAR_SERVICE"
+render "$UNIT_SRC/$CALENDAR_TIMER" > "$UNIT_DST/$CALENDAR_TIMER"
+chmod 644 "$UNIT_DST/$CALENDAR_SERVICE" "$UNIT_DST/$CALENDAR_TIMER"
 render "$UNIT_SRC/$PREMARKET_SERVICE" > "$UNIT_DST/$PREMARKET_SERVICE"
 render "$UNIT_SRC/$PREMARKET_TIMER" > "$UNIT_DST/$PREMARKET_TIMER"
 render "$UNIT_SRC/$SCAN_SERVICE" > "$UNIT_DST/$SCAN_SERVICE"
@@ -162,6 +169,7 @@ chmod 644 "$UNIT_DST/$SCAN_SERVICE" "$UNIT_DST/$SCAN_TIMER"
 chmod 644 "$UNIT_DST/$SYNC_SERVICE" "$UNIT_DST/$SYNC_TIMER"
 chmod 644 "$UNIT_DST/$BACKUP_SERVICE" "$UNIT_DST/$BACKUP_TIMER"
 systemctl --user daemon-reload
+systemctl --user enable --now "$CALENDAR_TIMER"
 systemctl --user enable --now "$PREMARKET_TIMER"
 systemctl --user enable --now "$SCAN_TIMER"
 systemctl --user enable --now "$SYNC_TIMER"

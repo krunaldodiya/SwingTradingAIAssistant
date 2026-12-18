@@ -8,7 +8,7 @@ Before=swing-premarket.service
 Type=oneshot
 WorkingDirectory=@REPO@
 Environment="PYTHONPATH=@REPO@:@REPO@/src"
-ExecStart="@REPO@/.venv/bin/python" -B "@REPO@/scripts/retain_current_calendar.py" --storage-root "%h/SwingTradingAIAssistantData" --preopen-only
+ExecStart="@REPO@/.venv/bin/python" -B "@REPO@/scripts/retain_current_calendar.py" --storage-root "@STORE@" --preopen-only
 TimeoutStartSec=6min
 UMask=0077
 NoNewPrivileges=yes
