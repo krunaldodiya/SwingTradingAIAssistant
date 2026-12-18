@@ -17,7 +17,7 @@ GROUPS = ("single", "two", "three", "four")
 
 def classify(rows, spot):
     result = Counter()
-    for s, values in rows.items():
+    for values in rows.values():
         group = GROUPS[len(values) - 1]
         result[spot + "_" + group] += fsum(v for _, v in values)
         result[spot + "_value_" + group] += fsum(c for c, _ in values)
