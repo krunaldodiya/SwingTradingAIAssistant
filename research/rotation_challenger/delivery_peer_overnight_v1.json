@@ -1,0 +1,124 @@
+{
+  "source": "d9531bba758455bf7a72c3b2203befe613b92058e9e1500b73506ae376bb235d",
+  "runner": "a32c478e9398f32e76a9c4c78db7e1866a0ad904f536fd342213feb3c71a9cef",
+  "pairs": [
+    {
+      "extra": 0,
+      "whole": {
+        "components": {
+          "shared_pp": -0.0341899580238037,
+          "shared_observations": 3420,
+          "shared_control_value_days": 16450.63555399402,
+          "shared_trial_value_days": 16136.534582866969,
+          "trial_only_pp": -0.2168270582024736,
+          "trial_only_observations": 286,
+          "trial_only_control_value_days": 0,
+          "trial_only_trial_value_days": 1150.6713209600523,
+          "control_only_pp": -3.629165820700961,
+          "control_only_observations": 199,
+          "control_only_control_value_days": 814.0223149405255,
+          "control_only_trial_value_days": 0
+        },
+        "year_pp": {
+          "2024": -4.131725254096404,
+          "2025": 0.25154241716916853
+        },
+        "largest_negative_pp": [
+          -1.4362150945058938,
+          -0.8000863714076997,
+          -0.6920598582171158,
+          -0.6786401105287765,
+          -0.6385064551844987
+        ],
+        "net_pp": -3.880182836927237
+      },
+      "sleeve": {
+        "components": {
+          "control_only_pp": -5.3105219998677935,
+          "control_only_observations": 825,
+          "control_only_control_value_days": 1470.002350320857,
+          "control_only_trial_value_days": 0,
+          "shared_pp": -0.29245786998997075,
+          "shared_observations": 10155,
+          "shared_control_value_days": 15794.655518613692,
+          "shared_trial_value_days": 15622.773225323674,
+          "trial_only_pp": 1.722797032930528,
+          "trial_only_observations": 962,
+          "trial_only_control_value_days": 0,
+          "trial_only_trial_value_days": 1664.432678503354
+        },
+        "year_pp": {
+          "2024": -4.131725254096414,
+          "2025": 0.25154241716916853
+        },
+        "largest_negative_pp": [
+          -1.436215094505895,
+          -0.8000863714076996,
+          -0.6920598582171156,
+          -0.6786401105287762,
+          -0.6385064551844988
+        ],
+        "net_pp": -3.880182836927239
+      }
+    },
+    {
+      "extra": 25,
+      "whole": {
+        "components": {
+          "shared_pp": -0.003446794937279618,
+          "shared_observations": 3393,
+          "shared_control_value_days": 16179.23548024892,
+          "shared_trial_value_days": 15877.254134305142,
+          "trial_only_pp": -0.1333321780532334,
+          "trial_only_observations": 312,
+          "trial_only_control_value_days": 0,
+          "trial_only_trial_value_days": 1153.3572381561387,
+          "control_only_pp": -3.7718552319064886,
+          "control_only_observations": 235,
+          "control_only_control_value_days": 832.6366445229362,
+          "control_only_trial_value_days": 0
+        },
+        "year_pp": {
+          "2024": -4.136496757186463,
+          "2025": 0.2278625522894587
+        },
+        "largest_negative_pp": [
+          -1.4237693279781483,
+          -0.8258771230107657,
+          -0.6658982788534358,
+          -0.6398998903700985,
+          -0.6247245201416082
+        ],
+        "net_pp": -3.908634204896999
+      },
+      "sleeve": {
+        "components": {
+          "control_only_pp": -5.457357264616323,
+          "control_only_observations": 895,
+          "control_only_control_value_days": 1529.9510317481652,
+          "control_only_trial_value_days": 0,
+          "shared_pp": -0.5998267158913948,
+          "shared_observations": 10063,
+          "shared_control_value_days": 15481.92109302372,
+          "shared_trial_value_days": 15304.301731864034,
+          "trial_only_pp": 2.1485497756107215,
+          "trial_only_observations": 1033,
+          "trial_only_control_value_days": 0,
+          "trial_only_trial_value_days": 1726.3096405973251
+        },
+        "year_pp": {
+          "2024": -4.136496757186449,
+          "2025": 0.22786255228945926
+        },
+        "largest_negative_pp": [
+          -1.4237693279781478,
+          -0.8258771230107653,
+          -0.6658982788534356,
+          -0.6398998903700983,
+          -0.6247245201416083
+        ],
+        "net_pp": -3.9086342048969995
+      }
+    }
+  ]
+}
