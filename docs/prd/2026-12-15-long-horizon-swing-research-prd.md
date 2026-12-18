@@ -1,8 +1,8 @@
 # Long-horizon swing research and consistent daily decisions
 
-**Product requirements document · 15 December 2026 · Revised 17 December 2026**
+**Product requirements document · 15 December 2026 · Revised 18 December 2026**
 
-**Current status** — The owner approved research implementation and subsequent amendments. Swing Growth V3 remains the scheduled research reference. No candidate has met the full promotion requirements. The current decisions below supersede conflicting earlier proposals and historical labels in this document.
+**Current status** — The owner approved research implementation and subsequent amendments. Both installed reports enable the Rank-First Daily research watchlist alongside the V3 control. The pre-open calendar timer is installed. Successful prospective handoff and purchase eligibility remain unverified. No candidate has met the full promotion requirements. The current decisions below supersede conflicting earlier proposals and historical labels in this document.
 
 [Mandate](#mandate) · [Evidence](#evidence) · [Data](#data) · [Execution](#execution) · [Research](#research) · [Validation](#validation) · [Decision rules](#decision-rules) · [Daily experience](#daily-experience) · [Acceptance](#acceptance) · [Delivery](#delivery)
 
@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Closed trade payoffs · 18 December 2026 IST.** [Rank, duration and capital study](../../research/rotation_challenger/delivery_episode_payoff_v1.md). Larger wins outweighed fewer profitable trades in the industry retention trial. Through 2025 the gain per unit of deployed capital and time was marginal. Do not promote or infer a minimum holding period from completed durations. Compare holdings at common decision ages with forward-only outcomes.
 - **Completed trade calibration · 18 December 2026 IST.** [Rank versus pooled probabilities](../../research/rotation_challenger/delivery_episode_rank_v1.md). First-five versus remaining native shortlist forecasts had slightly higher Brier error in four matched daily accounts. Keep probabilities research-only. Next separate payoff size from win frequency by entry rank and holding period, using capital at risk and net fees before considering a new ranking.
 - **Participation and concentration · 18 December 2026 IST.** [Matched daytime evidence](../../research/rotation_challenger/delivery_peer_breadth_v1.md). With breadth below 50%, three-to-four allocation holdings lagged one-to-two by 7.26 basis points per matched session in 2016–20 but led by 3.49 in 2021–25. Both signs held under fee stress. No breadth-dependent overlap change. Prioritize independent examination of net signal quality on realized daily outcomes before additional portfolio tuning.
 - **Rally peer uncertainty · 18 December 2026 IST.** [Paired replay](../../research/rotation_challenger/delivery_peer_reliability_v1.md). In 2,000 seeded draws each at 20 and 60 sessions all CAGR and drawdown difference intervals include zero, across three periods at both cost levels. Omitting 2021 leaves a 0.67-point standard advantage. Treat the 15.13% headline as retrospective and keep the candidate unpromoted. The ten-year validation gate still lacks verified early rosters and prehistory.
