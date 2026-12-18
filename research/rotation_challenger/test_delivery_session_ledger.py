@@ -2,7 +2,9 @@ from datetime import timedelta
 from types import SimpleNamespace as Row
 
 import delivery_session_ledger as ledger
+import delivery_session_plan as planner
 import pytest
+from test_delivery_paper_preview import sealed_case
 from test_practical_gates import (  # noqa: F401
     default_ranked_weekend,
     forward_handoff,
@@ -10,7 +12,7 @@ from test_practical_gates import (  # noqa: F401
 )
 
 
-@pytest.mark.parametrize("late", [False, True])
+@pytest.mark.parametrize("late", [False, True, "altered"])
 def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late):  # noqa: F811
     fx = default_ranked_weekend
     root = fx.case.root
@@ -22,29 +24,48 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
         str(i): {"book": {}, "cash": 10000, "deferred": {}, "restricted": {}}
         for i in ledger.PHASES
     }
-    _, link = ledger.publish(
-        directory, fx.friday, {"allocations": books, "cash_profile": 0}, clock.current
-    )
-    clock.current = fx.monday_open - timedelta(minutes=5)
-    orders = {str(i): {"sells": {}, "buys": {}} for i in ledger.PHASES}
-    orders["0"]["buys"]["A"] = [5, 100.0]
-    plan = r.seal_paper_daily_row(
-        "open-plan",
-        fx.monday,
+    prior, link = ledger.publish(
+        directory,
+        fx.friday,
+        {"allocations": books, "cash_profile": 0, "next_phase": 0, "held_ids": {}},
         clock.current,
-        previous_receipt=link,
-        previous_session=str(fx.friday),
-        opening=fx.monday_open.isoformat(),
-        cash_profile=0,
-        orders=orders,
-        events={
-            k: {}
-            for k in ("actions", "locks", "blocked", "announced", "transfers", "bonus")
-        },
-        ids={"A": "INE001A01010"},
-        prior_value={"A": 1000000},
     )
-    if late:
+    case = sealed_case()
+    case.update(
+        phase=0,
+        cash=10000,
+        pending_cash=0,
+        session=str(fx.friday),
+        following=str(fx.monday),
+        account_digest=link,
+    )
+    evening = r.seal_paper_daily_row(
+        "close-plan",
+        fx.friday,
+        clock.current,
+        **planner.proposal(case, prior, link, "b" * 64, {"A": 1000000, "B": 1000000}),
+    )
+    r.retain_immutable_paper_record(
+        directory / f"close-plan-{fx.friday}.json", evening, lambda p: None
+    )
+    evening, digest = ledger.receipt(directory, fx.friday, "close-plan", clock.current)
+    clock.current = fx.monday_open - timedelta(minutes=5)
+    updated = {**case["action_states"], "B": "KNOWN_ACTION_ON_NEXT_SESSION"}
+    monkeypatch.setattr(
+        planner,
+        "bind_close",
+        lambda *_: planner.proposal(
+            case, prior, link, "b" * 64, {"A": 1000000, "B": 1000000}
+        ),
+    )
+    monkeypatch.setattr(r, "paper_daily_action_states", lambda *_: updated)
+    body = planner.orders(evening, prior, link, updated, fx.monday_open, digest)
+    assert "B" not in body["orders"]["0"]["buys"]
+    qty = body["orders"]["0"]["buys"]["A"][0]
+    if late == "altered":
+        body["orders"]["0"]["buys"]["A"][0] -= 1
+    plan = r.seal_paper_daily_row("open-plan", fx.monday, clock.current, **body)
+    if late is True:
         clock.current = fx.monday_open
     r.retain_immutable_paper_record(
         directory / f"open-plan-{fx.monday}.json", plan, lambda p: None
@@ -66,14 +87,17 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
 
     path = directory / f"simulation-{fx.monday}.json"
     if late:
-        with pytest.raises(ValueError, match="late"):
+        with pytest.raises(
+            ValueError, match="late" if late is True else "differs from planner"
+        ):
             run()
         assert not path.exists()
         return
     with pytest.raises(ValueError, match="nonadjacent"):
         run(fx.friday - timedelta(days=1))
     result = run()
-    assert result[0]["allocations"]["0"]["book"] == {"A": 5}
+    assert result[0]["allocations"]["0"]["book"] == {"A": qty}
+    assert result[0]["next_phase"] == 5
     first = path.read_bytes()
     clock.current += timedelta(minutes=1)
     assert run() == result
@@ -81,3 +105,67 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
     with pytest.raises(ValueError, match="conflicting"):
         run()
     assert path.read_bytes() == first
+
+
+def test_plan_producer_reuses_close_without_new_selection(
+    default_ranked_weekend,  # noqa: F811
+    monkeypatch,
+):
+    fx = default_ranked_weekend
+    root = fx.case.root
+    r = ledger.engine
+    directory = root / "isolated"
+    directory.mkdir(mode=0o700)
+    books = {
+        str(i): {"book": {}, "cash": 10000, "deferred": {}, "restricted": {}}
+        for i in ledger.PHASES
+    }
+    ledger.publish(
+        directory,
+        fx.friday,
+        {"allocations": books, "cash_profile": 0, "next_phase": 0, "held_ids": {}},
+        fx.case.clock.current,
+    )
+    case = sealed_case()
+    case.update(
+        phase=0,
+        cash=10000,
+        pending_cash=0,
+        session=str(fx.friday),
+        following=str(fx.monday),
+    )
+    calls = []
+
+    def source(root, day, prior, link, cutoff):
+        calls.append(day)
+        return planner.proposal(
+            {**case, "account_digest": link},
+            prior,
+            link,
+            "b" * 64,
+            {"A": 1000000, "B": 1000000},
+        )
+
+    monkeypatch.setattr(planner, "bind_close", source)
+    watch = {
+        "ranked_pool": [{"symbol": s} for s in case["ranking"]],
+        "shortlist": case["shortlist"],
+        "digest": case["source_digest"],
+    }
+    monkeypatch.setattr(
+        r,
+        "paper_daily_source",
+        lambda *a, **kw: (None, watch, {"receipt_digest": "b" * 64}, None, None),
+    )
+    monkeypatch.setattr(
+        r, "paper_daily_action_states", lambda *_: case["action_states"]
+    )
+    ledger.plan_session(root, directory, fx.friday, morning=False)
+    fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
+    first = ledger.plan_session(root, directory, fx.monday, morning=True)
+    assert first[0]["orders"]["0"]["buys"].keys() == {"A", "B"}
+    assert first == ledger.plan_session(root, directory, fx.monday, morning=True)
+    watch["ranked_pool"].reverse()
+    with pytest.raises(ValueError, match="ranking"):
+        ledger.plan_session(root, directory, fx.monday, morning=True)
+    assert calls == [fx.friday]

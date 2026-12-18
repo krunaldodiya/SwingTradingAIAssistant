@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from math import isfinite
 from zoneinfo import ZoneInfo
 
+import delivery_session_plan as planner
 import portfolio_research as engine
 from delivery_open_projection import project
 
@@ -66,7 +67,7 @@ def pack(result, carry):
     return output
 
 
-def validate_inputs(directory, previous_day, day, schedule, opening):
+def validate_inputs(root, directory, previous_day, day, schedule, opening):
     if (
         directory.is_symlink()
         or not directory.is_dir()
@@ -98,12 +99,15 @@ def validate_inputs(directory, previous_day, day, schedule, opening):
         or morning["cash_profile"] != prior["cash_profile"]
     ):
         raise ValueError("late or inconsistent plan")
+    planner.verify(
+        root, directory, previous_day, day, prior, link, morning, opening, receipt
+    )
     return prior, link, morning, digest
 
 
-def _advance(directory, previous_day, day, schedule, opening, market):
+def _advance(root, directory, previous_day, day, schedule, opening, market):
     prior, link, morning, digest = validate_inputs(
-        directory, previous_day, day, schedule, opening
+        root, directory, previous_day, day, schedule, opening
     )
     now = engine.datetime.now(UTC)
     if (
@@ -153,6 +157,8 @@ def _advance(directory, previous_day, day, schedule, opening, market):
         (*terms, bonus),
     )
     body = {
+        "next_phase": PHASES[(PHASES.index(prior["next_phase"]) + 1) % len(PHASES)],
+        "held_ids": {s: ids[s] for _, book in result.values() for s in book},
         "previous_receipt": link,
         "plan_receipt": digest,
         "market_digest": engine.paper_digest(market),
@@ -232,4 +238,71 @@ def advance(root, directory, previous_day, day):
             market["missing"][s] = status
         else:
             raise ValueError("ambiguous opening price")
-    return _advance(directory, previous_day, day, schedule, fact["open"], market)
+    return _advance(root, directory, previous_day, day, schedule, fact["open"], market)
+
+
+def _retain_plan(directory, kind, day, body, now, before):
+    path = directory / f"{kind}-{day}.json"
+    row = engine.seal_paper_daily_row(kind, day, now, **body)
+    if len(json.dumps(row, allow_nan=False)) > 126000:
+        raise ValueError("oversized plan")
+    if not path.exists() and not path.is_symlink():
+        engine.retain_immutable_paper_record(
+            path,
+            row,
+            lambda p: engine.read_paper_daily_row(p, kind, engine.datetime.now(UTC)),
+            before=before,
+        )
+    saved, digest = receipt(directory, day, kind, engine.datetime.now(UTC))
+    expected = engine.seal_paper_daily_row(
+        kind, day, datetime.fromisoformat(saved["recorded_at"]), **body
+    )
+    if engine.paper_digest(expected) != engine.paper_digest(saved):
+        raise ValueError("conflicting simulation plan")
+    return saved, digest
+
+
+def plan_session(root, directory, day, *, morning):
+    now = engine.datetime.now(UTC)
+    if (
+        directory.resolve().is_relative_to((root / "paper-observations-v1").resolve())
+        or directory.is_symlink()
+        or not directory.is_dir()
+        or directory.stat().st_uid != os.geteuid()
+        or directory.stat().st_mode & 0o077
+        or now.astimezone(IST).date() != day
+    ):
+        raise ValueError("unsafe simulation plan destination or day")
+    if not morning:
+        prior, link = receipt(directory, day, "simulation", now)
+        body = planner.bind_close(root, day, prior, link, now)
+        return _retain_plan(directory, "close-plan", day, body, now, None)
+    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= now)
+    previous, _ = engine.paper_calendar_pair(root, day, morning=True, calendar=schedule)
+    fact = engine.paper_followup_calendar(root, schedule, day, now)
+    if (
+        fact["state"] != "TRADING"
+        or now >= fact["open"]
+        or not any(
+            stamp.astimezone(IST).date() == day and digest in fact["digests"]
+            for stamp, digest, *_ in schedule
+        )
+    ):
+        raise ValueError("missing current pre-open confirmation")
+    prior, link = receipt(directory, previous, "simulation", now)
+    evening, digest = receipt(directory, previous, "close-plan", now)
+    _, watch, header, _, _ = engine.paper_daily_source(
+        root, previous, schedule, now, ranked_source=True
+    )
+    case = evening["case"]
+    if (
+        evening["ranking_receipt"] != header["receipt_digest"]
+        or case["source_digest"] != watch["digest"]
+        or case["ranking"] != [r["symbol"] for r in watch["ranked_pool"]]
+        or case["shortlist"] != watch["shortlist"]
+    ):
+        raise ValueError("different closing ranking")
+    ids = {s: v[0] for s, v in case["symbols"].items()}
+    updated = engine.paper_daily_action_states(root, ids, day, now)
+    body = planner.orders(evening, prior, link, updated, fact["open"], digest)
+    return _retain_plan(directory, "open-plan", day, body, now, fact["open"])
