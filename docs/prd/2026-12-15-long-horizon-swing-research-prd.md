@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Matched outcomes · 18 December 2026 IST.** [Shortlist substitutions](../../research/rotation_challenger/delivery_shortlist_pairs_v1.md) trail by 1.71 points in 2023–25 over equal twenty-session horizons. Retain baseline and examine decision-close breadth before testing a new rule.
 - **Stock selection · 18 December 2026 IST.** [Rolling shortlist comparison](../../research/rotation_challenger/delivery_resilience_parts_v1.md#rolling-comparisons-through-2025) ties in 2021–25 and trails in each of the last three complete years at both costs. Compare replacement and displaced names on equal horizons before changing ranking.
 - **Overnight calendar gap · 18 December 2026 IST.** [Isolated handoff](../../research/rotation_challenger/delivery_session_ledger.md) preserves an unassessed close when the next session is unknown. A later confirmation cannot authorize purchases retroactively.
 - **Isolated simulation · 18 December 2026 IST.** [Ledger](../../research/rotation_challenger/delivery_session_ledger.md) verifies initial cash and session links. Scheduled account initialization and broker sizing remain disabled.
