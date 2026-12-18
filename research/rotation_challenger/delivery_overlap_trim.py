@@ -7,7 +7,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import delivery_sector_hold as peer
-import delivery_weak_new_issuer_v3 as sync
 from delivery_reference_diagnostic import checksum
 
 OUTPUT = Path(__file__).with_name("delivery_overlap_trim_v1.json")
@@ -130,6 +129,8 @@ def compare(engine, panel, features, *inputs, fee_context, frozen, **options):
 
 
 if __name__ == "__main__":
+    import delivery_weak_new_issuer_v3 as sync
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--original-repo", type=Path, required=True)
     with patch.object(sync, "OUTPUT", OUTPUT), patch.object(sync, "compare", compare):
