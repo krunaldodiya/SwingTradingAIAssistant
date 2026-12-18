@@ -58,8 +58,9 @@ installed timer uses it explicitly.
 
 ## Schedule
 
-`swing-data-backup.timer` runs at **22:00 IST daily** with `Persistent=true`, after
-the nightly research pass. `swing-data-backup.service` runs:
+`swing-data-backup.timer` runs at **19:00 IST daily** with `Persistent=true`.
+Research files finished after the snapshot are picked up on the next run.
+`swing-data-backup.service` runs:
 
 ```text
 doppler run --project <project> --config <config> -- \
