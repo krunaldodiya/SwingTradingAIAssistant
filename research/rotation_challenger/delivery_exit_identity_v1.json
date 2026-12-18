@@ -1,0 +1,65 @@
+{
+  "results": {
+    "0": {
+      "counts": {
+        "first/unfilled/no_open/alias/BE/no_replay_row": 4,
+        "first/unfilled/no_open/same/BE/no_replay_row": 9,
+        "retry/different/volume_clip/same/EQ/open_matches": 3,
+        "retry/unfilled/no_open/alias/BE/no_replay_row": 377,
+        "retry/unfilled/no_open/same/BE/no_replay_row": 787,
+        "retry/unfilled/volume_clip/alias/EQ/open_matches": 43,
+        "retry/unfilled/volume_clip/same/EQ/open_matches": 89
+      },
+      "alias_pairs": [
+        [
+          "ADANIENSOL",
+          "ADANITRANS"
+        ],
+        [
+          "INE274G01010",
+          "IBVENTURES"
+        ],
+        [
+          "INE419U01012",
+          "HAPPSTMNDS"
+        ],
+        [
+          "INE672A01018",
+          "TATAINVEST"
+        ]
+      ],
+      "alias_dates": 351
+    },
+    "25": {
+      "counts": {
+        "first/unfilled/no_open/alias/BE/no_replay_row": 4,
+        "first/unfilled/no_open/same/BE/no_replay_row": 9,
+        "retry/different/volume_clip/same/EQ/open_matches": 2,
+        "retry/unfilled/no_open/alias/BE/no_replay_row": 377,
+        "retry/unfilled/no_open/same/BE/no_replay_row": 787,
+        "retry/unfilled/volume_clip/alias/EQ/open_matches": 43,
+        "retry/unfilled/volume_clip/same/EQ/open_matches": 89
+      },
+      "alias_pairs": [
+        [
+          "ADANIENSOL",
+          "ADANITRANS"
+        ],
+        [
+          "INE274G01010",
+          "IBVENTURES"
+        ],
+        [
+          "INE419U01012",
+          "HAPPSTMNDS"
+        ],
+        [
+          "INE672A01018",
+          "TATAINVEST"
+        ]
+      ],
+      "alias_dates": 351
+    }
+  },
+  "runner": "62e9ae7eb199ad53717cf7a94adcbb52ea4d569cbe4414a1bc1c8a53c3c51b10"
+}
