@@ -52,3 +52,52 @@ printf '{"status":"TEST_ONLY"}'
     assert run("project") != 0
     assert json.loads(report.read_bytes())["purchase_count"] is None
     assert list(output.iterdir()) == [report]
+
+
+def test_blocked_targets_remain_distinct_from_rejected_and_unfunded():
+    clear = runner.ledger.planner.CLEAR
+    close = {
+        "case": {
+            "shortlist": list("ABCDE"),
+            "action_states": {
+                **dict.fromkeys("BCDE", clear),
+                "A": "ACTION_COVERAGE_UNVERIFIED",
+            },
+        },
+        "receipt": {
+            "targets": list("ABCD"),
+            "plan": {
+                "additions": [
+                    {"symbol": "B", "shares": 3},
+                    {"symbol": "C", "shares": 7},
+                ]
+            },
+        },
+    }
+    morning = {
+        "orders": {"0": {"buys": {"C": [7, 120]}}},
+        "action_states": {
+            **dict.fromkeys("ACDE", clear),
+            "B": "KNOWN_ACTION_ON_NEXT_SESSION",
+        },
+    }
+    assert runner._selection(close)["blocked_target_count"] == 1
+    result = runner._selection(close, morning)
+    assert result["blocked_target_count"] == 2
+    assert [r["status"] for r in result["selection"]] == [
+        "EVENING_CLEARANCE_BLOCKED",
+        "MORNING_CLEARANCE_BLOCKED",
+        "SIMULATED_PURCHASE",
+        "NO_ADDITION_RESERVED",
+        "OUTSIDE_ALLOCATION_TARGETS",
+    ]
+    assert [r["simulated_shares"] for r in result["selection"]] == [
+        None,
+        None,
+        7,
+        None,
+        None,
+    ]
+    morning["orders"]["0"]["buys"]["A"] = [1, 120]
+    with pytest.raises(ValueError, match="reservation"):
+        runner._selection(close, morning)

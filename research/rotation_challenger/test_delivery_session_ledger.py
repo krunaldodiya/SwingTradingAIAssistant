@@ -107,7 +107,9 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
     assert path.read_bytes() == first
 
 
+@pytest.mark.parametrize("blocked", [True, False])
 def test_plan_producer_reuses_close_without_new_selection(
+    blocked,
     default_ranked_weekend,  # noqa: F811
     monkeypatch,
 ):
@@ -126,6 +128,11 @@ def test_plan_producer_reuses_close_without_new_selection(
         session=str(fx.friday),
         following=str(fx.monday),
     )
+    if blocked:
+        case["action_states"] = dict.fromkeys(
+            case["shortlist"], "ACTION_COVERAGE_UNVERIFIED"
+        )
+    expected = set() if blocked else {"A", "B"}
     calls = []
 
     def source(root, day, prior, link, cutoff, directory):
@@ -158,13 +165,17 @@ def test_plan_producer_reuses_close_without_new_selection(
         r, "paper_daily_action_states", lambda *_: case["action_states"]
     )
     close = runner.report(root, fx.friday, morning=False)
-    assert close["purchase_count"] == 2 and close["orders"] == []
+    assert close["purchase_count"] == len(expected) and close["orders"] == []
     fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
     first = ledger.plan_session(root, directory, fx.monday, morning=True)
     brief = runner.report(root, fx.monday, morning=True)
-    assert brief["purchase_count"] == 2 and brief["orders"] == []
-    assert brief["companies"]["A"]["action"] == "BUY"
-    assert first[0]["orders"]["0"]["buys"].keys() == {"A", "B"}
+    assert brief["purchase_count"] == len(expected) and brief["orders"] == []
+    for report in (close, brief):
+        assert report["blocked_target_count"] == (2 if blocked else 0)
+        assert {r["symbol"] for r in report["selection"] if r["selected"]} == {"A", "B"}
+    if not blocked:
+        assert brief["companies"]["A"]["action"] == "BUY"
+    assert first[0]["orders"]["0"]["buys"].keys() == expected
     assert first == ledger.plan_session(root, directory, fx.monday, morning=True)
     watch["ranked_pool"].reverse()
     with pytest.raises(ValueError, match="ranking"):

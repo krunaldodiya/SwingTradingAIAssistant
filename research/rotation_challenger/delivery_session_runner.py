@@ -12,6 +12,58 @@ import delivery_session_ledger as ledger
 DIRECTORY = "rank-first-delivery-simulation-v1"
 
 
+def _selection(close, morning=None):
+    """Separate target selection from clearance and simulated reservation."""
+    case = close["case"]
+    targets = close["receipt"]["targets"]
+    states = case["action_states"]
+    plan = close["receipt"]["plan"]
+    reserved = {r["symbol"]: r["shares"] for r in plan["additions"]}
+    projected = (
+        reserved
+        if morning is None
+        else {
+            name: order[0]
+            for book in morning["orders"].values()
+            for name, order in book["buys"].items()
+        }
+    )
+    rows = []
+    for name in dict.fromkeys([*case["shortlist"], *targets]):
+        evening_state = states.get(name)
+        current = None if morning is None else morning["action_states"].get(name)
+        clear = ledger.planner.CLEAR
+        if name not in targets:
+            status = "OUTSIDE_ALLOCATION_TARGETS"
+        elif evening_state != clear:
+            status = "EVENING_CLEARANCE_BLOCKED"
+        elif name not in reserved:
+            status = "NO_ADDITION_RESERVED"
+        elif morning is not None and current != clear:
+            status = "MORNING_CLEARANCE_BLOCKED"
+        else:
+            status = "SIMULATED_PURCHASE"
+        expected = reserved.get(name) if status == "SIMULATED_PURCHASE" else None
+        if projected.get(name) != expected:
+            raise ValueError("projection differs from cleared reservation")
+        rows.append(
+            {
+                "symbol": name,
+                "selected": name in targets,
+                "evening_state": evening_state,
+                "morning_state": current,
+                "status": status,
+                "simulated_shares": expected,
+            }
+        )
+    if not (reserved.keys() | projected.keys()) <= set(targets):
+        raise ValueError("purchase outside allocation targets")
+    return {
+        "selection": rows,
+        "blocked_target_count": sum(r["status"].endswith("_BLOCKED") for r in rows),
+    }
+
+
 def report(root, day, *, morning):
     directory = root / DIRECTORY
     now = ledger.engine.datetime.now(UTC)
@@ -55,6 +107,7 @@ def report(root, day, *, morning):
         return {
             **result,
             "status": "SIMULATED_EVENING",
+            **_selection(row),
             "purchase_count": len(plan["additions"]),
             "plan": plan,
         }
@@ -62,6 +115,10 @@ def report(root, day, *, morning):
     prior, link = ledger.account(root, directory, previous, now)
     if link != row["previous_receipt"]:
         raise ValueError("account changed")
+    close, close_link = ledger.receipt(directory, previous, "close-plan", now)
+    if close_link != row["evening_receipt"]:
+        raise ValueError("evening plan changed")
+    selection = _selection(close, row)
     books, _ = ledger.unroll(prior["allocations"], row["orders"])
     companies = delivery_portfolio_view.view(books, lambda s: s)
     if ledger.engine.datetime.now(UTC) >= datetime.fromisoformat(row["opening"]):
@@ -69,6 +126,7 @@ def report(root, day, *, morning):
     return {
         **result,
         "status": "SIMULATED_PREOPEN",
+        **selection,
         "companies": companies,
         "purchase_count": sum(len(v["buys"]) for v in row["orders"].values()),
         "simulation_limits": row["orders"],

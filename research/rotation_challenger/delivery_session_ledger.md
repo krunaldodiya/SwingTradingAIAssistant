@@ -37,3 +37,9 @@ A cash-only non-decision can advance after the next confirmed close only with ma
 ### Provisional next-day schedule
 
 The isolated simulation can retain the audited December 2026 calendar evidence for an immediately adjacent published trading date when the captured calendar ends at the close. The plan binds the observation to the original ranking and requires a fresh confirmed morning opening at exactly the planned time. Settlement rechecks the original proof at the evening cutoff. No receipt is fetched for an already unassessed evening. Weekends remain outside this fallback. This does not certify corporate actions or establish usable broker cash. Tests exercise synthetic receipts and timing. Scheduled operation awaits a qualifying close.
+
+### Selection and clearance
+
+For an assessed simulation the companion now lists each shortlist member and retained target, evening and morning clearance states, and simulated purchase shares only for surviving reservations. A blocked target count accompanies the simulated purchase count. A target blocked in the evening cannot be added in the morning. A clearance failure is distinct from no addition reserved or exclusion from allocation targets. An unassessed close still has no purchase count.
+
+The current bounded action adapter always rejects exhaustive coverage, even for a valid empty response. Under that adapter alone, an otherwise valid simulation with an empty book can select targets but cannot clear them. Positive-path tests use synthetic clearance. They do not demonstrate production clearance. Obtain dated, exhaustive evidence before relying on scheduled sizing.
