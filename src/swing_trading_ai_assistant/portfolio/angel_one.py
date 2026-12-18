@@ -54,9 +54,11 @@ POSITIONS_PATH = "/rest/secure/angelbroking/order/v1/getPosition"
 ORDERS_PATH = "/rest/secure/angelbroking/order/v1/getOrderBook"
 TRADES_PATH = "/rest/secure/angelbroking/order/v1/getTradeBook"
 GTT_LIST_PATH = "/rest/secure/angelbroking/gtt/v1/ruleList"
+FUNDS_PATH = "/rest/secure/angelbroking/user/v1/getRMS"
 ALLOWED_URLS = frozenset(
     {
         f"{BASE_URL}{LOGIN_PATH}",
+        f"{BASE_URL}{FUNDS_PATH}",
         f"{BASE_URL}{HOLDINGS_PATH}",
         f"{BASE_URL}{POSITIONS_PATH}",
         f"{BASE_URL}{ORDERS_PATH}",
@@ -173,6 +175,8 @@ def _decode_body(raw: bytes) -> object:
 def _default_transport(
     method: str, url: str, headers: Mapping[str, str], body: bytes | None
 ) -> tuple[int, dict[str, object]]:
+    if url == f"{BASE_URL}{FUNDS_PATH}" and (method != "GET" or body is not None):
+        raise PortfolioError("PROVIDER_UNAVAILABLE", "invalid funds request")
     if url not in ALLOWED_URLS:
         raise PortfolioError("PROVIDER_UNAVAILABLE", "invalid broker endpoint")
     request_headers = dict(headers)
@@ -320,6 +324,21 @@ class AngelOneClient:
         authenticated = values.get("clientcode")
         if isinstance(authenticated, str) and authenticated:
             self._authenticated_client_code = authenticated
+
+    def cash_ceiling(self) -> Decimal:
+        """Read a conservative RMS ceiling. Never add collateral or intraday credits."""
+        status, payload = self._transport(
+            "GET", f"{BASE_URL}{FUNDS_PATH}", self._authorized_headers(), None
+        )
+        if status != 200 or payload.get("status") is not True:
+            raise self._records_error(status, payload, "funds")
+        data = payload.get("data")
+        if not isinstance(data, dict):
+            raise PortfolioError("MALFORMED_RESPONSE", "missing RMS funds")
+        fields = cast("dict[str, object]", data)
+        cash = _decimal(fields.get("availablecash"), "availablecash")
+        net = _decimal(fields.get("net"), "net")
+        return max(Decimal(0), min(cash, net))
 
     def holdings(self) -> HoldingsSnapshot:
         if self._token is None:

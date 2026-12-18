@@ -1,0 +1,97 @@
+{
+  "runner": "dcd4d44268e906663c8df26450d77bb0869db2fc55d7441f708f05837094391f",
+  "source": "6546c44ee2fa09a79ad98a241fed7d1b86a24b7c0140469a66ecce89f48accec",
+  "trail": "459ae5dadc4f493070d2b12b0616b1cc261c647e412668b8110b5ef6fd2f46ab",
+  "valuation": "41f73a170adff68f4767b878601b8838eb51f377588cea3bd23178ee0c28bc84",
+  "engine": {
+    "delivery_weak_new_issuer_v3.py": "e0ec2f78b7c184f969a0762ba857ae708112dacc68abb0412f8ab4d508bac04b",
+    "portfolio_research.py": "9b13678b4378171fbc5dc7492fc4c5fbfa46d0097c59addb125a1e32f3c402d3",
+    "precommitted.py": "27d2eb829b8389a458ca5e7631e50ae8c0ce93eb7c12ecc3bc8f5952b2a469eb"
+  },
+  "results": [
+    {
+      "trial": false,
+      "extra_bps": 0,
+      "gaps": {
+        "exits": 1336,
+        "reentries": 961,
+        "within_1": 47,
+        "eligible_1": 1336,
+        "fast_complete_1": 47,
+        "within_5": 231,
+        "eligible_5": 1334,
+        "fast_complete_5": 231,
+        "within_10": 332,
+        "eligible_10": 1334,
+        "fast_complete_10": 332,
+        "within_20": 441,
+        "eligible_20": 1333,
+        "fast_complete_20": 441,
+        "still_out": 375
+      }
+    },
+    {
+      "trial": false,
+      "extra_bps": 25,
+      "gaps": {
+        "exits": 1348,
+        "reentries": 971,
+        "within_1": 50,
+        "eligible_1": 1348,
+        "fast_complete_1": 50,
+        "within_5": 230,
+        "eligible_5": 1346,
+        "fast_complete_5": 230,
+        "within_10": 331,
+        "eligible_10": 1346,
+        "fast_complete_10": 331,
+        "within_20": 443,
+        "eligible_20": 1345,
+        "fast_complete_20": 443,
+        "still_out": 377
+      }
+    },
+    {
+      "trial": true,
+      "extra_bps": 0,
+      "gaps": {
+        "exits": 2711,
+        "reentries": 2326,
+        "within_1": 1061,
+        "eligible_1": 2710,
+        "fast_complete_1": 1061,
+        "within_5": 1467,
+        "eligible_5": 2708,
+        "fast_complete_5": 1467,
+        "within_10": 1633,
+        "eligible_10": 2708,
+        "fast_complete_10": 1633,
+        "within_20": 1755,
+        "eligible_20": 2705,
+        "fast_complete_20": 1753,
+        "still_out": 385
+      }
+    },
+    {
+      "trial": true,
+      "extra_bps": 25,
+      "gaps": {
+        "exits": 2711,
+        "reentries": 2326,
+        "within_1": 1046,
+        "eligible_1": 2710,
+        "fast_complete_1": 1046,
+        "within_5": 1461,
+        "eligible_5": 2708,
+        "fast_complete_5": 1461,
+        "within_10": 1624,
+        "eligible_10": 2708,
+        "fast_complete_10": 1624,
+        "within_20": 1756,
+        "eligible_20": 2705,
+        "fast_complete_20": 1754,
+        "still_out": 385
+      }
+    }
+  ]
+}

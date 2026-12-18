@@ -512,3 +512,35 @@ def test_pnl_inconsistency_limitation() -> None:
     snapshot = client.holdings()
     assert "PNL_INCONSISTENT" in snapshot.limitations
     assert snapshot.overall_pnl == Decimal("50.00")
+
+
+@pytest.mark.parametrize(
+    ("cash", "net", "expected"),
+    [
+        ("100", "120", "100"),
+        ("120", "90", "90"),
+        ("100", "-1", "0"),
+        ("NaN", "100", None),
+        (None, "100", None),
+    ],
+)
+def test_cash_ceiling(cash, net, expected):
+    class FundsTransport(FakeTransport):
+        def __call__(self, method, url, headers, body):
+            if url.endswith(angel_one.FUNDS_PATH):
+                assert method == "GET" and body is None and "Authorization" in headers
+                return 200, {
+                    "status": True,
+                    "data": {"availablecash": cash, "net": net, "collateral": "500"},
+                }
+            return super().__call__(method, url, headers, body)
+
+    client = _client(FundsTransport())
+    with pytest.raises(PortfolioError):
+        client.cash_ceiling()
+    client.login()
+    if expected is None:
+        with pytest.raises(PortfolioError):
+            client.cash_ceiling()
+    else:
+        assert client.cash_ceiling() == Decimal(expected)

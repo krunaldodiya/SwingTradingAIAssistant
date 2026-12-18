@@ -1,0 +1,9 @@
+# Read-only account context for Rank-First Daily
+
+Run broker_context.py manually from the project root with PYTHONPATH=.:src and the registered account environment injected by the private credentials manager. Use a private terminal with no logging. No scheduled login, local snapshot, broker mutation or change to paper custody. The script requires exactly one account and a current IST sealed ranking matching the archived inputs.
+
+[Angel One funds and margins](https://smartapi.angelone.in/docs/MarketData) supplies RMS cash and net. Use the lesser nonnegative amount, never add collateral, borrowing, intraday pay-ins or expected sale proceeds. Read twice and abort on changed cash. This ceiling does not prove settled delivery buying power. The authenticated connection checks the registered credential identity and any returned client code. These sequential reads are not atomic.
+
+One quarter of cash illustrates a fresh allocation only. Exclude held tickers and matching ISINs, recent fills, positions and possible standing orders. An outstanding order blocks all sizing. Do not add fills, positions and holding quantities together. Do not interpret zero illustrative shares as a rejection by the historical strategy. The account may contain unrelated investments.
+
+Before recommending any change, reconcile broker and exchange identities including BSE aliases, settlement, active trigger reservations, existing positions, actual allocation attribution and entry history. Reuse the historical planner to compare target shares with owned and pending units. Separate new entries from increases, partial reductions from full exits, and unchanged holdings from missing evidence. Require portfolio-wide risk limits, confirmed action coverage, timely calendar, morning reread and price checks. A missing shortlist rank alone never authorizes an exit. Keep each recommendation explainable and subject to human review.

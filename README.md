@@ -155,7 +155,7 @@ login, and stores only the reference plus an HMAC identity fingerprint.
 
 `snapshot` returns all five sections in one versioned envelope; `holdings`,
 `positions`, `orders`, `trades`, and `gtt` return one section each. Every
-command performs a read-only login. Only login and the five record endpoints
+command performs a read-only login. Only login, the read-only RMS funds endpoint and the five record endpoints
 are allowlisted; order placement, modification, cancellation, position
 conversion, and GTT mutation are not implemented. Section failures are
 explicit and do not erase successful sections in a snapshot. The registry is
