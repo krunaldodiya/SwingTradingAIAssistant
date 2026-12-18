@@ -86,7 +86,7 @@ def validate_inputs(root, directory, previous_day, day, schedule, opening):
         day,
     ):
         raise ValueError("nonadjacent sessions")
-    prior, link = receipt(directory, previous_day, "simulation", opening)
+    prior, link = account(root, directory, previous_day, opening)
     morning, digest = receipt(directory, day, "open-plan", opening)
     retained = datetime.fromisoformat(
         engine.paper_record_envelope(directory / f"open-plan-{day}.json")["recorded_at"]
@@ -274,7 +274,7 @@ def plan_session(root, directory, day, *, morning):
     ):
         raise ValueError("unsafe simulation plan destination or day")
     if not morning:
-        prior, link = receipt(directory, day, "simulation", now)
+        prior, link = account(root, directory, day, now)
         body = planner.bind_close(root, day, prior, link, now)
         return _retain_plan(directory, "close-plan", day, body, now, None)
     schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= now)
@@ -289,7 +289,7 @@ def plan_session(root, directory, day, *, morning):
         )
     ):
         raise ValueError("missing current pre-open confirmation")
-    prior, link = receipt(directory, previous, "simulation", now)
+    prior, link = account(root, directory, previous, now)
     evening, digest = receipt(directory, previous, "close-plan", now)
     _, watch, header, _, _ = engine.paper_daily_source(
         root, previous, schedule, now, ranked_source=True
@@ -306,3 +306,130 @@ def plan_session(root, directory, day, *, morning):
     updated = engine.paper_daily_action_states(root, ids, day, now)
     body = planner.orders(evening, prior, link, updated, fact["open"], digest)
     return _retain_plan(directory, "open-plan", day, body, now, fact["open"])
+
+
+def _initial_body(watch, header, extra):
+    if type(extra) is not int or extra not in (0, 25):
+        raise ValueError("invalid simulation cost setting")
+    return {
+        "allocations": {
+            str(k): {"cash": 250000, "book": {}, "deferred": {}, "restricted": {}}
+            for k in PHASES
+        },
+        "held_ids": {},
+        "next_phase": PHASES[0],
+        "cash_profile": extra,
+        "ranking_receipt": header["receipt_digest"],
+        "watchlist_digest": watch["digest"],
+    }
+
+
+def _origin(root, directory, cutoff):
+    path = directory / "origin.json"
+    seed = engine.read_paper_daily_row(path, "origin", cutoff)
+    stamp = datetime.fromisoformat(seed["recorded_at"])
+    day = date.fromisoformat(seed["session"])
+    if stamp.astimezone(IST).date() != day:
+        raise ValueError("wrong simulation origin date")
+    calendar = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= stamp)
+    _, watch, header, _, _ = engine.paper_daily_source(
+        root, day, calendar, stamp, ranked_source=True
+    )
+    body = _initial_body(watch, header, seed["cash_profile"])
+    if (
+        engine.seal_paper_daily_row("origin", day, stamp, **body)["digest"]
+        != seed["digest"]
+    ):
+        raise ValueError("unverified simulation origin")
+    return day, body, engine.paper_record_envelope(path)["receipt_digest"]
+
+
+def initialize_simulation(root, directory, day, *, extra):
+    """Explicit isolated research inception only. Never called by a scheduled job."""
+    now = engine.datetime.now(UTC)
+    if (
+        directory.resolve().is_relative_to((root / "paper-observations-v1").resolve())
+        or directory.is_symlink()
+        or not directory.is_dir()
+        or directory.stat().st_uid != os.geteuid()
+        or directory.stat().st_mode & 0o077
+        or day != now.astimezone(IST).date()
+    ):
+        raise ValueError("private current simulation required")
+    path = directory / "origin.json"
+    if not path.exists() and not path.is_symlink():
+        if any(directory.iterdir()):
+            raise ValueError("orphaned simulation files")
+        calendar = tuple(
+            r for r in engine.verified_paper_schedules(root) if r[0] <= now
+        )
+        _, watch, header, _, _ = engine.paper_daily_source(
+            root, day, calendar, now, ranked_source=True
+        )
+        row = engine.seal_paper_daily_row(
+            "origin", day, now, **_initial_body(watch, header, extra)
+        )
+        engine.retain_immutable_paper_record(
+            path,
+            row,
+            lambda p: engine.read_paper_daily_row(
+                p, "origin", engine.datetime.now(UTC)
+            ),
+        )
+    anchor, body, digest = _origin(root, directory, engine.datetime.now(UTC))
+    if anchor != day or type(extra) is not int or body["cash_profile"] != extra:
+        raise ValueError("different simulation origin")
+    return publish(
+        directory, day, {**body, "origin_receipt": digest}, engine.datetime.now(UTC)
+    )
+
+
+def account(root, directory, day, cutoff):
+    anchor, body, digest = _origin(root, directory, cutoff)
+    calendar = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    _, _, days = engine.paper_daily_phase(calendar, day, {"session": str(anchor)})
+    if days[-1] != day:
+        raise ValueError("not a simulated trading session")
+    schedule = engine.daily_rank_first_schedule(days)
+    previous = None
+    prior_day = None
+    for current in days:
+        row, link = receipt(directory, current, "simulation", cutoff)
+        if current == anchor:
+            expected = engine.seal_paper_daily_row(
+                "simulation",
+                anchor,
+                datetime.fromisoformat(row["recorded_at"]),
+                **body,
+                origin_receipt=digest,
+            )
+            if row["digest"] != expected["digest"]:
+                raise ValueError("starting portfolio changed")
+        else:
+            plan, plan_link = receipt(
+                directory,
+                current,
+                "open-plan",
+                datetime.fromisoformat(row["recorded_at"]),
+            )
+            evening, evening_link = receipt(
+                directory,
+                prior_day,
+                "close-plan",
+                datetime.fromisoformat(plan["recorded_at"]),
+            )
+            if (
+                evening["account_receipt"] != previous
+                or plan["evening_receipt"] != evening_link
+                or plan["previous_session"] != str(prior_day)
+                or plan["cash_profile"] != body["cash_profile"]
+                or row["previous_receipt"] != previous
+                or plan["previous_receipt"] != previous
+                or row["plan_receipt"] != plan_link
+                or row["next_phase"] != schedule[current]
+                or row["cash_profile"] != body["cash_profile"]
+            ):
+                raise ValueError("simulation chain mismatch")
+        previous = link
+        prior_day = current
+    return row, link

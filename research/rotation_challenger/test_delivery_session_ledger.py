@@ -20,20 +20,12 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
     directory.mkdir(mode=0o700)
     clock = fx.case.clock
     r = ledger.engine
-    books = {
-        str(i): {"book": {}, "cash": 10000, "deferred": {}, "restricted": {}}
-        for i in ledger.PHASES
-    }
-    prior, link = ledger.publish(
-        directory,
-        fx.friday,
-        {"allocations": books, "cash_profile": 0, "next_phase": 0, "held_ids": {}},
-        clock.current,
-    )
+    r.paper_daily_ranked_evening(root, fx.friday)
+    prior, link = ledger.initialize_simulation(root, directory, fx.friday, extra=0)
     case = sealed_case()
     case.update(
         phase=0,
-        cash=10000,
+        cash=250000,
         pending_cash=0,
         session=str(fx.friday),
         following=str(fx.monday),
@@ -76,10 +68,15 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
         invalid_keys=set(),
         rows=[Row(symbol="A", isin="INE001A01010", open=95.0, volume=100, series="EQ")],
     )
+    previous_archive = r.paper_followup_archive
     monkeypatch.setattr(
         r,
         "paper_followup_archive",
-        lambda *a: {"state": "PRICE_VERIFIED", "archive": archive},
+        lambda *a: (
+            {"state": "PRICE_VERIFIED", "archive": archive}
+            if a[1] == fx.monday
+            else previous_archive(*a)
+        ),
     )
 
     def run(prior=fx.friday):
@@ -96,7 +93,9 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
     with pytest.raises(ValueError, match="nonadjacent"):
         run(fx.friday - timedelta(days=1))
     result = run()
-    assert result[0]["allocations"]["0"]["book"] == {"A": qty}
+    assert qty == 200
+    assert result[0]["allocations"]["0"]["book"] == {"A": int(1_000_000 * 0.005 / 95)}
+    assert ledger.account(root, directory, fx.monday, clock.current) == result
     assert result[0]["next_phase"] == 5
     first = path.read_bytes()
     clock.current += timedelta(minutes=1)
@@ -116,20 +115,12 @@ def test_plan_producer_reuses_close_without_new_selection(
     r = ledger.engine
     directory = root / "isolated"
     directory.mkdir(mode=0o700)
-    books = {
-        str(i): {"book": {}, "cash": 10000, "deferred": {}, "restricted": {}}
-        for i in ledger.PHASES
-    }
-    ledger.publish(
-        directory,
-        fx.friday,
-        {"allocations": books, "cash_profile": 0, "next_phase": 0, "held_ids": {}},
-        fx.case.clock.current,
-    )
+    r.paper_daily_ranked_evening(root, fx.friday)
+    prior, link = ledger.initialize_simulation(root, directory, fx.friday, extra=0)
     case = sealed_case()
     case.update(
         phase=0,
-        cash=10000,
+        cash=250000,
         pending_cash=0,
         session=str(fx.friday),
         following=str(fx.monday),
@@ -147,6 +138,7 @@ def test_plan_producer_reuses_close_without_new_selection(
         )
 
     monkeypatch.setattr(planner, "bind_close", source)
+    original_source = r.paper_daily_source
     watch = {
         "ranked_pool": [{"symbol": s} for s in case["ranking"]],
         "shortlist": case["shortlist"],
@@ -155,7 +147,11 @@ def test_plan_producer_reuses_close_without_new_selection(
     monkeypatch.setattr(
         r,
         "paper_daily_source",
-        lambda *a, **kw: (None, watch, {"receipt_digest": "b" * 64}, None, None),
+        lambda *a, **kw: (
+            (None, watch, {"receipt_digest": "b" * 64}, None, None)
+            if a[3].date() == fx.monday
+            else original_source(*a, **kw)
+        ),
     )
     monkeypatch.setattr(
         r, "paper_daily_action_states", lambda *_: case["action_states"]
@@ -169,3 +165,23 @@ def test_plan_producer_reuses_close_without_new_selection(
     with pytest.raises(ValueError, match="ranking"):
         ledger.plan_session(root, directory, fx.monday, morning=True)
     assert calls == [fx.friday]
+
+
+def test_private_origin(default_ranked_weekend):  # noqa: F811
+    fx = default_ranked_weekend
+    root = fx.case.root
+    directory = root / "private-test"
+    directory.mkdir(mode=0o700)
+    ledger.engine.paper_daily_ranked_evening(root, fx.friday)
+    init = ledger.initialize_simulation
+    with pytest.raises(ValueError, match="private current"):
+        init(root, directory, fx.monday, extra=0)
+    orphan = directory / "orphan"
+    orphan.touch()
+    with pytest.raises(ValueError, match="orphaned"):
+        init(root, directory, fx.friday, extra=0)
+    orphan.unlink()
+    original = init(root, directory, fx.friday, extra=25)
+    assert init(root, directory, fx.friday, extra=25) == original
+    with pytest.raises(ValueError, match="different simulation origin"):
+        init(root, directory, fx.friday, extra=0)

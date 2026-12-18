@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Isolated simulation · 18 December 2026 IST.** [Ledger](../../research/rotation_challenger/delivery_session_ledger.md) verifies initial cash and session links. Scheduled account initialization and broker sizing remain disabled.
 - **Planner authority · 18 December 2026 IST.** [Isolated decision chain](../../research/rotation_challenger/delivery_session_ledger.md#planner-linkage) binds the previous phase and book, ranking, pre-open veto and subsequent settlement. Reject resealed changes. Synthetic evidence only. Prospective inception, held events and next-session confirmation remain open.
 - **Simulation continuity · 18 December 2026 IST.** [Isolated settlement](../../research/rotation_challenger/delivery_session_ledger.md) requires adjacent sessions, a timely linked plan and completed opening evidence. Reject altered retries. Verified with synthetic inputs only. Bind an authoritative plan producer before scheduled use.
 - **Offline opening reconstruction · 18 December 2026 IST.** [All fills reproduced](../../research/rotation_challenger/delivery_open_projection_v1.md) from historical orders and event inputs at both costs. Preserve deferred sales and restricted shares across allocations. Require sealed evidence and duplicate-settlement protection before advancing paper custody.
