@@ -1,0 +1,83 @@
+{
+  "reference": "caede25cd1e994a39899afce1ef20a2bd287d6868baee327a8882873e3e5bf65",
+  "runner": "a50f4513a9cb069cb9ed3a3402d50301162356cec3c369bb5d9beeab36a1e5f0",
+  "results": [
+    {
+      "extra": 0,
+      "sales": {
+        "first_or_lower_target": 357,
+        "retained_trim": 1913,
+        "eligible_removal": 1700,
+        "outside_top_twenty": 2047,
+        "event": 122,
+        "mark_gap_exit": 46,
+        "outside_review": 9
+      },
+      "eligible_by_funding": {
+        "fully_funded": {
+          "dates": 115,
+          "sales": 196,
+          "proceeds_inr": 3702976.058452703,
+          "dates_without_new_fill": 1,
+          "dates_without_any_buy": 0
+        },
+        "part_funded": {
+          "dates": 836,
+          "sales": 1459,
+          "proceeds_inr": 62908495.96854023,
+          "dates_without_new_fill": 10,
+          "dates_without_any_buy": 5
+        },
+        "none_funded": {
+          "dates": 26,
+          "sales": 45,
+          "proceeds_inr": 2477614.2596080843,
+          "dates_without_new_fill": 26,
+          "dates_without_any_buy": 7
+        }
+      }
+    },
+    {
+      "extra": 25,
+      "sales": {
+        "first_or_lower_target": 363,
+        "retained_trim": 1894,
+        "eligible_removal": 1705,
+        "outside_top_twenty": 2045,
+        "event": 121,
+        "mark_gap_exit": 44,
+        "outside_review": 9
+      },
+      "eligible_by_funding": {
+        "fully_funded": {
+          "dates": 117,
+          "sales": 197,
+          "proceeds_inr": 3258868.8654908044,
+          "dates_without_new_fill": 1,
+          "dates_without_any_buy": 1
+        },
+        "part_funded": {
+          "dates": 839,
+          "sales": 1469,
+          "proceeds_inr": 53702103.95611898,
+          "dates_without_new_fill": 9,
+          "dates_without_any_buy": 6
+        },
+        "none_funded": {
+          "dates": 25,
+          "sales": 38,
+          "proceeds_inr": 1689918.2687179781,
+          "dates_without_new_fill": 25,
+          "dates_without_any_buy": 8
+        },
+        "none_requested": {
+          "dates": 1,
+          "sales": 1,
+          "proceeds_inr": 86.29212941899999,
+          "dates_without_new_fill": 1,
+          "dates_without_any_buy": 0
+        }
+      }
+    }
+  ]
+}
