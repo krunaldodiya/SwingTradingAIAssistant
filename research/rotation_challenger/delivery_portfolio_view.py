@@ -1,6 +1,7 @@
 """Aggregate hypothetical closing requests across all four daily allocations."""
 
 from collections import Counter, defaultdict
+from decimal import Decimal
 
 
 def group(states, issuer):
@@ -61,3 +62,49 @@ def count_close(states, issuer, tally):
         for symbol, qty in sells.items():
             if qty == state["book"][symbol]:
                 tally["allocation_exit_" + rows[issuer(symbol)]["action"]] += 1
+
+
+def exposure(rows, allocations, closes):
+    """Value requested share changes at the prior close against unchanged starting equity."""
+    held = Counter()
+    cash = Decimal(0)
+    for part in allocations.values():
+        held.update(part["book"])
+        amount = Decimal(str(part["cash"]))
+        if not amount.is_finite() or amount < 0:
+            raise ValueError("invalid allocation cash")
+        cash += amount
+    required = set(held) | {s for s, r in rows.items() if r.get("delta")}
+    marks = {s: Decimal(str(closes[s])) for s in required if s in closes}
+    if set(marks) != required or any(
+        not p.is_finite() or p <= 0 for p in marks.values()
+    ):
+        raise ValueError("missing or invalid closing valuation")
+    total = cash + sum(marks[s] * q for s, q in held.items())
+
+    def pct(value):
+        return float(round(100 * value / total, 6)) if total else None
+
+    result = {}
+    for name, row in rows.items():
+        if row["delta"] is None:
+            result[name] = None
+            continue
+        current = held[name]
+        after = current + row["delta"]
+        if (
+            row.get("held", current) != current
+            or after < 0
+            or row.get("if_filled", after) != after
+        ):
+            raise ValueError("inconsistent company share change")
+        price = marks.get(name, Decimal(0))
+        result[name] = {
+            "starting_equity_inr": float(total),
+            "starting_cash_inr": float(cash),
+            "held_pct": pct(current * price),
+            "change_pct_points": pct(row["delta"] * price),
+            "if_filled_pct": pct(after * price),
+            "if_filled_shares": after,
+        }
+    return result

@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Company exposure · 19 December 2026 IST.** [Show cumulative weights](../../research/rotation_challenger/broker_context.md#company-exposure) across allocations. Measure new eligible companies separately from shortlist length. Test adaptive allocation subject to issuer and industry limits against unchanged daily selection. Keep forced full investment out of deployment pending risk validation.
 - **Independent pre-open review · 19 December 2026 IST.** [Private research](../../research/rotation_challenger/broker_context.md#independent-pre-open-research) stays separate from sealed evening projections. Test with verified account records when available. Do not assume a GTT trigger guarantees an opening fill.
 - **Holiday handoff · 19 December 2026 IST.** [Multi-day simulation](../../research/rotation_challenger/delivery_session_ledger.md#multi-day-provisional-schedule--19-december-2026) covers up to four dates within the pinned December release. Verify actual holiday evidence and morning confirmation prospectively. January needs a separate audited source.
 - **Settlement replay · 19 December 2026 IST.** [Account load](../../research/rotation_challenger/delivery_session_ledger.md#settlement-replay-on-account-load) must independently reproduce each settled balance from archived instructions and opening evidence. Check runtime as the pilot grows. First prospective fill remains unverified.

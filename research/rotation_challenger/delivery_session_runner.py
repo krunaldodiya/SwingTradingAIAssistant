@@ -168,6 +168,9 @@ def report(root, day, *, morning, collect_notices=False):
     selection = _selection(close, row)
     books, _ = ledger.unroll(prior["allocations"], row["orders"])
     companies = delivery_portfolio_view.view(books, lambda s: s)
+    weights = delivery_portfolio_view.exposure(
+        companies, prior["allocations"], close["case"]["closes"]
+    )
     if ledger.engine.datetime.now(UTC) >= datetime.fromisoformat(row["opening"]):
         raise ValueError("late projection")
     return {
@@ -175,6 +178,7 @@ def report(root, day, *, morning, collect_notices=False):
         "status": "SIMULATED_PREOPEN",
         **selection,
         "companies": companies,
+        "exposure_at_close": weights,
         "purchase_count": sum(len(v["buys"]) for v in row["orders"].values()),
         "simulation_limits": row["orders"],
         "action_states": row["action_states"],

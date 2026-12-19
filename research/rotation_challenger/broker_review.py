@@ -223,18 +223,27 @@ def _review(
             "states": dict(before),
             "receipt": receipt,
             "provisional": company_rows(
-                saved, owned, ledger, receipt, before, states, receipt["plan"]
+                saved,
+                owned,
+                ledger,
+                receipt,
+                before,
+                states,
+                receipt["plan"],
+                case["closes"],
             ),
             "decisions": None,
         }
     brief = delivery_decisions.project(
         shadow, prior["receipt"], case, states, profile=profile
     )
-    rows = company_rows(saved, owned, ledger, receipt, before, states, brief)
+    rows = company_rows(
+        saved, owned, ledger, receipt, before, states, brief, case["closes"]
+    )
     return {"status": "SHADOW_MORNING", "decisions": rows, "orders": []}
 
 
-def company_rows(saved, owned, ledger, receipt, before, states, brief):
+def company_rows(saved, owned, ledger, receipt, before, states, brief, closes):
     sells = {r["symbol"]: r["shares"] for r in brief["reductions"]}
     buys = {
         r["symbol"]: (r["shares"], r["maximum_modeled_open_inr"])
@@ -255,7 +264,9 @@ def company_rows(saved, owned, ledger, receipt, before, states, brief):
         elif s not in rows:
             rows[s] = {"action": "NO_PURCHASE", "delta": 0}
     limits = {r["symbol"]: r["maximum_modeled_open_inr"] for r in brief["additions"]}
+    weights = portfolio.exposure(rows, ledger["allocations"], closes)
     for name, row in rows.items():
+        row["exposure_at_close"] = weights[name]
         row["reason"] = reason(name, row, ledger, receipt, before)
         if name in limits and row["action"] in {"BUY", "ADD"}:
             row["maximum_modeled_open_inr"] = limits[name]
@@ -317,6 +328,7 @@ def explain(result, context):
                 "overlap": candidates.get(name, {}).get("overlap", False),
                 "assessment": action,
                 "reasons": sorted(set(reasons)),
+                "exposure_at_close": row.get("exposure_at_close") if row else None,
                 "modeled_delta": row["delta"] if row else None,
                 "maximum_modeled_open_inr": row.get("maximum_modeled_open_inr")
                 if row

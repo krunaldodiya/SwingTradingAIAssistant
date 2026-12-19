@@ -1,7 +1,7 @@
 from collections import Counter
 
 import pytest
-from delivery_portfolio_view import count_close, view
+from delivery_portfolio_view import count_close, exposure, view
 
 
 def sample():
@@ -38,3 +38,30 @@ def test_never_net_opposed_or_mixed_identifiers():
     states[0]["pending"][0]["A"] = 2
     with pytest.raises(ValueError):
         view(states, str)
+
+
+def test_allocation_overlap_and_cash_denominator():
+    states = sample()
+    states[0]["book"] = {"A": 20, "B": 15}
+    states[1]["book"] = {"A": 30}
+    states[0]["pending"] = ({"B": 5}, {"A": (10, 103)})
+    books = {
+        str(s["sleeve"]): {"cash": (2000 if i == 0 else 0), "book": s["book"]}
+        for i, s in enumerate(states)
+    }
+    rows = view(states, lambda s: s)
+    weights = exposure(rows, books, {"A": 100, "B": 200})
+    assert weights["A"] == {
+        "starting_equity_inr": 10000,
+        "starting_cash_inr": 2000,
+        "held_pct": 50,
+        "change_pct_points": 10,
+        "if_filled_pct": 60,
+        "if_filled_shares": 60,
+    }
+    assert weights["B"]["change_pct_points"] == -10
+    assert weights["B"]["if_filled_pct"] == 20
+    rows["A"] = {"delta": None}
+    assert exposure(rows, books, {"A": 100, "B": 200})["A"] is None
+    with pytest.raises(ValueError, match="valuation"):
+        exposure(rows, books, {"B": 200})
