@@ -1,0 +1,2266 @@
+{
+  "runner": "c7e75ae6db300b94b8d1de018ce5661e7e723677a93a5f14bb64cc8308ee2e31",
+  "source": "3d8d06a1bd1da19bc620e63f5056c3dedc331a004cb9738db5a79904dafa418b",
+  "accounts": {
+    "daily_0": {
+      "periods": {
+        "2015-2026": {
+          "5": {
+            "eligible": 2955,
+            "coverage": {
+              "episodes": 41,
+              "warned": 10,
+              "signals": 502,
+              "hits": 23,
+              "all_dates": 2955,
+              "all_hits": 134
+            },
+            "triggers": 502,
+            "negative": 205,
+            "net_pct": 0.48419509744178313,
+            "matched": {
+              "n": 447,
+              "gap_pp": -0.13563941312209,
+              "median_gap_pp": 0.057008259240620696,
+              "worse": 221,
+              "warning": {
+                "return_pct": 0.4210026157108362,
+                "negative": 188,
+                "worst_path_mean_pct": -1.2232653489830039,
+                "breach_5pct": 20
+              },
+              "control": {
+                "return_pct": 0.5566420288329261,
+                "negative": 185,
+                "worst_path_mean_pct": -1.0654407377343549,
+                "breach_5pct": 11
+              }
+            },
+            "disjoint": {
+              "n": 132,
+              "gap_pp": -0.20081785523625076,
+              "median_gap_pp": 0.05894182127333947,
+              "worse": 65,
+              "warning": {
+                "return_pct": 0.5060957364859434,
+                "negative": 51,
+                "worst_path_mean_pct": -1.2123294010783696,
+                "breach_5pct": 5
+              },
+              "control": {
+                "return_pct": 0.7069135917221941,
+                "negative": 48,
+                "worst_path_mean_pct": -0.9533449454856006,
+                "breach_5pct": 3
+              }
+            },
+            "frequency_control": {
+              "observed": 10,
+              "expected": 13.38691720379969,
+              "episodes": 41
+            }
+          },
+          "20": {
+            "eligible": 2940,
+            "coverage": {
+              "episodes": 48,
+              "warned": 12,
+              "signals": 499,
+              "hits": 83,
+              "all_dates": 2940,
+              "all_hits": 530
+            },
+            "triggers": 499,
+            "negative": 210,
+            "net_pct": 1.1524157520791063,
+            "matched": {
+              "n": 402,
+              "gap_pp": -0.01227342624407258,
+              "median_gap_pp": 0.05587028544453698,
+              "worse": 197,
+              "warning": {
+                "return_pct": 1.0590723576513597,
+                "negative": 176,
+                "worst_path_mean_pct": -2.7909046515098717,
+                "breach_5pct": 72
+              },
+              "control": {
+                "return_pct": 1.0713457838954323,
+                "negative": 189,
+                "worst_path_mean_pct": -2.7888239829048618,
+                "breach_5pct": 70
+              }
+            },
+            "disjoint": {
+              "n": 48,
+              "gap_pp": 0.30859952655948114,
+              "median_gap_pp": 1.2870138182018098,
+              "worse": 18,
+              "warning": {
+                "return_pct": 1.5092196938663538,
+                "negative": 19,
+                "worst_path_mean_pct": -2.6017445268043438,
+                "breach_5pct": 8
+              },
+              "control": {
+                "return_pct": 1.2006201673068726,
+                "negative": 23,
+                "worst_path_mean_pct": -2.7518108567334445,
+                "breach_5pct": 8
+              }
+            },
+            "frequency_control": {
+              "observed": 12,
+              "expected": 19.02186806035882,
+              "episodes": 48
+            }
+          }
+        },
+        "2016-2020": {
+          "5": {
+            "eligible": 1232,
+            "coverage": {
+              "episodes": 10,
+              "warned": 2,
+              "signals": 218,
+              "hits": 8,
+              "all_dates": 1232,
+              "all_hits": 35
+            },
+            "triggers": 218,
+            "negative": 88,
+            "net_pct": 0.4197583794216255,
+            "matched": {
+              "n": 190,
+              "gap_pp": 0.2625954017189435,
+              "median_gap_pp": 0.4165135706139522,
+              "worse": 82,
+              "warning": {
+                "return_pct": 0.4572940840716169,
+                "negative": 76,
+                "worst_path_mean_pct": -1.0038691336535148,
+                "breach_5pct": 7
+              },
+              "control": {
+                "return_pct": 0.19469868235267337,
+                "negative": 89,
+                "worst_path_mean_pct": -1.0356774322977276,
+                "breach_5pct": 4
+              }
+            },
+            "disjoint": {
+              "n": 56,
+              "gap_pp": 0.2234748564143437,
+              "median_gap_pp": 0.5355671268673923,
+              "worse": 25,
+              "warning": {
+                "return_pct": 0.663257609042185,
+                "negative": 20,
+                "worst_path_mean_pct": -0.86488492355163,
+                "breach_5pct": 1
+              },
+              "control": {
+                "return_pct": 0.4397827526278412,
+                "negative": 24,
+                "worst_path_mean_pct": -0.9105834202796856,
+                "breach_5pct": 1
+              }
+            },
+            "frequency_control": {
+              "observed": 2,
+              "expected": 3.3492843845990965,
+              "episodes": 10
+            }
+          },
+          "20": {
+            "eligible": 1217,
+            "coverage": {
+              "episodes": 17,
+              "warned": 5,
+              "signals": 215,
+              "hits": 32,
+              "all_dates": 1217,
+              "all_hits": 167
+            },
+            "triggers": 215,
+            "negative": 94,
+            "net_pct": 0.7395671551354298,
+            "matched": {
+              "n": 168,
+              "gap_pp": 0.9928535577658154,
+              "median_gap_pp": 1.2870138182018098,
+              "worse": 68,
+              "warning": {
+                "return_pct": 0.9182362184069975,
+                "negative": 67,
+                "worst_path_mean_pct": -2.439496941273028,
+                "breach_5pct": 25
+              },
+              "control": {
+                "return_pct": -0.07461733935881795,
+                "negative": 89,
+                "worst_path_mean_pct": -2.762717506066938,
+                "breach_5pct": 25
+              }
+            },
+            "disjoint": {
+              "n": 20,
+              "gap_pp": -0.4820127399757913,
+              "median_gap_pp": 1.2870138182018098,
+              "worse": 9,
+              "warning": {
+                "return_pct": 0.6419198067349229,
+                "negative": 7,
+                "worst_path_mean_pct": -2.793971223472879,
+                "breach_5pct": 4
+              },
+              "control": {
+                "return_pct": 1.1239325467107142,
+                "negative": 10,
+                "worst_path_mean_pct": -1.9391045312114408,
+                "breach_5pct": 1
+              }
+            },
+            "frequency_control": {
+              "observed": 5,
+              "expected": 6.270649268152562,
+              "episodes": 17
+            }
+          }
+        },
+        "2021-2025": {
+          "5": {
+            "eligible": 1234,
+            "coverage": {
+              "episodes": 28,
+              "warned": 7,
+              "signals": 209,
+              "hits": 13,
+              "all_dates": 1234,
+              "all_hits": 87
+            },
+            "triggers": 209,
+            "negative": 87,
+            "net_pct": 0.5254135351897072,
+            "matched": {
+              "n": 182,
+              "gap_pp": -0.3908522245900038,
+              "median_gap_pp": -0.3207474460994675,
+              "worse": 98,
+              "warning": {
+                "return_pct": 0.4533963402831694,
+                "negative": 77,
+                "worst_path_mean_pct": -1.4195700759115644,
+                "breach_5pct": 11
+              },
+              "control": {
+                "return_pct": 0.8442485648731731,
+                "negative": 68,
+                "worst_path_mean_pct": -1.1269071023329762,
+                "breach_5pct": 7
+              }
+            },
+            "disjoint": {
+              "n": 55,
+              "gap_pp": -0.45467188035151046,
+              "median_gap_pp": -0.506599803222918,
+              "worse": 29,
+              "warning": {
+                "return_pct": 0.5023379616663509,
+                "negative": 22,
+                "worst_path_mean_pct": -1.4117597115859006,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 0.9570098420178615,
+                "negative": 20,
+                "worst_path_mean_pct": -0.9939333424291287,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 7,
+              "expected": 8.956680667828111,
+              "episodes": 28
+            }
+          },
+          "20": {
+            "eligible": 1219,
+            "coverage": {
+              "episodes": 24,
+              "warned": 5,
+              "signals": 205,
+              "hits": 40,
+              "all_dates": 1219,
+              "all_hits": 282
+            },
+            "triggers": 205,
+            "negative": 93,
+            "net_pct": 1.4072754140675436,
+            "matched": {
+              "n": 155,
+              "gap_pp": -1.4475892450394963,
+              "median_gap_pp": -2.531310565269962,
+              "worse": 95,
+              "warning": {
+                "return_pct": 0.9062323160929278,
+                "negative": 81,
+                "worst_path_mean_pct": -3.242903371584221,
+                "breach_5pct": 33
+              },
+              "control": {
+                "return_pct": 2.353821561132424,
+                "negative": 61,
+                "worst_path_mean_pct": -3.029910562279195,
+                "breach_5pct": 38
+              }
+            },
+            "disjoint": {
+              "n": 20,
+              "gap_pp": -1.776637537150729,
+              "median_gap_pp": -1.711667094998176,
+              "worse": 12,
+              "warning": {
+                "return_pct": 0.93511763829075,
+                "negative": 12,
+                "worst_path_mean_pct": -3.026048252780831,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 2.7117551754414793,
+                "negative": 9,
+                "worst_path_mean_pct": -3.104644647037765,
+                "breach_5pct": 5
+              }
+            },
+            "frequency_control": {
+              "observed": 5,
+              "expected": 9.615410283984199,
+              "episodes": 24
+            }
+          }
+        },
+        "2016-2025": {
+          "5": {
+            "eligible": 2472,
+            "coverage": {
+              "episodes": 38,
+              "warned": 9,
+              "signals": 427,
+              "hits": 21,
+              "all_dates": 2472,
+              "all_hits": 122
+            },
+            "triggers": 427,
+            "negative": 175,
+            "net_pct": 0.47147249547672876,
+            "matched": {
+              "n": 379,
+              "gap_pp": -0.09502392950394592,
+              "median_gap_pp": 0.10735634551300999,
+              "worse": 185,
+              "warning": {
+                "return_pct": 0.4657266013706296,
+                "negative": 156,
+                "worst_path_mean_pct": -1.2064898129999488,
+                "breach_5pct": 18
+              },
+              "control": {
+                "return_pct": 0.5607505308745755,
+                "negative": 157,
+                "worst_path_mean_pct": -1.0769900665869192,
+                "breach_5pct": 11
+              }
+            },
+            "disjoint": {
+              "n": 111,
+              "gap_pp": -0.16287868408379005,
+              "median_gap_pp": 0.007457534396682064,
+              "worse": 55,
+              "warning": {
+                "return_pct": 0.5636489192117026,
+                "negative": 43,
+                "worst_path_mean_pct": -1.1611574247730865,
+                "breach_5pct": 4
+              },
+              "control": {
+                "return_pct": 0.7265276032954926,
+                "negative": 43,
+                "worst_path_mean_pct": -0.9421646595650707,
+                "breach_5pct": 3
+              }
+            },
+            "frequency_control": {
+              "observed": 9,
+              "expected": 12.28853655570654,
+              "episodes": 38
+            }
+          },
+          "20": {
+            "eligible": 2457,
+            "coverage": {
+              "episodes": 41,
+              "warned": 10,
+              "signals": 423,
+              "hits": 72,
+              "all_dates": 2457,
+              "all_hits": 450
+            },
+            "triggers": 423,
+            "negative": 187,
+            "net_pct": 1.1038242138788579,
+            "matched": {
+              "n": 335,
+              "gap_pp": -0.09652330231202008,
+              "median_gap_pp": -0.1618777764820445,
+              "worse": 169,
+              "warning": {
+                "return_pct": 1.1809091134817635,
+                "negative": 148,
+                "worst_path_mean_pct": -2.771012911169696,
+                "breach_5pct": 58
+              },
+              "control": {
+                "return_pct": 1.2774324157937837,
+                "negative": 151,
+                "worst_path_mean_pct": -2.8453328367941015,
+                "breach_5pct": 63
+              }
+            },
+            "disjoint": {
+              "n": 41,
+              "gap_pp": 0.4239378844355316,
+              "median_gap_pp": 1.2991955449305093,
+              "worse": 16,
+              "warning": {
+                "return_pct": 1.537468559632097,
+                "negative": 17,
+                "worst_path_mean_pct": -2.834374110158756,
+                "breach_5pct": 8
+              },
+              "control": {
+                "return_pct": 1.1135306751965652,
+                "negative": 20,
+                "worst_path_mean_pct": -2.773622343075444,
+                "breach_5pct": 7
+              }
+            },
+            "frequency_control": {
+              "observed": 10,
+              "expected": 16.04791512067531,
+              "episodes": 41
+            }
+          }
+        },
+        "2022-2025": {
+          "5": {
+            "eligible": 986,
+            "coverage": {
+              "episodes": 22,
+              "warned": 6,
+              "signals": 172,
+              "hits": 11,
+              "all_dates": 986,
+              "all_hits": 71
+            },
+            "triggers": 172,
+            "negative": 76,
+            "net_pct": 0.29314210053473394,
+            "matched": {
+              "n": 147,
+              "gap_pp": -0.3933015340004288,
+              "median_gap_pp": -0.31099197579103066,
+              "worse": 80,
+              "warning": {
+                "return_pct": 0.1795471253423887,
+                "negative": 66,
+                "worst_path_mean_pct": -1.5169284761062214,
+                "breach_5pct": 9
+              },
+              "control": {
+                "return_pct": 0.5728486593428175,
+                "negative": 59,
+                "worst_path_mean_pct": -1.1665874526476696,
+                "breach_5pct": 7
+              }
+            },
+            "disjoint": {
+              "n": 42,
+              "gap_pp": -0.4570831218379093,
+              "median_gap_pp": -0.12173306282271534,
+              "worse": 21,
+              "warning": {
+                "return_pct": 0.12196010322530063,
+                "negative": 20,
+                "worst_path_mean_pct": -1.6402758571745482,
+                "breach_5pct": 2
+              },
+              "control": {
+                "return_pct": 0.5790432250632099,
+                "negative": 16,
+                "worst_path_mean_pct": -1.1282509381384966,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 7.0397090984641055,
+              "episodes": 22
+            }
+          },
+          "20": {
+            "eligible": 971,
+            "coverage": {
+              "episodes": 19,
+              "warned": 5,
+              "signals": 168,
+              "hits": 36,
+              "all_dates": 971,
+              "all_hits": 236
+            },
+            "triggers": 168,
+            "negative": 83,
+            "net_pct": 0.6921212228372537,
+            "matched": {
+              "n": 121,
+              "gap_pp": -0.6174886452452334,
+              "median_gap_pp": -1.089162052476611,
+              "worse": 68,
+              "warning": {
+                "return_pct": 0.47213921256048946,
+                "negative": 67,
+                "worst_path_mean_pct": -3.336362098038045,
+                "breach_5pct": 25
+              },
+              "control": {
+                "return_pct": 1.0896278578057228,
+                "negative": 55,
+                "worst_path_mean_pct": -3.359715365741326,
+                "breach_5pct": 33
+              }
+            },
+            "disjoint": {
+              "n": 17,
+              "gap_pp": -1.2196053316741242,
+              "median_gap_pp": -1.7038952351927095,
+              "worse": 10,
+              "warning": {
+                "return_pct": 0.04362196114737948,
+                "negative": 10,
+                "worst_path_mean_pct": -3.6880748857559555,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 1.2632272928215036,
+                "negative": 9,
+                "worst_path_mean_pct": -3.349650784331306,
+                "breach_5pct": 5
+              }
+            },
+            "frequency_control": {
+              "observed": 5,
+              "expected": 8.412936254845503,
+              "episodes": 19
+            }
+          }
+        }
+      },
+      "unknown": 2
+    },
+    "daily_25": {
+      "periods": {
+        "2015-2026": {
+          "5": {
+            "eligible": 2955,
+            "coverage": {
+              "episodes": 43,
+              "warned": 10,
+              "signals": 499,
+              "hits": 23,
+              "all_dates": 2955,
+              "all_hits": 138
+            },
+            "triggers": 499,
+            "negative": 205,
+            "net_pct": 0.43438152256466206,
+            "matched": {
+              "n": 445,
+              "gap_pp": -0.05723747890561537,
+              "median_gap_pp": 0.08611808775267349,
+              "worse": 218,
+              "warning": {
+                "return_pct": 0.39049395531105496,
+                "negative": 188,
+                "worst_path_mean_pct": -1.2318812034066755,
+                "breach_5pct": 19
+              },
+              "control": {
+                "return_pct": 0.4477314342166703,
+                "negative": 187,
+                "worst_path_mean_pct": -1.103966514747953,
+                "breach_5pct": 15
+              }
+            },
+            "disjoint": {
+              "n": 132,
+              "gap_pp": -0.40403902082499926,
+              "median_gap_pp": -0.18645983969112212,
+              "worse": 69,
+              "warning": {
+                "return_pct": 0.4184435928999376,
+                "negative": 51,
+                "worst_path_mean_pct": -1.2649249424592164,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 0.8224826137249368,
+                "negative": 42,
+                "worst_path_mean_pct": -0.9230901085057293,
+                "breach_5pct": 3
+              }
+            },
+            "frequency_control": {
+              "observed": 10,
+              "expected": 13.985625767505995,
+              "episodes": 43
+            }
+          },
+          "20": {
+            "eligible": 2940,
+            "coverage": {
+              "episodes": 48,
+              "warned": 11,
+              "signals": 496,
+              "hits": 87,
+              "all_dates": 2940,
+              "all_hits": 553
+            },
+            "triggers": 496,
+            "negative": 220,
+            "net_pct": 0.9231050087334567,
+            "matched": {
+              "n": 398,
+              "gap_pp": -0.036454996141942614,
+              "median_gap_pp": -0.01698227859866508,
+              "worse": 199,
+              "warning": {
+                "return_pct": 0.7429028729188073,
+                "negative": 184,
+                "worst_path_mean_pct": -2.8913502130683537,
+                "breach_5pct": 75
+              },
+              "control": {
+                "return_pct": 0.7793578690607499,
+                "negative": 197,
+                "worst_path_mean_pct": -2.9092064142456127,
+                "breach_5pct": 77
+              }
+            },
+            "disjoint": {
+              "n": 47,
+              "gap_pp": -0.338011983644139,
+              "median_gap_pp": -0.0444120452782748,
+              "worse": 24,
+              "warning": {
+                "return_pct": 0.8830454016654706,
+                "negative": 21,
+                "worst_path_mean_pct": -2.982183313960979,
+                "breach_5pct": 7
+              },
+              "control": {
+                "return_pct": 1.2210573853096096,
+                "negative": 24,
+                "worst_path_mean_pct": -2.9365167904829836,
+                "breach_5pct": 8
+              }
+            },
+            "frequency_control": {
+              "observed": 11,
+              "expected": 19.1945322231633,
+              "episodes": 48
+            }
+          }
+        },
+        "2016-2020": {
+          "5": {
+            "eligible": 1232,
+            "coverage": {
+              "episodes": 10,
+              "warned": 2,
+              "signals": 216,
+              "hits": 8,
+              "all_dates": 1232,
+              "all_hits": 35
+            },
+            "triggers": 216,
+            "negative": 89,
+            "net_pct": 0.33214043756688505,
+            "matched": {
+              "n": 189,
+              "gap_pp": 0.20931935005278354,
+              "median_gap_pp": 0.34162115483652444,
+              "worse": 82,
+              "warning": {
+                "return_pct": 0.3848016375601298,
+                "negative": 78,
+                "worst_path_mean_pct": -1.008981230118179,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 0.17548228750734632,
+                "negative": 88,
+                "worst_path_mean_pct": -1.027559305120253,
+                "breach_5pct": 5
+              }
+            },
+            "disjoint": {
+              "n": 55,
+              "gap_pp": -0.1809836160489904,
+              "median_gap_pp": -0.04712894231320153,
+              "worse": 28,
+              "warning": {
+                "return_pct": 0.5426682152600414,
+                "negative": 22,
+                "worst_path_mean_pct": -0.9136957894694471,
+                "breach_5pct": 1
+              },
+              "control": {
+                "return_pct": 0.7236518313090319,
+                "negative": 18,
+                "worst_path_mean_pct": -0.7589816933985783,
+                "breach_5pct": 0
+              }
+            },
+            "frequency_control": {
+              "observed": 2,
+              "expected": 3.287514367189187,
+              "episodes": 10
+            }
+          },
+          "20": {
+            "eligible": 1217,
+            "coverage": {
+              "episodes": 17,
+              "warned": 4,
+              "signals": 213,
+              "hits": 34,
+              "all_dates": 1217,
+              "all_hits": 178
+            },
+            "triggers": 213,
+            "negative": 100,
+            "net_pct": 0.454551568123437,
+            "matched": {
+              "n": 165,
+              "gap_pp": 0.9472374569282676,
+              "median_gap_pp": 1.1873229849043043,
+              "worse": 70,
+              "warning": {
+                "return_pct": 0.5868294852359869,
+                "negative": 70,
+                "worst_path_mean_pct": -2.5725053206859507,
+                "breach_5pct": 26
+              },
+              "control": {
+                "return_pct": -0.3604079716922807,
+                "negative": 92,
+                "worst_path_mean_pct": -2.8758840099074514,
+                "breach_5pct": 27
+              }
+            },
+            "disjoint": {
+              "n": 20,
+              "gap_pp": -0.7016685479499962,
+              "median_gap_pp": -0.5997954803997674,
+              "worse": 13,
+              "warning": {
+                "return_pct": 0.26681298564901473,
+                "negative": 10,
+                "worst_path_mean_pct": -2.5741774875083165,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 0.9684815335990111,
+                "negative": 10,
+                "worst_path_mean_pct": -2.2773193542954857,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 4,
+              "expected": 5.913147346426832,
+              "episodes": 17
+            }
+          }
+        },
+        "2021-2025": {
+          "5": {
+            "eligible": 1234,
+            "coverage": {
+              "episodes": 29,
+              "warned": 7,
+              "signals": 208,
+              "hits": 13,
+              "all_dates": 1234,
+              "all_hits": 90
+            },
+            "triggers": 208,
+            "negative": 87,
+            "net_pct": 0.5102834305740059,
+            "matched": {
+              "n": 182,
+              "gap_pp": -0.23547623174923918,
+              "median_gap_pp": -0.28740167972247654,
+              "worse": 97,
+              "warning": {
+                "return_pct": 0.4459105679389694,
+                "negative": 78,
+                "worst_path_mean_pct": -1.4457750287542548,
+                "breach_5pct": 11
+              },
+              "control": {
+                "return_pct": 0.6813867996882086,
+                "negative": 70,
+                "worst_path_mean_pct": -1.186439749677472,
+                "breach_5pct": 9
+              }
+            },
+            "disjoint": {
+              "n": 55,
+              "gap_pp": -0.474020266215629,
+              "median_gap_pp": -0.46606026312396853,
+              "worse": 31,
+              "warning": {
+                "return_pct": 0.4695057292869056,
+                "negative": 22,
+                "worst_path_mean_pct": -1.4937442649832386,
+                "breach_5pct": 4
+              },
+              "control": {
+                "return_pct": 0.9435259955025346,
+                "negative": 18,
+                "worst_path_mean_pct": -0.9591576064394431,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 7,
+              "expected": 9.459609917245087,
+              "episodes": 29
+            }
+          },
+          "20": {
+            "eligible": 1219,
+            "coverage": {
+              "episodes": 24,
+              "warned": 5,
+              "signals": 204,
+              "hits": 42,
+              "all_dates": 1219,
+              "all_hits": 290
+            },
+            "triggers": 204,
+            "negative": 94,
+            "net_pct": 1.2006226175302739,
+            "matched": {
+              "n": 155,
+              "gap_pp": -1.5549289142036928,
+              "median_gap_pp": -2.407870700733139,
+              "worse": 97,
+              "warning": {
+                "return_pct": 0.5836870330699295,
+                "negative": 82,
+                "worst_path_mean_pct": -3.317071847425136,
+                "breach_5pct": 34
+              },
+              "control": {
+                "return_pct": 2.1386159472736224,
+                "negative": 62,
+                "worst_path_mean_pct": -3.0656442948097666,
+                "breach_5pct": 40
+              }
+            },
+            "disjoint": {
+              "n": 20,
+              "gap_pp": -2.883465939529192,
+              "median_gap_pp": -3.041349974857754,
+              "worse": 14,
+              "warning": {
+                "return_pct": 0.5733489653337038,
+                "negative": 10,
+                "worst_path_mean_pct": -3.4960771473456105,
+                "breach_5pct": 4
+              },
+              "control": {
+                "return_pct": 3.4568149048628953,
+                "negative": 8,
+                "worst_path_mean_pct": -2.6730171756045094,
+                "breach_5pct": 3
+              }
+            },
+            "frequency_control": {
+              "observed": 5,
+              "expected": 10.050224042822496,
+              "episodes": 24
+            }
+          }
+        },
+        "2016-2025": {
+          "5": {
+            "eligible": 2472,
+            "coverage": {
+              "episodes": 39,
+              "warned": 9,
+              "signals": 424,
+              "hits": 21,
+              "all_dates": 2472,
+              "all_hits": 125
+            },
+            "triggers": 424,
+            "negative": 176,
+            "net_pct": 0.4195313397967934,
+            "matched": {
+              "n": 377,
+              "gap_pp": -0.014428905087014972,
+              "median_gap_pp": 0.17110606069270506,
+              "worse": 182,
+              "warning": {
+                "return_pct": 0.4302533300645163,
+                "negative": 158,
+                "worst_path_mean_pct": -1.218509454176711,
+                "breach_5pct": 17
+              },
+              "control": {
+                "return_pct": 0.44468223515153127,
+                "negative": 159,
+                "worst_path_mean_pct": -1.1143726046109361,
+                "breach_5pct": 15
+              }
+            },
+            "disjoint": {
+              "n": 111,
+              "gap_pp": -0.3912552697234563,
+              "median_gap_pp": -0.20373929781700717,
+              "worse": 59,
+              "warning": {
+                "return_pct": 0.4805634796311241,
+                "negative": 44,
+                "worst_path_mean_pct": -1.2316618120775187,
+                "breach_5pct": 5
+              },
+              "control": {
+                "return_pct": 0.8718187493545805,
+                "negative": 36,
+                "worst_path_mean_pct": -0.90102618580068,
+                "breach_5pct": 3
+              }
+            },
+            "frequency_control": {
+              "observed": 9,
+              "expected": 12.729924468401665,
+              "episodes": 39
+            }
+          },
+          "20": {
+            "eligible": 2457,
+            "coverage": {
+              "episodes": 41,
+              "warned": 9,
+              "signals": 420,
+              "hits": 76,
+              "all_dates": 2457,
+              "all_hits": 469
+            },
+            "triggers": 420,
+            "negative": 194,
+            "net_pct": 0.8590732439206229,
+            "matched": {
+              "n": 331,
+              "gap_pp": -0.13526008421783473,
+              "median_gap_pp": -0.25907462651075797,
+              "worse": 172,
+              "warning": {
+                "return_pct": 0.8306504837744222,
+                "negative": 153,
+                "worst_path_mean_pct": -2.871137827060559,
+                "breach_5pct": 60
+              },
+              "control": {
+                "return_pct": 0.9659105679922569,
+                "negative": 157,
+                "worst_path_mean_pct": -2.9473212277114293,
+                "breach_5pct": 69
+              }
+            },
+            "disjoint": {
+              "n": 40,
+              "gap_pp": -0.4036261374738734,
+              "median_gap_pp": -0.381423993694352,
+              "worse": 23,
+              "warning": {
+                "return_pct": 0.9133633819744471,
+                "negative": 18,
+                "worst_path_mean_pct": -2.8428301088665564,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 1.3169895194483205,
+                "negative": 20,
+                "worst_path_mean_pct": -2.956424929514067,
+                "breach_5pct": 8
+              }
+            },
+            "frequency_control": {
+              "observed": 9,
+              "expected": 16.1228372709115,
+              "episodes": 41
+            }
+          }
+        },
+        "2022-2025": {
+          "5": {
+            "eligible": 986,
+            "coverage": {
+              "episodes": 23,
+              "warned": 6,
+              "signals": 172,
+              "hits": 11,
+              "all_dates": 986,
+              "all_hits": 74
+            },
+            "triggers": 172,
+            "negative": 77,
+            "net_pct": 0.26740010638647393,
+            "matched": {
+              "n": 148,
+              "gap_pp": -0.2991875815541511,
+              "median_gap_pp": -0.3797373893922873,
+              "worse": 80,
+              "warning": {
+                "return_pct": 0.1746392444550112,
+                "negative": 67,
+                "worst_path_mean_pct": -1.5362835864182853,
+                "breach_5pct": 9
+              },
+              "control": {
+                "return_pct": 0.47382682600916226,
+                "negative": 60,
+                "worst_path_mean_pct": -1.18441917993158,
+                "breach_5pct": 8
+              }
+            },
+            "disjoint": {
+              "n": 42,
+              "gap_pp": -0.7389840443467944,
+              "median_gap_pp": -0.4356458670266017,
+              "worse": 23,
+              "warning": {
+                "return_pct": -0.0783907565370358,
+                "negative": 19,
+                "worst_path_mean_pct": -1.7082654271687272,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 0.6605932878097586,
+                "negative": 15,
+                "worst_path_mean_pct": -1.0600929505680388,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 7.586480686130018,
+              "episodes": 23
+            }
+          },
+          "20": {
+            "eligible": 971,
+            "coverage": {
+              "episodes": 19,
+              "warned": 5,
+              "signals": 168,
+              "hits": 39,
+              "all_dates": 971,
+              "all_hits": 244
+            },
+            "triggers": 168,
+            "negative": 84,
+            "net_pct": 0.49312656801633115,
+            "matched": {
+              "n": 121,
+              "gap_pp": -0.8296295231194467,
+              "median_gap_pp": -1.593965905290351,
+              "worse": 71,
+              "warning": {
+                "return_pct": 0.08622641887609625,
+                "negative": 68,
+                "worst_path_mean_pct": -3.4313718253190073,
+                "breach_5pct": 27
+              },
+              "control": {
+                "return_pct": 0.9158559419955431,
+                "negative": 55,
+                "worst_path_mean_pct": -3.3405262831891607,
+                "breach_5pct": 34
+              }
+            },
+            "disjoint": {
+              "n": 16,
+              "gap_pp": -1.3582366339538172,
+              "median_gap_pp": -1.1973144058514962,
+              "worse": 9,
+              "warning": {
+                "return_pct": -0.22938430726770762,
+                "negative": 8,
+                "worst_path_mean_pct": -3.92053268742035,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 1.12885232668611,
+                "negative": 9,
+                "worst_path_mean_pct": -3.259722465099426,
+                "breach_5pct": 4
+              }
+            },
+            "frequency_control": {
+              "observed": 5,
+              "expected": 8.876769541714676,
+              "episodes": 19
+            }
+          }
+        }
+      },
+      "unknown": 2
+    },
+    "selective_0": {
+      "periods": {
+        "2015-2026": {
+          "5": {
+            "eligible": 2955,
+            "coverage": {
+              "episodes": 44,
+              "warned": 10,
+              "signals": 502,
+              "hits": 24,
+              "all_dates": 2955,
+              "all_hits": 144
+            },
+            "triggers": 502,
+            "negative": 204,
+            "net_pct": 0.4827294475572322,
+            "matched": {
+              "n": 444,
+              "gap_pp": -0.2048943311349395,
+              "median_gap_pp": 0.013884356496818295,
+              "worse": 221,
+              "warning": {
+                "return_pct": 0.42072682385031557,
+                "negative": 184,
+                "worst_path_mean_pct": -1.2638156993132577,
+                "breach_5pct": 21
+              },
+              "control": {
+                "return_pct": 0.6256211549852551,
+                "negative": 181,
+                "worst_path_mean_pct": -1.0452070073929833,
+                "breach_5pct": 10
+              }
+            },
+            "disjoint": {
+              "n": 131,
+              "gap_pp": -0.550790058295394,
+              "median_gap_pp": -0.21913507024047263,
+              "worse": 67,
+              "warning": {
+                "return_pct": 0.344247598589063,
+                "negative": 56,
+                "worst_path_mean_pct": -1.4123045801773462,
+                "breach_5pct": 7
+              },
+              "control": {
+                "return_pct": 0.8950376568844571,
+                "negative": 46,
+                "worst_path_mean_pct": -0.9230698503073718,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 10,
+              "expected": 13.829866472194308,
+              "episodes": 44
+            }
+          },
+          "20": {
+            "eligible": 2940,
+            "coverage": {
+              "episodes": 48,
+              "warned": 13,
+              "signals": 499,
+              "hits": 90,
+              "all_dates": 2940,
+              "all_hits": 541
+            },
+            "triggers": 499,
+            "negative": 204,
+            "net_pct": 1.2377188821432357,
+            "matched": {
+              "n": 405,
+              "gap_pp": -0.014604343183644588,
+              "median_gap_pp": 0.11683524065631001,
+              "worse": 198,
+              "warning": {
+                "return_pct": 1.2286461944307019,
+                "negative": 168,
+                "worst_path_mean_pct": -2.798635164219579,
+                "breach_5pct": 75
+              },
+              "control": {
+                "return_pct": 1.2432505376143466,
+                "negative": 176,
+                "worst_path_mean_pct": -2.826441700769654,
+                "breach_5pct": 66
+              }
+            },
+            "disjoint": {
+              "n": 48,
+              "gap_pp": 0.0194089803087857,
+              "median_gap_pp": 0.884093723448004,
+              "worse": 21,
+              "warning": {
+                "return_pct": 1.6890784573214814,
+                "negative": 19,
+                "worst_path_mean_pct": -2.3322111820042397,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 1.6696694770126959,
+                "negative": 20,
+                "worst_path_mean_pct": -2.8356612104800116,
+                "breach_5pct": 8
+              }
+            },
+            "frequency_control": {
+              "observed": 13,
+              "expected": 18.82614420556204,
+              "episodes": 48
+            }
+          }
+        },
+        "2016-2020": {
+          "5": {
+            "eligible": 1232,
+            "coverage": {
+              "episodes": 11,
+              "warned": 2,
+              "signals": 219,
+              "hits": 8,
+              "all_dates": 1232,
+              "all_hits": 39
+            },
+            "triggers": 219,
+            "negative": 90,
+            "net_pct": 0.3825267844943015,
+            "matched": {
+              "n": 189,
+              "gap_pp": 0.0770539987448165,
+              "median_gap_pp": 0.271388143388096,
+              "worse": 88,
+              "warning": {
+                "return_pct": 0.4356972730969525,
+                "negative": 78,
+                "worst_path_mean_pct": -1.030866460517144,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 0.358643274352136,
+                "negative": 86,
+                "worst_path_mean_pct": -0.9796792673334592,
+                "breach_5pct": 3
+              }
+            },
+            "disjoint": {
+              "n": 57,
+              "gap_pp": 0.03516483614205761,
+              "median_gap_pp": 0.11397716041021688,
+              "worse": 28,
+              "warning": {
+                "return_pct": 0.5548506011180333,
+                "negative": 25,
+                "worst_path_mean_pct": -0.9532632472671149,
+                "breach_5pct": 0
+              },
+              "control": {
+                "return_pct": 0.5196857649759756,
+                "negative": 23,
+                "worst_path_mean_pct": -0.8185472842538494,
+                "breach_5pct": 1
+              }
+            },
+            "frequency_control": {
+              "observed": 2,
+              "expected": 3.4723920549595078,
+              "episodes": 11
+            }
+          },
+          "20": {
+            "eligible": 1217,
+            "coverage": {
+              "episodes": 17,
+              "warned": 5,
+              "signals": 216,
+              "hits": 34,
+              "all_dates": 1217,
+              "all_hits": 171
+            },
+            "triggers": 216,
+            "negative": 90,
+            "net_pct": 0.7780770629192408,
+            "matched": {
+              "n": 171,
+              "gap_pp": 0.9107859918797063,
+              "median_gap_pp": 1.2308797861973142,
+              "worse": 69,
+              "warning": {
+                "return_pct": 1.118433462733379,
+                "negative": 62,
+                "worst_path_mean_pct": -2.4065476794742393,
+                "breach_5pct": 26
+              },
+              "control": {
+                "return_pct": 0.20764747085367255,
+                "negative": 80,
+                "worst_path_mean_pct": -2.6422705394532024,
+                "breach_5pct": 19
+              }
+            },
+            "disjoint": {
+              "n": 19,
+              "gap_pp": 0.9739542243392844,
+              "median_gap_pp": 1.5451457372456456,
+              "worse": 8,
+              "warning": {
+                "return_pct": 1.1531676765219128,
+                "negative": 7,
+                "worst_path_mean_pct": -2.3990273553500487,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 0.17921345218262846,
+                "negative": 10,
+                "worst_path_mean_pct": -2.890420422513185,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 5,
+              "expected": 6.223898895779557,
+              "episodes": 17
+            }
+          }
+        },
+        "2021-2025": {
+          "5": {
+            "eligible": 1234,
+            "coverage": {
+              "episodes": 30,
+              "warned": 7,
+              "signals": 207,
+              "hits": 14,
+              "all_dates": 1234,
+              "all_hits": 93
+            },
+            "triggers": 207,
+            "negative": 84,
+            "net_pct": 0.5641729430774504,
+            "matched": {
+              "n": 182,
+              "gap_pp": -0.42399856383516654,
+              "median_gap_pp": -0.09508467371743823,
+              "worse": 94,
+              "warning": {
+                "return_pct": 0.4547609861266487,
+                "negative": 74,
+                "worst_path_mean_pct": -1.4765572169276397,
+                "breach_5pct": 12
+              },
+              "control": {
+                "return_pct": 0.8787595499618154,
+                "negative": 69,
+                "worst_path_mean_pct": -1.1481200606691628,
+                "breach_5pct": 7
+              }
+            },
+            "disjoint": {
+              "n": 54,
+              "gap_pp": -1.3431775284216088,
+              "median_gap_pp": -0.9891433193907395,
+              "worse": 31,
+              "warning": {
+                "return_pct": 0.15386697203534302,
+                "negative": 24,
+                "worst_path_mean_pct": -1.8242005513009232,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 1.4970445004569517,
+                "negative": 15,
+                "worst_path_mean_pct": -0.9216685735415164,
+                "breach_5pct": 1
+              }
+            },
+            "frequency_control": {
+              "observed": 7,
+              "expected": 9.280161677780804,
+              "episodes": 30
+            }
+          },
+          "20": {
+            "eligible": 1219,
+            "coverage": {
+              "episodes": 24,
+              "warned": 6,
+              "signals": 203,
+              "hits": 45,
+              "all_dates": 1219,
+              "all_hits": 289
+            },
+            "triggers": 203,
+            "negative": 89,
+            "net_pct": 1.5803765611058367,
+            "matched": {
+              "n": 157,
+              "gap_pp": -1.2361919009178155,
+              "median_gap_pp": -1.811136074374553,
+              "worse": 92,
+              "warning": {
+                "return_pct": 1.0382535096351744,
+                "negative": 79,
+                "worst_path_mean_pct": -3.315884416496932,
+                "breach_5pct": 36
+              },
+              "control": {
+                "return_pct": 2.27444541055299,
+                "negative": 63,
+                "worst_path_mean_pct": -3.2979556106859667,
+                "breach_5pct": 41
+              }
+            },
+            "disjoint": {
+              "n": 20,
+              "gap_pp": -0.8770404378768099,
+              "median_gap_pp": -0.32543369566625513,
+              "worse": 10,
+              "warning": {
+                "return_pct": 2.2697510607567635,
+                "negative": 9,
+                "worst_path_mean_pct": -2.4085473901278585,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 3.146791498633574,
+                "negative": 7,
+                "worst_path_mean_pct": -2.9631565243146882,
+                "breach_5pct": 5
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 9.291949341809815,
+              "episodes": 24
+            }
+          }
+        },
+        "2016-2025": {
+          "5": {
+            "eligible": 2472,
+            "coverage": {
+              "episodes": 41,
+              "warned": 9,
+              "signals": 426,
+              "hits": 22,
+              "all_dates": 2472,
+              "all_hits": 132
+            },
+            "triggers": 426,
+            "negative": 174,
+            "net_pct": 0.47079146718611325,
+            "matched": {
+              "n": 377,
+              "gap_pp": -0.1847070832782426,
+              "median_gap_pp": 0.053173358203739696,
+              "worse": 185,
+              "warning": {
+                "return_pct": 0.45960325046065537,
+                "negative": 155,
+                "worst_path_mean_pct": -1.2514425473232522,
+                "breach_5pct": 18
+              },
+              "control": {
+                "return_pct": 0.6443103337388979,
+                "negative": 155,
+                "worst_path_mean_pct": -1.0547137864383824,
+                "breach_5pct": 10
+              }
+            },
+            "disjoint": {
+              "n": 111,
+              "gap_pp": -0.7098091418636701,
+              "median_gap_pp": -0.36973089657887925,
+              "worse": 59,
+              "warning": {
+                "return_pct": 0.28799886234686134,
+                "negative": 50,
+                "worst_path_mean_pct": -1.4141647923228422,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 0.9978080042105313,
+                "negative": 38,
+                "worst_path_mean_pct": -0.8666417025157717,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 9,
+              "expected": 12.735322256350548,
+              "episodes": 41
+            }
+          },
+          "20": {
+            "eligible": 2457,
+            "coverage": {
+              "episodes": 41,
+              "warned": 11,
+              "signals": 422,
+              "hits": 79,
+              "all_dates": 2457,
+              "all_hits": 461
+            },
+            "triggers": 422,
+            "negative": 179,
+            "net_pct": 1.2047565582791881,
+            "matched": {
+              "n": 340,
+              "gap_pp": -0.06594480658957631,
+              "median_gap_pp": 0.09860624263142159,
+              "worse": 168,
+              "warning": {
+                "return_pct": 1.3379776424116052,
+                "negative": 141,
+                "worst_path_mean_pct": -2.790480290820643,
+                "breach_5pct": 62
+              },
+              "control": {
+                "return_pct": 1.4039224490011815,
+                "negative": 143,
+                "worst_path_mean_pct": -2.8980937391238397,
+                "breach_5pct": 60
+              }
+            },
+            "disjoint": {
+              "n": 40,
+              "gap_pp": -0.06562576111774213,
+              "median_gap_pp": 1.3141332207231404,
+              "worse": 18,
+              "warning": {
+                "return_pct": 1.7351651666462236,
+                "negative": 16,
+                "worst_path_mean_pct": -2.3438116888552023,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 1.8007909277639655,
+                "negative": 17,
+                "worst_path_mean_pct": -2.8619757355223143,
+                "breach_5pct": 7
+              }
+            },
+            "frequency_control": {
+              "observed": 11,
+              "expected": 15.677488238359881,
+              "episodes": 41
+            }
+          }
+        },
+        "2022-2025": {
+          "5": {
+            "eligible": 986,
+            "coverage": {
+              "episodes": 23,
+              "warned": 6,
+              "signals": 170,
+              "hits": 12,
+              "all_dates": 986,
+              "all_hits": 76
+            },
+            "triggers": 170,
+            "negative": 73,
+            "net_pct": 0.30755030387726157,
+            "matched": {
+              "n": 149,
+              "gap_pp": -0.4166620309516921,
+              "median_gap_pp": -0.11331816391273453,
+              "worse": 78,
+              "warning": {
+                "return_pct": 0.1870142281783901,
+                "negative": 64,
+                "worst_path_mean_pct": -1.5733732210872637,
+                "breach_5pct": 10
+              },
+              "control": {
+                "return_pct": 0.6036762591300823,
+                "negative": 60,
+                "worst_path_mean_pct": -1.1783058852966137,
+                "breach_5pct": 7
+              }
+            },
+            "disjoint": {
+              "n": 42,
+              "gap_pp": -1.8777213583550243,
+              "median_gap_pp": -1.0526664673166986,
+              "worse": 26,
+              "warning": {
+                "return_pct": -0.5358357287505205,
+                "negative": 21,
+                "worst_path_mean_pct": -2.0924137212851694,
+                "breach_5pct": 5
+              },
+              "control": {
+                "return_pct": 1.3418856296045039,
+                "negative": 12,
+                "worst_path_mean_pct": -0.9540245751989738,
+                "breach_5pct": 1
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 7.213996560029697,
+              "episodes": 23
+            }
+          },
+          "20": {
+            "eligible": 971,
+            "coverage": {
+              "episodes": 19,
+              "warned": 6,
+              "signals": 166,
+              "hits": 42,
+              "all_dates": 971,
+              "all_hits": 246
+            },
+            "triggers": 166,
+            "negative": 81,
+            "net_pct": 0.7812291373777994,
+            "matched": {
+              "n": 123,
+              "gap_pp": -0.5389901667594664,
+              "median_gap_pp": -1.116363332109871,
+              "worse": 68,
+              "warning": {
+                "return_pct": 0.5060059735420886,
+                "negative": 67,
+                "worst_path_mean_pct": -3.4309422120973228,
+                "breach_5pct": 29
+              },
+              "control": {
+                "return_pct": 1.044996140301555,
+                "negative": 56,
+                "worst_path_mean_pct": -3.6203483794538687,
+                "breach_5pct": 35
+              }
+            },
+            "disjoint": {
+              "n": 16,
+              "gap_pp": -0.11443377815565303,
+              "median_gap_pp": 1.246226472257339,
+              "worse": 7,
+              "warning": {
+                "return_pct": 1.7147501930896376,
+                "negative": 8,
+                "worst_path_mean_pct": -2.3002995247601397,
+                "breach_5pct": 2
+              },
+              "control": {
+                "return_pct": 1.8291839712452906,
+                "negative": 6,
+                "worst_path_mean_pct": -2.915574890961147,
+                "breach_5pct": 4
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 8.418532860159036,
+              "episodes": 19
+            }
+          }
+        }
+      },
+      "unknown": 2
+    },
+    "selective_25": {
+      "periods": {
+        "2015-2026": {
+          "5": {
+            "eligible": 2955,
+            "coverage": {
+              "episodes": 43,
+              "warned": 10,
+              "signals": 497,
+              "hits": 24,
+              "all_dates": 2955,
+              "all_hits": 143
+            },
+            "triggers": 497,
+            "negative": 204,
+            "net_pct": 0.4566749557940569,
+            "matched": {
+              "n": 439,
+              "gap_pp": -0.17853730151428782,
+              "median_gap_pp": 0.07623778638983225,
+              "worse": 214,
+              "warning": {
+                "return_pct": 0.3798480594733675,
+                "negative": 186,
+                "worst_path_mean_pct": -1.2790426547307392,
+                "breach_5pct": 20
+              },
+              "control": {
+                "return_pct": 0.5583853609876553,
+                "negative": 178,
+                "worst_path_mean_pct": -1.0666470217140367,
+                "breach_5pct": 11
+              }
+            },
+            "disjoint": {
+              "n": 133,
+              "gap_pp": -0.668295242924879,
+              "median_gap_pp": -0.17705368021623258,
+              "worse": 68,
+              "warning": {
+                "return_pct": 0.29987283114675967,
+                "negative": 58,
+                "worst_path_mean_pct": -1.3866166281799062,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 0.9681680740716385,
+                "negative": 47,
+                "worst_path_mean_pct": -0.923099868746775,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 10,
+              "expected": 13.636320068572351,
+              "episodes": 43
+            }
+          },
+          "20": {
+            "eligible": 2940,
+            "coverage": {
+              "episodes": 48,
+              "warned": 11,
+              "signals": 494,
+              "hits": 91,
+              "all_dates": 2940,
+              "all_hits": 560
+            },
+            "triggers": 494,
+            "negative": 208,
+            "net_pct": 1.0474989002085502,
+            "matched": {
+              "n": 394,
+              "gap_pp": -0.27392391198011296,
+              "median_gap_pp": 0.02014620419016344,
+              "worse": 196,
+              "warning": {
+                "return_pct": 0.9196612562426896,
+                "negative": 169,
+                "worst_path_mean_pct": -2.94914295981509,
+                "breach_5pct": 79
+              },
+              "control": {
+                "return_pct": 1.1935851682228025,
+                "negative": 182,
+                "worst_path_mean_pct": -2.8276644761489136,
+                "breach_5pct": 66
+              }
+            },
+            "disjoint": {
+              "n": 46,
+              "gap_pp": -0.8244154658428776,
+              "median_gap_pp": -0.24813428386962766,
+              "worse": 24,
+              "warning": {
+                "return_pct": 0.9577084519948013,
+                "negative": 20,
+                "worst_path_mean_pct": -2.597802480460203,
+                "breach_5pct": 6
+              },
+              "control": {
+                "return_pct": 1.7821239178376787,
+                "negative": 21,
+                "worst_path_mean_pct": -3.1301197962943266,
+                "breach_5pct": 7
+              }
+            },
+            "frequency_control": {
+              "observed": 11,
+              "expected": 18.60680524730196,
+              "episodes": 48
+            }
+          }
+        },
+        "2016-2020": {
+          "5": {
+            "eligible": 1232,
+            "coverage": {
+              "episodes": 10,
+              "warned": 3,
+              "signals": 217,
+              "hits": 8,
+              "all_dates": 1232,
+              "all_hits": 38
+            },
+            "triggers": 217,
+            "negative": 89,
+            "net_pct": 0.36227363589880285,
+            "matched": {
+              "n": 186,
+              "gap_pp": 0.1558470144806447,
+              "median_gap_pp": 0.327667566190204,
+              "worse": 81,
+              "warning": {
+                "return_pct": 0.4072633196387837,
+                "negative": 77,
+                "worst_path_mean_pct": -1.025866675554583,
+                "breach_5pct": 5
+              },
+              "control": {
+                "return_pct": 0.251416305158139,
+                "negative": 84,
+                "worst_path_mean_pct": -1.0041504009967313,
+                "breach_5pct": 3
+              }
+            },
+            "disjoint": {
+              "n": 57,
+              "gap_pp": -0.043188286742094864,
+              "median_gap_pp": 0.232793792940178,
+              "worse": 27,
+              "warning": {
+                "return_pct": 0.49996276495141784,
+                "negative": 24,
+                "worst_path_mean_pct": -0.9638187408117391,
+                "breach_5pct": 0
+              },
+              "control": {
+                "return_pct": 0.5431510516935126,
+                "negative": 22,
+                "worst_path_mean_pct": -0.7985111611937562,
+                "breach_5pct": 0
+              }
+            },
+            "frequency_control": {
+              "observed": 3,
+              "expected": 3.4012980613459947,
+              "episodes": 10
+            }
+          },
+          "20": {
+            "eligible": 1217,
+            "coverage": {
+              "episodes": 17,
+              "warned": 3,
+              "signals": 214,
+              "hits": 35,
+              "all_dates": 1217,
+              "all_hits": 181
+            },
+            "triggers": 214,
+            "negative": 93,
+            "net_pct": 0.5933676059368285,
+            "matched": {
+              "n": 166,
+              "gap_pp": 0.820558445039781,
+              "median_gap_pp": 1.10086726412717,
+              "worse": 66,
+              "warning": {
+                "return_pct": 0.8787403162789663,
+                "negative": 62,
+                "worst_path_mean_pct": -2.508557935870877,
+                "breach_5pct": 27
+              },
+              "control": {
+                "return_pct": 0.05818187123918533,
+                "negative": 85,
+                "worst_path_mean_pct": -2.7060704589907454,
+                "breach_5pct": 22
+              }
+            },
+            "disjoint": {
+              "n": 19,
+              "gap_pp": -0.7089750268712912,
+              "median_gap_pp": -0.4757066481379635,
+              "worse": 11,
+              "warning": {
+                "return_pct": 0.4068934385487985,
+                "negative": 10,
+                "worst_path_mean_pct": -2.632898488627657,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 1.1158684654200897,
+                "negative": 9,
+                "worst_path_mean_pct": -2.3201303893448455,
+                "breach_5pct": 1
+              }
+            },
+            "frequency_control": {
+              "observed": 3,
+              "expected": 5.595993559280325,
+              "episodes": 17
+            }
+          }
+        },
+        "2021-2025": {
+          "5": {
+            "eligible": 1234,
+            "coverage": {
+              "episodes": 30,
+              "warned": 6,
+              "signals": 205,
+              "hits": 14,
+              "all_dates": 1234,
+              "all_hits": 93
+            },
+            "triggers": 205,
+            "negative": 86,
+            "net_pct": 0.5253518060893422,
+            "matched": {
+              "n": 180,
+              "gap_pp": -0.4550908476330777,
+              "median_gap_pp": -0.10546230656078848,
+              "worse": 94,
+              "warning": {
+                "return_pct": 0.3856028344522999,
+                "negative": 77,
+                "worst_path_mean_pct": -1.51152206636027,
+                "breach_5pct": 12
+              },
+              "control": {
+                "return_pct": 0.8406936820853775,
+                "negative": 67,
+                "worst_path_mean_pct": -1.1664357337908784,
+                "breach_5pct": 8
+              }
+            },
+            "disjoint": {
+              "n": 55,
+              "gap_pp": -1.4510168123504739,
+              "median_gap_pp": -0.9886940637501063,
+              "worse": 31,
+              "warning": {
+                "return_pct": 0.10514617207803383,
+                "negative": 26,
+                "worst_path_mean_pct": -1.7625795471245091,
+                "breach_5pct": 5
+              },
+              "control": {
+                "return_pct": 1.5561629844285076,
+                "negative": 17,
+                "worst_path_mean_pct": -0.9549692215034791,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 9.15598865410891,
+              "episodes": 30
+            }
+          },
+          "20": {
+            "eligible": 1219,
+            "coverage": {
+              "episodes": 24,
+              "warned": 6,
+              "signals": 201,
+              "hits": 45,
+              "all_dates": 1219,
+              "all_hits": 297
+            },
+            "triggers": 201,
+            "negative": 90,
+            "net_pct": 1.3366141729485272,
+            "matched": {
+              "n": 150,
+              "gap_pp": -1.7951447151528526,
+              "median_gap_pp": -2.7146173202846793,
+              "worse": 91,
+              "warning": {
+                "return_pct": 0.6364812435632885,
+                "negative": 79,
+                "worst_path_mean_pct": -3.4665423836655607,
+                "breach_5pct": 37
+              },
+              "control": {
+                "return_pct": 2.431625958716141,
+                "negative": 63,
+                "worst_path_mean_pct": -3.210829914227736,
+                "breach_5pct": 37
+              }
+            },
+            "disjoint": {
+              "n": 19,
+              "gap_pp": -2.584349647496977,
+              "median_gap_pp": -2.3805552290940835,
+              "worse": 12,
+              "warning": {
+                "return_pct": 0.7837414452725566,
+                "negative": 9,
+                "worst_path_mean_pct": -2.7256228605035906,
+                "breach_5pct": 3
+              },
+              "control": {
+                "return_pct": 3.3680910927695336,
+                "negative": 8,
+                "worst_path_mean_pct": -3.917939264911395,
+                "breach_5pct": 5
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 9.777130856389618,
+              "episodes": 24
+            }
+          }
+        },
+        "2016-2025": {
+          "5": {
+            "eligible": 2472,
+            "coverage": {
+              "episodes": 40,
+              "warned": 9,
+              "signals": 422,
+              "hits": 22,
+              "all_dates": 2472,
+              "all_hits": 131
+            },
+            "triggers": 422,
+            "negative": 175,
+            "net_pct": 0.4414940740245388,
+            "matched": {
+              "n": 372,
+              "gap_pp": -0.15983120881168364,
+              "median_gap_pp": 0.1416579627871506,
+              "worse": 178,
+              "warning": {
+                "return_pct": 0.4118438282962312,
+                "negative": 157,
+                "worst_path_mean_pct": -1.266554223339692,
+                "breach_5pct": 17
+              },
+              "control": {
+                "return_pct": 0.5716750371079149,
+                "negative": 151,
+                "worst_path_mean_pct": -1.0690291313643,
+                "breach_5pct": 11
+              }
+            },
+            "disjoint": {
+              "n": 113,
+              "gap_pp": -0.8493003775871298,
+              "median_gap_pp": -0.27264689227941563,
+              "worse": 60,
+              "warning": {
+                "return_pct": 0.2404609149749869,
+                "negative": 52,
+                "worst_path_mean_pct": -1.3831135489420596,
+                "breach_5pct": 5
+              },
+              "control": {
+                "return_pct": 1.0897612925621167,
+                "negative": 39,
+                "worst_path_mean_pct": -0.8654699365360919,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 9,
+              "expected": 12.541775852728593,
+              "episodes": 40
+            }
+          },
+          "20": {
+            "eligible": 2457,
+            "coverage": {
+              "episodes": 41,
+              "warned": 9,
+              "signals": 418,
+              "hits": 80,
+              "all_dates": 2457,
+              "all_hits": 479
+            },
+            "triggers": 418,
+            "negative": 183,
+            "net_pct": 0.9918065617051517,
+            "matched": {
+              "n": 329,
+              "gap_pp": -0.3216932632568117,
+              "median_gap_pp": -0.0893662698816522,
+              "worse": 165,
+              "warning": {
+                "return_pct": 1.0337584621462776,
+                "negative": 141,
+                "worst_path_mean_pct": -2.9080285689925103,
+                "breach_5pct": 64
+              },
+              "control": {
+                "return_pct": 1.3554517254030896,
+                "negative": 149,
+                "worst_path_mean_pct": -2.8805068916794334,
+                "breach_5pct": 59
+              }
+            },
+            "disjoint": {
+              "n": 38,
+              "gap_pp": -0.5844188041615875,
+              "median_gap_pp": -0.24813428386962766,
+              "worse": 20,
+              "warning": {
+                "return_pct": 1.2034652967924255,
+                "negative": 17,
+                "worst_path_mean_pct": -2.454985341789858,
+                "breach_5pct": 5
+              },
+              "control": {
+                "return_pct": 1.787884100954013,
+                "negative": 18,
+                "worst_path_mean_pct": -3.2031886945534565,
+                "breach_5pct": 6
+              }
+            },
+            "frequency_control": {
+              "observed": 9,
+              "expected": 15.533085365621197,
+              "episodes": 41
+            }
+          }
+        },
+        "2022-2025": {
+          "5": {
+            "eligible": 986,
+            "coverage": {
+              "episodes": 23,
+              "warned": 6,
+              "signals": 168,
+              "hits": 12,
+              "all_dates": 986,
+              "all_hits": 76
+            },
+            "triggers": 168,
+            "negative": 75,
+            "net_pct": 0.2662496696628941,
+            "matched": {
+              "n": 145,
+              "gap_pp": -0.5150668531062998,
+              "median_gap_pp": -0.11915897706629153,
+              "worse": 76,
+              "warning": {
+                "return_pct": 0.10746364340473605,
+                "negative": 66,
+                "worst_path_mean_pct": -1.6187623348825728,
+                "breach_5pct": 10
+              },
+              "control": {
+                "return_pct": 0.622530496511036,
+                "negative": 56,
+                "worst_path_mean_pct": -1.1997521259420685,
+                "breach_5pct": 8
+              }
+            },
+            "disjoint": {
+              "n": 43,
+              "gap_pp": -1.8003935193097342,
+              "median_gap_pp": -0.9886940637501063,
+              "worse": 25,
+              "warning": {
+                "return_pct": -0.502291332947565,
+                "negative": 24,
+                "worst_path_mean_pct": -2.009006341337905,
+                "breach_5pct": 4
+              },
+              "control": {
+                "return_pct": 1.2981021863621691,
+                "negative": 14,
+                "worst_path_mean_pct": -0.9768247642923138,
+                "breach_5pct": 2
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 7.326069980708104,
+              "episodes": 23
+            }
+          },
+          "20": {
+            "eligible": 971,
+            "coverage": {
+              "episodes": 19,
+              "warned": 6,
+              "signals": 164,
+              "hits": 42,
+              "all_dates": 971,
+              "all_hits": 250
+            },
+            "triggers": 164,
+            "negative": 82,
+            "net_pct": 0.5157734790710139,
+            "matched": {
+              "n": 117,
+              "gap_pp": -1.118742791501714,
+              "median_gap_pp": -1.6928548198069993,
+              "worse": 68,
+              "warning": {
+                "return_pct": -0.013887425156478188,
+                "negative": 67,
+                "worst_path_mean_pct": -3.6231113045962053,
+                "breach_5pct": 30
+              },
+              "control": {
+                "return_pct": 1.1048553663452358,
+                "negative": 55,
+                "worst_path_mean_pct": -3.5372962592966495,
+                "breach_5pct": 32
+              }
+            },
+            "disjoint": {
+              "n": 15,
+              "gap_pp": -2.2696819145927214,
+              "median_gap_pp": -1.7354851282729178,
+              "worse": 9,
+              "warning": {
+                "return_pct": -0.2601576695498697,
+                "negative": 8,
+                "worst_path_mean_pct": -2.6740098851760448,
+                "breach_5pct": 2
+              },
+              "control": {
+                "return_pct": 2.009524245042851,
+                "negative": 7,
+                "worst_path_mean_pct": -4.119757256670985,
+                "breach_5pct": 4
+              }
+            },
+            "frequency_control": {
+              "observed": 6,
+              "expected": 8.776265635023547,
+              "episodes": 19
+            }
+          }
+        }
+      },
+      "unknown": 2
+    }
+  }
+}
