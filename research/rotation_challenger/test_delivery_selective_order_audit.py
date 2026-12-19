@@ -129,3 +129,20 @@ def test_veto_cannot_leave_a_recommendation_or_change_other_decisions(symbol):
         target["share_delta"] = 999
         with pytest.raises(ValueError, match="veto"):
             audit.confirm_veto(original, altered, symbol, buys, sales)
+
+
+def test_correct_delta_with_wrong_action_or_duplicate_is_rejected():
+    row, model = setup_case(0)
+    case = row["case"]
+    receipt = model.evening(case)
+    result = model.project(receipt, case, case["action_states"])
+    deltas = {s: q for s, (q, _) in row["buys"]}
+    deltas["C"] = -10
+    audit.verify_decisions(case, result, deltas)
+    changed = deepcopy(result)
+    changed["decisions"][0]["action"] = "ADD"
+    with pytest.raises(ValueError, match="allocation decision"):
+        audit.verify_decisions(case, changed, deltas)
+    result["decisions"].append(result["decisions"][0])
+    with pytest.raises(ValueError, match="coverage"):
+        audit.verify_decisions(case, result, deltas)

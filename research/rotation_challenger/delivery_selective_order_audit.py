@@ -64,6 +64,31 @@ def confirm_veto(original, revised, symbol, buys, sales):
         raise ValueError("incorrect veto decision")
 
 
+def verify_decisions(case, view, deltas, blocked=()):
+    book = case["holdings"]
+    rows = view["decisions"]
+    symbols = book.keys() | deltas.keys()
+    if len(rows) != len(symbols) or {r["symbol"] for r in rows} != symbols:
+        raise ValueError("decision coverage mismatch")
+    for row in rows:
+        s = row["symbol"]
+        held = book.get(s, 0)
+        delta = deltas.get(s, 0)
+        action = "HOLD"
+        if s in blocked:
+            action, delta = "BLOCKED", None
+        elif s in (case.get("valuation_only") or {}):
+            if delta:
+                raise ValueError("trade on valuation-only holding")
+            action, delta = "VALUATION_ONLY", None
+        elif delta < 0:
+            action = "EXIT" if held + delta == 0 else "TRIM"
+        elif delta > 0:
+            action = "ADD" if held else "BUY"
+        if (row["held"], row["share_delta"], row["action"]) != (held, delta, action):
+            raise ValueError("allocation decision mismatch")
+
+
 def check(row, model, eligible):
     case = row["case"]
     receipt = model.evening(case)
@@ -85,12 +110,15 @@ def check(row, model, eligible):
     confirm(view, buys, sales)
     deltas = {r["symbol"]: r["shares"] for r in buys}
     deltas.update({s: -q for s, q in sales.items()})
-    if {r["symbol"] for r in view["decisions"]} != case[
-        "holdings"
-    ].keys() | deltas.keys() or any(
-        (r["share_delta"] or 0) != deltas.get(r["symbol"], 0) for r in view["decisions"]
-    ):
-        raise ValueError("share mismatch")
+    verify_decisions(case, view, deltas)
+    if buys and sales:
+        blocked = {buys[0]["symbol"], next(iter(sales))}
+        remaining_states = {s: v for s, v in states.items() if s not in blocked}
+        simultaneous = model.project(receipt, case, remaining_states)
+        confirm(
+            simultaneous, buys[1:], {s: q for s, q in sales.items() if s not in blocked}
+        )
+        verify_decisions(case, simultaneous, deltas, blocked)
     if buys:
         changed = states.copy()
         s = buys[0]["symbol"]
@@ -108,6 +136,7 @@ def check(row, model, eligible):
         resized=int(receipt["resized"]),
         buy_vetoes=int(bool(buys)),
         sale_vetoes=int(bool(sales)),
+        simultaneous_vetoes=int(bool(sales and buys)),
         marked=int(bool(case.get("valuation_only"))),
         buys=len(buys),
         sales=len(sales),

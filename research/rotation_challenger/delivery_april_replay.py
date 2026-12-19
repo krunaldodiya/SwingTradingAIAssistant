@@ -3,6 +3,7 @@
 import argparse
 import json
 from collections import Counter
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -15,6 +16,7 @@ from delivery_reference_diagnostic import checksum
 trial = controls.trial
 framework = trial.framework
 OUTPUT = Path(__file__).with_name("delivery_april_replay_v1.json")
+EVIDENCE = "7c209664ed9d5f3b9dac98f07f8198d7eede7e7c539d1e5d644c943c8d287395"
 REMOVED = {r[3]: r[2] for r in april.ADDITIONAL}
 
 
@@ -63,19 +65,24 @@ def differences(days, prior, lists, evidence):
     if prior is None:
         return []
     changed = [
-        str(day)
-        for day, old, new in zip(days, prior, lists, strict=True)
-        if old != new
+        str(day) for day, old, new in zip(days, prior, lists, strict=True) if old != new
     ]
     if any(not evidence["first"] <= d <= evidence["last"] for d in changed):
         raise ValueError("changed shortlist outside amendment")
     return changed
 
 
+def verified_json(path, expected):
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != expected:
+        raise ValueError("changed replay evidence")
+    return json.loads(raw)
+
+
 def experiment(args, prepared, _ranks):
     engine, panel = args[:2]
-    refs = json.loads(trial.OUTPUT.read_bytes())["results"]
-    evidence = json.loads(april.OUTPUT.read_bytes())
+    refs = verified_json(trial.OUTPUT, controls.SOURCE)["results"]
+    evidence = verified_json(april.OUTPUT, EVIDENCE)
     if (
         evidence["runner"] != checksum(Path(april.__file__))
         or evidence["announcement"] != april.PIN
@@ -135,7 +142,7 @@ def main(repo):
     doc.update(
         amendment=checksum(Path(__file__)),
         controls=controls.SOURCE,
-        evidence=checksum(april.OUTPUT),
+        evidence=EVIDENCE,
     )
     with OUTPUT.open("x") as fp:
         json.dump(doc, fp, indent=2, allow_nan=False)
