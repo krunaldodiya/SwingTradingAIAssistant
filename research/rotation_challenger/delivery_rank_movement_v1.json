@@ -1,0 +1,2299 @@
+{
+  "runner": "6f0ac1758bd78a523a32df71db76a903ddc397d8a3b45344d377afd3d5b5b69f",
+  "panel": "db325441613235f51e0e0f7bb98a15f0775e5667b981816e7a45d96e6507349f",
+  "cases": "078f0aef8bbf40e68a101893635a29637be17376a21772c20ced10119342e7af",
+  "loader": "bb6fc8355f0ac9834ed69950b509a9d233d8300418861bc502f7a765070126ab",
+  "comparison": "19304bad313fc93002e570049a596ce110e6a8d779f57ce194c1f9921c7737a5",
+  "results": [
+    {
+      "extra": 0,
+      "held": true,
+      "counts": {
+        "improving_measured": 9879,
+        "slipping_measured": 4720,
+        "unchanged": 3577,
+        "unknown": 2273,
+        "slipping_above_limit": 46,
+        "excluded_evenings": 367,
+        "improving_above_limit": 105,
+        "improving_event_or_block": 135,
+        "slipping_event_or_block": 36,
+        "improving_missing_quote": 77,
+        "improving_size": 8,
+        "slipping_size": 2,
+        "slipping_missing_quote": 28
+      },
+      "periods": {
+        "decade": {
+          "evenings": 1876,
+          "comparison": {
+            "names": 4012,
+            "net_pct": 0.43357061002770697,
+            "win_pct": 50.141257995735614,
+            "mean_win_pct": 9.4432353447917,
+            "mean_loss_pct": -8.627145841306824,
+            "winners": 1942,
+            "adverse_known_evenings": 1876,
+            "mean_adverse_pct": -9.053324139222328
+          },
+          "preferred": {
+            "names": 7666,
+            "net_pct": 1.1437394456530694,
+            "win_pct": 52.141080312722096,
+            "mean_win_pct": 9.996246878076281,
+            "mean_loss_pct": -8.500843090246684,
+            "winners": 3933,
+            "adverse_known_evenings": 1876,
+            "mean_adverse_pct": -9.008060321962025
+          },
+          "gap_pp": 0.7101688356253627,
+          "median_gap_pp": 0.8105682850393325
+        },
+        "early": {
+          "evenings": 1017,
+          "comparison": {
+            "names": 2165,
+            "net_pct": 0.2665753430651286,
+            "win_pct": 51.992789249426416,
+            "mean_win_pct": 7.962227957397287,
+            "mean_loss_pct": -8.067973535282041,
+            "winners": 1078,
+            "adverse_known_evenings": 1017,
+            "mean_adverse_pct": -8.22302435106079
+          },
+          "preferred": {
+            "names": 4135,
+            "net_pct": 0.847402015561588,
+            "win_pct": 53.732031652385636,
+            "mean_win_pct": 8.862700555355591,
+            "mean_loss_pct": -8.460944346392695,
+            "winners": 2211,
+            "adverse_known_evenings": 1017,
+            "mean_adverse_pct": -8.432263420972696
+          },
+          "gap_pp": 0.5808266724964595,
+          "median_gap_pp": 0.6821206098376562
+        },
+        "late": {
+          "evenings": 841,
+          "comparison": {
+            "names": 1805,
+            "net_pct": 0.5191698999751605,
+            "win_pct": 47.90527150217994,
+            "mean_win_pct": 11.211618821840462,
+            "mean_loss_pct": -9.313392499243088,
+            "winners": 842,
+            "adverse_known_evenings": 841,
+            "mean_adverse_pct": -10.041260333111776
+          },
+          "preferred": {
+            "names": 3463,
+            "net_pct": 1.4023246515924734,
+            "win_pct": 49.9875431742257,
+            "mean_win_pct": 11.433185460137114,
+            "mean_loss_pct": -8.623539294434735,
+            "winners": 1679,
+            "adverse_known_evenings": 841,
+            "mean_adverse_pct": -9.703623687309003
+          },
+          "gap_pp": 0.8831547516173129,
+          "median_gap_pp": 0.8814624498785322
+        },
+        "excluding_2021": {
+          "evenings": 1727,
+          "comparison": {
+            "names": 3722,
+            "net_pct": -0.04437713657112279,
+            "win_pct": 49.42096120440069,
+            "mean_win_pct": 8.78042618204993,
+            "mean_loss_pct": -8.66712428304287,
+            "winners": 1767,
+            "adverse_known_evenings": 1727,
+            "mean_adverse_pct": -9.129557403551205
+          },
+          "preferred": {
+            "names": 7226,
+            "net_pct": 0.470957000084303,
+            "win_pct": 50.42269832078748,
+            "mean_win_pct": 9.43206983315032,
+            "mean_loss_pct": -8.642961541183992,
+            "winners": 3615,
+            "adverse_known_evenings": 1727,
+            "mean_adverse_pct": -9.161370943986535
+          },
+          "gap_pp": 0.5153341366554258,
+          "median_gap_pp": 0.633690579517185
+        },
+        "below": {
+          "evenings": 739,
+          "comparison": {
+            "names": 1609,
+            "net_pct": 0.9628190250967477,
+            "win_pct": 54.23545331529094,
+            "mean_win_pct": 8.824339602183175,
+            "mean_loss_pct": -8.353849949759063,
+            "winners": 843,
+            "adverse_known_evenings": 739,
+            "mean_adverse_pct": -8.392396062518229
+          },
+          "preferred": {
+            "names": 2969,
+            "net_pct": 0.9741989749683796,
+            "win_pct": 53.13261163734776,
+            "mean_win_pct": 8.744220796272822,
+            "mean_loss_pct": -7.834517837894861,
+            "winners": 1583,
+            "adverse_known_evenings": 739,
+            "mean_adverse_pct": -8.459602674211471
+          },
+          "gap_pp": 0.011379949871631974,
+          "median_gap_pp": 0.11702096445278709
+        },
+        "other": {
+          "evenings": 1137,
+          "comparison": {
+            "names": 2403,
+            "net_pct": 0.0895824141297113,
+            "win_pct": 47.4802110817942,
+            "mean_win_pct": 9.902721153141236,
+            "mean_loss_pct": -8.78192884477571,
+            "winners": 1099,
+            "adverse_known_evenings": 1137,
+            "mean_adverse_pct": -9.48289832452077
+          },
+          "preferred": {
+            "names": 4697,
+            "net_pct": 1.253933295992547,
+            "win_pct": 51.49662855467605,
+            "mean_win_pct": 10.835860964245427,
+            "mean_loss_pct": -8.919317660923417,
+            "winners": 2350,
+            "adverse_known_evenings": 1137,
+            "mean_adverse_pct": -9.364533674369817
+          },
+          "gap_pp": 1.1643508818628359,
+          "median_gap_pp": 1.2378663948602426
+        },
+        "2016": {
+          "evenings": 209,
+          "comparison": {
+            "names": 453,
+            "net_pct": -0.5176448094423532,
+            "win_pct": 52.759170653907496,
+            "mean_win_pct": 6.252179987479329,
+            "mean_loss_pct": -8.078272908097622,
+            "winners": 219,
+            "adverse_known_evenings": 209,
+            "mean_adverse_pct": -8.679879810965712
+          },
+          "preferred": {
+            "names": 826,
+            "net_pct": -0.31129162420787915,
+            "win_pct": 49.134199134199136,
+            "mean_win_pct": 7.94728441586171,
+            "mean_loss_pct": -8.288724650147442,
+            "winners": 411,
+            "adverse_known_evenings": 209,
+            "mean_adverse_pct": -9.010209662314084
+          },
+          "gap_pp": 0.20635318523447424,
+          "median_gap_pp": 0.3377243918413768
+        },
+        "2017": {
+          "evenings": 189,
+          "comparison": {
+            "names": 402,
+            "net_pct": 3.323318930657231,
+            "win_pct": 54.982363315696645,
+            "mean_win_pct": 11.45621325115844,
+            "mean_loss_pct": -6.609804690953947,
+            "winners": 203,
+            "adverse_known_evenings": 189,
+            "mean_adverse_pct": -7.14772743170413
+          },
+          "preferred": {
+            "names": 792,
+            "net_pct": 3.582147121662137,
+            "win_pct": 57.98689846308894,
+            "mean_win_pct": 10.639945598175396,
+            "mean_loss_pct": -6.159096172907755,
+            "winners": 453,
+            "adverse_known_evenings": 189,
+            "mean_adverse_pct": -6.9701529687534185
+          },
+          "gap_pp": 0.25882819100490606,
+          "median_gap_pp": 1.2894414374965795
+        },
+        "2018": {
+          "evenings": 210,
+          "comparison": {
+            "names": 450,
+            "net_pct": -3.153006367583486,
+            "win_pct": 40.595238095238095,
+            "mean_win_pct": 6.711933658176671,
+            "mean_loss_pct": -9.89437820883442,
+            "winners": 182,
+            "adverse_known_evenings": 210,
+            "mean_adverse_pct": -10.586120057973455
+          },
+          "preferred": {
+            "names": 833,
+            "net_pct": -1.8269068115728553,
+            "win_pct": 45.221655328798185,
+            "mean_win_pct": 6.931544907354348,
+            "mean_loss_pct": -9.057349557234529,
+            "winners": 369,
+            "adverse_known_evenings": 210,
+            "mean_adverse_pct": -9.717362637805287
+          },
+          "gap_pp": 1.3260995560106303,
+          "median_gap_pp": 0.9632873316152191
+        },
+        "2019": {
+          "evenings": 229,
+          "comparison": {
+            "names": 494,
+            "net_pct": -0.03043408098065701,
+            "win_pct": 48.893740902474526,
+            "mean_win_pct": 5.9992734460555095,
+            "mean_loss_pct": -5.799100439087887,
+            "winners": 244,
+            "adverse_known_evenings": 229,
+            "mean_adverse_pct": -6.084466937411231
+          },
+          "preferred": {
+            "names": 1000,
+            "net_pct": 0.9082478959166548,
+            "win_pct": 57.510917030567676,
+            "mean_win_pct": 7.089744730862383,
+            "mean_loss_pct": -7.458690779955426,
+            "winners": 559,
+            "adverse_known_evenings": 229,
+            "mean_adverse_pct": -6.883745371660141
+          },
+          "gap_pp": 0.9386819768973117,
+          "median_gap_pp": 0.8186115161986687
+        },
+        "2020": {
+          "evenings": 198,
+          "comparison": {
+            "names": 408,
+            "net_pct": 2.6562515532788185,
+            "win_pct": 63.821548821548824,
+            "mean_win_pct": 9.828505111321329,
+            "mean_loss_pct": -9.996151070517913,
+            "winners": 252,
+            "adverse_known_evenings": 198,
+            "mean_adverse_pct": -8.878245652063498
+          },
+          "preferred": {
+            "names": 752,
+            "net_pct": 2.6767473423564496,
+            "win_pct": 60.010221260221265,
+            "mean_win_pct": 11.760320888500614,
+            "mean_loss_pct": -10.954417308108932,
+            "winners": 462,
+            "adverse_known_evenings": 198,
+            "mean_adverse_pct": -9.701298325285684
+          },
+          "gap_pp": 0.02049578907763123,
+          "median_gap_pp": 0.016940353532460595
+        },
+        "2021": {
+          "evenings": 131,
+          "comparison": {
+            "names": 248,
+            "net_pct": 5.9875444628601135,
+            "win_pct": 59.656488549618324,
+            "mean_win_pct": 15.777880395384756,
+            "mean_loss_pct": -8.489555880125714,
+            "winners": 153,
+            "adverse_known_evenings": 131,
+            "mean_adverse_pct": -7.94480968887708
+          },
+          "preferred": {
+            "names": 372,
+            "net_pct": 9.37267284480774,
+            "win_pct": 73.3206106870229,
+            "mean_win_pct": 14.951329878230984,
+            "mean_loss_pct": -5.958657857919072,
+            "winners": 275,
+            "adverse_known_evenings": 131,
+            "mean_adverse_pct": -6.982227480086679
+          },
+          "gap_pp": 3.3851283819476263,
+          "median_gap_pp": 5.3254224520360225
+        },
+        "2022": {
+          "evenings": 177,
+          "comparison": {
+            "names": 331,
+            "net_pct": -2.5756595163471006,
+            "win_pct": 41.421845574387945,
+            "mean_win_pct": 7.657003311250969,
+            "mean_loss_pct": -9.811390713679346,
+            "winners": 133,
+            "adverse_known_evenings": 177,
+            "mean_adverse_pct": -10.3794073524007
+          },
+          "preferred": {
+            "names": 733,
+            "net_pct": -0.33652555365592607,
+            "win_pct": 46.3317191283293,
+            "mean_win_pct": 10.09105888387784,
+            "mean_loss_pct": -9.338638263432989,
+            "winners": 338,
+            "adverse_known_evenings": 177,
+            "mean_adverse_pct": -9.920229338064006
+          },
+          "gap_pp": 2.239133962691174,
+          "median_gap_pp": 2.159461051821629
+        },
+        "2023": {
+          "evenings": 176,
+          "comparison": {
+            "names": 389,
+            "net_pct": 1.4233297462048085,
+            "win_pct": 51.50568181818183,
+            "mean_win_pct": 12.379547282586934,
+            "mean_loss_pct": -10.213238732682592,
+            "winners": 185,
+            "adverse_known_evenings": 176,
+            "mean_adverse_pct": -9.884978786343217
+          },
+          "preferred": {
+            "names": 700,
+            "net_pct": 2.7592080439067384,
+            "win_pct": 55.40381493506493,
+            "mean_win_pct": 10.79458202298413,
+            "mean_loss_pct": -7.223492768340144,
+            "winners": 377,
+            "adverse_known_evenings": 176,
+            "mean_adverse_pct": -7.774762399452246
+          },
+          "gap_pp": 1.33587829770193,
+          "median_gap_pp": 0.20111087017296625
+        },
+        "2024": {
+          "evenings": 191,
+          "comparison": {
+            "names": 456,
+            "net_pct": 0.08608453794339282,
+            "win_pct": 44.75567190226876,
+            "mean_win_pct": 10.161763147941757,
+            "mean_loss_pct": -8.076631555988307,
+            "winners": 198,
+            "adverse_known_evenings": 191,
+            "mean_adverse_pct": -10.715123564396384
+          },
+          "preferred": {
+            "names": 967,
+            "net_pct": -0.2182453409655554,
+            "win_pct": 43.249189728247316,
+            "mean_win_pct": 11.729519949995705,
+            "mean_loss_pct": -9.323510365781434,
+            "winners": 423,
+            "adverse_known_evenings": 191,
+            "mean_adverse_pct": -11.456929263921198
+          },
+          "gap_pp": -0.30432987890894825,
+          "median_gap_pp": 0.5091804459837173
+        },
+        "2025": {
+          "evenings": 166,
+          "comparison": {
+            "names": 381,
+            "net_pct": -0.9566438942250747,
+            "win_pct": 45.35140562248996,
+            "mean_win_pct": 9.719013102593308,
+            "mean_loss_pct": -9.81608586641479,
+            "winners": 173,
+            "adverse_known_evenings": 166,
+            "mean_adverse_pct": -10.725481339355827
+          },
+          "preferred": {
+            "names": 691,
+            "net_pct": -2.6074448390759617,
+            "win_pct": 37.482788296041306,
+            "mean_win_pct": 8.378576697433118,
+            "mean_loss_pct": -9.19421843702012,
+            "winners": 266,
+            "adverse_known_evenings": 166,
+            "mean_adverse_pct": -11.647972630033996
+          },
+          "gap_pp": -1.6508009448508871,
+          "median_gap_pp": -1.3004572848410347
+        }
+      },
+      "bands": {
+        "decade": [
+          1745,
+          0.35078571163855204
+        ],
+        "early": [
+          936,
+          0.2619635075492094
+        ],
+        "late": [
+          791,
+          0.43599356633962494
+        ],
+        "excluding_2021": [
+          1611,
+          0.18712582535698796
+        ],
+        "below": [
+          676,
+          -0.5035417754712134
+        ],
+        "other": [
+          1069,
+          0.8910339635433242
+        ]
+      },
+      "offsets": [
+        [
+          94,
+          1.0779614833329667
+        ],
+        [
+          95,
+          0.8133715591591872
+        ],
+        [
+          95,
+          -0.40387543508192997
+        ],
+        [
+          87,
+          0.992469774846431
+        ],
+        [
+          94,
+          -0.6469096695368871
+        ],
+        [
+          94,
+          -1.5306885058120077
+        ],
+        [
+          87,
+          0.45219313634341163
+        ],
+        [
+          85,
+          1.1640823376860068
+        ],
+        [
+          84,
+          0.9350033212437081
+        ],
+        [
+          85,
+          2.24463750455947
+        ],
+        [
+          84,
+          1.6214994165907863
+        ],
+        [
+          85,
+          1.4878833299591385
+        ],
+        [
+          90,
+          1.2824432207671175
+        ],
+        [
+          86,
+          1.3647251106619962
+        ],
+        [
+          96,
+          0.4984097774216054
+        ],
+        [
+          82,
+          0.32626105791382154
+        ],
+        [
+          94,
+          0.6081511246130339
+        ],
+        [
+          90,
+          1.1945227477134093
+        ],
+        [
+          88,
+          1.4528484222677376
+        ],
+        [
+          90,
+          1.133977533712209
+        ],
+        [
+          91,
+          -0.6799077688191162
+        ]
+      ],
+      "partial_2026": {
+        "counts": {
+          "improving_measured": 850,
+          "unchanged": 322,
+          "slipping_measured": 441,
+          "unknown": 173,
+          "improving_above_limit": 27,
+          "excluded_evenings": 80,
+          "slipping_above_limit": 14,
+          "slipping_size": 14,
+          "improving_missing_quote": 15,
+          "improving_event_or_block": 24,
+          "slipping_event_or_block": 1,
+          "improving_size": 14
+        },
+        "summary": {
+          "evenings": 123,
+          "comparison": {
+            "names": 275,
+            "net_pct": 3.5909602265483027,
+            "win_pct": 55.81300813008131,
+            "mean_win_pct": 12.829504373044703,
+            "mean_loss_pct": -8.078332425833983,
+            "winners": 145,
+            "adverse_known_evenings": 123,
+            "mean_adverse_pct": -8.362259304091634
+          },
+          "preferred": {
+            "names": 527,
+            "net_pct": 2.948014165981402,
+            "win_pct": 51.98606271777003,
+            "mean_win_pct": 12.246850732371446,
+            "mean_loss_pct": -7.1201020582957755,
+            "winners": 284,
+            "adverse_known_evenings": 123,
+            "mean_adverse_pct": -8.660585255227438
+          },
+          "gap_pp": -0.6429460605669001,
+          "median_gap_pp": 1.1863642987290355
+        }
+      }
+    },
+    {
+      "extra": 0,
+      "held": false,
+      "counts": {
+        "improving_measured": 2008,
+        "unchanged": 136,
+        "unknown": 798,
+        "slipping_measured": 244,
+        "improving_event_or_block": 14,
+        "excluded_evenings": 194,
+        "improving_size": 110,
+        "slipping_size": 41,
+        "improving_missing_quote": 6,
+        "slipping_above_limit": 3,
+        "improving_above_limit": 20,
+        "slipping_missing_quote": 1,
+        "slipping_event_or_block": 4
+      },
+      "periods": {
+        "decade": {
+          "evenings": 116,
+          "comparison": {
+            "names": 117,
+            "net_pct": -0.9352777557428991,
+            "win_pct": 41.37931034482759,
+            "mean_win_pct": 8.036509074383941,
+            "mean_loss_pct": -7.268303753479492,
+            "winners": 49,
+            "adverse_known_evenings": 116,
+            "mean_adverse_pct": -9.607211046259655
+          },
+          "preferred": {
+            "names": 162,
+            "net_pct": -0.5309944983547786,
+            "win_pct": 44.4683908045977,
+            "mean_win_pct": 9.79390086403111,
+            "mean_loss_pct": -8.798924937315796,
+            "winners": 75,
+            "adverse_known_evenings": 116,
+            "mean_adverse_pct": -9.270290869786757
+          },
+          "gap_pp": 0.40428325738812043,
+          "median_gap_pp": -1.0873073999633591
+        },
+        "early": {
+          "evenings": 55,
+          "comparison": {
+            "names": 56,
+            "net_pct": 1.168493486269264,
+            "win_pct": 54.54545454545454,
+            "mean_win_pct": 7.308425206641268,
+            "mean_loss_pct": -6.1994245781771395,
+            "winners": 31,
+            "adverse_known_evenings": 55,
+            "mean_adverse_pct": -6.974668228324719
+          },
+          "preferred": {
+            "names": 84,
+            "net_pct": 0.8160393168859842,
+            "win_pct": 53.333333333333336,
+            "mean_win_pct": 9.421585265448002,
+            "mean_loss_pct": -9.018870338613464,
+            "winners": 45,
+            "adverse_known_evenings": 55,
+            "mean_adverse_pct": -8.191878315422455
+          },
+          "gap_pp": -0.35245416938327984,
+          "median_gap_pp": -1.2903904861882416
+        },
+        "late": {
+          "evenings": 61,
+          "comparison": {
+            "names": 61,
+            "net_pct": -2.8321206788686197,
+            "win_pct": 29.508196721311474,
+            "mean_win_pct": 9.249982187288396,
+            "mean_loss_pct": -7.889745134469232,
+            "winners": 18,
+            "adverse_known_evenings": 61,
+            "mean_adverse_pct": -11.980815226364925
+          },
+          "preferred": {
+            "names": 78,
+            "net_pct": -1.7455331842275976,
+            "win_pct": 36.47540983606557,
+            "mean_win_pct": 10.284743900365395,
+            "mean_loss_pct": -8.653240671510027,
+            "winners": 30,
+            "adverse_known_evenings": 61,
+            "mean_adverse_pct": -10.242630058148011
+          },
+          "gap_pp": 1.0865874946410223,
+          "median_gap_pp": -0.9223380114234188
+        },
+        "excluding_2021": {
+          "evenings": 103,
+          "comparison": {
+            "names": 104,
+            "net_pct": -0.6754809360437043,
+            "win_pct": 43.689320388349515,
+            "mean_win_pct": 7.792091720692161,
+            "mean_loss_pct": -7.245149376614632,
+            "winners": 46,
+            "adverse_known_evenings": 103,
+            "mean_adverse_pct": -9.317821916707482
+          },
+          "preferred": {
+            "names": 141,
+            "net_pct": -0.38343131560619403,
+            "win_pct": 45.14563106796117,
+            "mean_win_pct": 9.458720086488848,
+            "mean_loss_pct": -8.483609018215388,
+            "winners": 67,
+            "adverse_known_evenings": 103,
+            "mean_adverse_pct": -9.00168313651954
+          },
+          "gap_pp": 0.2920496204375102,
+          "median_gap_pp": -1.2522767885032995
+        },
+        "below": {
+          "evenings": 51,
+          "comparison": {
+            "names": 52,
+            "net_pct": -0.5207253534361007,
+            "win_pct": 45.09803921568628,
+            "mean_win_pct": 7.913844418037116,
+            "mean_loss_pct": -7.449121951431956,
+            "winners": 24,
+            "adverse_known_evenings": 51,
+            "mean_adverse_pct": -9.329685760408431
+          },
+          "preferred": {
+            "names": 69,
+            "net_pct": 0.27296192994021445,
+            "win_pct": 49.34640522875817,
+            "mean_win_pct": 8.363798766984141,
+            "mean_loss_pct": -7.6090791177606425,
+            "winners": 36,
+            "adverse_known_evenings": 51,
+            "mean_adverse_pct": -8.070130043014055
+          },
+          "gap_pp": 0.7936872833763151,
+          "median_gap_pp": 1.8720927620368784
+        },
+        "other": {
+          "evenings": 65,
+          "comparison": {
+            "names": 65,
+            "net_pct": -1.2605419483220792,
+            "win_pct": 38.46153846153847,
+            "mean_win_pct": 8.149360558223021,
+            "mean_loss_pct": -7.141731014912766,
+            "winners": 25,
+            "adverse_known_evenings": 65,
+            "mean_adverse_pct": -9.824961655158308
+          },
+          "preferred": {
+            "names": 93,
+            "net_pct": -1.1617910805554656,
+            "win_pct": 40.64102564102564,
+            "mean_win_pct": 11.15633251484557,
+            "mean_loss_pct": -9.595581965527666,
+            "winners": 39,
+            "adverse_known_evenings": 65,
+            "mean_adverse_pct": -10.211955518485338
+          },
+          "gap_pp": 0.0987508677666138,
+          "median_gap_pp": -1.604554694694122
+        },
+        "2016": {
+          "evenings": 2,
+          "comparison": {
+            "names": 2,
+            "net_pct": 2.0595340139912777,
+            "win_pct": 100.0,
+            "mean_win_pct": 2.0595340139912777,
+            "mean_loss_pct": null,
+            "winners": 2,
+            "adverse_known_evenings": 2,
+            "mean_adverse_pct": -5.412945886179954
+          },
+          "preferred": {
+            "names": 4,
+            "net_pct": 6.431774732657733,
+            "win_pct": 100.0,
+            "mean_win_pct": 6.431774732657733,
+            "mean_loss_pct": null,
+            "winners": 4,
+            "adverse_known_evenings": 2,
+            "mean_adverse_pct": -2.997856227585059
+          },
+          "gap_pp": 4.372240718666456,
+          "median_gap_pp": 4.372240718666456
+        },
+        "2017": {
+          "evenings": 4,
+          "comparison": {
+            "names": 4,
+            "net_pct": 7.406011879426322,
+            "win_pct": 100.0,
+            "mean_win_pct": 7.406011879426322,
+            "mean_loss_pct": null,
+            "winners": 4,
+            "adverse_known_evenings": 4,
+            "mean_adverse_pct": -7.5224658554851915
+          },
+          "preferred": {
+            "names": 5,
+            "net_pct": 5.0617079471925415,
+            "win_pct": 62.5,
+            "mean_win_pct": 19.154631414698912,
+            "mean_loss_pct": -18.42649783198474,
+            "winners": 3,
+            "adverse_known_evenings": 4,
+            "mean_adverse_pct": -10.943378425715473
+          },
+          "gap_pp": -2.344303932233781,
+          "median_gap_pp": -4.467095646717546
+        },
+        "2018": {
+          "evenings": 13,
+          "comparison": {
+            "names": 13,
+            "net_pct": -1.0082885630342655,
+            "win_pct": 38.46153846153847,
+            "mean_win_pct": 7.871622868360548,
+            "mean_loss_pct": -6.558233207656024,
+            "winners": 5,
+            "adverse_known_evenings": 13,
+            "mean_adverse_pct": -8.789094403851067
+          },
+          "preferred": {
+            "names": 21,
+            "net_pct": -0.3031571337391413,
+            "win_pct": 48.717948717948715,
+            "mean_win_pct": 11.997612068557135,
+            "mean_loss_pct": -11.988887875920605,
+            "winners": 10,
+            "adverse_known_evenings": 13,
+            "mean_adverse_pct": -11.968038306820555
+          },
+          "gap_pp": 0.7051314292951243,
+          "median_gap_pp": 1.7134356448691968
+        },
+        "2019": {
+          "evenings": 27,
+          "comparison": {
+            "names": 27,
+            "net_pct": -0.9946701091408249,
+            "win_pct": 44.44444444444444,
+            "mean_win_pct": 6.033190908739543,
+            "mean_loss_pct": -6.61695892344512,
+            "winners": 12,
+            "adverse_known_evenings": 27,
+            "mean_adverse_pct": -6.668921640747414
+          },
+          "preferred": {
+            "names": 41,
+            "net_pct": -0.7988889246243801,
+            "win_pct": 48.148148148148145,
+            "mean_win_pct": 6.1913877064544725,
+            "mean_loss_pct": -7.289860082054743,
+            "winners": 21,
+            "adverse_known_evenings": 27,
+            "mean_adverse_pct": -6.828400696834888
+          },
+          "gap_pp": 0.1957811845164448,
+          "median_gap_pp": 0.6056350263048171
+        },
+        "2020": {
+          "evenings": 9,
+          "comparison": {
+            "names": 10,
+            "net_pct": 7.831985607263267,
+            "win_pct": 77.77777777777779,
+            "mean_win_pct": 10.536176486696126,
+            "mean_loss_pct": -1.63268247075175,
+            "winners": 8,
+            "adverse_known_evenings": 9,
+            "mean_adverse_pct": -5.3746539792572054
+          },
+          "preferred": {
+            "names": 13,
+            "net_pct": 4.142536097567844,
+            "win_pct": 61.111111111111114,
+            "mean_win_pct": 10.75335572720763,
+            "mean_loss_pct": -6.245894749008962,
+            "winners": 7,
+            "adverse_known_evenings": 9,
+            "mean_adverse_pct": -6.75919604299932
+          },
+          "gap_pp": -3.6894495096954225,
+          "median_gap_pp": -6.480322722719274
+        },
+        "2021": {
+          "evenings": 13,
+          "comparison": {
+            "names": 13,
+            "net_pct": -2.993667942590366,
+            "win_pct": 23.076923076923077,
+            "mean_win_pct": 11.702769379760653,
+            "mean_loss_pct": -7.402599139295671,
+            "winners": 3,
+            "adverse_known_evenings": 13,
+            "mean_adverse_pct": -11.900063380403795
+          },
+          "preferred": {
+            "names": 21,
+            "net_pct": -1.7001489462858725,
+            "win_pct": 39.1025641025641,
+            "mean_win_pct": 12.85998076351607,
+            "mean_loss_pct": -11.04928486521133,
+            "winners": 8,
+            "adverse_known_evenings": 13,
+            "mean_adverse_pct": -11.39849060259624
+          },
+          "gap_pp": 1.2935189963044933,
+          "median_gap_pp": -0.9223380114234188
+        },
+        "2022": {
+          "evenings": 12,
+          "comparison": {
+            "names": 12,
+            "net_pct": -5.387983939905158,
+            "win_pct": 8.333333333333332,
+            "mean_win_pct": 0.6821395195129755,
+            "mean_loss_pct": -5.939813345306806,
+            "winners": 1,
+            "adverse_known_evenings": 12,
+            "mean_adverse_pct": -12.770341308912045
+          },
+          "preferred": {
+            "names": 14,
+            "net_pct": -4.61418853842522,
+            "win_pct": 29.166666666666668,
+            "mean_win_pct": 10.666878283352906,
+            "mean_loss_pct": -10.906392523863273,
+            "winners": 4,
+            "adverse_known_evenings": 12,
+            "mean_adverse_pct": -13.607110479519632
+          },
+          "gap_pp": 0.7737954014799376,
+          "median_gap_pp": -3.4101815997433125
+        },
+        "2023": {
+          "evenings": 15,
+          "comparison": {
+            "names": 15,
+            "net_pct": 4.029930157927671,
+            "win_pct": 53.333333333333336,
+            "mean_win_pct": 11.307461474688202,
+            "mean_loss_pct": -4.287248489798648,
+            "winners": 8,
+            "adverse_known_evenings": 15,
+            "mean_adverse_pct": -7.20590689642469
+          },
+          "preferred": {
+            "names": 16,
+            "net_pct": 3.992616700723521,
+            "win_pct": 60.0,
+            "mean_win_pct": 9.942414579448764,
+            "mean_loss_pct": -4.932080117364345,
+            "winners": 10,
+            "adverse_known_evenings": 15,
+            "mean_adverse_pct": -4.36063499016512
+          },
+          "gap_pp": -0.037313457204150836,
+          "median_gap_pp": 1.364096238761097
+        },
+        "2024": {
+          "evenings": 7,
+          "comparison": {
+            "names": 7,
+            "net_pct": -10.13470989043866,
+            "win_pct": 14.285714285714285,
+            "mean_win_pct": 1.229168813917763,
+            "mean_loss_pct": -12.028689674498063,
+            "winners": 1,
+            "adverse_known_evenings": 7,
+            "mean_adverse_pct": -16.404798002738495
+          },
+          "preferred": {
+            "names": 10,
+            "net_pct": -4.034226268251358,
+            "win_pct": 23.809523809523807,
+            "mean_win_pct": 3.9554274362455026,
+            "mean_loss_pct": -6.530993050906628,
+            "winners": 3,
+            "adverse_known_evenings": 7,
+            "mean_adverse_pct": -9.91127425116701
+          },
+          "gap_pp": 6.100483622187302,
+          "median_gap_pp": 4.960549216159544
+        },
+        "2025": {
+          "evenings": 14,
+          "comparison": {
+            "names": 14,
+            "net_pct": -4.192275286735258,
+            "win_pct": 35.714285714285715,
+            "mean_win_pct": 7.804074220194565,
+            "mean_loss_pct": -10.856913901696272,
+            "winners": 5,
+            "adverse_known_evenings": 14,
+            "mean_adverse_pct": -14.283044263609048
+          },
+          "preferred": {
+            "names": 17,
+            "net_pct": -4.332499436296984,
+            "win_pct": 21.428571428571427,
+            "mean_win_pct": 10.018599544913362,
+            "mean_loss_pct": -8.246435522081622,
+            "winners": 5,
+            "adverse_known_evenings": 14,
+            "mean_adverse_pct": -12.753306096314006
+          },
+          "gap_pp": -0.14022414956172577,
+          "median_gap_pp": -0.6757101148010229
+        }
+      },
+      "bands": {
+        "decade": [
+          60,
+          0.9072405441421362
+        ],
+        "early": [
+          31,
+          -3.413201143690908
+        ],
+        "late": [
+          29,
+          5.525643727687804
+        ],
+        "excluding_2021": [
+          57,
+          -0.26000469495183004
+        ],
+        "below": [
+          28,
+          2.8061591195673503
+        ],
+        "other": [
+          32,
+          -0.754313209354926
+        ]
+      },
+      "offsets": [
+        [
+          10,
+          0.7266922773409398
+        ],
+        [
+          6,
+          3.5054265675754706
+        ],
+        [
+          3,
+          6.623984565870394
+        ],
+        [
+          6,
+          -6.008550789802311
+        ],
+        [
+          6,
+          -0.16278086343103082
+        ],
+        [
+          6,
+          -4.981410040133596
+        ],
+        [
+          7,
+          1.231754452700414
+        ],
+        [
+          7,
+          0.2601133261859241
+        ],
+        [
+          6,
+          2.283519616344058
+        ],
+        [
+          3,
+          -2.575724178795754
+        ],
+        [
+          4,
+          -4.633215493038007
+        ],
+        [
+          2,
+          0.9622493385032937
+        ],
+        [
+          3,
+          -2.8604710415742205
+        ],
+        [
+          3,
+          4.3526591703564845
+        ],
+        [
+          8,
+          -4.176244000587258
+        ],
+        [
+          6,
+          -7.089878010764092
+        ],
+        [
+          4,
+          -0.8824751101736633
+        ],
+        [
+          6,
+          11.402639957430354
+        ],
+        [
+          9,
+          4.39058034836348
+        ],
+        [
+          5,
+          10.590096580815127
+        ],
+        [
+          6,
+          -3.3409623063807374
+        ]
+      ],
+      "partial_2026": {
+        "counts": {
+          "improving_measured": 152,
+          "slipping_measured": 23,
+          "unknown": 47,
+          "improving_above_limit": 7,
+          "slipping_above_limit": 1,
+          "excluded_evenings": 17,
+          "improving_event_or_block": 1,
+          "improving_size": 11,
+          "unchanged": 3
+        },
+        "summary": {
+          "evenings": 16,
+          "comparison": {
+            "names": 16,
+            "net_pct": 0.5815951059228271,
+            "win_pct": 37.5,
+            "mean_win_pct": 15.601302875108026,
+            "mean_loss_pct": -8.430229555588292,
+            "winners": 6,
+            "adverse_known_evenings": 16,
+            "mean_adverse_pct": -8.70889505920786
+          },
+          "preferred": {
+            "names": 18,
+            "net_pct": 5.329842129889226,
+            "win_pct": 72.91666666666666,
+            "mean_win_pct": 11.43761817721945,
+            "mean_loss_pct": -11.114170305230608,
+            "winners": 13,
+            "adverse_known_evenings": 16,
+            "mean_adverse_pct": -6.607021906878604
+          },
+          "gap_pp": 4.748247023966399,
+          "median_gap_pp": 8.882256506257972
+        }
+      }
+    },
+    {
+      "extra": 25,
+      "held": true,
+      "counts": {
+        "improving_measured": 9874,
+        "slipping_measured": 4718,
+        "unchanged": 3580,
+        "unknown": 2274,
+        "slipping_above_limit": 46,
+        "excluded_evenings": 369,
+        "improving_above_limit": 102,
+        "improving_event_or_block": 136,
+        "slipping_event_or_block": 36,
+        "improving_missing_quote": 77,
+        "improving_size": 12,
+        "slipping_size": 2,
+        "slipping_missing_quote": 28
+      },
+      "periods": {
+        "decade": {
+          "evenings": 1873,
+          "comparison": {
+            "names": 4006,
+            "net_pct": 0.22230288441280924,
+            "win_pct": 49.11194162662396,
+            "mean_win_pct": 9.360296071263933,
+            "mean_loss_pct": -8.596752161552915,
+            "winners": 1899,
+            "adverse_known_evenings": 1873,
+            "mean_adverse_pct": -9.010735765200327
+          },
+          "preferred": {
+            "names": 7649,
+            "net_pct": 0.9412783153252052,
+            "win_pct": 51.52372054000458,
+            "mean_win_pct": 9.863841207091387,
+            "mean_loss_pct": -8.542197769413514,
+            "winners": 3878,
+            "adverse_known_evenings": 1873,
+            "mean_adverse_pct": -8.937374349185308
+          },
+          "gap_pp": 0.7189754309123961,
+          "median_gap_pp": 0.7389811136224855
+        },
+        "early": {
+          "evenings": 1012,
+          "comparison": {
+            "names": 2159,
+            "net_pct": 0.10940479154302396,
+            "win_pct": 50.834980237154156,
+            "mean_win_pct": 7.877769245323645,
+            "mean_loss_pct": -7.922823312662461,
+            "winners": 1053,
+            "adverse_known_evenings": 1012,
+            "mean_adverse_pct": -8.126707402994981
+          },
+          "preferred": {
+            "names": 4123,
+            "net_pct": 0.6866639723706487,
+            "win_pct": 53.01501035196687,
+            "mean_win_pct": 8.760397043896061,
+            "mean_loss_pct": -8.423246353721247,
+            "winners": 2179,
+            "adverse_known_evenings": 1012,
+            "mean_adverse_pct": -8.343580850402192
+          },
+          "gap_pp": 0.5772591808276248,
+          "median_gap_pp": 0.6412989076683823
+        },
+        "late": {
+          "evenings": 843,
+          "comparison": {
+            "names": 1805,
+            "net_pct": 0.24290183906617163,
+            "win_pct": 47.18268090154211,
+            "mean_win_pct": 11.073263504065674,
+            "mean_loss_pct": -9.432059086826138,
+            "winners": 827,
+            "adverse_known_evenings": 843,
+            "mean_adverse_pct": -10.05499385098936
+          },
+          "preferred": {
+            "names": 3458,
+            "net_pct": 1.1487249221644893,
+            "win_pct": 49.53072925492854,
+            "mean_win_pct": 11.240848421354158,
+            "mean_loss_pct": -8.755722462672747,
+            "winners": 1657,
+            "adverse_known_evenings": 843,
+            "mean_adverse_pct": -9.647967487037254
+          },
+          "gap_pp": 0.9058230830983177,
+          "median_gap_pp": 0.7724129264408806
+        },
+        "excluding_2021": {
+          "evenings": 1723,
+          "comparison": {
+            "names": 3714,
+            "net_pct": -0.2415156321297757,
+            "win_pct": 48.42619462178371,
+            "mean_win_pct": 8.684995496421687,
+            "mean_loss_pct": -8.623231156796814,
+            "winners": 1728,
+            "adverse_known_evenings": 1723,
+            "mean_adverse_pct": -9.07410244326195
+          },
+          "preferred": {
+            "names": 7217,
+            "net_pct": 0.2689912699059025,
+            "win_pct": 49.75271536356853,
+            "mean_win_pct": 9.29886194093522,
+            "mean_loss_pct": -8.672001034777264,
+            "winners": 3566,
+            "adverse_known_evenings": 1723,
+            "mean_adverse_pct": -9.11163136277744
+          },
+          "gap_pp": 0.5105069020356782,
+          "median_gap_pp": 0.5176639937003678
+        },
+        "below": {
+          "evenings": 804,
+          "comparison": {
+            "names": 1772,
+            "net_pct": 0.7136334098126476,
+            "win_pct": 53.67951907131011,
+            "mean_win_pct": 8.37932459119671,
+            "mean_loss_pct": -8.169923231133437,
+            "winners": 916,
+            "adverse_known_evenings": 804,
+            "mean_adverse_pct": -8.18887338947726
+          },
+          "preferred": {
+            "names": 3253,
+            "net_pct": 0.8031068500227244,
+            "win_pct": 52.47364368633025,
+            "mean_win_pct": 8.556715720519597,
+            "mean_loss_pct": -7.7576190442238495,
+            "winners": 1712,
+            "adverse_known_evenings": 804,
+            "mean_adverse_pct": -8.336458896709367
+          },
+          "gap_pp": 0.0894734402100769,
+          "median_gap_pp": 0.14556828941344313
+        },
+        "other": {
+          "evenings": 1069,
+          "comparison": {
+            "names": 2234,
+            "net_pct": -0.147229147786882,
+            "win_pct": 45.676644839413775,
+            "mean_win_pct": 10.22735605953374,
+            "mean_loss_pct": -8.870479809867437,
+            "winners": 983,
+            "adverse_known_evenings": 1069,
+            "mean_adverse_pct": -9.628862378934047
+          },
+          "preferred": {
+            "names": 4396,
+            "net_pct": 1.0451977335695408,
+            "win_pct": 50.80927880974653,
+            "mean_win_pct": 10.879139877952204,
+            "mean_loss_pct": -9.112317670206576,
+            "winners": 2166,
+            "adverse_known_evenings": 1069,
+            "mean_adverse_pct": -9.389325727848226
+          },
+          "gap_pp": 1.1924268813564227,
+          "median_gap_pp": 1.1980748502777612
+        },
+        "2016": {
+          "evenings": 209,
+          "comparison": {
+            "names": 453,
+            "net_pct": -0.7661456619398704,
+            "win_pct": 52.10526315789474,
+            "mean_win_pct": 6.063572855740718,
+            "mean_loss_pct": -8.196278994361606,
+            "winners": 215,
+            "adverse_known_evenings": 209,
+            "mean_adverse_pct": -8.679879810965712
+          },
+          "preferred": {
+            "names": 827,
+            "net_pct": -0.6059006896711441,
+            "win_pct": 48.37662337662338,
+            "mean_win_pct": 7.769467082983153,
+            "mean_loss_pct": -8.454515772221402,
+            "winners": 408,
+            "adverse_known_evenings": 209,
+            "mean_adverse_pct": -8.989147355758032
+          },
+          "gap_pp": 0.16024497226872628,
+          "median_gap_pp": 0.2844192362335378
+        },
+        "2017": {
+          "evenings": 189,
+          "comparison": {
+            "names": 402,
+            "net_pct": 3.065232720385561,
+            "win_pct": 53.79188712522046,
+            "mean_win_pct": 11.428138758253963,
+            "mean_loss_pct": -6.670211331331483,
+            "winners": 199,
+            "adverse_known_evenings": 189,
+            "mean_adverse_pct": -7.14772743170413
+          },
+          "preferred": {
+            "names": 792,
+            "net_pct": 3.3415555954015272,
+            "win_pct": 57.034517510707985,
+            "mean_win_pct": 10.572558379133103,
+            "mean_loss_pct": -6.257236993312004,
+            "winners": 444,
+            "adverse_known_evenings": 189,
+            "mean_adverse_pct": -6.967041396253274
+          },
+          "gap_pp": 0.2763228750159659,
+          "median_gap_pp": 1.42348896657081
+        },
+        "2018": {
+          "evenings": 206,
+          "comparison": {
+            "names": 442,
+            "net_pct": -2.924719854215675,
+            "win_pct": 39.506472491909385,
+            "mean_win_pct": 6.756347350398893,
+            "mean_loss_pct": -9.24712872945078,
+            "winners": 175,
+            "adverse_known_evenings": 206,
+            "mean_adverse_pct": -10.140708940314818
+          },
+          "preferred": {
+            "names": 818,
+            "net_pct": -1.8512654061903562,
+            "win_pct": 45.17741562644475,
+            "mean_win_pct": 6.80257723861984,
+            "mean_loss_pct": -8.9826009752415,
+            "winners": 361,
+            "adverse_known_evenings": 206,
+            "mean_adverse_pct": -9.507297148677166
+          },
+          "gap_pp": 1.0734544480253188,
+          "median_gap_pp": 0.660251156471845
+        },
+        "2019": {
+          "evenings": 229,
+          "comparison": {
+            "names": 498,
+            "net_pct": -0.2880848347844777,
+            "win_pct": 46.89228529839883,
+            "mean_win_pct": 5.964098952155834,
+            "mean_loss_pct": -5.808548057925004,
+            "winners": 239,
+            "adverse_known_evenings": 229,
+            "mean_adverse_pct": -6.074939984566281
+          },
+          "preferred": {
+            "names": 1000,
+            "net_pct": 0.9704686247109635,
+            "win_pct": 57.09918902058641,
+            "mean_win_pct": 7.108385836387545,
+            "mean_loss_pct": -7.198843028404606,
+            "winners": 554,
+            "adverse_known_evenings": 229,
+            "mean_adverse_pct": -6.683968646346609
+          },
+          "gap_pp": 1.2585534594954413,
+          "median_gap_pp": 0.8549728139996349
+        },
+        "2020": {
+          "evenings": 197,
+          "comparison": {
+            "names": 406,
+            "net_pct": 2.339422479690586,
+            "win_pct": 62.326565143824034,
+            "mean_win_pct": 9.719161411045851,
+            "mean_loss_pct": -9.869546015098157,
+            "winners": 244,
+            "adverse_known_evenings": 197,
+            "mean_adverse_pct": -8.911602074018965
+          },
+          "preferred": {
+            "names": 754,
+            "net_pct": 2.2783846215544585,
+            "win_pct": 58.259004109257916,
+            "mean_win_pct": 11.65517792941955,
+            "mean_loss_pct": -10.80905203866518,
+            "winners": 454,
+            "adverse_known_evenings": 197,
+            "mean_adverse_pct": -9.755486855662486
+          },
+          "gap_pp": -0.06103785813612723,
+          "median_gap_pp": 0.015078148468045782
+        },
+        "2021": {
+          "evenings": 132,
+          "comparison": {
+            "names": 250,
+            "net_pct": 5.5425404055600485,
+            "win_pct": 58.95202020202019,
+            "mean_win_pct": 15.555709420127025,
+            "mean_loss_pct": -8.838107434800822,
+            "winners": 152,
+            "adverse_known_evenings": 132,
+            "mean_adverse_pct": -8.07506968541374
+          },
+          "preferred": {
+            "names": 364,
+            "net_pct": 9.08944766193857,
+            "win_pct": 73.3459595959596,
+            "mean_win_pct": 14.690207107721468,
+            "mean_loss_pct": -6.32259005504525,
+            "winners": 270,
+            "adverse_known_evenings": 132,
+            "mean_adverse_pct": -6.64848162207499
+          },
+          "gap_pp": 3.5469072563785193,
+          "median_gap_pp": 4.575243042077622
+        },
+        "2022": {
+          "evenings": 177,
+          "comparison": {
+            "names": 331,
+            "net_pct": -2.8190261763020916,
+            "win_pct": 39.91525423728814,
+            "mean_win_pct": 7.672130819132046,
+            "mean_loss_pct": -9.788468975807696,
+            "winners": 128,
+            "adverse_known_evenings": 177,
+            "mean_adverse_pct": -10.3794073524007
+          },
+          "preferred": {
+            "names": 737,
+            "net_pct": -0.580636796791457,
+            "win_pct": 45.95776163572774,
+            "mean_win_pct": 9.910096750293857,
+            "mean_loss_pct": -9.50200360789711,
+            "winners": 335,
+            "adverse_known_evenings": 177,
+            "mean_adverse_pct": -9.937607318403433
+          },
+          "gap_pp": 2.238389379510634,
+          "median_gap_pp": 2.4508562280129955
+        },
+        "2023": {
+          "evenings": 176,
+          "comparison": {
+            "names": 389,
+            "net_pct": 1.1699857726739546,
+            "win_pct": 50.9375,
+            "mean_win_pct": 12.235629046268581,
+            "mean_loss_pct": -10.318548326663128,
+            "winners": 182,
+            "adverse_known_evenings": 176,
+            "mean_adverse_pct": -9.884978786343217
+          },
+          "preferred": {
+            "names": 705,
+            "net_pct": 2.563823966473055,
+            "win_pct": 54.655708874458874,
+            "mean_win_pct": 10.72907456627053,
+            "mean_loss_pct": -7.278155003579818,
+            "winners": 374,
+            "adverse_known_evenings": 176,
+            "mean_adverse_pct": -7.722432448667689
+          },
+          "gap_pp": 1.3938381937991005,
+          "median_gap_pp": 0.20060886724980231
+        },
+        "2024": {
+          "evenings": 192,
+          "comparison": {
+            "names": 456,
+            "net_pct": -0.1482038036211474,
+            "win_pct": 44.13194444444444,
+            "mean_win_pct": 10.00982334743348,
+            "mean_loss_pct": -8.172350794914138,
+            "winners": 194,
+            "adverse_known_evenings": 192,
+            "mean_adverse_pct": -10.701248650096142
+          },
+          "preferred": {
+            "names": 961,
+            "net_pct": -0.5474579047008219,
+            "win_pct": 42.65252976190476,
+            "mean_win_pct": 11.395185084390748,
+            "mean_loss_pct": -9.42987125987013,
+            "winners": 416,
+            "adverse_known_evenings": 192,
+            "mean_adverse_pct": -11.47940508795302
+          },
+          "gap_pp": -0.39925410107967446,
+          "median_gap_pp": 0.11191402460404665
+        },
+        "2025": {
+          "evenings": 166,
+          "comparison": {
+            "names": 379,
+            "net_pct": -1.2370109378977672,
+            "win_pct": 45.12048192771085,
+            "mean_win_pct": 9.436197855234276,
+            "mean_loss_pct": -10.012239682196228,
+            "winners": 171,
+            "adverse_known_evenings": 166,
+            "mean_adverse_pct": -10.716262104335112
+          },
+          "preferred": {
+            "names": 691,
+            "net_pct": -2.8601227069628825,
+            "win_pct": 36.92484222604705,
+            "mean_win_pct": 8.15554234844554,
+            "mean_loss_pct": -9.308805651897272,
+            "winners": 262,
+            "adverse_known_evenings": 166,
+            "mean_adverse_pct": -11.647509844871118
+          },
+          "gap_pp": -1.6231117690651156,
+          "median_gap_pp": -1.3527489633489878
+        }
+      },
+      "bands": {
+        "decade": [
+          1737,
+          0.3758648194691429
+        ],
+        "early": [
+          932,
+          0.2619611810090315
+        ],
+        "late": [
+          787,
+          0.4914002926037171
+        ],
+        "excluding_2021": [
+          1607,
+          0.1718146228369461
+        ],
+        "below": [
+          738,
+          -0.4410174594100909
+        ],
+        "other": [
+          999,
+          0.9793274038664148
+        ]
+      },
+      "offsets": [
+        [
+          94,
+          0.9141537287624204
+        ],
+        [
+          96,
+          0.9973227252908767
+        ],
+        [
+          95,
+          -0.5328903765241277
+        ],
+        [
+          86,
+          0.9293317121598388
+        ],
+        [
+          94,
+          -0.5962951520298101
+        ],
+        [
+          94,
+          -1.3998051064874313
+        ],
+        [
+          87,
+          0.5985360249239216
+        ],
+        [
+          85,
+          1.0935478302379888
+        ],
+        [
+          84,
+          0.935432749768556
+        ],
+        [
+          85,
+          2.391783411251139
+        ],
+        [
+          84,
+          1.6308011518918744
+        ],
+        [
+          84,
+          1.2865866626359437
+        ],
+        [
+          89,
+          1.3165452343570558
+        ],
+        [
+          85,
+          1.1655085269295362
+        ],
+        [
+          94,
+          0.3245365785022284
+        ],
+        [
+          82,
+          0.37433562640400714
+        ],
+        [
+          94,
+          0.536530024502318
+        ],
+        [
+          91,
+          1.3295182091877527
+        ],
+        [
+          88,
+          1.58297767982704
+        ],
+        [
+          90,
+          1.2067466440989452
+        ],
+        [
+          92,
+          -0.4938218242171113
+        ]
+      ],
+      "partial_2026": {
+        "counts": {
+          "improving_measured": 845,
+          "unchanged": 322,
+          "slipping_measured": 440,
+          "unknown": 175,
+          "improving_above_limit": 27,
+          "excluded_evenings": 80,
+          "slipping_above_limit": 14,
+          "slipping_size": 14,
+          "improving_missing_quote": 15,
+          "improving_event_or_block": 24,
+          "slipping_event_or_block": 1,
+          "improving_size": 14
+        },
+        "summary": {
+          "evenings": 122,
+          "comparison": {
+            "names": 274,
+            "net_pct": 3.337819347475054,
+            "win_pct": 54.22131147540984,
+            "mean_win_pct": 12.985876507415918,
+            "mean_loss_pct": -8.089557217074423,
+            "winners": 142,
+            "adverse_known_evenings": 122,
+            "mean_adverse_pct": -8.42502193266803
+          },
+          "preferred": {
+            "names": 524,
+            "net_pct": 2.7515109194811465,
+            "win_pct": 50.761124121779865,
+            "mean_win_pct": 12.40282095970675,
+            "mean_loss_pct": -7.1981749364946,
+            "winners": 276,
+            "adverse_known_evenings": 122,
+            "mean_adverse_pct": -8.652484950818979
+          },
+          "gap_pp": -0.5863084279939079,
+          "median_gap_pp": 1.5141369505628914
+        }
+      }
+    },
+    {
+      "extra": 25,
+      "held": false,
+      "counts": {
+        "improving_measured": 2013,
+        "unchanged": 133,
+        "unknown": 797,
+        "slipping_measured": 246,
+        "improving_event_or_block": 13,
+        "excluded_evenings": 192,
+        "improving_size": 106,
+        "slipping_size": 41,
+        "improving_missing_quote": 6,
+        "slipping_above_limit": 3,
+        "improving_above_limit": 23,
+        "slipping_missing_quote": 1,
+        "slipping_event_or_block": 4
+      },
+      "periods": {
+        "decade": {
+          "evenings": 117,
+          "comparison": {
+            "names": 119,
+            "net_pct": -1.7135252146678581,
+            "win_pct": 35.04273504273504,
+            "mean_win_pct": 8.52377089891583,
+            "mean_loss_pct": -7.236277065416951,
+            "winners": 42,
+            "adverse_known_evenings": 117,
+            "mean_adverse_pct": -9.915282227679919
+          },
+          "preferred": {
+            "names": 163,
+            "net_pct": -0.8374838547954578,
+            "win_pct": 43.58974358974359,
+            "mean_win_pct": 9.604837559652967,
+            "mean_loss_pct": -8.906550402323786,
+            "winners": 73,
+            "adverse_known_evenings": 117,
+            "mean_adverse_pct": -9.383966429946026
+          },
+          "gap_pp": 0.8760413598724002,
+          "median_gap_pp": 0.6041254022235557
+        },
+        "early": {
+          "evenings": 53,
+          "comparison": {
+            "names": 55,
+            "net_pct": 0.33596451532319294,
+            "win_pct": 45.28301886792453,
+            "mean_win_pct": 7.796735130011118,
+            "mean_loss_pct": -5.83846633821164,
+            "winners": 25,
+            "adverse_known_evenings": 53,
+            "mean_adverse_pct": -7.264909908040939
+          },
+          "preferred": {
+            "names": 79,
+            "net_pct": 0.556660299412913,
+            "win_pct": 50.0,
+            "mean_win_pct": 9.464900457349264,
+            "mean_loss_pct": -8.351579858523438,
+            "winners": 39,
+            "adverse_known_evenings": 53,
+            "mean_adverse_pct": -8.103203465448248
+          },
+          "gap_pp": 0.2206957840897199,
+          "median_gap_pp": 0.29616425398930346
+        },
+        "late": {
+          "evenings": 64,
+          "comparison": {
+            "names": 64,
+            "net_pct": -3.4107588973166973,
+            "win_pct": 26.5625,
+            "mean_win_pct": 9.550174337369537,
+            "mean_loss_pct": -8.098756024756398,
+            "winners": 17,
+            "adverse_known_evenings": 64,
+            "mean_adverse_pct": -12.11012180488095
+          },
+          "preferred": {
+            "names": 84,
+            "net_pct": -1.992009482499265,
+            "win_pct": 38.28125,
+            "mean_win_pct": 9.756198098879421,
+            "mean_loss_pct": -9.27887241272149,
+            "winners": 34,
+            "adverse_known_evenings": 64,
+            "mean_adverse_pct": -10.444598259920749
+          },
+          "gap_pp": 1.4187494148174322,
+          "median_gap_pp": 1.3634347669447262
+        },
+        "excluding_2021": {
+          "evenings": 105,
+          "comparison": {
+            "names": 107,
+            "net_pct": -1.4795495703594932,
+            "win_pct": 37.142857142857146,
+            "mean_win_pct": 8.160643760276088,
+            "mean_loss_pct": -7.176027447553247,
+            "winners": 40,
+            "adverse_known_evenings": 105,
+            "mean_adverse_pct": -9.675983209279908
+          },
+          "preferred": {
+            "names": 141,
+            "net_pct": -0.850765882940518,
+            "win_pct": 43.49206349206349,
+            "mean_win_pct": 9.310140811744889,
+            "mean_loss_pct": -8.671239013119738,
+            "winners": 63,
+            "adverse_known_evenings": 105,
+            "mean_adverse_pct": -9.086234887472088
+          },
+          "gap_pp": 0.6287836874189753,
+          "median_gap_pp": 0.4494389212407679
+        },
+        "below": {
+          "evenings": 53,
+          "comparison": {
+            "names": 54,
+            "net_pct": -1.4163032517455554,
+            "win_pct": 39.62264150943396,
+            "mean_win_pct": 7.986421312355904,
+            "mean_loss_pct": -7.58684124693714,
+            "winners": 22,
+            "adverse_known_evenings": 53,
+            "mean_adverse_pct": -9.664480592238561
+          },
+          "preferred": {
+            "names": 69,
+            "net_pct": 0.13382861338574129,
+            "win_pct": 46.22641509433962,
+            "mean_win_pct": 8.325189338089316,
+            "mean_loss_pct": -6.907867448201541,
+            "winners": 33,
+            "adverse_known_evenings": 53,
+            "mean_adverse_pct": -7.614421981398993
+          },
+          "gap_pp": 1.5501318651312965,
+          "median_gap_pp": 1.8674208844479292
+        },
+        "other": {
+          "evenings": 64,
+          "comparison": {
+            "names": 65,
+            "net_pct": -1.95966215271289,
+            "win_pct": 31.25,
+            "mean_win_pct": 9.087987964803748,
+            "mean_loss_pct": -6.981321297038637,
+            "winners": 20,
+            "adverse_known_evenings": 64,
+            "mean_adverse_pct": -10.122977332029794
+          },
+          "preferred": {
+            "names": 94,
+            "net_pct": -1.6418519925080135,
+            "win_pct": 41.40625,
+            "mean_win_pct": 10.787908556947661,
+            "mean_loss_pct": -10.42554944745669,
+            "winners": 40,
+            "adverse_known_evenings": 64,
+            "mean_adverse_pct": -10.849370426399037
+          },
+          "gap_pp": 0.31781016020487657,
+          "median_gap_pp": 0.3728015876150357
+        },
+        "2016": {
+          "evenings": 2,
+          "comparison": {
+            "names": 2,
+            "net_pct": 1.8045998267950591,
+            "win_pct": 100.0,
+            "mean_win_pct": 1.8045998267950591,
+            "mean_loss_pct": null,
+            "winners": 2,
+            "adverse_known_evenings": 2,
+            "mean_adverse_pct": -5.412945886179954
+          },
+          "preferred": {
+            "names": 4,
+            "net_pct": 6.165920608341134,
+            "win_pct": 100.0,
+            "mean_win_pct": 6.165920608341134,
+            "mean_loss_pct": null,
+            "winners": 4,
+            "adverse_known_evenings": 2,
+            "mean_adverse_pct": -2.997856227585059
+          },
+          "gap_pp": 4.361320781546075,
+          "median_gap_pp": 4.361320781546075
+        },
+        "2017": {
+          "evenings": 4,
+          "comparison": {
+            "names": 4,
+            "net_pct": 7.137738231719227,
+            "win_pct": 100.0,
+            "mean_win_pct": 7.137738231719227,
+            "mean_loss_pct": null,
+            "winners": 4,
+            "adverse_known_evenings": 4,
+            "mean_adverse_pct": -7.5224658554851915
+          },
+          "preferred": {
+            "names": 5,
+            "net_pct": 4.799291169232447,
+            "win_pct": 62.5,
+            "mean_win_pct": 18.85704028936225,
+            "mean_loss_pct": -18.630290697650555,
+            "winners": 3,
+            "adverse_known_evenings": 4,
+            "mean_adverse_pct": -10.943378425715473
+          },
+          "gap_pp": -2.3384470624867806,
+          "median_gap_pp": -4.455947550029885
+        },
+        "2018": {
+          "evenings": 13,
+          "comparison": {
+            "names": 13,
+            "net_pct": -1.2555660819687695,
+            "win_pct": 38.46153846153847,
+            "mean_win_pct": 7.602185546060859,
+            "mean_loss_pct": -6.791660849487287,
+            "winners": 5,
+            "adverse_known_evenings": 13,
+            "mean_adverse_pct": -8.789094403851067
+          },
+          "preferred": {
+            "names": 21,
+            "net_pct": -0.5521916371664175,
+            "win_pct": 48.717948717948715,
+            "mean_win_pct": 11.717878628842593,
+            "mean_loss_pct": -12.208758389874976,
+            "winners": 10,
+            "adverse_known_evenings": 13,
+            "mean_adverse_pct": -11.968038306820555
+          },
+          "gap_pp": 0.703374444802352,
+          "median_gap_pp": 1.7091612563246024
+        },
+        "2019": {
+          "evenings": 25,
+          "comparison": {
+            "names": 26,
+            "net_pct": -2.643819385543487,
+            "win_pct": 28.000000000000004,
+            "mean_win_pct": 6.435552352714093,
+            "mean_loss_pct": -6.174686172643657,
+            "winners": 7,
+            "adverse_known_evenings": 25,
+            "mean_adverse_pct": -7.259774274739613
+          },
+          "preferred": {
+            "names": 36,
+            "net_pct": -1.1915633411107769,
+            "win_pct": 42.666666666666664,
+            "mean_win_pct": 5.571244768179069,
+            "mean_loss_pct": -6.224350771279964,
+            "winners": 16,
+            "adverse_known_evenings": 25,
+            "mean_adverse_pct": -6.531331805402558
+          },
+          "gap_pp": 1.4522560444327102,
+          "median_gap_pp": 0.6041254022235557
+        },
+        "2020": {
+          "evenings": 9,
+          "comparison": {
+            "names": 10,
+            "net_pct": 7.562645603982598,
+            "win_pct": 66.66666666666666,
+            "mean_win_pct": 11.983616056749474,
+            "mean_loss_pct": -1.2792953015511528,
+            "winners": 7,
+            "adverse_known_evenings": 9,
+            "mean_adverse_pct": -5.3746539792572054
+          },
+          "preferred": {
+            "names": 13,
+            "net_pct": 3.8823960873561307,
+            "win_pct": 55.55555555555556,
+            "mean_win_pct": 11.541115600617557,
+            "mean_loss_pct": -5.691003304220651,
+            "winners": 6,
+            "adverse_known_evenings": 9,
+            "mean_adverse_pct": -6.75919604299932
+          },
+          "gap_pp": -3.680249516626466,
+          "median_gap_pp": -6.4641534038712205
+        },
+        "2021": {
+          "evenings": 12,
+          "comparison": {
+            "names": 12,
+            "net_pct": -3.76081210236605,
+            "win_pct": 16.666666666666664,
+            "mean_win_pct": 15.604750102390778,
+            "mean_loss_pct": -7.633924543317415,
+            "winners": 2,
+            "adverse_known_evenings": 12,
+            "mean_adverse_pct": -12.009148638680012
+          },
+          "preferred": {
+            "names": 22,
+            "net_pct": -0.7212661085261814,
+            "win_pct": 44.44444444444444,
+            "mean_win_pct": 12.128178463615873,
+            "mean_loss_pct": -11.000821766239827,
+            "winners": 10,
+            "adverse_known_evenings": 12,
+            "mean_adverse_pct": -11.989117426592978
+          },
+          "gap_pp": 3.039545993839869,
+          "median_gap_pp": 3.9158447428737904
+        },
+        "2022": {
+          "evenings": 12,
+          "comparison": {
+            "names": 12,
+            "net_pct": -5.624335649401872,
+            "win_pct": 8.333333333333332,
+            "mean_win_pct": 0.43063889401941163,
+            "mean_loss_pct": -6.174787880621988,
+            "winners": 1,
+            "adverse_known_evenings": 12,
+            "mean_adverse_pct": -12.770341308912045
+          },
+          "preferred": {
+            "names": 14,
+            "net_pct": -4.866134128685624,
+            "win_pct": 29.166666666666668,
+            "mean_win_pct": 10.390463362168989,
+            "mean_loss_pct": -11.148262507272817,
+            "winners": 4,
+            "adverse_known_evenings": 12,
+            "mean_adverse_pct": -12.815250965190659
+          },
+          "gap_pp": 0.7582015207162485,
+          "median_gap_pp": -3.401670410170793
+        },
+        "2023": {
+          "evenings": 15,
+          "comparison": {
+            "names": 15,
+            "net_pct": 3.7700805414503344,
+            "win_pct": 53.333333333333336,
+            "mean_win_pct": 11.029449740783603,
+            "mean_loss_pct": -4.526341400644829,
+            "winners": 8,
+            "adverse_known_evenings": 15,
+            "mean_adverse_pct": -7.20590689642469
+          },
+          "preferred": {
+            "names": 16,
+            "net_pct": 3.7328605890333573,
+            "win_pct": 60.0,
+            "mean_win_pct": 9.667811500573004,
+            "mean_loss_pct": -5.169565778276114,
+            "winners": 10,
+            "adverse_known_evenings": 15,
+            "mean_adverse_pct": -4.36063499016512
+          },
+          "gap_pp": -0.037219952416977266,
+          "median_gap_pp": 1.3606890476659839
+        },
+        "2024": {
+          "evenings": 10,
+          "comparison": {
+            "names": 10,
+            "net_pct": -8.280824365994587,
+            "win_pct": 10.0,
+            "mean_win_pct": 4.803248189665997,
+            "mean_loss_pct": -9.734610205512428,
+            "winners": 1,
+            "adverse_known_evenings": 10,
+            "mean_adverse_pct": -15.154494864347683
+          },
+          "preferred": {
+            "names": 14,
+            "net_pct": -6.322158293081069,
+            "win_pct": 26.666666666666668,
+            "mean_win_pct": 4.104470279099405,
+            "mean_loss_pct": -10.113659592055786,
+            "winners": 4,
+            "adverse_known_evenings": 10,
+            "mean_adverse_pct": -12.555863258295078
+          },
+          "gap_pp": 1.958666072913518,
+          "median_gap_pp": 4.395492952362209
+        },
+        "2025": {
+          "evenings": 15,
+          "comparison": {
+            "names": 15,
+            "net_pct": -5.29398405792418,
+            "win_pct": 33.33333333333333,
+            "mean_win_pct": 7.534795704109274,
+            "mean_loss_pct": -11.708373938940907,
+            "winners": 5,
+            "adverse_known_evenings": 15,
+            "mean_adverse_pct": -14.537357603428596
+          },
+          "preferred": {
+            "names": 18,
+            "net_pct": -3.547408662540064,
+            "win_pct": 26.666666666666668,
+            "mean_win_pct": 10.005263899895226,
+            "mean_loss_pct": -8.47565323069835,
+            "winners": 6,
+            "adverse_known_evenings": 15,
+            "mean_adverse_pct": -11.988914033206445
+          },
+          "gap_pp": 1.7465753953841159,
+          "median_gap_pp": 4.580396305294098
+        }
+      },
+      "bands": {
+        "decade": [
+          59,
+          0.9380193697294917
+        ],
+        "early": [
+          27,
+          -3.530580957061403
+        ],
+        "late": [
+          32,
+          4.708400895459309
+        ],
+        "excluding_2021": [
+          57,
+          0.1028549521058941
+        ],
+        "below": [
+          28,
+          3.5765970159781886
+        ],
+        "other": [
+          31,
+          -1.4452120526886862
+        ]
+      },
+      "offsets": [
+        [
+          12,
+          2.2828760980806404
+        ],
+        [
+          5,
+          6.7789778831502385
+        ],
+        [
+          4,
+          5.451153273724781
+        ],
+        [
+          6,
+          -5.441999263822324
+        ],
+        [
+          7,
+          -0.07496854513236657
+        ],
+        [
+          6,
+          -4.968978362541187
+        ],
+        [
+          7,
+          1.2286821467461344
+        ],
+        [
+          8,
+          0.39780409426254526
+        ],
+        [
+          7,
+          3.015362034122405
+        ],
+        [
+          3,
+          -2.3988250250990193
+        ],
+        [
+          4,
+          -4.621651622892591
+        ],
+        [
+          3,
+          -5.758996555371006
+        ],
+        [
+          2,
+          1.9458167807873545
+        ],
+        [
+          2,
+          5.51081342998522
+        ],
+        [
+          7,
+          -2.4345341288803644
+        ],
+        [
+          6,
+          -7.072173442519136
+        ],
+        [
+          4,
+          -1.0401650639069075
+        ],
+        [
+          5,
+          12.871023578207794
+        ],
+        [
+          9,
+          4.601066579008078
+        ],
+        [
+          5,
+          10.563672117349046
+        ],
+        [
+          5,
+          -3.4796200186272634
+        ]
+      ],
+      "partial_2026": {
+        "counts": {
+          "improving_measured": 157,
+          "slipping_measured": 24,
+          "unknown": 45,
+          "improving_above_limit": 7,
+          "slipping_above_limit": 1,
+          "excluded_evenings": 17,
+          "improving_event_or_block": 1,
+          "improving_size": 11,
+          "unchanged": 3
+        },
+        "summary": {
+          "evenings": 15,
+          "comparison": {
+            "names": 15,
+            "net_pct": 0.9499247814366594,
+            "win_pct": 40.0,
+            "mean_win_pct": 15.312574180212957,
+            "mean_loss_pct": -8.62517481774754,
+            "winners": 6,
+            "adverse_known_evenings": 15,
+            "mean_adverse_pct": -8.608679982346972
+          },
+          "preferred": {
+            "names": 17,
+            "net_pct": 4.474486727722469,
+            "win_pct": 71.1111111111111,
+            "mean_win_pct": 10.897589754115756,
+            "mean_loss_pct": -11.336228414168703,
+            "winners": 12,
+            "adverse_known_evenings": 15,
+            "mean_adverse_pct": -6.987449466052525
+          },
+          "gap_pp": 3.524561946285809,
+          "median_gap_pp": 6.737675879277127
+        }
+      }
+    }
+  ]
+}
