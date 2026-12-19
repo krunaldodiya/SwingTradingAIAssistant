@@ -4,7 +4,7 @@ import argparse
 import json
 from collections import Counter, defaultdict
 from decimal import Decimal
-from math import fsum
+from math import fsum, isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -127,8 +127,13 @@ def outcome(panel, i, s, inputs, volume, cost):
         if d in series.date_to_idx
     ]
     adverse = None
-    if len(bars) == 20 and all(b.low and b.low > 0 and b.volume > 0 for b in bars):
-        adverse = min(0, 100 * (min(b.low for b in bars) / bars[0].open - 1))
+    if len(bars) == 20 and all(
+        b.low and isfinite(b.low) and 0 < b.low <= min(b.open, b.close) and b.volume > 0
+        for b in bars
+    ):
+        exit_open = series.bars[series.date_to_idx[span[-1]]].open
+        lowest = min(exit_open, *(b.low for b in bars))
+        adverse = min(0, 100 * (lowest / bars[0].open - 1))
     return [reason, v, adverse]
 
 

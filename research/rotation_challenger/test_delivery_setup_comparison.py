@@ -48,3 +48,16 @@ def test_cross_year_outcomes_excluded_from_split_and_2021_sensitivity():
         assert metrics[k]["evenings"] == 0
     with pytest.raises(ValueError):
         study.compare(data[::-1], "compression", 0)
+
+
+def test_partial_2026_stands_alone():
+    data = [
+        (
+            str(date(2026, 1, 1) + timedelta(days=i)),
+            {"x": sample(True, 1), "y": sample(False, -1)},
+        )
+        for i in range(22)
+    ]
+    result = study.compare(data, "compression", 0)
+    assert result["metrics"]["decade"]["evenings"] == 0
+    assert result["partial_2026"]["summary"]["gap_pp"] == 2

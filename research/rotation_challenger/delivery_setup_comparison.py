@@ -75,17 +75,34 @@ def summary(rows):
     return result
 
 
+def add_periods(groups, sample, start, end):
+    groups["decade"].append(sample)
+    if end <= 2020:
+        groups["early"].append(sample)
+    if start >= 2021:
+        groups["late"].append(sample)
+    if not start <= 2021 <= end:
+        groups["excluding_2021"].append(sample)
+
+
 def compare(data, kind, cost, held=None):
     days = [date.fromisoformat(d) for d, _ in data]
     if days != sorted(set(days)):
         raise ValueError("invalid session sequence")
     counts = Counter()
     groups = defaultdict(list)
+    partial = Counter()
     for i, (_, row) in enumerate(data):
         if i + 21 >= len(data):
             counts["terminal_shortlist_appearances"] += len(row)
             continue
         start, end = days[i].year, days[i + 21].year
+        if start == end == 2026:
+            partial["candidate_evenings"] += 1
+            pair = matched(row, kind, cost, held, partial)
+            if pair:
+                groups["partial_2026"].append((i, pair))
+            continue
         if start < 2016 or end > 2025:
             continue
         counts["candidate_evenings"] += 1
@@ -93,13 +110,7 @@ def compare(data, kind, cost, held=None):
         if not buckets:
             continue
         sample = (i, buckets)
-        groups["decade"].append(sample)
-        if end <= 2020:
-            groups["early"].append(sample)
-        if start >= 2021:
-            groups["late"].append(sample)
-        if not start <= 2021 <= end:
-            groups["excluding_2021"].append(sample)
+        add_periods(groups, sample, start, end)
     metrics = {
         k: summary(groups[k]) for k in ("decade", "early", "late", "excluding_2021")
     }
@@ -107,4 +118,11 @@ def compare(data, kind, cost, held=None):
         summary([(i, b) for i, b in groups["decade"] if i % 21 == j]) for j in range(21)
     ]
     metrics["offsets"] = [[v["evenings"], v.get("gap_pp")] for v in offsets]
-    return {"counts": dict(counts), "metrics": metrics}
+    return {
+        "counts": dict(counts),
+        "metrics": metrics,
+        "partial_2026": {
+            "counts": dict(partial),
+            "summary": summary(groups["partial_2026"]),
+        },
+    }

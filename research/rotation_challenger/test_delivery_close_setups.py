@@ -51,3 +51,18 @@ def test_terminal_and_unknown_labels():
     assert s.returns(x, range(80, 141)) == pytest.approx((0.05, 0.05, 0.05))
     x.bars[84].volume = 0
     assert s.returns(x, range(80, 141)) is None
+
+
+def test_exit_gap_included_but_exit_intraday_low_excluded(monkeypatch):
+    x = series()
+    for b in x.bars:
+        b.open, b.low = 100, 98
+    x.bars[21].open = 80
+    x.bars[21].low = 50
+    monkeypatch.setattr(panel.horizon, "label", lambda *_: ("measured", -20.2, 0))
+    args = ({"A": x}, list(range(22)))
+    assert panel.outcome(args, 0, "A", None, None, 0)[2] == pytest.approx(-20)
+    x.bars[21].open = 105
+    assert panel.outcome(args, 0, "A", None, None, 0)[2] == pytest.approx(-2)
+    x.bars[15].low = None
+    assert panel.outcome(args, 0, "A", None, None, 0)[2] is None
