@@ -356,6 +356,29 @@ def _check_start(root, day, now, prior, fresh):
         raise ValueError("requires today's close")
 
 
+def _sections(client):
+    return (
+        client.holdings(),
+        client.positions(),
+        client.orders(),
+        client.trades(),
+        client.checked_gtt_rules(),
+    )
+
+
+def _confirm_account(client, sections, funds, assessment):
+    if not (assessment.get("decisions") or assessment.get("provisional")):
+        return
+    latest = _sections(client)
+    if any(
+        a.rows != b.rows or a.limitations != b.limitations
+        for a, b in zip(sections, latest, strict=True)
+    ):
+        raise ValueError("account activity changed during review")
+    if client.funds_evidence() != funds:
+        raise ValueError("cash changed before publication")
+
+
 def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=False):
     now = datetime.now(UTC)
     _check_start(root, day, now, prior, fresh)
@@ -379,13 +402,7 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     if not isinstance(client, AngelOneClient):
         raise ValueError("unsupported account")
     funds = client.funds_evidence()
-    sections = (
-        client.holdings(),
-        client.positions(),
-        client.orders(),
-        client.trades(),
-        client.checked_gtt_rules(),
-    )
+    sections = _sections(client)
     book, positions, orders, trades, rules = (section.rows for section in sections)
     owned, flags = reconcile(
         book,
@@ -463,6 +480,7 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     result["sizing_blockers"] = sorted(
         set(result["sizing_blockers"]) | set(assessment.get("reasons", []))
     )
+    _confirm_account(client, sections, funds, assessment)
     if opening is not None and datetime.now(UTC) >= opening:
         raise ValueError("review crossed the open")
     result["verified_morning_session"] = str(following) if opening is not None else None

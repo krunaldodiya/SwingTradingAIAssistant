@@ -363,3 +363,123 @@ def test_independent_preopen_separate_from_saved_evening():
         run(opening)
     data["ledger"] = None
     assert run(now)["decisions"] is None
+
+
+def _manual_reader(monkeypatch, change):
+    data = example()
+    saved = data["saved"]
+    saved["next_session"] = None
+    stamp = datetime.fromisoformat("2026-12-21T03:00:00+00:00")
+    opening = stamp.replace(minute=45)
+    day = date.fromisoformat(saved["session"])
+    target = stamp.date()
+    b = broker_context
+    r = b.research
+    account = Row(account_id="fixture", identity_fingerprint="fixture")
+    header = {"receipt_digest": "d" * 64}
+    members = {i: (s, sector) for s, (i, sector) in data["roster"].items()}
+    schedule = [(stamp, "verified", day, target, {day, target})]
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda _: schedule)
+    monkeypatch.setattr(
+        r,
+        "paper_followup_calendar",
+        lambda *_: {"state": "TRADING", "open": opening, "digests": ["verified"]},
+    )
+    monkeypatch.setattr(
+        r, "paper_daily_source", lambda *a, **k: (None, saved, header, stamp, None)
+    )
+    monkeypatch.setattr(
+        r,
+        "paper_daily_morning",
+        lambda *a, **k: {
+            "status": "WATCHLIST_ONLY",
+            "for_session": str(target),
+            "confirmed_next_open": opening.isoformat(),
+            "ranking": r.paper_ranked_report(saved, header),
+        },
+    )
+    monkeypatch.setattr(r, "paper_daily_action_states", lambda *_: data["states"])
+    monkeypatch.setattr(
+        b.shadow, "_rebuild", lambda *_: (data["diagnostic"], members, data["raw"])
+    )
+    monkeypatch.setattr(b.broker_identity, "retained", lambda *_: ({}, None))
+    monkeypatch.setattr(b, "list_accounts", lambda *_: [account])
+    for name, h in data["owned"].items():
+        h.symbol = name + "-EQ"
+        h.last_price = 100
+        h.current = h.quantity * 100
+        h.pnl_pct = 0
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return opening if change == "cross_open" and client.calls >= 2 else stamp
+
+    monkeypatch.setattr(b, "datetime", Clock)
+
+    class Client:
+        calls = 0
+
+        def holdings(self):
+            self.calls += 1
+            return Row(
+                rows=list(data["owned"].values()),
+                limitations=(),
+                retrieved_at=str(self.calls),
+            )
+
+        def positions(self):
+            return Row(rows=[], limitations=())
+
+        trades = positions
+
+        def orders(self):
+            return Row(
+                rows=["new"] if change == "order" and self.calls > 1 else [],
+                limitations=(),
+            )
+
+        def checked_gtt_rules(self):
+            return Row(
+                rows=["new"] if change == "gtt" and self.calls > 1 else [],
+                limitations=(),
+            )
+
+        def funds_evidence(self):
+            return Row(
+                ceiling=data["cash"] + int(change == "cash" and self.calls > 1),
+                limitations=(),
+            )
+
+    client = Client()
+    monkeypatch.setattr(b, "AngelOneClient", Client)
+    monkeypatch.setattr(b, "_open_client", lambda *_: (account, client))
+
+    def run():
+        return b.read(
+            None,
+            day,
+            ledger=None if change == "no_ledger" else data["ledger"],
+            fresh=True,
+        )
+
+    return run, client, opening
+
+
+@pytest.mark.parametrize(
+    "change", ["stable", "gtt", "order", "cash", "cross_open", "no_ledger"]
+)
+def test_manual_preopen_account_snapshot(monkeypatch, change):
+    run, client, opening = _manual_reader(monkeypatch, change)
+    if change in {"stable", "no_ledger"}:
+        report = run()
+        assert report["orders"] == [] and report["expires_at"] == opening.isoformat()
+        assert report["review_mode"] == "INDEPENDENT_PREOPEN_RESEARCH"
+        if change == "no_ledger":
+            assert all(row["modeled_delta"] is None for row in report["company_review"])
+        else:
+            assert client.calls == 2
+            assert report["portfolio_assessment"]["decisions"]["B"]["action"] == "BUY"
+    else:
+        with pytest.raises(ValueError, match="changed|crossed"):
+            run()
