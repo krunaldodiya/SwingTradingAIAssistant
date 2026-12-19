@@ -1,7 +1,10 @@
+import json
 from collections import Counter, defaultdict
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace as Row
 
+import delivery_sale_retry as retry
 import pytest
 from delivery_sale_retry import opportunities, reserve, snapshot, verify_fills
 
@@ -87,3 +90,30 @@ def test_pending_sales_do_not_free_issuer_room_and_buys_consume_it():
     states[0]["equity"] += 1
     with pytest.raises(ValueError, match="valuation"):
         snapshot(*args, lambda _: "one")
+
+
+def test_report_ties_to_matched_accounts():
+    doc = json.loads(retry.OUTPUT.read_bytes())
+    assert doc["runner"] == retry.checksum(Path(retry.__file__))
+    assert doc["source"] == retry.checksum(retry.windows.CONTROL)
+    refs = {
+        r["extra_round_trip_bps"]: r
+        for r in json.loads(retry.windows.CONTROL.read_bytes())["results"]
+        if r["cohort"] == "bear_hold" and r["cap_fraction"]
+    }
+    for item in doc["results"]:
+        reference = refs.pop(item["extra"])
+        actual = item["trial"]
+        assert actual["status"] == "VERIFIED"
+        assert retry.windows.windows(actual) == item["periods"]
+        measures = retry.target.compare_metrics(reference["metrics"], actual["metrics"])
+        assert all(item[k] == v for k, v in measures.items())
+        counts = item["counts"]
+        assert counts["reviews"] == item["use"]["sessions"] == 2961
+        assert 0 < counts["fills"] <= counts["reservations"]
+        assert 0 < counts["retry_dates"] <= counts["sale_dates"] <= counts["reviews"]
+        assert item["use"]["mean"] == pytest.approx(
+            actual["metrics"]["mean_exposure_pct"]
+        )
+        assert item["use"]["in_band"] < counts["reviews"]
+    assert not refs
