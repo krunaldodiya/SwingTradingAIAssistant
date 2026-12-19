@@ -13649,12 +13649,22 @@ def paper_warmup_audit(root, day):
         is_supported_eq,
         read_nifty500,
     )
+
+    roster, evidence, _ = read_nifty500(root, day=day)
+    members = {row[0]: symbol for symbol, row in roster.items() if is_supported_eq(row)}
+    report, _, _ = _member_warmup(
+        root, day, members, evidence["same_session_record_sha256"]
+    )
+    return report
+
+
+def _member_warmup(root, day, members, roster_digest, replay_calendar=None):
     from swing_trading_ai_assistant.market_data.stock_eligibility_v3 import (  # noqa: PLC0415
         nse_expected_sessions,
     )
 
-    roster, evidence, _ = read_nifty500(root, day=day)
-    members = {row[0]: symbol for symbol, row in roster.items() if is_supported_eq(row)}
+    if len(set(members.values())) != len(members):
+        raise ValueError("ambiguous warm-up symbols")
     expected = {
         date.fromisoformat(key): digest
         for key, digest in json.loads(
@@ -13664,7 +13674,9 @@ def paper_warmup_audit(root, day):
     }
     provider = NseBhavcopyProvider(storage_root=root)
     if day > max(expected):
-        for session in paper_extension_sessions(root, max(expected), day):
+        for session in paper_extension_sessions(
+            root, max(expected), day, replay_calendar
+        ):
             archive = provider._read_cached_session(session)
             if archive is None or not archive.rows:
                 raise ValueError(
@@ -13704,20 +13716,28 @@ def paper_warmup_audit(root, day):
         for isin, symbol in sorted(members.items(), key=lambda item: item[1])
     ]
     try:
-        retained_calendar = list(nse_expected_sessions(root, warmup[0], day))
+        retained_calendar = (
+            list(nse_expected_sessions(root, warmup[0], day))
+            if replay_calendar is None
+            else paper_extension_sessions(
+                root, warmup[0] - timedelta(days=1), day, replay_calendar
+            )
+        )
         calendar_status = "MATCHED" if retained_calendar == warmup else "DIFFERS"
     except ValueError:
         calendar_status = "INCOMPLETE"
-    return {
+    report = {
         "session": str(day),
         "universe": "NIFTY_500",
-        "roster_sha256": evidence["same_session_record_sha256"],
+        "roster_sha256": roster_digest,
         "archive_sessions_checked": len(audit_days),
         "warmup_sessions": list(map(str, warmup)),
         "retained_schedule_admission": calendar_status,
         "status_counts": Counter(row["status"] for row in rows),
         "members": rows,
     }
+    # Keep the exact prices used by this audit local to the caller.
+    return report, bars, accepted[day]
 
 
 def paper_watch_decision(
@@ -13838,9 +13858,11 @@ _replay_close = ContextVar("replay_close", default=None)
 
 
 @contextmanager
-def replay_closing_inputs(root, day):
+def replay_closing_inputs(root, day, replay_calendar=None):
     """Use one dated snapshot for ranking and liquidity in an isolated replay."""
-    members, raw, bars, warmup, archive = paper_watch_inputs(root, day)
+    members, raw, bars, warmup, archive = _load_watch_inputs(
+        root, day, True, replay_calendar
+    )
     history = {
         name: [b for b in values if b.session <= day] for name, values in bars.items()
     }
@@ -13859,19 +13881,29 @@ def paper_watch_inputs(root, day):
     return _load_watch_inputs(root, day)
 
 
-def _load_watch_inputs(root, day):
+def _load_watch_inputs(root, day, retained=False, replay_calendar=None):
     from swing_trading_ai_assistant.historical_evaluation.fresh_universe import (  # noqa: PLC0415
         is_supported_eq,
         read_nifty500,
     )
 
-    roster, _, _ = read_nifty500(root, day=day)
-    members = {
-        row[0]: (symbol, row[2])
-        for symbol, row in roster.items()
-        if is_supported_eq(row)
-    }
-    warmup = paper_warmup_audit(root, day)
+    if retained:
+        members, digest, _ = paper_member_evidence(root, day)
+    else:
+        roster, evidence, _ = read_nifty500(root, day=day)
+        members = {
+            row[0]: (symbol, row[2])
+            for symbol, row in roster.items()
+            if is_supported_eq(row)
+        }
+        digest = evidence["same_session_record_sha256"]
+    warmup, bars, closing_digest = _member_warmup(
+        root,
+        day,
+        {isin: name for isin, (name, _) in members.items()},
+        digest,
+        replay_calendar,
+    )
     missing = warmup["status_counts"].get("recoverable_from_verified_raw", 0)
     if missing:
         raise ValueError(
@@ -13880,6 +13912,8 @@ def _load_watch_inputs(root, day):
     archive = NseBhavcopyProvider(storage_root=root)._read_cached_session(day)
     if archive is None:
         raise ValueError("paper watchlist is missing the completed Bhavcopy")
+    if archive.sha256 != closing_digest:
+        raise ValueError("closing archive changed after warm-up audit")
     raw = {
         row.symbol: study.w.prepare_symbol_series(
             [
@@ -13901,13 +13935,6 @@ def _load_watch_inputs(root, day):
         and row.isin not in archive.invalid_keys
         and row.symbol not in archive.invalid_keys
     }
-    expected_isins = {symbol: isin for isin, (symbol, _) in members.items()}
-    bars = study.w.load_provider_daily_bars(
-        root,
-        set(expected_isins),
-        provider="nse-bhavcopy",
-        expected_isins=expected_isins,
-    )
     return members, raw, bars, warmup, archive
 
 
@@ -13915,7 +13942,14 @@ def paper_parity_audit(root, day):
     """Compare the sealed paper decision with the independently assembled historical entry point."""
     directory = root / "paper-observations-v1" / "rank-first"
     record = read_paper_replay(directory / f"paper-rank-first-{day}.json")
-    members, raw, bars, warmup, archive = paper_watch_inputs(root, day)
+    if record["session"] != str(day) or record["profile"] not in PAPER_PROFILES:
+        raise ValueError("different historical paper decision")
+    with replay_closing_inputs(root, day) as inputs:
+        return compare_retained_decision(day, record, inputs)
+
+
+def compare_retained_decision(day, record, inputs):
+    members, raw, bars, warmup, archive = inputs
     grid = tuple(date.fromisoformat(value) for value in warmup["warmup_sessions"])
     shortlist, coverage = paper_watch_selection(
         day, members, raw, bars, grid, include_ranked_pool=True
@@ -13962,6 +13996,7 @@ def paper_parity_audit(root, day):
     industries = Counter(supported[name] for name in shortlist)
     if (
         shortlist != record["shortlist"]
+        or record.get("ranked_pool", ranked_pool) != ranked_pool
         or shortlist != list(prior_target)
         or coverage["adjusted_bar_series_sha256"]
         != record["sources"]["adjusted_bar_series_sha256"]
@@ -14107,8 +14142,9 @@ def retain_ranked_or_legacy_watch(root, directory, row, local_now, ranked_source
     retain_paper_replay(directory, row, before=before)
 
 
-def paper_extension_sessions(root, baseline_close, completed):
-    calendar = verified_paper_schedules(root)
+def paper_extension_sessions(root, baseline_close, completed, calendar=None):
+    if calendar is None:
+        calendar = verified_paper_schedules(root)
     sessions = []
     for offset in range(1, (completed - baseline_close).days + 1):
         day = baseline_close + timedelta(days=offset)
@@ -15700,6 +15736,8 @@ def paper_daily_action_states(root, identities, following, cutoff):
     states = dict.fromkeys(identities, "NEXT_SESSION_CALENDAR_UNVERIFIED")
     if following is None:
         return states
+    if cutoff.utcoffset() is None:
+        raise ValueError("invalid paper action cutoff")
     coverage = False
     try:
         paper_forward_actions(root, following, before=cutoff)
@@ -15709,8 +15747,17 @@ def paper_daily_action_states(root, identities, following, cutoff):
         coverage = True
     notices = paper_followup_action_notices(root, following, following, cutoff)
     for name, isin in identities.items():
-        observed = paper_action_observations(root, isin, following, cutoff)
-        veto = observed["matching_snapshots"] or any(
+        # The retained Upstox reader accepts INE only. Preserve NSE vetoes
+        # for secondary securities without interpreting absence as clearance.
+        secondary = bool(re.fullmatch(r"IN9[A-Z0-9]{9}", isin))
+        matches = (
+            ()
+            if secondary
+            else paper_action_observations(root, isin, following, cutoff)[
+                "matching_snapshots"
+            ]
+        )
+        veto = matches or any(
             ticker == name or code == isin
             for _, terms in notices
             for _, ticker, code in terms
@@ -15719,7 +15766,7 @@ def paper_daily_action_states(root, identities, following, cutoff):
             "KNOWN_ACTION_ON_NEXT_SESSION"
             if veto
             else "ACTION_COVERAGE_VERIFIED"
-            if coverage
+            if coverage and not secondary
             else "ACTION_COVERAGE_UNVERIFIED"
         )
     return states

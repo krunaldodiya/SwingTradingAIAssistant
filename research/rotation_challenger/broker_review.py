@@ -13,6 +13,30 @@ import delivery_portfolio_view as portfolio
 CLEAR = "ACTION_COVERAGE_VERIFIED"
 
 
+def issuer_key(code):
+    """Match the paper issuer screen. Never merge quantities of different securities."""
+    if (
+        isinstance(code, str)
+        and code.startswith(("INE", "IN9"))
+        and shadow.research._valid_isin(code)
+    ):
+        return code[3:7]
+    return None
+
+
+def issuer_blockers(names, owned, roster):
+    groups = {}
+    reasons = set()
+    for name in set(names) | set(owned):
+        code = roster.get(name, (None,))[0]
+        key = issuer_key(code)
+        if key is None or (name in owned and owned[name].isin != code):
+            reasons.add("ISSUER_IDENTITY_UNVERIFIED")
+        elif groups.setdefault(key, name) != name:
+            reasons.add("ISSUER_RECONCILIATION_REQUIRED")
+    return reasons
+
+
 def _totals(ledger, session):
     """Require all four books, including inactive cash. Never infer acquisition lots."""
     phases = shadow.research.rotation.PHASES
@@ -44,7 +68,7 @@ def _totals(ledger, session):
     return dict(total), balance
 
 
-def audit_ledger(ledger, session, owned, roster, cash):
+def audit_ledger(ledger, session, owned, roster, cash, *, flags=None):
     """Compare evidence independently. Matching a cash ceiling never clears payout risk."""
     if ledger is None:
         return {
@@ -70,6 +94,9 @@ def audit_ledger(ledger, session, owned, roster, cash):
                 issues.append("UNSETTLED")
         if issues:
             differences[s] = issues
+    unsettled = {s for s, labels in (flags or {}).items() if "unsettled" in labels}
+    for name in sorted(unsettled - owned.keys()):
+        differences.setdefault(name, []).append("UNSETTLED")
     return {
         "cash_ceiling_matches": balance == Decimal(str(cash))
         if cash is not None
@@ -110,13 +137,15 @@ def readiness(saved, ledger, flags, blockers):
     return reasons
 
 
-def _blocked_review(reasons, ledger, saved, owned, roster, cash):
-    audit = audit_ledger(ledger, saved["session"], owned, roster, cash)
+def _check_blockers(reasons, ledger, saved, owned, roster, cash, flags):
+    audit = audit_ledger(ledger, saved["session"], owned, roster, cash, flags=flags)
     if ledger is not None:
         if not audit["cash_ceiling_matches"]:
             reasons.add("CASH_CEILING_UNRECONCILED")
         if not audit["holdings_match"]:
             reasons.add("HOLDINGS_UNRECONCILED")
+    if not reasons:
+        return None
     return {
         "status": "NOT_ASSESSED",
         "reasons": sorted(reasons),
@@ -135,23 +164,8 @@ def review(*args, prior=None, calendar_evidence=None, **kwargs):
     )
 
 
-def _review(
-    saved,
-    diagnostic,
-    roster,
-    raw,
-    cash,
-    owned,
-    flags,
-    blockers,
-    ledger,
-    states,
-    *,
-    prior=None,
-    calendar_evidence=None,
-    _independent_target=None,
-):
-    following = _independent_target or saved["next_session"]
+def _session_binding(saved, prior, calendar_evidence, independent_target):
+    following = independent_target or saved["next_session"]
     calendar_binding = None
     if calendar_evidence is not None:
         calendar_binding, proof, header, cutoff = calendar_evidence
@@ -168,12 +182,39 @@ def _review(
         following = calendar_binding["schedule"]["target"]
     if prior is not None and prior.get("calendar_binding") != calendar_binding:
         raise ValueError("changed calendar binding")
+    return following, calendar_binding
+
+
+def _review(
+    saved,
+    diagnostic,
+    roster,
+    raw,
+    cash,
+    owned,
+    flags,
+    blockers,
+    ledger,
+    states,
+    *,
+    prior=None,
+    calendar_evidence=None,
+    _independent_target=None,
+):
+    following, calendar_binding = _session_binding(
+        saved, prior, calendar_evidence, _independent_target
+    )
     reasons = readiness({**saved, "next_session": following}, ledger, flags, blockers)
+    reasons.update(issuer_blockers(saved["shortlist"], owned, roster))
     if prior is not None and prior.get("status") != "SHADOW_EVENING":
         reasons.add("EVENING_ASSESSMENT_MISSING")
-    if reasons:
-        return _blocked_review(reasons, ledger, saved, owned, roster, cash)
-    active = reconcile_ledger(ledger, saved["session"], owned, roster, cash)
+    if reasons or _independent_target is not None:
+        check = _check_blockers(reasons, ledger, saved, owned, roster, cash, flags)
+        if check is not None:
+            return check
+        active = ledger["allocations"][str(ledger["phase"])]
+    else:
+        active = reconcile_ledger(ledger, saved["session"], owned, roster, cash)
     ranking = [r["symbol"] for r in saved["ranked_pool"]]
     needed = set(ranking) | set(owned)
     if any(

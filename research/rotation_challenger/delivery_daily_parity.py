@@ -7,6 +7,7 @@ from math import isclose
 from pathlib import Path
 from types import SimpleNamespace
 
+import delivery_paper_preview as preview
 import delivery_watchlist_audit as handoff
 import portfolio_research as engine
 from delivery_reference_diagnostic import checksum
@@ -133,8 +134,8 @@ def audit(root, day):
         or proof["watchlist_receipt_digest"] != header["receipt_digest"]
     ):
         raise ValueError("changed receipt")
-    inputs = engine.paper_watch_inputs(root, day)
-    result = compare(day, watch, *inputs)
+    with engine.replay_closing_inputs(root, day) as inputs:
+        result = compare(day, watch, *inputs)
     grid = [date.fromisoformat(d) for d in inputs[3]["warmup_sessions"]]
     stamp = datetime.fromisoformat(header["recorded_at"])
     calendar = tuple(
@@ -160,13 +161,48 @@ def audit(root, day):
     }
 
 
+def legacy(root, day):
+    """Compare the older watchlist and frozen diagnostic on one retained snapshot."""
+    path = (
+        root / "paper-observations-v1" / "rank-first" / f"paper-rank-first-{day}.json"
+    )
+    saved = engine.read_paper_replay(path)
+    if (
+        saved["session"] != str(day)
+        or saved["profile"] != engine.PAPER_PROFILE
+        or saved["status"] != "WATCHLIST_ONLY"
+    ):
+        raise ValueError("different legacy watchlist")
+    with engine.replay_closing_inputs(root, day) as inputs:
+        result = engine.compare_retained_decision(day, saved, inputs)
+        diagnostic = preview.reconstruct(root, day)
+    if (
+        diagnostic["source_digest"] != saved["digest"]
+        or diagnostic["pool_digest"] != result["ranked_pool_sha256"]
+        or diagnostic["shortlisted"] != len(result["paper_shortlist"])
+        or engine.read_paper_replay(path) != saved
+    ):
+        raise ValueError("legacy reconstruction drift")
+    return {
+        "session": str(day),
+        "research_only": True,
+        "reconstructed": diagnostic["ranked"],
+        "original_pool_saved": diagnostic["pool_sealed"],
+        "matched_shortlist": diagnostic["shortlisted"],
+        "observed_orders": None,
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("session", type=date.fromisoformat)
+    parser.add_argument("--legacy", action="store_true")
     args = parser.parse_args()
     print(
         json.dumps(
-            audit(Path.home() / "SwingTradingAIAssistantData", args.session),
+            (legacy if args.legacy else audit)(
+                Path.home() / "SwingTradingAIAssistantData", args.session
+            ),
             indent=2,
             allow_nan=False,
         )

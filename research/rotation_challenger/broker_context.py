@@ -6,6 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import broker_identity
+import broker_participation
 import broker_review
 import delivery_membership_guard as membership
 import delivery_paper_preview as shadow
@@ -143,17 +144,30 @@ def exposure_checks(names, roster, owned, flags, holdings):
     for name in names:
         isin, sector = roster[name]
         matched = [s for s, h in owned.items() if h.isin == isin]
+        key = broker_review.issuer_key(isin)
+        related = sorted(
+            s
+            for s, h in owned.items()
+            if key and h.isin != isin and broker_review.issuer_key(h.isin) == key
+        )
+        alternatives = sorted(
+            s
+            for s in names
+            if key and s != name and broker_review.issuer_key(roster[s][0]) == key
+        )
         peers = sorted(
             row["symbol"] for row in holdings if sector and row["sector"] == sector
         )
         labels = set(flags.get(name, ()))
-        for s in matched:
+        for s in matched + related:
             labels.update(flags.get(s, ()))
         uncertain = any("identity_unverified" in f for f in flags.values())
         if (name in owned and owned[name].isin != isin) or (
             matched and name not in matched
         ):
             relationship = "IDENTITY_REVIEW"
+        elif related or alternatives:
+            relationship = "ISSUER_REVIEW"
         elif matched:
             relationship = "EXISTING_HOLDING"
         elif uncertain or labels - {"zero_balance"}:
@@ -169,6 +183,8 @@ def exposure_checks(names, roster, owned, flags, holdings):
             )
         checks[name] = {
             "relationship": relationship,
+            "same_issuer_other_holdings": related,
+            "same_issuer_other_candidates": alternatives,
             "industry": sector,
             "known_industry_holdings": peers,
             "industry_weight_ex_cash_pct": weight,
@@ -205,7 +221,9 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
         "shortlist": [
             {
                 "symbol": s,
-                "overlap": s in conflicts or s in owned,
+                "overlap": s in conflicts
+                or s in owned
+                or bool(checked[s]["same_issuer_other_holdings"]),
                 "flags": sorted(flags.get(s, ())),
                 "illustrative_shares_only": None,
                 "exposure_check": checked[s],
@@ -370,6 +388,10 @@ def _sections(client):
 def _confirm_account(client, sections, funds, assessment):
     if not (assessment.get("decisions") or assessment.get("provisional")):
         return
+    confirm_snapshot(client, sections, funds)
+
+
+def confirm_snapshot(client, sections, funds):
     latest = _sections(client)
     if any(
         a.rows != b.rows or a.limitations != b.limitations
@@ -380,15 +402,7 @@ def _confirm_account(client, sections, funds, assessment):
         raise ValueError("cash changed before publication")
 
 
-def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=False):
-    now = datetime.now(UTC)
-    _check_start(root, day, now, prior, fresh)
-    _, saved, header, _, _ = research.paper_daily_source(
-        root, day, research.verified_paper_schedules(root), now, ranked_source=True
-    )
-    membership.require(root, day, saved)
-    diagnostic, members, raw = shadow._rebuild(root, day, saved)
-    lookup, receipt = broker_identity.retained(root, day, members, now)
+def account_snapshot(root, expected_account, lookup):
     (account,) = list_accounts(root)
     if expected_account is not None and (
         account.account_id,
@@ -417,6 +431,22 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     limitations.extend(funds.limitations)
     if client.funds_evidence() != funds:
         raise ValueError("cash changed during review")
+    return client, funds, sections, owned, flags, limitations
+
+
+def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=False):
+    now = datetime.now(UTC)
+    _check_start(root, day, now, prior, fresh)
+    _, saved, header, _, _ = research.paper_daily_source(
+        root, day, research.verified_paper_schedules(root), now, ranked_source=True
+    )
+    membership.require(root, day, saved)
+    with research.replay_closing_inputs(root, day) as closing_inputs:
+        diagnostic, members, raw = shadow._rebuild(root, day, saved)
+    lookup, receipt = broker_identity.retained(root, day, members, now)
+    client, funds, sections, owned, flags, limitations = account_snapshot(
+        root, expected_account, lookup
+    )
     result = assess(
         saved, members, raw, diagnostic, funds.ceiling, owned, flags, limitations
     )
@@ -482,19 +512,41 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     result["sizing_blockers"] = sorted(
         set(result["sizing_blockers"]) | set(assessment.get("reasons", []))
     )
-    _confirm_account(client, sections, funds, assessment)
-    if opening is not None and datetime.now(UTC) >= opening:
-        raise ValueError("review crossed the open")
-    result["verified_morning_session"] = str(following) if opening is not None else None
-    result["bse_evidence"] = receipt
     if fresh:
         result.update(
             review_mode="INDEPENDENT_PREOPEN_RESEARCH",
+            unsettled_only=sorted(
+                s
+                for s, labels in flags.items()
+                if "unsettled" in labels and s not in owned
+            ),
+            reviewed_ids={
+                item["symbol"]: roster[item["symbol"]][0]
+                for item in result["company_review"]
+                if item["symbol"] in states
+            },
+            candidate_marks={
+                s: (roster[s][0], str(raw[s].bars[-1].close))
+                for s in saved["shortlist"]
+                if s in raw and raw[s].bars[-1].session == day
+            },
             observed_at=cutoff.isoformat(),
             expires_at=opening.isoformat(),
             ranking_receipt=header["receipt_digest"],
             orders=[],
         )
+        broker_participation.attach(
+            closing_inputs,
+            day,
+            following,
+            result["company_review"],
+            result["reviewed_ids"],
+        )
+    _confirm_account(client, sections, funds, assessment)
+    if opening is not None and datetime.now(UTC) >= opening:
+        raise ValueError("review crossed the open")
+    result["verified_morning_session"] = str(following) if opening is not None else None
+    result["bse_evidence"] = receipt
     return result
 
 

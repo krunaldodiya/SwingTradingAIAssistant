@@ -1,0 +1,990 @@
+{
+  "runner": "399832f93d57c3927465ce168c84b0a9e1205433b1d0468b75ce29ebedc67219",
+  "reference": "c1b47a7e8079fc7fa362c888af686041f049a763926d1f4e58fab42faaab5031",
+  "counts": {
+    "daily_0": {
+      "outside": 2941,
+      "same_present": 191,
+      "both": 3857,
+      "right_only": 22,
+      "neither": 4,
+      "left_only": 7
+    },
+    "daily_25": {
+      "outside": 2929,
+      "same_present": 190,
+      "both": 3871,
+      "right_only": 22,
+      "neither": 4,
+      "left_only": 7
+    },
+    "selective_0": {
+      "outside": 2962,
+      "same_present": 196,
+      "both": 3845,
+      "right_only": 22,
+      "neither": 4,
+      "left_only": 3
+    },
+    "selective_25": {
+      "outside": 2953,
+      "same_present": 200,
+      "both": 3849,
+      "right_only": 22,
+      "neither": 4,
+      "left_only": 3
+    }
+  },
+  "events": [
+    {
+      "decision": "2016-04-25",
+      "fill": "2016-04-26",
+      "symbol": "JETAIRWAYS",
+      "state": "right_only",
+      "left": "2016-03-31",
+      "right": "2016-04-29",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2016-04-26",
+      "fill": "2016-04-27",
+      "symbol": "JETAIRWAYS",
+      "state": "right_only",
+      "left": "2016-03-31",
+      "right": "2016-04-29",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2016-04-27",
+      "fill": "2016-04-28",
+      "symbol": "JETAIRWAYS",
+      "state": "right_only",
+      "left": "2016-03-31",
+      "right": "2016-04-29",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2016-04-28",
+      "fill": "2016-04-29",
+      "symbol": "JETAIRWAYS",
+      "state": "right_only",
+      "left": "2016-03-31",
+      "right": "2016-04-29",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2016-12-05",
+      "fill": "2016-12-06",
+      "symbol": "CAIRN",
+      "state": "neither",
+      "left": "2016-11-30",
+      "right": "2016-12-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2016-12-12",
+      "fill": "2016-12-13",
+      "symbol": "CAIRN",
+      "state": "neither",
+      "left": "2016-11-30",
+      "right": "2016-12-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2016-12-13",
+      "fill": "2016-12-14",
+      "symbol": "CAIRN",
+      "state": "neither",
+      "left": "2016-11-30",
+      "right": "2016-12-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2017-10-06",
+      "fill": "2017-10-09",
+      "symbol": "FRETAIL",
+      "state": "left_only",
+      "left": "2017-09-29",
+      "right": "2017-10-31",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        }
+      }
+    },
+    {
+      "decision": "2017-10-09",
+      "fill": "2017-10-10",
+      "symbol": "FRETAIL",
+      "state": "left_only",
+      "left": "2017-09-29",
+      "right": "2017-10-31",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        }
+      }
+    },
+    {
+      "decision": "2017-10-10",
+      "fill": "2017-10-11",
+      "symbol": "FRETAIL",
+      "state": "left_only",
+      "left": "2017-09-29",
+      "right": "2017-10-31",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        }
+      }
+    },
+    {
+      "decision": "2017-10-11",
+      "fill": "2017-10-12",
+      "symbol": "FRETAIL",
+      "state": "left_only",
+      "left": "2017-09-29",
+      "right": "2017-10-31",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        }
+      }
+    },
+    {
+      "decision": "2018-04-02",
+      "fill": "2018-04-03",
+      "symbol": "GRAPHITE",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-04",
+      "fill": "2018-04-05",
+      "symbol": "GRAPHITE",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-05",
+      "fill": "2018-04-06",
+      "symbol": "GRAPHITE",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-05",
+      "fill": "2018-04-06",
+      "symbol": "HEG",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-06",
+      "fill": "2018-04-09",
+      "symbol": "HEG",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-09",
+      "fill": "2018-04-10",
+      "symbol": "GRAPHITE",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-09",
+      "fill": "2018-04-10",
+      "symbol": "HEG",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-10",
+      "fill": "2018-04-11",
+      "symbol": "HEG",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-13",
+      "fill": "2018-04-16",
+      "symbol": "GRAPHITE",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-13",
+      "fill": "2018-04-16",
+      "symbol": "HEG",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-16",
+      "fill": "2018-04-17",
+      "symbol": "GRAPHITE",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-16",
+      "fill": "2018-04-17",
+      "symbol": "HEG",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-17",
+      "fill": "2018-04-18",
+      "symbol": "GRAPHITE",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-17",
+      "fill": "2018-04-18",
+      "symbol": "HEG",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-18",
+      "fill": "2018-04-19",
+      "symbol": "GRAPHITE",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2018-04-18",
+      "fill": "2018-04-19",
+      "symbol": "HEG",
+      "state": "right_only",
+      "left": "2018-03-28",
+      "right": "2018-04-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2020-09-01",
+      "fill": "2020-09-02",
+      "symbol": "LAURUSLABS",
+      "state": "left_only",
+      "left": "2020-08-31",
+      "right": "2020-09-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        }
+      }
+    },
+    {
+      "decision": "2020-09-02",
+      "fill": "2020-09-03",
+      "symbol": "LAURUSLABS",
+      "state": "left_only",
+      "left": "2020-08-31",
+      "right": "2020-09-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        }
+      }
+    },
+    {
+      "decision": "2020-09-03",
+      "fill": "2020-09-04",
+      "symbol": "LAURUSLABS",
+      "state": "left_only",
+      "left": "2020-08-31",
+      "right": "2020-09-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": true,
+          "held_at_right": false
+        }
+      }
+    },
+    {
+      "decision": "2020-09-28",
+      "fill": "2020-09-29",
+      "symbol": "IOLCP",
+      "state": "right_only",
+      "left": "2020-08-31",
+      "right": "2020-09-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2020-09-28",
+      "fill": "2020-09-29",
+      "symbol": "AARTIDRUGS",
+      "state": "right_only",
+      "left": "2020-08-31",
+      "right": "2020-09-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": true
+        }
+      }
+    },
+    {
+      "decision": "2021-06-02",
+      "fill": "2021-06-03",
+      "symbol": "TATASTLBSL",
+      "state": "neither",
+      "left": "2021-05-31",
+      "right": "2021-06-30",
+      "accounts": {
+        "daily_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": false
+        },
+        "daily_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": false
+        },
+        "selective_0": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": false
+        },
+        "selective_25": {
+          "fills": 1,
+          "held_before": false,
+          "held_at_right": false
+        }
+      }
+    }
+  ]
+}

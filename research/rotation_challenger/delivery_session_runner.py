@@ -216,8 +216,13 @@ def report(root, day, *, morning, collect_notices=False):
         raise ValueError("evening plan changed")
     selection = _selection(close, row)
     projection = company_projection(prior, close, row["orders"])
-    if ledger.engine.datetime.now(UTC) >= datetime.fromisoformat(row["opening"]):
-        raise ValueError("late projection")
+    cutoff = ledger.engine.datetime.now(UTC)
+    if cutoff < now or ledger.receipt(directory, day, "open-plan", cutoff) != (
+        row,
+        digest,
+    ):
+        raise ValueError("changed plan or invalid morning clock")
+    ledger.confirm_morning_actions(root, day, row, cutoff)
     return {
         **result,
         "status": "SIMULATED_PREOPEN",

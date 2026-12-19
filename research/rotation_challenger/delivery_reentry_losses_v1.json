@@ -1,0 +1,2220 @@
+{
+  "runner": "6f2f4ca0e23b10c22d2fdee1f925542523995c2dd561afb1f6fc877a7a4d285c",
+  "source": "beab14188f7a7a2119f20bdf5925e4bb9423d010651d05cf941e0565445aeaec",
+  "timing": {
+    "0": {
+      "first_ready": "2016-01-06",
+      "first_eligible": "2016-08-11",
+      "preceding_close": "2016-09-29",
+      "first_fill": "2016-09-30",
+      "identical_sessions": 432,
+      "daily_orders": 10,
+      "trial_orders": 3,
+      "from_peak_pct": {
+        "first_ready": -12.169618886416266,
+        "first_eligible": -18.20215874993987,
+        "preceding_close": -11.702921680998124
+      }
+    },
+    "25": {
+      "first_ready": "2016-01-06",
+      "first_eligible": "2016-08-11",
+      "preceding_close": "2016-09-29",
+      "first_fill": "2016-09-30",
+      "identical_sessions": 432,
+      "daily_orders": 10,
+      "trial_orders": 3,
+      "from_peak_pct": {
+        "first_ready": -12.689498896212593,
+        "first_eligible": -19.94612664400033,
+        "preceding_close": -13.621100619239467
+      }
+    }
+  },
+  "accounts": {
+    "daily_0": {
+      "2018-09-07": {
+        "from": "2018-09-10",
+        "through": "2020-03-23",
+        "sessions": 377,
+        "return_pct": -26.95172417359152,
+        "groups": {
+          "first": {
+            "contribution_pp": -9.083641479317622,
+            "issuers": 47,
+            "ex_top3_pp": -11.124126010617527,
+            "ex_top3_bp_per_session": -27.007579956967763,
+            "exposure_share_pct": 21.030337554923406,
+            "bp_per_session": -22.053613319279624,
+            "completed": 36,
+            "wins": 18,
+            "win_pct": 50.0,
+            "closed_net": 1574.2834429782351
+          },
+          "recent_other": {
+            "contribution_pp": -4.329700208769796,
+            "issuers": 23,
+            "ex_top3_pp": -5.787066667875746,
+            "ex_top3_bp_per_session": -11.851248121224101,
+            "exposure_share_pct": 24.93218892218031,
+            "bp_per_session": -8.866728933586284,
+            "completed": 40,
+            "wins": 17,
+            "win_pct": 42.5,
+            "closed_net": -36686.55511294488
+          },
+          "older_other": {
+            "contribution_pp": -3.445581818160713,
+            "issuers": 31,
+            "ex_top3_pp": -5.0738491861053445,
+            "ex_top3_bp_per_session": -17.503651345727157,
+            "exposure_share_pct": 14.800449807257683,
+            "bp_per_session": -11.886491028038535,
+            "completed": 30,
+            "wins": 10,
+            "win_pct": 33.333333333333336,
+            "closed_net": -24260.803289366428
+          },
+          "older_loss": {
+            "contribution_pp": -10.314019357514628,
+            "issuers": 35,
+            "ex_top3_pp": -12.622892835544834,
+            "ex_top3_bp_per_session": -30.074918530809917,
+            "exposure_share_pct": 21.429915072418545,
+            "bp_per_session": -24.57386717480282,
+            "completed": 42,
+            "wins": 18,
+            "win_pct": 42.857142857142854,
+            "closed_net": -62676.84154744129
+          },
+          "recent_loss": {
+            "contribution_pp": 0.22121869017122422,
+            "issuers": 24,
+            "ex_top3_pp": -3.4009464381379066,
+            "ex_top3_bp_per_session": -9.751521848152382,
+            "exposure_share_pct": 17.807108643220058,
+            "bp_per_session": 0.6342995779743804,
+            "completed": 26,
+            "wins": 11,
+            "win_pct": 42.30769230769231,
+            "closed_net": 11964.022652099193
+          }
+        }
+      },
+      "2015-08-19": {
+        "from": "2015-08-20",
+        "through": "2016-06-24",
+        "sessions": 208,
+        "return_pct": -26.038247496819455,
+        "groups": {
+          "first": {
+            "contribution_pp": -14.24010705014944,
+            "issuers": 42,
+            "ex_top3_pp": -15.588027369191991,
+            "ex_top3_bp_per_session": -26.23163780971537,
+            "exposure_share_pct": 53.30106030114759,
+            "bp_per_session": -23.963348386811116,
+            "completed": 34,
+            "wins": 13,
+            "win_pct": 38.23529411764706,
+            "closed_net": -46043.031090870914
+          },
+          "recent_other": {
+            "contribution_pp": -3.8740871625497952,
+            "issuers": 16,
+            "ex_top3_pp": -4.755617703775762,
+            "ex_top3_bp_per_session": -43.91029971678873,
+            "exposure_share_pct": 9.714280278036426,
+            "bp_per_session": -35.770816544286774,
+            "completed": 13,
+            "wins": 4,
+            "win_pct": 30.76923076923077,
+            "closed_net": -6905.0213385756015
+          },
+          "recent_loss": {
+            "contribution_pp": -4.1329546819412855,
+            "issuers": 11,
+            "ex_top3_pp": -4.960543619201831,
+            "ex_top3_bp_per_session": -23.98448662798049,
+            "exposure_share_pct": 18.551069039910725,
+            "bp_per_session": -19.983051034842017,
+            "completed": 9,
+            "wins": 2,
+            "win_pct": 22.22222222222222,
+            "closed_net": -39291.6072400174
+          },
+          "older_loss": {
+            "contribution_pp": -0.8485601439566802,
+            "issuers": 11,
+            "ex_top3_pp": -1.789015175517072,
+            "ex_top3_bp_per_session": -14.016351698256846,
+            "exposure_share_pct": 11.448514386895331,
+            "bp_per_session": -6.648192579687143,
+            "completed": 9,
+            "wins": 3,
+            "win_pct": 33.333333333333336,
+            "closed_net": -9027.180023129811
+          },
+          "older_other": {
+            "contribution_pp": -2.9425384582222325,
+            "issuers": 15,
+            "ex_top3_pp": -2.974074021553679,
+            "ex_top3_bp_per_session": -38.190094590945,
+            "exposure_share_pct": 6.985075994009925,
+            "bp_per_session": -37.78514631532088,
+            "completed": 13,
+            "wins": 4,
+            "win_pct": 30.76923076923077,
+            "closed_net": -31829.189813824894
+          }
+        }
+      },
+      "2024-07-31": {
+        "from": "2024-08-01",
+        "through": "2025-04-07",
+        "sessions": 171,
+        "return_pct": -23.42942025838579,
+        "groups": {
+          "recent_other": {
+            "contribution_pp": -4.0096403662259466,
+            "issuers": 16,
+            "ex_top3_pp": -5.28316406476667,
+            "ex_top3_bp_per_session": -24.253974469418488,
+            "exposure_share_pct": 24.67603610174728,
+            "bp_per_session": -18.407475876539692,
+            "completed": 10,
+            "wins": 5,
+            "win_pct": 50.0,
+            "closed_net": 27813.686201779103
+          },
+          "first": {
+            "contribution_pp": -6.841039043120396,
+            "issuers": 21,
+            "ex_top3_pp": -7.1730644356943944,
+            "ex_top3_bp_per_session": -44.82752082698263,
+            "exposure_share_pct": 18.12692870256175,
+            "bp_per_session": -42.75255337978763,
+            "completed": 13,
+            "wins": 5,
+            "win_pct": 38.46153846153846,
+            "closed_net": -125076.67644264521
+          },
+          "older_other": {
+            "contribution_pp": -5.586771612955404,
+            "issuers": 22,
+            "ex_top3_pp": -7.06136032892563,
+            "ex_top3_bp_per_session": -35.76175091789755,
+            "exposure_share_pct": 22.368343059724975,
+            "bp_per_session": -28.293802546695694,
+            "completed": 18,
+            "wins": 3,
+            "win_pct": 16.666666666666668,
+            "closed_net": -282362.836598213
+          },
+          "older_loss": {
+            "contribution_pp": -6.104587060976481,
+            "issuers": 19,
+            "ex_top3_pp": -6.755164895277936,
+            "ex_top3_bp_per_session": -26.208091327883746,
+            "exposure_share_pct": 29.198784760420974,
+            "bp_per_session": -23.68403698404558,
+            "completed": 13,
+            "wins": 9,
+            "win_pct": 69.23076923076923,
+            "closed_net": -12017.535855946142
+          },
+          "recent_loss": {
+            "contribution_pp": -0.8873821751075684,
+            "issuers": 8,
+            "ex_top3_pp": -1.1016089155971618,
+            "ex_top3_bp_per_session": -22.166157142905913,
+            "exposure_share_pct": 5.62990737554502,
+            "bp_per_session": -17.85556785239465,
+            "completed": 6,
+            "wins": 2,
+            "win_pct": 33.333333333333336,
+            "closed_net": -12018.370605362488
+          }
+        }
+      },
+      "2015-2026": {
+        "from": "2015-01-01",
+        "through": "2026-12-14",
+        "sessions": 2961,
+        "return_pct": 361.9869851559631,
+        "groups": {
+          "first": {
+            "contribution_pp": 115.70889355304884,
+            "issuers": 388,
+            "ex_top3_pp": 42.423846102793824,
+            "ex_top3_bp_per_session": 3.8029053379429727,
+            "exposure_share_pct": 25.044540336639535,
+            "bp_per_session": 10.37223187813201,
+            "completed": 386,
+            "wins": 176,
+            "win_pct": 45.59585492227979,
+            "closed_net": 1098371.3037208312
+          },
+          "recent_loss": {
+            "contribution_pp": 69.77807627968033,
+            "issuers": 138,
+            "ex_top3_pp": 28.250758821057126,
+            "ex_top3_bp_per_session": 5.165839401387186,
+            "exposure_share_pct": 12.27743825388831,
+            "bp_per_session": 12.759385971958292,
+            "completed": 191,
+            "wins": 92,
+            "win_pct": 48.167539267015705,
+            "closed_net": 697780.7627968015
+          },
+          "recent_other": {
+            "contribution_pp": 45.54628091574243,
+            "issuers": 136,
+            "ex_top3_pp": 2.0132801433480054,
+            "ex_top3_bp_per_session": 0.23294848826501208,
+            "exposure_share_pct": 19.402730672161898,
+            "bp_per_session": 5.269975626825516,
+            "completed": 248,
+            "wins": 112,
+            "win_pct": 45.16129032258065,
+            "closed_net": 392059.4243300028
+          },
+          "older_loss": {
+            "contribution_pp": 49.99250910541166,
+            "issuers": 173,
+            "ex_top3_pp": -18.34239622766231,
+            "ex_top3_bp_per_session": -1.6901148442438558,
+            "exposure_share_pct": 24.36455008362761,
+            "bp_per_session": 4.606436405109802,
+            "completed": 271,
+            "wins": 135,
+            "win_pct": 49.81549815498155,
+            "closed_net": 527314.1875244618
+          },
+          "older_other": {
+            "contribution_pp": 80.96122530208,
+            "issuers": 167,
+            "ex_top3_pp": 47.37553337740848,
+            "ex_top3_bp_per_session": 5.624243504133652,
+            "exposure_share_pct": 18.910740653682655,
+            "bp_per_session": 9.611409371679194,
+            "completed": 240,
+            "wins": 111,
+            "win_pct": 46.25,
+            "closed_net": 392464.57560130156
+          }
+        }
+      },
+      "2016-2025": {
+        "from": "2016-01-01",
+        "through": "2025-12-31",
+        "sessions": 2478,
+        "return_pct": 269.2501630014784,
+        "groups": {
+          "first": {
+            "contribution_pp": 35.157141131484344,
+            "issuers": 326,
+            "ex_top3_pp": -18.595146502531893,
+            "ex_top3_bp_per_session": -2.4318296095486094,
+            "exposure_share_pct": 21.651446326033614,
+            "bp_per_session": 4.597768389669953,
+            "completed": 317,
+            "wins": 141,
+            "win_pct": 44.4794952681388,
+            "closed_net": 326732.2501055206
+          },
+          "older_other": {
+            "contribution_pp": 41.47533112519749,
+            "issuers": 149,
+            "ex_top3_pp": 14.618301965636334,
+            "ex_top3_bp_per_session": 2.2322241559297376,
+            "exposure_share_pct": 18.54298195407709,
+            "bp_per_session": 6.333309862560378,
+            "completed": 203,
+            "wins": 92,
+            "win_pct": 45.320197044334975,
+            "closed_net": 337510.9104067725
+          },
+          "recent_loss": {
+            "contribution_pp": 80.08499268774536,
+            "issuers": 124,
+            "ex_top3_pp": 39.67840415367238,
+            "ex_top3_bp_per_session": 8.589632893683627,
+            "exposure_share_pct": 13.079768093995607,
+            "bp_per_session": 17.336904095660373,
+            "completed": 167,
+            "wins": 83,
+            "win_pct": 49.70059880239521,
+            "closed_net": 845141.7210486959
+          },
+          "older_loss": {
+            "contribution_pp": 84.85250362611387,
+            "issuers": 158,
+            "ex_top3_pp": 18.361803737792872,
+            "ex_top3_bp_per_session": 2.0964460052844354,
+            "exposure_share_pct": 24.80002451106149,
+            "bp_per_session": 9.6879748202086,
+            "completed": 242,
+            "wins": 125,
+            "win_pct": 51.65289256198347,
+            "closed_net": 811411.1259625177
+          },
+          "recent_other": {
+            "contribution_pp": 27.680194430937433,
+            "issuers": 127,
+            "ex_top3_pp": -14.677948534022104,
+            "ex_top3_bp_per_session": -1.89553049824108,
+            "exposure_share_pct": 21.92577911483219,
+            "bp_per_session": 3.574658448996971,
+            "completed": 229,
+            "wins": 102,
+            "win_pct": 44.54148471615721,
+            "closed_net": 284479.40376868244
+          }
+        }
+      },
+      "2016-2020": {
+        "from": "2016-01-01",
+        "through": "2020-12-31",
+        "sessions": 1238,
+        "return_pct": 43.195269129807954,
+        "groups": {
+          "first": {
+            "contribution_pp": 0.278501409389671,
+            "issuers": 172,
+            "ex_top3_pp": -11.934805274980885,
+            "ex_top3_bp_per_session": -5.058292920692614,
+            "exposure_share_pct": 25.99381437653852,
+            "bp_per_session": 0.11803642163076221,
+            "completed": 164,
+            "wins": 72,
+            "win_pct": 43.90243902439025,
+            "closed_net": 67966.32089683691
+          },
+          "older_other": {
+            "contribution_pp": 4.452175748286052,
+            "issuers": 71,
+            "ex_top3_pp": -8.186424631707416,
+            "ex_top3_bp_per_session": -6.8249305212144735,
+            "exposure_share_pct": 13.21462015957987,
+            "bp_per_session": 3.7117290535600875,
+            "completed": 88,
+            "wins": 37,
+            "win_pct": 42.04545454545455,
+            "closed_net": 53648.530121759446
+          },
+          "recent_loss": {
+            "contribution_pp": 22.068012072120542,
+            "issuers": 69,
+            "ex_top3_pp": 6.100178289917313,
+            "ex_top3_bp_per_session": 4.201992251749995,
+            "exposure_share_pct": 15.993589024588989,
+            "bp_per_session": 15.201132054098178,
+            "completed": 90,
+            "wins": 46,
+            "win_pct": 51.111111111111114,
+            "closed_net": 104864.35375766686
+          },
+          "older_loss": {
+            "contribution_pp": 9.76070857756502,
+            "issuers": 85,
+            "ex_top3_pp": -2.615171214345382,
+            "ex_top3_bp_per_session": -1.3786474079876712,
+            "exposure_share_pct": 20.89804065020722,
+            "bp_per_session": 5.145581102593864,
+            "completed": 123,
+            "wins": 61,
+            "win_pct": 49.59349593495935,
+            "closed_net": 45510.98832770331
+          },
+          "recent_other": {
+            "contribution_pp": 6.63587132244665,
+            "issuers": 69,
+            "ex_top3_pp": -5.9087871499009195,
+            "ex_top3_bp_per_session": -2.7237062206029434,
+            "exposure_share_pct": 23.89993578908539,
+            "bp_per_session": 3.058861918959408,
+            "completed": 129,
+            "wins": 57,
+            "win_pct": 44.18604651162791,
+            "closed_net": -14593.788845828196
+          }
+        }
+      },
+      "2021-2025": {
+        "from": "2021-01-01",
+        "through": "2025-12-31",
+        "sessions": 1240,
+        "return_pct": 157.86477810712407,
+        "groups": {
+          "recent_other": {
+            "contribution_pp": 14.696241877525924,
+            "issuers": 70,
+            "ex_top3_pp": -14.8844441481845,
+            "ex_top3_bp_per_session": -3.8237519137128557,
+            "exposure_share_pct": 21.242867464900133,
+            "bp_per_session": 3.775403531641523,
+            "completed": 97,
+            "wins": 43,
+            "win_pct": 44.329896907216494,
+            "closed_net": 190887.47267514016
+          },
+          "older_loss": {
+            "contribution_pp": 52.440136817982,
+            "issuers": 99,
+            "ex_top3_pp": 9.819095056910731,
+            "ex_top3_bp_per_session": 2.0491462988238567,
+            "exposure_share_pct": 26.14982124765148,
+            "bp_per_session": 10.943728688597968,
+            "completed": 116,
+            "wins": 62,
+            "win_pct": 53.44827586206897,
+            "closed_net": 227440.4776714795
+          },
+          "recent_loss": {
+            "contribution_pp": 40.51598978666806,
+            "issuers": 62,
+            "ex_top3_pp": 12.298166125577694,
+            "ex_top3_bp_per_session": 5.559534945653864,
+            "exposure_share_pct": 12.071802371077023,
+            "bp_per_session": 18.31574389032374,
+            "completed": 74,
+            "wins": 34,
+            "win_pct": 45.945945945945944,
+            "closed_net": 566364.295150667
+          },
+          "older_other": {
+            "contribution_pp": 25.85501294972922,
+            "issuers": 92,
+            "ex_top3_pp": 7.099484696058358,
+            "ex_top3_bp_per_session": 1.9004689662871181,
+            "exposure_share_pct": 20.386199562877877,
+            "bp_per_session": 6.921157215986769,
+            "completed": 113,
+            "wins": 55,
+            "win_pct": 48.67256637168141,
+            "closed_net": 286939.9833314873
+          },
+          "first": {
+            "contribution_pp": 24.357396675218947,
+            "issuers": 155,
+            "ex_top3_pp": -13.180357163065501,
+            "ex_top3_bp_per_session": -3.569745381804234,
+            "exposure_share_pct": 20.14930935349349,
+            "bp_per_session": 6.596915638810641,
+            "completed": 152,
+            "wins": 69,
+            "win_pct": 45.39473684210526,
+            "closed_net": 263778.3383593336
+          }
+        }
+      },
+      "2022-2025": {
+        "from": "2022-01-03",
+        "through": "2025-12-31",
+        "sessions": 992,
+        "return_pct": 57.86031617087388,
+        "groups": {
+          "older_loss": {
+            "contribution_pp": 3.53547442391286,
+            "issuers": 92,
+            "ex_top3_pp": -8.587939948599734,
+            "ex_top3_bp_per_session": -4.022058695985541,
+            "exposure_share_pct": 22.804111588427784,
+            "bp_per_session": 1.6557970521733496,
+            "completed": 100,
+            "wins": 51,
+            "win_pct": 51.0,
+            "closed_net": 11951.994392300094
+          },
+          "first": {
+            "contribution_pp": 17.090259367663734,
+            "issuers": 131,
+            "ex_top3_pp": -5.889698316957747,
+            "ex_top3_bp_per_session": -3.1022367786434892,
+            "exposure_share_pct": 20.27639160219028,
+            "bp_per_session": 9.001824595034382,
+            "completed": 125,
+            "wins": 57,
+            "win_pct": 45.6,
+            "closed_net": 337229.19062550436
+          },
+          "recent_other": {
+            "contribution_pp": 10.886723456284175,
+            "issuers": 63,
+            "ex_top3_pp": -7.22205620275911,
+            "ex_top3_bp_per_session": -3.3477900708540753,
+            "exposure_share_pct": 23.03961457480459,
+            "bp_per_session": 5.046549579212405,
+            "completed": 86,
+            "wins": 41,
+            "win_pct": 47.674418604651166,
+            "closed_net": 328305.5569886788
+          },
+          "recent_loss": {
+            "contribution_pp": 22.340709203662193,
+            "issuers": 55,
+            "ex_top3_pp": 5.066250095706084,
+            "ex_top3_bp_per_session": 4.249852278361863,
+            "exposure_share_pct": 12.731669406714579,
+            "bp_per_session": 18.7406290877496,
+            "completed": 65,
+            "wins": 29,
+            "win_pct": 44.61538461538461,
+            "closed_net": 563430.4376225651
+          },
+          "older_other": {
+            "contribution_pp": 4.00714971935093,
+            "issuers": 80,
+            "ex_top3_pp": -6.271900160582449,
+            "ex_top3_bp_per_session": -3.1673643685434145,
+            "exposure_share_pct": 21.14821282786277,
+            "bp_per_session": 2.023645612259269,
+            "completed": 96,
+            "wins": 44,
+            "win_pct": 45.833333333333336,
+            "closed_net": 3144.1167728317296
+          }
+        }
+      }
+    },
+    "daily_25": {
+      "2018-09-07": {
+        "from": "2018-09-10",
+        "through": "2020-03-23",
+        "sessions": 377,
+        "return_pct": -29.662584180371386,
+        "groups": {
+          "first": {
+            "contribution_pp": -9.101068358283655,
+            "issuers": 47,
+            "ex_top3_pp": -11.00745100310388,
+            "ex_top3_bp_per_session": -27.194700084645206,
+            "exposure_share_pct": 21.134896553915123,
+            "bp_per_session": -22.484844527910052,
+            "completed": 36,
+            "wins": 20,
+            "win_pct": 55.55555555555556,
+            "closed_net": -2508.382977152084
+          },
+          "recent_other": {
+            "contribution_pp": -5.102507412034494,
+            "issuers": 24,
+            "ex_top3_pp": -6.3411724433130825,
+            "ex_top3_bp_per_session": -11.814772067382071,
+            "exposure_share_pct": 28.024756975362457,
+            "bp_per_session": -9.506910998594124,
+            "completed": 38,
+            "wins": 13,
+            "win_pct": 34.21052631578947,
+            "closed_net": -46728.153476529296
+          },
+          "older_other": {
+            "contribution_pp": -4.7469373918945195,
+            "issuers": 27,
+            "ex_top3_pp": -6.39519151842501,
+            "ex_top3_bp_per_session": -25.719060081449935,
+            "exposure_share_pct": 12.983629112553777,
+            "bp_per_session": -19.090400597585795,
+            "completed": 28,
+            "wins": 11,
+            "win_pct": 39.285714285714285,
+            "closed_net": -36927.30267020991
+          },
+          "older_loss": {
+            "contribution_pp": -10.325504356137413,
+            "issuers": 36,
+            "ex_top3_pp": -12.06408135881698,
+            "ex_top3_bp_per_session": -31.215377654762715,
+            "exposure_share_pct": 20.18009948468016,
+            "bp_per_session": -26.71687204075135,
+            "completed": 44,
+            "wins": 17,
+            "win_pct": 38.63636363636363,
+            "closed_net": -58247.047530281976
+          },
+          "recent_loss": {
+            "contribution_pp": -0.3865666620213236,
+            "issuers": 24,
+            "ex_top3_pp": -3.7643074239165197,
+            "ex_top3_bp_per_session": -11.119456231294901,
+            "exposure_share_pct": 17.676617873488485,
+            "bp_per_session": -1.1418863006549176,
+            "completed": 26,
+            "wins": 9,
+            "win_pct": 34.61538461538461,
+            "closed_net": 3793.375058211191
+          }
+        }
+      },
+      "2015-08-19": {
+        "from": "2015-08-20",
+        "through": "2016-06-24",
+        "sessions": 208,
+        "return_pct": -27.276702352913716,
+        "groups": {
+          "first": {
+            "contribution_pp": -15.377343249743884,
+            "issuers": 43,
+            "ex_top3_pp": -16.62286401048612,
+            "ex_top3_bp_per_session": -27.96113736888034,
+            "exposure_share_pct": 53.79397002443446,
+            "bp_per_session": -25.866060547886274,
+            "completed": 34,
+            "wins": 12,
+            "win_pct": 35.294117647058826,
+            "closed_net": -49245.3425919722
+          },
+          "recent_other": {
+            "contribution_pp": -3.5730323280138996,
+            "issuers": 14,
+            "ex_top3_pp": -4.279737474830361,
+            "ex_top3_bp_per_session": -42.09868953011856,
+            "exposure_share_pct": 9.198799019829616,
+            "bp_per_session": -35.147010661932306,
+            "completed": 12,
+            "wins": 4,
+            "win_pct": 33.333333333333336,
+            "closed_net": -10756.85122223609
+          },
+          "recent_loss": {
+            "contribution_pp": -4.3440221104639685,
+            "issuers": 12,
+            "ex_top3_pp": -5.175443102607866,
+            "ex_top3_bp_per_session": -24.998827811467983,
+            "exposure_share_pct": 18.733135351654973,
+            "bp_per_session": -20.982833468689496,
+            "completed": 10,
+            "wins": 3,
+            "win_pct": 30.0,
+            "closed_net": -40633.290777601
+          },
+          "older_loss": {
+            "contribution_pp": -1.4621174351282509,
+            "issuers": 13,
+            "ex_top3_pp": -2.415443841192864,
+            "ex_top3_bp_per_session": -17.39771982735753,
+            "exposure_share_pct": 12.562821518076943,
+            "bp_per_session": -10.531194746591014,
+            "completed": 11,
+            "wins": 3,
+            "win_pct": 27.272727272727273,
+            "closed_net": -13889.826021240911
+          },
+          "older_other": {
+            "contribution_pp": -2.520187229563721,
+            "issuers": 13,
+            "ex_top3_pp": -2.540985447961419,
+            "ex_top3_bp_per_session": -40.25795898432191,
+            "exposure_share_pct": 5.711274086004001,
+            "bp_per_session": -39.928443589468614,
+            "completed": 11,
+            "wins": 3,
+            "win_pct": 27.272727272727273,
+            "closed_net": -26442.216795289798
+          }
+        }
+      },
+      "2024-07-31": {
+        "from": "2024-08-01",
+        "through": "2025-04-07",
+        "sessions": 171,
+        "return_pct": -24.789352671313846,
+        "groups": {
+          "recent_other": {
+            "contribution_pp": -4.41370954422656,
+            "issuers": 16,
+            "ex_top3_pp": -5.575501898118177,
+            "ex_top3_bp_per_session": -25.523041685496725,
+            "exposure_share_pct": 24.945251080479384,
+            "bp_per_session": -20.204690939660676,
+            "completed": 10,
+            "wins": 5,
+            "win_pct": 50.0,
+            "closed_net": 13109.712624217207
+          },
+          "first": {
+            "contribution_pp": -7.031116579802716,
+            "issuers": 20,
+            "ex_top3_pp": -7.3227585687936285,
+            "ex_top3_bp_per_session": -46.593957494766194,
+            "exposure_share_pct": 17.946570027434795,
+            "bp_per_session": -44.73826959913613,
+            "completed": 13,
+            "wins": 5,
+            "win_pct": 38.46153846153846,
+            "closed_net": -108634.45243483613
+          },
+          "older_other": {
+            "contribution_pp": -6.094404061941395,
+            "issuers": 22,
+            "ex_top3_pp": -7.4252793679659606,
+            "ex_top3_bp_per_session": -37.67872480692012,
+            "exposure_share_pct": 22.503648897972905,
+            "bp_per_session": -30.925351375024345,
+            "completed": 18,
+            "wins": 3,
+            "win_pct": 16.666666666666668,
+            "closed_net": -242627.7434790764
+          },
+          "older_loss": {
+            "contribution_pp": -6.352238453924267,
+            "issuers": 19,
+            "ex_top3_pp": -6.933579913659695,
+            "ex_top3_bp_per_session": -27.295481935615506,
+            "exposure_share_pct": 29.007019043591583,
+            "bp_per_session": -25.00691015736694,
+            "completed": 13,
+            "wins": 9,
+            "win_pct": 69.23076923076923,
+            "closed_net": -16537.943369688463
+          },
+          "recent_loss": {
+            "contribution_pp": -0.8978840314189109,
+            "issuers": 8,
+            "ex_top3_pp": -1.0986752404100097,
+            "ex_top3_bp_per_session": -22.413554058137343,
+            "exposure_share_pct": 5.59751095052134,
+            "bp_per_session": -18.317307549987,
+            "completed": 6,
+            "wins": 2,
+            "win_pct": 33.333333333333336,
+            "closed_net": -11183.765785804404
+          }
+        }
+      },
+      "2015-2026": {
+        "from": "2015-01-01",
+        "through": "2026-12-14",
+        "sessions": 2961,
+        "return_pct": 256.54195287083206,
+        "groups": {
+          "first": {
+            "contribution_pp": 81.22176884968124,
+            "issuers": 390,
+            "ex_top3_pp": 23.31568259842333,
+            "ex_top3_bp_per_session": 2.4405417688356246,
+            "exposure_share_pct": 25.29318398346822,
+            "bp_per_session": 8.50179352800779,
+            "completed": 388,
+            "wins": 176,
+            "win_pct": 45.36082474226804,
+            "closed_net": 772178.4952371311
+          },
+          "recent_loss": {
+            "contribution_pp": 52.07424263744421,
+            "issuers": 142,
+            "ex_top3_pp": 20.172103656111275,
+            "ex_top3_bp_per_session": 4.073758795968518,
+            "exposure_share_pct": 13.109843079110851,
+            "bp_per_session": 10.516399657872006,
+            "completed": 204,
+            "wins": 94,
+            "win_pct": 46.07843137254902,
+            "closed_net": 520742.4263744416
+          },
+          "recent_other": {
+            "contribution_pp": 38.73554574165456,
+            "issuers": 136,
+            "ex_top3_pp": 0.9134759012089461,
+            "ex_top3_bp_per_session": 0.12771032025099668,
+            "exposure_share_pct": 18.9370669234821,
+            "bp_per_session": 5.4155002285411005,
+            "completed": 237,
+            "wins": 100,
+            "win_pct": 42.19409282700422,
+            "closed_net": 340149.237614074
+          },
+          "older_loss": {
+            "contribution_pp": 9.207932043692614,
+            "issuers": 176,
+            "ex_top3_pp": -33.83646444671868,
+            "ex_top3_bp_per_session": -3.881868106505694,
+            "exposure_share_pct": 23.077343559091606,
+            "bp_per_session": 1.056374485684436,
+            "completed": 277,
+            "wins": 127,
+            "win_pct": 45.848375451263536,
+            "closed_net": 114007.1134629717
+          },
+          "older_other": {
+            "contribution_pp": 75.3024635983593,
+            "issuers": 168,
+            "ex_top3_pp": 32.827785250249235,
+            "ex_top3_bp_per_session": 4.438269570886131,
+            "exposure_share_pct": 19.582562454847213,
+            "bp_per_session": 10.18078527849579,
+            "completed": 242,
+            "wins": 112,
+            "win_pct": 46.28099173553719,
+            "closed_net": 432946.0139368718
+          }
+        }
+      },
+      "2016-2025": {
+        "from": "2016-01-01",
+        "through": "2025-12-31",
+        "sessions": 2478,
+        "return_pct": 196.72345860532184,
+        "groups": {
+          "first": {
+            "contribution_pp": 21.590766011765954,
+            "issuers": 328,
+            "ex_top3_pp": -23.23441105031461,
+            "ex_top3_bp_per_session": -3.4850032625815337,
+            "exposure_share_pct": 21.69608786385881,
+            "bp_per_session": 3.238467711950891,
+            "completed": 319,
+            "wins": 144,
+            "win_pct": 45.141065830721004,
+            "closed_net": 199454.9938225854
+          },
+          "older_other": {
+            "contribution_pp": 46.66404316977095,
+            "issuers": 150,
+            "ex_top3_pp": 6.528198773866205,
+            "ex_top3_bp_per_session": 1.0831577848473943,
+            "exposure_share_pct": 19.613477236765767,
+            "bp_per_session": 7.7424912112255155,
+            "completed": 205,
+            "wins": 92,
+            "win_pct": 44.8780487804878,
+            "closed_net": 400583.7421909247
+          },
+          "recent_loss": {
+            "contribution_pp": 59.16006295944942,
+            "issuers": 129,
+            "ex_top3_pp": 27.54790157186162,
+            "ex_top3_bp_per_session": 6.281436422775516,
+            "exposure_share_pct": 14.271923388428094,
+            "bp_per_session": 13.489600043683682,
+            "completed": 180,
+            "wins": 86,
+            "win_pct": 47.77777777777778,
+            "closed_net": 618216.0274824889
+          },
+          "older_loss": {
+            "contribution_pp": 44.454943133267456,
+            "issuers": 160,
+            "ex_top3_pp": 1.7509309463415854,
+            "ex_top3_bp_per_session": 0.24617178566425585,
+            "exposure_share_pct": 23.146412804992007,
+            "bp_per_session": 6.250133824857558,
+            "completed": 248,
+            "wins": 119,
+            "win_pct": 47.983870967741936,
+            "closed_net": 404377.12086252036
+          },
+          "recent_other": {
+            "contribution_pp": 24.85364333106802,
+            "issuers": 128,
+            "ex_top3_pp": -12.624639128562459,
+            "ex_top3_bp_per_session": -1.9313526724593462,
+            "exposure_share_pct": 21.27209870595533,
+            "bp_per_session": 3.8021800052256567,
+            "completed": 220,
+            "wins": 91,
+            "win_pct": 41.36363636363637,
+            "closed_net": 250816.25201734173
+          }
+        }
+      },
+      "2016-2020": {
+        "from": "2016-01-01",
+        "through": "2020-12-31",
+        "sessions": 1238,
+        "return_pct": 27.194784474996126,
+        "groups": {
+          "first": {
+            "contribution_pp": -3.125249840166219,
+            "issuers": 173,
+            "ex_top3_pp": -14.526715585148484,
+            "ex_top3_bp_per_session": -6.428793032878918,
+            "exposure_share_pct": 26.389518462315902,
+            "bp_per_session": -1.3830782519764724,
+            "completed": 165,
+            "wins": 72,
+            "win_pct": 43.63636363636363,
+            "closed_net": 33068.16480847712
+          },
+          "older_other": {
+            "contribution_pp": 2.831267747533847,
+            "issuers": 70,
+            "ex_top3_pp": -9.224232213922054,
+            "ex_top3_bp_per_session": -7.810415526401595,
+            "exposure_share_pct": 13.792708703502385,
+            "bp_per_session": 2.3973136258823686,
+            "completed": 86,
+            "wins": 36,
+            "win_pct": 41.86046511627907,
+            "closed_net": 31464.401685033237
+          },
+          "recent_loss": {
+            "contribution_pp": 17.771151648782823,
+            "issuers": 74,
+            "ex_top3_pp": 3.537235460335743,
+            "ex_top3_bp_per_session": 2.425574347211604,
+            "exposure_share_pct": 17.03110614034742,
+            "bp_per_session": 12.186140855775378,
+            "completed": 98,
+            "wins": 48,
+            "win_pct": 48.97959183673469,
+            "closed_net": 77359.49912061794
+          },
+          "older_loss": {
+            "contribution_pp": 7.11232252369735,
+            "issuers": 84,
+            "ex_top3_pp": -4.36183221102174,
+            "ex_top3_bp_per_session": -2.5753714029571277,
+            "exposure_share_pct": 19.779830364354,
+            "bp_per_session": 4.199352737561488,
+            "completed": 129,
+            "wins": 57,
+            "win_pct": 44.18604651162791,
+            "closed_net": 27477.515049422742
+          },
+          "recent_other": {
+            "contribution_pp": 2.6052923951482696,
+            "issuers": 67,
+            "ex_top3_pp": -8.558086853666689,
+            "ex_top3_bp_per_session": -4.344234528444639,
+            "exposure_share_pct": 23.006836329480276,
+            "bp_per_session": 1.3224919743421606,
+            "completed": 120,
+            "wins": 48,
+            "win_pct": 40.0,
+            "closed_net": -46176.61746231413
+          }
+        }
+      },
+      "2021-2025": {
+        "from": "2021-01-01",
+        "through": "2025-12-31",
+        "sessions": 1240,
+        "return_pct": 133.2827244686684,
+        "groups": {
+          "recent_other": {
+            "contribution_pp": 17.49155912937084,
+            "issuers": 72,
+            "ex_top3_pp": -11.973707559294319,
+            "ex_top3_bp_per_session": -3.335000697447991,
+            "exposure_share_pct": 20.60198669511202,
+            "bp_per_session": 4.871871273540819,
+            "completed": 97,
+            "wins": 41,
+            "win_pct": 42.2680412371134,
+            "closed_net": 209733.47728567384
+          },
+          "older_loss": {
+            "contribution_pp": 29.358609917618754,
+            "issuers": 100,
+            "ex_top3_pp": -0.6769719010983977,
+            "ex_top3_bp_per_session": -0.15889981910055617,
+            "exposure_share_pct": 24.446890351781803,
+            "bp_per_session": 6.891095180441392,
+            "completed": 117,
+            "wins": 61,
+            "win_pct": 52.136752136752136,
+            "closed_net": 154206.02835286892
+          },
+          "recent_loss": {
+            "contribution_pp": 32.53978650264765,
+            "issuers": 63,
+            "ex_top3_pp": 8.975245016508659,
+            "ex_top3_bp_per_session": 3.899858310073334,
+            "exposure_share_pct": 13.206078342411422,
+            "bp_per_session": 14.138951813231554,
+            "completed": 79,
+            "wins": 35,
+            "win_pct": 44.30379746835443,
+            "closed_net": 392075.3379667906
+          },
+          "older_other": {
+            "contribution_pp": 34.46114210040873,
+            "issuers": 94,
+            "ex_top3_pp": 3.3028748285896037,
+            "ex_top3_bp_per_session": 0.8669198652334411,
+            "exposure_share_pct": 21.861982632384397,
+            "bp_per_session": 9.045165262358449,
+            "completed": 116,
+            "wins": 55,
+            "win_pct": 47.41379310344828,
+            "closed_net": 128351.29022579365
+          },
+          "first": {
+            "contribution_pp": 19.43162681862229,
+            "issuers": 156,
+            "ex_top3_pp": -15.809737241310735,
+            "ex_top3_bp_per_session": -4.5626564594679975,
+            "exposure_share_pct": 19.883061978310362,
+            "bp_per_session": 5.6079260691500314,
+            "completed": 153,
+            "wins": 72,
+            "win_pct": 47.05882352941177,
+            "closed_net": 171366.0998690061
+          }
+        }
+      },
+      "2022-2025": {
+        "from": "2022-01-03",
+        "through": "2025-12-31",
+        "sessions": 992,
+        "return_pct": 44.44890944071571,
+        "groups": {
+          "older_loss": {
+            "contribution_pp": 1.532990735442503,
+            "issuers": 91,
+            "ex_top3_pp": -9.683168493655876,
+            "ex_top3_bp_per_session": -4.767684400656141,
+            "exposure_share_pct": 22.74026611428545,
+            "bp_per_session": 0.7547959142204462,
+            "completed": 100,
+            "wins": 50,
+            "win_pct": 50.0,
+            "closed_net": -32401.961348743098
+          },
+          "first": {
+            "contribution_pp": 14.658313375167289,
+            "issuers": 131,
+            "ex_top3_pp": -7.163176481207659,
+            "ex_top3_bp_per_session": -4.010243401375832,
+            "exposure_share_pct": 19.999561390819366,
+            "bp_per_session": 8.206332015172306,
+            "completed": 125,
+            "wins": 58,
+            "win_pct": 46.4,
+            "closed_net": 247259.0069111759
+          },
+          "recent_other": {
+            "contribution_pp": 12.788629830557786,
+            "issuers": 65,
+            "ex_top3_pp": -5.456294431415045,
+            "ex_top3_bp_per_session": -2.7298863347396325,
+            "exposure_share_pct": 22.378902599195342,
+            "bp_per_session": 6.398391115676892,
+            "completed": 86,
+            "wins": 38,
+            "win_pct": 44.18604651162791,
+            "closed_net": 322670.81359084946
+          },
+          "recent_loss": {
+            "contribution_pp": 14.906769975543407,
+            "issuers": 55,
+            "ex_top3_pp": 0.31558099274993207,
+            "ex_top3_bp_per_session": 0.2640201143497607,
+            "exposure_share_pct": 13.38318176017014,
+            "bp_per_session": 12.471242577803816,
+            "completed": 68,
+            "wins": 29,
+            "win_pct": 42.64705882352941,
+            "closed_net": 331829.6462036513
+          },
+          "older_other": {
+            "contribution_pp": 0.5622055240047887,
+            "issuers": 81,
+            "ex_top3_pp": -9.115065107022232,
+            "ex_top3_bp_per_session": -4.7472870115289325,
+            "exposure_share_pct": 21.498088135529695,
+            "bp_per_session": 0.2928065735769233,
+            "completed": 97,
+            "wins": 44,
+            "win_pct": 45.36082474226804,
+            "closed_net": -53091.69418408973
+          }
+        }
+      }
+    },
+    "selective_0": {
+      "2018-01-23": {
+        "from": "2018-01-24",
+        "through": "2020-03-23",
+        "sessions": 532,
+        "return_pct": -26.10970223079425,
+        "groups": {
+          "recent_loss": {
+            "contribution_pp": 1.0153274810440538,
+            "issuers": 28,
+            "ex_top3_pp": -3.2624424999344606,
+            "ex_top3_bp_per_session": -7.832588489853485,
+            "exposure_share_pct": 14.871680473115168,
+            "bp_per_session": 2.437634484475159,
+            "completed": 31,
+            "wins": 14,
+            "win_pct": 45.16129032258065,
+            "closed_net": 29254.555210414615
+          },
+          "recent_other": {
+            "contribution_pp": -8.068748928634243,
+            "issuers": 29,
+            "ex_top3_pp": -9.958838721636827,
+            "ex_top3_bp_per_session": -13.903968625707552,
+            "exposure_share_pct": 25.57363191180715,
+            "bp_per_session": -11.26513191831295,
+            "completed": 47,
+            "wins": 21,
+            "win_pct": 44.680851063829785,
+            "closed_net": -31291.48821591381
+          },
+          "older_loss": {
+            "contribution_pp": -7.264775551603212,
+            "issuers": 47,
+            "ex_top3_pp": -9.862428038214862,
+            "ex_top3_bp_per_session": -14.440799224475345,
+            "exposure_share_pct": 24.38457032186278,
+            "bp_per_session": -10.637255323443465,
+            "completed": 58,
+            "wins": 24,
+            "win_pct": 41.37931034482759,
+            "closed_net": -77957.1844485295
+          },
+          "older_other": {
+            "contribution_pp": -8.71855203381963,
+            "issuers": 32,
+            "ex_top3_pp": -10.323774812365393,
+            "ex_top3_bp_per_session": -36.50100786583181,
+            "exposure_share_pct": 10.098483411133936,
+            "bp_per_session": -30.825540284348744,
+            "completed": 34,
+            "wins": 13,
+            "win_pct": 38.23529411764706,
+            "closed_net": -85736.35909327603
+          },
+          "first": {
+            "contribution_pp": -3.072953197781221,
+            "issuers": 58,
+            "ex_top3_pp": -6.045396785775263,
+            "ex_top3_bp_per_session": -8.60923699806917,
+            "exposure_share_pct": 25.07163388208095,
+            "bp_per_session": -4.376186262235616,
+            "completed": 50,
+            "wins": 28,
+            "win_pct": 56.0,
+            "closed_net": 26638.127887889343
+          }
+        }
+      },
+      "2015-08-19": {
+        "from": "2015-08-20",
+        "through": "2016-06-24",
+        "sessions": 208,
+        "return_pct": -26.038247496819455,
+        "groups": {
+          "first": {
+            "contribution_pp": -14.24010705014944,
+            "issuers": 42,
+            "ex_top3_pp": -15.588027369191991,
+            "ex_top3_bp_per_session": -26.23163780971537,
+            "exposure_share_pct": 53.30106030114759,
+            "bp_per_session": -23.963348386811116,
+            "completed": 34,
+            "wins": 13,
+            "win_pct": 38.23529411764706,
+            "closed_net": -46043.031090870914
+          },
+          "recent_other": {
+            "contribution_pp": -3.8740871625497952,
+            "issuers": 16,
+            "ex_top3_pp": -4.755617703775762,
+            "ex_top3_bp_per_session": -43.91029971678873,
+            "exposure_share_pct": 9.714280278036426,
+            "bp_per_session": -35.770816544286774,
+            "completed": 13,
+            "wins": 4,
+            "win_pct": 30.76923076923077,
+            "closed_net": -6905.0213385756015
+          },
+          "recent_loss": {
+            "contribution_pp": -4.1329546819412855,
+            "issuers": 11,
+            "ex_top3_pp": -4.960543619201831,
+            "ex_top3_bp_per_session": -23.98448662798049,
+            "exposure_share_pct": 18.551069039910725,
+            "bp_per_session": -19.983051034842017,
+            "completed": 9,
+            "wins": 2,
+            "win_pct": 22.22222222222222,
+            "closed_net": -39291.6072400174
+          },
+          "older_loss": {
+            "contribution_pp": -0.8485601439566802,
+            "issuers": 11,
+            "ex_top3_pp": -1.789015175517072,
+            "ex_top3_bp_per_session": -14.016351698256846,
+            "exposure_share_pct": 11.448514386895331,
+            "bp_per_session": -6.648192579687143,
+            "completed": 9,
+            "wins": 3,
+            "win_pct": 33.333333333333336,
+            "closed_net": -9027.180023129811
+          },
+          "older_other": {
+            "contribution_pp": -2.9425384582222325,
+            "issuers": 15,
+            "ex_top3_pp": -2.974074021553679,
+            "ex_top3_bp_per_session": -38.190094590945,
+            "exposure_share_pct": 6.985075994009925,
+            "bp_per_session": -37.78514631532088,
+            "completed": 13,
+            "wins": 4,
+            "win_pct": 30.76923076923077,
+            "closed_net": -31829.189813824894
+          }
+        }
+      },
+      "2024-02-08": {
+        "from": "2024-02-09",
+        "through": "2025-04-07",
+        "sessions": 288,
+        "return_pct": -23.171621223055418,
+        "groups": {
+          "older_other": {
+            "contribution_pp": -6.554759271401362,
+            "issuers": 34,
+            "ex_top3_pp": -10.523394521696773,
+            "ex_top3_bp_per_session": -22.05182101146421,
+            "exposure_share_pct": 26.6670076905672,
+            "bp_per_session": -13.735527821195124,
+            "completed": 33,
+            "wins": 12,
+            "win_pct": 36.36363636363637,
+            "closed_net": -265995.3914263644
+          },
+          "recent_other": {
+            "contribution_pp": -5.453010220302338,
+            "issuers": 24,
+            "ex_top3_pp": -8.203269529836337,
+            "ex_top3_bp_per_session": -19.64019609146211,
+            "exposure_share_pct": 23.340172106456986,
+            "bp_per_session": -13.055549330173188,
+            "completed": 23,
+            "wins": 9,
+            "win_pct": 39.130434782608695,
+            "closed_net": -262462.89799416147
+          },
+          "recent_loss": {
+            "contribution_pp": 2.755190352393689,
+            "issuers": 16,
+            "ex_top3_pp": -1.0298140331557644,
+            "ex_top3_bp_per_session": -6.651619363817183,
+            "exposure_share_pct": 8.651557712987447,
+            "bp_per_session": 17.795909658391867,
+            "completed": 13,
+            "wins": 7,
+            "win_pct": 53.84615384615385,
+            "closed_net": 163856.16119179534
+          },
+          "first": {
+            "contribution_pp": -3.2203074858037666,
+            "issuers": 31,
+            "ex_top3_pp": -5.99578317534635,
+            "ex_top3_bp_per_session": -20.09365142112335,
+            "exposure_share_pct": 16.674389717613472,
+            "bp_per_session": -10.792207489197127,
+            "completed": 24,
+            "wins": 13,
+            "win_pct": 54.166666666666664,
+            "closed_net": 16730.31762117786
+          },
+          "older_loss": {
+            "contribution_pp": -10.69873459794165,
+            "issuers": 32,
+            "ex_top3_pp": -13.657669465060149,
+            "ex_top3_bp_per_session": -30.940362435234558,
+            "exposure_share_pct": 24.66687277237488,
+            "bp_per_session": -24.237131152246718,
+            "completed": 29,
+            "wins": 15,
+            "win_pct": 51.724137931034484,
+            "closed_net": -178255.43228614514
+          }
+        }
+      },
+      "2015-2026": {
+        "from": "2015-01-01",
+        "through": "2026-12-14",
+        "sessions": 2961,
+        "return_pct": 414.7268293440051,
+        "groups": {
+          "first": {
+            "contribution_pp": 149.12649406283583,
+            "issuers": 387,
+            "ex_top3_pp": 64.14996307727733,
+            "ex_top3_bp_per_session": 5.215747506266134,
+            "exposure_share_pct": 25.16821327543047,
+            "bp_per_session": 12.124810400739817,
+            "completed": 385,
+            "wins": 180,
+            "win_pct": 46.753246753246756,
+            "closed_net": 1416354.6584937226
+          },
+          "recent_loss": {
+            "contribution_pp": 79.60162424956052,
+            "issuers": 136,
+            "ex_top3_pp": 35.276870064320995,
+            "ex_top3_bp_per_session": 5.639087583140984,
+            "exposure_share_pct": 12.801290095933561,
+            "bp_per_session": 12.724499936788565,
+            "completed": 193,
+            "wins": 84,
+            "win_pct": 43.523316062176164,
+            "closed_net": 796016.242495606
+          },
+          "recent_other": {
+            "contribution_pp": 50.37363095029069,
+            "issuers": 135,
+            "ex_top3_pp": 0.5561666546868684,
+            "ex_top3_bp_per_session": 0.06413625755577014,
+            "exposure_share_pct": 17.74491266193627,
+            "bp_per_session": 5.809007320775356,
+            "completed": 245,
+            "wins": 114,
+            "win_pct": 46.53061224489796,
+            "closed_net": 432431.76560040977
+          },
+          "older_loss": {
+            "contribution_pp": 30.945376879083394,
+            "issuers": 172,
+            "ex_top3_pp": -25.863283496991926,
+            "ex_top3_bp_per_session": -2.2401896930990026,
+            "exposure_share_pct": 23.62497727310779,
+            "bp_per_session": 2.6803833450478005,
+            "completed": 270,
+            "wins": 133,
+            "win_pct": 49.25925925925926,
+            "closed_net": 339594.9256213898
+          },
+          "older_other": {
+            "contribution_pp": 104.67970320223479,
+            "issuers": 168,
+            "ex_top3_pp": 50.04435667638967,
+            "ex_top3_bp_per_session": 4.956608008715929,
+            "exposure_share_pct": 20.660606693591916,
+            "bp_per_session": 10.367927368861425,
+            "completed": 244,
+            "wins": 117,
+            "win_pct": 47.950819672131146,
+            "closed_net": 647614.4583695119
+          }
+        }
+      },
+      "2016-2025": {
+        "from": "2016-01-01",
+        "through": "2025-12-31",
+        "sessions": 2478,
+        "return_pct": 310.8922017321029,
+        "groups": {
+          "first": {
+            "contribution_pp": 54.45531547852629,
+            "issuers": 326,
+            "ex_top3_pp": -9.519017223571918,
+            "ex_top3_bp_per_session": -1.1216997351654932,
+            "exposure_share_pct": 22.067409420485742,
+            "bp_per_session": 6.416892785881073,
+            "completed": 317,
+            "wins": 145,
+            "win_pct": 45.74132492113565,
+            "closed_net": 452387.6942358432
+          },
+          "older_other": {
+            "contribution_pp": 68.2388009982506,
+            "issuers": 150,
+            "ex_top3_pp": 16.774916772007064,
+            "ex_top3_bp_per_session": 2.1528868318109757,
+            "exposure_share_pct": 20.261660309705317,
+            "bp_per_session": 8.75774336674256,
+            "completed": 207,
+            "wins": 101,
+            "win_pct": 48.792270531400966,
+            "closed_net": 637944.6905016748
+          },
+          "recent_loss": {
+            "contribution_pp": 91.59943456441079,
+            "issuers": 121,
+            "ex_top3_pp": 48.47090583097111,
+            "ex_top3_bp_per_session": 9.175219065649095,
+            "exposure_share_pct": 13.737273698230789,
+            "bp_per_session": 17.339161792207427,
+            "completed": 169,
+            "wins": 76,
+            "win_pct": 44.97041420118343,
+            "closed_net": 962083.4367166982
+          },
+          "older_loss": {
+            "contribution_pp": 60.77744437584368,
+            "issuers": 159,
+            "ex_top3_pp": 5.5019220097507056,
+            "ex_top3_bp_per_session": 0.6062301816067244,
+            "exposure_share_pct": 23.60003967248854,
+            "bp_per_session": 6.696772705294994,
+            "completed": 241,
+            "wins": 124,
+            "win_pct": 51.45228215767635,
+            "closed_net": 544566.025250587
+          },
+          "recent_other": {
+            "contribution_pp": 35.82120631507133,
+            "issuers": 126,
+            "ex_top3_pp": -12.651796633144437,
+            "ex_top3_bp_per_session": -1.6179810204565275,
+            "exposure_share_pct": 20.333616899089613,
+            "bp_per_session": 4.581011980212189,
+            "completed": 227,
+            "wins": 105,
+            "win_pct": 46.25550660792952,
+            "closed_net": 368147.5374102465
+          }
+        }
+      },
+      "2016-2020": {
+        "from": "2016-01-01",
+        "through": "2020-12-31",
+        "sessions": 1238,
+        "return_pct": 48.01117602071008,
+        "groups": {
+          "first": {
+            "contribution_pp": 2.1798880433828396,
+            "issuers": 173,
+            "ex_top3_pp": -10.453460796688951,
+            "ex_top3_bp_per_session": -4.28494425123624,
+            "exposure_share_pct": 26.063102239826,
+            "bp_per_session": 0.8935508461265291,
+            "completed": 165,
+            "wins": 73,
+            "win_pct": 44.24242424242424,
+            "closed_net": 90558.86684188912
+          },
+          "older_other": {
+            "contribution_pp": 8.0939197713169,
+            "issuers": 70,
+            "ex_top3_pp": -5.769897992257087,
+            "ex_top3_bp_per_session": -5.293132060124401,
+            "exposure_share_pct": 11.645726714776416,
+            "bp_per_session": 7.42512021722469,
+            "completed": 85,
+            "wins": 40,
+            "win_pct": 47.05882352941177,
+            "closed_net": 86964.63151233975
+          },
+          "recent_loss": {
+            "contribution_pp": 22.22492361150811,
+            "issuers": 66,
+            "ex_top3_pp": 5.859433801486068,
+            "ex_top3_bp_per_session": 4.120169911491325,
+            "exposure_share_pct": 15.193286051251095,
+            "bp_per_session": 15.62786860500152,
+            "completed": 88,
+            "wins": 39,
+            "win_pct": 44.31818181818182,
+            "closed_net": 102424.09655769762
+          },
+          "older_loss": {
+            "contribution_pp": 8.041459090241853,
+            "issuers": 84,
+            "ex_top3_pp": -4.05681456382423,
+            "ex_top3_bp_per_session": -1.9974004111514647,
+            "exposure_share_pct": 21.69857484549827,
+            "bp_per_session": 3.9592674105285233,
+            "completed": 125,
+            "wins": 62,
+            "win_pct": 49.6,
+            "closed_net": 30619.229959500164
+          },
+          "recent_other": {
+            "contribution_pp": 7.470985504260399,
+            "issuers": 68,
+            "ex_top3_pp": -5.744924503706622,
+            "ex_top3_bp_per_session": -2.4164265197190478,
+            "exposure_share_pct": 25.399310148648222,
+            "bp_per_session": 3.1424412086326927,
+            "completed": 130,
+            "wins": 60,
+            "win_pct": 46.15384615384615,
+            "closed_net": -11704.149987401923
+          }
+        }
+      },
+      "2021-2025": {
+        "from": "2021-01-01",
+        "through": "2025-12-31",
+        "sessions": 1240,
+        "return_pct": 177.608902772727,
+        "groups": {
+          "recent_other": {
+            "contribution_pp": 19.154108205210196,
+            "issuers": 70,
+            "ex_top3_pp": -13.59544777523368,
+            "ex_top3_bp_per_session": -3.6976474669699346,
+            "exposure_share_pct": 18.703951155127807,
+            "bp_per_session": 5.20947458722787,
+            "completed": 94,
+            "wins": 43,
+            "win_pct": 45.744680851063826,
+            "closed_net": 267852.0779930338
+          },
+          "older_loss": {
+            "contribution_pp": 35.62973195903993,
+            "issuers": 97,
+            "ex_top3_pp": 1.0302072426100912,
+            "ex_top3_bp_per_session": 0.21645305058003075,
+            "exposure_share_pct": 24.211753003564016,
+            "bp_per_session": 7.486031795256828,
+            "completed": 114,
+            "wins": 61,
+            "win_pct": 53.50877192982456,
+            "closed_net": 226805.43390501686
+          },
+          "older_other": {
+            "contribution_pp": 40.63536473659133,
+            "issuers": 96,
+            "ex_top3_pp": 6.1467220867890475,
+            "ex_top3_bp_per_session": 1.3575309059941723,
+            "exposure_share_pct": 23.033460957746662,
+            "bp_per_session": 8.974500998642867,
+            "completed": 119,
+            "wins": 60,
+            "win_pct": 50.42016806722689,
+            "closed_net": 244717.8280013987
+          },
+          "recent_loss": {
+            "contribution_pp": 46.871130152493144,
+            "issuers": 64,
+            "ex_top3_pp": 17.732432729127613,
+            "ex_top3_bp_per_session": 6.798293086277696,
+            "exposure_share_pct": 13.268865261792403,
+            "bp_per_session": 17.969541175154514,
+            "completed": 78,
+            "wins": 34,
+            "win_pct": 43.58974358974359,
+            "closed_net": 681666.7160787923
+          },
+          "first": {
+            "contribution_pp": 35.31856771939229,
+            "issuers": 154,
+            "ex_top3_pp": -7.904068855799004,
+            "ex_top3_bp_per_session": -1.9347700513342085,
+            "exposure_share_pct": 20.781969621769093,
+            "bp_per_session": 8.64533297041878,
+            "completed": 151,
+            "wins": 72,
+            "win_pct": 47.682119205298015,
+            "closed_net": 370056.68984004424
+          }
+        }
+      },
+      "2022-2025": {
+        "from": "2022-01-03",
+        "through": "2025-12-31",
+        "sessions": 992,
+        "return_pct": 59.44675984067198,
+        "groups": {
+          "older_loss": {
+            "contribution_pp": 3.233589776319706,
+            "issuers": 89,
+            "ex_top3_pp": -9.808258197196338,
+            "ex_top3_bp_per_session": -4.597318163128411,
+            "exposure_share_pct": 22.5892656057164,
+            "bp_per_session": 1.5156453584215674,
+            "completed": 97,
+            "wins": 50,
+            "win_pct": 51.54639175257732,
+            "closed_net": -9710.37980611059
+          },
+          "first": {
+            "contribution_pp": 21.30938490307945,
+            "issuers": 129,
+            "ex_top3_pp": -3.5158612790549864,
+            "ex_top3_bp_per_session": -1.7670710739891689,
+            "exposure_share_pct": 21.066505266395282,
+            "bp_per_session": 10.710091974065135,
+            "completed": 123,
+            "wins": 57,
+            "win_pct": 46.34146341463415,
+            "closed_net": 413438.86948734376
+          },
+          "recent_loss": {
+            "contribution_pp": 24.150709366304046,
+            "issuers": 57,
+            "ex_top3_pp": 7.414679492157612,
+            "ex_top3_bp_per_session": 5.573018607906263,
+            "exposure_share_pct": 14.08694024731927,
+            "bp_per_session": 18.152147079978942,
+            "completed": 68,
+            "wins": 29,
+            "win_pct": 42.64705882352941,
+            "closed_net": 660431.4550950452
+          },
+          "older_other": {
+            "contribution_pp": -1.030067515918712,
+            "issuers": 83,
+            "ex_top3_pp": -11.204939412875458,
+            "ex_top3_bp_per_session": -5.349655080989561,
+            "exposure_share_pct": 22.176781291805035,
+            "bp_per_session": -0.4917925672998088,
+            "completed": 100,
+            "wins": 48,
+            "win_pct": 48.0,
+            "closed_net": -80624.49166246274
+          },
+          "recent_other": {
+            "contribution_pp": 11.783143310887507,
+            "issuers": 63,
+            "ex_top3_pp": -7.026810315050316,
+            "ex_top3_bp_per_session": -3.705086283918797,
+            "exposure_share_pct": 20.080507588764025,
+            "bp_per_session": 6.21299860181386,
+            "completed": 85,
+            "wins": 41,
+            "win_pct": 48.23529411764706,
+            "closed_net": 311403.9241786679
+          }
+        }
+      }
+    },
+    "selective_25": {
+      "2018-01-23": {
+        "from": "2018-01-24",
+        "through": "2020-03-23",
+        "sessions": 532,
+        "return_pct": -28.34314821731003,
+        "groups": {
+          "recent_loss": {
+            "contribution_pp": 0.9851237075152606,
+            "issuers": 28,
+            "ex_top3_pp": -3.1940584836920536,
+            "ex_top3_bp_per_session": -7.795203750703568,
+            "exposure_share_pct": 14.879082124034433,
+            "bp_per_session": 2.4042264908228703,
+            "completed": 31,
+            "wins": 13,
+            "win_pct": 41.935483870967744,
+            "closed_net": 26124.036126756386
+          },
+          "recent_other": {
+            "contribution_pp": -8.982373884163138,
+            "issuers": 30,
+            "ex_top3_pp": -10.623361410017203,
+            "ex_top3_bp_per_session": -15.1378654113668,
+            "exposure_share_pct": 25.483440717696894,
+            "bp_per_session": -12.799523774539214,
+            "completed": 48,
+            "wins": 20,
+            "win_pct": 41.666666666666664,
+            "closed_net": -39863.7503754326
+          },
+          "older_loss": {
+            "contribution_pp": -8.423033418829538,
+            "issuers": 48,
+            "ex_top3_pp": -10.693233810687518,
+            "ex_top3_bp_per_session": -15.72016696725823,
+            "exposure_share_pct": 24.70089312833251,
+            "bp_per_session": -12.38273604215551,
+            "completed": 59,
+            "wins": 23,
+            "win_pct": 38.983050847457626,
+            "closed_net": -87983.37281044388
+          },
+          "older_other": {
+            "contribution_pp": -7.849122231935207,
+            "issuers": 32,
+            "ex_top3_pp": -9.370570099292545,
+            "ex_top3_bp_per_session": -33.909264574977875,
+            "exposure_share_pct": 10.034792376319988,
+            "bp_per_session": -28.403604009549657,
+            "completed": 34,
+            "wins": 13,
+            "win_pct": 38.23529411764706,
+            "closed_net": -68874.05917207281
+          },
+          "first": {
+            "contribution_pp": -4.073742389897399,
+            "issuers": 58,
+            "ex_top3_pp": -6.580001791192549,
+            "ex_top3_bp_per_session": -9.5952471343042,
+            "exposure_share_pct": 24.901791653616183,
+            "bp_per_session": -5.940509779933086,
+            "completed": 50,
+            "wins": 27,
+            "win_pct": 54.0,
+            "closed_net": 11684.126764648781
+          }
+        }
+      },
+      "2015-08-19": {
+        "from": "2015-08-20",
+        "through": "2016-06-24",
+        "sessions": 208,
+        "return_pct": -27.276702352913716,
+        "groups": {
+          "first": {
+            "contribution_pp": -15.377343249743884,
+            "issuers": 43,
+            "ex_top3_pp": -16.62286401048612,
+            "ex_top3_bp_per_session": -27.96113736888034,
+            "exposure_share_pct": 53.79397002443446,
+            "bp_per_session": -25.866060547886274,
+            "completed": 34,
+            "wins": 12,
+            "win_pct": 35.294117647058826,
+            "closed_net": -49245.3425919722
+          },
+          "recent_other": {
+            "contribution_pp": -3.5730323280138996,
+            "issuers": 14,
+            "ex_top3_pp": -4.279737474830361,
+            "ex_top3_bp_per_session": -42.09868953011856,
+            "exposure_share_pct": 9.198799019829616,
+            "bp_per_session": -35.147010661932306,
+            "completed": 12,
+            "wins": 4,
+            "win_pct": 33.333333333333336,
+            "closed_net": -10756.85122223609
+          },
+          "recent_loss": {
+            "contribution_pp": -4.3440221104639685,
+            "issuers": 12,
+            "ex_top3_pp": -5.175443102607866,
+            "ex_top3_bp_per_session": -24.998827811467983,
+            "exposure_share_pct": 18.733135351654973,
+            "bp_per_session": -20.982833468689496,
+            "completed": 10,
+            "wins": 3,
+            "win_pct": 30.0,
+            "closed_net": -40633.290777601
+          },
+          "older_loss": {
+            "contribution_pp": -1.4621174351282509,
+            "issuers": 13,
+            "ex_top3_pp": -2.415443841192864,
+            "ex_top3_bp_per_session": -17.39771982735753,
+            "exposure_share_pct": 12.562821518076943,
+            "bp_per_session": -10.531194746591014,
+            "completed": 11,
+            "wins": 3,
+            "win_pct": 27.272727272727273,
+            "closed_net": -13889.826021240911
+          },
+          "older_other": {
+            "contribution_pp": -2.520187229563721,
+            "issuers": 13,
+            "ex_top3_pp": -2.540985447961419,
+            "ex_top3_bp_per_session": -40.25795898432191,
+            "exposure_share_pct": 5.711274086004001,
+            "bp_per_session": -39.928443589468614,
+            "completed": 11,
+            "wins": 3,
+            "win_pct": 27.272727272727273,
+            "closed_net": -26442.216795289798
+          }
+        }
+      },
+      "2024-02-08": {
+        "from": "2024-02-09",
+        "through": "2025-04-07",
+        "sessions": 288,
+        "return_pct": -24.93407861214164,
+        "groups": {
+          "older_other": {
+            "contribution_pp": -8.675209274466523,
+            "issuers": 32,
+            "ex_top3_pp": -11.129605575597779,
+            "ex_top3_bp_per_session": -27.347620365140568,
+            "exposure_share_pct": 23.04926854673669,
+            "bp_per_session": -21.31668801870495,
+            "completed": 30,
+            "wins": 8,
+            "win_pct": 26.666666666666668,
+            "closed_net": -250757.8034453274
+          },
+          "recent_other": {
+            "contribution_pp": -5.755252760074948,
+            "issuers": 23,
+            "ex_top3_pp": -8.380329364646803,
+            "ex_top3_bp_per_session": -20.447121228547623,
+            "exposure_share_pct": 23.212709297962327,
+            "bp_per_session": -14.042210725347243,
+            "completed": 21,
+            "wins": 8,
+            "win_pct": 38.095238095238095,
+            "closed_net": -231190.48940122238
+          },
+          "recent_loss": {
+            "contribution_pp": 2.461737723820508,
+            "issuers": 18,
+            "ex_top3_pp": -1.1480551994060946,
+            "ex_top3_bp_per_session": -7.472004117894562,
+            "exposure_share_pct": 8.702070231840965,
+            "bp_per_session": 16.0219773570807,
+            "completed": 16,
+            "wins": 8,
+            "win_pct": 50.0,
+            "closed_net": 126507.69418817101
+          },
+          "first": {
+            "contribution_pp": -3.5778970448915537,
+            "issuers": 31,
+            "ex_top3_pp": -6.242810830205702,
+            "ex_top3_bp_per_session": -21.392147158817302,
+            "exposure_share_pct": 16.528091728601165,
+            "bp_per_session": -12.260326667770535,
+            "completed": 24,
+            "wins": 13,
+            "win_pct": 54.166666666666664,
+            "closed_net": 328.10974786004135
+          },
+          "older_loss": {
+            "contribution_pp": -9.387457256529132,
+            "issuers": 35,
+            "ex_top3_pp": -13.54425702693085,
+            "ex_top3_bp_per_session": -26.908375727955686,
+            "exposure_share_pct": 28.507860194858846,
+            "bp_per_session": -18.65006153431288,
+            "completed": 32,
+            "wins": 15,
+            "win_pct": 46.875,
+            "closed_net": -92973.27911139627
+          }
+        }
+      },
+      "2015-2026": {
+        "from": "2015-01-01",
+        "through": "2026-12-14",
+        "sessions": 2961,
+        "return_pct": 314.3798871592578,
+        "groups": {
+          "first": {
+            "contribution_pp": 110.75349949636136,
+            "issuers": 387,
+            "ex_top3_pp": 42.55496259975261,
+            "ex_top3_bp_per_session": 3.971301732256415,
+            "exposure_share_pct": 25.480092348656253,
+            "bp_per_session": 10.335705580103523,
+            "completed": 385,
+            "wins": 176,
+            "win_pct": 45.714285714285715,
+            "closed_net": 1039337.3319746457
+          },
+          "recent_loss": {
+            "contribution_pp": 76.20844266600301,
+            "issuers": 142,
+            "ex_top3_pp": 39.12239428930286,
+            "ex_top3_bp_per_session": 7.09244155948776,
+            "exposure_share_pct": 13.116360043428369,
+            "bp_per_session": 13.81571695104531,
+            "completed": 196,
+            "wins": 91,
+            "win_pct": 46.42857142857143,
+            "closed_net": 762084.4266600305
+          },
+          "recent_other": {
+            "contribution_pp": 19.390277879702506,
+            "issuers": 135,
+            "ex_top3_pp": -21.85579719793696,
+            "ex_top3_bp_per_session": -2.9580156769824866,
+            "exposure_share_pct": 17.569113584376407,
+            "bp_per_session": 2.6243264169115204,
+            "completed": 240,
+            "wins": 101,
+            "win_pct": 42.083333333333336,
+            "closed_net": 137759.79811248713
+          },
+          "older_loss": {
+            "contribution_pp": 45.4468313484456,
+            "issuers": 176,
+            "ex_top3_pp": -20.804648631129734,
+            "ex_top3_bp_per_session": -1.9030784665248563,
+            "exposure_share_pct": 25.994852646674605,
+            "bp_per_session": 4.1571904262589365,
+            "completed": 286,
+            "wins": 130,
+            "win_pct": 45.45454545454545,
+            "closed_net": 480950.0711391063
+          },
+          "older_other": {
+            "contribution_pp": 62.58083576874508,
+            "issuers": 168,
+            "ex_top3_pp": 33.63746640899787,
+            "ex_top3_bp_per_session": 4.483552792522713,
+            "exposure_share_pct": 17.83958137686436,
+            "bp_per_session": 8.341427310777107,
+            "completed": 234,
+            "wins": 103,
+            "win_pct": 44.01709401709402,
+            "closed_net": 313851.03407350276
+          }
+        }
+      },
+      "2016-2025": {
+        "from": "2016-01-01",
+        "through": "2025-12-31",
+        "sessions": 2478,
+        "return_pct": 237.18208742686107,
+        "groups": {
+          "first": {
+            "contribution_pp": 37.918219309998356,
+            "issuers": 326,
+            "ex_top3_pp": -16.020625822993647,
+            "ex_top3_bp_per_session": -2.131982667809833,
+            "exposure_share_pct": 22.139479059322365,
+            "bp_per_session": 5.046056705668848,
+            "completed": 317,
+            "wins": 143,
+            "win_pct": 45.110410094637224,
+            "closed_net": 309829.5211887025
+          },
+          "older_other": {
+            "contribution_pp": 31.055140088011296,
+            "issuers": 149,
+            "ex_top3_pp": 5.839405515338702,
+            "ex_top3_bp_per_session": 1.032762283135625,
+            "exposure_share_pct": 16.658652045863523,
+            "bp_per_session": 5.492438792980611,
+            "completed": 198,
+            "wins": 88,
+            "win_pct": 44.44444444444444,
+            "closed_net": 247125.28935057815
+          },
+          "recent_loss": {
+            "contribution_pp": 73.94429254968642,
+            "issuers": 128,
+            "ex_top3_pp": 37.19534141515189,
+            "ex_top3_bp_per_session": 7.748299652839786,
+            "exposure_share_pct": 14.143396989966256,
+            "bp_per_session": 15.403610089160926,
+            "completed": 172,
+            "wins": 81,
+            "win_pct": 47.093023255813954,
+            "closed_net": 766502.2127466027
+          },
+          "older_loss": {
+            "contribution_pp": 82.50378199658665,
+            "issuers": 163,
+            "ex_top3_pp": 16.854501285147318,
+            "ex_top3_bp_per_session": 1.861326919064309,
+            "exposure_share_pct": 26.678710754636985,
+            "bp_per_session": 9.111305505680393,
+            "completed": 256,
+            "wins": 122,
+            "win_pct": 47.65625,
+            "closed_net": 794287.4221731634
+          },
+          "recent_other": {
+            "contribution_pp": 11.760653482578261,
+            "issuers": 125,
+            "ex_top3_pp": -29.11051138576635,
+            "ex_top3_bp_per_session": -4.20845158457904,
+            "exposure_share_pct": 20.37976115021088,
+            "bp_per_session": 1.7002154351929988,
+            "completed": 223,
+            "wins": 94,
+            "win_pct": 42.152466367713004,
+            "closed_net": 118685.336732408
+          }
+        }
+      },
+      "2016-2020": {
+        "from": "2016-01-01",
+        "through": "2020-12-31",
+        "sessions": 1238,
+        "return_pct": 34.94662686378762,
+        "groups": {
+          "first": {
+            "contribution_pp": -1.5384058973588763,
+            "issuers": 173,
+            "ex_top3_pp": -13.619583341117028,
+            "ex_top3_bp_per_session": -5.801523205574303,
+            "exposure_share_pct": 26.373259717268866,
+            "bp_per_session": -0.6553135503180435,
+            "completed": 165,
+            "wins": 72,
+            "win_pct": 43.63636363636363,
+            "closed_net": 51520.17259044689
+          },
+          "older_other": {
+            "contribution_pp": 9.845572352837198,
+            "issuers": 67,
+            "ex_top3_pp": -3.920748897897222,
+            "ex_top3_bp_per_session": -3.8517839618075715,
+            "exposure_share_pct": 11.435341331634659,
+            "bp_per_session": 9.672391339270222,
+            "completed": 82,
+            "wins": 38,
+            "win_pct": 46.34146341463415,
+            "closed_net": 107366.542538765
+          },
+          "recent_loss": {
+            "contribution_pp": 19.391991544715104,
+            "issuers": 69,
+            "ex_top3_pp": 4.340720051413431,
+            "ex_top3_bp_per_session": 2.9260822880258766,
+            "exposure_share_pct": 16.665458482284922,
+            "bp_per_session": 13.072154462037199,
+            "completed": 88,
+            "wins": 39,
+            "win_pct": 44.31818181818182,
+            "closed_net": 85188.53750291247
+          },
+          "older_loss": {
+            "contribution_pp": 4.90782473377563,
+            "issuers": 87,
+            "ex_top3_pp": -6.019945973775076,
+            "ex_top3_bp_per_session": -3.0462975446075267,
+            "exposure_share_pct": 22.20047655089891,
+            "bp_per_session": 2.4835263474116016,
+            "completed": 133,
+            "wins": 59,
+            "win_pct": 44.3609022556391,
+            "closed_net": -2432.24272319046
+          },
+          "recent_other": {
+            "contribution_pp": 2.3396441298184865,
+            "issuers": 67,
+            "ex_top3_pp": -9.61052673735684,
+            "ex_top3_bp_per_session": -4.628698840004174,
+            "exposure_share_pct": 23.325463917912643,
+            "bp_per_session": 1.1268381396430944,
+            "completed": 128,
+            "wins": 57,
+            "win_pct": 44.53125,
+            "closed_net": -52711.86897765499
+          }
+        }
+      },
+      "2021-2025": {
+        "from": "2021-01-01",
+        "through": "2025-12-31",
+        "sessions": 1240,
+        "return_pct": 149.86329429871992,
+        "groups": {
+          "recent_other": {
+            "contribution_pp": 6.981285543557298,
+            "issuers": 69,
+            "ex_top3_pp": -23.30562552506774,
+            "ex_top3_bp_per_session": -6.496806713946318,
+            "exposure_share_pct": 19.332598188828737,
+            "bp_per_session": 1.9461422626298548,
+            "completed": 92,
+            "wins": 35,
+            "win_pct": 38.04347826086956,
+            "closed_net": 79837.25885383217
+          },
+          "older_loss": {
+            "contribution_pp": 57.50122034627424,
+            "issuers": 99,
+            "ex_top3_pp": 12.310841280296206,
+            "ex_top3_bp_per_session": 2.3468267308453443,
+            "exposure_share_pct": 28.27067075887316,
+            "bp_per_session": 10.961509282135568,
+            "completed": 120,
+            "wins": 61,
+            "win_pct": 50.833333333333336,
+            "closed_net": 264507.1657124793
+          },
+          "recent_loss": {
+            "contribution_pp": 40.42509418189113,
+            "issuers": 66,
+            "ex_top3_pp": 13.60170773749613,
+            "ex_top3_bp_per_session": 5.533638269937923,
+            "exposure_share_pct": 13.246833558637846,
+            "bp_per_session": 16.44630604832692,
+            "completed": 81,
+            "wins": 39,
+            "win_pct": 48.148148148148145,
+            "closed_net": 525558.3025861338
+          },
+          "older_other": {
+            "contribution_pp": 15.71700473594094,
+            "issuers": 95,
+            "ex_top3_pp": -2.9687046876260874,
+            "ex_top3_bp_per_session": -0.8640949669287163,
+            "exposure_share_pct": 18.515478055501372,
+            "bp_per_session": 4.574717298129556,
+            "completed": 114,
+            "wins": 50,
+            "win_pct": 43.85964912280702,
+            "closed_net": 143121.27100217016
+          },
+          "first": {
+            "contribution_pp": 29.23868949105628,
+            "issuers": 154,
+            "ex_top3_pp": -10.731813208086226,
+            "ex_top3_bp_per_session": -2.802917129609075,
+            "exposure_share_pct": 20.634419438158893,
+            "bp_per_session": 7.636512305306613,
+            "completed": 151,
+            "wins": 71,
+            "win_pct": 47.019867549668874,
+            "closed_net": 266010.4396517667
+          }
+        }
+      },
+      "2022-2025": {
+        "from": "2022-01-03",
+        "through": "2025-12-31",
+        "sessions": 992,
+        "return_pct": 47.524429538682924,
+        "groups": {
+          "older_loss": {
+            "contribution_pp": 2.8693337647776453,
+            "issuers": 92,
+            "ex_top3_pp": -9.44494307522555,
+            "ex_top3_bp_per_session": -4.184966363863194,
+            "exposure_share_pct": 24.856209399873958,
+            "bp_per_session": 1.2713750836454492,
+            "completed": 103,
+            "wins": 50,
+            "win_pct": 48.54368932038835,
+            "closed_net": 16825.866237626215
+          },
+          "first": {
+            "contribution_pp": 18.491870142821757,
+            "issuers": 127,
+            "ex_top3_pp": -5.1075369874459335,
+            "ex_top3_bp_per_session": -2.6829928594322134,
+            "exposure_share_pct": 20.966190595029392,
+            "bp_per_session": 9.713792709222883,
+            "completed": 121,
+            "wins": 57,
+            "win_pct": 47.107438016528924,
+            "closed_net": 310648.07060665946
+          },
+          "recent_other": {
+            "contribution_pp": 5.835928783811421,
+            "issuers": 62,
+            "ex_top3_pp": -12.04608662156467,
+            "ex_top3_bp_per_session": -6.367967449642702,
+            "exposure_share_pct": 20.834000628545834,
+            "bp_per_session": 3.0850686784217176,
+            "completed": 82,
+            "wins": 34,
+            "win_pct": 41.46341463414634,
+            "closed_net": 199722.51808802862
+          },
+          "recent_loss": {
+            "contribution_pp": 22.085370895424983,
+            "issuers": 59,
+            "ex_top3_pp": 6.2482916853263495,
+            "ex_top3_bp_per_session": 4.863445300587609,
+            "exposure_share_pct": 14.149620287357989,
+            "bp_per_session": 17.190457600648788,
+            "completed": 72,
+            "wins": 34,
+            "win_pct": 47.22222222222222,
+            "closed_net": 532816.797687548
+          },
+          "older_other": {
+            "contribution_pp": -1.7580740481528954,
+            "issuers": 81,
+            "ex_top3_pp": -11.094202487277817,
+            "ex_top3_bp_per_session": -6.3658821857503165,
+            "exposure_share_pct": 19.193979089192837,
+            "bp_per_session": -1.0087874524735274,
+            "completed": 96,
+            "wins": 40,
+            "win_pct": 41.666666666666664,
+            "closed_net": -111009.43383076643
+          }
+        }
+      }
+    }
+  }
+}

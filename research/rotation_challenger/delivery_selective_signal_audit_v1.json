@@ -1,0 +1,21 @@
+{
+  "runner": "90781e5f629c976c882252c7d49cef42d8ba8b71ba4644b82bab97da06333cfc",
+  "adapter": "2c493b1880c6e956d8a7a8e09d2222da09a4200f584750fef0e003e5dacc6f3a",
+  "source": "5eb6bce8ae98b6ab88c3dda25bfd367e344be8fef80f987f115f37766d2cf07f",
+  "costs": {
+    "0": {
+      "warmup": 251,
+      "eligible": 325,
+      "sessions": 2961,
+      "calm": 1666,
+      "elevated": 1044
+    },
+    "25": {
+      "warmup": 251,
+      "eligible": 331,
+      "sessions": 2961,
+      "calm": 1652,
+      "elevated": 1058
+    }
+  }
+}

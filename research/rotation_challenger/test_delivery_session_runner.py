@@ -192,3 +192,20 @@ def test_across_symbols_same_issuer_requires_reconciliation(morning):
     del close["case"]["symbols"]["A"]
     with pytest.raises(ValueError, match="issuer"):
         runner.company_projection(prior, close, orders)
+
+
+def test_secondary_security_nse_veto_without_upstox(tmp_path, monkeypatch):
+    engine = runner.ledger.engine
+    target = date(2026, 1, 5)
+    stamp = datetime(2026, 1, 2, 12, tzinfo=UTC)
+    ids = {"A": "IN9001A01020", "B": "IN9002A01020"}
+    monkeypatch.setattr(engine, "paper_forward_actions", lambda *a, **kw: None)
+    monkeypatch.setattr(
+        engine,
+        "paper_followup_action_notices",
+        lambda *_: [("notice", [(target, "OLD", ids["A"])])],
+    )
+    assert engine.paper_daily_action_states(tmp_path, ids, target, stamp) == {
+        "A": "KNOWN_ACTION_ON_NEXT_SESSION",
+        "B": "ACTION_COVERAGE_UNVERIFIED",
+    }

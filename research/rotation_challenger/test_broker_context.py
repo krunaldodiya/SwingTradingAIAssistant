@@ -148,3 +148,39 @@ def test_existing_and_new_industry_exposure():
     assert run({"Z": {"identity_unverified"}})[2]["activity_review_required"]
     raw.clear()
     assert all(r["industry_weight_ex_cash_pct"] is None for r in run({}))
+
+
+def test_distinct_security_of_existing_issuer_is_flagged_without_ledger():
+    saved = {
+        "session": "2026-12-18",
+        "ranked_pool": [{"symbol": "NEW"}],
+        "shortlist": ["NEW"],
+    }
+    members = {"INE001A01010": ("OLD", "Tech"), "IN9001A01020": ("NEW", "Tech")}
+    owned = {
+        "OLD": Row(
+            quantity=7, isin="INE001A01010", current=700, pnl_pct=1, last_price=100
+        )
+    }
+    raw = {"OLD": Row(bars=[Row(session=saved["session"], close=100)])}
+    item = assess(saved, members, raw, {}, 0, owned, {})["shortlist"][0]
+    assert item["overlap"]
+    assert item["exposure_check"]["relationship"] == "ISSUER_REVIEW"
+    assert item["exposure_check"]["same_issuer_other_holdings"] == ["OLD"]
+    assert item["illustrative_shares_only"] is None
+
+
+def test_candidate_alias_is_not_current_exposure():
+    saved = {
+        "session": "2026-12-18",
+        "ranked_pool": [{"symbol": s} for s in "AB"],
+        "shortlist": ["A", "B"],
+    }
+    members = {"INE001A01010": ("A", "Tech"), "IN9001A01020": ("B", "Tech")}
+    rows = assess(saved, members, {}, {}, 0, {}, {})["shortlist"]
+    assert all(not r["overlap"] for r in rows)
+    assert [r["exposure_check"]["same_issuer_other_candidates"] for r in rows] == [
+        ["B"],
+        ["A"],
+    ]
+    assert all(r["exposure_check"]["relationship"] == "ISSUER_REVIEW" for r in rows)

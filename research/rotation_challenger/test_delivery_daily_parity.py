@@ -87,3 +87,92 @@ def test_calendar_conflicts_remain_distinct_from_unknown():
         "closed_with_prices": [{"date": "2026-11-08", "observed": 1, "ranked": 1}],
         "trading_without_prices": ["2026-11-07"],
     }
+
+
+def test_historical_audit_uses_retained_scan_and_filters_later_bars(
+    tmp_path, monkeypatch
+):
+    day, watch, members, raw, bars, warmup, archive = fixture(True)
+    r = parity.engine
+    warmup["retained_schedule_admission"] = "MATCHED"
+    bars["S0"].append(
+        r.study.w.DailyBar(day + timedelta(days=1), 1.0, 1.0, 1.0, 1.0, 1)
+    )
+    monkeypatch.setattr(
+        parity.handoff, "audit", lambda *_: {"watchlist_receipt_digest": "x"}
+    )
+    monkeypatch.setattr(r, "read_paper_replay", lambda *_: watch)
+    monkeypatch.setattr(
+        r,
+        "paper_record_envelope",
+        lambda *_: {
+            "decision": watch,
+            "receipt_digest": "x",
+            "recorded_at": f"{day}T17:00:00+05:30",
+        },
+    )
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda *_: ())
+    monkeypatch.setattr(parity, "calendar_coverage", lambda *_: {})
+
+    def load(root, d, retained=False, replay_calendar=None):
+        assert replay_calendar is None
+        assert retained and root == tmp_path and d == day
+        return members, raw, bars, warmup, archive
+
+    monkeypatch.setattr(r, "_load_watch_inputs", load)
+    assert parity.audit(tmp_path, day)["status"] == "EVENING_RANK_PARITY_ONLY"
+    assert bars["S0"][-1].session > day
+
+
+def test_legacy_pair_uses_retained_snapshot_and_rejects_drift(tmp_path, monkeypatch):
+    day = date(2026, 12, 17)
+    engine = parity.engine
+    saved = {
+        "session": str(day),
+        "profile": engine.PAPER_PROFILE,
+        "status": "WATCHLIST_ONLY",
+        "digest": "id",
+    }
+    calls = []
+
+    def load(root, session, retained=False, replay_calendar=None):
+        assert replay_calendar is None
+        assert retained and root == tmp_path and session == day
+        calls.append(session)
+        return {}, {}, {}, {}, None
+
+    def compare(session, record, inputs):
+        assert record == saved and session == day and inputs == ({}, {}, {}, {}, None)
+        return {"ranked_pool_sha256": "pool", "paper_shortlist": ["A"]}
+
+    def reconstruct(root, session):
+        assert engine.paper_watch_inputs(root, session) == ({}, {}, {}, {}, None)
+        return diagnostic
+
+    diagnostic = {
+        "pool_digest": "pool",
+        "source_digest": "id",
+        "ranked": 2,
+        "shortlisted": 1,
+        "pool_sealed": False,
+    }
+    monkeypatch.setattr(engine, "read_paper_replay", lambda _: saved)
+    monkeypatch.setattr(engine, "_load_watch_inputs", load)
+    monkeypatch.setattr(engine, "compare_retained_decision", compare)
+    monkeypatch.setattr(parity.preview, "reconstruct", reconstruct)
+    assert not parity.legacy(tmp_path, day)["original_pool_saved"]
+    assert calls == [day]
+    assert engine.paper_parity_audit(tmp_path, day)["paper_shortlist"] == ["A"]
+    saved["profile"] = engine.PAPER_RISK_PROFILE
+    assert engine.paper_parity_audit(tmp_path, day)["paper_shortlist"] == ["A"]
+    with pytest.raises(ValueError, match="legacy watchlist"):
+        parity.legacy(tmp_path, day)
+    saved["profile"] = engine.PAPER_PROFILE
+    diagnostic["pool_digest"] = "other"
+    with pytest.raises(ValueError, match="drift"):
+        parity.legacy(tmp_path, day)
+    saved["session"] = "2026-12-16"
+    with pytest.raises(ValueError, match="different historical"):
+        engine.paper_parity_audit(tmp_path, day)
+    with pytest.raises(ValueError, match="legacy watchlist"):
+        parity.legacy(tmp_path, day)

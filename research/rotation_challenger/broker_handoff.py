@@ -4,6 +4,7 @@ import json
 import os
 import stat
 import sys
+from collections import Counter
 from datetime import UTC, date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -29,14 +30,93 @@ def _cash(amounts, phases):
     return amounts.copy()
 
 
+def _opening_lots(source, cash, roster):
+    """Admit explicitly assigned, settled inception inventory, never synthetic trades."""
+    statement = source["opening_statement"]
+    if (
+        not isinstance(statement, dict)
+        or set(statement)
+        != {
+            "account_id",
+            "session",
+            "pending",
+            "settled_cash_paise",
+            "positions",
+            "assignments",
+        }
+        or statement["account_id"] != source["account_id"]
+        or statement["session"] != source["phase_zero"]
+        or statement["pending"] != []
+        or type(statement["settled_cash_paise"]) is not int
+        or statement["settled_cash_paise"] != sum(cash.values())
+        or not isinstance(statement["positions"], list)
+        or not statement["positions"]
+        or not isinstance(statement["assignments"], list)
+    ):
+        raise ValueError("inconsistent opening statement")
+    inventory = {}
+    names = set()
+    for row in statement["positions"]:
+        if (
+            not isinstance(row, dict)
+            or set(row) != {"isin", "symbol", "settled_shares"}
+            or not isinstance(row["symbol"], str)
+            or not row["symbol"]
+            or row["symbol"] in names
+            or context.broker_review.issuer_key(row["isin"]) is None
+            or row["isin"] in inventory
+            or roster.get(row["isin"], (None,))[0] != row["symbol"]
+            or type(row["settled_shares"]) is not int
+            or row["settled_shares"] <= 0
+        ):
+            raise ValueError("invalid opening position")
+        names.add(row["symbol"])
+        inventory[row["isin"]] = row["settled_shares"]
+    return _assigned_lots(statement, inventory, cash, roster)
+
+
+def _assigned_lots(statement, inventory, cash, roster):
+    assigned = Counter()
+    lots = {}
+    for row in statement["assignments"]:
+        if (
+            not isinstance(row, dict)
+            or set(row) != {"lot_id", "isin", "allocation", "shares"}
+            or not isinstance(row["lot_id"], str)
+            or not row["lot_id"]
+            or row["lot_id"].strip() != row["lot_id"]
+            or row["lot_id"] in lots
+            or not isinstance(row["isin"], str)
+            or row["isin"] not in inventory
+            or not isinstance(row["allocation"], str)
+            or row["allocation"] not in cash
+            or type(row["shares"]) is not int
+            or row["shares"] <= 0
+        ):
+            raise ValueError("invalid opening assignment")
+        code = row["isin"]
+        assigned[code] += row["shares"]
+        lots[row["lot_id"]] = {
+            "opening_lot_id": row["lot_id"],
+            "session": statement["session"],
+            "symbol": roster[code][0],
+            "isin": code,
+            "allocation": row["allocation"],
+            "shares": row["shares"],
+        }
+    if dict(assigned) != inventory:
+        raise ValueError("incomplete opening allocation")
+    return lots
+
+
 def _history(source, phases, fills, roster):
-    """Reconstruct an externally documented, initially empty four-book account."""
+    """Apply only documented executions after the initial allocation review."""
     cash = _cash(source["initial_cash_paise"], phases)
     events = source["executions"]
     if not isinstance(events, list):
         raise ValueError("missing execution history")
-    lots = {}
-    seen = set()
+    lots = _opening_lots(source, cash, roster) if "opening_statement" in source else {}
+    seen = set(lots)
     session = ""
     proceeds = dict.fromkeys(phases, 0)
     for event in events:
@@ -136,6 +216,7 @@ def prepare(source, account, day, calendar, roster):
         not in (
             required | {"open_lots"},
             required | {"initial_cash_paise", "executions"},
+            required | {"initial_cash_paise", "executions", "opening_statement"},
         )
         or source["account_id"] != account.account_id
         or source["session"] != str(day)
@@ -146,6 +227,10 @@ def prepare(source, account, day, calendar, roster):
     _, phase, days = context.research.paper_daily_phase(
         calendar, day, {"session": str(anchor)}
     )
+    if "opening_statement" in source and (
+        str(anchor) != source["phase_zero"] or days[0] != anchor
+    ):
+        raise ValueError("inconsistent opening date")
     if days[-1] != day:
         raise ValueError("not a trading session")
     phases = set(map(str, context.research.rotation.PHASES))
@@ -165,6 +250,10 @@ def prepare(source, account, day, calendar, roster):
         raise ValueError("missing lot records")
     seen = set()
     for lot in records:
+        if "opening_statement" in source and "opening_lot_id" in lot:
+            book = books[lot["allocation"]]["book"]
+            book[lot["symbol"]] = book.get(lot["symbol"], 0) + lot["shares"]
+            continue
         if set(lot) != {"fill_id", "allocation", "symbol", "isin", "shares", "session"}:
             raise ValueError("incomplete lot")
         key = lot["fill_id"]
@@ -187,7 +276,85 @@ def prepare(source, account, day, calendar, roster):
         seen.add(key)
         book = books[lot["allocation"]]["book"]
         book[name] = book.get(name, 0) + q
-    return {"session": str(day), "phase": phase, "allocations": books}
+    ledger = {"session": str(day), "phase": phase, "allocations": books}
+    if "opening_statement" in source:
+        ledger["opening_history_digest"] = context.research.paper_digest(source)
+    return ledger
+
+
+def _posted_at(value):
+    if not isinstance(value, str):
+        raise ValueError("invalid settlement time")
+    stamp = datetime.fromisoformat(value)
+    if stamp.utcoffset() is None or stamp.isoformat() != value:
+        raise ValueError("explicit settlement time and offset required")
+    return stamp.astimezone(UTC)
+
+
+def _apply_change(row, account_id, amounts, seen, previous, cutoff):
+    if not isinstance(row, dict) or set(row) != {
+        "account_id",
+        "reference",
+        "settled_at",
+        "kind",
+        "amount_paise",
+        "allocations_paise",
+        "balance_after_paise",
+    }:
+        raise ValueError("incomplete settled cash change")
+    reference = row["reference"]
+    posted = _posted_at(row["settled_at"])
+    amount = row["amount_paise"]
+    portions = _cash(row["allocations_paise"], set(amounts))
+    if (
+        row["account_id"] != account_id
+        or not isinstance(reference, str)
+        or not reference.strip()
+        or reference.strip() != reference
+        or reference in seen
+        or not previous < posted <= cutoff
+        or row["kind"] not in ("SETTLED_DEPOSIT", "SETTLED_WITHDRAWAL")
+        or type(amount) is not int
+        or amount <= 0
+        or sum(portions.values()) != amount
+        or type(row["balance_after_paise"]) is not int
+    ):
+        raise ValueError("unverified settled cash change")
+    sign = 1 if row["kind"] == "SETTLED_DEPOSIT" else -1
+    for key, part in portions.items():
+        amounts[key] += sign * part
+    if min(amounts.values()) < 0 or sum(amounts.values()) != row["balance_after_paise"]:
+        raise ValueError("settled cash balance mismatch")
+    seen.add(reference)
+    return posted
+
+
+def prepare_current(root, source, account, day, calendar, roster, cutoff):
+    """Apply externally documented post-close changes only to a fresh review."""
+    if not isinstance(source, dict) or "settled_cash_changes" not in source:
+        return prepare(source, account, day, calendar, roster)
+    base = source.copy()
+    changes = base.pop("settled_cash_changes")
+    ledger = prepare(base, account, day, calendar, roster)
+    fact = context.research.paper_followup_calendar(root, calendar, day, cutoff)
+    if fact["state"] != "TRADING" or not isinstance(changes, list) or not changes:
+        raise ValueError("missing verified close or cash history")
+    previous = fact["close"]
+    amounts = base["cash_paise"].copy()
+    seen = set()
+    for row in changes:
+        previous = _apply_change(
+            row, account.account_id, amounts, seen, previous, cutoff
+        )
+    for key, amount in amounts.items():
+        ledger["allocations"][key]["cash"] = f"{amount // 100}.{amount % 100:02d}"
+    ledger["cash_history_digest"] = context.research.paper_digest(source)
+    ledger["post_close_cash"] = {
+        "source": "EXTERNALLY_SUPPLIED",
+        "change_count": len(changes),
+        "latest_settlement": previous.astimezone(IST).isoformat(),
+    }
+    return ledger
 
 
 def run(root, source, emit, confirm, *, fresh=False):

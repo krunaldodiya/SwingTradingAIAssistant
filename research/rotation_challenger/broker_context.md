@@ -84,3 +84,93 @@ Before releasing a modeled portfolio decision, repeat the read-only holdings, po
 ## Company exposure
 
 For assessed changes show starting cash plus marked holdings across all four allocations as the denominator. Report current company weight, proposed percentage-point change, and the resulting share count and weight if filled at the prior close. These are indicative weights before price movement and charges. Do not equate a single allocation target with the portfolio-wide company cap. Withhold projected exposure on blocked decisions.
+
+## Private daily report · 19 December 2026 IST
+
+[Daily reader](broker_daily.py) · [Weekend tests](test_broker_daily.py). Run from the project root in a private terminal with the existing registered account environment and no session logging, after the scheduled morning report and before the confirmed opening.
+
+```sh
+PYTHONPATH=.:src .venv/bin/python -B research/rotation_challenger/broker_daily.py
+```
+
+This interactive entry point consumes both scheduled public-data reports. The timers never receive account credentials or store account data. Terminal input requests a private account check without an allocation ledger. An optional private FIFO on standard input accepts the same documented allocation JSON as broker_handoff.py. A missing ledger leaves share changes unset, even when the broker returns cash. A malformed ledger stops the review.
+
+Require the original evening evidence, matching dated morning projection, and fresh pre-open calendar before the broker read. Reconstruct the original ranked pool with its retained scan roster. Bind the independent review to the ranking receipt, current session, expiry, ordered candidates, closing prices, identifiers and current action checks. Repeat the report audit after the broker review and expire at the opening. Any stale or changed observation requires a fresh valid report. Keep simulation balances and pending orders out of this path. The broker reads and file checks are sequential and cannot provide atomic snapshots.
+
+The report distinguishes existing exposure and other holdings from potential first purchases. Modeled deltas are signed whole-share changes for research. Missing means unassessed or blocked. No order placement, saved broker snapshot or reuse of a missing evening decision. The existing action feed cannot certify complete coverage. A clean software path with synthetic clearance cannot supply actual clearance.
+
+The 18 December read-only source check reproduced the 164-stock ranking, verified all 10 shortlisted closes and security identifiers, and admitted the retained BSE file. The scheduled 21 December pair and private production result are unobserved. Synthetic tests cover a positive 2-stock case, unresolved funds and standing instructions, a missing ledger, existing exposure, missing or changed evidence, expiration and private terminal restrictions.
+
+After the second report audit, re-read action evidence for the original reviewed identifiers, including holdings outside the shortlist. Reject any change, any modeled delta without an identity, or a check reaching the opening. The late-notice tests inject an off-list holding at the account review boundary and change its evidence after the second paired check for both partial and full reductions.
+
+## Issuer overlap before allocation · 19 December 2026 IST
+
+The private check previously recognized an identical ISIN or symbol, but another security from the same issuer could be classified as a new company. Use the paper workflow's issuer screen on the dated roster. For supported INE and IN9 identifiers compare characters 4–7. This is a collision warning only. Never add shares of different securities together, assume interchangeability or derive an allocation from the issuer key.
+
+Report other securities of the same issuer already held and other candidates separately. Only the former counts as current exposure. An unresolved issuer identity or more than 1 symbol for the same issuer among the shortlist and active holdings requires reconciliation before account sizing. This conservative account check runs before reservations, so it also covers a candidate that might ultimately go unfunded. Keep all other account blockers visible. A holding of the exact same security in multiple allocations still uses the existing addition and partial-exit checks.
+
+The 18 December sealed ranking had 164 supported distinct issuer keys and 10 distinct keys in the shortlist. That check used the dated public roster only. It makes no claim about current broker holdings or future list composition.
+
+## Starting with existing holdings · 19 December 2026 IST
+
+The private reader can start from an externally documented allocation of settled shares at the first review close. This supports positions acquired before the strategy began. It does not infer strategy membership, assign holdings, create purchases or change the simulated portfolio. Missing assignments still prevent sizing.
+
+Use the private execution-history input above, including initial_cash_paise, cash_paise and executions. The executions array is empty at inception. Add an opening_statement object with the following fields.
+
+| Field | Required evidence |
+|---|---|
+| account_id and session | Same registered account and canonical phase_zero trading date |
+| pending | Empty list |
+| settled_cash_paise | Nonnegative integer matching the total of all 4 documented initial cash allocations |
+| positions | Nonempty list of unique symbol and isin pairs with positive integer settled_shares. Each must match the review roster. No duplicate symbols or identities. |
+| assignments | List containing lot_id, isin, allocation and shares. Each lot ID is unique across assignments and later fills. Use an explicit allocation key from 0, 5, 10 or 15 as a string. All shares must be assigned exactly once by identity and quantity. |
+
+Each later sale references the opening lot ID or an actual earlier buy fill ID in sold_lots. A single sale cannot reduce another allocation. The opening date is the start of strategy accounting, never a purchase date. Preserve the original statement when appending later fills. A changed source changes the ledger digest even when ending quantities agree. This binds a paired review but cannot authenticate external assignments or enforce continuity across independent invocations. No account history is stored by the reader.
+
+The current roster cannot establish old identity changes. Unsupported transfers, splits, unsettled positions or unrecorded capital changes require separate reconciliation. The broker check still requires current matching cash and holdings, dated prices, identity, activity and action clearance. Synthetic tests cover a pre-existing holding in a different allocation, partial and complete sales of an opening lot, and an independent share discrepancy. No real statement has been admitted.
+
+## Pre-open participation scenario · 19 December 2026 IST
+
+Keep the original modeled_delta as a signed planning request. For each nonzero change in an independent pre-open review, [the participation check](broker_participation.py) reads the same retained inputs as the ranking. Use the paper planner’s 20-session median traded value and its 0.5% per-security participation budget. Distinct broker rows already combine all allocations of the same security. Reject duplicate requests or identities. Carry no scenario into cash, reserves, decisions, orders or settlement.
+
+The purchase scenario uses the maximum modeled opening price. The reduction scenario uses the last verified close because the next opening price is unknown. The signed scenario_delta shows how many shares fit at that assumed price, with an unsigned shortfall. Actual fill remains unknown. A purchase above its price limit may receive no fill, and market liquidity could differ. With no modeled change or blocked evidence the scenario is absent. The independent review still expires before the opening and requires the same final account and action checks.
+
+[Parity tests](test_broker_participation.py) use the paper opening engine at the same assumed price. With a ₹4,940 budget and 200 shares requested, a ₹98 purchase fits 50 shares and a ₹95 sale fits 52. At zero volume neither fits. The 18 December read-only check reconstructed the sealed ranking and independently matched the 20-session median of closing price times volume on all 10 shortlisted stocks. All 10 budgets exceeded ₹25,000, a comparison amount only. This check used 21 December as a hypothetical following date, without activating an assessment, admitting clearance, reading broker balances or accessing a future quote.
+
+## On-demand quantity view
+
+Each independent private pre-open request reads the account again. The report covers all current holdings, signed changes and shares remaining if fully filled. An unchanged allocation can be outside the review rotation. An addition appears in both views as the same request and must be counted only once. The report lists modeled purchases and additions in shortlist order followed by other retained targets with requested shares, a separate volume scenario and the modeled price ceiling. A null purchase list means the account assessment is incomplete. An empty list means the complete assessment found no purchases. Inspect the individual rows for reasons and other holding changes. An opening fill is unknown.
+
+Repeated synthetic checks with the same ranking covered a higher cash ceiling with stale allocation records, a documented increase outside the active allocation, and larger and smaller active budgets. A mismatch leaves quantities unset. An increase elsewhere can leave sizing unchanged. The paired evening and morning workflow still rejects changed balances. The tool does not infer cash assignments, issue orders or reuse a prior result. Real quantities still need broker evidence, documented allocations, clearance and a valid pre-open report pair.
+
+## Current request
+
+Use [broker_now.py](broker_now.py) interactively with the same private environment and optional ledger pipe as broker_daily.py. No scheduled login. Before the open with a verified intervening calendar it uses the existing daily review. Outside that window it shows the latest completed ranking, current account observations and a separate research scenario when evidence permits. The same optional ledger is checked outside pre-open for the exact account and latest completed session. Every allocation is included in the cash and holdings comparison. A missing ledger leaves both results unknown. An unmatched share count, unsettled shares and cash differences remain visible even if another broker limitation already prevents sizing. A symbol with unsettled shares only appears as an unresolved difference when a ledger is supplied, without counting those shares as settled. Matching quantities are independent of the close price check. A reconciled ledger alone does not authorize sizing outside its review window. Unknown dates stay visible. A calendar conflict, a newer unverified report or a missing latest completed scan fails closed. The search spans today and the preceding 7 calendar dates.
+
+The open-session check sends only public shortlist identities to the existing Upstox full quote adapter. A missing token or provider error leaves no quote overlay. Accepted observations require the same symbol and ISIN, coherent circuit limits, and a current-session quote and last trade within 15 minutes. This is a freshness check for display only. The ranking remains fixed. The separate market-hours research scenario below does not authorize an order. The account is checked again before the result is returned. Holdings prices may differ from the completed close. No local account snapshot, broker order or trading permission is created.
+
+Synthetic checks exercise Saturday, pre-open, at-open and missing post-close reports, changed funds, identity mismatch and stale timestamps. Open-session provider behavior still requires a real market-session check. Unverified capital, allocations, broker activity and corporate actions remain barriers to operational quantities.
+
+Outside pre-open, every candidate and existing position includes a retained_action_check for the request date in India, even on closed dates or without a morning plan. The check reads local evidence only. It reports any matching NSE notice by symbol or security identifier, the latest verified Upstox capture time, and whether any retained snapshot identifies an event effective that day. A newer empty capture cannot erase an earlier warning. Missing snapshots and unverified identity are separate states. An absent NSE match may reflect absent evidence. None of these observations certifies completeness or changes quantities. The pre-open holding view shows the same action evidence as the company assessment. Both views name unsettled-only rows separately from settled positions. Outside pre-open, those rows also show the retained check. An unsupported IN9 identifier still allows NSE warnings but cannot receive clearance from the Upstox snapshot reader.
+
+## Completed close scenario
+
+After a verified close or on a verified non-trading day, the current snapshot uses the latest completed trading session. A special session counts. A missing ranking for that close stops the review. No future date, opening quote or morning plan is required. An uncertain intervening calendar prevents sizing.
+
+The private scenario checks all candidates and holdings for corporate actions from that session through the request date, then checks again after calculation. It requires a reconciled allocation ledger, matching closing marks and current account clearance. The current provider cannot establish comprehensive clearance. The isolated tests use synthetic coverage and accounts.
+
+The existing Rank-First Daily retention planner determines requested changes with its usual cash reservations. The separate turnover scenario prices those requests at the completed close and limits each company to 0.5% of median traded value over the last 20 completed sessions. Read requested action and share change separately from the capped change and resulting holding. A requested exit can leave shares. No order, observed fill, updated balance or reusable morning decision is produced. The top-level purchase list remains unset.
+
+## Settled cash changes
+
+Only the current snapshot (`broker_now.py`) and daily report (`broker_daily.py`) accept this extension. Both standalone `broker_handoff.py` modes still require the original ledger format. Keep the original closing ledger and its `cash_paise` intact. Optionally supply a nonempty `settled_cash_changes` list with that ledger. Each entry requires the same `account_id`, a unique nonblank `reference`, an offset-aware `settled_at` in Python ISO format with numeric offset, and a `kind` of `SETTLED_DEPOSIT` or `SETTLED_WITHDRAWAL`. Times must increase strictly after the verified close and through the request cutoff.
+
+Use a positive integer `amount_paise`, nonnegative integer amounts in `allocations_paise` for all 4 original allocation keys summing to the amount, and an integer `balance_after_paise` for total cash after each change. No allocation may go negative. Verify the resulting balance against the fresh broker account. These externally supplied records require independent documentation. Format checks cannot authenticate them, establish payout availability or clear pending activity. Never include pending transfers or use later funds to justify earlier fills. Keep references and ledger contents private. This extension applies only to fresh reviews and leaves scheduled paper balances unchanged.
+
+## Market-hours research scenario
+
+During a verified open session, [the scenario](broker_session_scenario.py) replays the saved morning watchlist at its original timestamp, checks the original evening ranking and independently confirms today's calendar. It reads no expired purchase quantities. It uses the documented allocation ledger and fresh read-only account check to rerun the existing retention planner at the original close. Unresolved account activity or missing action coverage prevents a result. Corporate-action clearance is required for the shortlist in the morning and for every candidate and current holding at request time. The provider currently cannot establish full coverage.
+
+The separate current_research_scenario changes list shows hypothetical signed changes and remaining shares. It uses the displayed ask for a modeled purchase, the bid for a modeled sale, and the same 0.5% prior turnover budget as paper settlement. The requested quantity cannot grow beyond the original plan. A missing verified quote on a changed position, a crossed book or an ask over the original price ceiling withholds the entire scenario. No freed cash is redistributed. The public quote request never adds private holdings. Consequently a required change outside the shortlist also prevents a result. Quotes are checked again for expiry. Sequential reads are not atomic.
+
+A null changes list indicates unavailable evidence. An empty list indicates a complete scenario with no planned changes. A zero simulated change can result from insufficient volume. Quoted prices are observations and the model has no proof of displayed depth, actual fill or current-session execution performance. Top-level purchase quantities remain unavailable outside the authorized pre-open research path. No broker write or automated trading capability is added.

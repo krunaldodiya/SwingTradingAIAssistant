@@ -147,13 +147,8 @@ def check_open(binding, evening, opening):
         raise ValueError("forward schedule differs from confirmed opening")
 
 
-def bind_close(root, day, prior, link, cutoff, directory=None):
-    """Recompute the evening case from immutable public inputs and prior simulation."""
-    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
-    _, saved, header, _, _ = engine.paper_daily_source(
-        root, day, schedule, cutoff, ranked_source=True
-    )
-    evidence = membership.require(root, day, saved)
+def closing_session(root, directory, day, schedule, saved, header, cutoff):
+    """Resolve the next session only from evidence available at this close."""
     forward = None
     try:
         _, following = engine.paper_calendar_pair(root, day, calendar=schedule)
@@ -168,19 +163,23 @@ def bind_close(root, day, prior, link, cutoff, directory=None):
             != "CALENDAR_UNKNOWN"
         ):
             raise
-    with engine.replay_closing_inputs(root, day) as inputs:
+    return following, forward
+
+
+def bind_close(root, day, prior, link, cutoff, directory=None):
+    """Recompute the evening case from immutable public inputs and prior simulation."""
+    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    _, saved, header, _, _ = engine.paper_daily_source(
+        root, day, schedule, cutoff, ranked_source=True
+    )
+    evidence = membership.require(root, day, saved)
+    following, forward = closing_session(
+        root, directory, day, schedule, saved, header, cutoff
+    )
+    with engine.replay_closing_inputs(root, day, schedule) as inputs:
         diagnostic, members, raw = shadow._rebuild(root, day, saved)
-    roster = {name: (isin, industry) for isin, (name, industry) in members.items()}
+    roster, ids = closing_symbols(day, prior, saved, members, raw)
     ranking = [r["symbol"] for r in saved["ranked_pool"]]
-    needed = set(ranking) | {
-        s for a in prior["allocations"].values() for s in a["book"]
-    }
-    if any(
-        s not in raw or s not in roster or raw[s].bars[-1].session != day
-        for s in needed
-    ):
-        raise ValueError("unverified allocation closing price")
-    ids = {s: roster[s][0] for s in sorted(needed)}
     active = prior["allocations"][str(prior["next_phase"])]
     case = {
         "session": str(day),
@@ -226,14 +225,16 @@ def liquidity(root, day, following, ids):
 
 
 def _liquidity(inputs, day, following, ids):
+    if day >= following:
+        raise ValueError("missing prior sessions")
+    return closing_values(inputs, day, ids)
+
+
+def closing_values(inputs, day, ids):
+    """Last 20 completed sessions, including day. No future price or date."""
     members, _, bars, warmup, _ = inputs
     grid = [date.fromisoformat(d) for d in warmup["warmup_sessions"]][-20:]
-    if (
-        len(grid) != 20
-        or grid[-1] != day
-        or grid != sorted(set(grid))
-        or day >= following
-    ):
+    if len(grid) != 20 or grid[-1] != day or grid != sorted(set(grid)):
         raise ValueError("missing prior sessions")
     if any(members[i][0] != s for s, i in ids.items()):
         raise ValueError("liquidity identity mismatch")
@@ -243,5 +244,98 @@ def _liquidity(inputs, day, following, ids):
         )
         for s in ids
     }
-    reference = engine.precommitted.prior_traded_value(series, (*grid, following))
-    return {s: reference(s, following) for s in ids}
+    # A terminal key reads the rolling window after consuming the close.
+    terminal = object()
+    reference = engine.precommitted.prior_traded_value(series, (*grid, terminal))
+    return {s: reference(s, terminal) for s in ids}
+
+
+def closing_symbols(day, prior, saved, members, raw):
+    roster = {name: (isin, industry) for isin, (name, industry) in members.items()}
+    ranking = [r["symbol"] for r in saved["ranked_pool"]]
+    needed = set(ranking) | {
+        s for a in prior["allocations"].values() for s in a["book"]
+    }
+    if any(
+        s not in raw or s not in roster or raw[s].bars[-1].session != day
+        for s in needed
+    ):
+        raise ValueError("unverified allocation closing price")
+    ids = {s: roster[s][0] for s in sorted(needed)}
+    if len(roster) != len(members) or set(raw) != set(roster):
+        raise ValueError("ambiguous closing inputs")
+    return roster, ids
+
+
+def close_context(inputs, day):
+    """Recompute market context without selecting or ranking stocks again."""
+    _, raw, bars, warmup, _ = inputs
+    grid = tuple(date.fromisoformat(x) for x in warmup["warmup_sessions"])
+    if (
+        len(grid) != 241
+        or tuple(sorted(set(grid))) != grid
+        or grid[-1] != day
+        or bars.keys() != raw.keys()
+    ):
+        raise ValueError("invalid closing inputs")
+    digest = engine.paper_digest(
+        [
+            (
+                s,
+                [
+                    (str(b.session), b.open, b.high, b.low, b.close, b.volume)
+                    for b in bars[s]
+                ],
+            )
+            for s in sorted(bars)
+        ]
+    )
+    series = {
+        s: engine.study.w.prepare_symbol_series([b for b in v if b.session >= grid[0]])
+        for s, v in bars.items()
+    }
+    liquid = {
+        s
+        for s, v in series.items()
+        if engine.rotation.rotation_entry_index(v, grid, day, raw[s]) is not None
+    }
+    panel = series, (grid,), None, None, (day,)
+    median = engine.daily_retention_decision_regimes(panel, [{"liquid": liquid}])[day][
+        -1
+    ]
+    return digest, median
+
+
+def verify_inputs(root, previous, day, prior, watch, evening, schedule):
+    """Check sealed sizing evidence before the morning paper projection."""
+    case = evening["case"]
+    sources = watch["sources"]
+    if any(row[0] > datetime.fromisoformat(evening["recorded_at"]) for row in schedule):
+        raise ValueError("calendar later than closing evidence")
+    with engine.replay_closing_inputs(root, previous, schedule) as inputs:
+        members, raw, _, warmup, archive = inputs
+        roster, ids = closing_symbols(previous, prior, watch, members, raw)
+        digest, median = close_context(inputs, previous)
+        values = _liquidity(inputs, previous, day, ids)
+    if (
+        watch["session"] != str(previous)
+        or watch["next_session"] not in (None, str(day))
+        or case["session"] != str(previous)
+        or case["following"] != str(day)
+        or warmup["roster_sha256"] != sources["member_source_sha256"]
+        or archive.sha256 != sources["bhavcopy_sha256"]
+        or digest != sources["adjusted_bar_series_sha256"]
+        or median is None
+        or median != case["median_pct"]
+        or case["breadth_pct"] != sources["breadth_pct"]
+        or case["target_pct"] != watch["policy_exposure"]["target_pct"]
+        or case["symbols"] != {s: list(roster[s]) for s in ids}
+        or case["closes"] != {s: float(raw[s].bars[-1].close) for s in ids}
+        or evening["prior_value"] != values
+        or case["action_states"]
+        != engine.paper_daily_action_states(
+            root, ids, day, datetime.fromisoformat(evening["recorded_at"])
+        )
+    ):
+        raise ValueError("different closing inputs")
+    return ids

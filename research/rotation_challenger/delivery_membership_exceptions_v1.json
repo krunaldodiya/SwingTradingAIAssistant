@@ -1,0 +1,146 @@
+{
+  "reference": "c1b47a7e8079fc7fa362c888af686041f049a763926d1f4e58fab42faaab5031",
+  "schedule": "d3add9f7af5c7867bc929dcedf3612d08d9b4cb52bcb2f81069123c281e713ca",
+  "runner": "266516d5b8d06500691781a3af5059b49b1dc45532de68d3a974dd22f0d19825",
+  "cases": {
+    "2016-12-30": {
+      "symbol": "CAIRN",
+      "observations": {
+        "daily_0": {
+          "decision": "2016-12-05",
+          "entry": "2016-12-06",
+          "last_buy": "2016-12-14",
+          "buy_days": 3,
+          "flat": "2017-01-10",
+          "net_inr": -1485.41,
+          "entry_symbol": "CAIRN",
+          "decision_symbol": "CAIRN",
+          "assumed_report": "2016-10-30",
+          "in_assumed_report": true,
+          "prior_report": "2016-11-30",
+          "in_prior_report": false
+        },
+        "daily_25": {
+          "decision": "2016-12-05",
+          "entry": "2016-12-06",
+          "last_buy": "2016-12-14",
+          "buy_days": 3,
+          "flat": "2017-01-10",
+          "net_inr": -1524.87,
+          "entry_symbol": "CAIRN",
+          "decision_symbol": "CAIRN",
+          "assumed_report": "2016-10-30",
+          "in_assumed_report": true,
+          "prior_report": "2016-11-30",
+          "in_prior_report": false
+        },
+        "selective_0": {
+          "decision": "2016-12-05",
+          "entry": "2016-12-06",
+          "last_buy": "2016-12-14",
+          "buy_days": 3,
+          "flat": "2017-01-10",
+          "net_inr": -1497.71,
+          "entry_symbol": "CAIRN",
+          "decision_symbol": "CAIRN",
+          "assumed_report": "2016-10-30",
+          "in_assumed_report": true,
+          "prior_report": "2016-11-30",
+          "in_prior_report": false
+        },
+        "selective_25": {
+          "decision": "2016-12-05",
+          "entry": "2016-12-06",
+          "last_buy": "2016-12-14",
+          "buy_days": 3,
+          "flat": "2017-01-10",
+          "net_inr": -1525.92,
+          "entry_symbol": "CAIRN",
+          "decision_symbol": "CAIRN",
+          "assumed_report": "2016-10-30",
+          "in_assumed_report": true,
+          "prior_report": "2016-11-30",
+          "in_prior_report": false
+        }
+      },
+      "nearby_rosters": {
+        "2016-10-30": true,
+        "2016-11-30": false,
+        "2016-12-30": false
+      }
+    },
+    "2018-09-28": {
+      "symbol": "KPIT",
+      "observations": {
+        "daily_0": {
+          "decision": "2018-02-05",
+          "entry": "2018-02-06",
+          "last_buy": "2018-08-03",
+          "buy_days": 12,
+          "flat": "2018-10-04",
+          "net_inr": 11156.97,
+          "entry_symbol": "KPIT",
+          "decision_symbol": "KPIT",
+          "assumed_report": "2017-12-29",
+          "in_assumed_report": true,
+          "prior_report": "2018-01-31",
+          "in_prior_report": true
+        },
+        "daily_25": {
+          "decision": "2018-02-05",
+          "entry": "2018-02-06",
+          "last_buy": "2018-08-03",
+          "buy_days": 12,
+          "flat": "2018-10-04",
+          "net_inr": 10196.52,
+          "entry_symbol": "KPIT",
+          "decision_symbol": "KPIT",
+          "assumed_report": "2017-12-29",
+          "in_assumed_report": true,
+          "prior_report": "2018-01-31",
+          "in_prior_report": true
+        },
+        "selective_0": {
+          "decision": "2018-02-05",
+          "entry": "2018-02-06",
+          "last_buy": "2018-08-03",
+          "buy_days": 15,
+          "flat": "2018-10-04",
+          "net_inr": 8210.53,
+          "entry_symbol": "KPIT",
+          "decision_symbol": "KPIT",
+          "assumed_report": "2017-12-29",
+          "in_assumed_report": true,
+          "prior_report": "2018-01-31",
+          "in_prior_report": true
+        },
+        "selective_25": {
+          "decision": "2018-02-05",
+          "entry": "2018-02-06",
+          "last_buy": "2018-08-03",
+          "buy_days": 13,
+          "flat": "2018-10-04",
+          "net_inr": 8177.42,
+          "entry_symbol": "KPIT",
+          "decision_symbol": "KPIT",
+          "assumed_report": "2017-12-29",
+          "in_assumed_report": true,
+          "prior_report": "2018-01-31",
+          "in_prior_report": true
+        }
+      },
+      "nearby_rosters": {
+        "2017-12-29": true,
+        "2018-01-31": true,
+        "2018-02-28": true,
+        "2018-03-28": true,
+        "2018-04-30": true,
+        "2018-05-31": true,
+        "2018-06-29": true,
+        "2018-07-31": true,
+        "2018-08-31": true,
+        "2018-09-28": false
+      }
+    }
+  }
+}

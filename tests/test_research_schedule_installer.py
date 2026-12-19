@@ -218,3 +218,23 @@ def test_default_daily_research_schedule(tmp_path: Path) -> None:
     result = _run(_env(tmp_path, missing="swing-calendar-preopen.timer"))
     assert result.returncode != 0
     assert "MISSING: swing-calendar-preopen.timer" in result.stderr
+
+
+def test_calendar_covers_weekends_without_extra_premarket_reports(
+    tmp_path: Path,
+) -> None:
+    for unit, cadence in (
+        ("swing-calendar-preopen", "*-*-* 08:15:00 Asia/Kolkata"),
+        ("swing-premarket", "Mon..Fri *-*-* 08:30:00 Asia/Kolkata"),
+    ):
+        timer = _render(_TEMPLATE_DIR / f"{unit}.timer", tmp_path)
+        assert [
+            line for line in timer.splitlines() if line.startswith("OnCalendar=")
+        ] == [f"OnCalendar={cadence}"]
+        assert f"Unit={unit}.service" in timer.splitlines()
+    assert (
+        "Persistent=false"
+        in _render(
+            _TEMPLATE_DIR / "swing-calendar-preopen.timer", tmp_path
+        ).splitlines()
+    )
