@@ -1,0 +1,43 @@
+{
+  "source": "20af5fec246c1ca200781cf3d644de075ea187a4d94eae012023966f5cc90e80",
+  "announcement": "8bfaa22775ab3c237a31df1a378365fd27601f171ad04f27de87191c10abcbc4",
+  "runner": "4233e2ee6ab5f11937b7cd0415cd8c0d10ce8d31a37733c3be6f7e441ddb978a",
+  "roster": "2021-03-31",
+  "affected_sessions": 25,
+  "first": "2021-04-29",
+  "last": "2021-06-03",
+  "frozen": {
+    "daily_0": {
+      "decision": "2021-06-02",
+      "entry": "2021-06-03",
+      "last_buy": "2021-06-03",
+      "buy_days": 1,
+      "flat": "2021-06-09",
+      "net_inr": -920.4
+    },
+    "daily_25": {
+      "decision": "2021-06-02",
+      "entry": "2021-06-03",
+      "last_buy": "2021-06-03",
+      "buy_days": 1,
+      "flat": "2021-06-09",
+      "net_inr": -911.27
+    },
+    "selective_0": {
+      "decision": "2021-06-02",
+      "entry": "2021-06-03",
+      "last_buy": "2021-06-03",
+      "buy_days": 1,
+      "flat": "2021-06-09",
+      "net_inr": -559.88
+    },
+    "selective_25": {
+      "decision": "2021-06-02",
+      "entry": "2021-06-03",
+      "last_buy": "2021-06-03",
+      "buy_days": 1,
+      "flat": "2021-06-09",
+      "net_inr": -847.26
+    }
+  }
+}
