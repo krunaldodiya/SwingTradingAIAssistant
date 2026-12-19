@@ -287,6 +287,12 @@ def test_plan_producer_reuses_close_without_new_selection(
     with pytest.raises(ValueError, match="closing inputs"):
         ledger.plan_session(root, directory, fx.monday, morning=True)
     bars["B"][12] = r.study.w.DailyBar(grid[12], 101.0, 101.0, 101.0, 101.0, 10000000)
+    conflict = directory / f"unassessed-open-{fx.monday}.json"
+    conflict.touch()
+    with pytest.raises(ValueError, match="conflicting opening evidence"):
+        runner.report(root, fx.monday, morning=True)
+    assert not (directory / f"open-plan-{fx.monday}.json").exists()
+    conflict.unlink()
     first = ledger.plan_session(root, directory, fx.monday, morning=True)
     brief = runner.report(root, fx.monday, morning=True)
     assert brief["purchase_count"] == len(expected) and brief["orders"] == []
@@ -383,6 +389,11 @@ def check_resealed_history(fx, directory, case, prior, link, monkeypatch):
                     ledger._verify_settlement(*args)
             else:
                 ledger._verify_settlement(*args)
+                conflict = directory / f"unassessed-open-{fx.monday}.json"
+                conflict.symlink_to(directory / "missing")
+                with pytest.raises(ValueError, match="conflicting opening evidence"):
+                    ledger._verify_settlement(*args)
+                conflict.unlink()
     path.write_bytes(original)
     opening_path.write_bytes(original_open)
 
@@ -436,6 +447,12 @@ def test_calendar_confirmation_cannot_invent_a_plan(
         with pytest.raises(ValueError, match="verified close"):
             ledger.advance(root, directory, fx.friday, fx.monday)
     else:
+        conflict = directory / f"open-plan-{fx.monday}.json"
+        conflict.symlink_to(directory / "missing")
+        with pytest.raises(ValueError, match="conflicting opening evidence"):
+            runner.report(root, fx.monday, morning=True)
+        assert not (directory / f"unassessed-open-{fx.monday}.json").exists()
+        conflict.unlink()
         brief, _ = ledger.plan_session(root, directory, fx.monday, morning=True)
         output = runner.report(root, fx.monday, morning=True)
         assert set(output["action_states"]) == set(close["shortlist"])
@@ -651,3 +668,36 @@ def test_replay_never_substitutes_missing_completed_scan(tmp_path, monkeypatch):
         engine.replay_closing_inputs(tmp_path, date(2026, 12, 17)),
     ):
         pytest.fail("used a different roster")
+
+
+@pytest.mark.parametrize(
+    "kind,alternative",
+    [
+        ("close-plan", "unassessed"),
+        ("unassessed", "close-plan"),
+        ("open-plan", "unassessed-open"),
+        ("unassessed-open", "open-plan"),
+    ],
+)
+def test_receipt_conflict_on_retry_is_scoped_to_one_stage_and_day(
+    tmp_path, kind, alternative
+):
+    now = ledger.engine.datetime.now(ledger.UTC)
+    day = now.astimezone(ledger.IST).date()
+    stage = "opening" if "open" in kind else "closing"
+    (tmp_path / f"{alternative}-{day - timedelta(days=1)}.json").touch()
+    other = "close-plan" if stage == "opening" else "open-plan"
+    (tmp_path / f"{other}-{day}.json").touch()
+    args = tmp_path, kind, day, {}, now, None
+    original = ledger._retain_plan(*args)
+    path = tmp_path / f"{kind}-{day}.json"
+    before = path.read_bytes()
+    conflict = tmp_path / f"{alternative}-{day}.json"
+    conflict.symlink_to(tmp_path / "missing")
+    with pytest.raises(ValueError, match=f"conflicting {stage} evidence"):
+        ledger._retain_plan(*args)
+    with pytest.raises(ValueError, match=f"conflicting {stage} evidence"):
+        ledger.receipt(tmp_path, day, kind, ledger.engine.datetime.now(ledger.UTC))
+    assert path.read_bytes() == before
+    conflict.unlink()
+    assert ledger._retain_plan(*args) == original

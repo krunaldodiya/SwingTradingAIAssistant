@@ -14,7 +14,23 @@ IST = ZoneInfo("Asia/Kolkata")
 PHASES = (0, 5, 10, 15)
 
 
+def _require_unique_plan(directory, day, kind):
+    alternative = {
+        "open-plan": "unassessed-open",
+        "unassessed-open": "open-plan",
+        "close-plan": "unassessed",
+        "unassessed": "close-plan",
+    }.get(kind)
+    if alternative is None:
+        return
+    path = directory / f"{alternative}-{day}.json"
+    if path.exists() or path.is_symlink():
+        stage = "opening" if kind in ("open-plan", "unassessed-open") else "closing"
+        raise ValueError(f"conflicting {stage} evidence")
+
+
 def receipt(directory, day, kind, cutoff):
+    _require_unique_plan(directory, day, kind)
     path = directory / f"{kind}-{day}.json"
     row = engine.read_paper_daily_row(path, kind, cutoff)
     envelope = engine.paper_record_envelope(path)
@@ -263,6 +279,7 @@ def _opening_market(root, day, row, digest, now):
 
 
 def _retain_plan(directory, kind, day, body, now, before):
+    _require_unique_plan(directory, day, kind)
     path = directory / f"{kind}-{day}.json"
     row = engine.seal_paper_daily_row(kind, day, now, **body)
     if len(json.dumps(row, allow_nan=False)) > 126000:
