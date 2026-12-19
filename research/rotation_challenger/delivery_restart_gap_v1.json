@@ -1,0 +1,607 @@
+{
+  "runner": "cf0d55878043ab32a425666d7dcc7bffa034c9fc34e6965e0c5b4cf96373a32b",
+  "years": "fb764c4430e6945d1959a5effb5bd25778ce63e4dead4c8e25bde001ebb42d86",
+  "recovery": "a442fa48c27f3bbd72b296670facfab0e4ab779941f59134ac6a1f2b30497b07",
+  "reports": {
+    "daily": {
+      "years": [
+        {
+          "year": 2015,
+          "continuous_pct": 2.773629165959357,
+          "reset_pct": 2.773629165959357,
+          "delta_pp": 0.0,
+          "january_pp": 0.0,
+          "later_pp": 0.0,
+          "dd_improvement_pp": 0.0,
+          "reset_win_pct": 50.0,
+          "continuous_trades": {
+            "win_rate_pct": 50.0,
+            "prior": {
+              "closed": 0,
+              "wins": 0
+            },
+            "same": {
+              "closed": 76,
+              "wins": 38
+            }
+          }
+        },
+        {
+          "year": 2016,
+          "continuous_pct": -4.226533299428093,
+          "reset_pct": -5.956558071235052,
+          "delta_pp": -1.730024771806959,
+          "january_pp": -1.961721885452793,
+          "later_pp": 0.23169711364584758,
+          "dd_improvement_pp": -0.5823858812046936,
+          "reset_win_pct": 37.39837398373984,
+          "continuous_trades": {
+            "win_rate_pct": 39.682539682539684,
+            "prior": {
+              "closed": 13,
+              "wins": 5
+            },
+            "same": {
+              "closed": 113,
+              "wins": 45
+            }
+          }
+        },
+        {
+          "year": 2017,
+          "continuous_pct": 21.96939164640459,
+          "reset_pct": 20.487412573801066,
+          "delta_pp": -1.4819790726035222,
+          "january_pp": -1.3363548307631665,
+          "later_pp": -0.14562424184035969,
+          "dd_improvement_pp": 0.01734806529627342,
+          "reset_win_pct": 49.6,
+          "continuous_trades": {
+            "win_rate_pct": 49.6124031007752,
+            "prior": {
+              "closed": 14,
+              "wins": 10
+            },
+            "same": {
+              "closed": 115,
+              "wins": 54
+            }
+          }
+        },
+        {
+          "year": 2018,
+          "continuous_pct": -7.699524109380462,
+          "reset_pct": -11.065889997263255,
+          "delta_pp": -3.366365887882793,
+          "january_pp": -1.914710615071849,
+          "later_pp": -1.451655272810946,
+          "dd_improvement_pp": -0.1704173188252085,
+          "reset_win_pct": 51.02040816326531,
+          "continuous_trades": {
+            "win_rate_pct": 46.53465346534654,
+            "prior": {
+              "closed": 12,
+              "wins": 6
+            },
+            "same": {
+              "closed": 89,
+              "wins": 41
+            }
+          }
+        },
+        {
+          "year": 2019,
+          "continuous_pct": 3.2730790169487767,
+          "reset_pct": 3.8359349846725843,
+          "delta_pp": 0.5628559677238076,
+          "january_pp": 0.6686387684561766,
+          "later_pp": -0.10578280073238497,
+          "dd_improvement_pp": -0.10708469317028957,
+          "reset_win_pct": 44.067796610169495,
+          "continuous_trades": {
+            "win_rate_pct": 43.333333333333336,
+            "prior": {
+              "closed": 12,
+              "wins": 4
+            },
+            "same": {
+              "closed": 108,
+              "wins": 48
+            }
+          }
+        },
+        {
+          "year": 2020,
+          "continuous_pct": 28.600168889206913,
+          "reset_pct": 29.007882472003853,
+          "delta_pp": 0.4077135827969407,
+          "january_pp": 1.2672058032471294,
+          "later_pp": -0.8594922204502016,
+          "dd_improvement_pp": 0.07661553876380367,
+          "reset_win_pct": 48.4375,
+          "continuous_trades": {
+            "win_rate_pct": 49.61832061068702,
+            "prior": {
+              "closed": 13,
+              "wins": 7
+            },
+            "same": {
+              "closed": 118,
+              "wins": 58
+            }
+          }
+        },
+        {
+          "year": 2021,
+          "continuous_pct": 63.349969366589654,
+          "reset_pct": 54.29889015431107,
+          "delta_pp": -9.051079212278587,
+          "january_pp": -6.89325209441354,
+          "later_pp": -2.1578271178650597,
+          "dd_improvement_pp": -0.036396448898656786,
+          "reset_win_pct": 51.282051282051285,
+          "continuous_trades": {
+            "win_rate_pct": 51.282051282051285,
+            "prior": {
+              "closed": 10,
+              "wins": 5
+            },
+            "same": {
+              "closed": 68,
+              "wins": 35
+            }
+          }
+        },
+        {
+          "year": 2022,
+          "continuous_pct": -3.8394890133508164,
+          "reset_pct": -9.854353090496314,
+          "delta_pp": -6.014864077145498,
+          "january_pp": -3.302102318977046,
+          "later_pp": -2.7127617581684498,
+          "dd_improvement_pp": -1.9492161065220444,
+          "reset_win_pct": 39.285714285714285,
+          "continuous_trades": {
+            "win_rate_pct": 42.65734265734266,
+            "prior": {
+              "closed": 17,
+              "wins": 8
+            },
+            "same": {
+              "closed": 126,
+              "wins": 53
+            }
+          }
+        },
+        {
+          "year": 2023,
+          "continuous_pct": 59.310975788179164,
+          "reset_pct": 55.80042754153063,
+          "delta_pp": -3.5105482466485327,
+          "january_pp": -1.0758483955158404,
+          "later_pp": -2.4346998511326925,
+          "dd_improvement_pp": -0.0623154995532893,
+          "reset_win_pct": 48.648648648648646,
+          "continuous_trades": {
+            "win_rate_pct": 53.153153153153156,
+            "prior": {
+              "closed": 12,
+              "wins": 6
+            },
+            "same": {
+              "closed": 99,
+              "wins": 53
+            }
+          }
+        },
+        {
+          "year": 2024,
+          "continuous_pct": 9.22423709648783,
+          "reset_pct": 0.563062279914206,
+          "delta_pp": -8.661174816573624,
+          "january_pp": -4.158150717852969,
+          "later_pp": -4.503024098720662,
+          "dd_improvement_pp": -0.711626577070966,
+          "reset_win_pct": 52.94117647058823,
+          "continuous_trades": {
+            "win_rate_pct": 52.42718446601942,
+            "prior": {
+              "closed": 11,
+              "wins": 10
+            },
+            "same": {
+              "closed": 92,
+              "wins": 44
+            }
+          }
+        },
+        {
+          "year": 2025,
+          "continuous_pct": -5.656607682436876,
+          "reset_pct": -6.56091330007722,
+          "delta_pp": -0.9043056176403441,
+          "january_pp": 1.025920538191403,
+          "later_pp": -1.9302261558317348,
+          "dd_improvement_pp": 2.045018396054033,
+          "reset_win_pct": 41.1764705882353,
+          "continuous_trades": {
+            "win_rate_pct": 42.42424242424242,
+            "prior": {
+              "closed": 11,
+              "wins": 3
+            },
+            "same": {
+              "closed": 121,
+              "wins": 53
+            }
+          }
+        },
+        {
+          "year": 2026,
+          "continuous_pct": 21.73833358519257,
+          "reset_pct": 20.553176598928324,
+          "delta_pp": -1.1851569862642464,
+          "january_pp": 0.39487787892502996,
+          "later_pp": -1.5800348651892584,
+          "dd_improvement_pp": 0.2892518126115462,
+          "reset_win_pct": 40.69767441860465,
+          "continuous_trades": {
+            "win_rate_pct": 44.943820224719104,
+            "prior": {
+              "closed": 11,
+              "wins": 8
+            },
+            "same": {
+              "closed": 78,
+              "wins": 32
+            }
+          }
+        }
+      ],
+      "decade": {
+        "years": 10,
+        "median_delta_pp": -2.548195329844876,
+        "better": 2,
+        "higher_1pp": 0,
+        "lower_1pp": 7,
+        "dd_better_1pp": 1,
+        "mean": {
+          "delta_pp": -3.3749772152059108,
+          "january_pp": -1.7680375748152497,
+          "later_pp": -1.6069396403906644,
+          "dd_improvement_pp": -0.14804605251310382
+        },
+        "prior": {
+          "closed": 125,
+          "wins": 64
+        },
+        "same": {
+          "closed": 1049,
+          "wins": 484
+        }
+      },
+      "without_2021": {
+        "years": 9,
+        "median_delta_pp": -1.730024771806959,
+        "better": 2,
+        "higher_1pp": 0,
+        "lower_1pp": 6,
+        "dd_better_1pp": 1,
+        "mean": {
+          "delta_pp": -2.7442992155311696,
+          "january_pp": -1.198569294859884,
+          "later_pp": -1.5457299206712871,
+          "dd_improvement_pp": -0.16045156402582014
+        },
+        "prior": {
+          "closed": 115,
+          "wins": 59
+        },
+        "same": {
+          "closed": 981,
+          "wins": 449
+        }
+      }
+    },
+    "selective": {
+      "years": [
+        {
+          "year": 2015,
+          "continuous_pct": 2.773629165959357,
+          "reset_pct": 2.773629165959357,
+          "delta_pp": 0.0,
+          "january_pp": 0.0,
+          "later_pp": 0.0,
+          "dd_improvement_pp": 0.0,
+          "reset_win_pct": 50.0,
+          "continuous_trades": {
+            "win_rate_pct": 50.0,
+            "prior": {
+              "closed": 0,
+              "wins": 0
+            },
+            "same": {
+              "closed": 76,
+              "wins": 38
+            }
+          }
+        },
+        {
+          "year": 2016,
+          "continuous_pct": -4.15487110402919,
+          "reset_pct": -5.919920784390675,
+          "delta_pp": -1.7650496803614857,
+          "january_pp": -1.9628375043170272,
+          "later_pp": 0.19778782395554048,
+          "dd_improvement_pp": -0.5823858812046936,
+          "reset_win_pct": 37.704918032786885,
+          "continuous_trades": {
+            "win_rate_pct": 39.682539682539684,
+            "prior": {
+              "closed": 13,
+              "wins": 5
+            },
+            "same": {
+              "closed": 113,
+              "wins": 45
+            }
+          }
+        },
+        {
+          "year": 2017,
+          "continuous_pct": 27.2598844324796,
+          "reset_pct": 25.566518778537283,
+          "delta_pp": -1.6933656539423154,
+          "january_pp": -1.3915285303812475,
+          "later_pp": -0.30183712356106496,
+          "dd_improvement_pp": 0.0486130231462063,
+          "reset_win_pct": 49.193548387096776,
+          "continuous_trades": {
+            "win_rate_pct": 47.65625,
+            "prior": {
+              "closed": 14,
+              "wins": 10
+            },
+            "same": {
+              "closed": 114,
+              "wins": 51
+            }
+          }
+        },
+        {
+          "year": 2018,
+          "continuous_pct": -10.408328284376001,
+          "reset_pct": -13.353061425406487,
+          "delta_pp": -2.9447331410304862,
+          "january_pp": -1.7847215288289684,
+          "later_pp": -1.1600116122015112,
+          "dd_improvement_pp": -1.0092593178218614,
+          "reset_win_pct": 48.45360824742268,
+          "continuous_trades": {
+            "win_rate_pct": 43.13725490196079,
+            "prior": {
+              "closed": 12,
+              "wins": 6
+            },
+            "same": {
+              "closed": 90,
+              "wins": 38
+            }
+          }
+        },
+        {
+          "year": 2019,
+          "continuous_pct": 2.5554848406200925,
+          "reset_pct": 4.044194721037364,
+          "delta_pp": 1.4887098804172716,
+          "january_pp": 0.6513416298983369,
+          "later_pp": 0.8373682505189177,
+          "dd_improvement_pp": 0.025035532485896184,
+          "reset_win_pct": 45.76271186440678,
+          "continuous_trades": {
+            "win_rate_pct": 45.378151260504204,
+            "prior": {
+              "closed": 12,
+              "wins": 4
+            },
+            "same": {
+              "closed": 107,
+              "wins": 50
+            }
+          }
+        },
+        {
+          "year": 2020,
+          "continuous_pct": 32.07067777925489,
+          "reset_pct": 31.83849803110752,
+          "delta_pp": -0.23217974814737374,
+          "january_pp": 1.31583179231325,
+          "later_pp": -1.548011540460633,
+          "dd_improvement_pp": -0.3292854232246434,
+          "reset_win_pct": 48.06201550387597,
+          "continuous_trades": {
+            "win_rate_pct": 53.43511450381679,
+            "prior": {
+              "closed": 12,
+              "wins": 8
+            },
+            "same": {
+              "closed": 119,
+              "wins": 62
+            }
+          }
+        },
+        {
+          "year": 2021,
+          "continuous_pct": 74.10758490804652,
+          "reset_pct": 61.81571878296146,
+          "delta_pp": -12.291866125085058,
+          "january_pp": -7.49318596670102,
+          "later_pp": -4.798680158384032,
+          "dd_improvement_pp": -0.2397292794329644,
+          "reset_win_pct": 46.835443037974684,
+          "continuous_trades": {
+            "win_rate_pct": 53.65853658536585,
+            "prior": {
+              "closed": 10,
+              "wins": 5
+            },
+            "same": {
+              "closed": 72,
+              "wins": 39
+            }
+          }
+        },
+        {
+          "year": 2022,
+          "continuous_pct": -4.37017818822415,
+          "reset_pct": -8.16356348070868,
+          "delta_pp": -3.7933852924845297,
+          "january_pp": -1.9707077440681502,
+          "later_pp": -1.822677548416371,
+          "dd_improvement_pp": -0.9481758504375613,
+          "reset_win_pct": 39.00709219858156,
+          "continuous_trades": {
+            "win_rate_pct": 42.758620689655174,
+            "prior": {
+              "closed": 16,
+              "wins": 9
+            },
+            "same": {
+              "closed": 129,
+              "wins": 53
+            }
+          }
+        },
+        {
+          "year": 2023,
+          "continuous_pct": 59.389234117819555,
+          "reset_pct": 55.13904167283279,
+          "delta_pp": -4.250192444986766,
+          "january_pp": -1.1913841576433526,
+          "later_pp": -3.0588082873434277,
+          "dd_improvement_pp": -0.06521767342543328,
+          "reset_win_pct": 49.09090909090909,
+          "continuous_trades": {
+            "win_rate_pct": 55.96330275229358,
+            "prior": {
+              "closed": 12,
+              "wins": 5
+            },
+            "same": {
+              "closed": 97,
+              "wins": 56
+            }
+          }
+        },
+        {
+          "year": 2024,
+          "continuous_pct": 8.086999558596752,
+          "reset_pct": -0.8325432392014998,
+          "delta_pp": -8.91954279779825,
+          "january_pp": -4.0026214018366435,
+          "later_pp": -4.916921395961612,
+          "dd_improvement_pp": 0.11240841796059797,
+          "reset_win_pct": 50.48543689320388,
+          "continuous_trades": {
+            "win_rate_pct": 52.42718446601942,
+            "prior": {
+              "closed": 11,
+              "wins": 10
+            },
+            "same": {
+              "closed": 92,
+              "wins": 44
+            }
+          }
+        },
+        {
+          "year": 2025,
+          "continuous_pct": -3.2190442344776082,
+          "reset_pct": -3.889178726951803,
+          "delta_pp": -0.6701344924741948,
+          "january_pp": 1.2263551950227567,
+          "later_pp": -1.8964896874969477,
+          "dd_improvement_pp": 2.386396714558593,
+          "reset_win_pct": 39.55223880597015,
+          "continuous_trades": {
+            "win_rate_pct": 43.18181818181818,
+            "prior": {
+              "closed": 11,
+              "wins": 3
+            },
+            "same": {
+              "closed": 121,
+              "wins": 54
+            }
+          }
+        },
+        {
+          "year": 2026,
+          "continuous_pct": 21.88975781619682,
+          "reset_pct": 22.74729261475612,
+          "delta_pp": 0.8575347985592998,
+          "january_pp": 0.6535269615593089,
+          "later_pp": 0.20400783699998534,
+          "dd_improvement_pp": 0.168963130343613,
+          "reset_win_pct": 39.285714285714285,
+          "continuous_trades": {
+            "win_rate_pct": 39.08045977011494,
+            "prior": {
+              "closed": 12,
+              "wins": 5
+            },
+            "same": {
+              "closed": 75,
+              "wins": 29
+            }
+          }
+        }
+      ],
+      "decade": {
+        "years": 10,
+        "median_delta_pp": -2.354891410695986,
+        "better": 1,
+        "higher_1pp": 1,
+        "lower_1pp": 7,
+        "dd_better_1pp": 1,
+        "mean": {
+          "delta_pp": -3.507173949589319,
+          "january_pp": -1.6603458216542066,
+          "later_pp": -1.8468281279351142,
+          "dd_improvement_pp": -0.06015997373958637
+        },
+        "prior": {
+          "closed": 123,
+          "wins": 65
+        },
+        "same": {
+          "closed": 1054,
+          "wins": 492
+        }
+      },
+      "without_2021": {
+        "years": 9,
+        "median_delta_pp": -1.7650496803614857,
+        "better": 1,
+        "higher_1pp": 1,
+        "lower_1pp": 6,
+        "dd_better_1pp": 1,
+        "mean": {
+          "delta_pp": -2.531097041200903,
+          "january_pp": -1.0122524722045607,
+          "later_pp": -1.5188445689963457,
+          "dd_improvement_pp": -0.04020782866254437
+        },
+        "prior": {
+          "closed": 113,
+          "wins": 60
+        },
+        "same": {
+          "closed": 982,
+          "wins": 453
+        }
+      }
+    }
+  }
+}
