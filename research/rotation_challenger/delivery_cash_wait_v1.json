@@ -1,0 +1,58 @@
+{
+  "source": "d9601e51e051eb2f7dc2d0c8b9512c5a8653b6b54e78f19725dad9f1c69352a6",
+  "runner": "3283fa31935c837049208e903bb712c900fae3a3066c0603b6933303ce19bbaa",
+  "rows": [
+    {
+      "extra": 0,
+      "arm": "baseline",
+      "sessions": 2961,
+      "sale_wait_over_five": 2174,
+      "mean_pct": {
+        "cash": 30.929697932035744,
+        "initial": 0.08442926125520503,
+        "sales_today": 3.2068919610508844,
+        "earlier_sales_waiting": 9.552193338267301,
+        "other": 18.086183371462333
+      }
+    },
+    {
+      "extra": 0,
+      "arm": "full",
+      "sessions": 2961,
+      "sale_wait_over_five": 2288,
+      "mean_pct": {
+        "cash": 12.891218313746867,
+        "initial": 0.0844087457456858,
+        "sales_today": 2.947397255564814,
+        "earlier_sales_waiting": 8.77425428317176,
+        "other": 1.0851580292645924
+      }
+    },
+    {
+      "extra": 25,
+      "arm": "baseline",
+      "sessions": 2961,
+      "sale_wait_over_five": 2179,
+      "mean_pct": {
+        "cash": 30.975418569411843,
+        "initial": 0.08445199386538865,
+        "sales_today": 3.2063215944975334,
+        "earlier_sales_waiting": 9.551624871264682,
+        "other": 18.1330201097842
+      }
+    },
+    {
+      "extra": 25,
+      "arm": "full",
+      "sessions": 2961,
+      "sale_wait_over_five": 2270,
+      "mean_pct": {
+        "cash": 12.881679090111865,
+        "initial": 0.08443448130351337,
+        "sales_today": 2.942447581032067,
+        "earlier_sales_waiting": 8.762916687089309,
+        "other": 1.0918803406870132
+      }
+    }
+  ]
+}

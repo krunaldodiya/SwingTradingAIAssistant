@@ -69,3 +69,18 @@ Next isolate removal of the extra weak-market discount while keeping the existin
 | Stressed | 71.17% | 169 of 2,961 | 11.45% | 45.74% | 31.83% | 169 sessions |
 
 The standard case added nine closes in the target band and gained 0.48 points of CAGR and 0.59 points of win rate. Drawdown worsened by 2.58 points and the stressed account exceeded 30%. In 2016–20, 2021–25 and 2016–25 the standard trial annualized at 7.29%, 21.46% and 14.15%. Stressed decade CAGR was 11.46%. Without 2021, standard annualized growth was 9.50% versus 9.49% in the control. This sensitivity excludes one year's factor without resetting the portfolio. No change to the scheduled workflow.
+
+## Sale proceeds waiting for a buying turn · 19 December 2026
+
+[Cash by source](delivery_cash_wait_v1.json). All six reference accounts and both full-target replays reproduced. Each allocation's cash reconciled to its ending ledger within ₹0.01. Each column of cash contributions is a mean percentage of total account value over 2,961 closing sessions. Each row sums to mean cash before rounding.
+
+| Account | Initial allocation waiting | Sold today | Earlier sales waiting | Other cash | Total cash | Closes with over 5% awaiting reuse from sales |
+|---|---:|---:|---:|---:|---:|---:|
+| Daily | 0.08% | 3.21% | 9.55% | 18.09% | 30.93% | 2,174 |
+| Full targets | 0.08% | 2.95% | 8.77% | 1.09% | 12.89% | 2,288 |
+| Daily stressed | 0.08% | 3.21% | 9.55% | 18.13% | 30.98% | 2,179 |
+| Full targets stressed | 0.08% | 2.94% | 8.76% | 1.09% | 12.88% | 2,270 |
+
+Holding all trades and values fixed, subtracting the earlier-sale wait from mean cash would take the baseline to 78.62% invested and the rejected full-target run to 95.88%. These are accounting illustrations only. They assume every rupee in that bucket could be invested, including amounts that a weak market may require the strategy to hold back. These are not achievable-return estimates. Even removing that entire delay leaves the safer baseline far below 95%.
+
+**Next comparison.** Keep native breadth and weak-market protection. Test an additional review of previously unfunded entries after sale proceeds become available, using the latest evening shortlist and existing holdings, with no same-open funding. Check pending sales, available data, price limits, overlapping issuers and industries, turnover, time to recovery and both cost scenarios. Do not promote the full-target profile to obtain higher utilization.
