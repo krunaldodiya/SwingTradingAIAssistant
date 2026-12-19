@@ -1,6 +1,6 @@
 # Long-horizon swing research and consistent daily decisions
 
-**Product requirements document · 15 December 2026 · Revised 18 December 2026**
+**Product requirements document · 15 December 2026 · Revised 19 December 2026**
 
 **Current status** — The owner approved research implementation and subsequent amendments. Both installed reports enable the Rank-First Daily research watchlist alongside the V3 control. The pre-open calendar timer is installed. Successful prospective handoff and purchase eligibility remain unverified. No candidate has met the full promotion requirements. The current decisions below supersede conflicting earlier proposals and historical labels in this document.
 
@@ -10,6 +10,8 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Deployment range · 19 December 2026 IST.** [Measure portfolio exposure](../../research/rotation_challenger/delivery_deployment_v1.md) at each close against 95–100% of total equity. Report the average and fraction of sessions inside this band including the cash start. Small cash balances are acceptable. Keep unavailable, unfilled and risk-constrained capital visible.
+- **Capital utilization and conditional risk tolerance · 19 December 2026 IST.** Keep 25% as the strict primary validation ceiling. Track a separate research scenario up to and including 30% drawdown only with substantial increases in both net CAGR and realized closed-trade win rate versus matched Rank-First Daily at both costs. For screening, use at least three percentage points each as a provisional research assumption. Report raw differences and recovery, keep the one-point tie rule and test the same complete years. An exception does not automatically authorize deployment. Compare full allocation targets on the same selected names against normal exposure scaling, preserving cash, execution and eligibility constraints. Report actual utilization and concentration separately. No automatic reallocation of broker funds.
 - **Company exposure · 19 December 2026 IST.** [Show cumulative weights](../../research/rotation_challenger/broker_context.md#company-exposure) across allocations. Measure new eligible companies separately from shortlist length. Test adaptive allocation subject to issuer and industry limits against unchanged daily selection. Keep forced full investment out of deployment pending risk validation.
 - **Independent pre-open review · 19 December 2026 IST.** [Private research](../../research/rotation_challenger/broker_context.md#independent-pre-open-research) stays separate from sealed evening projections. Test with verified account records when available. Do not assume a GTT trigger guarantees an opening fill.
 - **Holiday handoff · 19 December 2026 IST.** [Multi-day simulation](../../research/rotation_challenger/delivery_session_ledger.md#multi-day-provisional-schedule--19-december-2026) covers up to four dates within the pinned December release. Verify actual holiday evidence and morning confirmation prospectively. January needs a separate audited source.
