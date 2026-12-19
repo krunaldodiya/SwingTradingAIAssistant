@@ -144,6 +144,7 @@ def test_plan_producer_reuses_close_without_new_selection(
     fx = default_ranked_weekend
     root = fx.case.root
     r = ledger.engine
+    monkeypatch.setattr(planner.gap, "capture", lambda *_: None)
     directory = root / runner.DIRECTORY
     directory.mkdir(mode=0o700)
     r.paper_daily_ranked_evening(root, fx.friday)
@@ -237,6 +238,7 @@ def test_calendar_confirmation_cannot_invent_a_plan(
 ):
     fx = default_ranked_weekend
     root = fx.case.root
+    monkeypatch.setattr(planner.gap, "capture", lambda *_: None)
     directory = root / runner.DIRECTORY
     directory.mkdir(mode=0o700)
     r = ledger.engine

@@ -5,6 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 
 import delivery_decisions
+import delivery_gap_calendar as gap
 import delivery_paper_preview as shadow
 import delivery_portfolio_view as portfolio
 
@@ -142,9 +143,7 @@ def review(
     calendar_binding = None
     if calendar_evidence is not None:
         calendar_binding, proof, header, cutoff = calendar_evidence
-        target, opening, _ = shadow.research.validate_paper_forward_receipt(
-            proof, saved, header, available_by=cutoff
-        )
+        target, opening, _ = gap.validate(proof, saved, header, available_by=cutoff)
         schedule = calendar_binding["schedule"]
         if (
             schedule["digest"] != proof["digest"]

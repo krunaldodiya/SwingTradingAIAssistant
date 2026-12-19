@@ -295,7 +295,8 @@ def _published_session(root, day, saved, header, cutoff, prior, following, openi
     ):
         raise ValueError("different private review calendar")
     if prior is None:
-        schedules = research.verified_paper_schedules(root)
+        schedules = tuple(research.verified_paper_schedules(root))
+        simulation.ledger.planner.gap.check_calendar(root, schedules, day, cutoff)
         fact = research.paper_followup_calendar(root, schedules, target, cutoff)
         if fact["state"] != "CALENDAR_UNKNOWN" and (
             fact["state"] != "TRADING" or fact["open"] != planned

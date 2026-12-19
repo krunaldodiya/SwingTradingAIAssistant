@@ -68,7 +68,12 @@ def _selection(close, morning=None):
 
 def _capture_notices(root, day, morning):
     first, last = (
-        (day, day) if morning else (day + timedelta(days=1), day + timedelta(days=3))
+        (day, day)
+        if morning
+        else (
+            day + timedelta(days=1),
+            day + timedelta(days=max(3, len(ledger.planner.gap.dates(day)))),
+        )
     )
     try:
         response = bounded_actions.capture(root, first, last, prospective=True)

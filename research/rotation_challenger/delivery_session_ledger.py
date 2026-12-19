@@ -2,7 +2,7 @@
 
 import json
 import os
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from math import isfinite
 from zoneinfo import ZoneInfo
 
@@ -291,7 +291,10 @@ def _unassessed(watch, header, link):
 
 
 def _capture_schedule(root, directory, day, now):
-    target = day + timedelta(days=1)
+    grid = planner.gap.dates(day)
+    if not grid:
+        return now
+    target = grid[-1]
     paths = [
         planner.forward_path(directory, day),
         directory / f"unassessed-{day}.json",
@@ -311,7 +314,11 @@ def _capture_schedule(root, directory, day, now):
         root, day, schedule, now, ranked_source=True
     )
     try:
-        engine.retain_paper_forward_receipt(root, directory, day, watch, header)
+        if len(grid) > 1:
+            planner.gap.check_calendar(root, schedule, day, now)
+            planner.gap.capture(root, directory, day, watch, header)
+        else:
+            engine.retain_paper_forward_receipt(root, directory, day, watch, header)
     except (OSError, ValueError):
         if paths[0].exists() or paths[0].is_symlink():
             raise

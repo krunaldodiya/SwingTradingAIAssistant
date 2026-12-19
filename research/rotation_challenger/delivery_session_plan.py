@@ -1,9 +1,10 @@
 """Derive simulated opening instructions from a sealed close and prior portfolio."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import delivery_decisions
+import delivery_gap_calendar as gap
 import delivery_paper_preview as shadow
 import portfolio_research as engine
 
@@ -119,10 +120,8 @@ def forward_binding(directory, day, watch, header, cutoff):
     proof = engine.read_paper_forward_receipt(
         forward_path(directory, day), available_by=cutoff
     )
-    target, opening, _ = engine.validate_paper_forward_receipt(
-        proof, watch, header, available_by=cutoff
-    )
-    if target != day + timedelta(days=1):
+    target, opening, _ = gap.validate(proof, watch, header, available_by=cutoff)
+    if proof["session"] != str(day):
         raise ValueError("nonadjacent forward date")
     return {
         "digest": proof["digest"],
@@ -152,17 +151,16 @@ def bind_close(root, day, prior, link, cutoff, directory=None):
     try:
         _, following = engine.paper_calendar_pair(root, day, calendar=schedule)
     except engine.AdjacentSessionUnavailable:
-        if (
-            directory is None
-            or not forward_path(directory, day).exists()
-            or engine.paper_followup_calendar(
-                root, schedule, day + timedelta(days=1), cutoff
-            )["state"]
-            != "CALENDAR_UNKNOWN"
-        ):
+        if directory is None or not forward_path(directory, day).exists():
             raise
         forward = forward_binding(directory, day, saved, header, cutoff)
         following = date.fromisoformat(forward["target"])
+        gap.check_calendar(root, schedule, day, cutoff)
+        if (
+            engine.paper_followup_calendar(root, schedule, following, cutoff)["state"]
+            != "CALENDAR_UNKNOWN"
+        ):
+            raise
     with engine.replay_closing_inputs(root, day) as inputs:
         diagnostic, members, raw = shadow._rebuild(root, day, saved)
     roster = {name: (isin, industry) for isin, (name, industry) in members.items()}

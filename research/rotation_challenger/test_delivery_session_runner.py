@@ -131,7 +131,7 @@ def test_prospective_veto_isolated_and_timed(tmp_path, monkeypatch):
         retain(
             tmp_path,
             day,
-            target + timedelta(days=1),
+            target + timedelta(days=2),
             raw,
             stamp,
             None,

@@ -44,7 +44,7 @@ def retain(  # noqa: C901 - explicit evidence checks
         raise ValueError("invalid source timestamp")
     if prospective:
         today = retrieved.astimezone(timezone(timedelta(hours=5, minutes=30))).date()
-        if not today <= start <= end <= today + timedelta(days=3):
+        if not today <= start <= end <= today + timedelta(days=4):
             raise ValueError("invalid prospective notice window")
     if not 1 <= len(body) <= 8_000_000:
         raise ValueError("invalid action response size")

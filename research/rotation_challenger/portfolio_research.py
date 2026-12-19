@@ -13222,7 +13222,7 @@ def paper_forward_calendar_preview(root, day, *, clock=None):
 
 
 def _paper_forward_date(root, day, target, *, clock=None):
-    if not 1 <= (target - day).days <= 3:
+    if not 1 <= (target - day).days <= 4:
         raise ValueError("unsupported preview distance")
     from swing_trading_ai_assistant.market_data import (  # noqa: PLC0415 - isolated preview adapter
         current_evidence_acquisition as cal,
@@ -14530,7 +14530,7 @@ def _notice_rows(root, first, last, cutoff, prospective):
                 today = stamp.astimezone(
                     timezone(timedelta(hours=5, minutes=30))
                 ).date()
-                if not today <= start <= end <= today + timedelta(days=3) or not any(
+                if not today <= start <= end <= today + timedelta(days=4) or not any(
                     first <= d <= last for d, _, _ in dated
                 ):
                     continue
