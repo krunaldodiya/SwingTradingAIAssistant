@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 
 import delivery_selective_order_audit as audit
@@ -158,3 +159,27 @@ def test_opening_cash_matches_summed_allocations_without_rounding_daily_values()
             audit.nav_digest(bad, daily)
     daily[0][1] += 0.001
     assert audit.nav_digest(1_000_000, daily) != expected
+
+
+def test_manifest_substitution_rejected_before_reading_private_cases(
+    tmp_path, monkeypatch
+):
+    manifest = audit.verified_json(audit.capture.OUTPUT, audit.MANIFEST)
+    manifest["results"][0]["private"] = "0" * 64
+    altered = tmp_path / "inventory.json"
+    altered.write_text(json.dumps(manifest, indent=2) + "\n")
+    monkeypatch.setattr(audit.capture, "OUTPUT", altered)
+    monkeypatch.setattr(audit.capture, "PRIVATE", tmp_path / "absent")
+    with pytest.raises(ValueError, match="changed audit source"):
+        audit.calculate()
+
+
+def test_checked_bytes_are_parsed_once(tmp_path, monkeypatch):
+    path = tmp_path / "case.json"
+    path.write_bytes(b'{"shares": 2}')
+    digest = audit.checksum(path)
+    reads = iter([path.read_bytes(), b'{"shares": 3}'])
+    monkeypatch.setattr(type(path), "read_bytes", lambda _: next(reads))
+    assert audit.verified_json(path, digest) == {"shares": 2}
+    with pytest.raises(ValueError, match="changed audit source"):
+        audit.verified_json(path, digest)

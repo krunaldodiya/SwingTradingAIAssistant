@@ -3,6 +3,7 @@
 import json
 from collections import Counter
 from decimal import Decimal
+from hashlib import sha256
 from math import isclose
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import delivery_selective_signal_audit as audit
 from delivery_costs import buy_total
 from delivery_reference_diagnostic import checksum
 
+MANIFEST = "78de898ef8ca8c7fdde08589b8764001d9e651bf908c3eaa06f152324867e2d0"
 OUTPUT = Path(__file__).with_name("delivery_selective_order_audit_v1.json")
 preview = audit.preview
 
@@ -177,23 +179,29 @@ def evaluate(account, ref):
     return {"extra": extra, "signals": signals, "orders": dict(counts)}
 
 
+def verified_json(path, digest):
+    if path.is_symlink():
+        raise ValueError("unsafe audit source")
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != digest:
+        raise ValueError("changed audit source")
+    return json.loads(raw)
+
+
 def calculate():
-    manifest = json.loads(capture.OUTPUT.read_bytes())
+    manifest = verified_json(capture.OUTPUT, MANIFEST)
     if (
         manifest["runner"] != checksum(Path(capture.__file__))
         or manifest["source"] != capture.SOURCE
         or manifest["handoff"] != checksum(capture.HANDOFF)
-        or checksum(capture.trial.OUTPUT) != capture.SOURCE
         or [r["extra"] for r in manifest["results"]] != [0, 25]
     ):
         raise ValueError("changed capture")
     results = []
-    refs = json.loads(capture.trial.OUTPUT.read_bytes())["results"]
+    refs = verified_json(capture.trial.OUTPUT, capture.SOURCE)["results"]
     for info, ref in zip(manifest["results"], refs, strict=True):
         path = capture.PRIVATE / str(info["extra"]) / "accounts.json"
-        if path.is_symlink() or checksum(path) != info["private"]:
-            raise ValueError("changed history")
-        doc = json.loads(path.read_bytes())
+        doc = verified_json(path, info["private"])
         if doc["source"] != capture.SOURCE or doc["runner"] != manifest["runner"]:
             raise ValueError("wrong source")
         row = evaluate(doc["records"], ref)
@@ -205,7 +213,7 @@ def calculate():
         results.append(row)
         print(row, flush=True)
     return {
-        "source": checksum(capture.OUTPUT),
+        "source": MANIFEST,
         "runner": checksum(Path(__file__)),
         "adapter": checksum(Path(preview.__file__)),
         "hypothetical_clearance": True,
