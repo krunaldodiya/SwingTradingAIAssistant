@@ -61,3 +61,10 @@ def test_partial_2026_stands_alone():
     result = study.compare(data, "compression", 0)
     assert result["metrics"]["decade"]["evenings"] == 0
     assert result["partial_2026"]["summary"]["gap_pp"] == 2
+
+
+def test_conditional_sizes_preserve_evening_weights_and_ignore_flat():
+    samples = [[(3, None)] * 4, [(9, None), (-2, None), (0, None)]]
+    assert study.conditional_mean(samples, True) == pytest.approx(4.5)
+    assert study.conditional_mean(samples, False) == -2
+    assert study.conditional_mean(samples[:1], False) is None

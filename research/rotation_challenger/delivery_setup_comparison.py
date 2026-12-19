@@ -48,6 +48,16 @@ def matched(row, kind, cost, held, counts):
     return buckets if all(buckets) else None
 
 
+def conditional_mean(samples, positive):
+    # Equal weight per evening before conditioning on the outcome sign.
+    mass = total = 0.0
+    for sample in samples:
+        values = [r for r, _ in sample if (r > 0 if positive else r < 0)]
+        mass += len(values) / len(sample)
+        total += sum(values) / len(sample)
+    return total / mass if mass else None
+
+
 def summary(rows):
     if not rows:
         return {"evenings": 0}
@@ -63,6 +73,8 @@ def summary(rows):
             "names": sum(map(len, samples)),
             "net_pct": fmean(fmean(r for r, _ in s) for s in samples),
             "win_pct": 100 * fmean(fmean(r > 0 for r, _ in s) for s in samples),
+            "mean_win_pct": conditional_mean(samples, True),
+            "mean_loss_pct": conditional_mean(samples, False),
             "winners": sum(r > 0 for s in samples for r, _ in s),
             "adverse_known_evenings": len(valid),
             "mean_adverse_pct": fmean(fmean(v for _, v in s) for s in valid)
