@@ -428,7 +428,7 @@ def plan_session(root, directory, day, *, morning):
         or case["shortlist"] != watch["shortlist"]
     ):
         raise ValueError("different closing ranking")
-    ids = {s: v[0] for s, v in case["symbols"].items()}
+    ids = planner.verify_inputs(root, previous, day, prior, watch, evening)
     updated = engine.paper_daily_action_states(root, ids, day, now)
     body = planner.orders(evening, prior, link, updated, fact["open"], digest)
     return _retain_plan(directory, "open-plan", day, body, now, fact["open"])
