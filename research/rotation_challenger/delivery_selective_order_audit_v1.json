@@ -1,0 +1,52 @@
+{
+  "source": "78de898ef8ca8c7fdde08589b8764001d9e651bf908c3eaa06f152324867e2d0",
+  "runner": "6a4d925be207dc55464a5e40fdcdb8430702be26eb014e3394f140fc63bc5dfd",
+  "adapter": "2c493b1880c6e956d8a7a8e09d2222da09a4200f584750fef0e003e5dacc6f3a",
+  "hypothetical_clearance": true,
+  "accounts": [
+    {
+      "extra": 0,
+      "signals": {
+        "warmup": 251,
+        "eligible": 326,
+        "sessions": 2961,
+        "calm": 1660,
+        "elevated": 1050
+      },
+      "orders": {
+        "reviews": 2960,
+        "eligible": 325,
+        "resized": 105,
+        "buy_vetoes": 2589,
+        "sale_vetoes": 2334,
+        "simultaneous_vetoes": 2251,
+        "marked": 521,
+        "buys": 7148,
+        "sales": 6152,
+        "with_holdings": 2956
+      }
+    },
+    {
+      "extra": 25,
+      "signals": {
+        "warmup": 251,
+        "eligible": 326,
+        "sessions": 2961,
+        "calm": 1655,
+        "elevated": 1055
+      },
+      "orders": {
+        "reviews": 2960,
+        "eligible": 325,
+        "resized": 105,
+        "buy_vetoes": 2578,
+        "sale_vetoes": 2333,
+        "simultaneous_vetoes": 2236,
+        "marked": 521,
+        "buys": 7136,
+        "sales": 6139,
+        "with_holdings": 2956
+      }
+    }
+  ]
+}

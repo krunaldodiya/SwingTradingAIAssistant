@@ -146,3 +146,15 @@ def test_correct_delta_with_wrong_action_or_duplicate_is_rejected():
     result["decisions"].append(result["decisions"][0])
     with pytest.raises(ValueError, match="coverage"):
         audit.verify_decisions(case, result, deltas)
+
+
+def test_opening_cash_matches_summed_allocations_without_rounding_daily_values():
+    daily = [["2015-01-01", 1_000_000.0]]
+    expected = audit.preview.digest([sum([250_000.0] * 4), 1_000_000.0])
+    assert audit.nav_digest(1_000_000, daily) == expected
+    assert audit.nav_digest(1_000_000.0, daily) == expected
+    for bad in ("1000000", 999_999.99, True):
+        with pytest.raises(ValueError, match="capital"):
+            audit.nav_digest(bad, daily)
+    daily[0][1] += 0.001
+    assert audit.nav_digest(1_000_000, daily) != expected

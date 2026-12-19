@@ -144,6 +144,14 @@ def check(row, model, eligible):
     )
 
 
+def nav_digest(capital, daily):
+    # The replay sums floating-point opening balances across 4 allocations.
+    # Only the configured opening amount was recorded as an integer.
+    if type(capital) not in (int, float) or capital != 1_000_000:
+        raise ValueError("wrong opening capital")
+    return preview.digest([float(capital), *[r[1] for r in daily]])
+
+
 def evaluate(account, ref):
     extra = account["extra"]
     daily = account["daily"]
@@ -153,8 +161,7 @@ def evaluate(account, ref):
         len(days) != 2961
         or len(account["cases"]) != len(days) - 1
         or list(flags) != days
-        or preview.digest([account["capital"], *[r[1] for r in daily]])
-        != ref["daily"]["nav_sha256"]
+        or nav_digest(account["capital"], daily) != ref["daily"]["nav_sha256"]
         or extra != ref["extra"]
     ):
         raise ValueError("account drift")
