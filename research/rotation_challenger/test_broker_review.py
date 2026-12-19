@@ -300,6 +300,7 @@ def test_blocked_account_keeps_independent_ledger_differences():
         "standing_instruction",
         "CASH_CEILING_UNRECONCILED",
         "HOLDINGS_UNRECONCILED",
+        "ISSUER_IDENTITY_UNVERIFIED",
     }
     assert result["reconciliation"] == {
         "cash_ceiling_matches": False,
@@ -489,3 +490,34 @@ def test_manual_preopen_account_snapshot(monkeypatch, change):
     else:
         with pytest.raises(ValueError, match="changed|crossed"):
             run()
+
+
+@pytest.mark.parametrize("other", ["A", "C", None])
+def test_issuer_overlap_never_becomes_new_company_buy(other):
+    data = example()
+    # B shares an issuer with a selected or off-list holding, or another
+    # prospective purchase when neither A nor B is currently held.
+    if other is None:
+        del data["owned"]["A"]
+        del data["ledger"]["allocations"]["5"]["book"]["A"]
+    identity = "IN9" + data["roster"][other or "A"][0][3:7] + "01020"
+    data["roster"]["B"] = (identity, "industry")
+    data["saved"]["ranked_pool"][1]["isin"] = identity
+    result = review(**data)
+    assert result["status"] == "NOT_ASSESSED"
+    assert result["reasons"] == ["ISSUER_RECONCILIATION_REQUIRED"]
+    assert result["decisions"] is None and "receipt" not in result
+
+
+def test_issuer_review_does_not_mask_other_blockers():
+    data = example()
+    data["ledger"] = None
+    data["blockers"] = ["PAYOUT_USAGE_UNVERIFIED"]
+    data["roster"]["B"] = ("IN9003A01020", "industry")
+    data["saved"]["ranked_pool"][1]["isin"] = "IN9003A01020"
+    result = review(**data)
+    assert set(result["reasons"]) == {
+        "ALLOCATION_LEDGER_MISSING",
+        "PAYOUT_USAGE_UNVERIFIED",
+        "ISSUER_RECONCILIATION_REQUIRED",
+    }

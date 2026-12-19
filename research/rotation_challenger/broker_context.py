@@ -143,17 +143,30 @@ def exposure_checks(names, roster, owned, flags, holdings):
     for name in names:
         isin, sector = roster[name]
         matched = [s for s, h in owned.items() if h.isin == isin]
+        key = broker_review.issuer_key(isin)
+        related = sorted(
+            s
+            for s, h in owned.items()
+            if key and h.isin != isin and broker_review.issuer_key(h.isin) == key
+        )
+        alternatives = sorted(
+            s
+            for s in names
+            if key and s != name and broker_review.issuer_key(roster[s][0]) == key
+        )
         peers = sorted(
             row["symbol"] for row in holdings if sector and row["sector"] == sector
         )
         labels = set(flags.get(name, ()))
-        for s in matched:
+        for s in matched + related:
             labels.update(flags.get(s, ()))
         uncertain = any("identity_unverified" in f for f in flags.values())
         if (name in owned and owned[name].isin != isin) or (
             matched and name not in matched
         ):
             relationship = "IDENTITY_REVIEW"
+        elif related or alternatives:
+            relationship = "ISSUER_REVIEW"
         elif matched:
             relationship = "EXISTING_HOLDING"
         elif uncertain or labels - {"zero_balance"}:
@@ -169,6 +182,8 @@ def exposure_checks(names, roster, owned, flags, holdings):
             )
         checks[name] = {
             "relationship": relationship,
+            "same_issuer_other_holdings": related,
+            "same_issuer_other_candidates": alternatives,
             "industry": sector,
             "known_industry_holdings": peers,
             "industry_weight_ex_cash_pct": weight,
@@ -205,7 +220,9 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
         "shortlist": [
             {
                 "symbol": s,
-                "overlap": s in conflicts or s in owned,
+                "overlap": s in conflicts
+                or s in owned
+                or bool(checked[s]["same_issuer_other_holdings"]),
                 "flags": sorted(flags.get(s, ())),
                 "illustrative_shares_only": None,
                 "exposure_check": checked[s],

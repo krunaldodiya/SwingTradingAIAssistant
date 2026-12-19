@@ -13,6 +13,30 @@ import delivery_portfolio_view as portfolio
 CLEAR = "ACTION_COVERAGE_VERIFIED"
 
 
+def issuer_key(code):
+    """Match the paper issuer screen. Never merge quantities of different securities."""
+    if (
+        isinstance(code, str)
+        and code.startswith(("INE", "IN9"))
+        and shadow.research._valid_isin(code)
+    ):
+        return code[3:7]
+    return None
+
+
+def issuer_blockers(names, owned, roster):
+    groups = {}
+    reasons = set()
+    for name in set(names) | set(owned):
+        code = roster.get(name, (None,))[0]
+        key = issuer_key(code)
+        if key is None or (name in owned and owned[name].isin != code):
+            reasons.add("ISSUER_IDENTITY_UNVERIFIED")
+        elif groups.setdefault(key, name) != name:
+            reasons.add("ISSUER_RECONCILIATION_REQUIRED")
+    return reasons
+
+
 def _totals(ledger, session):
     """Require all four books, including inactive cash. Never infer acquisition lots."""
     phases = shadow.research.rotation.PHASES
@@ -169,6 +193,7 @@ def _review(
     if prior is not None and prior.get("calendar_binding") != calendar_binding:
         raise ValueError("changed calendar binding")
     reasons = readiness({**saved, "next_session": following}, ledger, flags, blockers)
+    reasons.update(issuer_blockers(saved["shortlist"], owned, roster))
     if prior is not None and prior.get("status") != "SHADOW_EVENING":
         reasons.add("EVENING_ASSESSMENT_MISSING")
     if reasons:

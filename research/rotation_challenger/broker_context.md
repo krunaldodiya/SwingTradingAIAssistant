@@ -102,3 +102,11 @@ The report distinguishes existing exposure and other holdings from potential fir
 The 18 December read-only source check reproduced the 164-stock ranking, verified all 10 shortlisted closes and security identifiers, and admitted the retained BSE file. The scheduled 21 December pair and private production result are unobserved. Synthetic tests cover a positive 2-stock case, unresolved funds and standing instructions, a missing ledger, existing exposure, missing or changed evidence, expiration and private terminal restrictions.
 
 After the second report audit, re-read action evidence for the original reviewed identifiers, including holdings outside the shortlist. Reject any change, any modeled delta without an identity, or a check reaching the opening. The late-notice tests inject an off-list holding at the account review boundary and change its evidence after the second paired check for both partial and full reductions.
+
+## Issuer overlap before allocation · 19 December 2026 IST
+
+The private check previously recognized an identical ISIN or symbol, but another security from the same issuer could be classified as a new company. Use the paper workflow's issuer screen on the dated roster. For supported INE and IN9 identifiers compare characters 4–7. This is a collision warning only. Never add shares of different securities together, assume interchangeability or derive an allocation from the issuer key.
+
+Report other securities of the same issuer already held and other candidates separately. Only the former counts as current exposure. An unresolved issuer identity or more than 1 symbol for the same issuer among the shortlist and active holdings requires reconciliation before account sizing. This conservative account check runs before reservations, so it also covers a candidate that might ultimately go unfunded. Keep all other account blockers visible. A holding of the exact same security in multiple allocations still uses the existing addition and partial-exit checks.
+
+The 18 December sealed ranking had 164 supported distinct issuer keys and 10 distinct keys in the shortlist. That check used the dated public roster only. It makes no claim about current broker holdings or future list composition.
