@@ -387,7 +387,8 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
         root, day, research.verified_paper_schedules(root), now, ranked_source=True
     )
     membership.require(root, day, saved)
-    diagnostic, members, raw = shadow._rebuild(root, day, saved)
+    with research.replay_closing_inputs(root, day):
+        diagnostic, members, raw = shadow._rebuild(root, day, saved)
     lookup, receipt = broker_identity.retained(root, day, members, now)
     (account,) = list_accounts(root)
     if expected_account is not None and (
@@ -490,6 +491,11 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     if fresh:
         result.update(
             review_mode="INDEPENDENT_PREOPEN_RESEARCH",
+            candidate_marks={
+                s: (roster[s][0], str(raw[s].bars[-1].close))
+                for s in saved["shortlist"]
+                if s in raw and raw[s].bars[-1].session == day
+            },
             observed_at=cutoff.isoformat(),
             expires_at=opening.isoformat(),
             ranking_receipt=header["receipt_digest"],

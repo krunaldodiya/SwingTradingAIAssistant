@@ -378,6 +378,12 @@ def _manual_reader(monkeypatch, change):
     account = Row(account_id="fixture", identity_fingerprint="fixture")
     header = {"receipt_digest": "d" * 64}
     members = {i: (s, sector) for s, (i, sector) in data["roster"].items()}
+
+    def retained(root, requested, historical):
+        assert requested == day and historical is True
+        return members, data["raw"], {}, {}, None
+
+    monkeypatch.setattr(r, "_load_watch_inputs", retained)
     schedule = [(stamp, "verified", day, target, {day, target})]
     monkeypatch.setattr(r, "verified_paper_schedules", lambda _: schedule)
     monkeypatch.setattr(

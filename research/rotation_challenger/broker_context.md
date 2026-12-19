@@ -84,3 +84,19 @@ Before releasing a modeled portfolio decision, repeat the read-only holdings, po
 ## Company exposure
 
 For assessed changes show starting cash plus marked holdings across all four allocations as the denominator. Report current company weight, proposed percentage-point change, and the resulting share count and weight if filled at the prior close. These are indicative weights before price movement and charges. Do not equate a single allocation target with the portfolio-wide company cap. Withhold projected exposure on blocked decisions.
+
+## Private daily report · 19 December 2026 IST
+
+[Daily reader](broker_daily.py) · [Weekend tests](test_broker_daily.py). Run from the project root in a private terminal with the existing registered account environment and no session logging, after the scheduled morning report and before the confirmed opening.
+
+```sh
+PYTHONPATH=.:src .venv/bin/python -B research/rotation_challenger/broker_daily.py
+```
+
+This interactive entry point consumes both scheduled public-data reports. The timers never receive account credentials or store account data. Terminal input requests a private account check without an allocation ledger. An optional private FIFO on standard input accepts the same documented allocation JSON as broker_handoff.py. A missing ledger leaves share changes unset, even when the broker returns cash. A malformed ledger stops the review.
+
+Require the original evening evidence, matching dated morning projection, and fresh pre-open calendar before the broker read. Reconstruct the original ranked pool with its retained scan roster. Bind the independent review to the ranking receipt, current session, expiry, ordered candidates, closing prices, identifiers and current action checks. Repeat the report audit after the broker review and expire at the opening. Any stale or changed observation requires a fresh valid report. Keep simulation balances and pending orders out of this path. The broker reads and file checks are sequential and cannot provide atomic snapshots.
+
+The report distinguishes existing exposure and other holdings from potential first purchases. Modeled deltas are signed whole-share changes for research. Missing means unassessed or blocked. No order placement, saved broker snapshot or reuse of a missing evening decision. The existing action feed cannot certify complete coverage. A clean software path with synthetic clearance cannot supply actual clearance.
+
+The 18 December read-only source check reproduced the 164-stock ranking, verified all 10 shortlisted closes and security identifiers, and admitted the retained BSE file. The scheduled 21 December pair and private production result are unobserved. Synthetic tests cover a positive 2-stock case, unresolved funds and standing instructions, a missing ledger, existing exposure, missing or changed evidence, expiration and private terminal restrictions.
