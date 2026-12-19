@@ -1,0 +1,160 @@
+"""Reconcile all annual account totals before comparing roster variants."""
+
+import json
+from datetime import date
+from math import isclose, isfinite, prod
+from pathlib import Path
+
+import delivery_notice_supplement as events
+from delivery_reference_diagnostic import checksum
+
+HERE = Path(__file__).parent
+SOURCE = HERE / "delivery_notice_trial_v1.json"
+
+
+def check_metrics(account):
+    metrics = account["metrics"]
+    first = account["annual"]["2015"]["first"]
+    last = account["annual"]["2026"]["last"]
+    duration = (date.fromisoformat(last) - date.fromisoformat(first)).days + 1
+    wins = metrics["win_rate_pct"] * metrics["closed_round_trips"] / 100
+    if (
+        first != "2015-01-01"
+        or last != "2026-12-14"
+        or metrics["sessions"] != 2961
+        or not isfinite(account["ending_nav_inr"])
+        or not isclose(
+            metrics["cagr"],
+            100 * ((account["ending_nav_inr"] / 1_000_000) ** (365.25 / duration) - 1),
+            abs_tol=1e-9,
+        )
+        or not 0 <= metrics["mean_exposure_pct"] <= 100
+        or not 0 <= metrics["win_rate_pct"] <= 100
+        or metrics["closed_round_trips"] <= 0
+        or not isclose(wins, round(wins), rel_tol=0, abs_tol=1e-8)
+        or not -100 <= metrics["dd"] <= 0
+        or not isclose(
+            -metrics["dd"], account["recovery"]["max_drawdown_pct"], abs_tol=1e-8
+        )
+    ):
+        raise ValueError("unreconciled performance metrics")
+
+
+def score(account):
+    balances = account["annual_balances"]
+    years = account["annual"]
+    if (
+        account["status"] != "VERIFIED"
+        or sorted(balances) != [str(y) for y in range(2015, 2027)]
+        or set(years) != set(balances)
+    ):
+        raise ValueError("unexpected history")
+    prior = 1_000_000
+    for year in sorted(balances):
+        r = balances[year]
+        nav = r["ending_nav_inr"]
+        if not (
+            nav > 0
+            and r["through"] == years[year]["last"]
+            and isclose(
+                nav,
+                prior * (1 + years[year]["period_return_pct"] / 100),
+                rel_tol=0,
+                abs_tol=0.01,
+            )
+            and isclose(
+                nav,
+                r["ending_cash_inr"] + r["marked_holdings_inr"],
+                rel_tol=0,
+                abs_tol=0.01,
+            )
+        ):
+            raise ValueError("annual balance mismatch")
+        prior = nav
+    if prior != account["ending_nav_inr"] or years["2026"]["last"] != "2026-12-14":
+        raise ValueError("terminal mismatch")
+
+    check_metrics(account)
+
+    def growth(start, end, exclude=None):
+        ratios = [
+            1 + years[str(i)]["period_return_pct"] / 100
+            for i in range(start, end + 1)
+            if i != exclude
+        ]
+        return 100 * (prod(ratios) ** (1 / len(ratios)) - 1)
+
+    return [
+        account["metrics"][k]
+        for k in ("cagr", "win_rate_pct", "dd", "mean_exposure_pct")
+    ] + [
+        prior,
+        growth(2016, 2025),
+        growth(2016, 2020),
+        growth(2021, 2025),
+        growth(2016, 2025, 2021),
+        sum(years[str(i)]["period_return_pct"] < 0 for i in range(2015, 2026)),
+        account["recovery"]["peak_to_recovery_sessions"],
+    ]
+
+
+def validate():
+    doc = json.loads(SOURCE.read_bytes())
+    if (
+        doc["trial"] != checksum(HERE / "delivery_notice_trial.py")
+        or doc["supplement"] != checksum(Path(events.__file__))
+        or doc["coverage"] != checksum(events.COVER)
+    ):
+        raise ValueError("different implementation")
+    reference = json.loads((HERE / "delivery_split_controls_v1.json").read_bytes())
+    selected = json.loads((HERE / "delivery_sideways_exposure_v1.json").read_bytes())
+    if [r["extra"] for r in doc["results"]] != [0, 25]:
+        raise ValueError("missing cost level")
+    for row in doc["results"]:
+        if (
+            row["before"]["cairn_buys_after_removal"] != 3
+            or any(
+                row[k]["cairn_buys_after_removal"]
+                for k in ("after", "selective_counts")
+            )
+            or row["overlay"]
+            != {
+                "CAIRN_sessions": 36,
+                "CAIRN_removed": 36,
+                "CROMPTON_unavailable": 36,
+                "KPIT_sessions": 23,
+                "KPIT_removed": 23,
+                "SHILPAMED_added": 23,
+            }
+        ):
+            raise ValueError("incorrect transition counts")
+        cost = row["extra"]
+        (daily,) = [
+            r["account"]
+            for r in reference["results"]
+            if r["account"]["cohort"] == "bear_hold"
+            and r["account"]["extra_round_trip_bps"] == cost
+        ]
+        (trial,) = [r["trial"] for r in selected["results"] if r["extra"] == cost]
+        for name, base in (("daily", daily), ("selective", trial)):
+            control = row[name + "_control"]
+            if (
+                any(
+                    control[k] != base[k]
+                    for k in ("nav_sha256", "fills_sha256", "annual_balances")
+                )
+                or control["annual_balances"]["2015"]
+                != row[name]["annual_balances"]["2015"]
+            ):
+                raise ValueError("baseline or pre-event drift")
+            for label, account in (("control", control), ("revised", row[name])):
+                print(
+                    cost,
+                    name,
+                    label,
+                    [round(x, 4) if x is not None else None for x in score(account)],
+                )
+
+
+if __name__ == "__main__":
+    validate()
