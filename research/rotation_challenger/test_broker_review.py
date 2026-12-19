@@ -4,6 +4,7 @@ from types import SimpleNamespace as Row
 import broker_context
 import pytest
 from broker_review import CLEAR, explain, review
+from test_broker_participation import retained_bars
 from test_practical_gates import forward_handoff  # noqa: F401
 
 
@@ -382,7 +383,7 @@ def _manual_reader(monkeypatch, change):
 
     def retained(root, requested, historical):
         assert requested == day and historical is True
-        return members, data["raw"], {}, {}, None
+        return retained_bars(day, members, data["raw"])
 
     monkeypatch.setattr(r, "_load_watch_inputs", retained)
     schedule = [(stamp, "verified", day, target, {day, target})]

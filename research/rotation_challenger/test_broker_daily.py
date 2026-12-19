@@ -4,6 +4,7 @@ from types import SimpleNamespace as Row
 
 import broker_daily as daily
 import pytest
+from test_broker_participation import retained_bars
 from test_delivery_watchlist_audit import write
 from test_practical_gates import (  # noqa: F401
     default_ranked_weekend,
@@ -79,7 +80,7 @@ def scheduled(default_ranked_weekend, monkeypatch):  # noqa: F811
 
     def retained(store, day, historical):
         assert store == root and day == fx.friday and historical is True
-        return members, raw, {}, {}, None
+        return retained_bars(fx.friday, members, raw)
 
     monkeypatch.setattr(r, "_load_watch_inputs", retained)
     monkeypatch.setattr(
@@ -108,8 +109,14 @@ def test_pair_to_account(scheduled):
         if source is None:
             assert "ALLOCATION_LEDGER_MISSING" in report["sizing_blockers"]
             assert all(r["modeled_delta"] is None for r in report["candidates"])
+            assert all(
+                r["participation_scenario"] is None for r in report["candidates"]
+            )
         else:
-            assert all(r["modeled_delta"] > 0 for r in report["candidates"])
+            for row in report["candidates"]:
+                assert row["modeled_delta"] > 4
+                assert row["participation_scenario"]["scenario_delta"] == 4
+                assert row["participation_scenario"]["observed_fill"] is None
     assert original == (fx.evening.read_bytes(), fx.morning.read_bytes())
 
 

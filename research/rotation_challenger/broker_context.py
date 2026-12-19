@@ -6,6 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import broker_identity
+import broker_participation
 import broker_review
 import delivery_membership_guard as membership
 import delivery_paper_preview as shadow
@@ -404,7 +405,7 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
         root, day, research.verified_paper_schedules(root), now, ranked_source=True
     )
     membership.require(root, day, saved)
-    with research.replay_closing_inputs(root, day):
+    with research.replay_closing_inputs(root, day) as closing_inputs:
         diagnostic, members, raw = shadow._rebuild(root, day, saved)
     lookup, receipt = broker_identity.retained(root, day, members, now)
     (account,) = list_accounts(root)
@@ -500,11 +501,6 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     result["sizing_blockers"] = sorted(
         set(result["sizing_blockers"]) | set(assessment.get("reasons", []))
     )
-    _confirm_account(client, sections, funds, assessment)
-    if opening is not None and datetime.now(UTC) >= opening:
-        raise ValueError("review crossed the open")
-    result["verified_morning_session"] = str(following) if opening is not None else None
-    result["bse_evidence"] = receipt
     if fresh:
         result.update(
             review_mode="INDEPENDENT_PREOPEN_RESEARCH",
@@ -523,6 +519,18 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
             ranking_receipt=header["receipt_digest"],
             orders=[],
         )
+        broker_participation.attach(
+            closing_inputs,
+            day,
+            following,
+            result["company_review"],
+            result["reviewed_ids"],
+        )
+    _confirm_account(client, sections, funds, assessment)
+    if opening is not None and datetime.now(UTC) >= opening:
+        raise ValueError("review crossed the open")
+    result["verified_morning_session"] = str(following) if opening is not None else None
+    result["bse_evidence"] = receipt
     return result
 
 
