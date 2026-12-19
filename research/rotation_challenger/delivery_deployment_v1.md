@@ -58,3 +58,14 @@ Next isolate removal of the extra weak-market discount while keeping the existin
 [Selective sizing](delivery_breadth_target.py) retains the breadth control. It restores weak-market targets of 4% or 8% of the reviewed allocation to their native 5% or 10%, keeping normal targets, selected order, exits and cash checks. The full-target comparison above removed both layers. Compare capital deployment at both costs with the same account checks, full history, ten complete years and two halves. Treat 95% as a portfolio-level exposure target, never as an instruction to buy a specific security.
 
 [Cash timing](delivery_cash_wait.py) uses actual open fills from the control and full-target accounts. Separate cash in allocations awaiting their first buying turn, proceeds net of fees received today, earlier proceeds still waiting for that allocation's next buying open, and all other cash. A buying turn means an opportunity under the rotation, even if no trade qualifies. The last bucket includes intentional reserves and unfilled orders. No proceeds fund purchases at the same open. Compare each ending balance to the simulation separately. The partition describes observed accounting, not returns from hypothetical faster purchases.
+
+## Breadth-only sizing result · 19 December 2026
+
+[Trial and matched periods](delivery_breadth_target_v1.json). Retain the existing weak-market reduction. Removing it changed 735 reviews and reproduced all six reference accounts. Both growth and win-rate changes were inside the one-point tolerance.
+
+| Trial | Average invested | Closes at 95–100% | CAGR | Win rate | Max drawdown | Trough to recovery |
+|---|---:|---:|---:|---:|---:|---:|
+| Standard | 71.27% | 175 of 2,961 | 14.14% | 47.34% | 29.53% | 121 sessions |
+| Stressed | 71.17% | 169 of 2,961 | 11.45% | 45.74% | 31.83% | 169 sessions |
+
+The standard case added nine closes in the target band and gained 0.48 points of CAGR and 0.59 points of win rate. Drawdown worsened by 2.58 points and the stressed account exceeded 30%. In 2016–20, 2021–25 and 2016–25 the standard trial annualized at 7.29%, 21.46% and 14.15%. Stressed decade CAGR was 11.46%. Without 2021, standard annualized growth was 9.50% versus 9.49% in the control. This sensitivity excludes one year's factor without resetting the portfolio. No change to the scheduled workflow.
