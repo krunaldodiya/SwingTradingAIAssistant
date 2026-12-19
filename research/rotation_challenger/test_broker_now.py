@@ -312,8 +312,7 @@ def test_changes_during_calculation_with_fresh_quote(market, monkeypatch, change
         market.check()
 
 
-def test_partial_sale_uses_bid_and_keeps_unfilled_inventory(market):
-    fx = market
+def _seed_holding(fx):
     isin = fx.members["A"]
     fx.holdings.append(
         SimpleNamespace(
@@ -341,6 +340,11 @@ def test_partial_sale_uses_bid_and_keeps_unfilled_inventory(market):
             ],
         },
     )
+
+
+def test_partial_sale_uses_bid_and_keeps_unfilled_inventory(market):
+    fx = market
+    _seed_holding(fx)
     fx.ask = 102
     rows = {r["symbol"]: r for r in fx.check()["changes"]}
     assert rows["A"]["assumed_price_inr"] == "99"
@@ -609,3 +613,110 @@ def test_weekend_cash_change_never_becomes_a_buy(request_case):
     assert after["modeled_purchases"] is None
     assert after["current_research_scenario"]["changes"] is None
     assert after["orders"] == []
+
+
+@pytest.fixture
+def closed_review(request_case, monkeypatch):
+    fx = request_case
+    fx.morning.unlink()
+    fx.case.clock.current = fx.monday_open - timedelta(days=2)
+    calendar = now.engine.paper_followup_calendar
+
+    def confirmed(root, rows, day, stamp):
+        if day == fx.friday + timedelta(days=1):
+            return {"state": "CLOSED"}
+        return calendar(root, rows, day, stamp)
+
+    monkeypatch.setattr(now.engine, "paper_followup_calendar", confirmed)
+    monkeypatch.setattr(now, "observations", lambda *_: pytest.fail("closed quote"))
+    fx.check = lambda: now.review(fx.root, fx.source)["current_research_scenario"]
+    return fx
+
+
+def test_same_close_and_closed_weekend_without_future_plan(closed_review):
+    fx = closed_review
+    original = fx.evening.read_bytes()
+    weekend = fx.check()
+    assert weekend["reasons"] == []
+    assert [(r["symbol"], r["scenario_change"]) for r in weekend["changes"]] == [
+        ("A", 5),
+        ("B", 5),
+    ]
+    fx.case.clock.current = fx.monday_open - timedelta(days=3) + timedelta(hours=10)
+    same = now.review(fx.root, fx.source)
+    assert same["market_state"] == "AFTER_CLOSE"
+    assert same["current_research_scenario"] == weekend
+    assert same["orders"] == [] and same["modeled_purchases"] is None
+    assert fx.evening.read_bytes() == original and not fx.morning.exists()
+
+
+def test_close_account_and_coverage_gates(closed_review):
+    fx = closed_review
+    fx.clear = False
+    assert fx.check()["unverified_actions"] == ["A", "B"]
+    assert fx.check()["changes"] is None
+    fx.clear = True
+    fx.limitations = ("GTT_STATUS_UNAVAILABLE",)
+    assert fx.check()["changes"] is None
+    fx.limitations = ()
+    fx.ceiling -= Decimal("0.01")
+    assert fx.check()["changes"] is None
+    assert now.review(fx.root)["current_research_scenario"]["changes"] is None
+
+
+def test_changed_action_after_close_calculation(closed_review, monkeypatch):
+    fx = closed_review
+    previous = now.closing.calculate
+
+    def late(*args):
+        answer = previous(*args)
+        assert answer["changes"]
+        fx.clear = False
+        return answer
+
+    monkeypatch.setattr(now.closing, "calculate", late)
+    with pytest.raises(ValueError, match="changed closing action"):
+        fx.check()
+
+
+def test_closed_inventory_partial_and_bad_price(closed_review):
+    fx = closed_review
+    _seed_holding(fx)
+    answer = fx.check()
+    assert not answer["reasons"]
+    row = answer["changes"][0]
+    assert row["requested_action"] == "TRIM"
+    assert row["scenario_change"] == -5 and row["shares_if_filled"] == 995
+    fx.holdings[0].last_price = 90
+    assert "CHECK_IDENTITY_OR_PRICE" in fx.check()["reasons"]
+
+
+def test_special_session_must_have_own_scan(closed_review, monkeypatch):
+    fx = closed_review
+    stamp = fx.case.clock.current
+    monkeypatch.setattr(
+        now.engine,
+        "paper_followup_calendar",
+        lambda *_: {"state": "TRADING", "close": stamp},
+    )
+    assert now.latest(fx.root, stamp) == (
+        fx.friday + timedelta(days=1),
+        "AFTER_CLOSE",
+        (),
+    )
+    with pytest.raises((ValueError, FileNotFoundError)):
+        fx.check()
+    assert not fx.logins
+
+
+def test_closed_refresh_resizes_after_settlement(closed_review):
+    fx = closed_review
+    before = fx.check()["changes"]
+    fx.source["settled_cash_changes"] = [
+        movement(fx, settled_at=fx.case.clock.current.isoformat())
+    ]
+    assert fx.check()["changes"] is None
+    fx.ceiling *= 2
+    after = fx.check()["changes"]
+    assert after[0]["requested_change"] > before[0]["requested_change"]
+    assert after[0]["scenario_change"] == before[0]["scenario_change"] == 5

@@ -3,6 +3,7 @@
 import re
 from datetime import UTC, datetime, timedelta
 
+import broker_close_scenario as closing
 import broker_daily as daily
 import broker_session_scenario as scenario
 
@@ -198,6 +199,72 @@ def retained_actions(root, checks, members, owned, cutoff):
     return rows
 
 
+def _evidence(root, day, start, state, gaps, saved, proof, members, owned, checks):
+    if not gaps:
+        if state in {"CLOSED", "AFTER_CLOSE"}:
+            return closing.evidence(root, day, start, saved, members, owned), None, {}
+        if state == "OPEN":
+            return (
+                None,
+                scenario.evidence(root, day, start, proof, members, owned),
+                observations(checks),
+            )
+    return None, None, {}
+
+
+def _calculate(
+    close,
+    session,
+    gaps,
+    result,
+    saved,
+    diagnostic,
+    members,
+    raw,
+    funds,
+    owned,
+    flags,
+    ledger,
+    quotes,
+    inputs,
+    day,
+    calculated_at,
+):
+    if close is not None:
+        return closing.calculate(
+            close,
+            result,
+            saved,
+            diagnostic,
+            members,
+            raw,
+            funds,
+            owned,
+            ledger,
+            inputs,
+            day,
+        )
+    elif gaps:
+        return scenario.blocked("CALENDAR_UNVERIFIED")
+    else:
+        return scenario.calculate(
+            session,
+            result,
+            saved,
+            diagnostic,
+            members,
+            raw,
+            funds,
+            owned,
+            flags,
+            ledger,
+            quotes,
+            inputs,
+            day,
+            calculated_at,
+        )
+
+
 def snapshot(root, source=None):
     start = datetime.now(UTC)
     day, state, gaps = latest(root, start)
@@ -237,14 +304,15 @@ def snapshot(root, source=None):
     reconcile(result, saved, members, owned, flags, ledger, funds, limits)
     for item, check in zip(result["shortlist"], checks, strict=True):
         item.update(rank=check["rank"], decision_close=check["decision_close"])
-    session = None
-    if state == "OPEN" and not gaps:
-        session = scenario.evidence(root, day, start, proof, members, owned)
-    quotes = observations(checks) if state == "OPEN" and not gaps else {}
+    close, session, quotes = _evidence(
+        root, day, start, state, gaps, saved, proof, members, owned, checks
+    )
     calculated_at = datetime.now(UTC)
     _marks(root, quotes, start, calculated_at, result, checks)
-    scenario_result = scenario.calculate(
+    scenario_result = _calculate(
+        close,
         session,
+        gaps,
         result,
         saved,
         diagnostic,
@@ -275,6 +343,10 @@ def snapshot(root, source=None):
         root, day, datetime.now(UTC), proof, members, owned
     ):
         raise ValueError("changed morning or action evidence")
+    if close is not None and close != closing.evidence(
+        root, day, datetime.now(UTC), saved, members, owned
+    ):
+        raise ValueError("changed closing action evidence")
     end = datetime.now(UTC)
     if (
         end < again

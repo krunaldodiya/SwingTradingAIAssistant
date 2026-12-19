@@ -225,14 +225,16 @@ def liquidity(root, day, following, ids):
 
 
 def _liquidity(inputs, day, following, ids):
+    if day >= following:
+        raise ValueError("missing prior sessions")
+    return closing_values(inputs, day, ids)
+
+
+def closing_values(inputs, day, ids):
+    """Last 20 completed sessions, including day. No future price or date."""
     members, _, bars, warmup, _ = inputs
     grid = [date.fromisoformat(d) for d in warmup["warmup_sessions"]][-20:]
-    if (
-        len(grid) != 20
-        or grid[-1] != day
-        or grid != sorted(set(grid))
-        or day >= following
-    ):
+    if len(grid) != 20 or grid[-1] != day or grid != sorted(set(grid)):
         raise ValueError("missing prior sessions")
     if any(members[i][0] != s for s, i in ids.items()):
         raise ValueError("liquidity identity mismatch")
@@ -242,8 +244,10 @@ def _liquidity(inputs, day, following, ids):
         )
         for s in ids
     }
-    reference = engine.precommitted.prior_traded_value(series, (*grid, following))
-    return {s: reference(s, following) for s in ids}
+    # A terminal key reads the rolling window after consuming the close.
+    terminal = object()
+    reference = engine.precommitted.prior_traded_value(series, (*grid, terminal))
+    return {s: reference(s, terminal) for s in ids}
 
 
 def closing_symbols(day, prior, saved, members, raw):
