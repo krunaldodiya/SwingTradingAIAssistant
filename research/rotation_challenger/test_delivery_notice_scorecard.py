@@ -44,12 +44,12 @@ def test_selective_default_and_explicit_daily_have_same_measurements(capsys):
     control = capsys.readouterr().out.splitlines()
     assert "Primary profile selective" in default[0]
     assert "Primary profile daily" in control[0]
-    assert len(default[2:-1]) == 8
+    assert len(default[2:-1]) == 12
     assert sorted(default[2:-1]) == sorted(control[2:-1])
-    for i, cost in ((2, 0), (6, 25)):
-        assert default[i].startswith(f"{cost} | selective | revised |")
-        assert control[i].startswith(f"{cost} | daily | revised |")
-    assert "14.76% | 46.76% | 26.19%" in default[2]
+    for i, cost in ((2, 0), (8, 25)):
+        assert default[i].startswith(f"{cost} | selective | 3 notices |")
+        assert control[i].startswith(f"{cost} | daily | 3 notices |")
+    assert "14.83% | 46.69% | 26.19%" in default[2]
     assert all(line.endswith("FAIL") for line in default[2:-1])
 
 
@@ -61,3 +61,16 @@ def test_reject_unknown_profile_and_changed_results(tmp_path, monkeypatch):
     monkeypatch.setattr(report, "SOURCE", altered)
     with pytest.raises(ValueError, match="different research"):
         report.validate()
+
+
+def test_legacy_report_and_amendment_integrity(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "changed.json"
+    path.write_bytes(report.AMENDED.read_bytes() + b" ")
+    monkeypatch.setattr(report, "AMENDED", path)
+    with pytest.raises(ValueError, match="different research"):
+        report.main([])
+    assert not capsys.readouterr().out
+    report.main(["--legacy"])
+    rows = capsys.readouterr().out.splitlines()[2:-1]
+    assert len(rows) == 8
+    assert "revised | 14.76% | 46.76%" in rows[0]

@@ -2,13 +2,13 @@
 
 ## Default daily research comparison
 
-[Selective sizing](delivery_notice_trial_v1.md) is the primary offline research comparison. Rank-First Daily with weak-market retention remains the control. Run from the repository root.
+[Selective sizing](delivery_april_replay_v1.md) is the primary offline research comparison. Rank-First Daily with weak-market retention remains the control. Run from the repository root.
 
 ```sh
 PYTHONPATH=.:src .venv/bin/python research/rotation_challenger/delivery_notice_scorecard.py
 ```
 
-Use `--profile daily` to put the control first. Both views verify the same 8 saved accounts before printing results. Revised membership appears before the frozen comparison at each cost. Neither profile meets the 25% drawdown ceiling. This selection leaves the scheduled paper planner and live account unchanged.
+Use `--profile daily` to put the control first. Both views compare 12 distinct histories after checking the 4 repeated controls. The latest 3-notice correction comes first for each profile, followed by the earlier 2-notice correction and frozen history. Use `--legacy` to reproduce the earlier 8-row report. Neither profile meets the 25% drawdown ceiling. This selection leaves the scheduled paper planner and live account unchanged.
 
 ## Original rotation prototype
 
