@@ -1,0 +1,52 @@
+{
+  "runner": "a60aedd010247a5ef72f2e77426c4200781e80ddde876f5e18eb33579e87adb8",
+  "archive": "4dfa6d3eaf6994f2c2459ac8a474ced1717685049432c72bcd69fb249dbf9f6a",
+  "notice": "7c209664ed9d5f3b9dac98f07f8198d7eede7e7c539d1e5d644c943c8d287395",
+  "days": 265,
+  "stocks": {
+    "BURGERKING": {
+      "sessions": 25,
+      "complete": 0,
+      "min_eq": 92,
+      "max_eq": 116,
+      "all_dates": {
+        "missing": 149,
+        "EQ": 116
+      },
+      "transitions": [
+        [
+          "2020-05-13",
+          "missing"
+        ],
+        [
+          "2020-12-14",
+          "EQ"
+        ]
+      ]
+    },
+    "INFIBEAM": {
+      "sessions": 25,
+      "complete": 0,
+      "min_eq": 231,
+      "max_eq": 231,
+      "all_dates": {
+        "EQ": 255,
+        "BE": 10
+      },
+      "transitions": [
+        [
+          "2020-05-13",
+          "EQ"
+        ],
+        [
+          "2020-12-10",
+          "BE"
+        ],
+        [
+          "2020-12-24",
+          "EQ"
+        ]
+      ]
+    }
+  }
+}
