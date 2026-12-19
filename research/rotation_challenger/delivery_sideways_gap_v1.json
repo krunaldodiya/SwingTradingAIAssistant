@@ -1,0 +1,70 @@
+{
+  "start": "2015-08-19",
+  "end": "2016-06-24",
+  "private": "3d3bad4b1a860a698ab4e3c603050e36e53fd021567d5700c35125179169fb91",
+  "runner": "d9ff24d2e3ce6475c0725c94c3074cf380a1ca14b4c251e017bdf26f33389985",
+  "results": [
+    {
+      "extra": 0,
+      "sessions": 208,
+      "first_fill_difference": "2016-01-08",
+      "start_nav": 1176084.2196913112,
+      "daily_pct": -26.038247496819455,
+      "broad_pct": -30.187325985827563,
+      "gap_pp": -4.1490784890081045,
+      "gross_inr": {
+        "addition": -9417.849999999997,
+        "new_buy": -976.1999999999996,
+        "fewer_sales": -43771.8,
+        "fewer_buys": 7315.000000000003,
+        "extra_sales": 343.19999999999976
+      },
+      "fees_effect_inr": -2289.007371831,
+      "opened_difference_inr": {
+        "fewer_sales": 378100.45,
+        "addition": 709090.5999999997,
+        "new_buy": 48752.0,
+        "fewer_buys": 510922.4000000001,
+        "extra_sales": 80065.6
+      },
+      "newest_first_gross_inr": {
+        "addition": -9531.849999999995,
+        "new_buy": -862.1999999999996,
+        "fewer_sales": -43771.8,
+        "fewer_buys": 7343.05,
+        "extra_sales": 315.1499999999998
+      }
+    },
+    {
+      "extra": 25,
+      "sessions": 208,
+      "first_fill_difference": "2016-01-08",
+      "start_nav": 1161560.7734148172,
+      "daily_pct": -27.276702352913716,
+      "broad_pct": -31.104669249873908,
+      "gap_pp": -3.827966896960191,
+      "gross_inr": {
+        "addition": -6151.099999999988,
+        "new_buy": -1733.4499999999985,
+        "fewer_sales": -42372.2,
+        "fewer_buys": 8133.799999999997,
+        "extra_sales": 772.05
+      },
+      "fees_effect_inr": -3113.2618943939015,
+      "opened_difference_inr": {
+        "fewer_sales": 379825.4,
+        "addition": 719911.7499999999,
+        "new_buy": 86156.84999999999,
+        "fewer_buys": 523721.7,
+        "extra_sales": 81583.75
+      },
+      "newest_first_gross_inr": {
+        "addition": -6208.7999999999865,
+        "new_buy": -1675.7499999999986,
+        "fewer_sales": -42372.2,
+        "fewer_buys": 8211.449999999997,
+        "extra_sales": 694.3999999999996
+      }
+    }
+  ]
+}
