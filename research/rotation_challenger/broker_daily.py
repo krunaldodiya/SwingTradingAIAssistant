@@ -124,7 +124,26 @@ def review(root, source=None):
         or datetime.now(UTC) >= datetime.fromisoformat(result["expires_at"])
     ):
         raise ValueError("expired or changed scheduled evidence")
+    _recheck_actions(root, target, report)
+    if datetime.now(UTC) >= datetime.fromisoformat(result["expires_at"]):
+        raise ValueError("expired during action check")
     return result
+
+
+def _recheck_actions(root, target, report):
+    ids = report["reviewed_ids"]
+    rows = report["company_review"]
+    if any(
+        row["modeled_delta"] is not None and not ids.get(row["symbol"]) for row in rows
+    ):
+        raise ValueError("missing reviewed identity")
+    expected = {r["symbol"]: r["action_evidence"] for r in rows if r["symbol"] in ids}
+    if (
+        ids
+        and engine.paper_daily_action_states(root, ids, target, datetime.now(UTC))
+        != expected
+    ):
+        raise ValueError("changed company action evidence")
 
 
 def main():

@@ -491,6 +491,11 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     if fresh:
         result.update(
             review_mode="INDEPENDENT_PREOPEN_RESEARCH",
+            reviewed_ids={
+                item["symbol"]: roster[item["symbol"]][0]
+                for item in result["company_review"]
+                if item["symbol"] in states
+            },
             candidate_marks={
                 s: (roster[s][0], str(raw[s].bars[-1].close))
                 for s in saved["shortlist"]

@@ -202,3 +202,46 @@ def test_cli_rejects_nonterminal_output(monkeypatch):
     )
     with pytest.raises(ValueError, match="private interactive"):
         daily.main()
+
+
+@pytest.mark.parametrize("delta", [-5, -2])
+def test_late_veto_outside_shortlist(scheduled, monkeypatch, delta):
+    fx = scheduled
+    original = daily.context.read
+    pairs = daily.pair
+    count = 0
+
+    def with_holding(*args, **kwargs):
+        report = original(*args, **kwargs)
+        report["company_review"].append(
+            {
+                "symbol": "C",
+                "shortlisted": False,
+                "modeled_delta": delta,
+                "action_evidence": daily.context.broker_review.CLEAR,
+            }
+        )
+        report["reviewed_ids"]["C"] = "INE003A01010"
+        return report
+
+    def late_notice(*args):
+        nonlocal count
+        result = pairs(*args)
+        count += 1
+        if count == 2:
+            previous = daily.engine.paper_daily_action_states
+
+            def changed(root, ids, target, now):
+                assert ids["C"] == "INE003A01010"
+                return {
+                    **previous(root, ids, target, now),
+                    "C": "KNOWN_ACTION_ON_NEXT_SESSION",
+                }
+
+            monkeypatch.setattr(daily.engine, "paper_daily_action_states", changed)
+        return result
+
+    monkeypatch.setattr(daily.context, "read", with_holding)
+    monkeypatch.setattr(daily, "pair", late_notice)
+    with pytest.raises(ValueError, match="changed company action evidence"):
+        daily.review(fx.root, fx.source)
