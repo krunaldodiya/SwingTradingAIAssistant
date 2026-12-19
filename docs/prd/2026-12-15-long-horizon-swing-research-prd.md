@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Exit streaks · 19 December 2026 IST.** [Matched outcomes](../../research/rotation_challenger/delivery_exit_streaks_v1.md) reversed across 5-year periods at both cost levels. Keep daily review active after 3 losing exit dates.
 - **Streak results · 19 December 2026 IST.** [4 matched histories](../../research/rotation_challenger/delivery_loss_runs_v1.md#results--19-december-2026) show a reversal in returns after 3+ losses between 2016–20 and 2021–25. No automatic cooldown. Prior invested value accounts for −15.98 points of the −18.04 point shared drawdown difference. Check grouped exit losses by market state separately.
 - **Study every loss run · 19 December 2026 IST.** [Protocol](../../research/rotation_challenger/delivery_loss_runs_v1.md) covers net completed trades, same-date groups, daily and monthly account returns in 4 matched replays. Test the next session after 3+ losing days across 2 complete 5-year periods before changing risk rules. Decompose the shared worst drawdown.
 - **Replacement funding · 19 December 2026 IST.** [Sale audit](../../research/rotation_challenger/delivery_switch_funding_v1.md) found 26 of 977 eligible dates with no funding for any incoming name and 836 with partial funding. Measure shortfall size before changing retention. Preserve mandatory exits.
