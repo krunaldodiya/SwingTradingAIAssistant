@@ -339,17 +339,40 @@ def _capture_schedule(root, directory, day, now):
     return stamp
 
 
-def _confirm_open(directory, previous, watch, header, evening, opening):
-    binding = None
-    if "forward" in evening or planner.forward_path(directory, previous).exists():
-        binding = planner.forward_binding(
-            directory,
-            previous,
-            watch,
-            header,
-            datetime.fromisoformat(evening["recorded_at"]),
-        )
+def verified_close(root, directory, previous, day, prior, evening, opening):
+    """Verify evening authority independently of the morning and settlement records."""
+    cutoff = datetime.fromisoformat(evening["recorded_at"])
+    saved, digest = receipt(directory, previous, "simulation", cutoff)
+    conflict = directory / f"unassessed-{previous}.json"
+    if (
+        saved != prior
+        or digest != evening["account_receipt"]
+        or conflict.exists()
+        or conflict.is_symlink()
+    ):
+        raise ValueError("inconsistent closing account")
+    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    _, watch, header, _, _ = engine.paper_daily_source(
+        root, previous, schedule, cutoff, ranked_source=True
+    )
+    following, binding = planner.closing_session(
+        root, directory, previous, schedule, watch, header, cutoff
+    )
+    path = planner.forward_path(directory, previous)
+    if following != day or path.is_symlink() or (binding is None and path.exists()):
+        raise ValueError("inconsistent closing calendar")
     planner.check_open(binding, evening, opening)
+    case = evening["case"]
+    if (
+        planner.membership.require(root, previous, watch)
+        != evening.get("membership_check")
+        or evening["ranking_receipt"] != header["receipt_digest"]
+        or case["source_digest"] != watch["digest"]
+        or case["ranking"] != [r["symbol"] for r in watch["ranked_pool"]]
+        or case["shortlist"] != watch["shortlist"]
+    ):
+        raise ValueError("different closing ranking")
+    return planner.verify_inputs(root, previous, day, prior, watch, evening)
 
 
 def plan_session(root, directory, day, *, morning):
@@ -395,10 +418,13 @@ def plan_session(root, directory, day, *, morning):
     ):
         raise ValueError("missing current pre-open confirmation")
     prior, link = account(root, directory, previous, now)
-    _, watch, header, _, _ = engine.paper_daily_source(
-        root, previous, schedule, now, ranked_source=True
-    )
     if (directory / f"unassessed-{previous}.json").exists():
+        close_path = directory / f"close-plan-{previous}.json"
+        if close_path.exists() or close_path.is_symlink():
+            raise ValueError("conflicting closing evidence")
+        _, watch, header, _, _ = engine.paper_daily_source(
+            root, previous, schedule, now, ranked_source=True
+        )
         blocked, digest = receipt(directory, previous, "unassessed", now)
         stamp = datetime.fromisoformat(blocked["recorded_at"])
         body = _unassessed(root, previous, watch, header, link)
@@ -417,18 +443,7 @@ def plan_session(root, directory, day, *, morning):
             fact["open"],
         )
     evening, digest = receipt(directory, previous, "close-plan", now)
-    _confirm_open(directory, previous, watch, header, evening, fact["open"])
-    case = evening["case"]
-    if (
-        planner.membership.require(root, previous, watch)
-        != evening.get("membership_check")
-        or evening["ranking_receipt"] != header["receipt_digest"]
-        or case["source_digest"] != watch["digest"]
-        or case["ranking"] != [r["symbol"] for r in watch["ranked_pool"]]
-        or case["shortlist"] != watch["shortlist"]
-    ):
-        raise ValueError("different closing ranking")
-    ids = planner.verify_inputs(root, previous, day, prior, watch, evening)
+    ids = verified_close(root, directory, previous, day, prior, evening, fact["open"])
     updated = engine.paper_daily_action_states(root, ids, day, now)
     body = planner.orders(evening, prior, link, updated, fact["open"], digest)
     return _retain_plan(directory, "open-plan", day, body, now, fact["open"])
@@ -524,7 +539,10 @@ def _verify_settlement(root, directory, prior_day, prior, link, day, row):
         root, day, morning=True, calendar=schedule
     ) != (prior_day, day):
         raise ValueError("late or nonadjacent simulation plan")
-    updated = engine.paper_daily_action_states(root, plan["ids"], day, cutoff)
+    ids = verified_close(root, directory, prior_day, day, prior, evening, opening)
+    if ids != plan["ids"]:
+        raise ValueError("simulation identifiers changed")
+    updated = engine.paper_daily_action_states(root, ids, day, cutoff)
     body = planner.orders(evening, prior, link, updated, opening, evening_link)
     expected = engine.seal_paper_daily_row("open-plan", day, cutoff, **body)
     if plan["digest"] != expected["digest"]:

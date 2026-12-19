@@ -97,6 +97,8 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
     with pytest.raises(ValueError, match="nonadjacent"):
         run(fx.friday - timedelta(days=1))
     result = run()
+    # This settlement-only fixture supplies synthetic prices and a synthetic ranking.
+    monkeypatch.setattr(ledger, "verified_close", lambda *_: body["ids"])
     assert qty == 200
     assert result[0]["allocations"]["0"]["book"] == {"A": int(1_000_000 * 0.005 / 95)}
     assert ledger.account(root, directory, fx.monday, clock.current) == result
@@ -206,6 +208,8 @@ def test_plan_producer_reuses_close_without_new_selection(
 
     monkeypatch.setattr(planner, "bind_close", source)
     original_source = r.paper_daily_source
+    fx.case.clock.current += timedelta(seconds=1)
+    decision_time = fx.case.clock.current
     watch = {
         "session": str(fx.friday),
         "next_session": str(fx.monday),
@@ -225,7 +229,7 @@ def test_plan_producer_reuses_close_without_new_selection(
         "paper_daily_source",
         lambda *a, **kw: (
             (None, watch, {"receipt_digest": "b" * 64}, None, None)
-            if a[3].date() == fx.monday
+            if a[3] == decision_time or a[3].date() == fx.monday
             else original_source(*a, **kw)
         ),
     )
@@ -242,6 +246,7 @@ def test_plan_producer_reuses_close_without_new_selection(
     bars["A"].append(r.study.w.DailyBar(fx.monday, 1.0, 1.0, 1.0, 1.0, 1))
     path = directory / f"close-plan-{fx.friday}.json"
     original = path.read_bytes()
+    check_missing_schedule(fx, directory, watch, decision_time, monkeypatch)
     for change in (
         "liquidity",
         "close",
@@ -295,10 +300,91 @@ def test_plan_producer_reuses_close_without_new_selection(
         assert close["issuer_conflicts"] == brief["issuer_conflicts"] == []
     assert first[0]["orders"]["0"]["buys"].keys() == expected
     assert first == ledger.plan_session(root, directory, fx.monday, morning=True)
+    check_resealed_history(fx, directory, case, prior, link, monkeypatch)
     watch["ranked_pool"].reverse()
     with pytest.raises(ValueError, match="ranking"):
         ledger.plan_session(root, directory, fx.monday, morning=True)
     assert calls == [fx.friday]
+
+
+def check_missing_schedule(fx, directory, watch, decision_time, monkeypatch):
+    root = fx.case.root
+    r = ledger.engine
+    watch["next_session"] = None
+    with pytest.raises(r.AdjacentSessionUnavailable):
+        ledger.plan_session(root, directory, fx.monday, morning=True)
+    assert not (directory / f"open-plan-{fx.monday}.json").exists()
+    pair = r.paper_calendar_pair
+
+    def calendar(root, day, *, morning=False, calendar=None):
+        if day == fx.friday and not morning:
+            assert all(item[0] <= decision_time for item in calendar)
+            return fx.friday, fx.monday
+        return pair(root, day, morning=morning, calendar=calendar)
+
+    monkeypatch.setattr(r, "paper_calendar_pair", calendar)
+    watch["next_session"] = str(fx.monday)
+    conflict = directory / f"unassessed-{fx.friday}.json"
+    conflict.touch()
+    with pytest.raises(ValueError, match="conflicting closing evidence"):
+        ledger.plan_session(root, directory, fx.monday, morning=True)
+    conflict.unlink()
+
+
+def check_resealed_history(fx, directory, case, prior, link, monkeypatch):
+    r = ledger.engine
+    root = fx.case.root
+    path = directory / f"close-plan-{fx.friday}.json"
+    original = path.read_bytes()
+    # Rebuild every dependent receipt, including the opening and settlement digests.
+    # A changed prior volume must still fail against the independent closing history.
+    settled_at = fx.monday_open + timedelta(hours=8)
+    opening_path = directory / f"open-plan-{fx.monday}.json"
+    original_open = opening_path.read_bytes()
+    for delta in (0, 1):
+        close_env = json.loads(original)
+        close_env["decision"]["prior_value"]["A"] += delta
+        close_env["decision"].pop("digest")
+        close_env["decision"]["digest"] = r.paper_digest(close_env["decision"])
+        close_env.pop("receipt_digest")
+        close_env["receipt_digest"] = r.paper_digest(close_env)
+        path.write_text(json.dumps(close_env))
+        open_env = json.loads(original_open)
+        plan = open_env["decision"]
+        plan["evening_receipt"] = close_env["receipt_digest"]
+        plan["prior_value"]["A"] += delta
+        plan.pop("digest")
+        plan["digest"] = r.paper_digest(plan)
+        open_env.pop("receipt_digest")
+        digest = r.paper_digest(open_env)
+        open_env["receipt_digest"] = digest
+        opening_path.write_text(json.dumps(open_env))
+        market = {
+            "plan": digest,
+            "ids": plan["ids"],
+            "opens": case["closes"],
+            "missing": {},
+        }
+        settlement = ledger._settlement(prior, link, plan, digest, fx.monday, market)
+        row = r.seal_paper_daily_row("simulation", fx.monday, settled_at, **settlement)
+        with monkeypatch.context() as context:
+            context.setattr(
+                ledger,
+                "_opening_market",
+                lambda *_, market=market: (
+                    r.verified_paper_schedules(root),
+                    fx.monday_open,
+                    market,
+                ),
+            )
+            args = root, directory, fx.friday, prior, link, fx.monday, row
+            if delta:
+                with pytest.raises(ValueError, match="closing inputs"):
+                    ledger._verify_settlement(*args)
+            else:
+                ledger._verify_settlement(*args)
+    path.write_bytes(original)
+    opening_path.write_bytes(original_open)
 
 
 def test_private_origin(default_ranked_weekend):  # noqa: F811

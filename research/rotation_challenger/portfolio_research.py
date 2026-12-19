@@ -13926,7 +13926,14 @@ def paper_parity_audit(root, day):
     """Compare the sealed paper decision with the independently assembled historical entry point."""
     directory = root / "paper-observations-v1" / "rank-first"
     record = read_paper_replay(directory / f"paper-rank-first-{day}.json")
-    members, raw, bars, warmup, archive = paper_watch_inputs(root, day)
+    if record["session"] != str(day) or record["profile"] != PAPER_PROFILE:
+        raise ValueError("different historical paper decision")
+    with replay_closing_inputs(root, day) as inputs:
+        return compare_retained_decision(day, record, inputs)
+
+
+def compare_retained_decision(day, record, inputs):
+    members, raw, bars, warmup, archive = inputs
     grid = tuple(date.fromisoformat(value) for value in warmup["warmup_sessions"])
     shortlist, coverage = paper_watch_selection(
         day, members, raw, bars, grid, include_ranked_pool=True
@@ -13973,6 +13980,7 @@ def paper_parity_audit(root, day):
     industries = Counter(supported[name] for name in shortlist)
     if (
         shortlist != record["shortlist"]
+        or record.get("ranked_pool", ranked_pool) != ranked_pool
         or shortlist != list(prior_target)
         or coverage["adjusted_bar_series_sha256"]
         != record["sources"]["adjusted_bar_series_sha256"]

@@ -147,13 +147,8 @@ def check_open(binding, evening, opening):
         raise ValueError("forward schedule differs from confirmed opening")
 
 
-def bind_close(root, day, prior, link, cutoff, directory=None):
-    """Recompute the evening case from immutable public inputs and prior simulation."""
-    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
-    _, saved, header, _, _ = engine.paper_daily_source(
-        root, day, schedule, cutoff, ranked_source=True
-    )
-    evidence = membership.require(root, day, saved)
+def closing_session(root, directory, day, schedule, saved, header, cutoff):
+    """Resolve the next session only from evidence available at this close."""
     forward = None
     try:
         _, following = engine.paper_calendar_pair(root, day, calendar=schedule)
@@ -168,6 +163,19 @@ def bind_close(root, day, prior, link, cutoff, directory=None):
             != "CALENDAR_UNKNOWN"
         ):
             raise
+    return following, forward
+
+
+def bind_close(root, day, prior, link, cutoff, directory=None):
+    """Recompute the evening case from immutable public inputs and prior simulation."""
+    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    _, saved, header, _, _ = engine.paper_daily_source(
+        root, day, schedule, cutoff, ranked_source=True
+    )
+    evidence = membership.require(root, day, saved)
+    following, forward = closing_session(
+        root, directory, day, schedule, saved, header, cutoff
+    )
     with engine.replay_closing_inputs(root, day) as inputs:
         diagnostic, members, raw = shadow._rebuild(root, day, saved)
     roster, ids = closing_symbols(day, prior, saved, members, raw)

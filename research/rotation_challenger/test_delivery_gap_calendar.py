@@ -153,8 +153,15 @@ def test_december_long_weekend(tmp_path, monkeypatch, holiday):
         "case": {"following": str(grid[-1])},
     }
     opening = gap.cal._regular_opening(grid[-1])[0]
-    ledger._confirm_open(tmp_path, day, watch, header, close, opening)
+
+    def no_adjacent(*_a, **_kw):
+        raise gap.engine.AdjacentSessionUnavailable("unavailable")
+
+    monkeypatch.setattr(gap.engine, "paper_calendar_pair", no_adjacent)
+    assert planner.closing_session(tmp_path, tmp_path, day, (), watch, header, now) == (
+        grid[-1],
+        binding,
+    )
+    planner.check_open(binding, close, opening)
     with pytest.raises(ValueError, match="opening"):
-        ledger._confirm_open(
-            tmp_path, day, watch, header, close, opening + timedelta(minutes=1)
-        )
+        planner.check_open(binding, close, opening + timedelta(minutes=1))

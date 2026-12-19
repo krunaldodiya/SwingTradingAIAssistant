@@ -14,3 +14,17 @@ For each date, read the original paper watchlist and open the retained close via
 The 16 December scan returned unavailable decision evidence. Local source files alone do not suffice. All 3 dates fall after the 14 December historical cutoff, so the [original decision-time membership gap](delivery_daily_membership_v1.md) remains. This evidence neither establishes long-horizon walk-forward coverage nor creates trade quantities. Altered historical inputs must continue to fail closed.
 
 Regression coverage includes [the retained scan and missing evidence](test_delivery_session_ledger.py) and [parity after later bars arrive](test_delivery_daily_parity.py). The historical selector needs a complete sealed ranking for a full order comparison.
+
+## Integrated checks · 19 December 2026 IST
+
+The isolated morning path and replay of prior planned settlements now recheck the account receipt, the original ranking and its dated inputs, membership, liquidity and action evidence at the evening cutoff. They require either original session adjacency or timely forward evidence. A current pre-open confirmation alone cannot supply the earlier evidence. Morning clearance is applied separately. Unassessed cash carry continues through its own checks.
+
+Regression cases include a missing evening schedule with a later valid calendar, conflicting unassessed evidence, and a substituted liquidity value after recomputing both plan envelopes and the resulting settlement. The substitution must fail against independent prices and volumes. These synthetic cases do not prove that a future scheduled run will finish before the open. Rechecking adjusted price histories for every previously assessed close can become expensive. Measure elapsed time as the ledger grows and investigate verified incremental reuse before relying on a long-running account.
+
+The original parity command now loads the retained close. For the old standalone preview use the paired diagnostic from the research directory with the repository environment active.
+
+```sh
+python -m delivery_daily_parity --legacy 2026-12-17
+```
+
+This read-only wrapper gives both selectors a single retained input snapshot. It reproduced 154 ranked names and matched the 10 saved shortlist names. The original 154-row ranking was never retained. The frozen preview module remains byte-identical for the historical replay. Calling its internal reconstruction directly outside the wrapper still uses the current price loader. Friday's separate ranked diagnostic matched all 164 rows. The independent Daily reference had only 1 verified return and no volatility classification. No broker interaction or change to allocation rules.

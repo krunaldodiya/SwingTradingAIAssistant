@@ -121,3 +121,51 @@ def test_historical_audit_uses_retained_scan_and_filters_later_bars(
     monkeypatch.setattr(r, "_load_watch_inputs", load)
     assert parity.audit(tmp_path, day)["status"] == "EVENING_RANK_PARITY_ONLY"
     assert bars["S0"][-1].session > day
+
+
+def test_legacy_pair_uses_retained_snapshot_and_rejects_drift(tmp_path, monkeypatch):
+    day = date(2026, 12, 17)
+    engine = parity.engine
+    saved = {
+        "session": str(day),
+        "profile": engine.PAPER_PROFILE,
+        "status": "WATCHLIST_ONLY",
+        "digest": "id",
+    }
+    calls = []
+
+    def load(root, session, retained=False):
+        assert retained and root == tmp_path and session == day
+        calls.append(session)
+        return {}, {}, {}, {}, None
+
+    def compare(session, record, inputs):
+        assert record == saved and session == day and inputs == ({}, {}, {}, {}, None)
+        return {"ranked_pool_sha256": "pool", "paper_shortlist": ["A"]}
+
+    def reconstruct(root, session):
+        assert engine.paper_watch_inputs(root, session) == ({}, {}, {}, {}, None)
+        return diagnostic
+
+    diagnostic = {
+        "pool_digest": "pool",
+        "source_digest": "id",
+        "ranked": 2,
+        "shortlisted": 1,
+        "pool_sealed": False,
+    }
+    monkeypatch.setattr(engine, "read_paper_replay", lambda _: saved)
+    monkeypatch.setattr(engine, "_load_watch_inputs", load)
+    monkeypatch.setattr(engine, "compare_retained_decision", compare)
+    monkeypatch.setattr(parity.preview, "reconstruct", reconstruct)
+    assert not parity.legacy(tmp_path, day)["original_pool_saved"]
+    assert calls == [day]
+    assert engine.paper_parity_audit(tmp_path, day)["paper_shortlist"] == ["A"]
+    diagnostic["pool_digest"] = "other"
+    with pytest.raises(ValueError, match="drift"):
+        parity.legacy(tmp_path, day)
+    saved["session"] = "2026-12-16"
+    with pytest.raises(ValueError, match="different historical"):
+        engine.paper_parity_audit(tmp_path, day)
+    with pytest.raises(ValueError, match="legacy watchlist"):
+        parity.legacy(tmp_path, day)
