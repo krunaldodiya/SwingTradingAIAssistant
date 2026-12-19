@@ -11,6 +11,8 @@ Use the corrected [shortlists and ownership panel](delivery_setup_results_v1.md)
 
 ## Results · 19 December 2026 IST
 
+The tie exclusion refers to unchanged positions in the common set. The archived ordering already resolves equal scores. This test does not distinguish raw score ties.
+
 **Keep the current rules.** On 1,876 matched evenings, improving holdings returned 1.14% and slipping holdings returned 0.43%. The 0.71-point advantage fell to 0.35 when comparing stocks inside similar current ranks. It was positive in 17 of 21 start offsets, but below the 1-point hurdle at both costs. The signal was particularly weak when the independent Daily reference was below its previous year-end value.
 
 | Held companies | Matched evenings | Net gap in points | Same-band evenings | Same-band gap | Win rate, improving vs slipping |
@@ -18,7 +20,7 @@ Use the corrected [shortlists and ownership panel](delivery_setup_results_v1.md)
 | 2016–25 | 1,876 | +0.71 | 1,745 | +0.35 | 52.14% vs 50.14% |
 | 2016–20 | 1,017 | +0.58 | 936 | +0.26 | 53.73% vs 51.99% |
 | 2021–25 | 841 | +0.88 | 791 | +0.44 | 49.99% vs 47.91% |
-| Excluding 2021 | 1,727 | +0.51 | 1,611 | +0.19 | 50.42% vs 49.42% |
+| Excluding 2021 | 1,727 | +0.52 | 1,611 | +0.19 | 50.42% vs 49.42% |
 | Below previous year-end | 739 | +0.01 | 676 | −0.50 | 53.13% vs 54.24% |
 | At or above previous year-end | 1,137 | +1.16 | 1,069 | +0.89 | 51.50% vs 47.48% |
 | +25 bp, 2016–25 | 1,873 | +0.72 | 1,737 | +0.38 | 51.52% vs 49.11% |
