@@ -90,7 +90,9 @@ def summarize(report, morning, ledger):
                 "symbol": row["symbol"],
                 "assessment": row["assessment"],
                 "requested_shares": row["modeled_delta"],
-                "volume_scenario_shares": row["participation_scenario"]["scenario_delta"],
+                "volume_scenario_shares": row["participation_scenario"][
+                    "scenario_delta"
+                ],
                 "maximum_modeled_open_inr": row["maximum_modeled_open_inr"],
             }
             for row in ordered
@@ -116,11 +118,13 @@ def summarize(report, morning, ledger):
                 "requested_change": row["modeled_delta"],
                 "shares_if_fully_filled": (
                     row["exposure_at_close"]["if_filled_shares"]
-                    if row["modeled_delta"] is not None else None
+                    if row["modeled_delta"] is not None
+                    else None
                 ),
                 "reasons": row["reasons"],
             }
-            for row in ordered if row["held_shares"] is not None
+            for row in ordered
+            if row["held_shares"] is not None
         ],
         "modeled_purchases": purchases,
         "candidates": [

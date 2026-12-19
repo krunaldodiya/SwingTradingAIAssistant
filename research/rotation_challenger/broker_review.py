@@ -161,23 +161,8 @@ def review(*args, prior=None, calendar_evidence=None, **kwargs):
     )
 
 
-def _review(
-    saved,
-    diagnostic,
-    roster,
-    raw,
-    cash,
-    owned,
-    flags,
-    blockers,
-    ledger,
-    states,
-    *,
-    prior=None,
-    calendar_evidence=None,
-    _independent_target=None,
-):
-    following = _independent_target or saved["next_session"]
+def _session_binding(saved, prior, calendar_evidence, independent_target):
+    following = independent_target or saved["next_session"]
     calendar_binding = None
     if calendar_evidence is not None:
         calendar_binding, proof, header, cutoff = calendar_evidence
@@ -194,6 +179,28 @@ def _review(
         following = calendar_binding["schedule"]["target"]
     if prior is not None and prior.get("calendar_binding") != calendar_binding:
         raise ValueError("changed calendar binding")
+    return following, calendar_binding
+
+
+def _review(
+    saved,
+    diagnostic,
+    roster,
+    raw,
+    cash,
+    owned,
+    flags,
+    blockers,
+    ledger,
+    states,
+    *,
+    prior=None,
+    calendar_evidence=None,
+    _independent_target=None,
+):
+    following, calendar_binding = _session_binding(
+        saved, prior, calendar_evidence, _independent_target
+    )
     reasons = readiness({**saved, "next_session": following}, ledger, flags, blockers)
     reasons.update(issuer_blockers(saved["shortlist"], owned, roster))
     if prior is not None and prior.get("status") != "SHADOW_EVENING":

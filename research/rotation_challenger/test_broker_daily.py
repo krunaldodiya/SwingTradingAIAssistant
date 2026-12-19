@@ -298,13 +298,13 @@ def test_documented_inception_marks_existing_position_as_addition(scheduled):
     a, b = report["candidates"]
     assert a["assessment"] == "ADD" and b["assessment"] == "BUY"
     assert a["held_shares"] == "5" and a["modeled_delta"] > 0
-    position, = report["existing_positions"]
+    (position,) = report["existing_positions"]
     assert position["shares_if_fully_filled"] == 5 + a["modeled_delta"]
     fx.holdings[0].quantity = 4
     assert [r["assessment"] for r in report["modeled_purchases"]] == ["ADD", "BUY"]
     blocked = daily.review(fx.root, source)
     assert "HOLDINGS_UNRECONCILED" in blocked["sizing_blockers"]
-    position, = blocked["existing_positions"]
+    (position,) = blocked["existing_positions"]
     assert position["shares_if_fully_filled"] is None
     assert position["assessment"] == "NOT_ASSESSED"
     assert blocked["modeled_purchases"] is None
@@ -341,26 +341,33 @@ def test_repeat_requests_use_current_account_and_active_cash(scheduled):
     assert len(fx.logins) == 5
 
 
-@pytest.mark.parametrize("action,delta", [("ADD", 3), ("TRIM", -2), ("EXIT", -5), ("UNCHANGED", 0)])
+@pytest.mark.parametrize(
+    "action,delta", [("ADD", 3), ("TRIM", -2), ("EXIT", -5), ("UNCHANGED", 0)]
+)
 def test_off_list_position_in_summary(scheduled, monkeypatch, action, delta):
     original = daily.context.read
 
     def with_retained(*args, **kwargs):
         report = original(*args, **kwargs)
-        report["company_review"].append({
-            "symbol": "C", "held_shares": "5", "assessment": action,
-            "modeled_delta": delta, "action_evidence": daily.context.broker_review.CLEAR,
-            "participation_scenario": {"scenario_delta": delta},
-            "exposure_at_close": {"if_filled_shares": 5 + delta},
-            "maximum_modeled_open_inr": 103 if delta > 0 else None,
-            "reasons": ["test"],
-        })
+        report["company_review"].append(
+            {
+                "symbol": "C",
+                "held_shares": "5",
+                "assessment": action,
+                "modeled_delta": delta,
+                "action_evidence": daily.context.broker_review.CLEAR,
+                "participation_scenario": {"scenario_delta": delta},
+                "exposure_at_close": {"if_filled_shares": 5 + delta},
+                "maximum_modeled_open_inr": 103 if delta > 0 else None,
+                "reasons": ["test"],
+            }
+        )
         report["reviewed_ids"]["C"] = "INE003A01010"
         return report
 
     monkeypatch.setattr(daily.context, "read", with_retained)
     result = daily.review(scheduled.root, scheduled.source)
-    position, = result["existing_positions"]
+    (position,) = result["existing_positions"]
     assert position["symbol"] == "C" and position["assessment"] == action
     assert position["shares_if_fully_filled"] == 5 + delta
     buys = result["modeled_purchases"]
