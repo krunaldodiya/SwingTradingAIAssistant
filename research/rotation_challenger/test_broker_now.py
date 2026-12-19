@@ -720,3 +720,28 @@ def test_closed_refresh_resizes_after_settlement(closed_review):
     after = fx.check()["changes"]
     assert after[0]["requested_change"] > before[0]["requested_change"]
     assert after[0]["scenario_change"] == before[0]["scenario_change"] == 5
+
+
+def test_weekend_preserves_prior_event_with_cash_mismatch(closed_review, monkeypatch):
+    fx = closed_review
+    fx.ceiling -= Decimal("0.01")
+
+    def coverage(root, ids, day, cutoff):
+        states = dict.fromkeys(ids, now.closing.review.CLEAR)
+        if day == fx.friday:
+            states["A"] = "KNOWN_ACTION_ON_NEXT_SESSION"
+            states["B"] = "ACTION_COVERAGE_UNVERIFIED"
+        return states
+
+    monkeypatch.setattr(now.engine, "paper_daily_action_states", coverage)
+    result = fx.check()
+    assert result["changes"] is None
+    assert "CASH_CEILING_UNRECONCILED" in result["reasons"]
+    assert result["action_warnings"] == [
+        {"symbol": "A", "effective_date": str(fx.friday), "status": "KNOWN_EVENT"},
+        {
+            "symbol": "B",
+            "effective_date": str(fx.friday),
+            "status": "COVERAGE_UNVERIFIED",
+        },
+    ]

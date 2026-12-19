@@ -19,7 +19,7 @@ def evidence(root, day, cutoff, saved, members, owned):
     ids = {
         s: code
         for code, (s, _) in members.items()
-        if s in names and re.fullmatch(r"INE[A-Z0-9]{9}", code)
+        if s in names and re.fullmatch(r"IN[E9][A-Z0-9]{9}", code)
     }
     history = {
         day + timedelta(days=n): session.engine.paper_daily_action_states(
@@ -43,7 +43,11 @@ def calculate(
         or audit["cash_ceiling_matches"] is not True
     ):
         reasons.add("UNVERIFIED_ACCOUNT")
-    if set(ids) != names or any(ids.get(s) != h.isin for s, h in owned.items()):
+    if (
+        set(ids) != names
+        or any(not code.startswith("INE") for code in ids.values())
+        or any(ids.get(s) != h.isin for s, h in owned.items())
+    ):
         reasons.add("MISSING_IDENTITIES")
     if any(r["close_matches"] is not True for r in result["holding_review"]):
         reasons.add("CHECK_IDENTITY_OR_PRICE")
@@ -58,6 +62,18 @@ def calculate(
         "basis": "COMPLETED_CLOSE_ONLY",
         "ranking_close": str(day),
         "unverified_actions": missing,
+        "action_warnings": [
+            {
+                "symbol": s,
+                "effective_date": str(target),
+                "status": "KNOWN_EVENT"
+                if states.get(s) == "KNOWN_ACTION_ON_NEXT_SESSION"
+                else "COVERAGE_UNVERIFIED",
+            }
+            for target, states in history.items()
+            for s in missing
+            if states.get(s) != review.CLEAR
+        ],
     }
     if reasons:
         return {**output, **session.blocked(*reasons)}
