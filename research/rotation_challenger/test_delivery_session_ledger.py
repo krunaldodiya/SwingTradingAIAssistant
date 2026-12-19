@@ -15,6 +15,12 @@ from test_practical_gates import (  # noqa: F401
     native_daily_paper,
 )
 
+from swing_trading_ai_assistant.market_data.schedule_evidence import (
+    ExpectedSessionSchedule,
+    ScheduleSession,
+    canonical_schedule_bytes,
+)
+
 
 @pytest.mark.parametrize("late", [False, True, "altered"])
 def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late):  # noqa: F811
@@ -101,7 +107,7 @@ def test_retry_and_conflicting_archive(default_ranked_weekend, monkeypatch, late
     monkeypatch.setattr(ledger, "verified_close", lambda *_: body["ids"])
     assert qty == 200
     assert result[0]["allocations"]["0"]["book"] == {"A": int(1_000_000 * 0.005 / 95)}
-    assert ledger.account(root, directory, fx.monday, clock.current) == result
+    check_calendar_reads(root, directory, fx.monday, clock.current, result, monkeypatch)
     assert result[0]["next_phase"] == 5
     first = path.read_bytes()
     clock.current += timedelta(minutes=1)
@@ -465,7 +471,9 @@ def test_calendar_confirmation_cannot_invent_a_plan(
             ledger.advance(root, directory, fx.friday, fx.monday)
     fx.case.clock.current = fx.monday_open + timedelta(hours=8)
     carried = ledger.advance(root, directory, fx.friday, fx.monday)
-    assert carried == ledger.account(root, directory, fx.monday, fx.case.clock.current)
+    check_calendar_reads(
+        root, directory, fx.monday, fx.case.clock.current, carried, monkeypatch
+    )
     assert carried[0]["purchase_count"] is None and carried[0]["fills"] == []
     if missing_brief:
         assert carried[0]["status"] == "NO_MORNING_RECEIPT_CASH_CARRY"
@@ -701,3 +709,117 @@ def test_receipt_conflict_on_retry_is_scoped_to_one_stage_and_day(
     assert path.read_bytes() == before
     conflict.unlink()
     assert ledger._retain_plan(*args) == original
+
+
+def check_calendar_reads(root, directory, day, cutoff, expected, monkeypatch):
+    engine = ledger.engine
+    records = tuple(engine.verified_paper_schedules(root))
+    snapshots = []
+    available = [records]
+
+    def read(store):
+        assert store == root
+        snapshots.append(available[0])
+        return available[0]
+
+    with monkeypatch.context() as context:
+        context.setattr(engine, "verified_paper_schedules", read)
+        assert ledger.account(root, directory, day, cutoff) == expected
+        assert snapshots == [records, records]
+        available[0] = ()
+        with pytest.raises(ValueError):
+            ledger.account(root, directory, day, cutoff)
+        assert snapshots[-1] == ()
+
+
+def test_calendar_replaced_during_replay(default_ranked_weekend, monkeypatch):  # noqa: F811
+    fx = default_ranked_weekend
+    root = fx.case.root
+    directory = root / runner.DIRECTORY
+    directory.mkdir(mode=0o700)
+    engine = ledger.engine
+    engine.paper_daily_ranked_evening(root, fx.friday)
+    expected = ledger.initialize_simulation(root, directory, fx.friday, extra=0)
+    cutoff = fx.case.clock.current
+    records = tuple(engine.verified_paper_schedules(root))
+    extra = (cutoff, "a" * 64, fx.friday, fx.friday, frozenset())
+    reads = iter([records, (*records, extra)])
+    monkeypatch.setattr(engine, "verified_paper_schedules", lambda _: next(reads))
+    with pytest.raises(ValueError, match="calendar changed during account replay"):
+        ledger.account(root, directory, fx.friday, cutoff)
+    later = (cutoff + timedelta(seconds=1), *extra[1:])
+    reads = iter([records, (*records, later)])
+    assert ledger.account(root, directory, fx.friday, cutoff) == expected
+
+
+def test_replay_schedule_visibility_is_per_decision():
+    stamp = ledger.datetime(2026, 12, 18, 17, tzinfo=ledger.IST)
+    early = (stamp, "early")
+    late = (stamp + timedelta(seconds=1), "late")
+    assert ledger._calendar_at(None, stamp, (early, late)) == (early,)
+    assert ledger._calendar_at(None, stamp, ()) == ()
+
+
+def test_twenty_cash_transitions_read_calendar_twice(tmp_path, monkeypatch):
+    """Synthetic sessions only. Exercise historical receipts without market prices."""
+    root = tmp_path
+    directory = root / "simulation"
+    directory.mkdir(mode=0o700)
+    cal = root / "calendar-schedules" / "sha256"
+    cal.mkdir(parents=True)
+    engine = ledger.engine
+
+    class Clock(ledger.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current.astimezone(tz)
+
+    def source(root, day, *args, **kwargs):
+        watch = {"shortlist": ["SYNTHETIC"], "digest": engine.paper_digest(str(day))}
+        header = {"receipt_digest": engine.paper_digest(["fixture", str(day)])}
+        return None, watch, header, None, None
+
+    monkeypatch.setattr(engine, "datetime", Clock)
+    monkeypatch.setattr(engine, "paper_daily_source", source)
+    monkeypatch.setattr(planner.membership, "check", lambda *_: None)
+    days = [date(2027, 2, 1) + timedelta(days=i) for i in range(21)]
+    for i, d in enumerate(days):
+        opening = ledger.datetime(d.year, d.month, d.day, 3, 45, tzinfo=ledger.UTC)
+        Clock.current = opening + timedelta(hours=8)
+        session = ScheduleSession(
+            d, opening, opening + timedelta(hours=6, minutes=15), "REGULAR"
+        )
+        body = canonical_schedule_bytes(
+            ExpectedSessionSchedule(
+                3,
+                "nse-upstox-composed-calendar",
+                "composed-calendar@v1=" + "b" * 64,
+                opening - timedelta(hours=1),
+                "Asia/Kolkata",
+                d,
+                d,
+                (session,),
+                (),
+            )
+        )
+        (cal / (hashlib.sha256(body).hexdigest() + ".json")).write_bytes(body)
+        if not i:
+            prior, link = ledger.initialize_simulation(root, directory, d, extra=0)
+        else:
+            body = ledger.idle_session(root, directory, prior, link, d, Clock.current)
+            prior, link = ledger.publish(directory, d, body, Clock.current)
+        _, watch, header, _, _ = source(root, d)
+        ledger._retain_plan(
+            directory,
+            "unassessed",
+            d,
+            ledger._unassessed(root, d, watch, header, link),
+            Clock.current,
+            None,
+        )
+
+    assert not prior["fills"] and prior["purchase_count"] is None
+    assert sum(a["cash"] for a in prior["allocations"].values()) == 1000000
+    check_calendar_reads(
+        root, directory, days[-1], Clock.current, (prior, link), monkeypatch
+    )

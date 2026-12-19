@@ -236,16 +236,22 @@ def advance(root, directory, previous_day, day):
     return _advance(root, directory, previous_day, day, schedule, opening, market)
 
 
-def _opening_market(root, day, row, digest, now):
+def _calendar_at(root, cutoff, history=None):
+    """Restrict a verified account history to each decision's own timestamp."""
+    records = engine.verified_paper_schedules(root) if history is None else history
+    return tuple(r for r in records if r[0] <= cutoff)
+
+
+def _opening_market(root, day, row, digest, now, history=None):
     cutoff = datetime.fromisoformat(row["recorded_at"])
-    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    schedule = _calendar_at(root, cutoff, history)
     fact = engine.paper_followup_calendar(root, schedule, day, cutoff)
     if fact["state"] != "TRADING" or not any(
         r[0].astimezone(IST).date() == day and r[1] in fact["digests"] for r in schedule
     ):
         raise ValueError("unverified morning calendar")
     actual = engine.paper_followup_calendar(
-        root, engine.verified_paper_schedules(root), day, now
+        root, _calendar_at(root, now, history), day, now
     )
     if (
         actual.get("open") != fact["open"]
@@ -356,7 +362,9 @@ def _capture_schedule(root, directory, day, now):
     return stamp
 
 
-def verified_close(root, directory, previous, day, prior, evening, opening):
+def verified_close(
+    root, directory, previous, day, prior, evening, opening, history=None
+):
     """Verify evening authority independently of the morning and settlement records."""
     cutoff = datetime.fromisoformat(evening["recorded_at"])
     saved, digest = receipt(directory, previous, "simulation", cutoff)
@@ -368,7 +376,7 @@ def verified_close(root, directory, previous, day, prior, evening, opening):
         or conflict.is_symlink()
     ):
         raise ValueError("inconsistent closing account")
-    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    schedule = _calendar_at(root, cutoff, history)
     _, watch, header, _, _ = engine.paper_daily_source(
         root, previous, schedule, cutoff, ranked_source=True
     )
@@ -482,14 +490,14 @@ def _initial_body(watch, header, extra):
     }
 
 
-def _origin(root, directory, cutoff):
+def _origin(root, directory, cutoff, history=None):
     path = directory / "origin.json"
     seed = engine.read_paper_daily_row(path, "origin", cutoff)
     stamp = datetime.fromisoformat(seed["recorded_at"])
     day = date.fromisoformat(seed["session"])
     if stamp.astimezone(IST).date() != day:
         raise ValueError("wrong simulation origin date")
-    calendar = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= stamp)
+    calendar = _calendar_at(root, stamp, history)
     _, watch, header, _, _ = engine.paper_daily_source(
         root, day, calendar, stamp, ranked_source=True
     )
@@ -542,13 +550,13 @@ def initialize_simulation(root, directory, day, *, extra):
     )
 
 
-def _verify_settlement(root, directory, prior_day, prior, link, day, row):
+def _verify_settlement(root, directory, prior_day, prior, link, day, row, history=None):
     """Recompute from the archived decision and market as of settlement, without reranking."""
     stamp = datetime.fromisoformat(row["recorded_at"])
     plan, digest = receipt(directory, day, "open-plan", stamp)
     cutoff = datetime.fromisoformat(plan["recorded_at"])
     evening, evening_link = receipt(directory, prior_day, "close-plan", cutoff)
-    schedule, opening, market = _opening_market(root, day, plan, digest, stamp)
+    schedule, opening, market = _opening_market(root, day, plan, digest, stamp, history)
     retained = datetime.fromisoformat(
         engine.paper_record_envelope(directory / f"open-plan-{day}.json")["recorded_at"]
     )
@@ -556,7 +564,9 @@ def _verify_settlement(root, directory, prior_day, prior, link, day, row):
         root, day, morning=True, calendar=schedule
     ) != (prior_day, day):
         raise ValueError("late or nonadjacent simulation plan")
-    ids = verified_close(root, directory, prior_day, day, prior, evening, opening)
+    ids = verified_close(
+        root, directory, prior_day, day, prior, evening, opening, history
+    )
     if ids != plan["ids"]:
         raise ValueError("simulation identifiers changed")
     updated = engine.paper_daily_action_states(root, ids, day, cutoff)
@@ -571,8 +581,8 @@ def _verify_settlement(root, directory, prior_day, prior, link, day, row):
 
 
 def account(root, directory, day, cutoff):
-    anchor, body, digest = _origin(root, directory, cutoff)
-    calendar = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= cutoff)
+    calendar = _calendar_at(root, cutoff)
+    anchor, body, digest = _origin(root, directory, cutoff, calendar)
     _, _, days = engine.paper_daily_phase(calendar, day, {"session": str(anchor)})
     if days[-1] != day:
         raise ValueError("not a simulated trading session")
@@ -596,12 +606,14 @@ def account(root, directory, day, cutoff):
             "NO_MORNING_RECEIPT_CASH_CARRY",
         ):
             stamp = datetime.fromisoformat(row["recorded_at"])
-            idle = idle_session(root, directory, prior_row, previous, current, stamp)
+            idle = idle_session(
+                root, directory, prior_row, previous, current, stamp, calendar
+            )
             if row != engine.seal_paper_daily_row("simulation", current, stamp, **idle):
                 raise ValueError("changed cash carry")
         else:
             _verify_settlement(
-                root, directory, prior_day, prior_row, previous, current, row
+                root, directory, prior_day, prior_row, previous, current, row, calendar
             )
             if (
                 row["next_phase"] != schedule[current]
@@ -610,10 +622,12 @@ def account(root, directory, day, cutoff):
                 raise ValueError("simulation chain mismatch")
         previous = link
         prior_day, prior_row = current, row
+    if _calendar_at(root, cutoff) != calendar:
+        raise ValueError("calendar changed during account replay")
     return row, link
 
 
-def idle_session(root, directory, prior, link, day, now):
+def idle_session(root, directory, prior, link, day, now, history=None):
     """A sealed non-decision can carry cash only, with no valuation or fill inference."""
     previous = date.fromisoformat(prior["session"])
     paths = (
@@ -630,7 +644,7 @@ def idle_session(root, directory, prior, link, day, now):
         )
     ):
         raise ValueError("cash-only continuity unavailable")
-    schedule = tuple(r for r in engine.verified_paper_schedules(root) if r[0] <= now)
+    schedule = _calendar_at(root, now, history)
     path = directory / f"unassessed-open-{day}.json"
     missing = not path.exists() and not path.is_symlink()
     if missing:
