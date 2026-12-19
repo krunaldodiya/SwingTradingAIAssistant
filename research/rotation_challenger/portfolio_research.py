@@ -13652,7 +13652,10 @@ def paper_warmup_audit(root, day):
 
     roster, evidence, _ = read_nifty500(root, day=day)
     members = {row[0]: symbol for symbol, row in roster.items() if is_supported_eq(row)}
-    return _member_warmup(root, day, members, evidence["same_session_record_sha256"])
+    report, _, _ = _member_warmup(
+        root, day, members, evidence["same_session_record_sha256"]
+    )
+    return report
 
 
 def _member_warmup(root, day, members, roster_digest):
@@ -13660,6 +13663,8 @@ def _member_warmup(root, day, members, roster_digest):
         nse_expected_sessions,
     )
 
+    if len(set(members.values())) != len(members):
+        raise ValueError("ambiguous warm-up symbols")
     expected = {
         date.fromisoformat(key): digest
         for key, digest in json.loads(
@@ -13713,7 +13718,7 @@ def _member_warmup(root, day, members, roster_digest):
         calendar_status = "MATCHED" if retained_calendar == warmup else "DIFFERS"
     except ValueError:
         calendar_status = "INCOMPLETE"
-    return {
+    report = {
         "session": str(day),
         "universe": "NIFTY_500",
         "roster_sha256": roster_digest,
@@ -13723,6 +13728,8 @@ def _member_warmup(root, day, members, roster_digest):
         "status_counts": Counter(row["status"] for row in rows),
         "members": rows,
     }
+    # Keep the exact prices used by this audit local to the caller.
+    return report, bars, accepted[day]
 
 
 def paper_watch_decision(
@@ -13880,7 +13887,7 @@ def _load_watch_inputs(root, day, retained=False):
             if is_supported_eq(row)
         }
         digest = evidence["same_session_record_sha256"]
-    warmup = _member_warmup(
+    warmup, bars, closing_digest = _member_warmup(
         root, day, {isin: name for isin, (name, _) in members.items()}, digest
     )
     missing = warmup["status_counts"].get("recoverable_from_verified_raw", 0)
@@ -13891,6 +13898,8 @@ def _load_watch_inputs(root, day, retained=False):
     archive = NseBhavcopyProvider(storage_root=root)._read_cached_session(day)
     if archive is None:
         raise ValueError("paper watchlist is missing the completed Bhavcopy")
+    if archive.sha256 != closing_digest:
+        raise ValueError("closing archive changed after warm-up audit")
     raw = {
         row.symbol: study.w.prepare_symbol_series(
             [
@@ -13912,13 +13921,6 @@ def _load_watch_inputs(root, day, retained=False):
         and row.isin not in archive.invalid_keys
         and row.symbol not in archive.invalid_keys
     }
-    expected_isins = {symbol: isin for isin, (symbol, _) in members.items()}
-    bars = study.w.load_provider_daily_bars(
-        root,
-        set(expected_isins),
-        provider="nse-bhavcopy",
-        expected_isins=expected_isins,
-    )
     return members, raw, bars, warmup, archive
 
 

@@ -28,3 +28,11 @@ python -m delivery_daily_parity --legacy 2026-12-17
 ```
 
 This read-only wrapper gives both selectors a single retained input snapshot. It reproduced 154 ranked names and matched the 10 saved shortlist names. The original 154-row ranking was never retained. The frozen preview module remains byte-identical for the historical replay. Calling its internal reconstruction directly outside the wrapper still uses the current price loader. Friday's separate ranked diagnostic matched all 164 rows. The independent Daily reference had only 1 verified return and no volatility classification. No broker interaction or change to allocation rules.
+
+## Single price read per review · 19 December 2026 IST
+
+The 301-session audit now passes its adjusted price series to the same review. The second raw close read must match the archive digest admitted during that audit. Repeated calls reload the inputs. No cross-session price cache is used. The standalone warm-up command still returns only its public report.
+
+A local read-only timing sample used the 18 December ranked receipt. Time from entering replay_closing_inputs through close_context and delivery_daily_parity.compare fell from 43.93 s to 35.58 s. The adjusted provider was called twice before (7.74 s and 7.51 s) and once after (7.26 s). The raw archive check still took 17.24 s. Both runs matched the sealed price digest, 164 rankings and 10 shortlisted names, with median 0.530813%. These are individual timings on the same machine, without a claim about average speed or scheduled performance.
+
+[Regression cases](test_delivery_warmup_snapshot.py) cover retained and current inputs, repeat reads, missing adjusted prices, duplicate symbol mappings and a changed closing archive. The next performance check should measure the full account replay across consecutive assessed closes, including the repeated account verification before report display.

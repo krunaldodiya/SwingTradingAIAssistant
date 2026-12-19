@@ -616,9 +616,9 @@ def test_replay_uses_original_completed_scan_not_current_roster(tmp_path, monkey
 
     def audit(root, session, members, digest):
         assert members == {"id": "A"} and digest == "d" * 64 and session == day
-        return {"status_counts": {}, "roster_sha256": digest}
+        return {"status_counts": {}, "roster_sha256": digest}, {"A": []}, "a" * 64
 
-    archive = Row(rows=[], invalid_keys=set())
+    archive = Row(rows=[], invalid_keys=set(), sha256="a" * 64)
     monkeypatch.setattr(engine, "paper_member_evidence", retained)
     monkeypatch.setattr(engine, "_member_warmup", audit, raising=False)
     monkeypatch.setattr(
@@ -627,7 +627,9 @@ def test_replay_uses_original_completed_scan_not_current_roster(tmp_path, monkey
         lambda **kw: Row(_read_cached_session=lambda _: archive),
     )
     monkeypatch.setattr(
-        engine.study.w, "load_provider_daily_bars", lambda *_a, **kw: {"A": []}
+        engine.study.w,
+        "load_provider_daily_bars",
+        lambda *_a, **kw: pytest.fail("duplicate price read"),
     )
     with engine.replay_closing_inputs(tmp_path, day) as inputs:
         assert inputs[0] == prior and inputs[3]["roster_sha256"] == "d" * 64
