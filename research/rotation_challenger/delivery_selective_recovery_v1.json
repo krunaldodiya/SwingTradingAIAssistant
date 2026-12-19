@@ -1,0 +1,584 @@
+{
+  "private": "f41eb01d3d31f1258362b79f89d3966f59f86e92061007a56170170c9e48beea",
+  "source": "0da42a00accb8c2525cabb30afd2c76ddef3c5c74b5284940fff626c62b4f377",
+  "runner": "41f55008f8e641de375256a2cf465d5eade91f3cab89b4bd14eea75bcf1916c4",
+  "results": [
+    {
+      "extra": 0,
+      "account": {
+        "daily": {
+          "depth": {
+            "all": {
+              "sessions": 2961,
+              "below_peak": 2792,
+              "mean_pct": 10.196851086063203,
+              "rms_pct": 12.036941955543286,
+              "at_least_10": 1451,
+              "at_least_20": 209,
+              "at_least_25": 10
+            },
+            "outside": {
+              "sessions": 2309,
+              "below_peak": 2146,
+              "mean_pct": 9.360398811963465,
+              "rms_pct": 11.3298201845502,
+              "at_least_10": 1000,
+              "at_least_20": 150,
+              "at_least_25": 1
+            },
+            "2016-2020": {
+              "sessions": 1238,
+              "below_peak": 1209,
+              "mean_pct": 12.121991788822712,
+              "rms_pct": 13.711831512554525,
+              "at_least_10": 733,
+              "at_least_20": 171,
+              "at_least_25": 10
+            },
+            "2021-2025": {
+              "sessions": 1240,
+              "below_peak": 1129,
+              "mean_pct": 9.012627657423911,
+              "rms_pct": 11.016751829843667,
+              "at_least_10": 541,
+              "at_least_20": 37,
+              "at_least_25": 0
+            }
+          },
+          "episodes": [
+            {
+              "peak": "2015-04-08",
+              "low": "2015-05-07",
+              "recovered": "2015-08-04",
+              "depth_pct": 12.502394031123353,
+              "observed_sessions": 82
+            },
+            {
+              "peak": "2015-08-19",
+              "low": "2016-06-24",
+              "recovered": "2017-04-25",
+              "depth_pct": 26.03824749681945,
+              "observed_sessions": 413
+            },
+            {
+              "peak": "2017-05-16",
+              "low": "2017-09-28",
+              "recovered": "2018-01-03",
+              "depth_pct": 13.940059303358215,
+              "observed_sessions": 160
+            },
+            {
+              "peak": "2018-09-07",
+              "low": "2020-03-23",
+              "recovered": "2020-09-14",
+              "depth_pct": 26.951724173591526,
+              "observed_sessions": 496
+            },
+            {
+              "peak": "2021-06-08",
+              "low": "2021-07-07",
+              "recovered": "2021-08-30",
+              "depth_pct": 11.430166574853137,
+              "observed_sessions": 57
+            },
+            {
+              "peak": "2021-10-14",
+              "low": "2021-12-20",
+              "recovered": "2022-01-14",
+              "depth_pct": 11.212055247384441,
+              "observed_sessions": 63
+            },
+            {
+              "peak": "2022-01-17",
+              "low": "2022-06-20",
+              "recovered": "2023-07-17",
+              "depth_pct": 19.571240036407392,
+              "observed_sessions": 370
+            },
+            {
+              "peak": "2024-02-08",
+              "low": "2024-03-13",
+              "recovered": "2024-07-15",
+              "depth_pct": 17.05356932487622,
+              "observed_sessions": 106
+            },
+            {
+              "peak": "2024-07-31",
+              "low": "2025-04-07",
+              "recovered": "2026-11-30",
+              "depth_pct": 23.429420258385793,
+              "observed_sessions": 578
+            },
+            {
+              "peak": "2026-12-09",
+              "low": "2026-12-14",
+              "recovered": null,
+              "depth_pct": 1.9874426860184526,
+              "observed_sessions": 3
+            }
+          ]
+        },
+        "selective": {
+          "depth": {
+            "all": {
+              "sessions": 2961,
+              "below_peak": 2792,
+              "mean_pct": 9.999893106640311,
+              "rms_pct": 11.917834317511826,
+              "at_least_10": 1436,
+              "at_least_20": 187,
+              "at_least_25": 4
+            },
+            "outside": {
+              "sessions": 2309,
+              "below_peak": 2142,
+              "mean_pct": 8.742759108279783,
+              "rms_pct": 10.764868556959762,
+              "at_least_10": 933,
+              "at_least_20": 130,
+              "at_least_25": 1
+            },
+            "2016-2020": {
+              "sessions": 1238,
+              "below_peak": 1209,
+              "mean_pct": 12.54040740784376,
+              "rms_pct": 14.160477828249919,
+              "at_least_10": 756,
+              "at_least_20": 169,
+              "at_least_25": 4
+            },
+            "2021-2025": {
+              "sessions": 1240,
+              "below_peak": 1131,
+              "mean_pct": 8.711695086027952,
+              "rms_pct": 10.54671995524184,
+              "at_least_10": 526,
+              "at_least_20": 18,
+              "at_least_25": 0
+            }
+          },
+          "episodes": [
+            {
+              "peak": "2015-04-08",
+              "low": "2015-05-07",
+              "recovered": "2015-08-04",
+              "depth_pct": 12.502394031123353,
+              "observed_sessions": 82
+            },
+            {
+              "peak": "2015-08-19",
+              "low": "2016-06-24",
+              "recovered": "2017-04-25",
+              "depth_pct": 26.03824749681945,
+              "observed_sessions": 413
+            },
+            {
+              "peak": "2017-05-16",
+              "low": "2017-09-28",
+              "recovered": "2017-12-19",
+              "depth_pct": 12.689695196406856,
+              "observed_sessions": 150
+            },
+            {
+              "peak": "2018-01-23",
+              "low": "2020-03-23",
+              "recovered": "2020-09-14",
+              "depth_pct": 26.10970223079425,
+              "observed_sessions": 651
+            },
+            {
+              "peak": "2021-06-08",
+              "low": "2021-07-07",
+              "recovered": "2021-08-30",
+              "depth_pct": 11.581697613061053,
+              "observed_sessions": 57
+            },
+            {
+              "peak": "2022-01-17",
+              "low": "2022-06-20",
+              "recovered": "2023-07-19",
+              "depth_pct": 19.455458411209122,
+              "observed_sessions": 372
+            },
+            {
+              "peak": "2024-02-08",
+              "low": "2025-04-07",
+              "recovered": "2026-07-15",
+              "depth_pct": 23.17162122305542,
+              "observed_sessions": 601
+            },
+            {
+              "peak": "2026-12-09",
+              "low": "2026-12-14",
+              "recovered": null,
+              "depth_pct": 2.0134526683253204,
+              "observed_sessions": 3
+            }
+          ]
+        }
+      },
+      "common_periods": {
+        "2018-01-23 to 2020-03-23": {
+          "daily": -25.927054416018823,
+          "selective": -26.10970223079425
+        },
+        "2018-01-23 to 2020-09-14": {
+          "daily": 2.048503275479874,
+          "selective": 1.4612586334938231
+        },
+        "2018-09-07 to 2020-03-23": {
+          "daily": -26.951724173591526,
+          "selective": -24.969396228980735
+        },
+        "2018-09-07 to 2020-09-14": {
+          "daily": 0.6368405653289742,
+          "selective": 3.0270512431365995
+        }
+      },
+      "windows": {
+        "annual": {
+          "2016": {
+            "delta_return_pp": 0.07166219539890051,
+            "dd_reduction_pp": 0.0
+          },
+          "2017": {
+            "delta_return_pp": 5.290492786075003,
+            "dd_reduction_pp": 1.2503641069513591
+          },
+          "2018": {
+            "delta_return_pp": -2.7088041749955423,
+            "dd_reduction_pp": -1.2491761073711345
+          },
+          "2019": {
+            "delta_return_pp": -0.7175941763286842,
+            "dd_reduction_pp": -0.13212022565617687
+          },
+          "2020": {
+            "delta_return_pp": 3.470508890047988,
+            "dd_reduction_pp": 1.6266024802941175
+          },
+          "2021": {
+            "delta_return_pp": 10.757615541456879,
+            "dd_reduction_pp": -0.15153103820791536
+          },
+          "2022": {
+            "delta_return_pp": -0.5306891748733329,
+            "dd_reduction_pp": 0.11578162519827018
+          },
+          "2023": {
+            "delta_return_pp": 0.07825832964039137,
+            "dd_reduction_pp": -0.11322831855333959
+          },
+          "2024": {
+            "delta_return_pp": -1.1372375378910728,
+            "dd_reduction_pp": -2.600902733919238
+          },
+          "2025": {
+            "delta_return_pp": 2.437563447959268,
+            "dd_reduction_pp": -0.3413783185045567
+          }
+        },
+        "rolling": {
+          "windows": 2227,
+          "better_return": 1388,
+          "smaller_loss": 909,
+          "both_material": 380,
+          "both_worse_material": 270,
+          "mean": {
+            "delta_return_pp": 1.4467694631013561,
+            "dd_reduction_pp": -0.27199477588239224
+          }
+        }
+      }
+    },
+    {
+      "extra": 25,
+      "account": {
+        "daily": {
+          "depth": {
+            "all": {
+              "sessions": 2961,
+              "below_peak": 2821,
+              "mean_pct": 11.571346557455684,
+              "rms_pct": 13.468364941243784,
+              "at_least_10": 1685,
+              "at_least_20": 384,
+              "at_least_25": 29
+            },
+            "outside": {
+              "sessions": 2259,
+              "below_peak": 2123,
+              "mean_pct": 10.714742447705504,
+              "rms_pct": 12.71274918120387,
+              "at_least_10": 1204,
+              "at_least_20": 291,
+              "at_least_25": 9
+            },
+            "2016-2020": {
+              "sessions": 1238,
+              "below_peak": 1224,
+              "mean_pct": 13.75594264621116,
+              "rms_pct": 15.273516136932253,
+              "at_least_10": 817,
+              "at_least_20": 225,
+              "at_least_25": 29
+            },
+            "2021-2025": {
+              "sessions": 1240,
+              "below_peak": 1136,
+              "mean_pct": 9.89627586279399,
+              "rms_pct": 12.113294614817843,
+              "at_least_10": 592,
+              "at_least_20": 127,
+              "at_least_25": 0
+            }
+          },
+          "episodes": [
+            {
+              "peak": "2015-04-08",
+              "low": "2015-05-07",
+              "recovered": "2015-08-04",
+              "depth_pct": 12.642181310099069,
+              "observed_sessions": 82
+            },
+            {
+              "peak": "2015-08-19",
+              "low": "2016-06-24",
+              "recovered": "2018-01-04",
+              "depth_pct": 27.27670235291372,
+              "observed_sessions": 588
+            },
+            {
+              "peak": "2018-01-23",
+              "low": "2018-03-23",
+              "recovered": "2018-08-31",
+              "depth_pct": 10.128164793296893,
+              "observed_sessions": 150
+            },
+            {
+              "peak": "2018-09-07",
+              "low": "2020-03-23",
+              "recovered": "2020-11-24",
+              "depth_pct": 29.662584180371383,
+              "observed_sessions": 546
+            },
+            {
+              "peak": "2021-06-08",
+              "low": "2021-07-07",
+              "recovered": "2021-08-30",
+              "depth_pct": 11.604211944314383,
+              "observed_sessions": 57
+            },
+            {
+              "peak": "2021-10-14",
+              "low": "2021-12-20",
+              "recovered": "2022-01-14",
+              "depth_pct": 11.202695141810572,
+              "observed_sessions": 63
+            },
+            {
+              "peak": "2022-01-17",
+              "low": "2023-03-16",
+              "recovered": "2023-08-07",
+              "depth_pct": 20.460620988472687,
+              "observed_sessions": 385
+            },
+            {
+              "peak": "2024-02-08",
+              "low": "2024-03-13",
+              "recovered": "2024-07-30",
+              "depth_pct": 17.507072845230653,
+              "observed_sessions": 116
+            },
+            {
+              "peak": "2024-07-31",
+              "low": "2025-04-07",
+              "recovered": null,
+              "depth_pct": 24.78935267131385,
+              "observed_sessions": 588
+            }
+          ]
+        },
+        "selective": {
+          "depth": {
+            "all": {
+              "sessions": 2961,
+              "below_peak": 2813,
+              "mean_pct": 11.365258616007543,
+              "rms_pct": 13.308455110140432,
+              "at_least_10": 1601,
+              "at_least_20": 389,
+              "at_least_25": 21
+            },
+            "outside": {
+              "sessions": 2259,
+              "below_peak": 2114,
+              "mean_pct": 10.172584355065293,
+              "rms_pct": 12.200959028444073,
+              "at_least_10": 1076,
+              "at_least_20": 216,
+              "at_least_25": 9
+            },
+            "2016-2020": {
+              "sessions": 1238,
+              "below_peak": 1220,
+              "mean_pct": 13.943919789011929,
+              "rms_pct": 15.525941891494089,
+              "at_least_10": 801,
+              "at_least_20": 304,
+              "at_least_25": 21
+            },
+            "2021-2025": {
+              "sessions": 1240,
+              "below_peak": 1138,
+              "mean_pct": 9.895729187658992,
+              "rms_pct": 11.93417003387252,
+              "at_least_10": 619,
+              "at_least_20": 77,
+              "at_least_25": 0
+            }
+          },
+          "episodes": [
+            {
+              "peak": "2015-04-08",
+              "low": "2015-05-07",
+              "recovered": "2015-08-04",
+              "depth_pct": 12.642181310099069,
+              "observed_sessions": 82
+            },
+            {
+              "peak": "2015-08-19",
+              "low": "2016-06-24",
+              "recovered": "2017-12-19",
+              "depth_pct": 27.27670235291372,
+              "observed_sessions": 577
+            },
+            {
+              "peak": "2018-01-23",
+              "low": "2020-03-23",
+              "recovered": "2020-11-23",
+              "depth_pct": 28.34314821731003,
+              "observed_sessions": 700
+            },
+            {
+              "peak": "2021-06-08",
+              "low": "2021-07-07",
+              "recovered": "2021-08-30",
+              "depth_pct": 11.885761861314531,
+              "observed_sessions": 57
+            },
+            {
+              "peak": "2021-10-14",
+              "low": "2021-12-20",
+              "recovered": "2022-01-14",
+              "depth_pct": 11.194650706487263,
+              "observed_sessions": 63
+            },
+            {
+              "peak": "2022-01-17",
+              "low": "2023-03-16",
+              "recovered": "2023-08-08",
+              "depth_pct": 20.843165246790388,
+              "observed_sessions": 386
+            },
+            {
+              "peak": "2024-02-08",
+              "low": "2025-04-07",
+              "recovered": "2026-12-01",
+              "depth_pct": 24.934078612141636,
+              "observed_sessions": 696
+            },
+            {
+              "peak": "2026-12-09",
+              "low": "2026-12-14",
+              "recovered": null,
+              "depth_pct": 2.0541457115270436,
+              "observed_sessions": 3
+            }
+          ]
+        }
+      },
+      "common_periods": {
+        "2018-01-23 to 2020-03-23": {
+          "daily": -29.365793603188877,
+          "selective": -28.34314821731003
+        },
+        "2018-01-23 to 2020-11-23": {
+          "daily": 0.1081065533275577,
+          "selective": 1.555992406162905
+        },
+        "2018-01-23 to 2020-11-24": {
+          "daily": 0.7427782375864953,
+          "selective": 2.1865874454391294
+        },
+        "2018-09-07 to 2020-03-23": {
+          "daily": -29.662584180371383,
+          "selective": -26.673193985064575
+        },
+        "2018-09-07 to 2020-11-23": {
+          "daily": -0.3125273610353772,
+          "selective": 3.922742481129608
+        },
+        "2018-09-07 to 2020-11-24": {
+          "daily": 0.3194775618185493,
+          "selective": 4.5680334612471345
+        }
+      },
+      "windows": {
+        "annual": {
+          "2016": {
+            "delta_return_pp": 0.07949129054782311,
+            "dd_reduction_pp": 0.0
+          },
+          "2017": {
+            "delta_return_pp": 5.454317312565351,
+            "dd_reduction_pp": 1.4034011863408598
+          },
+          "2018": {
+            "delta_return_pp": -2.5627807375198746,
+            "dd_reduction_pp": -1.9137153542740464
+          },
+          "2019": {
+            "delta_return_pp": 0.6824671467033021,
+            "dd_reduction_pp": 0.13796446733225132
+          },
+          "2020": {
+            "delta_return_pp": 4.4895162023108846,
+            "dd_reduction_pp": 1.2785963959878295
+          },
+          "2021": {
+            "delta_return_pp": 7.872359254538864,
+            "dd_reduction_pp": -0.28154991700014875
+          },
+          "2022": {
+            "delta_return_pp": 0.010318622422158974,
+            "dd_reduction_pp": -0.2547127435285219
+          },
+          "2023": {
+            "delta_return_pp": 0.2088618104365878,
+            "dd_reduction_pp": -0.14088048791170493
+          },
+          "2024": {
+            "delta_return_pp": -0.7645711200634002,
+            "dd_reduction_pp": -2.218907433650674
+          },
+          "2025": {
+            "delta_return_pp": 2.510494596029586,
+            "dd_reduction_pp": 0.014643918211618256
+          }
+        },
+        "rolling": {
+          "windows": 2227,
+          "better_return": 1514,
+          "smaller_loss": 792,
+          "both_material": 379,
+          "both_worse_material": 223,
+          "mean": {
+            "delta_return_pp": 1.6800846006851091,
+            "dd_reduction_pp": -0.23545685851536363
+          }
+        }
+      }
+    }
+  ]
+}
