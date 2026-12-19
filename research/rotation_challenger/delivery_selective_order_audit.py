@@ -52,6 +52,18 @@ def confirm(view, buys, sales):
         raise ValueError("cash mismatch")
 
 
+def confirm_veto(original, revised, symbol, buys, sales):
+    confirm(revised, buys, sales)
+    expected_rows = [
+        {**row, "action": "BLOCKED", "share_delta": None}
+        if row["symbol"] == symbol
+        else row
+        for row in original["decisions"]
+    ]
+    if revised["decisions"] != expected_rows:
+        raise ValueError("incorrect veto decision")
+
+
 def check(row, model, eligible):
     case = row["case"]
     receipt = model.evening(case)
@@ -81,14 +93,15 @@ def check(row, model, eligible):
         raise ValueError("share mismatch")
     if buys:
         changed = states.copy()
-        del changed[buys[0]["symbol"]]
-        confirm(model.project(receipt, case, changed), buys[1:], sales)
+        s = buys[0]["symbol"]
+        del changed[s]
+        confirm_veto(view, model.project(receipt, case, changed), s, buys[1:], sales)
     if sales:
         changed = states.copy()
         remaining = sales.copy()
         s = next(iter(sales))
         del changed[s], remaining[s]
-        confirm(model.project(receipt, case, changed), buys, remaining)
+        confirm_veto(view, model.project(receipt, case, changed), s, buys, remaining)
     return Counter(
         reviews=1,
         eligible=int(eligible),
@@ -148,6 +161,11 @@ def calculate():
         if doc["source"] != capture.SOURCE or doc["runner"] != manifest["runner"]:
             raise ValueError("wrong source")
         row = evaluate(doc["records"], ref)
+        if (
+            row["orders"]["marked"] != info["marked"]
+            or row["orders"]["reviews"] != info["cases"]
+        ):
+            raise ValueError("capture totals differ")
         results.append(row)
         print(row, flush=True)
     return {

@@ -77,3 +77,55 @@ def test_no_reference_drift():
     audit.capture.matched(account, account)
     with pytest.raises(ValueError, match="changed"):
         audit.capture.matched({**account, "fills_sha256": "other"}, account)
+
+
+def test_capture_verifies_each_transition_and_terminal():
+    days = ["2026-12-10", "2026-12-11", "2026-12-14"]
+    daily = [[d] for d in days]
+    flags = dict.fromkeys(days, False)
+    cases = [
+        {"case": {"session": a, "following": b}}
+        for a, b in zip(days[:-1], days[1:], strict=True)
+    ]
+    stats = {"reviews": 3, "changed": 0}
+    ref = {"selective_counts": stats.copy()}
+    note = {"results": {"captured": 2, "terminal": 1}}
+    verify = audit.capture.validate_capture
+    verify(daily, flags, cases, stats, ref, note)
+    with pytest.raises(ValueError, match="case count"):
+        verify(daily, flags, cases[:-1], stats, ref, note)
+    grouped = cases[::-1]
+    verify(daily, flags, grouped, stats, ref, note)
+    assert grouped == cases
+    with pytest.raises(ValueError, match="plan calendar"):
+        verify(daily, flags, [cases[0], cases[0]], stats, ref, note)
+    with pytest.raises(ValueError, match="Daily calendar"):
+        verify(daily[::-1], flags, cases, stats, ref, note)
+    with pytest.raises(ValueError, match="missing plans"):
+        verify(daily, flags, cases, stats, ref, {"results": {"captured": 3}})
+    with pytest.raises(ValueError, match="selective counts"):
+        verify(daily, flags, cases, {"reviews": 3}, ref, note)
+    cases[0]["case"]["following"] = days[-1]
+    with pytest.raises(ValueError, match="plan calendar"):
+        verify(daily, flags, cases, stats, ref, note)
+
+
+@pytest.mark.parametrize("symbol", ["A", "C"])
+def test_veto_cannot_leave_a_recommendation_or_change_other_decisions(symbol):
+    row, model = setup_case(0)
+    case = row["case"]
+    receipt = model.evening(case)
+    states = case["action_states"].copy()
+    original = model.project(receipt, case, states)
+    del states[symbol]
+    revised = model.project(receipt, case, states)
+    buys, sales = audit.expected(row)
+    sales.pop(symbol, None)
+    buys = [r for r in buys if r["symbol"] != symbol]
+    audit.confirm_veto(original, revised, symbol, buys, sales)
+    for affected in (symbol, "B"):
+        altered = deepcopy(revised)
+        target = next(r for r in altered["decisions"] if r["symbol"] == affected)
+        target["share_delta"] = 999
+        with pytest.raises(ValueError, match="veto"):
+            audit.confirm_veto(original, altered, symbol, buys, sales)

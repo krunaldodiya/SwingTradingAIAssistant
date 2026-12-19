@@ -36,21 +36,39 @@ def matched(actual, expected):
         raise ValueError("changed corrected account")
 
 
-def capture(args, prepared, features, reference, ranks, regimes):
+def validate_capture(daily, flags, cases, stats, reference, note):
+    days = [r[0] for r in daily]
+    if dict(stats) != reference["selective_counts"]:
+        raise ValueError(f"different selective counts {stats}")
+    if days != list(flags) or len(days) != stats["reviews"]:
+        raise ValueError(f"Daily calendar mismatch {len(days)} vs {len(flags)}")
+    if note["results"] != {"captured": len(days) - 1, "terminal": 1}:
+        raise ValueError(f"missing plans {note}")
+    if len(cases) != len(days) - 1:
+        raise ValueError(f"case count mismatch {len(cases)} vs {len(days) - 1}")
+    # The simulator visits each allocation separately. Align by the recorded
+    # date only after capture, without changing the ordering inside a plan.
+    cases.sort(key=lambda row: row["case"]["session"])
+    for i, row in enumerate(cases):
+        case = row["case"]
+        if [case["session"], case["following"]] != days[i : i + 2]:
+            raise ValueError(f"plan calendar mismatch at index {i}")
+
+
+def capture(args, prepared, features, reference, ranks):
     audit = loader()
     extra = reference["extra"]
     notes = []
     cases = []
     framework = trial.framework
-    annual = trial.study.annual_balances
+    eligibility = trial.sizing.eligibility
     daily = []
 
-    def record(days, curve, fills, terminal):
-        daily.extend(
-            [str(d), nav, 0, 0, regimes[d][0]]
-            for d, nav in zip(days, curve[1:], strict=True)
-        )
-        return annual(days, curve, fills, terminal)
+    def record(account):
+        if daily or account["capital"] != args[5]:
+            raise ValueError("unexpected Daily history")
+        daily.extend(account["daily"])
+        return eligibility(account)
 
     def collect(_shadow, case, _profile, weights, result, stress):
         sales, buys = result
@@ -68,7 +86,7 @@ def capture(args, prepared, features, reference, ranks, regimes):
     factory, replay = audit.observers(notes, SimpleNamespace(RETENTION="selective"))
     engine = args[0]
     with patch.object(engine, "rank_first_order_provenance", return_value=ranks):
-        with patch.object(trial.study, "annual_balances", record):
+        with patch.object(trial.sizing, "eligibility", record):
             base, _, flags = trial.simulate(args, prepared, features, extra)
         matched(base, reference["daily"])
         with (
@@ -79,13 +97,7 @@ def capture(args, prepared, features, reference, ranks, regimes):
             result, stats, _ = trial.simulate(args, prepared, features, extra, flags)
     matched(result, reference["selective"])
     (note,) = notes
-    if (
-        stats != reference["selective_counts"]
-        or note["results"] != {"captured": len(daily) - 1, "terminal": 1}
-        or [row["case"]["session"] for row in cases] != list(flags)[:-1]
-        or [r[0] for r in daily] != list(flags)
-    ):
-        raise ValueError(f"missing plans {note}")
+    validate_capture(daily, flags, cases, stats, reference, note)
     records = {
         "extra": extra,
         "capital": args[5],
@@ -117,10 +129,7 @@ def experiment(args, prepared, _ranks):
     ranks = engine.rank_first_order_provenance(
         features, panel[0], review_indices=range(len(panel[-1]))
     )
-    regimes = engine.daily_retention_decision_regimes(features, ranks[0])
-    return [
-        capture(args, prepared, features, r, ranks, regimes) for r in doc["results"]
-    ]
+    return [capture(args, prepared, features, r, ranks) for r in doc["results"]]
 
 
 def main(repo):
