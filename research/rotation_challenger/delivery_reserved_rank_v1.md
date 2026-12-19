@@ -1,0 +1,9 @@
+# Do funded additions to slipping holdings underperform?
+
+## Protocol · 19 December 2026 IST
+
+Use the fixed [common-peer rank definition](delivery_rank_movement_v1.md), unchanged 20-session labels and same significance screen. First reproduce the original four comparisons. Link the [corrected plan capture](delivery_amended_audit_v1.md) by date and security. Count a reservation only with positive integer shares, matching cost and a positive modeled price limit. Check total purchases and account NAV. Keep all private data in the existing data root.
+
+1. Primary sample includes shortlisted reservations in already-held companies. Include holdings in any allocation using the same close-date issuer test. Separately show additions to shares held inside the reviewed allocation and purchases with holdings elsewhere only. Unmatched names outside the shortlist, unknown ownership and new companies are outside the addition comparison. Reconcile reservation counts and values.
+2. Compare improving versus slipping within the same evening using equal weight across evenings. Repeat with each side weighted internally by the maximum cash reserved including modeled charges. Report 2016–25, both halves, dates below the Daily reference's prior year-end, remaining dates, exclusion of 2021, matched rank bands, 21 offsets and partial 2026 separately. Do not use fill status to select exposures. For the primary group require both cost cases to exceed or equal +1 point in mean return with directional consistency in halves, excluding 2021 and matching current rank bands before considering a portfolio test.
+3. These are simulated reservations. Labels remain standardized hypothetical purchases. Weighting does not establish actual fill sizes, realized profits or portfolio effects. No optimization or rule change based solely on this sample.
