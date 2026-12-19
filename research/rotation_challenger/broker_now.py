@@ -191,23 +191,8 @@ def snapshot(root, source=None):
     if state == "OPEN" and not gaps:
         session = scenario.evidence(root, day, start, proof, members, owned)
     quotes = observations(checks) if state == "OPEN" and not gaps else {}
-    context.confirm_snapshot(client, sections, funds)
-    again = datetime.now(UTC)
-    if daily.audit.audit(root, day, now=again) != proof:
-        raise ValueError("ranking changed during account review")
-    if session is not None and session != scenario.evidence(
-        root, day, datetime.now(UTC), proof, members, owned
-    ):
-        raise ValueError("changed morning or action evidence")
-    end = datetime.now(UTC)
-    if (
-        end < again
-        or again < start
-        or start.astimezone(IST).date() != end.astimezone(IST).date()
-        or latest(root, end) != (day, state, gaps)
-    ):
-        raise ValueError("market session changed during review")
-    _marks(root, quotes, start, end, result, checks)
+    calculated_at = datetime.now(UTC)
+    _marks(root, quotes, start, calculated_at, result, checks)
     scenario_result = scenario.calculate(
         session,
         result,
@@ -222,8 +207,25 @@ def snapshot(root, source=None):
         quotes,
         inputs,
         day,
-        end,
+        calculated_at,
     )
+    context.confirm_snapshot(client, sections, funds)
+    again = datetime.now(UTC)
+    if daily.audit.audit(root, day, now=again) != proof:
+        raise ValueError("ranking changed during account review")
+    if session is not None and session != scenario.evidence(
+        root, day, datetime.now(UTC), proof, members, owned
+    ):
+        raise ValueError("changed morning or action evidence")
+    end = datetime.now(UTC)
+    if (
+        end < again
+        or again < calculated_at
+        or calculated_at < start
+        or start.astimezone(IST).date() != end.astimezone(IST).date()
+        or latest(root, end) != (day, state, gaps)
+    ):
+        raise ValueError("market session changed during review")
     if session is not None:
         _validate_end(session, result, checks, quotes, start, end)
     return {

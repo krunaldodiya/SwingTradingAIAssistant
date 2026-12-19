@@ -274,3 +274,67 @@ def test_morning_removed_after_quotes(market, monkeypatch):
     monkeypatch.setattr(now, "observations", changed)
     with pytest.raises(ValueError, match="changed morning"):
         market.check()
+
+
+@pytest.mark.parametrize("change", ["funds", "morning", "notice"])
+def test_changes_during_calculation_with_fresh_quote(market, monkeypatch, change):
+    calculate = now.scenario.calculate
+    original = now.engine.paper_daily_action_states
+
+    def replaced(*args):
+        states = original(*args)
+        if args[-1] >= market.monday_open:
+            states["A"] = "KNOWN_ACTION_ON_NEXT_SESSION"
+        return states
+
+    def late(*args):
+        result = calculate(*args)
+        assert result["changes"]
+        if change == "funds":
+            market.ceiling -= 1
+        elif change == "morning":
+            market.morning.unlink()
+        else:
+            monkeypatch.setattr(now.engine, "paper_daily_action_states", replaced)
+        return result
+
+    monkeypatch.setattr(now.scenario, "calculate", late)
+    with pytest.raises(ValueError, match="cash changed|changed morning"):
+        market.check()
+
+
+def test_partial_sale_uses_bid_and_keeps_unfilled_inventory(market):
+    fx = market
+    isin = fx.members["A"]
+    fx.holdings.append(
+        SimpleNamespace(
+            symbol="A-EQ",
+            isin=isin,
+            quantity=1000,
+            t1_quantity=0,
+            last_price=100,
+            current=100000,
+            pnl_pct=None,
+        )
+    )
+    del fx.source["open_lots"]
+    fx.source.update(
+        initial_cash_paise=fx.source["cash_paise"].copy(),
+        executions=[],
+        opening_statement={
+            "session": str(fx.friday),
+            "account_id": "test",
+            "pending": [],
+            "settled_cash_paise": 10000000,
+            "positions": [{"symbol": "A", "isin": isin, "settled_shares": 1000}],
+            "assignments": [
+                {"lot_id": "seed", "isin": isin, "allocation": "0", "shares": 1000}
+            ],
+        },
+    )
+    fx.ask = 102
+    rows = {r["symbol"]: r for r in fx.check()["changes"]}
+    assert rows["A"]["assumed_price_inr"] == "99"
+    assert rows["A"]["scenario_change"] == -5
+    assert rows["A"]["shares_if_filled"] == 995
+    assert rows["B"]["scenario_change"] == 4
