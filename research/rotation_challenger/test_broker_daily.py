@@ -46,6 +46,7 @@ def scheduled(default_ranked_weekend, monkeypatch):  # noqa: F811
     fx.limitations = ()
     fx.logins = []
     fx.holdings = []
+    fx.members = fx.case.identities
 
     class Client:
         def funds_evidence(self):
@@ -245,3 +246,43 @@ def test_late_veto_outside_shortlist(scheduled, monkeypatch, delta):
     monkeypatch.setattr(daily, "pair", late_notice)
     with pytest.raises(ValueError, match="changed company action evidence"):
         daily.review(fx.root, fx.source)
+
+
+def test_documented_inception_marks_existing_position_as_addition(scheduled):
+    fx = scheduled
+    isin = fx.members["A"]
+    fx.holdings.append(
+        Row(
+            symbol="A-EQ",
+            isin=isin,
+            quantity=5,
+            t1_quantity=0,
+            last_price=100,
+            current=500,
+            pnl_pct=None,
+        )
+    )
+    source = fx.source
+    del source["open_lots"]
+    source.update(
+        initial_cash_paise=source["cash_paise"].copy(),
+        executions=[],
+        opening_statement={
+            "session": str(fx.friday),
+            "account_id": "test",
+            "pending": [],
+            "settled_cash_paise": 10000000,
+            "positions": [{"symbol": "A", "isin": isin, "settled_shares": 5}],
+            "assignments": [
+                {"lot_id": "seed", "isin": isin, "allocation": "5", "shares": 5}
+            ],
+        },
+    )
+    report = daily.review(fx.root, source)
+    assert report["orders"] == []
+    a, b = report["candidates"]
+    assert a["assessment"] == "ADD" and b["assessment"] == "BUY"
+    assert a["held_shares"] == "5" and a["modeled_delta"] > 0
+    fx.holdings[0].quantity = 4
+    with pytest.raises(ValueError, match="holdings"):
+        daily.review(fx.root, source)

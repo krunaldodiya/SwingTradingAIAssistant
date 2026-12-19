@@ -110,3 +110,21 @@ The private check previously recognized an identical ISIN or symbol, but another
 Report other securities of the same issuer already held and other candidates separately. Only the former counts as current exposure. An unresolved issuer identity or more than 1 symbol for the same issuer among the shortlist and active holdings requires reconciliation before account sizing. This conservative account check runs before reservations, so it also covers a candidate that might ultimately go unfunded. Keep all other account blockers visible. A holding of the exact same security in multiple allocations still uses the existing addition and partial-exit checks.
 
 The 18 December sealed ranking had 164 supported distinct issuer keys and 10 distinct keys in the shortlist. That check used the dated public roster only. It makes no claim about current broker holdings or future list composition.
+
+## Starting with existing holdings · 19 December 2026 IST
+
+The private reader can start from an externally documented allocation of settled shares at the first review close. This supports positions acquired before the strategy began. It does not infer strategy membership, assign holdings, create purchases or change the simulated portfolio. Missing assignments still prevent sizing.
+
+Use the private execution-history input above, including initial_cash_paise, cash_paise and executions. The executions array is empty at inception. Add an opening_statement object with the following fields.
+
+| Field | Required evidence |
+|---|---|
+| account_id and session | Same registered account and canonical phase_zero trading date |
+| pending | Empty list |
+| settled_cash_paise | Nonnegative integer matching the total of all 4 documented initial cash allocations |
+| positions | Nonempty list of unique symbol and isin pairs with positive integer settled_shares. Each must match the review roster. No duplicate symbols or identities. |
+| assignments | List containing lot_id, isin, allocation and shares. Each lot ID is unique across assignments and later fills. Use an explicit allocation key from 0, 5, 10 or 15 as a string. All shares must be assigned exactly once by identity and quantity. |
+
+Each later sale references the opening lot ID or an actual earlier buy fill ID in sold_lots. A single sale cannot reduce another allocation. The opening date is the start of strategy accounting, never a purchase date. Preserve the original statement when appending later fills. A changed source changes the ledger digest even when ending quantities agree. This binds a paired review but cannot authenticate external assignments or enforce continuity across independent invocations. No account history is stored by the reader.
+
+The current roster cannot establish old identity changes. Unsupported transfers, splits, unsettled positions or unrecorded capital changes require separate reconciliation. The broker check still requires current matching cash and holdings, dated prices, identity, activity and action clearance. Synthetic tests cover a pre-existing holding in a different allocation, partial and complete sales of an opening lot, and an independent share discrepancy. No real statement has been admitted.

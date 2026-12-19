@@ -210,3 +210,101 @@ def test_no_reuse_of_unsettled_sale(monkeypatch):
     args[0]["cash_paise"]["0"] = 1
     with pytest.raises(ValueError, match="unfunded"):
         handoff.prepare(*args)
+
+
+def inception(monkeypatch):
+    source, account, day, cal, _ = history(monkeypatch)
+    isin = "INE001A01010"
+    for event in source["executions"]:
+        event["isin"] = isin
+    source["opening_statement"] = {
+        "session": source["phase_zero"],
+        "account_id": account.account_id,
+        "pending": [],
+        "settled_cash_paise": sum(source["initial_cash_paise"].values()),
+        "positions": [{"isin": isin, "symbol": "A", "settled_shares": 7}],
+        "assignments": [
+            {"lot_id": "start", "isin": isin, "allocation": "0", "shares": 4},
+            {"lot_id": "second", "isin": isin, "allocation": "10", "shares": 3},
+        ],
+    }
+    return source, account, day, cal, {isin: ("A", "Industry")}
+
+
+@pytest.mark.parametrize("sold", [1, 4])
+def test_inception_followed_by_buys_and_sale(monkeypatch, sold):
+    args = inception(monkeypatch)
+    source = args[0]
+    event = source["executions"][-1]
+    event.update(shares=sold, sold_lots={"start": sold}, net_paise=100 * sold)
+    source["cash_paise"]["0"] += 100 * (sold - 1)
+    first = handoff.prepare(*args)
+    assert handoff.prepare(*args) == first
+    assert first["allocations"]["0"]["book"] == {"A": 9 - sold}
+    assert first["allocations"]["5"]["book"] == {"A": 2}
+    assert first["allocations"]["10"]["book"] == {"A": 3}
+    assert first["allocations"]["15"]["book"] == {}
+    held = SimpleNamespace(quantity=14 - sold, isin="INE001A01010", t1_quantity=0)
+    cash = str(10 + sold - 1) + ".01"
+    broker_review.reconcile_ledger(
+        first, first["session"], {"A": held}, {"A": (held.isin, "Industry")}, cash
+    )
+    held.quantity += 1
+    with pytest.raises(ValueError, match="holdings"):
+        broker_review.reconcile_ledger(
+            first, first["session"], {"A": held}, {"A": (held.isin, "Industry")}, cash
+        )
+
+
+@pytest.mark.parametrize(
+    ("section", "change"),
+    [
+        ("statement", {"account_id": "wrong"}),
+        ("statement", {"session": "2026-12-11"}),
+        ("statement", {"pending": [1]}),
+        ("statement", {"settled_cash_paise": 1602}),
+        ("statement", {"assignments": []}),
+        ("statement", {"positions": []}),
+        ("position", {"settled_shares": True}),
+        ("position", {"symbol": "Z"}),
+        ("position", {"isin": "wrong"}),
+        ("assignment", {"shares": 3}),
+        ("assignment", {"shares": 5}),
+        ("assignment", {"shares": True}),
+        ("assignment", {"allocation": "1"}),
+        ("assignment", {"lot_id": "second"}),
+        ("assignment", {"lot_id": "one"}),
+        ("assignment", {"isin": "wrong"}),
+        ("sale", {"sold_lots": {"second": 1}}),
+        ("sale", {"sold_lots": {"start": 5}, "shares": 5}),
+    ],
+)
+def test_opening_assignment_mismatch(monkeypatch, section, change):
+    args = inception(monkeypatch)
+    source = args[0]
+    statement = source["opening_statement"]
+    target = {
+        "statement": statement,
+        "assignment": statement["assignments"][0],
+        "position": statement["positions"][0],
+        "sale": source["executions"][-1],
+    }[section]
+    target.update(change)
+    with pytest.raises(ValueError):
+        handoff.prepare(*args)
+
+
+def test_opening_record_change_binds_identical_final_books(monkeypatch):
+    args = inception(monkeypatch)
+    original = handoff.prepare(*args)
+    args[0]["opening_statement"]["assignments"][0]["lot_id"] = "different-source"
+    changed = handoff.prepare(*args)
+    assert original["allocations"] == changed["allocations"]
+    assert original["opening_history_digest"] != changed["opening_history_digest"]
+
+
+def test_no_combined_open_lots_and_statement(monkeypatch):
+    args = inception(monkeypatch)
+    args[0]["open_lots"] = []
+    with pytest.raises(ValueError):
+        handoff.prepare(*args)
