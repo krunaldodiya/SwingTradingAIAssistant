@@ -42,6 +42,7 @@ def latest(root, now):
             raise ValueError("conflicting market calendar")
         state = state or status
         for path in (
+            root / "daily-scan" / f"scan-{day}.json",
             directory / f"paper-rank-first-{day}.json",
             root / "daily-scan" / f"rank-first-evening-{day}.json",
         ):
@@ -117,11 +118,11 @@ def snapshot(root):
     )
     for item, check in zip(result["shortlist"], checks, strict=True):
         item.update(rank=check["rank"], decision_close=check["decision_close"])
+    quotes = observations(checks) if state == "OPEN" and not gaps else {}
+    context.confirm_snapshot(client, sections, funds)
     again = datetime.now(UTC)
     if daily.audit.audit(root, day, now=again) != proof:
         raise ValueError("ranking changed during account review")
-    quotes = observations(checks) if state == "OPEN" and not gaps else {}
-    context.confirm_snapshot(client, sections, funds)
     end = datetime.now(UTC)
     if (
         end < again

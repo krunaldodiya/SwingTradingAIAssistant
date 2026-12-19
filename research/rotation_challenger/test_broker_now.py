@@ -56,12 +56,11 @@ def test_changed_account_rejected(request_case, monkeypatch):
         now.review(fx.root)
 
 
-def test_newer_unverified_scan_rejected(request_case):
+@pytest.mark.parametrize("prefix", ["rank-first-evening", "scan"])
+def test_newer_unverified_scan_rejected(request_case, prefix):
     fx = request_case
     fx.case.clock.current = fx.monday_open - timedelta(days=2)
-    path = (
-        fx.evening.parent / f"rank-first-evening-{fx.friday + timedelta(days=1)}.json"
-    )
+    path = fx.evening.parent / f"{prefix}-{fx.friday + timedelta(days=1)}.json"
     path.write_text("{}")
     with pytest.raises(ValueError, match="newer ranking"):
         now.review(fx.root)
@@ -88,3 +87,18 @@ def test_current_mark_binds_session_and_security(request_case):
     assert now.mark(quote, dict(check, symbol="B"), opening, end, end) is None
     quote.last_trade_time_millis -= 86400000
     assert now.mark(quote, check, opening, end, end) is None
+
+
+def test_replaced_ranking_during_final_account_read(request_case, monkeypatch):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open
+    check = now.context.confirm_snapshot
+
+    def replaced(*args):
+        check(*args)
+        fx.evening.write_text("{}")
+
+    monkeypatch.setattr(now.context, "confirm_snapshot", replaced)
+    with pytest.raises(ValueError, match="projection"):
+        now.review(fx.root)
+    assert len(fx.logins) == 1
