@@ -10,9 +10,12 @@ from test_practical_gates import (  # noqa: F401
     native_daily_paper,
 )
 
+_read_actions = now.engine.paper_action_observations
+
 
 @pytest.fixture
 def request_case(scheduled, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(now.engine, "paper_action_observations", _read_actions)
     monkeypatch.setattr(now, "datetime", scheduled.case.clock)
     monkeypatch.setattr(now, "observations", lambda checks: {})
     return scheduled
@@ -139,6 +142,10 @@ def test_reconcile_current_account_even_with_other_blockers(request_case, days):
         "PAYOUT_USAGE_UNVERIFIED",
         "unsettled",
     } <= set(changed["sizing_blockers"])
+    assert (
+        changed["existing_positions"][0]["retained_action_check"]
+        == changed["candidates"][0]["retained_action_check"]
+    )
     assert changed["existing_positions"][0]["allocation_issues"] == [
         "ABSENT_FROM_LEDGER",
         "UNSETTLED",
@@ -353,3 +360,54 @@ def test_unpaired_display_expires_during_account_confirmation(market, monkeypatc
     assert result["verified_quote_count"] == 0
     assert all(r["quote_observation"] is None for r in result["candidates"])
     assert result["current_research_scenario"]["changes"] is None
+
+
+def test_missing_plan_still_reports_dated_action_evidence(request_case, monkeypatch):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open
+    fx.morning.unlink()
+    seen = []
+
+    def notices(root, start, end, cutoff):
+        seen.append((start, end, cutoff))
+        return [("receipt", [(start, "OLD", fx.members["A"])])]
+
+    monkeypatch.setattr(now.engine, "paper_followup_action_notices", notices)
+    response = now.review(fx.root)
+    a, b = [row["retained_action_check"] for row in response["candidates"]]
+    assert (fx.monday, fx.monday, fx.case.clock.current) in seen
+    assert a["nse_notice_observed"] and not b["nse_notice_observed"]
+    assert a["effective_date"] == str(fx.monday)
+    assert b["retained_upstox_state"] == "NO_VERIFIED_SNAPSHOT"
+    assert not b["coverage_proven"]
+    assert response["current_research_scenario"]["changes"] is None
+
+
+def test_retained_actions_include_off_list_and_respect_cutoff(
+    request_case, monkeypatch
+):
+    fx = request_case
+    cutoff = fx.monday_open
+    earlier = cutoff - timedelta(days=2)
+    ids = {"A": "INE002A01018", "HELD": "INE001A01010"}
+    members = {code: (s, "industry") for s, code in ids.items()}
+    held = {"HELD": SimpleNamespace(isin=ids["HELD"])}
+    checks = [{"symbol": "A", "isin": ids["A"]}]
+
+    def snapshots(root, isin, stamp):
+        assert stamp == cutoff
+        events = [SimpleNamespace(effective_date=fx.monday, announced_at=earlier)]
+        return [
+            (earlier, "old", events if isin == ids["HELD"] else []),
+            (stamp, "new", []),
+        ]
+
+    monkeypatch.setattr(now.engine, "paper_action_snapshots_at", snapshots)
+    result = now.retained_actions(fx.root, checks, members, held, cutoff)
+    assert result["HELD"]["retained_upstox_state"] == "EVENT_OBSERVED"
+    assert result["A"]["retained_upstox_state"] == "NO_MATCH_IN_RETAINED_SNAPSHOTS"
+    assert result["A"]["retained_upstox_at"] == cutoff.isoformat()
+    assert not any(row["coverage_proven"] for row in result.values())
+    held["HELD"].isin = ids["A"]
+    changed = now.retained_actions(fx.root, checks, members, held, cutoff)
+    assert changed["HELD"]["retained_upstox_state"] == "IDENTITY_UNVERIFIED"

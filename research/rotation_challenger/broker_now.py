@@ -150,6 +150,51 @@ def _validate_end(session, result, checks, quotes, start, end):
             raise ValueError("quote expired during calculation")
 
 
+def retained_actions(root, checks, members, owned, cutoff):
+    """Dated warnings only, independent of plan availability and clearance."""
+    target = cutoff.astimezone(IST).date()
+    ids = {item["symbol"]: item["isin"] for item in checks}
+    roster = {s: code for code, (s, _) in members.items()}
+    for symbol, holding in owned.items():
+        if (
+            roster.get(symbol) != holding.isin
+            or ids.get(symbol, holding.isin) != holding.isin
+        ):
+            ids[symbol] = None
+        else:
+            ids[symbol] = holding.isin
+    notices = engine.paper_followup_action_notices(root, target, target, cutoff)
+    rows = {}
+    for symbol, code in ids.items():
+        observed = (
+            engine.paper_action_observations(root, code, target, cutoff)
+            if code
+            else None
+        )
+        nse = any(
+            ticker == symbol or (code is not None and isin == code)
+            for _, terms in notices
+            for _, ticker, isin in terms
+        )
+        rows[symbol] = {
+            "effective_date": str(target),
+            "checked_at": cutoff.isoformat(),
+            "coverage_proven": False,
+            "nse_notice_observed": nse,
+            "retained_upstox_at": observed["retrieved_at"] if observed else None,
+            "retained_upstox_state": (
+                "IDENTITY_UNVERIFIED"
+                if observed is None
+                else "EVENT_OBSERVED"
+                if observed["matching_snapshots"]
+                else "NO_MATCH_IN_RETAINED_SNAPSHOTS"
+                if observed["latest_snapshot"]
+                else "NO_VERIFIED_SNAPSHOT"
+            ),
+        }
+    return rows
+
+
 def snapshot(root, source=None):
     start = datetime.now(UTC)
     day, state, gaps = latest(root, start)
@@ -213,6 +258,9 @@ def snapshot(root, source=None):
     again = datetime.now(UTC)
     if daily.audit.audit(root, day, now=again) != proof:
         raise ValueError("ranking changed during account review")
+    warnings = retained_actions(root, checks, members, owned, again)
+    for item in result["shortlist"] + result["holding_review"]:
+        item["retained_action_check"] = warnings[item["symbol"]]
     if session is not None and session != scenario.evidence(
         root, day, datetime.now(UTC), proof, members, owned
     ):

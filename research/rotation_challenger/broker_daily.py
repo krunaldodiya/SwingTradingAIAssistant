@@ -115,6 +115,7 @@ def summarize(report, morning, ledger):
             {
                 "symbol": row["symbol"],
                 "held_shares": row["held_shares"],
+                "action_evidence": row["action_evidence"],
                 "assessment": row["assessment"],
                 "requested_change": row["modeled_delta"],
                 "shares_if_fully_filled": (

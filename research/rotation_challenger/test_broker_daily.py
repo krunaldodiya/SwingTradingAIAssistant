@@ -200,7 +200,11 @@ def test_existing_holding_without_ledger(scheduled):
             pnl_pct=None,
         )
     )
-    first, second = daily.review(fx.root)["candidates"]
+    report = daily.review(fx.root)
+    first, second = report["candidates"]
+    assert (
+        report["existing_positions"][0]["action_evidence"] == first["action_evidence"]
+    )
     assert first["exposure_check"]["relationship"] == "EXISTING_HOLDING"
     assert first["held_shares"] == "5" and first["modeled_delta"] is None
     assert second["exposure_check"]["known_industry_holdings"] == ["A"]
