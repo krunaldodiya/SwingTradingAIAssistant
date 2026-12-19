@@ -232,7 +232,9 @@ def test_private_origin(default_ranked_weekend):  # noqa: F811
         init(root, directory, fx.friday, extra=0)
 
 
+@pytest.mark.parametrize("missing_brief", [False, True])
 def test_calendar_confirmation_cannot_invent_a_plan(
+    missing_brief,
     default_ranked_weekend,  # noqa: F811
     monkeypatch,
 ):
@@ -255,20 +257,40 @@ def test_calendar_confirmation_cannot_invent_a_plan(
     close, link = ledger.plan_session(root, directory, fx.friday, morning=False)
     assert close["status"] == "NOT_ASSESSED"
     fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
-    brief, _ = ledger.plan_session(root, directory, fx.monday, morning=True)
-    output = runner.report(root, fx.monday, morning=True)
-    assert set(output["action_states"]) == set(close["shortlist"])
-    assert output["purchase_count"] is None
-    assert brief["evening_receipt"] == link
-    assert brief["shortlist"] == close["shortlist"]
-    assert brief["purchase_count"] is brief["orders"] is None
-    assert not list(directory.glob("*-plan-*.json"))
-    with pytest.raises(ValueError, match="verified open"):
-        ledger.advance(root, directory, fx.friday, fx.monday)
+    if missing_brief:
+        with pytest.raises(ValueError, match="verified close"):
+            ledger.advance(root, directory, fx.friday, fx.monday)
+    else:
+        brief, _ = ledger.plan_session(root, directory, fx.monday, morning=True)
+        output = runner.report(root, fx.monday, morning=True)
+        assert set(output["action_states"]) == set(close["shortlist"])
+        assert output["purchase_count"] is None
+        assert brief["evening_receipt"] == link
+        assert brief["shortlist"] == close["shortlist"]
+        assert brief["purchase_count"] is brief["orders"] is None
+        assert not list(directory.glob("*-plan-*.json"))
+        with pytest.raises(ValueError, match="verified open"):
+            ledger.advance(root, directory, fx.friday, fx.monday)
     fx.case.clock.current = fx.monday_open + timedelta(hours=8)
     carried = ledger.advance(root, directory, fx.friday, fx.monday)
     assert carried == ledger.account(root, directory, fx.monday, fx.case.clock.current)
     assert carried[0]["purchase_count"] is None and carried[0]["fills"] == []
+    if missing_brief:
+        assert carried[0]["status"] == "NO_MORNING_RECEIPT_CASH_CARRY"
+        assert carried[0]["morning_receipt"] is None
+        assert carried[0]["evening_receipt"] == link
+        assert carried[0]["calendar_receipts"]
+        assert not list(directory.glob("unassessed-open-*"))
+        broken = directory / f"unassessed-open-{fx.monday}.json"
+        broken.write_text("{}")
+        with pytest.raises(ValueError):
+            ledger.account(root, directory, fx.monday, fx.case.clock.current)
+        broken.unlink()
+        with monkeypatch.context() as context:
+            context.setattr(ledger, "plan_session", lambda *_a, **_kw: (close, link))
+            report = runner.report(root, fx.monday, morning=False)
+            assert report["prior_session_settlement"] == carried[0]["status"]
+            assert report["purchase_count"] is None
     assert carried[0]["next_phase"] == 5
     assert sum(v["cash"] for v in carried[0]["allocations"].values()) == 1000000
     assert ledger.advance(root, directory, fx.friday, fx.monday) == carried

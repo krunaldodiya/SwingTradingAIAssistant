@@ -120,6 +120,7 @@ def report(root, day, *, morning, collect_notices=False):
     ):
         raise ValueError("invalid simulation environment")
     anchor, _, _ = ledger._origin(root, directory, now)
+    continuity = {}
     if not morning and day != anchor:
         calendar = tuple(
             r for r in ledger.engine.verified_paper_schedules(root) if r[0] <= now
@@ -127,7 +128,9 @@ def report(root, day, *, morning, collect_notices=False):
         previous, _ = ledger.engine.paper_calendar_pair(
             root, day, morning=True, calendar=calendar
         )
-        ledger.advance(root, directory, previous, day)
+        settled, _ = ledger.advance(root, directory, previous, day)
+        if settled.get("status") == "NO_MORNING_RECEIPT_CASH_CARRY":
+            continuity["prior_session_settlement"] = settled["status"]
     observation = _capture_notices(root, day, morning) if collect_notices else None
     row, digest = ledger.plan_session(root, directory, day, morning=morning)
     result = {
@@ -135,6 +138,7 @@ def report(root, day, *, morning, collect_notices=False):
         "research_only": True,
         "notice_capture": observation,
         "account": "ISOLATED_SIMULATION",
+        **continuity,
         "plan_receipt": digest,
         "stage": "morning" if morning else "evening",
         "orders": [],
