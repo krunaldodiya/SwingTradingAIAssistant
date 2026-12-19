@@ -639,7 +639,8 @@ def test_replay_uses_original_completed_scan_not_current_roster(tmp_path, monkey
         calls.append(session)
         return prior, "d" * 64, "e" * 64
 
-    def audit(root, session, members, digest):
+    def audit(root, session, members, digest, replay_calendar=None):
+        assert replay_calendar is None
         assert members == {"id": "A"} and digest == "d" * 64 and session == day
         return {"status_counts": {}, "roster_sha256": digest}, {"A": []}, "a" * 64
 
@@ -823,3 +824,19 @@ def test_twenty_cash_transitions_read_calendar_twice(tmp_path, monkeypatch):
     check_calendar_reads(
         root, directory, days[-1], Clock.current, (prior, link), monkeypatch
     )
+
+
+def test_price_replay_rejects_calendar_after_original_close(tmp_path):
+    stamp = ledger.datetime(2026, 12, 18, 17, tzinfo=ledger.IST)
+    evening = {"case": {}, "recorded_at": stamp.isoformat()}
+    schedule = [(stamp + timedelta(seconds=1), "later")]
+    with pytest.raises(ValueError, match="calendar later"):
+        planner.verify_inputs(
+            tmp_path,
+            stamp.date(),
+            stamp.date() + timedelta(days=3),
+            {},
+            {"sources": {}},
+            evening,
+            schedule,
+        )

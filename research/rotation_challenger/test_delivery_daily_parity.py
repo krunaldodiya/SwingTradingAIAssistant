@@ -114,7 +114,8 @@ def test_historical_audit_uses_retained_scan_and_filters_later_bars(
     monkeypatch.setattr(r, "verified_paper_schedules", lambda *_: ())
     monkeypatch.setattr(parity, "calendar_coverage", lambda *_: {})
 
-    def load(root, d, retained=False):
+    def load(root, d, retained=False, replay_calendar=None):
+        assert replay_calendar is None
         assert retained and root == tmp_path and d == day
         return members, raw, bars, warmup, archive
 
@@ -134,7 +135,8 @@ def test_legacy_pair_uses_retained_snapshot_and_rejects_drift(tmp_path, monkeypa
     }
     calls = []
 
-    def load(root, session, retained=False):
+    def load(root, session, retained=False, replay_calendar=None):
+        assert replay_calendar is None
         assert retained and root == tmp_path and session == day
         calls.append(session)
         return {}, {}, {}, {}, None

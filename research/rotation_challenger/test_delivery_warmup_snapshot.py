@@ -1,13 +1,14 @@
 """Price inputs must stay inside one verified watchlist read."""
 
 import json
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import portfolio_research as engine
 import pytest
 
 from swing_trading_ai_assistant.historical_evaluation import fresh_universe
+from swing_trading_ai_assistant.market_data import stock_eligibility_v3 as eligibility
 
 
 @pytest.fixture
@@ -82,3 +83,39 @@ def test_substitution_and_duplicate_identity(snapshot):
         engine._load_watch_inputs(fx.root, fx.day, True)
     with pytest.raises(ValueError, match="ambiguous"):
         engine._member_warmup(fx.root, fx.day, {"id": "A", "other": "A"}, "d" * 64)
+
+
+def test_historical_price_checks_stay_on_supplied_calendar(snapshot, monkeypatch):
+    fx = snapshot
+    fx.archive.rows.append(
+        SimpleNamespace(
+            isin="id",
+            symbol="A",
+            series="EQ",
+            open=1,
+            high=1,
+            low=1,
+            close=1,
+            volume=100,
+        )
+    )
+    metadata = fx.root / "universe_sources.json"
+    raw = json.loads(metadata.read_text())
+    del raw["archive_digests"][str(fx.day)]
+    metadata.write_text(json.dumps(raw))
+
+    def forbidden(*args):
+        pytest.fail("unexpected calendar read")
+
+    monkeypatch.setattr(eligibility, "_retained_schedules", forbidden)
+    monkeypatch.setattr(eligibility, "nse_expected_sessions", forbidden)
+    monkeypatch.setattr(engine, "verified_paper_schedules", forbidden)
+    stamp = datetime(2026, 12, 18, 12, tzinfo=UTC)
+    row = stamp, "a" * 64, fx.days[0], fx.day, frozenset(fx.days)
+    with engine.replay_closing_inputs(fx.root, fx.day, (row,)) as inputs:
+        assert inputs[3]["retained_schedule_admission"] == "MATCHED"
+    with (
+        pytest.raises(ValueError, match="calendar coverage unavailable"),
+        engine.replay_closing_inputs(fx.root, fx.day, ()),
+    ):
+        pytest.fail("missing schedule accepted")

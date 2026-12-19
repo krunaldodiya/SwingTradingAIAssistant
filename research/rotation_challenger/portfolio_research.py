@@ -13658,7 +13658,7 @@ def paper_warmup_audit(root, day):
     return report
 
 
-def _member_warmup(root, day, members, roster_digest):
+def _member_warmup(root, day, members, roster_digest, replay_calendar=None):
     from swing_trading_ai_assistant.market_data.stock_eligibility_v3 import (  # noqa: PLC0415
         nse_expected_sessions,
     )
@@ -13674,7 +13674,9 @@ def _member_warmup(root, day, members, roster_digest):
     }
     provider = NseBhavcopyProvider(storage_root=root)
     if day > max(expected):
-        for session in paper_extension_sessions(root, max(expected), day):
+        for session in paper_extension_sessions(
+            root, max(expected), day, replay_calendar
+        ):
             archive = provider._read_cached_session(session)
             if archive is None or not archive.rows:
                 raise ValueError(
@@ -13714,7 +13716,13 @@ def _member_warmup(root, day, members, roster_digest):
         for isin, symbol in sorted(members.items(), key=lambda item: item[1])
     ]
     try:
-        retained_calendar = list(nse_expected_sessions(root, warmup[0], day))
+        retained_calendar = (
+            list(nse_expected_sessions(root, warmup[0], day))
+            if replay_calendar is None
+            else paper_extension_sessions(
+                root, warmup[0] - timedelta(days=1), day, replay_calendar
+            )
+        )
         calendar_status = "MATCHED" if retained_calendar == warmup else "DIFFERS"
     except ValueError:
         calendar_status = "INCOMPLETE"
@@ -13850,9 +13858,11 @@ _replay_close = ContextVar("replay_close", default=None)
 
 
 @contextmanager
-def replay_closing_inputs(root, day):
+def replay_closing_inputs(root, day, replay_calendar=None):
     """Use one dated snapshot for ranking and liquidity in an isolated replay."""
-    members, raw, bars, warmup, archive = _load_watch_inputs(root, day, True)
+    members, raw, bars, warmup, archive = _load_watch_inputs(
+        root, day, True, replay_calendar
+    )
     history = {
         name: [b for b in values if b.session <= day] for name, values in bars.items()
     }
@@ -13871,7 +13881,7 @@ def paper_watch_inputs(root, day):
     return _load_watch_inputs(root, day)
 
 
-def _load_watch_inputs(root, day, retained=False):
+def _load_watch_inputs(root, day, retained=False, replay_calendar=None):
     from swing_trading_ai_assistant.historical_evaluation.fresh_universe import (  # noqa: PLC0415
         is_supported_eq,
         read_nifty500,
@@ -13888,7 +13898,11 @@ def _load_watch_inputs(root, day, retained=False):
         }
         digest = evidence["same_session_record_sha256"]
     warmup, bars, closing_digest = _member_warmup(
-        root, day, {isin: name for isin, (name, _) in members.items()}, digest
+        root,
+        day,
+        {isin: name for isin, (name, _) in members.items()},
+        digest,
+        replay_calendar,
     )
     missing = warmup["status_counts"].get("recoverable_from_verified_raw", 0)
     if missing:
@@ -14128,8 +14142,9 @@ def retain_ranked_or_legacy_watch(root, directory, row, local_now, ranked_source
     retain_paper_replay(directory, row, before=before)
 
 
-def paper_extension_sessions(root, baseline_close, completed):
-    calendar = verified_paper_schedules(root)
+def paper_extension_sessions(root, baseline_close, completed, calendar=None):
+    if calendar is None:
+        calendar = verified_paper_schedules(root)
     sessions = []
     for offset in range(1, (completed - baseline_close).days + 1):
         day = baseline_close + timedelta(days=offset)

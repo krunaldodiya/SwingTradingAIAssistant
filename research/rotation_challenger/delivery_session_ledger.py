@@ -397,7 +397,7 @@ def verified_close(
         or case["shortlist"] != watch["shortlist"]
     ):
         raise ValueError("different closing ranking")
-    return planner.verify_inputs(root, previous, day, prior, watch, evening)
+    return planner.verify_inputs(root, previous, day, prior, watch, evening, schedule)
 
 
 def plan_session(root, directory, day, *, morning):

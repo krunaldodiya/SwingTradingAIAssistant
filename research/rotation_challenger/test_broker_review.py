@@ -381,7 +381,8 @@ def _manual_reader(monkeypatch, change):
     header = {"receipt_digest": "d" * 64}
     members = {i: (s, sector) for s, (i, sector) in data["roster"].items()}
 
-    def retained(root, requested, historical):
+    def retained(root, requested, historical, replay_calendar=None):
+        assert replay_calendar is None
         assert requested == day and historical is True
         return retained_bars(day, members, data["raw"])
 

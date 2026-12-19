@@ -176,7 +176,7 @@ def bind_close(root, day, prior, link, cutoff, directory=None):
     following, forward = closing_session(
         root, directory, day, schedule, saved, header, cutoff
     )
-    with engine.replay_closing_inputs(root, day) as inputs:
+    with engine.replay_closing_inputs(root, day, schedule) as inputs:
         diagnostic, members, raw = shadow._rebuild(root, day, saved)
     roster, ids = closing_symbols(day, prior, saved, members, raw)
     ranking = [r["symbol"] for r in saved["ranked_pool"]]
@@ -302,11 +302,13 @@ def close_context(inputs, day):
     return digest, median
 
 
-def verify_inputs(root, previous, day, prior, watch, evening):
+def verify_inputs(root, previous, day, prior, watch, evening, schedule):
     """Check sealed sizing evidence before the morning paper projection."""
     case = evening["case"]
     sources = watch["sources"]
-    with engine.replay_closing_inputs(root, previous) as inputs:
+    if any(row[0] > datetime.fromisoformat(evening["recorded_at"]) for row in schedule):
+        raise ValueError("calendar later than closing evidence")
+    with engine.replay_closing_inputs(root, previous, schedule) as inputs:
         members, raw, _, warmup, archive = inputs
         roster, ids = closing_symbols(previous, prior, watch, members, raw)
         digest, median = close_context(inputs, previous)

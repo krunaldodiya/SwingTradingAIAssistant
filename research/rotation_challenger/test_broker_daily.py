@@ -79,7 +79,8 @@ def scheduled(default_ranked_weekend, monkeypatch):  # noqa: F811
         s: Row(bars=[Row(close=100.0, session=fx.friday)]) for s in fx.case.identities
     }
 
-    def retained(store, day, historical):
+    def retained(store, day, historical, replay_calendar=None):
+        assert replay_calendar is None
         assert store == root and day == fx.friday and historical is True
         return retained_bars(fx.friday, members, raw)
 
