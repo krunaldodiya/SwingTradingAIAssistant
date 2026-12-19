@@ -13,3 +13,16 @@ For both delivery costs and an extra 25 round-trip basis points, record closing 
 ## Reproduction
 
 Use a clean output location in a research checkout. Put the frozen capacity checkout's research/rotation_challenger directory first on PYTHONPATH, followed by this checkout's research/rotation_challenger directory, src and repository root. Run each module with the repository root as its --original-repo argument. Both compare six complete reference records before emitting any aggregate output. Use the original dedicated data root and retained exchange evidence. The frozen execution hashes are recorded in the linked reference accounts. Keep input and output receipts intact.
+
+## Verified baseline · 19 December 2026
+
+[Recorded cash and native shortlist counts](delivery_deployment_v1.json). All six reference records matched. The current weak-market retention account averaged 69.07% invested over 2,961 closes with median investment of 76.48%. The holdings valuation audit independently implies 69.07% from a common shock. The gap to a 95% mean is 25.93 percentage points. These simulated exposures do not describe a broker account.
+
+| Account | Mean cash | Median cash | Closes at least 75% cash |
+|---|---:|---:|---:|
+| Original daily | 31.45% | 23.95% | 7 |
+| Weak-market retention | 30.93% | 23.52% | 6 |
+| Original daily stressed | 31.57% | 24.05% | 7 |
+| Weak-market retention stressed | 30.98% | 23.66% | 7 |
+
+The standard retention account began entirely in cash on 1 January 2015. The next four closes were 19.86%, 44.49%, 67.72% and 77.97% invested. Each had purchases of ten symbols, potentially repeated across allocations. The native shortlist had ten names on 2,952 dates, nine on two, eight on three, seven on three and five on one. These are selected names before portfolio checks. A shortage of native names is rare. The first comparison therefore changes exposure scaling, leaving the ranking intact. No evidence yet that higher exposure improves the portfolio.
