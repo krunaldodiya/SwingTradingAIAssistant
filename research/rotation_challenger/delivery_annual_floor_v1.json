@@ -1,0 +1,1751 @@
+{
+  "source": "53556a1c40a79f8a86867893b4c61fc53ca1bb3430ef7a63794a64c0ab774c02",
+  "runner": "68844648f5560365009ac65d448f95d60104089d53d4f6d742f2659f330a48fb",
+  "summaries": {
+    "daily_fresh": {
+      "nonpositive": [
+        2016,
+        2018,
+        2022,
+        2025
+      ],
+      "worst_pct": -11.065889997263254,
+      "median_pct": 2.7736291659593584,
+      "floors": {
+        "1": {
+          "met": 6,
+          "shortfall_sum_pp": 37.87465217915764,
+          "crossed_before_december": 9,
+          "crossed_then_negative": [
+            2016,
+            2018
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": -0.3117514124293814
+        },
+        "2": {
+          "met": 6,
+          "shortfall_sum_pp": 42.874652179157636,
+          "crossed_before_december": 9,
+          "crossed_then_negative": [
+            2016,
+            2018
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": -0.3117514124293814
+        },
+        "5": {
+          "met": 4,
+          "shortfall_sum_pp": 61.265088028525696,
+          "crossed_before_december": 8,
+          "crossed_then_negative": [
+            2018
+          ],
+          "crossed_then_below": 4,
+          "ended_above_crossing": 4,
+          "median_later_pp": 6.2128882115748
+        }
+      }
+    },
+    "selective_fresh": {
+      "nonpositive": [
+        2016,
+        2018,
+        2022,
+        2024,
+        2025
+      ],
+      "worst_pct": -13.353061425406485,
+      "median_pct": 2.7736291659593584,
+      "floors": {
+        "1": {
+          "met": 6,
+          "shortfall_sum_pp": 37.158267656659135,
+          "crossed_before_december": 11,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022,
+            2024,
+            2025
+          ],
+          "crossed_then_below": 5,
+          "ended_above_crossing": 4,
+          "median_later_pp": -5.442158126052376
+        },
+        "2": {
+          "met": 6,
+          "shortfall_sum_pp": 42.158267656659135,
+          "crossed_before_december": 9,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2024
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": -0.1034916760646043
+        },
+        "5": {
+          "met": 4,
+          "shortfall_sum_pp": 60.340443769662414,
+          "crossed_before_december": 7,
+          "crossed_then_negative": [
+            2016,
+            2024
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": 20.56234124896659
+        }
+      }
+    },
+    "daily_continuous_0": {
+      "nonpositive": [
+        2016,
+        2018,
+        2022,
+        2025
+      ],
+      "worst_pct": -7.6995241093804605,
+      "median_pct": 3.273079016948784,
+      "floors": {
+        "1": {
+          "met": 7,
+          "shortfall_sum_pp": 25.42215410459625,
+          "crossed_before_december": 10,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": -2.8998325878236706
+        },
+        "2": {
+          "met": 7,
+          "shortfall_sum_pp": 29.42215410459625,
+          "crossed_before_december": 10,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": -2.8998325878236706
+        },
+        "5": {
+          "met": 5,
+          "shortfall_sum_pp": 45.37544592168811,
+          "crossed_before_december": 8,
+          "crossed_then_negative": [
+            2016,
+            2018
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": 4.149107328307798
+        }
+      }
+    },
+    "daily_continuous_25": {
+      "nonpositive": [
+        2016,
+        2018,
+        2022,
+        2025
+      ],
+      "worst_pct": -9.212878628845582,
+      "median_pct": 0.9172975874373224,
+      "floors": {
+        "1": {
+          "met": 5,
+          "shortfall_sum_pp": 33.66465849667091,
+          "crossed_before_december": 10,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022
+          ],
+          "crossed_then_below": 5,
+          "ended_above_crossing": 4,
+          "median_later_pp": -4.644835530295375
+        },
+        "2": {
+          "met": 5,
+          "shortfall_sum_pp": 39.66465849667091,
+          "crossed_before_december": 10,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022
+          ],
+          "crossed_then_below": 5,
+          "ended_above_crossing": 4,
+          "median_later_pp": -4.699850577078385
+        },
+        "5": {
+          "met": 5,
+          "shortfall_sum_pp": 57.664658496670896,
+          "crossed_before_december": 7,
+          "crossed_then_negative": [
+            2018
+          ],
+          "crossed_then_below": 2,
+          "ended_above_crossing": 4,
+          "median_later_pp": 12.744361181919476
+        }
+      }
+    },
+    "selective_continuous_0": {
+      "nonpositive": [
+        2016,
+        2018,
+        2022,
+        2025
+      ],
+      "worst_pct": -10.408328284376003,
+      "median_pct": 2.7736291659593584,
+      "floors": {
+        "1": {
+          "met": 7,
+          "shortfall_sum_pp": 26.152421811106958,
+          "crossed_before_december": 11,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022,
+            2025
+          ],
+          "crossed_then_below": 4,
+          "ended_above_crossing": 4,
+          "median_later_pp": -5.269991300989678
+        },
+        "2": {
+          "met": 7,
+          "shortfall_sum_pp": 30.152421811106958,
+          "crossed_before_december": 11,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022,
+            2025
+          ],
+          "crossed_then_below": 4,
+          "ended_above_crossing": 4,
+          "median_later_pp": -5.269991300989678
+        },
+        "5": {
+          "met": 5,
+          "shortfall_sum_pp": 46.8233078045275,
+          "crossed_before_december": 8,
+          "crossed_then_negative": [
+            2016,
+            2018
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": 7.688286066577982
+        }
+      }
+    },
+    "selective_continuous_25": {
+      "nonpositive": [
+        2016,
+        2018,
+        2022,
+        2025
+      ],
+      "worst_pct": -11.775659366365456,
+      "median_pct": 0.9172975874373224,
+      "floors": {
+        "1": {
+          "met": 5,
+          "shortfall_sum_pp": 32.94466757848791,
+          "crossed_before_december": 11,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022,
+            2025
+          ],
+          "crossed_then_below": 6,
+          "ended_above_crossing": 4,
+          "median_later_pp": -6.237991539038494
+        },
+        "2": {
+          "met": 5,
+          "shortfall_sum_pp": 38.94466757848791,
+          "crossed_before_december": 10,
+          "crossed_then_negative": [
+            2016,
+            2018,
+            2022
+          ],
+          "crossed_then_below": 5,
+          "ended_above_crossing": 4,
+          "median_later_pp": -4.463645478823624
+        },
+        "5": {
+          "met": 5,
+          "shortfall_sum_pp": 56.94466757848791,
+          "crossed_before_december": 8,
+          "crossed_then_negative": [
+            2016,
+            2018
+          ],
+          "crossed_then_below": 3,
+          "ended_above_crossing": 4,
+          "median_later_pp": 5.449076877102183
+        }
+      }
+    }
+  },
+  "records": {
+    "daily_fresh": [
+      {
+        "year": 2015,
+        "net_pct": 2.7736291659593584,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          }
+        }
+      },
+      {
+        "year": 2016,
+        "net_pct": -5.956558071235055,
+        "first": {
+          "1": {
+            "month": 9,
+            "level_pct": 1.0074180158615578,
+            "later_pp": -6.963976087096613,
+            "remaining_return_pct": -6.89451945598989
+          },
+          "2": {
+            "month": 10,
+            "level_pct": 3.8965220200527226,
+            "later_pp": -9.853080091287778,
+            "remaining_return_pct": -9.48355142185228
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2017,
+        "net_pct": 20.487412573801073,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 5.004177529570693,
+            "later_pp": 15.48323504423038,
+            "remaining_return_pct": 14.745351478868617
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 5.004177529570693,
+            "later_pp": 15.48323504423038,
+            "remaining_return_pct": 14.745351478868617
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 5.004177529570693,
+            "later_pp": 15.48323504423038,
+            "remaining_return_pct": 14.745351478868617
+          }
+        }
+      },
+      {
+        "year": 2018,
+        "net_pct": -11.065889997263254,
+        "first": {
+          "1": {
+            "month": 4,
+            "level_pct": 1.8050770472196163,
+            "later_pp": -12.87096704448287,
+            "remaining_return_pct": -12.642755565631573
+          },
+          "2": {
+            "month": 7,
+            "level_pct": 2.844403810688958,
+            "later_pp": -13.910293807952211,
+            "remaining_return_pct": -13.52557192470833
+          },
+          "5": {
+            "month": 8,
+            "level_pct": 6.984102154339524,
+            "later_pp": -18.04999215160278,
+            "remaining_return_pct": -16.871658300747466
+          }
+        }
+      },
+      {
+        "year": 2019,
+        "net_pct": 3.8359349846725816,
+        "first": {
+          "1": {
+            "month": 3,
+            "level_pct": 4.147686397101963,
+            "later_pp": -0.3117514124293814,
+            "remaining_return_pct": -0.2993358981021551
+          },
+          "2": {
+            "month": 3,
+            "level_pct": 4.147686397101963,
+            "later_pp": -0.3117514124293814,
+            "remaining_return_pct": -0.2993358981021551
+          },
+          "5": {
+            "month": 10,
+            "level_pct": 5.206065324963164,
+            "later_pp": -1.370130340290582,
+            "remaining_return_pct": -1.3023301803546101
+          }
+        }
+      },
+      {
+        "year": 2020,
+        "net_pct": 29.007882472003853,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 4.323507637796155,
+            "later_pp": 24.6843748342077,
+            "remaining_return_pct": 23.661373541915506
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 4.323507637796155,
+            "later_pp": 24.6843748342077,
+            "remaining_return_pct": 23.661373541915506
+          },
+          "5": {
+            "month": 9,
+            "level_pct": 15.211975708563672,
+            "later_pp": 13.79590676344018,
+            "remaining_return_pct": 11.974368704810553
+          }
+        }
+      },
+      {
+        "year": 2021,
+        "net_pct": 54.29889015431106,
+        "first": {
+          "1": {
+            "month": 2,
+            "level_pct": 14.010817043212544,
+            "later_pp": 40.28807311109851,
+            "remaining_return_pct": 35.33706200511524
+          },
+          "2": {
+            "month": 2,
+            "level_pct": 14.010817043212544,
+            "later_pp": 40.28807311109851,
+            "remaining_return_pct": 35.33706200511524
+          },
+          "5": {
+            "month": 2,
+            "level_pct": 14.010817043212544,
+            "later_pp": 40.28807311109851,
+            "remaining_return_pct": 35.33706200511524
+          }
+        }
+      },
+      {
+        "year": 2022,
+        "net_pct": -9.854353090496314,
+        "first": {
+          "1": null,
+          "2": null,
+          "5": null
+        }
+      },
+      {
+        "year": 2023,
+        "net_pct": 55.800427541530624,
+        "first": {
+          "1": {
+            "month": 4,
+            "level_pct": 1.6410799134692178,
+            "later_pp": 54.159347628061404,
+            "remaining_return_pct": 53.28489983987699
+          },
+          "2": {
+            "month": 6,
+            "level_pct": 4.509823570729303,
+            "later_pp": 51.29060397080132,
+            "remaining_return_pct": 49.07730414078183
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 14.44698198767968,
+            "later_pp": 41.353445553850946,
+            "remaining_return_pct": 36.13327746668119
+          }
+        }
+      },
+      {
+        "year": 2024,
+        "net_pct": 0.5630622799142031,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 10.5384823167057,
+            "later_pp": -9.975420036791498,
+            "remaining_return_pct": -9.024386645920062
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 10.5384823167057,
+            "later_pp": -9.975420036791498,
+            "remaining_return_pct": -9.024386645920062
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 10.5384823167057,
+            "later_pp": -9.975420036791498,
+            "remaining_return_pct": -9.024386645920062
+          }
+        }
+      },
+      {
+        "year": 2025,
+        "net_pct": -6.560913300077221,
+        "first": {
+          "1": null,
+          "2": null,
+          "5": null
+        }
+      }
+    ],
+    "selective_fresh": [
+      {
+        "year": 2015,
+        "net_pct": 2.7736291659593584,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          }
+        }
+      },
+      {
+        "year": 2016,
+        "net_pct": -5.919920784390671,
+        "first": {
+          "1": {
+            "month": 9,
+            "level_pct": 1.4827893347162056,
+            "later_pp": -7.402710119106876,
+            "remaining_return_pct": -7.29454734900008
+          },
+          "2": {
+            "month": 10,
+            "level_pct": 5.587092704081814,
+            "later_pp": -11.507013488472484,
+            "remaining_return_pct": -10.898125134216945
+          },
+          "5": {
+            "month": 10,
+            "level_pct": 5.587092704081814,
+            "later_pp": -11.507013488472484,
+            "remaining_return_pct": -10.898125134216945
+          }
+        }
+      },
+      {
+        "year": 2017,
+        "net_pct": 25.566518778537283,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 5.004177529570693,
+            "later_pp": 20.56234124896659,
+            "remaining_return_pct": 19.5824030364658
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 5.004177529570693,
+            "later_pp": 20.56234124896659,
+            "remaining_return_pct": 19.5824030364658
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 5.004177529570693,
+            "later_pp": 20.56234124896659,
+            "remaining_return_pct": 19.5824030364658
+          }
+        }
+      },
+      {
+        "year": 2018,
+        "net_pct": -13.353061425406485,
+        "first": {
+          "1": {
+            "month": 8,
+            "level_pct": 4.34367871960185,
+            "later_pp": -17.696740145008334,
+            "remaining_return_pct": -16.960050059730023
+          },
+          "2": {
+            "month": 8,
+            "level_pct": 4.34367871960185,
+            "later_pp": -17.696740145008334,
+            "remaining_return_pct": -16.960050059730023
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2019,
+        "net_pct": 4.044194721037359,
+        "first": {
+          "1": {
+            "month": 3,
+            "level_pct": 4.147686397101963,
+            "later_pp": -0.1034916760646043,
+            "remaining_return_pct": -0.09937011530914214
+          },
+          "2": {
+            "month": 3,
+            "level_pct": 4.147686397101963,
+            "later_pp": -0.1034916760646043,
+            "remaining_return_pct": -0.09937011530914214
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2020,
+        "net_pct": 31.838498031107523,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 4.323507637796155,
+            "later_pp": 27.51499039331137,
+            "remaining_return_pct": 26.374679126819114
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 4.323507637796155,
+            "later_pp": 27.51499039331137,
+            "remaining_return_pct": 26.374679126819114
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 7.5718047670735515,
+            "later_pp": 24.26669326403397,
+            "remaining_return_pct": 22.55860010583528
+          }
+        }
+      },
+      {
+        "year": 2021,
+        "net_pct": 61.81571878296146,
+        "first": {
+          "1": {
+            "month": 2,
+            "level_pct": 14.010817043212544,
+            "later_pp": 47.804901739748914,
+            "remaining_return_pct": 41.93014573488219
+          },
+          "2": {
+            "month": 2,
+            "level_pct": 14.010817043212544,
+            "later_pp": 47.804901739748914,
+            "remaining_return_pct": 41.93014573488219
+          },
+          "5": {
+            "month": 2,
+            "level_pct": 14.010817043212544,
+            "later_pp": 47.804901739748914,
+            "remaining_return_pct": 41.93014573488219
+          }
+        }
+      },
+      {
+        "year": 2022,
+        "net_pct": -8.163563480708678,
+        "first": {
+          "1": {
+            "month": 3,
+            "level_pct": 1.6262753475627978,
+            "later_pp": -9.789838828271476,
+            "remaining_return_pct": -9.63317684800524
+          },
+          "2": null,
+          "5": null
+        }
+      },
+      {
+        "year": 2023,
+        "net_pct": 55.1390416728328,
+        "first": {
+          "1": {
+            "month": 6,
+            "level_pct": 3.513135718675237,
+            "later_pp": 51.62590595415757,
+            "remaining_return_pct": 49.87377263351855
+          },
+          "2": {
+            "month": 6,
+            "level_pct": 3.513135718675237,
+            "later_pp": 51.62590595415757,
+            "remaining_return_pct": 49.87377263351855
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 13.346272284165444,
+            "later_pp": 41.79276938866736,
+            "remaining_return_pct": 36.87176344352159
+          }
+        }
+      },
+      {
+        "year": 2024,
+        "net_pct": -0.8325432392015005,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 10.5384823167057,
+            "later_pp": -11.3710255559072,
+            "remaining_return_pct": -10.286938374391536
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 10.5384823167057,
+            "later_pp": -11.3710255559072,
+            "remaining_return_pct": -10.286938374391536
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 10.5384823167057,
+            "later_pp": -11.3710255559072,
+            "remaining_return_pct": -10.286938374391536
+          }
+        }
+      },
+      {
+        "year": 2025,
+        "net_pct": -3.8891787269518012,
+        "first": {
+          "1": {
+            "month": 6,
+            "level_pct": 1.5529793991005747,
+            "later_pp": -5.442158126052376,
+            "remaining_return_pct": -5.358934969957736
+          },
+          "2": null,
+          "5": null
+        }
+      }
+    ],
+    "daily_continuous_0": [
+      {
+        "year": 2015,
+        "net_pct": 2.7736291659593584,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          }
+        }
+      },
+      {
+        "year": 2016,
+        "net_pct": -4.226533299428095,
+        "first": {
+          "1": {
+            "month": 9,
+            "level_pct": 2.949589438407002,
+            "later_pp": -7.1761227378350965,
+            "remaining_return_pct": -6.970520987000583
+          },
+          "2": {
+            "month": 9,
+            "level_pct": 2.949589438407002,
+            "later_pp": -7.1761227378350965,
+            "remaining_return_pct": -6.970520987000583
+          },
+          "5": {
+            "month": 10,
+            "level_pct": 5.818468214432005,
+            "later_pp": -10.0450015138601,
+            "remaining_return_pct": -9.492673333264255
+          }
+        }
+      },
+      {
+        "year": 2017,
+        "net_pct": 21.96939164640459,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 6.168104582264394,
+            "later_pp": 15.801287064140194,
+            "remaining_return_pct": 14.88327132363615
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 6.168104582264394,
+            "later_pp": 15.801287064140194,
+            "remaining_return_pct": 14.88327132363615
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 6.168104582264394,
+            "later_pp": 15.801287064140194,
+            "remaining_return_pct": 14.88327132363615
+          }
+        }
+      },
+      {
+        "year": 2018,
+        "net_pct": -7.6995241093804605,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 2.159939708455475,
+            "later_pp": -9.859463817835936,
+            "remaining_return_pct": -9.651007866657832
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 2.159939708455475,
+            "later_pp": -9.859463817835936,
+            "remaining_return_pct": -9.651007866657832
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 5.517921160963505,
+            "later_pp": -13.217445270343966,
+            "remaining_return_pct": -12.526256322071836
+          }
+        }
+      },
+      {
+        "year": 2019,
+        "net_pct": 3.273079016948784,
+        "first": {
+          "1": {
+            "month": 3,
+            "level_pct": 3.355876784983901,
+            "later_pp": -0.08279776803511707,
+            "remaining_return_pct": -0.08010939543124866
+          },
+          "2": {
+            "month": 3,
+            "level_pct": 3.355876784983901,
+            "later_pp": -0.08279776803511707,
+            "remaining_return_pct": -0.08010939543124866
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2020,
+        "net_pct": 28.600168889206905,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 3.302187974157685,
+            "later_pp": 25.29798091504922,
+            "remaining_return_pct": 24.489298253177193
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 3.302187974157685,
+            "later_pp": 25.29798091504922,
+            "remaining_return_pct": 24.489298253177193
+          },
+          "5": {
+            "month": 9,
+            "level_pct": 14.585086824979086,
+            "later_pp": 14.015082064227819,
+            "remaining_return_pct": 12.231157171120271
+          }
+        }
+      },
+      {
+        "year": 2021,
+        "net_pct": 63.349969366589654,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 1.2650492084248455,
+            "later_pp": 62.084920158164806,
+            "remaining_return_pct": 61.309327002232465
+          },
+          "2": {
+            "month": 2,
+            "level_pct": 19.884709066598433,
+            "later_pp": 43.46526029999122,
+            "remaining_return_pct": 36.25588337195311
+          },
+          "5": {
+            "month": 2,
+            "level_pct": 19.884709066598433,
+            "later_pp": 43.46526029999122,
+            "remaining_return_pct": 36.25588337195311
+          }
+        }
+      },
+      {
+        "year": 2022,
+        "net_pct": -3.8394890133508217,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 4.076451209430152,
+            "later_pp": -7.915940222780973,
+            "remaining_return_pct": -7.605889834629304
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 4.076451209430152,
+            "later_pp": -7.915940222780973,
+            "remaining_return_pct": -7.605889834629304
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2023,
+        "net_pct": 59.310975788179164,
+        "first": {
+          "1": {
+            "month": 4,
+            "level_pct": 2.4127492700247934,
+            "later_pp": 56.898226518154374,
+            "remaining_return_pct": 55.55775713835652
+          },
+          "2": {
+            "month": 4,
+            "level_pct": 2.4127492700247934,
+            "later_pp": 56.898226518154374,
+            "remaining_return_pct": 55.55775713835652
+          },
+          "5": {
+            "month": 6,
+            "level_pct": 5.602334632718921,
+            "later_pp": 53.70864115546024,
+            "remaining_return_pct": 50.85933122809921
+          }
+        }
+      },
+      {
+        "year": 2024,
+        "net_pct": 9.224237096487826,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 15.010954721659933,
+            "later_pp": -5.786717625172107,
+            "remaining_return_pct": -5.031449081678043
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 15.010954721659933,
+            "later_pp": -5.786717625172107,
+            "remaining_return_pct": -5.031449081678043
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 15.010954721659933,
+            "later_pp": -5.786717625172107,
+            "remaining_return_pct": -5.031449081678043
+          }
+        }
+      },
+      {
+        "year": 2025,
+        "net_pct": -5.656607682436875,
+        "first": {
+          "1": null,
+          "2": null,
+          "5": null
+        }
+      }
+    ],
+    "daily_continuous_25": [
+      {
+        "year": 2015,
+        "net_pct": 0.9172975874373224,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 8.243764288589219,
+            "later_pp": -7.3264667011518965,
+            "remaining_return_pct": -6.768488466105787
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 8.243764288589219,
+            "later_pp": -7.3264667011518965,
+            "remaining_return_pct": -6.768488466105787
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 8.243764288589219,
+            "later_pp": -7.3264667011518965,
+            "remaining_return_pct": -6.768488466105787
+          }
+        }
+      },
+      {
+        "year": 2016,
+        "net_pct": -5.908870832496178,
+        "first": {
+          "1": {
+            "month": 9,
+            "level_pct": 1.3075657750896985,
+            "later_pp": -7.216436607585877,
+            "remaining_return_pct": -7.12329484217092
+          },
+          "2": {
+            "month": 10,
+            "level_pct": 4.257252944485865,
+            "later_pp": -10.166123776982044,
+            "remaining_return_pct": -9.750999081469399
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2017,
+        "net_pct": 18.627547204661187,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 5.88318602274171,
+            "later_pp": 12.744361181919476,
+            "remaining_return_pct": 12.036246415160035
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 5.88318602274171,
+            "later_pp": 12.744361181919476,
+            "remaining_return_pct": 12.036246415160035
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 5.88318602274171,
+            "later_pp": 12.744361181919476,
+            "remaining_return_pct": 12.036246415160035
+          }
+        }
+      },
+      {
+        "year": 2018,
+        "net_pct": -9.212878628845582,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 1.8889503139993151,
+            "later_pp": -11.101828942844897,
+            "remaining_return_pct": -10.896008751323382
+          },
+          "2": {
+            "month": 4,
+            "level_pct": 3.689975693900316,
+            "later_pp": -12.902854322745897,
+            "remaining_return_pct": -12.443685357624133
+          },
+          "5": {
+            "month": 8,
+            "level_pct": 9.877573921179376,
+            "later_pp": -19.090452550024956,
+            "remaining_return_pct": -17.37429383335264
+          }
+        }
+      },
+      {
+        "year": 2019,
+        "net_pct": 0.18998800940749758,
+        "first": {
+          "1": {
+            "month": 3,
+            "level_pct": 2.2632224624123713,
+            "later_pp": -2.073234453004874,
+            "remaining_return_pct": -2.027350990007094
+          },
+          "2": {
+            "month": 3,
+            "level_pct": 2.2632224624123713,
+            "later_pp": -2.073234453004874,
+            "remaining_return_pct": -2.027350990007094
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2020,
+        "net_pct": 25.281372309063336,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 3.0305999416649168,
+            "later_pp": 22.25077236739842,
+            "remaining_return_pct": 21.59627565014338
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 3.0305999416649168,
+            "later_pp": 22.25077236739842,
+            "remaining_return_pct": 21.59627565014338
+          },
+          "5": {
+            "month": 9,
+            "level_pct": 11.757650454153575,
+            "later_pp": 13.52372185490976,
+            "remaining_return_pct": 12.100936088001962
+          }
+        }
+      },
+      {
+        "year": 2021,
+        "net_pct": 61.49843247131719,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 1.0390553920979646,
+            "later_pp": 60.45937707921922,
+            "remaining_return_pct": 59.83763094834675
+          },
+          "2": {
+            "month": 2,
+            "level_pct": 19.308133298715923,
+            "later_pp": 42.190299172601264,
+            "remaining_return_pct": 35.36246692165399
+          },
+          "5": {
+            "month": 2,
+            "level_pct": 19.308133298715923,
+            "later_pp": 42.190299172601264,
+            "remaining_return_pct": 35.36246692165399
+          }
+        }
+      },
+      {
+        "year": 2022,
+        "net_pct": -5.964064446405499,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 3.7069538912187108,
+            "later_pp": -9.67101833762421,
+            "remaining_return_pct": -9.325332559442856
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 3.7069538912187108,
+            "later_pp": -9.67101833762421,
+            "remaining_return_pct": -9.325332559442856
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2023,
+        "net_pct": 56.33008182862966,
+        "first": {
+          "1": {
+            "month": 4,
+            "level_pct": 1.8710441184371633,
+            "later_pp": 54.4590377101925,
+            "remaining_return_pct": 53.45879997742775
+          },
+          "2": {
+            "month": 6,
+            "level_pct": 4.44933855045604,
+            "later_pp": 51.88074327817362,
+            "remaining_return_pct": 49.670724581096074
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 14.291110333622175,
+            "later_pp": 42.03897149500749,
+            "remaining_return_pct": 36.782363363426406
+          }
+        }
+      },
+      {
+        "year": 2024,
+        "net_pct": 6.441480226453853,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 14.918742108779806,
+            "later_pp": -8.477261882325953,
+            "remaining_return_pct": -7.376744408063173
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 14.918742108779806,
+            "later_pp": -8.477261882325953,
+            "remaining_return_pct": -7.376744408063173
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 14.918742108779806,
+            "later_pp": -8.477261882325953,
+            "remaining_return_pct": -7.376744408063173
+          }
+        }
+      },
+      {
+        "year": 2025,
+        "net_pct": -7.686130185768465,
+        "first": {
+          "1": null,
+          "2": null,
+          "5": null
+        }
+      }
+    ],
+    "selective_continuous_0": [
+      {
+        "year": 2015,
+        "net_pct": 2.7736291659593584,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 8.490496573571582,
+            "later_pp": -5.716867407612224,
+            "remaining_return_pct": -5.269463767027184
+          }
+        }
+      },
+      {
+        "year": 2016,
+        "net_pct": -4.154871104029194,
+        "first": {
+          "1": {
+            "month": 9,
+            "level_pct": 3.459217305512265,
+            "later_pp": -7.614088409541459,
+            "remaining_return_pct": -7.359507067463368
+          },
+          "2": {
+            "month": 9,
+            "level_pct": 3.459217305512265,
+            "later_pp": -7.614088409541459,
+            "remaining_return_pct": -7.359507067463368
+          },
+          "5": {
+            "month": 10,
+            "level_pct": 7.633846113947115,
+            "later_pp": -11.78871721797631,
+            "remaining_return_pct": -10.952611695670639
+          }
+        }
+      },
+      {
+        "year": 2017,
+        "net_pct": 27.25988443247959,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 6.166444891711402,
+            "later_pp": 21.093439540768188,
+            "remaining_return_pct": 19.868273410005642
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 6.166444891711402,
+            "later_pp": 21.093439540768188,
+            "remaining_return_pct": 19.868273410005642
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 6.166444891711402,
+            "later_pp": 21.093439540768188,
+            "remaining_return_pct": 19.868273410005642
+          }
+        }
+      },
+      {
+        "year": 2018,
+        "net_pct": -10.408328284376003,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 1.950621781579684,
+            "later_pp": -12.358950065955687,
+            "remaining_return_pct": -12.122486209484489
+          },
+          "2": {
+            "month": 7,
+            "level_pct": 2.3753323539862983,
+            "later_pp": -12.783660638362301,
+            "remaining_return_pct": -12.487051660218155
+          },
+          "5": {
+            "month": 8,
+            "level_pct": 7.806564595662634,
+            "later_pp": -18.214892880038636,
+            "remaining_return_pct": -16.89590327672075
+          }
+        }
+      },
+      {
+        "year": 2019,
+        "net_pct": 2.5554848406200996,
+        "first": {
+          "1": {
+            "month": 3,
+            "level_pct": 2.7130667670130717,
+            "later_pp": -0.15758192639297208,
+            "remaining_return_pct": -0.15341955152640874
+          },
+          "2": {
+            "month": 3,
+            "level_pct": 2.7130667670130717,
+            "later_pp": -0.15758192639297208,
+            "remaining_return_pct": -0.15341955152640874
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2020,
+        "net_pct": 32.07067777925489,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 3.2884001660497693,
+            "later_pp": 28.782277613205125,
+            "remaining_return_pct": 27.865934187124406
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 3.2884001660497693,
+            "later_pp": 28.782277613205125,
+            "remaining_return_pct": 27.865934187124406
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 6.79478655586267,
+            "later_pp": 25.27589122339222,
+            "remaining_return_pct": 23.667720156143393
+          }
+        }
+      },
+      {
+        "year": 2021,
+        "net_pct": 74.10758490804653,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 1.388585269311194,
+            "later_pp": 72.71899963873534,
+            "remaining_return_pct": 71.7230637409301
+          },
+          "2": {
+            "month": 2,
+            "level_pct": 19.801221519468754,
+            "later_pp": 54.30636338857778,
+            "remaining_return_pct": 45.33039204425183
+          },
+          "5": {
+            "month": 2,
+            "level_pct": 19.801221519468754,
+            "later_pp": 54.30636338857778,
+            "remaining_return_pct": 45.33039204425183
+          }
+        }
+      },
+      {
+        "year": 2022,
+        "net_pct": -4.370178188224155,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 2.8490079129023758,
+            "later_pp": -7.21918610112653,
+            "remaining_return_pct": -7.0192083012021795
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 2.8490079129023758,
+            "later_pp": -7.21918610112653,
+            "remaining_return_pct": -7.0192083012021795
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2023,
+        "net_pct": 59.389234117819555,
+        "first": {
+          "1": {
+            "month": 4,
+            "level_pct": 1.6780746597247196,
+            "later_pp": 57.71115945809483,
+            "remaining_return_pct": 56.75870599559509
+          },
+          "2": {
+            "month": 6,
+            "level_pct": 4.943177024325157,
+            "later_pp": 54.446057093494396,
+            "remaining_return_pct": 51.88146446231006
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 15.037427287762373,
+            "later_pp": 44.351806830057185,
+            "remaining_return_pct": 38.55424088989106
+          }
+        }
+      },
+      {
+        "year": 2024,
+        "net_pct": 8.086999558596753,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 14.894168402407098,
+            "later_pp": -6.807168843810345,
+            "remaining_return_pct": -5.924729634639776
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 14.894168402407098,
+            "later_pp": -6.807168843810345,
+            "remaining_return_pct": -5.924729634639776
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 14.894168402407098,
+            "later_pp": -6.807168843810345,
+            "remaining_return_pct": -5.924729634639776
+          }
+        }
+      },
+      {
+        "year": 2025,
+        "net_pct": -3.2190442344776073,
+        "first": {
+          "1": {
+            "month": 6,
+            "level_pct": 2.0509470665120704,
+            "later_pp": -5.269991300989678,
+            "remaining_return_pct": -5.16407877876424
+          },
+          "2": {
+            "month": 6,
+            "level_pct": 2.0509470665120704,
+            "later_pp": -5.269991300989678,
+            "remaining_return_pct": -5.16407877876424
+          },
+          "5": null
+        }
+      }
+    ],
+    "selective_continuous_25": [
+      {
+        "year": 2015,
+        "net_pct": 0.9172975874373224,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 8.243764288589219,
+            "later_pp": -7.3264667011518965,
+            "remaining_return_pct": -6.768488466105787
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 8.243764288589219,
+            "later_pp": -7.3264667011518965,
+            "remaining_return_pct": -6.768488466105787
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 8.243764288589219,
+            "later_pp": -7.3264667011518965,
+            "remaining_return_pct": -6.768488466105787
+          }
+        }
+      },
+      {
+        "year": 2016,
+        "net_pct": -5.829379541948355,
+        "first": {
+          "1": {
+            "month": 9,
+            "level_pct": 1.8169807025365858,
+            "later_pp": -7.64636024448494,
+            "remaining_return_pct": -7.50990668916432
+          },
+          "2": {
+            "month": 10,
+            "level_pct": 6.04564591712066,
+            "later_pp": -11.875025459069015,
+            "remaining_return_pct": -11.198032089266418
+          },
+          "5": {
+            "month": 10,
+            "level_pct": 6.04564591712066,
+            "later_pp": -11.875025459069015,
+            "remaining_return_pct": -11.198032089266418
+          }
+        }
+      },
+      {
+        "year": 2017,
+        "net_pct": 24.08186451722654,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 5.857244061870277,
+            "later_pp": 18.224620455356263,
+            "remaining_return_pct": 17.21622418651343
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 5.857244061870277,
+            "later_pp": 18.224620455356263,
+            "remaining_return_pct": 17.21622418651343
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 5.857244061870277,
+            "later_pp": 18.224620455356263,
+            "remaining_return_pct": 17.21622418651343
+          }
+        }
+      },
+      {
+        "year": 2018,
+        "net_pct": -11.775659366365456,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 1.7485509750793837,
+            "later_pp": -13.52421034144484,
+            "remaining_return_pct": -13.291796504067404
+          },
+          "2": {
+            "month": 8,
+            "level_pct": 6.696078767755751,
+            "later_pp": -18.471738134121207,
+            "remaining_return_pct": -17.312480784161195
+          },
+          "5": {
+            "month": 8,
+            "level_pct": 6.696078767755751,
+            "later_pp": -18.471738134121207,
+            "remaining_return_pct": -17.312480784161195
+          }
+        }
+      },
+      {
+        "year": 2019,
+        "net_pct": 0.8724551561107997,
+        "first": {
+          "1": {
+            "month": 3,
+            "level_pct": 2.4732794126061504,
+            "later_pp": -1.6008242564953505,
+            "remaining_return_pct": -1.5621870068680743
+          },
+          "2": {
+            "month": 3,
+            "level_pct": 2.4732794126061504,
+            "later_pp": -1.6008242564953505,
+            "remaining_return_pct": -1.5621870068680743
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2020,
+        "net_pct": 29.77088851137422,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 3.2280394816847937,
+            "later_pp": 26.542849029689428,
+            "remaining_return_pct": 25.71282876528793
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 3.2280394816847937,
+            "later_pp": 26.542849029689428,
+            "remaining_return_pct": 25.71282876528793
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 6.052854848468121,
+            "later_pp": 23.7180336629061,
+            "remaining_return_pct": 22.36435190433603
+          }
+        }
+      },
+      {
+        "year": 2021,
+        "net_pct": 69.37079172585605,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 1.161723423830137,
+            "later_pp": 68.20906830202591,
+            "remaining_return_pct": 67.42576736880528
+          },
+          "2": {
+            "month": 2,
+            "level_pct": 19.28271872952242,
+            "later_pp": 50.088072996333636,
+            "remaining_return_pct": 41.991055812460154
+          },
+          "5": {
+            "month": 2,
+            "level_pct": 19.28271872952242,
+            "later_pp": 50.088072996333636,
+            "remaining_return_pct": 41.991055812460154
+          }
+        }
+      },
+      {
+        "year": 2022,
+        "net_pct": -5.95374582398334,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 3.750560440053599,
+            "later_pp": -9.704306264036939,
+            "remaining_return_pct": -9.35349768027906
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 3.750560440053599,
+            "later_pp": -9.704306264036939,
+            "remaining_return_pct": -9.35349768027906
+          },
+          "5": null
+        }
+      },
+      {
+        "year": 2023,
+        "net_pct": 56.53894363906625,
+        "first": {
+          "1": {
+            "month": 4,
+            "level_pct": 1.4199609253231704,
+            "later_pp": 55.11898271374308,
+            "remaining_return_pct": 54.347272677740335
+          },
+          "2": {
+            "month": 6,
+            "level_pct": 4.117757846607436,
+            "later_pp": 52.421185792458814,
+            "remaining_return_pct": 50.34797797863537
+          },
+          "5": {
+            "month": 7,
+            "level_pct": 13.868167720050092,
+            "later_pp": 42.67077591901615,
+            "remaining_return_pct": 37.4738408225942
+          }
+        }
+      },
+      {
+        "year": 2024,
+        "net_pct": 5.676909106390453,
+        "first": {
+          "1": {
+            "month": 1,
+            "level_pct": 14.693351932534313,
+            "later_pp": -9.016442826143859,
+            "remaining_return_pct": -7.861347387813352
+          },
+          "2": {
+            "month": 1,
+            "level_pct": 14.693351932534313,
+            "later_pp": -9.016442826143859,
+            "remaining_return_pct": -7.861347387813352
+          },
+          "5": {
+            "month": 1,
+            "level_pct": 14.693351932534313,
+            "later_pp": -9.016442826143859,
+            "remaining_return_pct": -7.861347387813352
+          }
+        }
+      },
+      {
+        "year": 2025,
+        "net_pct": -5.175635589738879,
+        "first": {
+          "1": {
+            "month": 6,
+            "level_pct": 1.062355949299615,
+            "later_pp": -6.237991539038494,
+            "remaining_return_pct": -6.172418484057441
+          },
+          "2": null,
+          "5": null
+        }
+      }
+    ]
+  }
+}
