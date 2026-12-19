@@ -1,0 +1,67 @@
+{
+  "runner": "f6dd25e777e9490051c78abc4a25c8efbc3d693b61919921f7da8f239eddf2e6",
+  "source": "fb764c4430e6945d1959a5effb5bd25778ce63e4dead4c8e25bde001ebb42d86",
+  "assumed_rate": 0.075,
+  "results": {
+    "daily": {
+      "fresh": {
+        "annual_hurdle_inr": 75000.0,
+        "years_ahead": [
+          2017,
+          2020,
+          2021,
+          2023
+        ],
+        "median_return_pct": 2.773629165959357,
+        "total_gain_inr": 1333295.2471312091,
+        "fixed_total_gain_inr": 825000.0,
+        "strongest_years": [
+          2023,
+          2021,
+          2020
+        ],
+        "top3_gain_inr": 1391072.0016784554,
+        "remaining8_gain_inr": -57776.754547246266,
+        "remaining8_fixed_gain_inr": 600000.0
+      },
+      "continuous": {
+        "first": "2015-01-01",
+        "last": "2026-12-14",
+        "fixed_end_inr": 2373775.8781635114,
+        "simulated_end_inr": 4619869.8515596315,
+        "simulated_cagr_pct": 13.658381878867655,
+        "drawdown_pct": 26.95172417359152
+      }
+    },
+    "selective": {
+      "fresh": {
+        "annual_hurdle_inr": 75000.0,
+        "years_ahead": [
+          2017,
+          2020,
+          2021,
+          2023
+        ],
+        "median_return_pct": 2.773629165959357,
+        "total_gain_inr": 1490193.3349577666,
+        "fixed_total_gain_inr": 825000.0,
+        "strongest_years": [
+          2021,
+          2023,
+          2020
+        ],
+        "top3_gain_inr": 1487932.5848690178,
+        "remaining8_gain_inr": 2260.7500887486385,
+        "remaining8_fixed_gain_inr": 600000.0
+      },
+      "continuous": {
+        "first": "2015-01-01",
+        "last": "2026-12-14",
+        "fixed_end_inr": 2373775.8781635114,
+        "simulated_end_inr": 5147268.293440051,
+        "simulated_cagr_pct": 14.69089913647672,
+        "drawdown_pct": 26.10970223079425
+      }
+    }
+  }
+}

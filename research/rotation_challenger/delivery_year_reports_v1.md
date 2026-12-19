@@ -21,3 +21,11 @@ Run [the annual driver](delivery_year_replay.py) with the frozen capacity checko
 ## Verification · 19 December 2026 IST
 
 Both profiles cover 2,961 trading sessions each across 12 separate years. All 288 monthly records reconcile to opening and closing capital and total closed wins. The 2015 accounts both finish at ₹10,27,736.29, matching their original controls. In that year the volatility signal lacks enough history to alter selection weights. Selective sizing was profitable in 6 of 11 full years. Its best was 2021 (+61.82%) and worst was 2018 (−13.35%). The first-year closed-trade profit factor was 0.80 despite positive account performance because the latter includes changes in open holdings.
+
+## Hypothetical fixed deposit and return concentration
+
+[Calculation](delivery_year_hurdle.py) · [Matched results](delivery_year_hurdle_v1.json) · [Tests](test_delivery_year_hurdle.py)
+
+The owner's illustrative 7.5% effective annual return is held constant for comparison. No claim is made about actual bank rates. All values are before personal tax. For the continuous portfolio use the simulation's inclusive day count of 4,366 days divided by 365.25. With reinvestment ₹10 lakh becomes ₹23.74 lakh versus ₹51.47 lakh for selective sizing. The simulation's drawdown reached 26.11%. This comparison does not equate the risks.
+
+For independent ₹10 lakh January starts use the 11 full calendar years ending 2025 and exclude partial 2026. The fixed scenario earns ₹75,000 per year, ₹8.25 lakh across the 11 runs. Selective sizing earns ₹14.90 lakh in total but beats the hurdle in only 2017, 2020, 2021 and 2023. Its median return is 2.77%. The 2021 result of 61.82% is a single year's return. Its 3 strongest years contributed ₹14,87,932.58 and the remaining 8 contributed ₹2,260.75. Removing the best observations is hindsight sensitivity only. The historical ranking cannot anticipate those years. Carry the fixed hurdle, annual median and contribution of exceptional years as diagnostics for later tests.
