@@ -26,3 +26,29 @@ Use a clean output location in a research checkout. Put the frozen capacity chec
 | Weak-market retention stressed | 30.98% | 23.66% | 7 |
 
 The standard retention account began entirely in cash on 1 January 2015. The next four closes were 19.86%, 44.49%, 67.72% and 77.97% invested. Each had purchases of ten symbols, potentially repeated across allocations. The native shortlist had ten names on 2,952 dates, nine on two, eight on three, seven on three and five on one. These are selected names before portfolio checks. A shortage of native names is rare. The first comparison therefore changes exposure scaling, leaving the ranking intact. No evidence yet that higher exposure improves the portfolio.
+
+## Full-target result · 19 December 2026
+
+**Reject uniform full targets.** The [recorded trial](delivery_full_target_v1.json) changed weights on 1,262 of 2,961 reviews at each cost level. Nine reviews had fewer than ten selected names. The trial lifts average exposure by about 18 points. It still misses 95% average utilization and shows large downside in 2018–20. Counts below use all closes from 1 January 2015 through 14 December 2026, including partial 2026.
+
+| Account | Mean invested | Closes at 95–100% | Net CAGR | Closed trade wins | Max drawdown |
+|---|---:|---:|---:|---:|---:|
+| Daily | 69.07% | 166 (5.61%) | 13.66% | 46.75% | 26.95% |
+| Full targets | 87.11% | 483 (16.31%) | 16.34% | 47.49% | 44.99% |
+| Daily stressed | 69.02% | 158 (5.34%) | 11.22% | 45.15% | 29.66% |
+| Full targets stressed | 87.12% | 506 (17.09%) | 14.20% | 45.50% | 46.39% |
+
+Standard drawdown ran from 7 September 2018 to 23 March 2020. The trial regained its peak on 7 January 2021, 199 sessions after the low versus 119 in the control. Under stress, the trial took 220 sessions from the same low. Win-rate changes of +0.74 and +0.35 points are within tolerance. The gain in growth fails to offset either drawdown breach.
+
+[Recompute matched years](delivery_exposure_windows.py) using the compounded change in total net assets, carrying holdings through 2015 year-end. [Fund comparison basis](NIFTY500_FUND_PERIODS.md). The first two columns are annualized five-year results. The last column shows a partial-year cumulative return.
+
+| Account | 2016–20 | 2021–25 | 2016–25 | 2016–25 excluding 2021 | 2026 through 14 Dec |
+|---|---:|---:|---:|---:|---:|
+| Daily | 7.44% | 20.86% | 13.95% | 9.49% | 21.74% |
+| Full targets | 4.15% | 25.62% | 14.38% | 8.99% | 36.49% |
+| Daily stressed | 4.93% | 18.46% | 11.49% | 6.99% | 19.07% |
+| Full targets stressed | 2.20% | 23.57% | 12.38% | 7.01% | 31.77% |
+
+The decade improvements of 0.43 and 0.89 points are ties under the one-point rule. The trial trails the recorded 14.76% Nifty 500 TRI and 18.25% Parag Parikh Direct decade figures. Excluding 2021 compounds the nine remaining calendar returns without restarting the portfolio. It is a sensitivity check. Missing dividend and historical membership evidence still limit interpretation. No walk-forward claim.
+
+Next isolate removal of the extra weak-market discount while keeping the existing breadth reduction. Hold the same eligibility rules and risk checks fixed. A higher target by itself does not ensure an affordable fill. Reassess issuer and industry concentration before considering any promotion.
