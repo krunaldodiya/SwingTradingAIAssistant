@@ -215,11 +215,11 @@ def assess(saved, members, raw, diagnostic, cash, owned, flags, limitations=()):
     }
 
 
-def session_check(root, day, saved, header, prior, cutoff):
+def session_check(root, day, saved, header, prior, cutoff, *, fresh=False):
     following = (
         date.fromisoformat(saved["next_session"]) if saved.get("next_session") else None
     )
-    if prior is not None:
+    if prior is not None or fresh:
         today = cutoff.astimezone(ZoneInfo("Asia/Kolkata")).date()
         brief = research.paper_daily_morning(
             root, today, now=cutoff, ranked_source=True
@@ -329,10 +329,36 @@ def _allocation_status(result, assessment, ledger, saved, owned, roster, funds):
                 )
 
 
-def read(root, day, *, ledger=None, prior=None, expected_account=None):
-    now = datetime.now(UTC)
-    if prior is None and day != now.astimezone(ZoneInfo("Asia/Kolkata")).date():
+def _check_start(root, day, now, prior, fresh):
+    today = now.astimezone(ZoneInfo("Asia/Kolkata")).date()
+    if fresh:
+        if prior is not None:
+            raise ValueError("independent review cannot consume a previous decision")
+        schedule = tuple(
+            r for r in research.verified_paper_schedules(root) if r[0] <= now
+        )
+        previous, _ = research.paper_calendar_pair(
+            root, today, morning=True, calendar=schedule
+        )
+        fact = research.paper_followup_calendar(root, schedule, today, now)
+        if (
+            previous != day
+            or fact["state"] != "TRADING"
+            or now >= fact["open"]
+            or not any(
+                stamp.astimezone(ZoneInfo("Asia/Kolkata")).date() == today
+                and digest in fact["digests"]
+                for stamp, digest, *_ in schedule
+            )
+        ):
+            raise ValueError("independent review requires timely adjacent session")
+    elif prior is None and day != today:
         raise ValueError("requires today's close")
+
+
+def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=False):
+    now = datetime.now(UTC)
+    _check_start(root, day, now, prior, fresh)
     _, saved, header, _, _ = research.paper_daily_source(
         root, day, research.verified_paper_schedules(root), now, ranked_source=True
     )
@@ -377,9 +403,15 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None):
     )
     roster = {s: (isin, sector) for isin, (s, sector) in members.items()}
     cutoff = datetime.now(UTC)
-    following, opening = session_check(root, day, saved, header, prior, cutoff)
-    binding = _published_session(
-        root, day, saved, header, cutoff, prior, following, opening
+    following, opening = session_check(
+        root, day, saved, header, prior, cutoff, fresh=fresh
+    )
+    binding = (
+        None
+        if fresh
+        else _published_session(
+            root, day, saved, header, cutoff, prior, following, opening
+        )
     )
     if binding:
         following = date.fromisoformat(binding[0]["schedule"]["target"])
@@ -399,7 +431,9 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None):
     )
     if any(not row["close_matches"] for row in result["holding_review"]):
         limitations.append("HOLDING_MARK_UNVERIFIED")
-    result["portfolio_assessment"] = broker_review.review(
+    result["portfolio_assessment"] = (
+        broker_review.independent if fresh else broker_review.review
+    )(
         saved,
         diagnostic,
         roster,
@@ -412,6 +446,11 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None):
         states,
         prior=prior,
         calendar_evidence=binding,
+        **(
+            {"observed": cutoff, "opening": opening, "target": following}
+            if fresh
+            else {}
+        ),
     )
     assessment = result["portfolio_assessment"]
     _allocation_status(result, assessment, ledger, saved, owned, roster, funds)
@@ -428,6 +467,14 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None):
         raise ValueError("review crossed the open")
     result["verified_morning_session"] = str(following) if opening is not None else None
     result["bse_evidence"] = receipt
+    if fresh:
+        result.update(
+            review_mode="INDEPENDENT_PREOPEN_RESEARCH",
+            observed_at=cutoff.isoformat(),
+            expires_at=opening.isoformat(),
+            ranking_receipt=header["receipt_digest"],
+            orders=[],
+        )
     return result
 
 

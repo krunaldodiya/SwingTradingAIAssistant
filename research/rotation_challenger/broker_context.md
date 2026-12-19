@@ -74,3 +74,7 @@ Only documented fills aligned with the preceding review are supported. No borrow
 ## Independent reconciliation on blocked reviews
 
 A structurally valid supplied ledger is compared with the broker even when another readiness check has already stopped sizing. The private report identifies missing symbols on either side, different quantities, unverified identities and unsettled shares. A cash match covers only the reported ceiling and cannot resolve payout restrictions. Without a ledger, both comparisons remain unknown. A matched holding quantity does not certify attribution or imply a hold recommendation.
+
+## Independent pre-open research
+
+The manual broker_handoff.py option --independent-preopen uses the private pipe with a reconciled ledger as of the preceding trading close. This separate research path requires fresh current-day calendar evidence before reading the account, verifies the saved ranking against the morning report, checks current broker facts and rejects crossing the confirmed opening. It never supplies a missing evening receipt, modifies paper performance or places orders. It emits no reusable decision receipt. Synthetic sizing passed. Actual account data, action coverage and scheduled operation remain unverified. This is not an after-open quote or GTT execution model.

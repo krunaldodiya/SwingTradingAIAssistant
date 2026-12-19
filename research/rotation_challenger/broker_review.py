@@ -1,8 +1,9 @@
 """Ephemeral portfolio review against a separately reconciled daily ledger."""
 
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import delivery_decisions
 import delivery_gap_calendar as gap
@@ -124,7 +125,17 @@ def _blocked_review(reasons, ledger, saved, owned, roster, cash):
     }
 
 
-def review(
+def review(*args, prior=None, calendar_evidence=None, **kwargs):
+    return _review(
+        *args,
+        prior=prior,
+        calendar_evidence=calendar_evidence,
+        _independent_target=None,
+        **kwargs,
+    )
+
+
+def _review(
     saved,
     diagnostic,
     roster,
@@ -138,8 +149,9 @@ def review(
     *,
     prior=None,
     calendar_evidence=None,
+    _independent_target=None,
 ):
-    following = saved["next_session"]
+    following = _independent_target or saved["next_session"]
     calendar_binding = None
     if calendar_evidence is not None:
         calendar_binding, proof, header, cutoff = calendar_evidence
@@ -313,3 +325,30 @@ def explain(result, context):
             }
         )
     return output
+
+
+def independent(
+    saved, *args, observed, opening, target, prior=None, calendar_evidence=None
+):
+    """Separate current research. Never emit a reusable evening receipt."""
+    ist = ZoneInfo("Asia/Kolkata")
+    if (
+        prior is not None
+        or calendar_evidence is not None
+        or observed.utcoffset() is None
+        or opening.utcoffset() is None
+        or observed >= opening
+        or opening.astimezone(ist).date() != target
+        or observed.astimezone(ist).date() != target
+        or date.fromisoformat(saved["session"]) >= target
+        or saved["next_session"] not in (None, str(target))
+    ):
+        raise ValueError("invalid independent session")
+    result = _review(saved, *args, _independent_target=str(target))
+    if result["status"] == "NOT_ASSESSED":
+        return result
+    return {
+        "status": "INDEPENDENT_PREOPEN_RESEARCH",
+        "decisions": result["provisional"],
+        "orders": [],
+    }

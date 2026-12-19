@@ -324,3 +324,42 @@ def test_matched_ceiling_never_clears_payout():
     assert result["decisions"] is None and result["reasons"] == data["blockers"]
     data["ledger"] = None
     assert all(x is None for x in review(**data)["reconciliation"].values())
+
+
+def test_independent_preopen_separate_from_saved_evening():
+    data = example()
+    data["saved"]["next_session"] = None
+    now = datetime.fromisoformat("2026-12-21T08:30:00+05:30")
+    opening = now.replace(hour=9, minute=15)
+
+    def run(stamp):
+        return broker_context.broker_review.independent(
+            data["saved"],
+            *(
+                data[k]
+                for k in (
+                    "diagnostic",
+                    "roster",
+                    "raw",
+                    "cash",
+                    "owned",
+                    "flags",
+                    "blockers",
+                    "ledger",
+                    "states",
+                )
+            ),
+            observed=stamp,
+            opening=opening,
+            target=now.date(),
+        )
+
+    result = run(now)
+    assert result["status"] == "INDEPENDENT_PREOPEN_RESEARCH" and result["orders"] == []
+    assert result["decisions"]["B"]["action"] == "BUY"
+    assert "receipt" not in result and data["saved"]["next_session"] is None
+    assert review(**data)["decisions"] is None
+    with pytest.raises(ValueError, match="independent session"):
+        run(opening)
+    data["ledger"] = None
+    assert run(now)["decisions"] is None

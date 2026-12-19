@@ -190,15 +190,26 @@ def prepare(source, account, day, calendar, roster):
     return {"session": str(day), "phase": phase, "allocations": books}
 
 
-def run(root, source, emit, confirm):
+def run(root, source, emit, confirm, *, fresh=False):
     now = datetime.now(UTC)
     day = now.astimezone(IST).date()
     (account,) = context.list_accounts(root)
     calendar = tuple(
         r for r in context.research.verified_paper_schedules(root) if r[0] <= now
     )
+    if fresh:
+        day, _ = context.research.paper_calendar_pair(
+            root, day, morning=True, calendar=calendar
+        )
+        context._check_start(root, day, now, None, True)
     roster, _, _ = context.research.paper_member_evidence(root, day)
     ledger = prepare(source, account, day, calendar, roster)
+
+    if fresh:
+        emit(
+            context.read(root, day, ledger=ledger, expected_account=account, fresh=True)
+        )
+        return
 
     def review(prior=None):
         return context.read(
@@ -218,6 +229,8 @@ def main():
         raise ValueError("private pipe input and terminal output required")
     if not stat.S_ISFIFO(os.fstat(sys.stdin.fileno()).st_mode):
         raise ValueError("pipe required")
+    if sys.argv[1:] not in ([], ["--independent-preopen"]):
+        raise ValueError("unsupported mode")
     payload = sys.stdin.buffer.read(262145)
     if len(payload) > 262144:
         raise ValueError("oversized input")
@@ -235,6 +248,7 @@ def main():
         json.loads(payload, object_pairs_hook=unique),
         emit,
         confirm,
+        fresh=bool(sys.argv[1:]),
     )
 
 
