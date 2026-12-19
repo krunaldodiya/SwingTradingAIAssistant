@@ -235,7 +235,7 @@ def test_plan_producer_reuses_close_without_new_selection(
     close = runner.report(root, fx.friday, morning=False)
     assert close["purchase_count"] == len(expected) and close["orders"] == []
     fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
-    monkeypatch.setattr(r, "paper_watch_inputs", lambda *_: inputs)
+    monkeypatch.setattr(r, "_load_watch_inputs", lambda *_: inputs)
     monkeypatch.setattr(
         r, "paper_watch_selection", lambda *_a, **_kw: pytest.fail("new selection")
     )
@@ -515,3 +515,51 @@ def test_inactive_allocation_requires_close():
         day, prior, watch, members, {"A": series, "Z": series}
     )
     assert ids == {"A": "one", "Z": "two"}
+
+
+def test_replay_uses_original_completed_scan_not_current_roster(tmp_path, monkeypatch):
+    engine = ledger.engine
+    day = date(2026, 12, 17)
+    prior = {"id": ("A", "industry")}
+    calls = []
+
+    def retained(root, session):
+        assert root == tmp_path and session == day
+        calls.append(session)
+        return prior, "d" * 64, "e" * 64
+
+    def audit(root, session, members, digest):
+        assert members == {"id": "A"} and digest == "d" * 64 and session == day
+        return {"status_counts": {}, "roster_sha256": digest}
+
+    archive = Row(rows=[], invalid_keys=set())
+    monkeypatch.setattr(engine, "paper_member_evidence", retained)
+    monkeypatch.setattr(engine, "_member_warmup", audit, raising=False)
+    monkeypatch.setattr(
+        engine,
+        "NseBhavcopyProvider",
+        lambda **kw: Row(_read_cached_session=lambda _: archive),
+    )
+    monkeypatch.setattr(
+        engine.study.w, "load_provider_daily_bars", lambda *_a, **kw: {"A": []}
+    )
+    with engine.replay_closing_inputs(tmp_path, day) as inputs:
+        assert inputs[0] == prior and inputs[3]["roster_sha256"] == "d" * 64
+        assert engine.paper_watch_inputs(tmp_path, day) is inputs
+    assert calls == [day]
+    with pytest.raises(FileNotFoundError):
+        engine.paper_watch_inputs(tmp_path, day)
+
+
+def test_replay_never_substitutes_missing_completed_scan(tmp_path, monkeypatch):
+    engine = ledger.engine
+
+    def missing(*_):
+        raise ValueError("no completed scan")
+
+    monkeypatch.setattr(engine, "paper_member_evidence", missing)
+    with (
+        pytest.raises(ValueError, match="no completed scan"),
+        engine.replay_closing_inputs(tmp_path, date(2026, 12, 17)),
+    ):
+        pytest.fail("used a different roster")

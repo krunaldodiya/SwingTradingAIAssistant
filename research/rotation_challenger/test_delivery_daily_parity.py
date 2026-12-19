@@ -87,3 +87,37 @@ def test_calendar_conflicts_remain_distinct_from_unknown():
         "closed_with_prices": [{"date": "2026-11-08", "observed": 1, "ranked": 1}],
         "trading_without_prices": ["2026-11-07"],
     }
+
+
+def test_historical_audit_uses_retained_scan_and_filters_later_bars(
+    tmp_path, monkeypatch
+):
+    day, watch, members, raw, bars, warmup, archive = fixture(True)
+    r = parity.engine
+    warmup["retained_schedule_admission"] = "MATCHED"
+    bars["S0"].append(
+        r.study.w.DailyBar(day + timedelta(days=1), 1.0, 1.0, 1.0, 1.0, 1)
+    )
+    monkeypatch.setattr(
+        parity.handoff, "audit", lambda *_: {"watchlist_receipt_digest": "x"}
+    )
+    monkeypatch.setattr(r, "read_paper_replay", lambda *_: watch)
+    monkeypatch.setattr(
+        r,
+        "paper_record_envelope",
+        lambda *_: {
+            "decision": watch,
+            "receipt_digest": "x",
+            "recorded_at": f"{day}T17:00:00+05:30",
+        },
+    )
+    monkeypatch.setattr(r, "verified_paper_schedules", lambda *_: ())
+    monkeypatch.setattr(parity, "calendar_coverage", lambda *_: {})
+
+    def load(root, d, retained=False):
+        assert retained and root == tmp_path and d == day
+        return members, raw, bars, warmup, archive
+
+    monkeypatch.setattr(r, "_load_watch_inputs", load)
+    assert parity.audit(tmp_path, day)["status"] == "EVENING_RANK_PARITY_ONLY"
+    assert bars["S0"][-1].session > day
