@@ -179,3 +179,98 @@ def test_unsettled_only_is_named_and_not_counted_as_settled(request_case, minute
     assert "HOLDINGS_UNRECONCILED" in result["sizing_blockers"]
     assert result["existing_positions"] == []
     assert result["modeled_purchases"] is None and result["orders"] == []
+
+
+@pytest.fixture
+def market(request_case, monkeypatch):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open + timedelta(minutes=10)
+    fx.ask = 100
+    fx.quoted = {"A", "B"}
+
+    def observations(checks):
+        stamp = fx.case.clock.current
+        return {
+            r["symbol"]: SimpleNamespace(
+                symbol=r["symbol"],
+                instrument_key="NSE_EQ|" + r["isin"],
+                quote_timestamp=stamp,
+                retrieved_at=stamp,
+                last_price=100,
+                last_trade_time_millis=int(stamp.timestamp() * 1000),
+                lower_circuit_limit=80,
+                upper_circuit_limit=120,
+                best_bid=99,
+                best_ask=fx.ask,
+            )
+            for r in checks
+            if r["symbol"] in fx.quoted
+        }
+
+    monkeypatch.setattr(now, "observations", observations)
+    fx.check = lambda: now.review(fx.root, fx.source)["current_research_scenario"]
+    return fx
+
+
+def test_session_prices_respect_daily_limit_and_turnover(market):
+    scenario = market.check()
+    assert scenario["reasons"] == []
+    assert {r["symbol"]: r["scenario_change"] for r in scenario["changes"]} == {
+        "A": 5,
+        "B": 5,
+    }
+    assert all(r["observed_fill"] is None for r in scenario["changes"])
+    market.ask = 102
+    assert all(r["scenario_change"] == 4 for r in market.check()["changes"])
+    market.ask = 104
+    assert market.check()["reasons"] == ["ABOVE_ORIGINAL_PRICE_LIMIT"]
+    market.ask = 98
+    assert market.check()["reasons"] == ["INCOHERENT_BID_ASK"]
+
+
+def test_no_scenario_from_unfunded_or_missing_inputs(market):
+    market.ceiling += 1
+    assert "CASH_CEILING_UNRECONCILED" in market.check()["reasons"]
+    market.ceiling -= 1
+    market.quoted.remove("A")
+    assert market.check()["reasons"] == ["MISSING_VERIFIED_CHANGE_QUOTE"]
+    market.morning.unlink()
+    assert market.check()["reasons"] == ["NO_CURRENT_SESSION_PAIR"]
+
+
+def test_late_action_or_incomplete_coverage_blocks(market, monkeypatch):
+    action = now.engine.paper_daily_action_states
+
+    def notice(root, ids, target, cutoff):
+        states = action(root, ids, target, cutoff)
+        if cutoff >= market.monday_open:
+            states["A"] = "KNOWN_ACTION_ON_NEXT_SESSION"
+        return states
+
+    monkeypatch.setattr(now.engine, "paper_daily_action_states", notice)
+    assert market.check()["reasons"] == ["CURRENT_ACTION_UNVERIFIED"]
+
+
+def test_price_expires_while_calculating(market, monkeypatch):
+    calculate = now.scenario.calculate
+
+    def delayed(*args):
+        result = calculate(*args)
+        market.case.clock.current += timedelta(minutes=16)
+        return result
+
+    monkeypatch.setattr(now.scenario, "calculate", delayed)
+    with pytest.raises(ValueError, match="quote expired"):
+        market.check()
+
+
+def test_morning_removed_after_quotes(market, monkeypatch):
+    observations = now.observations
+
+    def changed(checks):
+        market.morning.unlink()
+        return observations(checks)
+
+    monkeypatch.setattr(now, "observations", changed)
+    with pytest.raises(ValueError, match="changed morning"):
+        market.check()

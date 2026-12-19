@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 import broker_daily as daily
+import broker_session_scenario as scenario
 
 from swing_trading_ai_assistant.market_data.credentials import (
     CredentialNotFoundError,
@@ -122,6 +123,33 @@ def reconcile(result, saved, members, owned, flags, ledger, funds, limits):
     result["allocation_reconciliation"] = audit
 
 
+def _marks(root, quotes, start, end, result, checks):
+    if quotes:
+        current = engine.paper_followup_calendar(
+            root, engine.verified_paper_schedules(root), end.astimezone(IST).date(), end
+        )
+        if (
+            current["state"] != "TRADING"
+            or not current["open"] <= start < current["close"]
+        ):
+            raise ValueError("changed session")
+        for item, check in zip(result["shortlist"], checks, strict=True):
+            item["quote_observation"] = mark(
+                quotes.get(item["symbol"]), check, current["open"], start, end
+            )
+
+
+def _validate_end(session, result, checks, quotes, start, end):
+    finished = datetime.now(UTC)
+    if not session["open"] <= start <= end <= finished < session["close"]:
+        raise ValueError("scenario crossed the session boundary")
+    for item, check in zip(result["shortlist"], checks, strict=True):
+        if mark(
+            quotes.get(item["symbol"]), check, session["open"], start, finished
+        ) != item.get("quote_observation"):
+            raise ValueError("quote expired during calculation")
+
+
 def snapshot(root, source=None):
     start = datetime.now(UTC)
     day, state, gaps = latest(root, start)
@@ -141,7 +169,7 @@ def snapshot(root, source=None):
     ):
         raise ValueError("ranking or closing prices differ")
     context.membership.require(root, day, saved)
-    with engine.replay_closing_inputs(root, day):
+    with engine.replay_closing_inputs(root, day) as inputs:
         diagnostic, members, raw = context.shadow._rebuild(root, day, saved)
     lookup, _ = context.broker_identity.retained(root, day, members, start)
     (account,) = context.list_accounts(root)
@@ -159,11 +187,18 @@ def snapshot(root, source=None):
     reconcile(result, saved, members, owned, flags, ledger, funds, limits)
     for item, check in zip(result["shortlist"], checks, strict=True):
         item.update(rank=check["rank"], decision_close=check["decision_close"])
+    session = None
+    if state == "OPEN" and not gaps:
+        session = scenario.evidence(root, day, start, proof, members, owned)
     quotes = observations(checks) if state == "OPEN" and not gaps else {}
     context.confirm_snapshot(client, sections, funds)
     again = datetime.now(UTC)
     if daily.audit.audit(root, day, now=again) != proof:
         raise ValueError("ranking changed during account review")
+    if session is not None and session != scenario.evidence(
+        root, day, datetime.now(UTC), proof, members, owned
+    ):
+        raise ValueError("changed morning or action evidence")
     end = datetime.now(UTC)
     if (
         end < again
@@ -172,20 +207,27 @@ def snapshot(root, source=None):
         or latest(root, end) != (day, state, gaps)
     ):
         raise ValueError("market session changed during review")
-    if quotes:
-        current = engine.paper_followup_calendar(
-            root, engine.verified_paper_schedules(root), end.astimezone(IST).date(), end
-        )
-        if (
-            current["state"] != "TRADING"
-            or not current["open"] <= start < current["close"]
-        ):
-            raise ValueError("changed session")
-        for item, check in zip(result["shortlist"], checks, strict=True):
-            item["quote_observation"] = mark(
-                quotes.get(item["symbol"]), check, current["open"], start, end
-            )
+    _marks(root, quotes, start, end, result, checks)
+    scenario_result = scenario.calculate(
+        session,
+        result,
+        saved,
+        diagnostic,
+        members,
+        raw,
+        funds,
+        owned,
+        flags,
+        ledger,
+        quotes,
+        inputs,
+        day,
+        end,
+    )
+    if session is not None:
+        _validate_end(session, result, checks, quotes, start, end)
     return {
+        "current_research_scenario": scenario_result,
         "research_only": True,
         "status": "CURRENT_ACCOUNT_WITH_COMPLETED_CLOSE",
         "requested_at": start.astimezone(IST).isoformat(),
@@ -204,8 +246,7 @@ def snapshot(root, source=None):
             set(result["sizing_blockers"])
             | set(limits)
             | {
-                "NO_VERIFIED_PREOPEN_ASSESSMENT",
-                "NO_INTRADAY_SIZING" if state == "OPEN" else "CLOSE_REFERENCE_ONLY",
+                "NO_LIVE_ORDERS" if state == "OPEN" else "CLOSE_REFERENCE_ONLY",
             }
         ),
         "allocation_reconciliation": result["allocation_reconciliation"],
