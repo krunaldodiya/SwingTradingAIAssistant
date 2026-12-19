@@ -80,7 +80,9 @@ def summarize(report, morning, ledger):
             not ready or row["action_evidence"] != context.broker_review.CLEAR
         ):
             raise ValueError("unexpected quantity")
-    complete = ready and all(by_name[s]["modeled_delta"] is not None for s in names)
+    complete = ready and all(row["modeled_delta"] is not None for row in rows)
+    others = [r for r in rows if r["symbol"] not in names]
+    ordered = [by_name[s] for s in names] + others
     purchases = None
     if complete:
         purchases = [
@@ -91,7 +93,7 @@ def summarize(report, morning, ledger):
                 "volume_scenario_shares": row["participation_scenario"]["scenario_delta"],
                 "maximum_modeled_open_inr": row["maximum_modeled_open_inr"],
             }
-            for row in (by_name[s] for s in names)
+            for row in ordered
             if row["assessment"] in {"BUY", "ADD"} and row["modeled_delta"] > 0
         ]
     return {
@@ -106,6 +108,20 @@ def summarize(report, morning, ledger):
         "status": assessment["status"],
         "review_passed_account_checks": ready,
         "quantity_assessment_complete": complete,
+        "existing_positions": [
+            {
+                "symbol": row["symbol"],
+                "held_shares": row["held_shares"],
+                "assessment": row["assessment"],
+                "requested_change": row["modeled_delta"],
+                "shares_if_fully_filled": (
+                    row["exposure_at_close"]["if_filled_shares"]
+                    if row["modeled_delta"] is not None else None
+                ),
+                "reasons": row["reasons"],
+            }
+            for row in ordered if row["held_shares"] is not None
+        ],
         "modeled_purchases": purchases,
         "candidates": [
             {
@@ -116,7 +132,7 @@ def summarize(report, morning, ledger):
             }
             for c, candidate in zip(checks, report["shortlist"], strict=True)
         ],
-        "other_companies": [r for r in rows if r["symbol"] not in names],
+        "other_companies": others,
     }
 
 
