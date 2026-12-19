@@ -1,0 +1,18 @@
+{
+  "manifest": "78de898ef8ca8c7fdde08589b8764001d9e651bf908c3eaa06f152324867e2d0",
+  "runner": "f63caced3350cb28a7ad87b4ee7f178de75d3c8a7d473258b9e87647c772d770",
+  "reference": "6505661c966884d1d9b23c337ef8448f7beeb8f2b8735c0c0750205ed6bb9749",
+  "batch": "2601f458e5085ec2311caeaf28ad20effc445c8b097223b4cdfee189397902aa",
+  "costs": {
+    "0": {
+      "warmup": 251,
+      "calm": 1660,
+      "elevated": 1050
+    },
+    "25": {
+      "warmup": 251,
+      "calm": 1655,
+      "elevated": 1055
+    }
+  }
+}
