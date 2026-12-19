@@ -15721,6 +15721,8 @@ def paper_daily_action_states(root, identities, following, cutoff):
     states = dict.fromkeys(identities, "NEXT_SESSION_CALENDAR_UNVERIFIED")
     if following is None:
         return states
+    if cutoff.utcoffset() is None:
+        raise ValueError("invalid paper action cutoff")
     coverage = False
     try:
         paper_forward_actions(root, following, before=cutoff)
@@ -15730,8 +15732,17 @@ def paper_daily_action_states(root, identities, following, cutoff):
         coverage = True
     notices = paper_followup_action_notices(root, following, following, cutoff)
     for name, isin in identities.items():
-        observed = paper_action_observations(root, isin, following, cutoff)
-        veto = observed["matching_snapshots"] or any(
+        # The retained Upstox reader accepts INE only. Preserve NSE vetoes
+        # for secondary securities without interpreting absence as clearance.
+        secondary = bool(re.fullmatch(r"IN9[A-Z0-9]{9}", isin))
+        matches = (
+            ()
+            if secondary
+            else paper_action_observations(root, isin, following, cutoff)[
+                "matching_snapshots"
+            ]
+        )
+        veto = matches or any(
             ticker == name or code == isin
             for _, terms in notices
             for _, ticker, code in terms
@@ -15740,7 +15751,7 @@ def paper_daily_action_states(root, identities, following, cutoff):
             "KNOWN_ACTION_ON_NEXT_SESSION"
             if veto
             else "ACTION_COVERAGE_VERIFIED"
-            if coverage
+            if coverage and not secondary
             else "ACTION_COVERAGE_UNVERIFIED"
         )
     return states

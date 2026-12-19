@@ -1,5 +1,6 @@
 """Current private research snapshot. Never project a future session from a close."""
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import broker_daily as daily
@@ -168,7 +169,7 @@ def retained_actions(root, checks, members, owned, cutoff):
     for symbol, code in ids.items():
         observed = (
             engine.paper_action_observations(root, code, target, cutoff)
-            if code
+            if code and re.fullmatch(r"INE[A-Z0-9]{9}", code)
             else None
         )
         nse = any(
@@ -184,6 +185,8 @@ def retained_actions(root, checks, members, owned, cutoff):
             "retained_upstox_at": observed["retrieved_at"] if observed else None,
             "retained_upstox_state": (
                 "IDENTITY_UNVERIFIED"
+                if not code
+                else "UNSUPPORTED_IDENTIFIER"
                 if observed is None
                 else "EVENT_OBSERVED"
                 if observed["matching_snapshots"]
@@ -258,7 +261,12 @@ def snapshot(root, source=None):
     again = datetime.now(UTC)
     if daily.audit.audit(root, day, now=again) != proof:
         raise ValueError("ranking changed during account review")
-    warnings = retained_actions(root, checks, members, owned, again)
+    unsettled_only = {
+        context.ticker(h.symbol): h
+        for h in sections[0].rows
+        if h.t1_quantity and not h.quantity
+    }
+    warnings = retained_actions(root, checks, members, owned | unsettled_only, again)
     for item in result["shortlist"] + result["holding_review"]:
         item["retained_action_check"] = warnings[item["symbol"]]
     if session is not None and session != scenario.evidence(
@@ -303,6 +311,10 @@ def snapshot(root, source=None):
         ),
         "allocation_reconciliation": result["allocation_reconciliation"],
         "existing_positions": result["holding_review"],
+        "unsettled_only": [
+            {"symbol": s, "retained_action_check": warnings[s]}
+            for s in sorted(unsettled_only)
+        ],
         "candidates": result["shortlist"],
     }
 

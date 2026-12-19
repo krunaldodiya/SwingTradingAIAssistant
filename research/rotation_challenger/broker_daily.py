@@ -111,6 +111,7 @@ def summarize(report, morning, ledger):
         "allocation_reconciliation": reconciliation,
         "review_passed_account_checks": ready,
         "quantity_assessment_complete": complete,
+        "unsettled_only": [{"symbol": s} for s in report["unsettled_only"]],
         "existing_positions": [
             {
                 "symbol": row["symbol"],

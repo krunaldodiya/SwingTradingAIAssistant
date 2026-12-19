@@ -515,6 +515,11 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     if fresh:
         result.update(
             review_mode="INDEPENDENT_PREOPEN_RESEARCH",
+            unsettled_only=sorted(
+                s
+                for s, labels in flags.items()
+                if "unsettled" in labels and s not in owned
+            ),
             reviewed_ids={
                 item["symbol"]: roster[item["symbol"]][0]
                 for item in result["company_review"]

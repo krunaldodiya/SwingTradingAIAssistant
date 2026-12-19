@@ -185,6 +185,7 @@ def test_unsettled_only_is_named_and_not_counted_as_settled(request_case, minute
     }
     assert "HOLDINGS_UNRECONCILED" in result["sizing_blockers"]
     assert result["existing_positions"] == []
+    assert [row["symbol"] for row in result["unsettled_only"]] == ["A"]
     assert result["modeled_purchases"] is None and result["orders"] == []
 
 
@@ -411,3 +412,48 @@ def test_retained_actions_include_off_list_and_respect_cutoff(
     held["HELD"].isin = ids["A"]
     changed = now.retained_actions(fx.root, checks, members, held, cutoff)
     assert changed["HELD"]["retained_upstox_state"] == "IDENTITY_UNVERIFIED"
+
+
+def test_secondary_holding_keeps_nse_warning_without_upstox(request_case, monkeypatch):
+    fx = request_case
+    code = "IN9001A01020"
+    monkeypatch.setattr(
+        now.engine,
+        "paper_followup_action_notices",
+        lambda *_: [("notice", [(fx.monday, "OLD", code)])],
+    )
+    rows = now.retained_actions(
+        fx.root,
+        [],
+        {code: ("HELD", "industry")},
+        {"HELD": SimpleNamespace(isin=code)},
+        fx.monday_open,
+    )
+    assert rows["HELD"]["retained_upstox_state"] == "UNSUPPORTED_IDENTIFIER"
+    assert rows["HELD"]["nse_notice_observed"]
+    assert not rows["HELD"]["coverage_proven"]
+
+
+@pytest.mark.parametrize("minutes", [-5, 0])
+def test_off_list_unsettled_only_is_separate(request_case, minutes):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open + timedelta(minutes=minutes)
+    fx.holdings.append(
+        SimpleNamespace(
+            symbol="OTHER-EQ",
+            isin="IN9001A01020",
+            quantity=0,
+            t1_quantity=2,
+            last_price=100,
+            current=0,
+            pnl_pct=None,
+        )
+    )
+    result = now.review(fx.root)
+    assert result["existing_positions"] == []
+    assert [row["symbol"] for row in result["unsettled_only"]] == ["OTHER"]
+    assert [row["symbol"] for row in result["candidates"]] == ["A", "B"]
+    if minutes == 0:
+        check = result["unsettled_only"][0]["retained_action_check"]
+        assert check["retained_upstox_state"] == "IDENTITY_UNVERIFIED"
+    assert result["modeled_purchases"] is None
