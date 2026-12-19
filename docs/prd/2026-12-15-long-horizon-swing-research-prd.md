@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Selective exposure · 19 December 2026 IST.** [Matched replay](../../research/rotation_challenger/delivery_sideways_exposure_v1.md) reached 14.69% growth, 46.94% wins, 26.11% drawdown and 70.31% invested. Stressed drawdown improved by 1.32 points, but win rate fell slightly and the advantage without 2021 stayed within tolerance. Research only. Isolate the volatility condition against sideways-only sizing.
 - **Exposure and trailing volatility · 19 December 2026 IST.** [Paired study](../../research/rotation_challenger/delivery_exposure_volatility_v1.md) rejected increasing exposure after calm closes. Check whether elevated-volatility sideways periods even offer additional sizing room before interpreting that exploratory subgroup.
 - **Exit streaks · 19 December 2026 IST.** [Matched outcomes](../../research/rotation_challenger/delivery_exit_streaks_v1.md) reversed across 5-year periods at both cost levels. Keep daily review active after 3 losing exit dates.
 - **Streak results · 19 December 2026 IST.** [4 matched histories](../../research/rotation_challenger/delivery_loss_runs_v1.md#results--19-december-2026) show a reversal in returns after 3+ losses between 2016–20 and 2021–25. No automatic cooldown. Prior invested value accounts for −15.98 points of the −18.04 point shared drawdown difference. Check grouped exit losses by market state separately.
