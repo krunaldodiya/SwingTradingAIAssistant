@@ -1,0 +1,10 @@
+# Does weakening rank warn of losses in shortlisted holdings?
+
+## Protocol · 19 December 2026 IST
+
+Use the corrected [shortlists and ownership panel](delivery_setup_results_v1.md) and [dated ranking evidence](delivery_amended_audit_v1.md). Freeze these choices before inspecting returns. Retrospective research only.
+
+- Primary population is companies already held at the decision close across the Selective Sizing account. Compare stocks improving against stocks slipping over 20 sessions. Use only unambiguous security identifiers with unchanged symbols at both endpoints. Rank both endpoints on exactly their common set. Exclude ties, missing identity, unknown issuer or absent prior rank. Pool changes alone cannot move the measured ranks. Signal uses no future inputs.
+- Use matched evenings with both groups and complete in-scope outcomes. Equal weight per evening and per observation within each side. Reuse the next-open to 20-session-later open labels including cost, limit and action exclusions. Show hypothetical net returns, win rates, average winners and losers, worst intratrade moves, sample sizes, 21 offsets and 2016–20, 2021–25, excluding 2021 and partial 2026 separately. Show by decision year within the decade. These overlapping observations do not estimate portfolio returns.
+- To test weakness visible in advance, separate dates where the independent Daily reference closed below its previous year-end NAV from other dates. Never use the final outcome of the current year to select a decision. Compare separately at both costs. Check current-rank confounding by requiring same-evening pairs inside bands 1–5, 6–10 and 11+ of the full current ranking. Average matched band gaps within each evening. Report new-company comparisons separately.
+- Require a mean return advantage of at least 1 percentage point at both costs with the same direction in both halves, without 2021 and after band matching, and check win rate and downside before pursuing a separate portfolio test. No automatic selling or reweighting. Historical point-in-time membership and actual execution remain unproven.
