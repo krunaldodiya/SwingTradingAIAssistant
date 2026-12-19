@@ -206,6 +206,9 @@ def test_plan_producer_reuses_close_without_new_selection(
         assert {r["symbol"] for r in report["selection"] if r["selected"]} == {"A", "B"}
     if not blocked:
         assert brief["companies"]["A"]["action"] == "BUY"
+        assert close["companies"] == brief["companies"]
+        assert close["exposure_at_close"] == brief["exposure_at_close"]
+        assert close["issuer_conflicts"] == brief["issuer_conflicts"] == []
     assert first[0]["orders"]["0"]["buys"].keys() == expected
     assert first == ledger.plan_session(root, directory, fx.monday, morning=True)
     watch["ranked_pool"].reverse()

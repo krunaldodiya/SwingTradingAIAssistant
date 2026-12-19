@@ -46,6 +46,17 @@ def proposal(case, prior, link, source, values):
     }
 
 
+def allocation_orders(case, brief):
+    result = {str(k): {"sells": {}, "buys": {}} for k in engine.rotation.PHASES}
+    active = result[str(case["phase"])]
+    active["sells"] = {r["symbol"]: r["shares"] for r in brief["reductions"]}
+    active["buys"] = {
+        r["symbol"]: [r["shares"], r["maximum_modeled_open_inr"]]
+        for r in brief["additions"]
+    }
+    return result
+
+
 def orders(evening, prior, link, updated, opening, evening_link):
     case = evening["case"]
     expected = proposal(
@@ -61,13 +72,7 @@ def orders(evening, prior, link, updated, opening, evening_link):
     brief = delivery_decisions.project(
         shadow, evening["receipt"], case, updated, profile=shadow.RETENTION
     )
-    result = {str(k): {"sells": {}, "buys": {}} for k in engine.rotation.PHASES}
-    active = result[str(case["phase"])]
-    active["sells"] = {r["symbol"]: r["shares"] for r in brief["reductions"]}
-    active["buys"] = {
-        r["symbol"]: [r["shares"], r["maximum_modeled_open_inr"]]
-        for r in brief["additions"]
-    }
+    result = allocation_orders(case, brief)
     ids = {s: v[0] for s, v in case["symbols"].items()}
     held = {s for part in prior["allocations"].values() for s in part["book"]}
     if any(updated.get(s) != CLEAR for s in held):

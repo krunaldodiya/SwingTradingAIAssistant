@@ -108,6 +108,40 @@ def _observations(root, day, row):
     return states
 
 
+def company_projection(prior, close, orders=None):
+    """Keep per-security paper fills distinct from issuer-level conclusions."""
+    case = close["case"]
+    if orders is None:
+        orders = ledger.planner.allocation_orders(case, close["receipt"]["plan"])
+    states, _ = ledger.unroll(prior["allocations"], orders)
+
+    def issuer(symbol):
+        record = case["symbols"].get(symbol)
+        code = record[0] if record else None
+        if (
+            not isinstance(code, str)
+            or not ledger.engine._valid_isin(code)
+            or not code.startswith(("INE", "IN9"))
+        ):
+            raise ValueError("unresolved issuer for paper projection")
+        return code[3:7]
+
+    _, aliases = delivery_portfolio_view.group(states, issuer)
+    grouped = delivery_portfolio_view.view(states, issuer)
+    companies = {
+        s: grouped[key] for key, names in aliases.items() for s in sorted(names)
+    }
+    return {
+        "companies": companies,
+        "exposure_at_close": delivery_portfolio_view.exposure(
+            companies, prior["allocations"], case["closes"]
+        ),
+        "issuer_conflicts": sorted(
+            sorted(names) for names in aliases.values() if len(names) > 1
+        ),
+    }
+
+
 def report(root, day, *, morning, collect_notices=False):
     directory = root / DIRECTORY
     now = ledger.engine.datetime.now(UTC)
@@ -159,11 +193,17 @@ def report(root, day, *, morning, collect_notices=False):
             "companies": None,
         }
     if not morning:
+        prior, link = ledger.receipt(
+            directory, day, "simulation", datetime.fromisoformat(row["recorded_at"])
+        )
+        if link != row["account_receipt"]:
+            raise ValueError("closing account changed")
         plan = row["receipt"]["plan"]
         return {
             **result,
             "status": "SIMULATED_EVENING",
             **_selection(row),
+            **company_projection(prior, row),
             "purchase_count": len(plan["additions"]),
             "plan": plan,
         }
@@ -175,19 +215,14 @@ def report(root, day, *, morning, collect_notices=False):
     if close_link != row["evening_receipt"]:
         raise ValueError("evening plan changed")
     selection = _selection(close, row)
-    books, _ = ledger.unroll(prior["allocations"], row["orders"])
-    companies = delivery_portfolio_view.view(books, lambda s: s)
-    weights = delivery_portfolio_view.exposure(
-        companies, prior["allocations"], close["case"]["closes"]
-    )
+    projection = company_projection(prior, close, row["orders"])
     if ledger.engine.datetime.now(UTC) >= datetime.fromisoformat(row["opening"]):
         raise ValueError("late projection")
     return {
         **result,
         "status": "SIMULATED_PREOPEN",
         **selection,
-        "companies": companies,
-        "exposure_at_close": weights,
+        **projection,
         "purchase_count": sum(len(v["buys"]) for v in row["orders"].values()),
         "simulation_limits": row["orders"],
         "action_states": row["action_states"],

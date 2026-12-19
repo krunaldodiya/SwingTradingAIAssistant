@@ -147,3 +147,48 @@ def test_prospective_veto_isolated_and_timed(tmp_path, monkeypatch):
         "state": "UNAVAILABLE",
         "coverage_proven": False,
     }
+
+
+@pytest.mark.parametrize("morning", [True, False])
+def test_across_symbols_same_issuer_requires_reconciliation(morning):
+    ids = {"A": "INE001A01010", "B": "IN9001A01020", "C": "INE003A01010"}
+    prior = {
+        "allocations": {
+            str(i): {"book": {}, "cash": 1000, "restricted": {}, "deferred": {}}
+            for i in (0, 5, 10, 15)
+        }
+    }
+    prior["allocations"]["0"]["book"] = {"A": 10}
+    prior["allocations"]["15"]["book"] = {"C": 2}
+    orders = {str(i): {"buys": {}, "sells": {}} for i in (0, 5, 10, 15)}
+    orders["0"] = {"sells": {"A": 10}, "buys": {"B": [2, 103], "C": [1, 103]}}
+    plan = {
+        "reductions": [{"symbol": "A", "shares": 10}],
+        "additions": [
+            {"symbol": s, "shares": q, "maximum_modeled_open_inr": p}
+            for s, (q, p) in orders["0"]["buys"].items()
+        ],
+    }
+    close = {
+        "case": {
+            "phase": 0,
+            "symbols": {s: [k, "Industry"] for s, k in ids.items()},
+            "closes": dict.fromkeys(ids, 100),
+        },
+        "receipt": {"plan": plan},
+    }
+    projected = runner.company_projection(prior, close, orders if morning else None)
+    for name in ("A", "B"):
+        assert projected["companies"][name]["action"] == "RECONCILE"
+        assert projected["companies"][name]["delta"] is None
+        assert projected["exposure_at_close"][name] is None
+    assert projected["companies"]["C"]["action"] == "ADD"
+    assert projected["exposure_at_close"]["C"]["starting_equity_inr"] == 5200
+    assert projected["issuer_conflicts"] == [["A", "B"]]
+    del orders["0"]["buys"]["B"]
+    revised = runner.company_projection(prior, close, orders)
+    assert revised["companies"]["A"]["action"] == "EXIT"
+    assert not revised["issuer_conflicts"]
+    del close["case"]["symbols"]["A"]
+    with pytest.raises(ValueError, match="issuer"):
+        runner.company_projection(prior, close, orders)
