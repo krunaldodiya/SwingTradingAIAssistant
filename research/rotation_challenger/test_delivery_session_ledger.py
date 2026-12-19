@@ -302,6 +302,7 @@ def test_plan_producer_reuses_close_without_new_selection(
     _late_morning_notice(fx, directory, monkeypatch, before_save=True)
     first = ledger.plan_session(root, directory, fx.monday, morning=True)
     _late_morning_notice(fx, directory, monkeypatch, before_save=False)
+    _rollback_before_saved_plan(fx, monkeypatch)
     brief = runner.report(root, fx.monday, morning=True)
     assert brief["purchase_count"] == len(expected) and brief["orders"] == []
     for report in (close, brief):
@@ -915,3 +916,27 @@ def test_morning_readback_includes_holdings_and_time_boundaries(
     else:
         with pytest.raises(ValueError, match="changed morning action|late projection"):
             ledger.confirm_morning_actions(*args)
+
+
+def _rollback_before_saved_plan(fx, monkeypatch):
+    clock = fx.case.clock
+    stamp = clock.current
+    original = ledger.plan_session
+    projection = runner.company_projection
+
+    def plan(*args, **kwargs):
+        clock.current = stamp
+        return original(*args, **kwargs)
+
+    def rollback(*args, **kwargs):
+        result = projection(*args, **kwargs)
+        clock.current = stamp - timedelta(seconds=1)
+        return result
+
+    with monkeypatch.context() as mp:
+        mp.setattr(ledger, "plan_session", plan)
+        mp.setattr(runner, "company_projection", rollback)
+        clock.current = stamp - timedelta(seconds=2)
+        with pytest.raises(ValueError, match="invalid or late daily paper open-plan"):
+            runner.report(fx.case.root, fx.monday, morning=True)
+    clock.current = stamp
