@@ -9,6 +9,7 @@ from statistics import fmean
 
 import delivery_streak_replay as source
 from delivery_reference_diagnostic import checksum
+from portfolio_research import paper_digest
 
 OUTPUT = Path(__file__).with_name("delivery_loss_runs_v1.json")
 
@@ -80,6 +81,28 @@ def period(date):
     return "2016-20" if year < 2021 else "2021-25"
 
 
+def delayed(daily, start):
+    """At the third loss only, skip the next session before measuring 5 more."""
+    depth = 0
+    prev = start
+    values = defaultdict(list)
+    last = -1
+    for i, (d, nav, _, _, regime) in enumerate(daily):
+        depth = depth + 1 if nav < prev else 0
+        prev = nav
+        if depth != 3 or i <= last or i + 6 >= len(daily):
+            continue
+        end = daily[i + 6]
+        if period(d) != period(end[0]):
+            continue
+        last = i + 6
+        change = end[1] / daily[i + 1][1] - 1
+        for segment in ("all", period(d)):
+            for tag in ("any", regime):
+                values[segment, tag].append(change)
+    return {"|".join(k): summary(v) for k, v in sorted(values.items())}
+
+
 def analyze(account):
     start = account["capital"]
     prev = start
@@ -115,6 +138,7 @@ def analyze(account):
         "exit_dates": runs(batches, compound=False),
         "open_excluded": account["open_count"],
         "after_losses": precursors(daily, start),
+        "delayed_5": delayed(daily, start),
     }
 
 
@@ -172,6 +196,9 @@ def main():
             account = accounts[label, extra]
             if any(account[k] != reference[k] for k in ("nav_sha256", "fills_sha256")):
                 raise ValueError("reference mismatch")
+            curve = [account["capital"], *(x[1] for x in account["daily"])]
+            if paper_digest(curve) != reference["nav_sha256"]:
+                raise ValueError("altered daily equity")
             results.append({"arm": label, "extra": extra, **analyze(account)})
     out = {
         "private_sha256": checksum(path),

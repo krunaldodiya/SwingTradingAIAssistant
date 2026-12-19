@@ -1,6 +1,7 @@
 """Private source for losing-run diagnostics. Reconstruct matched daily account histories."""
 
 import argparse
+import contextlib
 import json
 import os
 from collections import Counter
@@ -105,6 +106,11 @@ def main(repo):
         full.main(repo)
         if keys or len(records) != 4 or json.loads(full.OUTPUT.read_bytes()) != ref:
             raise ValueError("replay drift")
+    save(records)
+    print("Matched all 4 histories", flush=True)
+
+
+def save(records):
     PRIVATE.mkdir(mode=0o700, exist_ok=True)
     if (
         PRIVATE.is_symlink()
@@ -119,13 +125,19 @@ def main(repo):
     )
     path = PRIVATE / "accounts.json"
     if not path.exists():
-        with path.open(
-            "x", opener=lambda name, flags: os.open(name, flags, 0o600)
-        ) as fh:
-            fh.write(data)
-    if path.is_symlink() or path.read_text() != data:
+        with TemporaryDirectory(dir=PRIVATE) as staging:
+            temp = Path(staging) / "accounts.json"
+            temp.touch(mode=0o600, exist_ok=False)
+            temp.write_text(data)
+            with contextlib.suppress(FileExistsError):
+                os.link(temp, path)
+    if (
+        path.is_symlink()
+        or not path.is_file()
+        or path.stat().st_mode & 0o077
+        or path.read_text() != data
+    ):
         raise ValueError("conflicting private history")
-    print("Matched all 4 histories", flush=True)
 
 
 if __name__ == "__main__":
