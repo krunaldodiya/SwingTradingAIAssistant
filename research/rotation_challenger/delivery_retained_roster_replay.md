@@ -21,7 +21,7 @@ The isolated morning path and replay of prior planned settlements now recheck th
 
 Regression cases include a missing evening schedule with a later valid calendar, conflicting unassessed evidence, and a substituted liquidity value after recomputing both plan envelopes and the resulting settlement. The substitution must fail against independent prices and volumes. These synthetic cases do not prove that a future scheduled run will finish before the open. Rechecking adjusted price histories for every previously assessed close can become expensive. Measure elapsed time as the ledger grows and investigate verified incremental reuse before relying on a long-running account.
 
-The original parity command now loads the retained close. For the old standalone preview use the paired diagnostic from the research directory with the repository environment active.
+The original parity command loads the retained close for both supported profiles and checks selection only. The paired preview below is limited to the base watchlist. For the old standalone preview use the paired diagnostic from the research directory with the repository environment active.
 
 ```sh
 python -m delivery_daily_parity --legacy 2026-12-17

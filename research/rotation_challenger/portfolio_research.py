@@ -13926,7 +13926,7 @@ def paper_parity_audit(root, day):
     """Compare the sealed paper decision with the independently assembled historical entry point."""
     directory = root / "paper-observations-v1" / "rank-first"
     record = read_paper_replay(directory / f"paper-rank-first-{day}.json")
-    if record["session"] != str(day) or record["profile"] != PAPER_PROFILE:
+    if record["session"] != str(day) or record["profile"] not in PAPER_PROFILES:
         raise ValueError("different historical paper decision")
     with replay_closing_inputs(root, day) as inputs:
         return compare_retained_decision(day, record, inputs)

@@ -161,6 +161,11 @@ def test_legacy_pair_uses_retained_snapshot_and_rejects_drift(tmp_path, monkeypa
     assert not parity.legacy(tmp_path, day)["original_pool_saved"]
     assert calls == [day]
     assert engine.paper_parity_audit(tmp_path, day)["paper_shortlist"] == ["A"]
+    saved["profile"] = engine.PAPER_RISK_PROFILE
+    assert engine.paper_parity_audit(tmp_path, day)["paper_shortlist"] == ["A"]
+    with pytest.raises(ValueError, match="legacy watchlist"):
+        parity.legacy(tmp_path, day)
+    saved["profile"] = engine.PAPER_PROFILE
     diagnostic["pool_digest"] = "other"
     with pytest.raises(ValueError, match="drift"):
         parity.legacy(tmp_path, day)
