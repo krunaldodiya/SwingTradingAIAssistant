@@ -159,6 +159,34 @@ def test_plan_producer_reuses_close_without_new_selection(
         session=str(fx.friday),
         following=str(fx.monday),
     )
+    grid = [fx.friday - timedelta(days=i) for i in reversed(range(241))]
+    members = {
+        isin: (name, industry) for name, (isin, industry) in case["symbols"].items()
+    }
+    bars = {
+        s: [r.study.w.DailyBar(d, p, p, p, p, 10000000) for d in grid]
+        for s, p in case["closes"].items()
+    }
+    raw = {s: r.study.w.prepare_symbol_series(series) for s, series in bars.items()}
+    warmup = {"warmup_sessions": list(map(str, grid)), "roster_sha256": "c" * 64}
+    archive = Row(sha256="d" * 64)
+    inputs = members, raw, bars, warmup, archive
+    values = planner._liquidity(
+        inputs, fx.friday, fx.monday, {s: v[0] for s, v in case["symbols"].items()}
+    )
+    case["median_pct"] = 0.0
+    identity = r.paper_digest(
+        [
+            (
+                s,
+                [
+                    (str(b.session), b.open, b.high, b.low, b.close, b.volume)
+                    for b in bars[s]
+                ],
+            )
+            for s in sorted(bars)
+        ]
+    )
     if blocked:
         case["action_states"] = dict.fromkeys(
             case["shortlist"], "ACTION_COVERAGE_UNVERIFIED"
@@ -173,12 +201,21 @@ def test_plan_producer_reuses_close_without_new_selection(
             prior,
             link,
             "b" * 64,
-            {"A": 1000000, "B": 1000000},
+            values,
         )
 
     monkeypatch.setattr(planner, "bind_close", source)
     original_source = r.paper_daily_source
     watch = {
+        "session": str(fx.friday),
+        "next_session": str(fx.monday),
+        "sources": {
+            "member_source_sha256": warmup["roster_sha256"],
+            "bhavcopy_sha256": archive.sha256,
+            "breadth_pct": case["breadth_pct"],
+            "adjusted_bar_series_sha256": identity,
+        },
+        "policy_exposure": {"target_pct": case["target_pct"]},
         "ranked_pool": [{"symbol": s} for s in case["ranking"]],
         "shortlist": case["shortlist"],
         "digest": case["source_digest"],
@@ -198,6 +235,53 @@ def test_plan_producer_reuses_close_without_new_selection(
     close = runner.report(root, fx.friday, morning=False)
     assert close["purchase_count"] == len(expected) and close["orders"] == []
     fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
+    monkeypatch.setattr(r, "_load_watch_inputs", lambda *_: inputs)
+    monkeypatch.setattr(
+        r, "paper_watch_selection", lambda *_a, **_kw: pytest.fail("new selection")
+    )
+    bars["A"].append(r.study.w.DailyBar(fx.monday, 1.0, 1.0, 1.0, 1.0, 1))
+    path = directory / f"close-plan-{fx.friday}.json"
+    original = path.read_bytes()
+    for change in (
+        "liquidity",
+        "close",
+        "action",
+        "median_pct",
+        "breadth_pct",
+        "target_pct",
+    ):
+        envelope = json.loads(original)
+        saved = envelope["decision"]
+        if change == "liquidity":
+            saved["prior_value"]["A"] += 1
+        elif change == "close":
+            saved["case"]["closes"]["A"] += 1
+        elif change == "action":
+            saved["case"]["action_states"]["A"] = "KNOWN_ACTION_ON_NEXT_SESSION"
+        else:
+            saved["case"][change] += 1
+        saved["digest"] = r.paper_digest(
+            {k: v for k, v in saved.items() if k != "digest"}
+        )
+        envelope.pop("receipt_digest")
+        envelope["receipt_digest"] = r.paper_digest(envelope)
+        path.write_text(json.dumps(envelope))
+        with pytest.raises(ValueError, match="closing inputs"):
+            ledger.plan_session(root, directory, fx.monday, morning=True)
+        assert not (directory / f"open-plan-{fx.monday}.json").exists()
+    path.write_bytes(original)
+    archive.sha256 = "f" * 64
+    with pytest.raises(ValueError, match="closing inputs"):
+        ledger.plan_session(root, directory, fx.monday, morning=True)
+    archive.sha256 = "d" * 64
+    members["INE001A01010"] = ("A", "other")
+    with pytest.raises(ValueError, match="closing inputs"):
+        ledger.plan_session(root, directory, fx.monday, morning=True)
+    members["INE001A01010"] = ("A", "industry")
+    bars["B"][12] = r.study.w.DailyBar(grid[12], 1.0, 1.0, 1.0, 1.0, 1)
+    with pytest.raises(ValueError, match="closing inputs"):
+        ledger.plan_session(root, directory, fx.monday, morning=True)
+    bars["B"][12] = r.study.w.DailyBar(grid[12], 101.0, 101.0, 101.0, 101.0, 10000000)
     first = ledger.plan_session(root, directory, fx.monday, morning=True)
     brief = runner.report(root, fx.monday, morning=True)
     assert brief["purchase_count"] == len(expected) and brief["orders"] == []
@@ -417,3 +501,65 @@ def test_notice_check_uses_entire_bound_roster(tmp_path, monkeypatch):
     path.write_bytes(raw + b" ")
     with pytest.raises(ValueError, match="changed roster"):
         guard.check(tmp_path, day, watch)
+
+
+def test_inactive_allocation_requires_close():
+    day = date(2026, 12, 18)
+    prior = {"allocations": {"0": {"book": {}}, "15": {"book": {"Z": 1}}}}
+    watch = {"ranked_pool": [{"symbol": "A"}]}
+    members = {"one": ("A", "industry"), "two": ("Z", "industry")}
+    series = Row(bars=[Row(session=day)])
+    with pytest.raises(ValueError, match="allocation closing price"):
+        planner.closing_symbols(day, prior, watch, members, {"A": series})
+    _, ids = planner.closing_symbols(
+        day, prior, watch, members, {"A": series, "Z": series}
+    )
+    assert ids == {"A": "one", "Z": "two"}
+
+
+def test_replay_uses_original_completed_scan_not_current_roster(tmp_path, monkeypatch):
+    engine = ledger.engine
+    day = date(2026, 12, 17)
+    prior = {"id": ("A", "industry")}
+    calls = []
+
+    def retained(root, session):
+        assert root == tmp_path and session == day
+        calls.append(session)
+        return prior, "d" * 64, "e" * 64
+
+    def audit(root, session, members, digest):
+        assert members == {"id": "A"} and digest == "d" * 64 and session == day
+        return {"status_counts": {}, "roster_sha256": digest}
+
+    archive = Row(rows=[], invalid_keys=set())
+    monkeypatch.setattr(engine, "paper_member_evidence", retained)
+    monkeypatch.setattr(engine, "_member_warmup", audit, raising=False)
+    monkeypatch.setattr(
+        engine,
+        "NseBhavcopyProvider",
+        lambda **kw: Row(_read_cached_session=lambda _: archive),
+    )
+    monkeypatch.setattr(
+        engine.study.w, "load_provider_daily_bars", lambda *_a, **kw: {"A": []}
+    )
+    with engine.replay_closing_inputs(tmp_path, day) as inputs:
+        assert inputs[0] == prior and inputs[3]["roster_sha256"] == "d" * 64
+        assert engine.paper_watch_inputs(tmp_path, day) is inputs
+    assert calls == [day]
+    with pytest.raises(FileNotFoundError):
+        engine.paper_watch_inputs(tmp_path, day)
+
+
+def test_replay_never_substitutes_missing_completed_scan(tmp_path, monkeypatch):
+    engine = ledger.engine
+
+    def missing(*_):
+        raise ValueError("no completed scan")
+
+    monkeypatch.setattr(engine, "paper_member_evidence", missing)
+    with (
+        pytest.raises(ValueError, match="no completed scan"),
+        engine.replay_closing_inputs(tmp_path, date(2026, 12, 17)),
+    ):
+        pytest.fail("used a different roster")

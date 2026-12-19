@@ -13649,12 +13649,17 @@ def paper_warmup_audit(root, day):
         is_supported_eq,
         read_nifty500,
     )
+
+    roster, evidence, _ = read_nifty500(root, day=day)
+    members = {row[0]: symbol for symbol, row in roster.items() if is_supported_eq(row)}
+    return _member_warmup(root, day, members, evidence["same_session_record_sha256"])
+
+
+def _member_warmup(root, day, members, roster_digest):
     from swing_trading_ai_assistant.market_data.stock_eligibility_v3 import (  # noqa: PLC0415
         nse_expected_sessions,
     )
 
-    roster, evidence, _ = read_nifty500(root, day=day)
-    members = {row[0]: symbol for symbol, row in roster.items() if is_supported_eq(row)}
     expected = {
         date.fromisoformat(key): digest
         for key, digest in json.loads(
@@ -13711,7 +13716,7 @@ def paper_warmup_audit(root, day):
     return {
         "session": str(day),
         "universe": "NIFTY_500",
-        "roster_sha256": evidence["same_session_record_sha256"],
+        "roster_sha256": roster_digest,
         "archive_sessions_checked": len(audit_days),
         "warmup_sessions": list(map(str, warmup)),
         "retained_schedule_admission": calendar_status,
@@ -13840,7 +13845,7 @@ _replay_close = ContextVar("replay_close", default=None)
 @contextmanager
 def replay_closing_inputs(root, day):
     """Use one dated snapshot for ranking and liquidity in an isolated replay."""
-    members, raw, bars, warmup, archive = paper_watch_inputs(root, day)
+    members, raw, bars, warmup, archive = _load_watch_inputs(root, day, True)
     history = {
         name: [b for b in values if b.session <= day] for name, values in bars.items()
     }
@@ -13859,19 +13864,25 @@ def paper_watch_inputs(root, day):
     return _load_watch_inputs(root, day)
 
 
-def _load_watch_inputs(root, day):
+def _load_watch_inputs(root, day, retained=False):
     from swing_trading_ai_assistant.historical_evaluation.fresh_universe import (  # noqa: PLC0415
         is_supported_eq,
         read_nifty500,
     )
 
-    roster, _, _ = read_nifty500(root, day=day)
-    members = {
-        row[0]: (symbol, row[2])
-        for symbol, row in roster.items()
-        if is_supported_eq(row)
-    }
-    warmup = paper_warmup_audit(root, day)
+    if retained:
+        members, digest, _ = paper_member_evidence(root, day)
+    else:
+        roster, evidence, _ = read_nifty500(root, day=day)
+        members = {
+            row[0]: (symbol, row[2])
+            for symbol, row in roster.items()
+            if is_supported_eq(row)
+        }
+        digest = evidence["same_session_record_sha256"]
+    warmup = _member_warmup(
+        root, day, {isin: name for isin, (name, _) in members.items()}, digest
+    )
     missing = warmup["status_counts"].get("recoverable_from_verified_raw", 0)
     if missing:
         raise ValueError(

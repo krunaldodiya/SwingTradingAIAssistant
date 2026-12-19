@@ -133,8 +133,8 @@ def audit(root, day):
         or proof["watchlist_receipt_digest"] != header["receipt_digest"]
     ):
         raise ValueError("changed receipt")
-    inputs = engine.paper_watch_inputs(root, day)
-    result = compare(day, watch, *inputs)
+    with engine.replay_closing_inputs(root, day) as inputs:
+        result = compare(day, watch, *inputs)
     grid = [date.fromisoformat(d) for d in inputs[3]["warmup_sessions"]]
     stamp = datetime.fromisoformat(header["recorded_at"])
     calendar = tuple(
