@@ -88,7 +88,41 @@ def mark(quote, check, opening, start, end):
     return {"price_inr": str(quote.last_price), "quoted_at": stamp.isoformat()}
 
 
-def snapshot(root):
+def reconcile(result, saved, members, owned, flags, ledger, funds, limits):
+    """Match the dated portfolio to the current broker snapshot before sizing."""
+    roster = {symbol: (code, sector) for code, (symbol, sector) in members.items()}
+    audit = context.broker_review.audit_ledger(
+        ledger, saved["session"], owned, roster, funds.ceiling
+    )
+    reasons = set(result["sizing_blockers"]) | set(limits)
+    reasons.update(
+        context.broker_review.issuer_blockers(saved["shortlist"], owned, roster)
+    )
+    # A current snapshot has no future session requirement.
+    reasons.update(
+        context.broker_review.readiness(saved, ledger, flags, set())
+        - {"NEXT_SESSION_UNVERIFIED"}
+    )
+    if ledger is not None:
+        if not audit["cash_ceiling_matches"]:
+            reasons.add("CASH_CEILING_UNRECONCILED")
+        if not audit["holdings_match"]:
+            reasons.add("HOLDINGS_UNRECONCILED")
+    for row in result["holding_review"]:
+        row["allocation_issues"] = (
+            audit["differences"].get(row["symbol"], []) if ledger is not None else None
+        )
+        if ledger is not None:
+            row["state"] = (
+                "ALLOCATION_DISCREPANCY"
+                if row["allocation_issues"]
+                else "LEDGER_QUANTITY_MATCHED"
+            )
+    result["sizing_blockers"] = sorted(reasons)
+    result["allocation_reconciliation"] = audit
+
+
+def snapshot(root, source=None):
     start = datetime.now(UTC)
     day, state, gaps = latest(root, start)
     if state == "PREOPEN" and not gaps:
@@ -110,12 +144,19 @@ def snapshot(root):
     with engine.replay_closing_inputs(root, day):
         diagnostic, members, raw = context.shadow._rebuild(root, day, saved)
     lookup, _ = context.broker_identity.retained(root, day, members, start)
+    (account,) = context.list_accounts(root)
+    ledger = (
+        daily.handoff.prepare(source, account, day, calendar, members)
+        if source is not None
+        else None
+    )
     client, funds, sections, owned, flags, limits = context.account_snapshot(
-        root, None, lookup
+        root, account, lookup
     )
     result = context.assess(
         saved, members, raw, diagnostic, funds.ceiling, owned, flags, limits
     )
+    reconcile(result, saved, members, owned, flags, ledger, funds, limits)
     for item, check in zip(result["shortlist"], checks, strict=True):
         item.update(rank=check["rank"], decision_close=check["decision_close"])
     quotes = observations(checks) if state == "OPEN" and not gaps else {}
@@ -167,6 +208,7 @@ def snapshot(root):
                 "NO_INTRADAY_SIZING" if state == "OPEN" else "CLOSE_REFERENCE_ONLY",
             }
         ),
+        "allocation_reconciliation": result["allocation_reconciliation"],
         "existing_positions": result["holding_review"],
         "candidates": result["shortlist"],
     }
@@ -176,7 +218,7 @@ def review(root, source=None):
     _, state, gaps = latest(root, datetime.now(UTC))
     if state == "PREOPEN" and not gaps:
         return daily.review(root, source)
-    return snapshot(root)
+    return snapshot(root, source)
 
 
 if __name__ == "__main__":

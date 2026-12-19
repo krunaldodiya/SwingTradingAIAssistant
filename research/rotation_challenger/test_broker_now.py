@@ -102,3 +102,54 @@ def test_replaced_ranking_during_final_account_read(request_case, monkeypatch):
     with pytest.raises(ValueError, match="projection"):
         now.review(fx.root)
     assert len(fx.logins) == 1
+
+
+@pytest.mark.parametrize("days", [0, 2])
+def test_reconcile_current_account_even_with_other_blockers(request_case, days):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open - timedelta(days=days)
+    fx.limitations = ("PAYOUT_USAGE_UNVERIFIED",)
+    initial = now.review(fx.root)
+    assert "ALLOCATION_LEDGER_MISSING" in initial["sizing_blockers"]
+    assert initial["allocation_reconciliation"]["cash_ceiling_matches"] is None
+    checked = now.review(fx.root, fx.source)
+    assert checked["allocation_reconciliation"] == {
+        "cash_ceiling_matches": True,
+        "holdings_match": True,
+        "differences": {},
+    }
+    assert "PAYOUT_USAGE_UNVERIFIED" in checked["sizing_blockers"]
+    assert checked["modeled_purchases"] is None
+    fx.source["cash_paise"]["5"] += 1
+    fx.holdings.append(
+        SimpleNamespace(
+            symbol="A-EQ",
+            isin=fx.members["A"],
+            quantity=5,
+            t1_quantity=1,
+            last_price=100,
+            current=500,
+            pnl_pct=None,
+        )
+    )
+    changed = now.review(fx.root, fx.source)
+    assert {
+        "CASH_CEILING_UNRECONCILED",
+        "HOLDINGS_UNRECONCILED",
+        "PAYOUT_USAGE_UNVERIFIED",
+        "unsettled",
+    } <= set(changed["sizing_blockers"])
+    assert changed["existing_positions"][0]["allocation_issues"] == [
+        "ABSENT_FROM_LEDGER",
+        "UNSETTLED",
+    ]
+    assert changed["orders"] == [] and changed["modeled_purchases"] is None
+
+
+@pytest.mark.parametrize("key", ["account_id", "session"])
+def test_wrong_account_or_close_before_login(request_case, key):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open
+    with pytest.raises(ValueError, match="unverified session"):
+        now.review(fx.root, {**fx.source, key: "wrong"})
+    assert not fx.logins
