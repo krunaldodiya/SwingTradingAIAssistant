@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 
 import broker_now as now
@@ -457,3 +458,154 @@ def test_off_list_unsettled_only_is_separate(request_case, minutes):
         check = result["unsettled_only"][0]["retained_action_check"]
         assert check["retained_upstox_state"] == "IDENTITY_UNVERIFIED"
     assert result["modeled_purchases"] is None
+
+
+def movement(fx, **changes):
+    return {
+        "account_id": fx.source["account_id"],
+        "reference": "deposit-1",
+        "settled_at": (fx.monday_open - timedelta(days=1)).isoformat(),
+        "kind": "SETTLED_DEPOSIT",
+        "amount_paise": 10000000,
+        "allocations_paise": dict.fromkeys(fx.source["cash_paise"], 2500000),
+        "balance_after_paise": 20000000,
+        **changes,
+    }
+
+
+def test_post_close_movements_resize_from_unmodified_books(request_case):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
+    initial = fx.source["cash_paise"].copy()
+
+    def sizes():
+        result = now.review(fx.root, fx.source)
+        assert result["quantity_assessment_complete"] and result["orders"] == []
+        return [item["requested_shares"] for item in result["modeled_purchases"]]
+
+    base = sizes()
+    fx.ceiling += 100000
+    assert now.review(fx.root, fx.source)["modeled_purchases"] is None
+    fx.source["settled_cash_changes"] = [movement(fx)]
+    larger = sizes()
+    assert larger == sizes()
+    fx.source["settled_cash_changes"].append(
+        movement(
+            fx,
+            kind="SETTLED_WITHDRAWAL",
+            reference="out-2",
+            settled_at=(fx.monday_open - timedelta(hours=1)).isoformat(),
+            amount_paise=15000000,
+            allocations_paise=dict.fromkeys(initial, 3750000),
+            balance_after_paise=5000000,
+        )
+    )
+    fx.ceiling -= 150000
+    smaller = sizes()
+    assert all(a < b < c for a, b, c in zip(smaller, base, larger, strict=True))
+    assert fx.source["cash_paise"] == initial
+    fx.ceiling += Decimal("0.01")
+    mismatch = now.review(fx.root, fx.source)
+    assert "CASH_CEILING_UNRECONCILED" in mismatch["sizing_blockers"]
+    assert mismatch["modeled_purchases"] is None
+    assert mismatch["post_close_cash"] == {
+        "source": "EXTERNALLY_SUPPLIED",
+        "change_count": 2,
+        "latest_settlement": (fx.monday_open - timedelta(hours=1))
+        .astimezone(now.IST)
+        .isoformat(),
+    }
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"account_id": "other"},
+        {"reference": ""},
+        {"amount_paise": True},
+        {"amount_paise": 9999999},
+        {"kind": "PENDING_DEPOSIT"},
+        {"balance_after_paise": 20000001},
+        {"settled_at": "2026-01-01T00:00:00"},
+        {"allocations_paise": {"0": 10000000}},
+        {"unexpected": True},
+    ],
+)
+def test_invalid_settlement_stops_before_login(request_case, change):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open
+    fx.source["settled_cash_changes"] = [movement(fx, **change)]
+    with pytest.raises(ValueError):
+        now.review(fx.root, fx.source)
+    assert not fx.logins
+
+
+def test_open_session_requires_fresh_settled_total_and_keeps_broker_veto(market):
+    fx = market
+    fx.source["settled_cash_changes"] = [movement(fx)]
+    assert "CASH_CEILING_UNRECONCILED" in fx.check()["reasons"]
+    fx.ceiling += 100000
+    assert fx.check()["changes"]
+    fx.limitations = ("PAYOUT_USAGE_UNVERIFIED",)
+    assert "PAYOUT_USAGE_UNVERIFIED" in fx.check()["reasons"]
+    assert fx.check()["changes"] is None
+
+
+def test_prior_duplicate_future_and_overdrawn_cash_entries_rejected(request_case):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open
+    first = movement(fx)
+    for entries in [
+        [],
+        [movement(fx, settled_at=(fx.monday_open - timedelta(days=3)).isoformat())],
+        [movement(fx, settled_at=(fx.monday_open + timedelta(seconds=1)).isoformat())],
+        [
+            first,
+            movement(
+                fx, settled_at=fx.monday_open.isoformat(), balance_after_paise=30000000
+            ),
+        ],
+        [first, movement(fx, reference="duplicate-time", balance_after_paise=30000000)],
+        [
+            movement(
+                fx,
+                kind="SETTLED_WITHDRAWAL",
+                amount_paise=2500001,
+                allocations_paise={"0": 2500001, "5": 0, "10": 0, "15": 0},
+                balance_after_paise=7499999,
+            )
+        ],
+    ]:
+        fx.source["settled_cash_changes"] = entries
+        with pytest.raises(ValueError):
+            now.review(fx.root, fx.source)
+    assert not fx.logins
+
+
+def test_change_in_another_allocation_cannot_resize_current_plan(request_case):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
+    before = now.review(fx.root, fx.source)
+    assert before["modeled_purchases"] and before["post_close_cash"] is None
+    fx.source["settled_cash_changes"] = [
+        movement(fx, allocations_paise={"0": 0, "5": 10000000, "10": 0, "15": 0})
+    ]
+    fx.ceiling += 100000
+    after = now.review(fx.root, fx.source)
+    assert after["modeled_purchases"] == before["modeled_purchases"]
+    assert after["post_close_cash"]["change_count"] == 1
+
+
+def test_weekend_cash_change_never_becomes_a_buy(request_case):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open - timedelta(days=2)
+    fx.source["settled_cash_changes"] = [
+        movement(fx, settled_at=fx.case.clock.current.isoformat())
+    ]
+    fx.ceiling += 100000
+    after = now.review(fx.root, fx.source)
+    assert after["allocation_reconciliation"]["cash_ceiling_matches"]
+    assert after["post_close_cash"]["change_count"] == 1
+    assert after["modeled_purchases"] is None
+    assert after["current_research_scenario"]["changes"] is None
+    assert after["orders"] == []

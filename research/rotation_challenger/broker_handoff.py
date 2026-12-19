@@ -282,6 +282,81 @@ def prepare(source, account, day, calendar, roster):
     return ledger
 
 
+def _posted_at(value):
+    if not isinstance(value, str):
+        raise ValueError("invalid settlement time")
+    stamp = datetime.fromisoformat(value)
+    if stamp.utcoffset() is None or stamp.isoformat() != value:
+        raise ValueError("explicit settlement time and offset required")
+    return stamp.astimezone(UTC)
+
+
+def _apply_change(row, account_id, amounts, seen, previous, cutoff):
+    if not isinstance(row, dict) or set(row) != {
+        "account_id",
+        "reference",
+        "settled_at",
+        "kind",
+        "amount_paise",
+        "allocations_paise",
+        "balance_after_paise",
+    }:
+        raise ValueError("incomplete settled cash change")
+    reference = row["reference"]
+    posted = _posted_at(row["settled_at"])
+    amount = row["amount_paise"]
+    portions = _cash(row["allocations_paise"], set(amounts))
+    if (
+        row["account_id"] != account_id
+        or not isinstance(reference, str)
+        or not reference.strip()
+        or reference.strip() != reference
+        or reference in seen
+        or not previous < posted <= cutoff
+        or row["kind"] not in ("SETTLED_DEPOSIT", "SETTLED_WITHDRAWAL")
+        or type(amount) is not int
+        or amount <= 0
+        or sum(portions.values()) != amount
+        or type(row["balance_after_paise"]) is not int
+    ):
+        raise ValueError("unverified settled cash change")
+    sign = 1 if row["kind"] == "SETTLED_DEPOSIT" else -1
+    for key, part in portions.items():
+        amounts[key] += sign * part
+    if min(amounts.values()) < 0 or sum(amounts.values()) != row["balance_after_paise"]:
+        raise ValueError("settled cash balance mismatch")
+    seen.add(reference)
+    return posted
+
+
+def prepare_current(root, source, account, day, calendar, roster, cutoff):
+    """Apply externally documented post-close changes only to a fresh review."""
+    if not isinstance(source, dict) or "settled_cash_changes" not in source:
+        return prepare(source, account, day, calendar, roster)
+    base = source.copy()
+    changes = base.pop("settled_cash_changes")
+    ledger = prepare(base, account, day, calendar, roster)
+    fact = context.research.paper_followup_calendar(root, calendar, day, cutoff)
+    if fact["state"] != "TRADING" or not isinstance(changes, list) or not changes:
+        raise ValueError("missing verified close or cash history")
+    previous = fact["close"]
+    amounts = base["cash_paise"].copy()
+    seen = set()
+    for row in changes:
+        previous = _apply_change(
+            row, account.account_id, amounts, seen, previous, cutoff
+        )
+    for key, amount in amounts.items():
+        ledger["allocations"][key]["cash"] = f"{amount // 100}.{amount % 100:02d}"
+    ledger["cash_history_digest"] = context.research.paper_digest(source)
+    ledger["post_close_cash"] = {
+        "source": "EXTERNALLY_SUPPLIED",
+        "change_count": len(changes),
+        "latest_settlement": previous.astimezone(IST).isoformat(),
+    }
+    return ledger
+
+
 def run(root, source, emit, confirm, *, fresh=False):
     now = datetime.now(UTC)
     day = now.astimezone(IST).date()

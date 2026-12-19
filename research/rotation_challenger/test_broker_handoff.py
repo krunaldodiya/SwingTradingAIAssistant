@@ -308,3 +308,42 @@ def test_no_combined_open_lots_and_statement(monkeypatch):
     args[0]["open_lots"] = []
     with pytest.raises(ValueError):
         handoff.prepare(*args)
+
+
+def test_post_close_cash_never_funds_prior_trades(monkeypatch, tmp_path):
+    source, account, day, cal, roster = history(monkeypatch)
+    closed = handoff.datetime(2026, 12, 18, 15, 30, tzinfo=handoff.IST)
+    cutoff = closed + timedelta(hours=2)
+    monkeypatch.setattr(
+        handoff.context.research,
+        "paper_followup_calendar",
+        lambda *_: {"state": "TRADING", "close": closed},
+    )
+    movement = {
+        "account_id": account.account_id,
+        "reference": "deposit-1",
+        "settled_at": cutoff.isoformat(),
+        "kind": "SETTLED_DEPOSIT",
+        "amount_paise": 100,
+        "allocations_paise": {"0": 100, "5": 0, "10": 0, "15": 0},
+        "balance_after_paise": 1101,
+    }
+    source["settled_cash_changes"] = [movement]
+
+    def prepare():
+        return handoff.prepare_current(
+            tmp_path, source, account, day, cal, roster, cutoff
+        )
+
+    first = prepare()
+    assert first["allocations"]["0"]["cash"] == "2.01"
+    assert first["allocations"]["0"]["book"] == {"A": 4}
+    movement["reference"] = "different"
+    assert first["cash_history_digest"] != prepare()["cash_history_digest"]
+    with pytest.raises(ValueError):
+        handoff.prepare(source, account, day, cal, roster)
+    source["initial_cash_paise"]["0"] -= 2
+    source["cash_paise"]["0"] -= 2
+    movement["balance_after_paise"] -= 2
+    with pytest.raises(ValueError, match="unfunded"):
+        prepare()

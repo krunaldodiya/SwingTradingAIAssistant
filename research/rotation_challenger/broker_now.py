@@ -222,7 +222,9 @@ def snapshot(root, source=None):
     lookup, _ = context.broker_identity.retained(root, day, members, start)
     (account,) = context.list_accounts(root)
     ledger = (
-        daily.handoff.prepare(source, account, day, calendar, members)
+        daily.handoff.prepare_current(
+            root, source, account, day, calendar, members, start
+        )
         if source is not None
         else None
     )
@@ -310,6 +312,7 @@ def snapshot(root, source=None):
             }
         ),
         "allocation_reconciliation": result["allocation_reconciliation"],
+        "post_close_cash": ledger.get("post_close_cash") if ledger else None,
         "existing_positions": result["holding_review"],
         "unsettled_only": [
             {"symbol": s, "retained_action_check": warnings[s]}

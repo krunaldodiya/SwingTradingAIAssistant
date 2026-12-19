@@ -109,6 +109,7 @@ def summarize(report, morning, ledger):
         "sizing_blockers": report["sizing_blockers"],
         "status": assessment["status"],
         "allocation_reconciliation": reconciliation,
+        "post_close_cash": ledger.get("post_close_cash") if ledger else None,
         "review_passed_account_checks": ready,
         "quantity_assessment_complete": complete,
         "unsettled_only": [{"symbol": s} for s in report["unsettled_only"]],
@@ -144,12 +145,15 @@ def summarize(report, morning, ledger):
 
 
 def review(root, source=None):
-    day, target, calendar, morning, stamp = pair(root, datetime.now(UTC))
+    start = datetime.now(UTC)
+    day, target, calendar, morning, stamp = pair(root, start)
     (account,) = context.list_accounts(root)
     ledger = None
     if source is not None:
         roster, _, _ = engine.paper_member_evidence(root, day)
-        ledger = handoff.prepare(source, account, day, calendar, roster)
+        ledger = handoff.prepare_current(
+            root, source, account, day, calendar, roster, start
+        )
     report = context.read(
         root, day, ledger=ledger, expected_account=account, fresh=True
     )
