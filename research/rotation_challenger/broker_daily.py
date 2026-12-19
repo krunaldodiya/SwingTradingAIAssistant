@@ -80,6 +80,20 @@ def summarize(report, morning, ledger):
             not ready or row["action_evidence"] != context.broker_review.CLEAR
         ):
             raise ValueError("unexpected quantity")
+    complete = ready and all(by_name[s]["modeled_delta"] is not None for s in names)
+    purchases = None
+    if complete:
+        purchases = [
+            {
+                "symbol": row["symbol"],
+                "assessment": row["assessment"],
+                "requested_shares": row["modeled_delta"],
+                "volume_scenario_shares": row["participation_scenario"]["scenario_delta"],
+                "maximum_modeled_open_inr": row["maximum_modeled_open_inr"],
+            }
+            for row in (by_name[s] for s in names)
+            if row["assessment"] in {"BUY", "ADD"} and row["modeled_delta"] > 0
+        ]
     return {
         "research_only": True,
         "orders": [],
@@ -91,8 +105,8 @@ def summarize(report, morning, ledger):
         "sizing_blockers": report["sizing_blockers"],
         "status": assessment["status"],
         "review_passed_account_checks": ready,
-        "quantity_assessment_complete": ready
-        and all(by_name[s]["modeled_delta"] is not None for s in names),
+        "quantity_assessment_complete": complete,
+        "modeled_purchases": purchases,
         "candidates": [
             {
                 **by_name[c["symbol"]],

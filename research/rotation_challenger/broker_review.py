@@ -134,13 +134,15 @@ def readiness(saved, ledger, flags, blockers):
     return reasons
 
 
-def _blocked_review(reasons, ledger, saved, owned, roster, cash):
+def _check_blockers(reasons, ledger, saved, owned, roster, cash):
     audit = audit_ledger(ledger, saved["session"], owned, roster, cash)
     if ledger is not None:
         if not audit["cash_ceiling_matches"]:
             reasons.add("CASH_CEILING_UNRECONCILED")
         if not audit["holdings_match"]:
             reasons.add("HOLDINGS_UNRECONCILED")
+    if not reasons:
+        return None
     return {
         "status": "NOT_ASSESSED",
         "reasons": sorted(reasons),
@@ -196,9 +198,13 @@ def _review(
     reasons.update(issuer_blockers(saved["shortlist"], owned, roster))
     if prior is not None and prior.get("status") != "SHADOW_EVENING":
         reasons.add("EVENING_ASSESSMENT_MISSING")
-    if reasons:
-        return _blocked_review(reasons, ledger, saved, owned, roster, cash)
-    active = reconcile_ledger(ledger, saved["session"], owned, roster, cash)
+    if reasons or _independent_target is not None:
+        check = _check_blockers(reasons, ledger, saved, owned, roster, cash)
+        if check is not None:
+            return check
+        active = ledger["allocations"][str(ledger["phase"])]
+    else:
+        active = reconcile_ledger(ledger, saved["session"], owned, roster, cash)
     ranking = [r["symbol"] for r in saved["ranked_pool"]]
     needed = set(ranking) | set(owned)
     if any(

@@ -46,12 +46,13 @@ def scheduled(default_ranked_weekend, monkeypatch):  # noqa: F811
     account = Row(account_id="test", identity_fingerprint="test-fingerprint")
     fx.limitations = ()
     fx.logins = []
+    fx.ceiling = Decimal(100000)
     fx.holdings = []
     fx.members = fx.case.identities
 
     class Client:
         def funds_evidence(self):
-            return Row(ceiling=Decimal(100000), limitations=fx.limitations)
+            return Row(ceiling=fx.ceiling, limitations=fx.limitations)
 
         def holdings(self):
             return Row(rows=fx.holdings, limitations=())
@@ -107,6 +108,7 @@ def test_pair_to_account(scheduled):
         assert report["orders"] == []
         assert [r["symbol"] for r in report["candidates"]] == ["A", "B"]
         if source is None:
+            assert report["modeled_purchases"] is None
             assert "ALLOCATION_LEDGER_MISSING" in report["sizing_blockers"]
             assert all(r["modeled_delta"] is None for r in report["candidates"])
             assert all(
@@ -127,6 +129,7 @@ def test_private_flags_block_quantities(scheduled, reason):
     fx = scheduled
     fx.limitations = (reason,)
     report = daily.review(fx.root, fx.source)
+    assert report["modeled_purchases"] is None
     assert reason in report["sizing_blockers"]
     assert not report["quantity_assessment_complete"]
     assert all(r["modeled_delta"] is None for r in report["candidates"])
@@ -140,6 +143,7 @@ def test_changed_clearance_and_unresolved_coverage(scheduled):
     assert not fx.logins
     fx.refresh()
     report = daily.review(fx.root, fx.source)
+    assert report["modeled_purchases"] is None
     assert not report["quantity_assessment_complete"]
     assert all(
         r["modeled_delta"] is None and r["assessment"] == "BLOCKED"
@@ -291,5 +295,38 @@ def test_documented_inception_marks_existing_position_as_addition(scheduled):
     assert a["assessment"] == "ADD" and b["assessment"] == "BUY"
     assert a["held_shares"] == "5" and a["modeled_delta"] > 0
     fx.holdings[0].quantity = 4
-    with pytest.raises(ValueError, match="holdings"):
-        daily.review(fx.root, source)
+    assert [r["assessment"] for r in report["modeled_purchases"]] == ["ADD", "BUY"]
+    blocked = daily.review(fx.root, source)
+    assert "HOLDINGS_UNRECONCILED" in blocked["sizing_blockers"]
+    assert blocked["modeled_purchases"] is None
+    assert all(r["modeled_delta"] is None for r in blocked["candidates"])
+
+
+def test_repeat_requests_use_current_account_and_active_cash(scheduled):
+    fx = scheduled
+
+    def shares():
+        report = daily.review(fx.root, fx.source)
+        assert report["orders"] == [] and report["quantity_assessment_complete"]
+        rows = report["modeled_purchases"]
+        assert [r["symbol"] for r in rows] == ["A", "B"]
+        assert all(r["volume_scenario_shares"] == 4 for r in rows)
+        return [r["requested_shares"] for r in rows]
+
+    initial = shares()
+    fx.ceiling = Decimal(200000)
+    stale = daily.review(fx.root, fx.source)
+    assert "CASH_CEILING_UNRECONCILED" in stale["sizing_blockers"]
+    assert stale["modeled_purchases"] is None
+    assert [r["symbol"] for r in stale["candidates"]] == ["A", "B"]
+    assert all(r["modeled_delta"] is None for r in stale["candidates"])
+    cash = fx.source["cash_paise"]
+    cash["5"] += 10000000
+    assert shares() == initial
+    cash.update(dict.fromkeys(cash, 5000000))
+    larger = shares()
+    fx.ceiling = Decimal(50000)
+    cash.update(dict.fromkeys(cash, 1250000))
+    smaller = shares()
+    assert all(a < b < c for a, b, c in zip(smaller, initial, larger, strict=True))
+    assert len(fx.logins) == 5
