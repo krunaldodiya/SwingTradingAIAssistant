@@ -92,7 +92,7 @@ def reconcile(result, saved, members, owned, flags, ledger, funds, limits):
     """Match the dated portfolio to the current broker snapshot before sizing."""
     roster = {symbol: (code, sector) for code, (symbol, sector) in members.items()}
     audit = context.broker_review.audit_ledger(
-        ledger, saved["session"], owned, roster, funds.ceiling
+        ledger, saved["session"], owned, roster, funds.ceiling, flags=flags
     )
     reasons = set(result["sizing_blockers"]) | set(limits)
     reasons.update(

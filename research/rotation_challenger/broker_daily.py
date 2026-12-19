@@ -108,6 +108,7 @@ def summarize(report, morning, ledger):
         "ranking_receipt": report["ranking_receipt"],
         "sizing_blockers": report["sizing_blockers"],
         "status": assessment["status"],
+        "allocation_reconciliation": reconciliation,
         "review_passed_account_checks": ready,
         "quantity_assessment_complete": complete,
         "existing_positions": [

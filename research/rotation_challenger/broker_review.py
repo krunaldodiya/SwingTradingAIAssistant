@@ -68,7 +68,7 @@ def _totals(ledger, session):
     return dict(total), balance
 
 
-def audit_ledger(ledger, session, owned, roster, cash):
+def audit_ledger(ledger, session, owned, roster, cash, *, flags=None):
     """Compare evidence independently. Matching a cash ceiling never clears payout risk."""
     if ledger is None:
         return {
@@ -94,6 +94,9 @@ def audit_ledger(ledger, session, owned, roster, cash):
                 issues.append("UNSETTLED")
         if issues:
             differences[s] = issues
+    unsettled = {s for s, labels in (flags or {}).items() if "unsettled" in labels}
+    for name in sorted(unsettled - owned.keys()):
+        differences.setdefault(name, []).append("UNSETTLED")
     return {
         "cash_ceiling_matches": balance == Decimal(str(cash))
         if cash is not None
@@ -134,8 +137,8 @@ def readiness(saved, ledger, flags, blockers):
     return reasons
 
 
-def _check_blockers(reasons, ledger, saved, owned, roster, cash):
-    audit = audit_ledger(ledger, saved["session"], owned, roster, cash)
+def _check_blockers(reasons, ledger, saved, owned, roster, cash, flags):
+    audit = audit_ledger(ledger, saved["session"], owned, roster, cash, flags=flags)
     if ledger is not None:
         if not audit["cash_ceiling_matches"]:
             reasons.add("CASH_CEILING_UNRECONCILED")
@@ -206,7 +209,7 @@ def _review(
     if prior is not None and prior.get("status") != "SHADOW_EVENING":
         reasons.add("EVENING_ASSESSMENT_MISSING")
     if reasons or _independent_target is not None:
-        check = _check_blockers(reasons, ledger, saved, owned, roster, cash)
+        check = _check_blockers(reasons, ledger, saved, owned, roster, cash, flags)
         if check is not None:
             return check
         active = ledger["allocations"][str(ledger["phase"])]

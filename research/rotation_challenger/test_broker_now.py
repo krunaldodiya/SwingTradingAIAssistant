@@ -153,3 +153,29 @@ def test_wrong_account_or_close_before_login(request_case, key):
     with pytest.raises(ValueError, match="unverified session"):
         now.review(fx.root, {**fx.source, key: "wrong"})
     assert not fx.logins
+
+
+@pytest.mark.parametrize("minutes", [-5, 0])
+def test_unsettled_only_is_named_and_not_counted_as_settled(request_case, minutes):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open + timedelta(minutes=minutes)
+    fx.holdings.append(
+        SimpleNamespace(
+            symbol="A-EQ",
+            isin=fx.members["A"],
+            quantity=0,
+            t1_quantity=5,
+            last_price=100,
+            current=0,
+            pnl_pct=None,
+        )
+    )
+    result = now.review(fx.root, fx.source)
+    assert result["allocation_reconciliation"] == {
+        "cash_ceiling_matches": True,
+        "holdings_match": False,
+        "differences": {"A": ["UNSETTLED"]},
+    }
+    assert "HOLDINGS_UNRECONCILED" in result["sizing_blockers"]
+    assert result["existing_positions"] == []
+    assert result["modeled_purchases"] is None and result["orders"] == []
