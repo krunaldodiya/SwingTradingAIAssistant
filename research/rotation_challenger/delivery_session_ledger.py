@@ -400,6 +400,20 @@ def verified_close(
     return planner.verify_inputs(root, previous, day, prior, watch, evening, schedule)
 
 
+def confirm_morning_actions(root, day, plan, started):
+    """Check the decision again without changing its original observation time."""
+    cutoff = engine.datetime.now(UTC)
+    opening = datetime.fromisoformat(plan["opening"])
+    if cutoff < started or cutoff.astimezone(IST).date() != day or cutoff >= opening:
+        raise ValueError("late projection or invalid morning clock")
+    observed = engine.paper_daily_action_states(root, plan["ids"], day, cutoff)
+    if observed != plan["action_states"]:
+        raise ValueError("changed morning action evidence")
+    finished = engine.datetime.now(UTC)
+    if not cutoff <= finished < opening:
+        raise ValueError("late projection or invalid morning clock")
+
+
 def plan_session(root, directory, day, *, morning):
     now = engine.datetime.now(UTC)
     if (
@@ -471,6 +485,7 @@ def plan_session(root, directory, day, *, morning):
     ids = verified_close(root, directory, previous, day, prior, evening, fact["open"])
     updated = engine.paper_daily_action_states(root, ids, day, now)
     body = planner.orders(evening, prior, link, updated, fact["open"], digest)
+    confirm_morning_actions(root, day, body, now)
     return _retain_plan(directory, "open-plan", day, body, now, fact["open"])
 
 

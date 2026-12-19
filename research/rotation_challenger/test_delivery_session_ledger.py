@@ -299,7 +299,9 @@ def test_plan_producer_reuses_close_without_new_selection(
         runner.report(root, fx.monday, morning=True)
     assert not (directory / f"open-plan-{fx.monday}.json").exists()
     conflict.unlink()
+    _late_morning_notice(fx, directory, monkeypatch, before_save=True)
     first = ledger.plan_session(root, directory, fx.monday, morning=True)
+    _late_morning_notice(fx, directory, monkeypatch, before_save=False)
     brief = runner.report(root, fx.monday, morning=True)
     assert brief["purchase_count"] == len(expected) and brief["orders"] == []
     for report in (close, brief):
@@ -840,3 +842,76 @@ def test_price_replay_rejects_calendar_after_original_close(tmp_path):
             evening,
             schedule,
         )
+
+
+def _late_morning_notice(fx, directory, monkeypatch, *, before_save):
+    root = fx.case.root
+    clock = fx.case.clock
+    start = clock.current
+    path = directory / f"open-plan-{fx.monday}.json"
+    original = None if before_save else path.read_bytes()
+    target, name = (
+        (planner, "orders") if before_save else (runner, "company_projection")
+    )
+    wrapped = getattr(target, name)
+    states = ledger.engine.paper_daily_action_states
+
+    def delay(*a, **kw):
+        value = wrapped(*a, **kw)
+        clock.current = start + timedelta(seconds=2)
+        return value
+
+    def changed(store, ids, day, cutoff):
+        result = states(store, ids, day, cutoff)
+        if day == fx.monday and cutoff > start:
+            return {**result, "A": "KNOWN_ACTION_ON_NEXT_SESSION"}
+        return result
+
+    with monkeypatch.context() as mp:
+        mp.setattr(target, name, delay)
+        mp.setattr(ledger.engine, "paper_daily_action_states", changed)
+        with pytest.raises(ValueError, match="changed morning action"):
+            runner.report(root, fx.monday, morning=True)
+    clock.current = start
+    if before_save:
+        assert not path.exists()
+    else:
+        assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("case", ["held", "at_open", "rollback", "stable"])
+def test_morning_readback_includes_holdings_and_time_boundaries(
+    tmp_path, monkeypatch, case
+):
+    day = date(2026, 12, 21)
+    opening = ledger.datetime(2026, 12, 21, 9, 15, tzinfo=ledger.IST)
+    start = opening - timedelta(minutes=3)
+    states = {"A": planner.CLEAR, "OFF_LIST": planner.CLEAR}
+    ids = {"A": "INE001A01010", "OFF_LIST": "INE002A01010"}
+    plan = {"opening": opening.isoformat(), "ids": ids, "action_states": dict(states)}
+
+    class Clock:
+        current = start
+
+        @classmethod
+        def now(cls, tz):
+            return cls.current.astimezone(tz)
+
+    def observe(root, requested, target, cutoff):
+        assert requested == ids and day == target and cutoff == start
+        if case == "held":
+            states["OFF_LIST"] = "KNOWN_ACTION_ON_NEXT_SESSION"
+        elif case == "at_open":
+            Clock.current = opening
+        elif case == "rollback":
+            Clock.current = start - timedelta(seconds=1)
+        return states
+
+    monkeypatch.setattr(ledger.engine, "datetime", Clock)
+    monkeypatch.setattr(ledger.engine, "paper_daily_action_states", observe)
+    args = tmp_path, day, plan, start
+    if case == "stable":
+        ledger.confirm_morning_actions(*args)
+    else:
+        with pytest.raises(ValueError, match="changed morning action|late projection"):
+            ledger.confirm_morning_actions(*args)
