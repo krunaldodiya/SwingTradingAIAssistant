@@ -388,6 +388,10 @@ def _sections(client):
 def _confirm_account(client, sections, funds, assessment):
     if not (assessment.get("decisions") or assessment.get("provisional")):
         return
+    confirm_snapshot(client, sections, funds)
+
+
+def confirm_snapshot(client, sections, funds):
     latest = _sections(client)
     if any(
         a.rows != b.rows or a.limitations != b.limitations
@@ -398,16 +402,7 @@ def _confirm_account(client, sections, funds, assessment):
         raise ValueError("cash changed before publication")
 
 
-def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=False):
-    now = datetime.now(UTC)
-    _check_start(root, day, now, prior, fresh)
-    _, saved, header, _, _ = research.paper_daily_source(
-        root, day, research.verified_paper_schedules(root), now, ranked_source=True
-    )
-    membership.require(root, day, saved)
-    with research.replay_closing_inputs(root, day) as closing_inputs:
-        diagnostic, members, raw = shadow._rebuild(root, day, saved)
-    lookup, receipt = broker_identity.retained(root, day, members, now)
+def account_snapshot(root, expected_account, lookup):
     (account,) = list_accounts(root)
     if expected_account is not None and (
         account.account_id,
@@ -436,6 +431,22 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     limitations.extend(funds.limitations)
     if client.funds_evidence() != funds:
         raise ValueError("cash changed during review")
+    return client, funds, sections, owned, flags, limitations
+
+
+def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=False):
+    now = datetime.now(UTC)
+    _check_start(root, day, now, prior, fresh)
+    _, saved, header, _, _ = research.paper_daily_source(
+        root, day, research.verified_paper_schedules(root), now, ranked_source=True
+    )
+    membership.require(root, day, saved)
+    with research.replay_closing_inputs(root, day) as closing_inputs:
+        diagnostic, members, raw = shadow._rebuild(root, day, saved)
+    lookup, receipt = broker_identity.retained(root, day, members, now)
+    client, funds, sections, owned, flags, limitations = account_snapshot(
+        root, expected_account, lookup
+    )
     result = assess(
         saved, members, raw, diagnostic, funds.ceiling, owned, flags, limitations
     )

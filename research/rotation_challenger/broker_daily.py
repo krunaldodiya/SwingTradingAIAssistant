@@ -176,7 +176,7 @@ def _recheck_actions(root, target, report):
         raise ValueError("changed company action evidence")
 
 
-def main():
+def main(*, reader=review):
     if not sys.stdout.isatty() or len(sys.argv) != 1:
         raise ValueError("private interactive terminal required")
     source = None
@@ -189,7 +189,7 @@ def main():
         source = json.loads(raw, object_pairs_hook=handoff.unique)
         if not isinstance(source, dict):
             raise ValueError("invalid ledger")
-    result = review(Path.home() / "SwingTradingAIAssistantData", source)
+    result = reader(Path.home() / "SwingTradingAIAssistantData", source)
     print(json.dumps(result, indent=2, allow_nan=False))
 
 
