@@ -1,0 +1,54 @@
+{
+  "accounts": [
+    {
+      "extra": 0,
+      "signals": {
+        "warmup": 251,
+        "eligible": 326,
+        "sessions": 2961,
+        "calm": 1660,
+        "elevated": 1050
+      },
+      "orders": {
+        "reviews": 2960,
+        "eligible": 325,
+        "resized": 105,
+        "buy_vetoes": 2589,
+        "sale_vetoes": 2334,
+        "simultaneous_vetoes": 2251,
+        "marked": 521,
+        "buys": 7153,
+        "sales": 6153,
+        "with_holdings": 2956
+      }
+    },
+    {
+      "extra": 25,
+      "signals": {
+        "warmup": 251,
+        "eligible": 325,
+        "sessions": 2961,
+        "calm": 1656,
+        "elevated": 1054
+      },
+      "orders": {
+        "reviews": 2960,
+        "eligible": 324,
+        "resized": 104,
+        "buy_vetoes": 2578,
+        "sale_vetoes": 2331,
+        "simultaneous_vetoes": 2233,
+        "marked": 521,
+        "buys": 7134,
+        "sales": 6141,
+        "with_holdings": 2956
+      }
+    }
+  ],
+  "hypothetical_clearance": true,
+  "manifest": "078f0aef8bbf40e68a101893635a29637be17376a21772c20ced10119342e7af",
+  "runner": "bc1b242d3f2fd549793b92882251f74868bb3c2c02d7d586d062c8281496e2fe",
+  "audit": "6d16671d88647fe4df1b51d03df377d45b4ef0b2d75d40d9aa005965be8d47a9",
+  "adapter": "2c493b1880c6e956d8a7a8e09d2222da09a4200f584750fef0e003e5dacc6f3a",
+  "reference": "6505661c966884d1d9b23c337ef8448f7beeb8f2b8735c0c0750205ed6bb9749"
+}
