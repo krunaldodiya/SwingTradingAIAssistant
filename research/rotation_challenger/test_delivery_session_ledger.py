@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import json
 from datetime import date, timedelta
 from types import SimpleNamespace as Row
@@ -338,3 +340,77 @@ def test_cash_only_carry_refuses_unsettled_or_held_state(tmp_path, key, value):
     prior["allocations"]["0"][key] = value
     with pytest.raises(ValueError, match="cash-only"):
         ledger.idle_session(tmp_path, tmp_path, prior, "x", day, now)
+
+
+def test_notice_conflict_survives_morning(default_ranked_weekend, monkeypatch):  # noqa: F811
+    fx = default_ranked_weekend
+    root = fx.case.root
+    directory = root / runner.DIRECTORY
+    directory.mkdir(mode=0o700)
+    ledger.engine.paper_daily_ranked_evening(root, fx.friday)
+    ledger.initialize_simulation(root, directory, fx.friday, extra=0)
+    monkeypatch.setattr(planner.gap, "capture", lambda *_: None)
+    monkeypatch.setattr(
+        planner.membership, "changes", lambda day: ({"MISSING-STOCK"}, set())
+    )
+    monkeypatch.setattr(
+        planner.membership,
+        "_roster_check",
+        lambda root, day, watch, a, r: planner.membership.compare(set(), a, r),
+    )
+    close, link = ledger.plan_session(root, directory, fx.friday, morning=False)
+    assert close["reason"] == "MEMBERSHIP_NOTICE_CONFLICT"
+    assert close["membership_check"]["missing_additions"] == ["MISSING-STOCK"]
+    fx.case.clock.current = fx.monday_open - timedelta(minutes=5)
+    out = runner.report(root, fx.monday, morning=True)
+    assert out["reason"] == close["reason"]
+    assert out["membership_check"] == close["membership_check"]
+    assert out["purchase_count"] is None and out["orders"] == []
+    assert not list(directory.glob("*-plan-*.json"))
+    monkeypatch.setattr(planner.membership, "changes", lambda day: (set(), set()))
+    with pytest.raises(ValueError, match="conflicting closing evidence"):
+        ledger.plan_session(root, directory, fx.monday, morning=True)
+
+
+def test_membership_notice_dates():
+    guard = planner.membership
+    adds, drops = guard.changes(date(2024, 3, 28))
+    assert "IREDA" not in adds and "VGUARD" not in drops
+    adds, drops = guard.changes(date(2026, 9, 30))
+    assert "AETHER" in adds and drops
+    assert guard.compare(adds | drops, adds, drops)["conflict"]
+    matched = guard.compare(adds, adds, drops)
+    assert not matched["coverage_proven"] and not matched["conflict"]
+    assert guard.check(None, date(2026, 12, 18), {}) is None
+
+
+def test_notice_check_uses_entire_bound_roster(tmp_path, monkeypatch):
+    guard = planner.membership
+    day = date(2026, 9, 30)
+    blob = (
+        "Symbol,ISIN Code,Series,Industry\n"
+        + "".join(f"DUMMY{i},DUM{i:09d},BE,Example\n" for i in range(500))
+    ).encode()
+    raw = json.dumps(
+        {
+            "session": str(day),
+            "retrieved_at": "2026-09-30T10:00:00+05:30",
+            "nifty500_source_sha256": hashlib.sha256(blob).hexdigest(),
+            "nifty500_source_csv_base64": base64.b64encode(blob).decode(),
+        }
+    ).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    directory = tmp_path / "universe_snapshots" / "same-session-nifty500"
+    directory.mkdir(parents=True)
+    path = directory / f"{digest}.json"
+    path.write_bytes(raw)
+    watch = {"session": str(day), "sources": {"member_source_sha256": digest}}
+    monkeypatch.setattr(guard, "changes", lambda _: ({"DUMMY499"}, {"DUMMY12"}))
+    check = guard.check(tmp_path, day, watch)
+    assert check["missing_additions"] == []
+    assert check["retained_removals"] == ["DUMMY12"]
+    with pytest.raises(guard.RosterConflict):
+        guard.require(tmp_path, day, watch)
+    path.write_bytes(raw + b" ")
+    with pytest.raises(ValueError, match="changed roster"):
+        guard.check(tmp_path, day, watch)

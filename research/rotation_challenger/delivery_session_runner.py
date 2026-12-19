@@ -140,6 +140,11 @@ def report(root, day, *, morning, collect_notices=False):
         "account": "ISOLATED_SIMULATION",
         **continuity,
         "plan_receipt": digest,
+        **(
+            {"membership_check": row["membership_check"]}
+            if "membership_check" in row
+            else {}
+        ),
         "stage": "morning" if morning else "evening",
         "orders": [],
     }

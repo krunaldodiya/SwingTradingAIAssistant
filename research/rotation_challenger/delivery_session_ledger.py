@@ -283,10 +283,15 @@ def _retain_plan(directory, kind, day, body, now, before):
     return saved, digest
 
 
-def _unassessed(watch, header, link):
+def _unassessed(root, day, watch, header, link):
+    check = planner.membership.check(root, day, watch)
+    conflict = check and check["conflict"]
     return {
         "status": "NOT_ASSESSED",
-        "reason": "NEXT_SESSION_UNVERIFIED_AT_CLOSE",
+        "reason": "MEMBERSHIP_NOTICE_CONFLICT"
+        if conflict
+        else "NEXT_SESSION_UNVERIFIED_AT_CLOSE",
+        **({"membership_check": check} if check else {}),
         "account_receipt": link,
         "ranking_receipt": header["receipt_digest"],
         "source_digest": watch["digest"],
@@ -363,14 +368,14 @@ def plan_session(root, directory, day, *, morning):
         try:
             now = _capture_schedule(root, directory, day, now)
             body = planner.bind_close(root, day, prior, link, now, directory)
-        except engine.AdjacentSessionUnavailable:
+        except (engine.AdjacentSessionUnavailable, planner.membership.RosterConflict):
             schedule = tuple(
                 r for r in engine.verified_paper_schedules(root) if r[0] <= now
             )
             _, watch, header, _, _ = engine.paper_daily_source(
                 root, day, schedule, now, ranked_source=True
             )
-            body = _unassessed(watch, header, link)
+            body = _unassessed(root, day, watch, header, link)
             if (directory / f"close-plan-{day}.json").exists():
                 raise ValueError("existing closing decision") from None
             return _retain_plan(directory, "unassessed", day, body, now, None)
@@ -396,7 +401,7 @@ def plan_session(root, directory, day, *, morning):
     if (directory / f"unassessed-{previous}.json").exists():
         blocked, digest = receipt(directory, previous, "unassessed", now)
         stamp = datetime.fromisoformat(blocked["recorded_at"])
-        body = _unassessed(watch, header, link)
+        body = _unassessed(root, previous, watch, header, link)
         if (
             directory / f"close-plan-{previous}.json"
         ).exists() or blocked != engine.seal_paper_daily_row(
@@ -415,7 +420,9 @@ def plan_session(root, directory, day, *, morning):
     _confirm_open(directory, previous, watch, header, evening, fact["open"])
     case = evening["case"]
     if (
-        evening["ranking_receipt"] != header["receipt_digest"]
+        planner.membership.require(root, previous, watch)
+        != evening.get("membership_check")
+        or evening["ranking_receipt"] != header["receipt_digest"]
         or case["source_digest"] != watch["digest"]
         or case["ranking"] != [r["symbol"] for r in watch["ranked_pool"]]
         or case["shortlist"] != watch["shortlist"]
@@ -620,7 +627,7 @@ def idle_session(root, directory, prior, link, day, now):
         closed,
         ranked_source=True,
     )
-    body = _unassessed(watch, header, link)
+    body = _unassessed(root, previous, watch, header, link)
     if row != engine.seal_paper_daily_row("unassessed", previous, closed, **body) or (
         not missing
         and brief

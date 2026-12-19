@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import broker_identity
 import broker_review
+import delivery_membership_guard as membership
 import delivery_paper_preview as shadow
 import delivery_session_runner as simulation
 import portfolio_research as research
@@ -385,6 +386,7 @@ def read(root, day, *, ledger=None, prior=None, expected_account=None, fresh=Fal
     _, saved, header, _, _ = research.paper_daily_source(
         root, day, research.verified_paper_schedules(root), now, ranked_source=True
     )
+    membership.require(root, day, saved)
     diagnostic, members, raw = shadow._rebuild(root, day, saved)
     lookup, receipt = broker_identity.retained(root, day, members, now)
     (account,) = list_accounts(root)

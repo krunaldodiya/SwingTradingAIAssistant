@@ -22,6 +22,12 @@ Use the [verified private panel](delivery_peer_panel.py), original archive calen
 
 The direct test excludes retrospective month-end matches and inferred intervals. Unsupported means unknown. It does not show a security was absent. It also does not prove the daily replay was free of survivor bias. No exclusions were retroactively applied to the simulated accounts.
 
+## Paper review safeguard
+
+The [membership check](delivery_membership_guard.py) compares the complete sealed scan roster, including non-EQ rows, with known Nifty 500 additions and removals on their effective date. Only notices published before that date count. The pinned ledger includes revisions and cancellations. A missing addition or retained removal blocks sizing before the private account read and marks the evening simulation unassessed. The morning report preserves the shortlist, reason and unset purchase count. The saved conflict evidence includes the capture timestamp, file digests and affected symbols.
+
+A read-only replay of the 501-row 30 September 2026 capture flagged 27 missing incoming symbols and 27 retained outgoing symbols. The 24 above refer to additions identifiable by security ID under the stricter historical test. A symbol discrepancy requires review because a ticker can change. On 18 December the 10-name ranking loaded unchanged. The ledger ends with September changes, so December has no known boundary to check. No result from this safeguard certifies complete membership or resolves corporate actions.
+
 ## Next evidence work
 
-Check effective additions and removals against saved same-session rosters at the paper workflow boundary. Preserve timestamp, raw digest and discrepancy counts. A capture made before the evening review can still be stale on an index change day. For historical admission require contemporaneous versioned rosters or a verified starting list and complete dated changes, with action and price coverage checked separately.
+Obtain dated notice updates with versioned receipts before extending coverage. Preserve the evidence available to each historical decision when updating the ledger. Historical admission still requires contemporaneous versioned rosters or a verified starting list and complete dated changes, with action and price coverage checked separately.

@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 import delivery_decisions
 import delivery_gap_calendar as gap
+import delivery_membership_guard as membership
 import delivery_paper_preview as shadow
 import portfolio_research as engine
 
@@ -147,6 +148,7 @@ def bind_close(root, day, prior, link, cutoff, directory=None):
     _, saved, header, _, _ = engine.paper_daily_source(
         root, day, schedule, cutoff, ranked_source=True
     )
+    evidence = membership.require(root, day, saved)
     forward = None
     try:
         _, following = engine.paper_calendar_pair(root, day, calendar=schedule)
@@ -207,6 +209,8 @@ def bind_close(root, day, prior, link, cutoff, directory=None):
     bound = proposal(case, prior, link, header["receipt_digest"], values)
     if engine.paper_digest(bound["receipt"]) != engine.paper_digest(checked):
         raise ValueError("planner drift")
+    if evidence:
+        bound["membership_check"] = evidence
     if forward:
         bound["forward"] = forward
     return bound
