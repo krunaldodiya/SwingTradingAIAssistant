@@ -228,6 +228,8 @@ def snapshot(root, source=None):
         raise ValueError("market session changed during review")
     if session is not None:
         _validate_end(session, result, checks, quotes, start, end)
+    else:
+        _marks(root, quotes, start, end, result, checks)
     return {
         "current_research_scenario": scenario_result,
         "research_only": True,

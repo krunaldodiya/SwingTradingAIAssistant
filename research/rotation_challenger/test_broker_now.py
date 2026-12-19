@@ -338,3 +338,18 @@ def test_partial_sale_uses_bid_and_keeps_unfilled_inventory(market):
     assert rows["A"]["scenario_change"] == -5
     assert rows["A"]["shares_if_filled"] == 995
     assert rows["B"]["scenario_change"] == 4
+
+
+def test_unpaired_display_expires_during_account_confirmation(market, monkeypatch):
+    market.morning.unlink()
+    confirm = now.context.confirm_snapshot
+
+    def delayed(*args):
+        confirm(*args)
+        market.case.clock.current += timedelta(minutes=16)
+
+    monkeypatch.setattr(now.context, "confirm_snapshot", delayed)
+    result = now.review(market.root, market.source)
+    assert result["verified_quote_count"] == 0
+    assert all(r["quote_observation"] is None for r in result["candidates"])
+    assert result["current_research_scenario"]["changes"] is None
