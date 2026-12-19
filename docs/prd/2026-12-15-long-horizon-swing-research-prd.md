@@ -2,7 +2,7 @@
 
 **Product requirements document · 15 December 2026 · Revised 19 December 2026**
 
-**Current status** — The owner approved research implementation and subsequent amendments. Both installed reports enable the Rank-First Daily research watchlist alongside the V3 control. The pre-open calendar timer is installed. Successful prospective handoff and purchase eligibility remain unverified. No candidate has met the full promotion requirements. The current decisions below supersede conflicting earlier proposals and historical labels in this document.
+**Current status** — Selective sizing is the default offline research comparison. Rank-First Daily with weak-market retention remains the control and scheduled paper sizing policy. Both installed reports enable the Rank-First Daily research watchlist alongside the V3 control. The pre-open calendar timer is installed. Successful prospective handoff and purchase eligibility remain unverified. No candidate has met the full promotion requirements. The current decisions below supersede conflicting earlier proposals and historical labels in this document.
 
 [Mandate](#mandate) · [Evidence](#evidence) · [Data](#data) · [Execution](#execution) · [Research](#research) · [Validation](#validation) · [Decision rules](#decision-rules) · [Daily experience](#daily-experience) · [Acceptance](#acceptance) · [Delivery](#delivery)
 
@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Research default · 19 December 2026 IST.** Owner selected selective sizing for [offline research comparisons](../../research/rotation_challenger/README.md#default-daily-research-comparison). Keep the corrected results first and preserve Daily and frozen references. Paper sizing requires independent validation of the 252-session reference history and matching evening and morning decisions. The 25% risk gate remains unmet. The [intramonth audit](../../research/rotation_challenger/delivery_between_reports_v1.md) also flags TATASTLBSL for dated eligibility review.
 - **Matched reentries · 19 December 2026 IST.** [Same-evening study](../../research/rotation_challenger/delivery_reentry_pairs_v1.md) found 155 matched selective evenings in 2016–2025. The return advantage of 0.46 points reversed between halves and disappeared on disjoint dates. Preserve ranking. Remaining evidence work includes verifying dated issuer coverage beyond previously held securities and index membership at decision time.
 - **2-notice replay · 19 December 2026 IST.** [Corrected research comparison](../../research/rotation_challenger/delivery_notice_trial_v1.md) eliminated stale CAIRN purchases. Selective sizing reached 14.76% CAGR, 46.76% wins and 26.19% drawdown. Stress drawdown was 28.80%. Neither profile qualifies. Audit exclusions between month-ends and retain the original checkpoints.
 - **Dated removal evidence · 19 December 2026 IST.** [2 official replacements](../../research/rotation_challenger/delivery_notice_supplement_v1.md) resolve the CAIRN and KPIT notice dates. Rebuild eligibility and the reference volatility history in isolation. Retain the frozen ledger and keep historical admission open.

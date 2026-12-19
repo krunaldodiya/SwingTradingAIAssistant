@@ -35,3 +35,29 @@ def test_metric_drift(account, key):
     account["metrics"][key] += 1
     with pytest.raises(ValueError, match="performance"):
         report.score(account)
+
+
+def test_selective_default_and_explicit_daily_have_same_measurements(capsys):
+    report.main([])
+    default = capsys.readouterr().out.splitlines()
+    report.main(["--profile", "daily"])
+    control = capsys.readouterr().out.splitlines()
+    assert "Primary profile selective" in default[0]
+    assert "Primary profile daily" in control[0]
+    assert len(default[2:-1]) == 8
+    assert sorted(default[2:-1]) == sorted(control[2:-1])
+    for i, cost in ((2, 0), (6, 25)):
+        assert default[i].startswith(f"{cost} | selective | revised |")
+        assert control[i].startswith(f"{cost} | daily | revised |")
+    assert "14.76% | 46.76% | 26.19%" in default[2]
+    assert all(line.endswith("FAIL") for line in default[2:-1])
+
+
+def test_reject_unknown_profile_and_changed_results(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="unknown research"):
+        report.validate("other")
+    altered = tmp_path / "changed.json"
+    altered.write_text("{}")
+    monkeypatch.setattr(report, "SOURCE", altered)
+    with pytest.raises(ValueError, match="different research"):
+        report.validate()

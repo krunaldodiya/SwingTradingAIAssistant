@@ -1,5 +1,6 @@
 """Reconcile all annual account totals before comparing roster variants."""
 
+import argparse
 import json
 from datetime import date
 from math import isclose, isfinite, prod
@@ -10,6 +11,16 @@ from delivery_reference_diagnostic import checksum
 
 HERE = Path(__file__).parent
 SOURCE = HERE / "delivery_notice_trial_v1.json"
+
+
+DEFAULT = "selective"
+PROFILES = (DEFAULT, "daily")
+
+
+def order(profile=DEFAULT):
+    if profile not in PROFILES:
+        raise ValueError("unknown research profile")
+    return (profile, *(name for name in PROFILES if name != profile))
 
 
 def check_metrics(account):
@@ -98,7 +109,14 @@ def score(account):
     ]
 
 
-def validate():
+def validate(profile=DEFAULT):
+    profiles = order(profile)
+    results = []
+    if (
+        checksum(SOURCE)
+        != "24febea89b582f9cff1a375268e3d4de72b7c9552556320814452e7d3750a824"
+    ):
+        raise ValueError("different research results")
     doc = json.loads(SOURCE.read_bytes())
     if (
         doc["trial"] != checksum(HERE / "delivery_notice_trial.py")
@@ -136,7 +154,8 @@ def validate():
             and r["account"]["extra_round_trip_bps"] == cost
         ]
         (trial,) = [r["trial"] for r in selected["results"] if r["extra"] == cost]
-        for name, base in (("daily", daily), ("selective", trial)):
+        for name in profiles:
+            base = {"daily": daily, "selective": trial}[name]
             control = row[name + "_control"]
             if (
                 any(
@@ -147,14 +166,32 @@ def validate():
                 != row[name]["annual_balances"]["2015"]
             ):
                 raise ValueError("baseline or pre-event drift")
-            for label, account in (("control", control), ("revised", row[name])):
-                print(
-                    cost,
-                    name,
-                    label,
-                    [round(x, 4) if x is not None else None for x in score(account)],
-                )
+            for label, account in (("revised", row[name]), ("frozen", control)):
+                results.append((cost, name, label, score(account)))
+    return results
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Rank-First offline research comparison"
+    )
+    parser.add_argument("--profile", choices=PROFILES, default=DEFAULT)
+    args = parser.parse_args(argv)
+    rows = validate(args.profile)
+    print(
+        f"Offline research only | Primary profile {args.profile} | 2015-01-01 to 2026-12-14"
+    )
+    print(
+        "Extra bp | Profile | Roster | CAGR | Wins | Max drawdown | Invested | Ending INR | 2016–25 CAGR | Losing full years | 25% DD gate"
+    )
+    for cost, name, label, values in rows:
+        cagr, wins, dd, used, end, decade, *_ = values
+        gate = "FAIL" if dd < -25 else "PASS"
+        print(
+            f"{cost} | {name} | {label} | {cagr:.2f}% | {wins:.2f}% | {-dd:.2f}% | {used:.2f}% | {end:,.2f} | {decade:.2f}% | {values[9]}/11 | {gate}"
+        )
+    print("Membership history incomplete. No live or scheduled sizing change.")
 
 
 if __name__ == "__main__":
-    validate()
+    main()
