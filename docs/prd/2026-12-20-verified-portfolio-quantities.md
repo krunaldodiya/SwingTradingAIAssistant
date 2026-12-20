@@ -133,3 +133,21 @@ Freeze the input inventory, hypotheses, profile versions and comparison threshol
 6. Finish Q11 with authorized read-only observations. Use a dated checklist for Q01–Q11 with pass, fail or pending, evidence and next action for each. Separate research completion, portfolio verification, scheduled reliability and strategy promotion. Keep working on independent checks while a source is unavailable. If blocked, state exactly what document, adapter, observation or decision is missing and who can supply it. Do not declare the task complete on the strength of a watchlist, illustrative counts, test totals or a merged pull request.
 
 **Starting checkpoint.** Q01–Q02 pooled implementation and full replay pending. Q03–Q10 have partial controls and synthetic checks, with missing exhaustive corporate-action coverage, account evidence and integration tests. Q11 remains open. The previous 60 synthetic portfolio comparisons matched 612 requested actions and signed changes on one ranking using simulated clearance. This establishes consistency across shared calculations only. No verified live quantities or profile promotion.
+
+**Dated checklist · 20 December 2026 IST.** Isolated pooled first-batch sizing is implemented in [delivery_pooled.py](../../research/rotation_challenger/delivery_pooled.py) on the existing delivery tariff, shared 0.5% liquidity budget and opening projection; the scheduled Rank-First Daily control, defaults and timers are unchanged and `orders` stay empty (`orders: []`) everywhere. The quarter-budget (rotate) arm matches the sealed paper preview share-for-share and rupee-for-rupee; the pooled arm differs only by applying the 10% issuer entry cap at the buffered limit price during reservation.
+
+| ID | Status 20 Dec 2026 | Evidence / next resolution |
+|---|---|---|
+| Q01 | Pass (synthetic) | 10 names sized together reach 95–100% invested at unchanged opens; 24–25% rotate arm fails the band; no overspend after charges. `test_delivery_pooled.py` (21 tests). |
+| Q02 | Pass (synthetic) | 0/1/2/4/10/11/20 names, zero and 50% exposure, 15/20 wider lists, issuer/industry/sector caps, tied-rank input order preserved, every omission/unfilled/impossible target reason-coded. |
+| Q03 | Partial | Existing broker suites cover cash changes, 1-share/1-paisa drift, replay and price monotonicity (96 passed). Real account evidence still missing; see Q11. |
+| Q04 | Partial | Settlement/identity suites pass (73 passed incl. daily/now/gap calendar). Real settlement evidence missing. |
+| Q05 | Partial | Order/GTT ambiguity stays blocked in broker review/context tests. Authoritative final-state evidence still missing. |
+| Q06 | Blocked (by design) | Warning-only corporate-action feed still fails exhaustive coverage; validator not weakened. Needs a dated authoritative source contract (section 4). |
+| Q07 | Partial | Calendar/gap/session suites pass. Prospective scheduled pair still unverified. |
+| Q08 | Partial | Evening/morning parity and veto-without-resizing pass in preview/ledger/runner suites (122 passed). Prospective pair unverified. |
+| Q09 | Partial | Digest/mutation checks pass in the suites above. Full pooled replay (section 8) not yet wired into the frozen synchronized engine; point-in-time membership history for 2015 remains missing. |
+| Q10 | Pass (synthetic) | No credentials or private holdings in public output in any suite; no broker writes; scheduled jobs isolated. |
+| Q11 | Pending | No authorized real read-only account observation exists for this PRD. Requires owner-supplied private account evidence; synthetic tests do not certify actual data. |
+
+**Remaining work.** (1) Wire pooled sizing into the frozen synchronized replay for the section 8 comparisons (2015–2026, both cost levels, wider lists 15/20) — blocked on point-in-time membership and the frozen-engine checksum procedure. (2) Obtain the section 4 corporate-action source contract and broker payout/settlement semantics evidence. (3) Complete Q11 with authorized read-only observations. No profile change is recommended from synthetic evidence; trading remains disabled.
