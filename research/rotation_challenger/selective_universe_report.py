@@ -620,7 +620,7 @@ def _corrected_lines(corrected):  # noqa: C901 - report section rendering
         "",
         "### Issuer-aggregation historical decision audit",
         "",
-        "The current planner aggregates exposure by verified NSE issuer code "
+        "The current planner aggregates exposure by checksum-valid NSE issuer code "
         "`ISIN[3:7]` across securities; the superseded full-ISIN key is re-run "
         "on the same corrected panel solely to measure affected decisions.",
         "",
@@ -760,8 +760,8 @@ def render(  # noqa: C901 - full report rendering
         "",
         "Research only: no scheduled paper, broker or live change.",
         "",
-        "**Review-fix disclosures.** Issuer exposure is aggregated by the verified "
-        "four-character NSE issuer code `ISIN[3:7]` (valid `INE`/`IN9` ISINs; missing "
+        "**Review-fix disclosures.** Issuer exposure is aggregated by the checksum-valid "
+        "four-character NSE issuer code `ISIN[3:7]` (checksum-valid `INE`/`IN9` ISINs; missing "
         "or unverified identity fails closed), retaining separate quantities per "
         "security. The retained data contains only a static October 2026 `Industry` "
         "column and no independent dated sector map; the same label is therefore "

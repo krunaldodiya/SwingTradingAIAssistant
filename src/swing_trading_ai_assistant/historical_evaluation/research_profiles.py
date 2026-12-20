@@ -527,7 +527,9 @@ def load_report(path: Path) -> dict[str, Any]:
 
 def _ensure_repo_imports() -> Path:
     repo = Path(__file__).resolve().parents[3]
-    research = repo / "research" / "rotation_challenger"
+    source = repo / "research" / "rotation_challenger"
+    packaged = Path(__file__).resolve().parents[1] / "_rotation_engine"
+    research = source if (source / "profile_backtest.py").is_file() else packaged
     for item in (str(research), str(repo / "src"), str(repo)):
         if item not in sys.path:
             sys.path.insert(0, item)
@@ -598,17 +600,35 @@ def _run_walkforward(
     fixture: bool,
     cost_bps: float,
     capital_inr: float,
+    options: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     from . import walkforward_eval as wf  # noqa: PLC0415
 
+    opts = dict(options or {})
+    unsupported = sorted(set(opts) - {"provider"})
+    if unsupported:
+        raise ProfileError(
+            f"walk-forward profiles do not support options: {unsupported}"
+        )
+    requested = opts.get("provider")
+    if requested is not None and (
+        not isinstance(requested, str) or requested not in wf.PROVIDER_IDS
+    ):
+        raise ProfileError(f"unsupported walk-forward provider: {requested!r}")
     if fixture:
+        if requested not in (None, "bharatstock"):
+            raise ProfileError(
+                "synthetic walk-forward fixture requires provider=bharatstock"
+            )
         tmp = _synthetic_walkforward_root()
         root = Path(tmp.name)
         provider = "bharatstock"
     else:
         tmp = None
         root = Path(storage_root).resolve()
-        provider = "nse-bhavcopy" if universe == "NIFTY_500" else "bharatstock"
+        provider = requested or (
+            "nse-bhavcopy" if universe == "NIFTY_500" else "bharatstock"
+        )
     try:
         if p.id not in wf.WALKFORWARD_PROFILES:
             raise ProfileError(f"walk-forward engine does not expose {p.id}")
@@ -704,6 +724,7 @@ def run_profile(
             fixture=fixture,
             cost_bps=cost_bps,
             capital_inr=capital_inr,
+            options=options,
         )
     else:
         result = _run_rotation(

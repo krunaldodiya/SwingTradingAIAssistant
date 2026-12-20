@@ -167,8 +167,8 @@ def _run_fixture(
     fills: list[tuple[Any, ...]] = []
     if engine_profile == "selective-sizing-pooled":
         securities = {
-            "A": ("INE0001A0101", "Company A", "EQ"),
-            "B": ("INE0002A0101", "Company B", "EQ"),
+            "A": ("INE0001A0103", "Company A", "EQ"),
+            "B": ("INE0002A0102", "Company B", "EQ"),
             "C": ("INE0003A0101", "Company C", "EQ"),
         }
         execution = delivery_costs.DeliveryExecution(
@@ -219,7 +219,7 @@ def _run_fixture(
         review = _fixture_review(engine_profile, panel)
         execution = delivery_costs.DeliveryExecution(
             fills,
-            {"A": "INE0001A0101", "B": "INE0002A0101", "C": "INE0003A0101"},
+            {"A": "INE0001A0103", "B": "INE0002A0102", "C": "INE0003A0101"},
             extra_bps=extra_round_trip_bps,
         )
         budget = precommitted.LiquidityBudget(lambda s, d: 1e9, 0.005)

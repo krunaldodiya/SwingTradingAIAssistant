@@ -20,8 +20,8 @@ def _execution():
 
 def _securities():
     return {
-        "A": ("INE0001A0101", "A", "EQ"),
-        "B": ("INE0002A0101", "B", "EQ"),
+        "A": ("INE0001A0103", "A", "EQ"),
+        "B": ("INE0002A0102", "B", "EQ"),
         "C": ("INE0003A0101", "C", "EQ"),
     }
 
@@ -36,8 +36,8 @@ def _planner(securities, sectors, industries):
 
 def test_same_issuer_code_aggregates_ceiling_and_keeps_separate_quantities() -> None:
     securities = {
-        "A": ("INE1234A0101", "A", "EQ"),
-        "B": ("INE1234A0102", "B", "EQ"),
+        "A": ("INE1234A0100", "A", "EQ"),
+        "B": ("INE1234B0109", "B", "EQ"),
     }
     planner = _planner(
         securities,
@@ -114,11 +114,11 @@ def test_independent_sector_and_industry_maps_apply_both_caps() -> None:
 
 
 def test_missing_identity_or_classification_fails_closed() -> None:
-    assert pooled.issuer_code("INE1234A0101") == "1234"
-    for bad in ("INE1234A010", "XX1234A0101", None, " ISA "):
+    assert pooled.issuer_code("INE1234A0100") == "1234"
+    for bad in ("INE1234A010", "XX1234A0101", "INE1234A0101", None, " ISA "):
         with pytest.raises(ValueError):
             pooled.issuer_code(bad)
-    securities = {"A": ("INE1234A0101", "A", "EQ"), "B": ("BAD", "B", "EQ")}
+    securities = {"A": ("INE1234A0100", "A", "EQ"), "B": ("BAD", "B", "EQ")}
     planner = _planner(
         securities,
         {"A": "S", "B": "S"},

@@ -2193,7 +2193,7 @@
         "2026-12-14"
       ]
     },
-    "issuer_identity": "verified NSE issuer code ISIN[3:7] from a valid INE/IN9 ISIN aggregated across securities; missing/unverified identity fails closed",
+    "issuer_identity": "checksum-valid NSE issuer code ISIN[3:7] from a checksum-valid INE/IN9 ISIN aggregated across securities; missing/unverified identity fails closed",
     "research_only": true,
     "why_first_open_about_80pct": "evaluated below from actual review target weights, tick-rounded limits, whole-share targets, pooled caps, cash reservations and fills rather than assuming one first matching explanation"
   },

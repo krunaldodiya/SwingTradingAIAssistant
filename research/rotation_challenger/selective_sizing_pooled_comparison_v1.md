@@ -6,7 +6,7 @@ Exploratory reconstructed continuous history · 1 January 2015 through 14 Decemb
 
 Research only: no scheduled paper, broker or live change.
 
-**Review-fix disclosures.** Issuer exposure is aggregated by the verified four-character NSE issuer code `ISIN[3:7]` (valid `INE`/`IN9` ISINs; missing or unverified identity fails closed), retaining separate quantities per security. The retained data contains only a static October 2026 `Industry` column and no independent dated sector map; the same label is therefore used as the 25% sector-cap proxy and the two-per-industry count for every session in the affected 1 January 2015–14 December 2026 window (2,961 sessions), and these runs remain exploratory. The historical `profile_backtest` adapter now rejects unsupported capital/cost settings and reports effective settings instead of silently bucketing them.
+**Review-fix disclosures.** Issuer exposure is aggregated by the checksum-valid four-character NSE issuer code `ISIN[3:7]` (checksum-valid `INE`/`IN9` ISINs; missing or unverified identity fails closed), retaining separate quantities per security. The retained data contains only a static October 2026 `Industry` column and no independent dated sector map; the same label is therefore used as the 25% sector-cap proxy and the two-per-industry count for every session in the affected 1 January 2015–14 December 2026 window (2,961 sessions), and these runs remain exploratory. The historical `profile_backtest` adapter now rejects unsupported capital/cost settings and reports effective settings instead of silently bucketing them.
 
 ## Corrected Nifty 500 panel comparison (known corrections included)
 
@@ -135,7 +135,7 @@ Cost | Arm | Fills | Days with fills | Gross turnover ₹ | Turnover × avg NAV 
 
 ### Issuer-aggregation historical decision audit
 
-The current planner aggregates exposure by verified NSE issuer code `ISIN[3:7]` across securities; the superseded full-ISIN key is re-run on the same corrected panel solely to measure affected decisions.
+The current planner aggregates exposure by checksum-valid NSE issuer code `ISIN[3:7]` across securities; the superseded full-ISIN key is re-run on the same corrected panel solely to measure affected decisions.
 
 Cost | Reviews | Sessions any plan change | Buy-quantity changed sessions | Sell changed sessions | Target rows changed | Reserved shares changed rows | First changed sessions | New CAGR / win / DD | Superseded-ISIN CAGR / win / DD
 |---:|---:|---:|---:|---:|---:|---:|---|---|---|

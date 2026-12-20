@@ -110,8 +110,8 @@ def test_sideways_elevated_trigger_application_and_weak_market_rules() -> None:
 
 def test_planner_caps_and_uses_closing_cash_not_sale_proceeds() -> None:
     securities = {
-        "A": ("INE0001A0101", "Name A", "EQ"),
-        "B": ("INE0002A0101", "Name B", "EQ"),
+        "A": ("INE0001A0103", "Name A", "EQ"),
+        "B": ("INE0002A0102", "Name B", "EQ"),
     }
     sectors = {"A": "Sector 1", "B": "Sector 2"}
     industries = {"A": "Industry 1", "B": "Industry 2"}
@@ -151,8 +151,8 @@ def test_planner_caps_and_uses_closing_cash_not_sale_proceeds() -> None:
 
 def test_mixed_industry_cap_uses_independent_maps() -> None:
     securities = {
-        "A": ("INE0001A0101", "A", "EQ"),
-        "B": ("INE0002A0101", "B", "EQ"),
+        "A": ("INE0001A0103", "A", "EQ"),
+        "B": ("INE0002A0102", "B", "EQ"),
         "C": ("INE0003A0101", "C", "EQ"),
     }
     sectors = {"A": "Sector 1", "B": "Sector 2", "C": "Sector 3"}
@@ -180,8 +180,8 @@ def test_mixed_industry_cap_uses_independent_maps() -> None:
 
 def test_three_different_industries_in_one_sector_hit_sector_cap() -> None:
     securities = {
-        "A": ("INE0001A0101", "A", "EQ"),
-        "B": ("INE0002A0101", "B", "EQ"),
+        "A": ("INE0001A0103", "A", "EQ"),
+        "B": ("INE0002A0102", "B", "EQ"),
         "C": ("INE0003A0101", "C", "EQ"),
     }
     sectors = {"A": "Shared sector", "B": "Shared sector", "C": "Shared sector"}
@@ -208,8 +208,8 @@ def test_three_different_industries_in_one_sector_hit_sector_cap() -> None:
 
 def test_two_securities_sharing_issuer_code_aggregate_ceiling() -> None:
     securities = {
-        "A": ("INE1234A0101", "A", "EQ"),
-        "B": ("INE1234A0102", "B", "EQ"),
+        "A": ("INE1234A0100", "A", "EQ"),
+        "B": ("INE1234B0109", "B", "EQ"),
     }
     sectors = {"A": "Sector A", "B": "Sector B"}
     industries = {"A": "Industry A", "B": "Industry B"}
@@ -234,8 +234,8 @@ def test_two_securities_sharing_issuer_code_aggregate_ceiling() -> None:
 
 def test_missing_or_unverified_identity_and_classification_fail_closed() -> None:
     securities = {
-        "A": ("INE1234A0101", "A", "EQ"),
-        "B": ("INE1234A0102", "B", "EQ"),
+        "A": ("INE1234A0100", "A", "EQ"),
+        "B": ("INE1234B0109", "B", "EQ"),
     }
     execution = type("Execution", (), {"stress": D("0"), "fills": []})()
     planner = pooled.SelectivePooledPlanner(
@@ -271,7 +271,7 @@ def test_missing_or_unverified_identity_and_classification_fail_closed() -> None
 
 
 def test_planner_preserves_two_percent_no_trade_band() -> None:
-    securities = {"A": ("INE0001A0101", "A", "EQ")}
+    securities = {"A": ("INE0001A0103", "A", "EQ")}
     sectors = {"A": "Sector A"}
     industries = {"A": "Industry A"}
     execution = type("Execution", (), {"stress": D("0"), "fills": []})()
@@ -340,18 +340,18 @@ def test_monthly_and_annual_year_boundary_reconciles_to_ending_equity() -> None:
 
 
 def test_issuer_code_validation_and_missing_identity_fail_closed() -> None:
-    assert pooled.issuer_code("INE1234A0101") == "1234"
-    assert pooled.issuer_code("IN9123456789") == "1234"
-    for bad in ("INE1234A010", "XX1234A0101", "INE1234A0101X", None, 123, " ISA "):
+    assert pooled.issuer_code("INE1234A0100") == "1234"
+    assert pooled.issuer_code("IN91234A0108") == "1234"
+    for bad in ("INE1234A010", "XX1234A0101", "INE1234A0100X", None, 123, " ISA "):
         with pytest.raises(ValueError, match="missing or unverified security ISIN"):
             pooled.issuer_code(bad)
     securities = {
-        "A": "INE1234A0101",
-        "B": ("INE1234A0102", "B", "EQ"),
+        "A": "INE1234A0100",
+        "B": ("INE1234B0109", "B", "EQ"),
         "C": ("BAD", "C", "EQ"),
     }
-    assert pooled.security_isin(securities, "A") == "INE1234A0101"
-    assert pooled.security_isin(securities, "B") == "INE1234A0102"
+    assert pooled.security_isin(securities, "A") == "INE1234A0100"
+    assert pooled.security_isin(securities, "B") == "INE1234B0109"
     with pytest.raises(ValueError, match="missing or unverified security identity"):
         pooled.security_isin(securities, "C")
     with pytest.raises(ValueError, match="missing or unverified security identity"):
@@ -367,8 +367,8 @@ def test_held_issuer_exposure_blocks_reservations_and_keeps_separate_quantities(
     None
 ):
     securities = {
-        "A": ("INE1234A0101", "A", "EQ"),
-        "B": ("INE1234A0102", "B", "EQ"),
+        "A": ("INE1234A0100", "A", "EQ"),
+        "B": ("INE1234B0109", "B", "EQ"),
     }
     sectors = {"A": "Sector A", "B": "Sector B"}
     industries = {"A": "Industry A", "B": "Industry B"}
@@ -409,8 +409,8 @@ def test_held_issuer_exposure_blocks_reservations_and_keeps_separate_quantities(
 def test_first_open_attribution_reconciles_reservations_to_cash() -> None:
     d1, d2 = date(2025, 1, 1), date(2025, 1, 2)
     securities = {
-        "A": ("INE0001A0101", "A", "EQ"),
-        "B": ("INE0002A0101", "B", "EQ"),
+        "A": ("INE0001A0103", "A", "EQ"),
+        "B": ("INE0002A0102", "B", "EQ"),
     }
     sectors = {"A": "Sector 1", "B": "Sector 2"}
     industries = {"A": "Industry 1", "B": "Industry 2"}

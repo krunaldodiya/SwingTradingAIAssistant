@@ -279,3 +279,63 @@ def test_historical_replay_reports_effective_settings_and_cost_selection(
         25 + len("selective-sizing-pooled")
     )
     assert seen["universes"] == ("NIFTY_200",)
+
+
+def test_walkforward_provider_option_is_forwarded_and_validated(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from swing_trading_ai_assistant.historical_evaluation import (  # noqa: PLC0415
+        walkforward_eval as wf,
+    )
+
+    captured: dict[str, object] = {}
+
+    def fake_main(argv):
+        captured["argv"] = list(argv)
+        print(json.dumps({"status": "FAKE_ENGINE_OUTPUT"}))
+        return 0
+
+    monkeypatch.setattr(wf, "main", fake_main)
+    report = profiles.run_profile(
+        "swing-growth-v3",
+        universe="NIFTY_500",
+        storage_root=tmp_path,
+        cost_bps=25,
+        capital_inr=1_000_000,
+        options={"provider": "upstox"},
+    )
+    argv = captured["argv"]
+    assert isinstance(argv, list)
+    assert argv[argv.index("--provider") + 1] == "upstox"
+    assert report["result"]["report"] == {"status": "FAKE_ENGINE_OUTPUT"}
+    with pytest.raises(profiles.ProfileError, match="unsupported walk-forward"):
+        profiles.run_profile(
+            "swing-growth-v3",
+            universe="NIFTY_500",
+            storage_root=tmp_path,
+            options={"provider": "not-a-provider"},
+        )
+    with pytest.raises(profiles.ProfileError, match="do not support options"):
+        profiles.run_profile(
+            "swing-growth-v3",
+            universe="NIFTY_500",
+            storage_root=tmp_path,
+            options={"ignored": 1},
+        )
+    with pytest.raises(profiles.ProfileError, match="fixture requires provider"):
+        profiles.run_profile(
+            "swing-growth-v3", fixture=True, options={"provider": "upstox"}
+        )
+
+
+def test_packaged_rotation_engine_path_is_resolved(monkeypatch, tmp_path: Path) -> None:
+    fake_package = tmp_path / "swing_trading_ai_assistant"
+    engine = fake_package / "_rotation_engine"
+    engine.mkdir(parents=True)
+    (engine / "profile_backtest.py").write_text("")
+    fake_module = fake_package / "historical_evaluation" / "research_profiles.py"
+    fake_module.parent.mkdir()
+    fake_module.write_text("")
+    monkeypatch.setattr(profiles, "__file__", str(fake_module))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    assert profiles._ensure_repo_imports() == engine

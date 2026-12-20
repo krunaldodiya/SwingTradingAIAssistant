@@ -934,7 +934,7 @@ def run(root: Path, *, universes=("NIFTY_500", "NIFTY_200")):
             "costs": "modeled Angel One NSE delivery tariff, standard and +25 bps round-trip stress",
             "tick_size_inr": "0.05 assumed for NSE EQ (no raw tick table retained)",
             "caps": "10% issuer entry, 25% sector, at most 2 names per industry, 0.5% prior-20-session participation",
-            "issuer_identity": "verified NSE issuer code ISIN[3:7] from a valid INE/IN9 ISIN; values aggregated across securities sharing the code; missing/unverified identity fails closed",
+            "issuer_identity": "checksum-valid NSE issuer code ISIN[3:7] from a checksum-valid INE/IN9 ISIN; values aggregated across securities sharing the code; missing/unverified identity fails closed",
             "classification_mapping": "static Industry column from the retained October 2026 snapshot",
             "classification_proxy": pooled.CLASSIFICATION_PROXY_NOTE,
             "classification_sector_is_industry_proxy": True,

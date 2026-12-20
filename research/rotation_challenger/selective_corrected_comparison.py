@@ -737,7 +737,7 @@ def main(argv=None) -> int:  # noqa: C901 - one fixed corrected comparison repor
         "classification_proxy_affected_dates": [str(days[0]), str(days[-1])],
         "classification_proxy_exploratory": True,
         "issuer_identity": (
-            "verified NSE issuer code ISIN[3:7] from a valid INE/IN9 ISIN aggregated "
+            "checksum-valid NSE issuer code ISIN[3:7] from a checksum-valid INE/IN9 ISIN aggregated "
             "across securities; missing/unverified identity fails closed"
         ),
         "equivalent_execution_constraints": {

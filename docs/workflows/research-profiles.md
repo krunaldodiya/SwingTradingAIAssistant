@@ -83,6 +83,12 @@ round-trip stress bps, tariff identifier, mode (`historical_replay` or
 Replay progress is written to stderr; `--output json` writes only the report
 JSON to stdout so it remains valid for pipeline consumers.
 
+Wheels include the rotation research engine modules and their required
+small identity/evidence artifacts under
+`swing_trading_ai_assistant/_rotation_engine`; an installed
+`research-profiles` command can therefore run the documented fixture routes
+outside a source checkout as well as the in-repo engines.
+
 ## Fresh matched universe comparison
 
 With the dedicated data root, the fresh matched research runner replays both

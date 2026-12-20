@@ -49,16 +49,28 @@ CLASSIFICATION_PROXY_NOTE = (
 )
 
 
-def issuer_code(isin: object) -> str:
-    """Return NSE issuer code from a format-valid INE/IN9 ISIN.
+def _isin_checksum_valid(isin: str) -> bool:
+    digits = "".join(
+        str(ord(character) - 55) if character.isalpha() else character
+        for character in isin
+    )
+    total = 0
+    for index, character in enumerate(reversed(digits)):
+        value = int(character)
+        if index % 2:
+            value *= 2
+            value = value // 10 + value % 10
+        total += value
+    return total % 10 == 0
 
-    Uses the same 12-character ISIN format/prefix rule as the project's
-    ``_valid_isin`` identity check; values that do not match fail closed.
-    """
+
+def issuer_code(isin: object) -> str:
+    """Return NSE issuer code from a checksum-valid INE/IN9 ISIN."""
     if (
         not isinstance(isin, str)
         or _ISIN.fullmatch(isin) is None
         or not isin.startswith(("INE", "IN9"))
+        or not _isin_checksum_valid(isin)
     ):
         raise ValueError("missing or unverified security ISIN")
     return isin[3:7]
@@ -78,6 +90,7 @@ def security_isin(securities: Mapping[str, Any], symbol: str) -> str:
         not isinstance(isin, str)
         or _ISIN.fullmatch(isin) is None
         or not isin.startswith(("INE", "IN9"))
+        or not _isin_checksum_valid(isin)
     ):
         raise ValueError(f"missing or unverified security identity: {symbol}")
     return isin
@@ -760,7 +773,15 @@ def run_q01_fixture(
     sectors = {symbol: f"Sector {i // 2}" for i, symbol in enumerate(symbols)}
     industries = {symbol: f"Industry {i}" for i, symbol in enumerate(symbols)}
     identities = {
-        symbol: (f"INE{i:04d}A0101", f"Company {i}", "EQ")
+        symbol: (
+            next(
+                f"INE{i:04d}A010{digit}"
+                for digit in "0123456789"
+                if _isin_checksum_valid(f"INE{i:04d}A010{digit}")
+            ),
+            f"Company {i}",
+            "EQ",
+        )
         for i, symbol in enumerate(symbols)
     }
     panel = (bars, cross, sectors, None, days)

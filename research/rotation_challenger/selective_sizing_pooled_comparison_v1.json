@@ -64,7 +64,7 @@
     "classification_proxy_exploratory": true,
     "classification_sector_is_industry_proxy": true,
     "costs": "modeled Angel One NSE delivery tariff, standard and +25 bps round-trip stress",
-    "issuer_identity": "verified NSE issuer code ISIN[3:7] from a valid INE/IN9 ISIN; values aggregated across securities sharing the code; missing/unverified identity fails closed",
+    "issuer_identity": "checksum-valid NSE issuer code ISIN[3:7] from a checksum-valid INE/IN9 ISIN; values aggregated across securities sharing the code; missing/unverified identity fails closed",
     "pooled_identity": "selective-sizing-pooled",
     "pooled_ledger": "one shared cash/holdings ledger, one review every session",
     "reference": "matched rank-first-daily control curve per universe and cost, decision-close lagged to next open",
