@@ -14,15 +14,20 @@ change strategy logic, scheduled paper, broker permissions or live defaults.
 | `breadth` | Breadth | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
 | `defensive` | Defensive | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
 | `rank-first-daily` | Rank-First Daily | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
-| `selective-sizing` | Selective Sizing | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
+| `selective-sizing-pooled` | Selective Sizing | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
 
 `Dynamic Sizing` (`dynamic-sizing`, `dynamic_sizing`) is an alias of
-`selective-sizing`, never an eighth entry. Selective Sizing is the
+`selective-sizing-pooled`, never an eighth entry. Selective Sizing is the
 whole-account pooled first-batch profile from the verified-portfolio-quantities
-PRD: one shared cash/holdings ledger, one daily review of the whole book and a
-95–100% invested target. Buffered Breadth (`buffered-breadth`) and the older
-walk-forward profiles remain available through `list --legacy`; V5 is retained
-only as legacy and is excluded from the core seven and the universe study.
+PRD: original Selective Sizing ranking, weak-market protection, exits and
+sideways + elevated-volatility trigger (252-session warm-up with the
+universe/cost-matched lagged Daily reference), one shared cash/holdings ledger,
+one daily review of the whole book and a 95–100% invested objective when risk
+allows. The original rotating Selective Sizing is retained as the explicit
+legacy control `selective-sizing`. Buffered Breadth (`buffered-breadth`) and
+the older walk-forward profiles remain available through `list --legacy`; V5
+is retained only as legacy and is excluded from the core seven and the universe
+study.
 
 ## Commands
 
@@ -37,7 +42,7 @@ Run a supported fixture through each real engine (no broker or private data):
 
 ```sh
 python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli \
-  run selective-sizing --fixture --universe NIFTY_500 --output json
+  run selective-sizing-pooled --fixture --universe NIFTY_500 --output json
 python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli \
   run swing-growth-v3 --fixture --universe NIFTY_500 --output json
 ```
@@ -46,12 +51,12 @@ Save and reopen a configuration and report with stable profile identity:
 
 ```sh
 python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli \
-  save-config /path/to/selector.json --profile selective-sizing \
+  save-config /path/to/selector.json --profile selective-sizing-pooled \
   --universe NIFTY_200 --cost-bps 25 --capital-inr 1000000
 python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli \
   show-config /path/to/selector.json
 python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli \
-  run selective-sizing --fixture --report /path/to/report.json
+  run selective-sizing-pooled --fixture --report /path/to/report.json
 python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli \
   show-report /path/to/report.json
 ```
@@ -74,3 +79,16 @@ PYTHONPATH=research/rotation_challenger:src:. \
 The Nifty 500 3-notice parity check uses the frozen capacity checkout before
 the current research directory and the main checkout as the original evidence
 repository; it is a separate reproducibility check, not a scheduled job.
+
+Render the tracked comparison report and CSV views from the fresh output:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/selective_universe_report.py \
+  /tmp/selective-comparison.json
+```
+
+The report includes the pooled combined strategy identity
+`selective-sizing-pooled`, the rotating Selective Sizing control, the matched
+Rank-First Daily control, Q01 actual-fill proof, trigger warm-up/application
+audit, utilization causes, annual/monthly returns and reconciliation checks.

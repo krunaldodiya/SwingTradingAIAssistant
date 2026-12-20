@@ -1,5 +1,7 @@
 # Selective Sizing across Nifty 200 and Nifty 500 · 20 December 2026 IST
 
+> **Superseded audit checkpoint.** This earlier comparison used Daily retention without the original Selective Sizing sideways + elevated-volatility trigger. It is retained only as history and is **not evidence** for the combined `selective-sizing-pooled` profile. See `selective_sizing_pooled_comparison_v1.md` for the corrected fresh run.
+
 Exploratory reconstructed history · 2015-01-01 through 2026-12-14 · ₹10,00,000 initial cash · no holdings · continuous accounting · standard modeled Angel One delivery tariff and +25 bps round-trip stress.
 
 | Universe | Profile | Extra bps | Net CAGR | Win rate | Max DD | Mean invested | Ending equity ₹ |

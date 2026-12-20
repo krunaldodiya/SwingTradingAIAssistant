@@ -7,17 +7,18 @@ name, builds the selected universe and returns a normalised research report.
 
 from __future__ import annotations
 
-from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
+import delivery_costs
 import portfolio_research as research
 import precommitted
+import selective_pooled as pooled
 import selective_universe_comparison as comparison
 import study
-from delivery_sideways_exposure import selective as selective_weights
 
 
 def _fixture_panel(days: int = 36):
@@ -58,7 +59,16 @@ def _fixture_orders(panel, weights: dict[str, float]):
     return rows
 
 
-def _fixture_review(profile: str):
+def _fixture_review(profile: str, panel):
+    dates = panel[-1]
+    sectors = panel[2]
+    ranking = ["A", "B"]
+    indexes = {day: i for i, day in enumerate(dates)}
+    rankings = {i: list(ranking) for i in range(len(dates))}
+    regimes = dict.fromkeys(dates, ("sideways", 0, 0, 0.0))
+    if profile in {"selective-sizing-pooled", "selective-sizing-rotating"}:
+        flags = dict.fromkeys(dates, False)
+        return pooled.make_selective_review(regimes, rankings, indexes, sectors, flags)
     if profile == "rank-first-daily":
 
         def review(day, book, weights):
@@ -72,24 +82,10 @@ def _fixture_review(profile: str):
             )
 
         return review
-    if profile == "selective-sizing":
-        stats = Counter()
+    if profile in {"fast", "breadth", "defensive"}:
 
         def review(day, book, weights):
-            base = research.daily_chronology_weights(
-                ("sideways", 0, 0, 0),
-                book,
-                weights,
-                ["A", "B"],
-                {"A": "Industry A", "B": "Industry B", "C": "Industry C"},
-                set(),
-            )
-            return selective_weights(
-                base,
-                True,
-                stats,
-                lambda current: dict.fromkeys(current, 0.1),
-            )
+            return dict(weights)
 
         return review
     return None
@@ -124,39 +120,78 @@ def _run_fixture(engine_profile: str) -> dict[str, Any]:
     weights = {"A": 0.1, "B": 0.1}
     orders = _fixture_orders(panel, weights)
     fills: list[tuple[Any, ...]] = []
-    if engine_profile == "selective-sizing":
-        # PRD whole-account pooled first-batch profile: one ledger, 95-100% target.
+    if engine_profile == "selective-sizing-pooled":
+        securities = {
+            "A": ("ISA", "Company A", "EQ"),
+            "B": ("ISB", "Company B", "EQ"),
+            "C": ("ISC", "Company C", "EQ"),
+        }
+        execution = delivery_costs.DeliveryExecution(
+            fills, {k: v[0] for k, v in securities.items()}, extra_bps=25
+        )
+        planner = pooled.SelectivePooledPlanner(execution, securities, panel[2])
+        review = _fixture_review(engine_profile, panel)
         schedule = dict.fromkeys(dates, 0)
 
-        def retain(day, book, weights):
-            return research.daily_chronology_weights(
-                ("sideways", 0, 0, 0),
-                book,
-                weights,
-                ["A", "B"],
-                {"A": "Industry A", "B": "Industry B", "C": "Industry C"},
-                set(),
-            )
+        def marked_review(day, book, book_weights):
+            planner.mark_review(day)
+            return review(day, book, book_weights)
 
-        steps = precommitted.simulation_steps(
+        budget = precommitted.LiquidityBudget(lambda s, d: 1e9, 0.005)
+        with (
+            patch.object(precommitted, "plan", planner.plan),
+            patch.object(
+                precommitted,
+                "execute",
+                execution.executor(precommitted.execute),
+            ),
+        ):
+            steps = precommitted.simulation_steps(
+                panel,
+                orders,
+                "breadth",
+                0,
+                0,
+                {},
+                fills=fills,
+                capital=1_000_000,
+                review_schedule=schedule,
+                rebalance_weights=marked_review,
+                reserve_by_rank=True,
+                whole_shares=True,
+                liquidity=budget,
+                delivery_capacity_v2=True,
+                selection_events=[],
+            )
+            part = precommitted.finish_simulation(steps)
+        curve = part[0]
+    elif engine_profile == "selective-sizing-rotating":
+        schedule = research.daily_rank_first_schedule(dates)
+        review = _fixture_review(engine_profile, panel)
+        execution = delivery_costs.DeliveryExecution(
+            fills, {"A": "ISA", "B": "ISB", "C": "ISC"}, extra_bps=25
+        )
+        budget = precommitted.LiquidityBudget(lambda s, d: 1e9, 0.005)
+        curve, fills = research.matrix_account(
             panel,
-            orders,
-            "breadth",
-            0,
-            25,
+            panel,
             {},
-            fills=fills,
-            capital=1_000_000,
+            orders,
+            "breadth_buffer",
+            0,
+            1_000_000,
+            None,
             review_schedule=schedule,
-            rebalance_weights=retain,
+            rebalance_weights=review,
             reserve_by_rank=True,
             whole_shares=True,
+            liquidity=budget,
+            delivery_execution=execution,
+            delivery_capacity_v2=False,
         )
-        part = precommitted.finish_simulation(steps)
-        curve = part[0]
     elif engine_profile == "rank-first-daily":
         schedule = research.daily_rank_first_schedule(dates)
-        review = _fixture_review(engine_profile)
+        review = _fixture_review(engine_profile, panel)
         curve, fills = research.matrix_account(
             panel,
             panel,
@@ -237,7 +272,11 @@ def run_profile(
         result = _run_fixture(engine_profile)
         result["universe"] = universe
         return result
-    if engine_profile in {"rank-first-daily", "selective-sizing"}:
+    if engine_profile in {
+        "rank-first-daily",
+        "selective-sizing-pooled",
+        "selective-sizing-rotating",
+    }:
         metrics = run_daily_universe_comparison(
             storage_root,
             profile=engine_profile,
@@ -260,7 +299,7 @@ def run_profile(
 def run_daily_universe_comparison(
     storage_root: Any,
     *,
-    profile: str = "selective-sizing",
+    profile: str = "selective-sizing-pooled",
     universe: str | None = None,
     cost_bps: float = 25.0,
     capital_inr: float = 1_000_000.0,
@@ -268,16 +307,22 @@ def run_daily_universe_comparison(
     """Fresh matched daily profile replay for Nifty 200 and Nifty 500.
 
     Standard modeled Angel One delivery costs are used; the +25 bps stress
-    arm is selected with cost_bps >= 50.  Both universes and cost arms are
+    arm is selected with cost_bps >= 50. Both universes and cost arms are
     returned by the shared runner so a caller can inspect parity directly.
     """
     root = Path(storage_root).resolve()
     universes = (universe,) if universe else ("NIFTY_500", "NIFTY_200")
     payload = comparison.run(root, universes=universes)
     extra = 25 if float(cost_bps) >= 50 else 0
+    names = {
+        "rank-first-daily": "rank-first-daily",
+        "selective-sizing-pooled": "selective-sizing-pooled",
+        "selective-sizing-rotating": "selective-sizing-rotating",
+        "selective-sizing": "selective-sizing-rotating",
+    }
     out = {}
-    for p in ("rank-first-daily", "selective-sizing"):
-        out[p] = {}
+    for requested, key in names.items():
+        out[requested] = {}
         for u in universes:
-            out[p][u] = payload["results"][u][f"{p}@{extra}"]
+            out[requested][u] = payload["results"][u][f"{key}@{extra}"]
     return out

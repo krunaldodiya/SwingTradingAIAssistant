@@ -21,6 +21,28 @@ PYTHONPATH=.:src .venv/bin/python research/rotation_challenger/delivery_notice_s
 
 Use `--profile daily` to put the control first. Both views compare 12 distinct histories after checking the 4 repeated controls. The latest 3-notice correction comes first for each profile, followed by the earlier 2-notice correction and frozen history. Use `--legacy` to reproduce the earlier 8-row report. Neither profile meets the 25% drawdown ceiling. This selection leaves the scheduled paper planner and live account unchanged.
 
+## Pooled whole-account Selective Sizing comparison
+
+The distinct combined research profile is `selective-sizing-pooled` (original
+Selective Sizing ranking, weak-market protection, exit rules and sideways +
+elevated-volatility trigger, with one shared ledger and 95-100% objective). It
+is compared against `selective-sizing-rotating` (legacy rotating control) and
+`rank-first-daily` (matched control) in the fresh Nifty 500/Nifty 200 runner:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. .venv/bin/python \
+  research/rotation_challenger/selective_universe_comparison.py \
+  "$HOME/SwingTradingAIAssistantData" --output /tmp/selective-pooled.json
+PYTHONPATH=research/rotation_challenger:src:. .venv/bin/python \
+  research/rotation_challenger/selective_universe_report.py \
+  /tmp/selective-pooled.json
+```
+
+The generated `selective_sizing_pooled_comparison_v1.md`, CSV and JSON contain
+side-by-side performance, utilization, trigger audit, Q01 actual-fill proof and
+reconciliation checks. Results remain exploratory reconstructed history, not
+point-in-time validation; no scheduled paper, broker or live change.
+
 ## Original rotation prototype
 
 This offline research package copies the 15 December exploratory prototype into the checkout. It retains its fixed data digest, 2015–2026 window and unchanged assumptions. Later daily bars are cut off before checking the digest. The calculation requires the retained NSE adjusted data and membership snapshots under the supplied data root. It intentionally fails if the historical data or membership identities change.

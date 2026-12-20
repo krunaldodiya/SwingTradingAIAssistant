@@ -1,9 +1,11 @@
 """Permanent research profile catalog, selector and persistence adapters.
 
 The seven core profiles route to the existing engines without changing their
-logic.  ``dynamicsizing`` is an alias of ``selective-sizing``; Buffered Breadth
-and other older profiles remain available as explicit legacy entries.  V5 is
-retired and never appears in the seven core choices or the universe study.
+logic.  ``dynamic-sizing`` aliases ``selective-sizing-pooled`` (the pooled
+whole-account Selective Sizing profile); the original rotating Selective Sizing
+is retained only as an explicit legacy comparison control.  Buffered Breadth
+and other older profiles remain available as legacy entries.  V5 is retired and
+never appears in the seven core choices or the universe study.
 """
 
 from __future__ import annotations
@@ -32,13 +34,13 @@ CORE_PROFILE_IDS = (
     "breadth",
     "defensive",
     "rank-first-daily",
-    "selective-sizing",
+    "selective-sizing-pooled",
 )
 CORE_ALIASES = {
-    "dynamic-sizing": "selective-sizing",
-    "dynamic_sizing": "selective-sizing",
-    "dynamic sizing": "selective-sizing",
-    "dynamicsizing": "selective-sizing",
+    "dynamic-sizing": "selective-sizing-pooled",
+    "dynamic_sizing": "selective-sizing-pooled",
+    "dynamic sizing": "selective-sizing-pooled",
+    "dynamicsizing": "selective-sizing-pooled",
 }
 LEGACY_ALIASES = {
     "buffered-breadth": "buffered-breadth",
@@ -210,21 +212,31 @@ CORE_PROFILES: tuple[ResearchProfile, ...] = (
         ),
     ),
     ResearchProfile(
-        id="selective-sizing",
+        id="selective-sizing-pooled",
         display_name="Selective Sizing",
         engine="rotation_challenger",
-        engine_profile="selective-sizing",
+        engine_profile="selective-sizing-pooled",
         aliases=("dynamic-sizing",),
         description=(
-            "Whole-account pooled first-batch sizing from the verified portfolio "
-            "quantities PRD: one shared cash/holdings ledger, one daily review of "
-            "the whole book, target 95-100% invested. Dynamic Sizing is an alias."
+            "Whole-account pooled first-batch Selective Sizing: original ranking, "
+            "weak-market protection, exits and sideways + elevated-volatility "
+            "trigger with one shared cash/holdings ledger and 95-100% target. "
+            "Dynamic Sizing is an alias."
         ),
         workflows=_both(),
     ),
 )
 
 LEGACY_PROFILES: tuple[ResearchProfile, ...] = (
+    ResearchProfile(
+        id="selective-sizing",
+        display_name="Selective Sizing (rotating control)",
+        engine="rotation_challenger",
+        engine_profile="selective-sizing-rotating",
+        legacy=True,
+        description="Original four-book rotating Selective Sizing comparison control only.",
+        workflows=_both(),
+    ),
     ResearchProfile(
         id="buffered-breadth",
         display_name="Buffered Breadth",

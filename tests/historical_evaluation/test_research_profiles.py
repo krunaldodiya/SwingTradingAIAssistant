@@ -26,22 +26,25 @@ def test_core_catalog_has_seven_profiles_and_dynamic_alias() -> None:
     rows = profiles.list_profiles()
     assert len(rows) == 7
     assert tuple(row.id for row in rows) == profiles.CORE_PROFILE_IDS
+    assert profiles.CORE_PROFILE_IDS[-1] == "selective-sizing-pooled"
     assert tuple(row.display_name for row in rows) == CORE_DISPLAY
-    assert profiles.resolve_profile("dynamic-sizing").id == "selective-sizing"
-    assert profiles.resolve_profile("Dynamic Sizing").id == "selective-sizing"
+    assert profiles.resolve_profile("dynamic-sizing").id == "selective-sizing-pooled"
+    assert profiles.resolve_profile("Dynamic Sizing").id == "selective-sizing-pooled"
     assert all(not row.legacy for row in rows)
     assert "swing-growth-v5" not in {row.id for row in rows}
     legacy = {row.id: row for row in profiles.list_profiles(include_legacy=True)}
+    assert legacy["selective-sizing"].legacy
+    assert legacy["selective-sizing"].engine_profile == "selective-sizing-rotating"
     assert legacy["buffered-breadth"].display_name == "Buffered Breadth"
     assert legacy["buffered-breadth"].legacy
     assert legacy["swing-growth-v5"].legacy
 
 
 def test_capabilities_report_unavailable_workflow_or_universe() -> None:
-    support = profiles.profile_support("selective-sizing", "historical_backtest")
+    support = profiles.profile_support("selective-sizing-pooled", "historical_backtest")
     assert support["supported"]
     assert support["universes"] == ["NIFTY_500", "NIFTY_200"]
-    missing = profiles.profile_support("selective-sizing", "live_trading")
+    missing = profiles.profile_support("selective-sizing-pooled", "live_trading")
     assert not missing["supported"]
     assert "not registered" in missing["reason"]
     scheduled = profiles.profile_support("rank-first-daily", "scheduled_paper_control")
@@ -84,38 +87,44 @@ def test_each_core_profile_dispatches_to_real_engine_on_fixture(
 
 def test_selective_sizing_fixture_is_pooled_single_ledger_not_control() -> None:
     control_result = profiles.run_profile("rank-first-daily", fixture=True)["result"]
-    pooled_result = profiles.run_profile("selective-sizing", fixture=True)["result"]
+    pooled_result = profiles.run_profile("selective-sizing-pooled", fixture=True)[
+        "result"
+    ]
     control = control_result["metrics"]
     pooled = pooled_result["metrics"]
     assert pooled["ending_equity_inr"] != control["ending_equity_inr"]
     assert pooled_result["nav_digest"] != control_result["nav_digest"]
 
 
-def test_legacy_buffered_breadth_remains_available_and_routes() -> None:
+def test_legacy_rotating_selective_and_buffered_breadth_remain_available() -> None:
     report = profiles.run_profile("buffered-breadth", fixture=True)
     assert report["identity"]["profile"] == "buffered-breadth"
     assert report["result"]["engine"] == "rotation_challenger"
     assert report["result"]["engine_profile"] == "breadth_buffer"
     assert report["result"]["status"] == "FIXTURE_COMPLETE"
+    rotating = profiles.run_profile("selective-sizing", fixture=True)
+    assert rotating["identity"]["profile"] == "selective-sizing"
+    assert rotating["result"]["engine_profile"] == "selective-sizing-rotating"
+    assert rotating["result"]["status"] == "FIXTURE_COMPLETE"
 
 
 def test_config_and_report_identity_survive_save_reopen(tmp_path: Path) -> None:
     config_path = tmp_path / "selector.json"
     saved = profiles.save_config(
         config_path,
-        "selective-sizing",
+        "selective-sizing-pooled",
         universe="NIFTY_200",
         options={"cost_bps": 25},
     )
-    assert saved["profile"] == "selective-sizing"
+    assert saved["profile"] == "selective-sizing-pooled"
     reopened = profiles.load_config(config_path)
-    assert reopened["profile"] == "selective-sizing"
+    assert reopened["profile"] == "selective-sizing-pooled"
     assert reopened["universe"] == "NIFTY_200"
-    assert reopened["resolved_profile"] == "selective-sizing"
+    assert reopened["resolved_profile"] == "selective-sizing-pooled"
     alias_path = tmp_path / "alias.json"
     alias = profiles.save_config(alias_path, "dynamic-sizing")
-    assert alias["profile"] == "selective-sizing"
-    assert profiles.load_config(alias_path)["profile"] == "selective-sizing"
+    assert alias["profile"] == "selective-sizing-pooled"
+    assert profiles.load_config(alias_path)["profile"] == "selective-sizing-pooled"
     report = profiles.run_profile("fast", universe="NIFTY_500", fixture=True)
     report_path = tmp_path / "report.json"
     profiles.save_report(report_path, report)
