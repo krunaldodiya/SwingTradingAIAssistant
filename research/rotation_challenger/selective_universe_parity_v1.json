@@ -1,0 +1,56 @@
+{
+  "method": "fresh replay from retained data root against frozen ffaeec2d delivery capacity checkout and 3-notice amendment",
+  "results": [
+    {
+      "annual_balances_match": true,
+      "cagr_pct": 13.712781,
+      "extra_round_trip_bps": 0,
+      "fills_sha256_match": true,
+      "full_precision_metrics_match": true,
+      "max_drawdown_magnitude_pct": 26.962479,
+      "nav_sha256_match": true,
+      "profile": "rank-first-daily",
+      "win_rate_pct": 47.107438
+    },
+    {
+      "annual_balances_match": true,
+      "cagr_pct": 14.832627,
+      "extra_round_trip_bps": 0,
+      "fills_sha256_match": true,
+      "full_precision_metrics_match": true,
+      "max_drawdown_magnitude_pct": 26.185273,
+      "nav_sha256_match": true,
+      "profile": "legacy-selective-sizing",
+      "win_rate_pct": 46.69145
+    },
+    {
+      "annual_balances_match": true,
+      "cagr_pct": 11.320561,
+      "extra_round_trip_bps": 25,
+      "fills_sha256_match": true,
+      "full_precision_metrics_match": true,
+      "max_drawdown_magnitude_pct": 29.302664,
+      "nav_sha256_match": true,
+      "profile": "rank-first-daily",
+      "win_rate_pct": 45.115585
+    },
+    {
+      "annual_balances_match": true,
+      "cagr_pct": 12.428267,
+      "extra_round_trip_bps": 25,
+      "fills_sha256_match": true,
+      "full_precision_metrics_match": true,
+      "max_drawdown_magnitude_pct": 28.796714,
+      "nav_sha256_match": true,
+      "profile": "legacy-selective-sizing",
+      "win_rate_pct": 44.709389
+    }
+  ],
+  "schema": "selective-universe-parity@v1",
+  "starting_cash_inr": 1000000,
+  "status": "VERIFIED_FRESH_REPLAY",
+  "window": [
+    "2015-01-01",
+    "2026-12-14"
+  ]
+}
