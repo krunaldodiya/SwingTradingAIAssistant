@@ -126,6 +126,41 @@ PYTHONPATH=research/rotation_challenger:src:. \
   --output /tmp/selective-pooled-report.json
 ```
 
+## Rotating allocation-count experiment (separate research branch)
+
+The configurable rotating-allocation experiment is separate from PR #565 and
+the architecture refactoring. Rotation-4 keeps the frozen original
+`(0,5,10,15)` phases as the baseline; Rotation-1/2/3/5/6/10 use exact
+1/N capital fractions and cyclic one-book-per-session review. Run the
+corrected Nifty 500 and symmetric Nifty 500/Nifty 200 phases in separate
+processes because corrected evidence requires the frozen delivery-capacity
+checkout first on `PYTHONPATH`:
+
+```sh
+# Corrected Nifty 500 primary panel (frozen capacity checkout first)
+PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_experiment.py \
+  corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json"
+
+# Matched symmetric Nifty 500 / Nifty 200 secondary panels
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_experiment.py \
+  symmetric --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-symmetric.json"
+
+# Merge partial JSON, write evidence JSON, Markdown, CSVs and HTML dashboard
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_experiment.py \
+  render \
+  --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json" \
+  --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-symmetric.json" \
+  --output research/rotation_challenger/selective_rotation_allocations_v1.json
+```
+
+Artifacts are `selective_rotation_allocations_v1.{json,md,html}` plus
+`rotation_allocations_*.csv` in `research/rotation_challenger/`.
+All results are exploratory reconstructed history; no profile or scheduled
+paper/broker/live behavior changes.
+
 The report includes the pooled combined strategy identity
 `selective-sizing-pooled`, the rotating Selective Sizing control, the matched
 Rank-First Daily control, Q01 actual-fill proof, trigger warm-up/application

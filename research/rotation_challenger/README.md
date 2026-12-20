@@ -1,5 +1,20 @@
 # Rotation research reproduction
 
+## Rotating allocation-count experiment (separate branch)
+
+The original Selective Sizing four-allocation baseline is extended to
+configurable allocation counts 1, 2, 3, 4, 5, 6 and 10 in a separate
+research experiment. Rotation-4 retains the frozen original
+`(0,5,10,15)` phases and reproduces the corrected Nifty 500 baseline
+full-precision. Every variant is replayed on corrected Nifty 500 and
+matched symmetric Nifty 500 / Nifty 200 at standard and +25 bps stress
+costs, with independent January annual resets, gross-before-cost and
+cost/turnover/utilization/holdings/qualification-streak diagnostics.
+No default profile, scheduled paper job, broker path or live behavior
+changes. See [the workflow commands](../../docs/workflows/research-profiles.md#rotating-allocation-count-experiment-separate-research-branch)
+and `selective_rotation_allocations_v1.{md,json,html}` plus
+`rotation_allocations_*.csv` for evidence and exact reproduction.
+
 ## Unified research profile selector
 
 The permanent seven-profile catalog is exposed by
