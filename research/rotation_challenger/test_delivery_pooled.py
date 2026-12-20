@@ -187,3 +187,15 @@ def test_quarter_budget_matches_sealed_preview():
         float(v[1]) for v in control.buys.values()
     ]
     assert sealed["cash_reserved_inr"] == pytest.approx(float(control.reserved))
+
+
+def test_tick_rounding_difference_from_preview_is_deliberate():
+    rows = [replace(universe(1)[0], close=D("100.12"))]
+    batch = plan(rows, rotate=True)
+    assert batch.buys["0"][1] == D("103.15")  # 3% limit rounded up to the tick
+    sealed = preview(
+        ["0"], {"0": "industry0"}, {"0": 100.12}, {}, 250000, 100, extra_bps=0
+    )
+    assert sealed["additions"][0]["maximum_modeled_open_inr"] == pytest.approx(103.1236)
+    with pytest.raises(ValueError):
+        pool.open_batch(batch, OPEN, {"0": D("100")}, veto="0")

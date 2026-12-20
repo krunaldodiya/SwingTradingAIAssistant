@@ -158,21 +158,16 @@ def reserve(day, rows, *, capital, width=10, exposure=D(1), stress=0, rotate=Fal
 def open_batch(batch, day, prices, *, veto=frozenset()):
     """Simulate one subsequent opening from fixed reservations. No cash reallocation."""
     rows = {r.symbol: r for r in batch.candidates}
-    try:
-        vetoed = set(veto)
-    except TypeError:
-        vetoed = None
     if (
         not isinstance(batch, Batch)
         or type(day) is not date
-        or vetoed is None
+        or not isinstance(veto, (set, frozenset))
         or not hasattr(prices, "keys")
         or day <= batch.day
-        or not vetoed <= rows.keys()
+        or not veto <= rows.keys()
         or not prices.keys() <= rows.keys()
     ):
         raise ValueError("unknown opening or symbol")
-    veto = vetoed
     if any(
         not isinstance(p, D) or not p.is_finite() or p <= 0 for p in prices.values()
     ):
