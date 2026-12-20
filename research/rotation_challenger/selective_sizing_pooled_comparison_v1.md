@@ -6,6 +6,155 @@ Exploratory reconstructed continuous history · 1 January 2015 through 14 Decemb
 
 Research only: no scheduled paper, broker or live change.
 
+**Review-fix disclosures.** Issuer exposure is aggregated by the verified four-character NSE issuer code `ISIN[3:7]` (valid `INE`/`IN9` ISINs; missing or unverified identity fails closed), retaining separate quantities per security. The retained data contains only a static October 2026 `Industry` column and no independent dated sector map; the same label is therefore used as the 25% sector-cap proxy and the two-per-industry count for every session in the affected 1 January 2015–14 December 2026 window (2,961 sessions), and these runs remain exploratory. The historical `profile_backtest` adapter now rejects unsupported capital/cost settings and reports effective settings instead of silently bucketing them.
+
+## Corrected Nifty 500 panel comparison (known corrections included)
+
+Status: **EXPLORATORY_RECONSTRUCTED_CORRECTED_HISTORY**. recovered-quote + split/abbreviated-action + custody/calendar corrected Nifty 500 panel with the 3-notice amendment; same corrected inputs as delivery_april_replay_v1.json. The corrected Daily and rotating Selective controls were re-run on the same panel and match the retained 3-notice parity accounts (`delivery_april_replay_v1.json`): rank-first-daily@0, rank-first-daily@25, selective-sizing-rotating@0, selective-sizing-rotating@25. This corrected comparison is reported in addition to the matched two-universe symmetric exploratory comparison below.
+
+### Corrected Nifty 500 full period
+
+Cost | Profile | Ending equity ₹ | Net CAGR | Win rate | Max DD | Recovery (peak→trough→recovery) | Mean invested | Fees ₹ | Turnover ₹ | Fills | 25% DD ceiling
+|---:|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|
+| 0 | rank-first-daily | ₹4,646,370.06 | 13.7128% | 47.1074% | 26.9625% | 2018-09-07 / 2020-03-23 / 2020-09-14 (496 sessions peak->recovery; 119 trough->recovery) | 69.07% | ₹850,070.10 | ₹406,000,474.82 | 13221 | FAIL |
+| 0 | selective-sizing-rotating | ₹5,223,817.06 | 14.8326% | 46.6914% | 26.1853% | 2018-01-23 / 2020-03-23 / 2020-09-14 (651 sessions peak->recovery; 119 trough->recovery) | 70.32% | ₹881,095.37 | ₹437,725,111.99 | 13083 | FAIL |
+| 0 | selective-sizing-pooled | ₹4,373,106.39 | 13.1376% | 44.8376% | 34.9687% | 2018-01-23 / 2020-03-23 / 2020-12-28 (723 sessions peak->recovery; 191 trough->recovery) | 74.13% | ₹1,028,351.97 | ₹732,159,686.32 | 6498 | FAIL |
+| 25 | rank-first-daily | ₹3,603,602.14 | 11.3206% | 45.1156% | 29.3027% | 2018-09-07 / 2020-03-23 / 2020-11-24 (546 sessions peak->recovery; 169 trough->recovery) | 69.01% | ₹1,206,146.80 | ₹344,899,550.64 | 13195 | FAIL |
+| 25 | selective-sizing-rotating | ₹4,056,376.85 | 12.4283% | 44.7094% | 28.7967% | 2018-01-23 / 2020-03-23 / 2020-11-23 (700 sessions peak->recovery; 168 trough->recovery) | 70.25% | ₹1,264,040.23 | ₹371,086,676.82 | 13051 | FAIL |
+| 25 | selective-sizing-pooled | ₹2,709,698.67 | 8.6969% | 41.5459% | 42.0854% | 2015-03-05 / 2020-03-23 / 2021-02-16 (1473 sessions peak->recovery; 226 trough->recovery) | 74.06% | ₹1,462,196.75 | ₹529,182,294.84 | 6479 | FAIL |
+
+### Corrected Nifty 500 utilization and positive complete years
+
+Cost | Profile | First executable open | First close after open | First close 95–100% | Mean invested | Closes 95–100% | Longest shortfall | Positive complete years 2015–25
+|---:|---|---:|---|---:|---:|---:|---|---:|
+| 0 | rank-first-daily | 2015-01-02 · 19.75% | 2015-01-02 · 19.86% | 2015-01-15 · 11 sessions | 69.07% | 165/2961 (5.57%) | 2022-02-09→2023-07-05 · 347 sessions | 7/11 |
+| 0 | selective-sizing-rotating | 2015-01-02 · 19.75% | 2015-01-02 · 19.86% | 2015-01-15 · 11 sessions | 70.32% | 176/2961 (5.94%) | 2021-11-09→2023-07-04 · 410 sessions | 7/11 |
+| 0 | selective-sizing-pooled | 2015-01-02 · 80.03% | 2015-01-02 · 80.15% | 2015-01-12 · 8 sessions | 74.13% | 832/2961 (28.10%) | 2020-02-24→2020-05-28 · 62 sessions | 6/11 |
+| 25 | rank-first-daily | 2015-01-02 · 19.75% | 2015-01-02 · 19.87% | 2015-01-15 · 11 sessions | 69.01% | 155/2961 (5.23%) | 2021-11-09→2023-07-04 · 410 sessions | 7/11 |
+| 25 | selective-sizing-rotating | 2015-01-02 · 19.75% | 2015-01-02 · 19.87% | 2015-01-15 · 11 sessions | 70.25% | 175/2961 (5.91%) | 2021-11-09→2023-07-04 · 410 sessions | 7/11 |
+| 25 | selective-sizing-pooled | 2015-01-02 · 80.11% | 2015-01-02 · 80.23% | 2015-01-12 · 8 sessions | 74.06% | 845/2961 (28.54%) | 2020-02-24→2020-05-28 · 62 sessions | 5/11 |
+
+### Corrected pooled versus rotating Selective
+
+Cost | Comparison | CAGR delta | Win-rate delta | Drawdown improvement | 25% DD ceiling | Return band
+|---:|---|---:|---:|---:|---|---|
+| 0 | pooled vs rotating | -1.6950 pp (regresses) | -1.85 pp (regresses) | -8.7834 pp (regresses) | FAIL | below_target |
+| 25 | pooled vs rotating | -3.7314 pp (regresses) | -3.16 pp (regresses) | -13.2887 pp (regresses) | FAIL | below_target |
+
+### Corrected pooled first-open capital attribution (~80% invested)
+
+**Extra 0 bps · first-open capital attribution.** Review 2015-01-01 → first executable open 2015-01-02; regime ['bear', 73, 73, -2.5770957000144876]; target weight sum 80.0000% across 10 names; reservation budget ₹1,000,000.00; actual first-open buys 10; invested at open ₹799,387.45 (80.0336%); post-fill idle cash ₹199,427.35; fees ₹1,185.20; strategy shortfall classification `weak_market_bear_target_reduction`. Every rupee of idle cash below is assigned once in an additive reserve-to-fill waterfall; components sum exactly to post-fill cash.
+
+Component | INR | % starting equity
+|---|---:|---:|
+
+Actual target weights are 8.0000% per name (sum 80.0000%); summing the per-symbol rows: 2,979 requested shares → 2,979 after pooled caps → 2,979 reserved under cash/fees → 2,979 filled at the first open. Pooled cap clipping is ₹0.00, cash/fee reservation clipping ₹0.00, unfilled/unexecuted reservations ₹0.00; the remaining idle cash is the additive sum of strategy target shortfall, whole-share rounding, close-to-open price move and fees, not a single first matching reason.
+| Cash and fee reservation clipping | ₹0.00 | +0.0000% |
+| Paid delivery fees | ₹-1,185.20 | -0.1185% |
+| Pooled issuer / sector / industry cap clipping | ₹0.00 | +0.0000% |
+| Review close to executable open price move | ₹-2,241.25 | -0.2241% |
+| Review equity vs starting equity | ₹0.00 | +0.0000% |
+| Strategy target weight shortfall (weak-market / breadth protection) | ₹200,000.00 | +20.0000% |
+| Reserved but unfilled or unexecuted at first open | ₹0.00 | +0.0000% |
+| Whole-share rounding after target weights | ₹2,853.80 | +0.2854% |
+
+Symbol | Issuer code | Target weight % | Review close ₹ | Limit ₹ | Requested shares | Capped quantity | Reserved shares | Filled shares | Filled value ₹ | Reason
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ADANIENT | 423A | 8.0000% | 490.00 | 504.70 | 163 | 163 | 163 | 163 | ₹80,081.90 | RESERVED |
+| ASHOKLEY | 208A | 8.0000% | 52.00 | 53.60 | 1538 | 1538 | 1538 | 1538 | ₹80,745.00 | RESERVED |
+| AUROPHARMA | 406A | 8.0000% | 1127.10 | 1160.95 | 70 | 70 | 70 | 70 | ₹78,750.00 | RESERVED |
+| BHARATFORG | 465A | 8.0000% | 937.95 | 966.10 | 85 | 85 | 85 | 85 | ₹80,133.75 | RESERVED |
+| HINDPETRO | 094A | 8.0000% | 550.55 | 567.10 | 145 | 145 | 145 | 145 | ₹79,315.00 | RESERVED |
+| INDUSINDBK | 095A | 8.0000% | 812.00 | 836.40 | 98 | 98 | 98 | 98 | ₹79,968.00 | RESERVED |
+| LICHSGFIN | 115A | 8.0000% | 438.10 | 451.25 | 182 | 182 | 182 | 182 | ₹80,389.40 | RESERVED |
+| TVSMOTOR | 494B | 8.0000% | 277.55 | 285.90 | 288 | 288 | 288 | 288 | ₹80,640.00 | RESERVED |
+| VOLTAS | 226A | 8.0000% | 240.80 | 248.05 | 332 | 332 | 332 | 332 | ₹79,414.40 | RESERVED |
+| WOCKPHARMA | 049B | 8.0000% | 1021.25 | 1051.90 | 78 | 78 | 78 | 78 | ₹79,950.00 | RESERVED |
+
+This attributes the first-open shortfall without assuming the first matching reason explains all missing exposure: weak-market target shortfall is separated from whole-share rounding, close-to-open gap, pooled caps, cash reservation clipping, unfilled reservations and fees.
+
+**Extra 25 bps · first-open capital attribution.** Review 2015-01-01 → first executable open 2015-01-02; regime ['bear', 73, 73, -2.5770957000144876]; target weight sum 80.0000% across 10 names; reservation budget ₹1,000,000.00; actual first-open buys 10; invested at open ₹799,387.45 (80.1137%); post-fill idle cash ₹198,428.12; fees ₹2,184.43; strategy shortfall classification `weak_market_bear_target_reduction`. Every rupee of idle cash below is assigned once in an additive reserve-to-fill waterfall; components sum exactly to post-fill cash.
+
+Component | INR | % starting equity
+|---|---:|---:|
+
+Actual target weights are 8.0000% per name (sum 80.0000%); summing the per-symbol rows: 2,979 requested shares → 2,979 after pooled caps → 2,979 reserved under cash/fees → 2,979 filled at the first open. Pooled cap clipping is ₹0.00, cash/fee reservation clipping ₹0.00, unfilled/unexecuted reservations ₹0.00; the remaining idle cash is the additive sum of strategy target shortfall, whole-share rounding, close-to-open price move and fees, not a single first matching reason.
+| Cash and fee reservation clipping | ₹0.00 | +0.0000% |
+| Paid delivery fees | ₹-2,184.43 | -0.2184% |
+| Pooled issuer / sector / industry cap clipping | ₹0.00 | +0.0000% |
+| Review close to executable open price move | ₹-2,241.25 | -0.2241% |
+| Review equity vs starting equity | ₹0.00 | +0.0000% |
+| Strategy target weight shortfall (weak-market / breadth protection) | ₹200,000.00 | +20.0000% |
+| Reserved but unfilled or unexecuted at first open | ₹0.00 | +0.0000% |
+| Whole-share rounding after target weights | ₹2,853.80 | +0.2854% |
+
+Symbol | Issuer code | Target weight % | Review close ₹ | Limit ₹ | Requested shares | Capped quantity | Reserved shares | Filled shares | Filled value ₹ | Reason
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ADANIENT | 423A | 8.0000% | 490.00 | 504.70 | 163 | 163 | 163 | 163 | ₹80,081.90 | RESERVED |
+| ASHOKLEY | 208A | 8.0000% | 52.00 | 53.60 | 1538 | 1538 | 1538 | 1538 | ₹80,745.00 | RESERVED |
+| AUROPHARMA | 406A | 8.0000% | 1127.10 | 1160.95 | 70 | 70 | 70 | 70 | ₹78,750.00 | RESERVED |
+| BHARATFORG | 465A | 8.0000% | 937.95 | 966.10 | 85 | 85 | 85 | 85 | ₹80,133.75 | RESERVED |
+| HINDPETRO | 094A | 8.0000% | 550.55 | 567.10 | 145 | 145 | 145 | 145 | ₹79,315.00 | RESERVED |
+| INDUSINDBK | 095A | 8.0000% | 812.00 | 836.40 | 98 | 98 | 98 | 98 | ₹79,968.00 | RESERVED |
+| LICHSGFIN | 115A | 8.0000% | 438.10 | 451.25 | 182 | 182 | 182 | 182 | ₹80,389.40 | RESERVED |
+| TVSMOTOR | 494B | 8.0000% | 277.55 | 285.90 | 288 | 288 | 288 | 288 | ₹80,640.00 | RESERVED |
+| VOLTAS | 226A | 8.0000% | 240.80 | 248.05 | 332 | 332 | 332 | 332 | ₹79,414.40 | RESERVED |
+| WOCKPHARMA | 049B | 8.0000% | 1021.25 | 1051.90 | 78 | 78 | 78 | 78 | ₹79,950.00 | RESERVED |
+
+This attributes the first-open shortfall without assuming the first matching reason explains all missing exposure: weak-market target shortfall is separated from whole-share rounding, close-to-open gap, pooled caps, cash reservation clipping, unfilled reservations and fees.
+
+### Corrected turnover and fee-drag audit
+
+Fills are classified per instrument and sleeve into selection entry/exit versus rebalancing additions/trims from the actual executed ledger.
+
+Cost | Arm | Fills | Days with fills | Gross turnover ₹ | Turnover × avg NAV / yr | Fees ₹ | Fee bps of turnover | Fee bps of avg NAV / yr | Selection entry/exit fills · turnover ₹ · fees ₹ · share | Rebalancing add/trim fills · turnover ₹ · fees ₹ · share
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| 0 | rank-first-daily | 13221 | 2641 | ₹406,000,474.82 | 15.85× | ₹850,070.10 | 20.94 | 331.88 | 8596 · ₹280,426,640.44 · ₹575,176.78 · 69.07% | 4625 · ₹125,573,834.38 · ₹274,893.32 · 30.93% |
+| 0 | selective-sizing-rotating | 13083 | 2662 | ₹437,725,111.99 | 15.81× | ₹881,095.37 | 20.13 | 318.29 | 8568 · ₹303,507,682.99 · ₹600,009.40 · 69.34% | 4515 · ₹134,217,429.00 · ₹281,085.97 · 30.66% |
+| 0 | selective-sizing-pooled | 6498 | 2052 | ₹732,159,686.32 | 31.91× | ₹1,028,351.97 | 14.05 | 448.26 | 4137 · ₹498,774,871.51 · ₹690,491.82 · 68.12% | 2361 · ₹233,384,814.81 · ₹337,860.15 · 31.88% |
+| 25 | rank-first-daily | 13195 | 2638 | ₹344,899,550.64 | 15.84× | ₹1,206,146.80 | 34.97 | 553.77 | 8594 · ₹239,004,125.65 · ₹824,460.11 · 69.30% | 4601 · ₹105,895,424.99 · ₹381,686.69 · 30.70% |
+| 25 | selective-sizing-rotating | 13051 | 2661 | ₹371,086,676.82 | 15.78× | ₹1,264,040.23 | 34.06 | 537.35 | 8546 · ₹258,282,243.80 · ₹869,160.85 · 69.60% | 4505 · ₹112,804,433.02 · ₹394,879.38 · 30.40% |
+| 25 | selective-sizing-pooled | 6479 | 2033 | ₹529,182,294.84 | 31.66× | ₹1,462,196.75 | 27.63 | 874.85 | 4151 · ₹365,975,084.89 · ₹1,001,346.03 · 69.16% | 2328 · ₹163,207,209.95 · ₹460,850.72 · 30.84% |
+
+### Equivalent execution constraints
+
+- `same_actions_locks_transfers_and_bonus_restrictions`: True
+- `same_capital_inr`: 1000000.0
+- `same_dated_ranks_and_regimes`: True
+- `same_delivery_tariff`: angel-one-nse-delivery-2026-12-17
+- `same_no_same_open_sale_reuse`: True
+- `same_participation_cap`: 0.005
+- `same_sessions`: 2961
+- `same_stress_arms_extra_bps`: [0, 25]
+- `same_trigger_flags_from_corrected_daily_reference`: True
+- `same_verified_marks_fail_closed`: True
+- `same_window`: ['2015-01-01', '2026-12-14']
+- Intended differences:
+  - pooled uses one shared cash/holdings ledger reviewed every session; rotating keeps four independent sleeve ledgers each reviewed once every four sessions
+  - pooled applies the PRD whole-book 10% issuer, 25% sector and two-per-industry caps and tick-rounded 3% buy limits; rotating preserves the original per-sleeve selection (two-per-industry per sleeve shortlist) and native limit arithmetic
+
+### Issuer-aggregation historical decision audit
+
+The current planner aggregates exposure by verified NSE issuer code `ISIN[3:7]` across securities; the superseded full-ISIN key is re-run on the same corrected panel solely to measure affected decisions.
+
+Cost | Reviews | Sessions any plan change | Buy-quantity changed sessions | Sell changed sessions | Target rows changed | Reserved shares changed rows | First changed sessions | New CAGR / win / DD | Superseded-ISIN CAGR / win / DD
+|---:|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0 | 2961 | 750 | 495 | 302 | 1379 | 780 | 2021-02-11, 2021-02-12, 2021-02-15, 2021-02-16, 2021-02-17, 2021-02-18, 2021-02-19, 2021-02-22, 2021-02-23, 2021-02-24 | 13.1376% / 44.8376% / 34.9687% | 13.1372% / 44.5573% / 34.9687% |
+| 25 | 2961 | 996 | 749 | 605 | 2161 | 1369 | 2021-02-11, 2021-02-17, 2021-02-18, 2021-02-19, 2021-02-22, 2021-02-23, 2021-02-24, 2021-02-25, 2021-02-26, 2021-03-01 | 8.6969% / 41.5459% / 42.0854% | 8.5686% / 41.4210% / 42.0854% |
+
+### Corrected trigger and reconciliation checks
+
+Cost | Profile | Eligible sessions | Trigger invoked | Changed sessions | Warm-up sessions | Eligible during warm-up | Reviews | Monthly reconciles | Annual reconciles | Annual metrics match
+|---:|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 0 | rank-first-daily | n/a | n/a | n/a | n/a | n/a | n/a | True | True | True |
+| 0 | selective-sizing-rotating | 326 | 326 | 105 | 251 | 0 | 2961 | True | True | True |
+| 0 | selective-sizing-pooled | 326 | 326 | 105 | 251 | 0 | 2961 | True | True | True |
+| 25 | rank-first-daily | n/a | n/a | n/a | n/a | n/a | n/a | True | True | True |
+| 25 | selective-sizing-rotating | 325 | 325 | 104 | 251 | 0 | 2961 | True | True | True |
+| 25 | selective-sizing-pooled | 325 | 325 | 104 | 251 | 0 | 2961 | True | True | True |
+
+The corrected panel still uses the static retained Industry label as the sector-cap proxy for all affected sessions (see limitations). All corrected arms fail the strict 25% drawdown ceiling; no promotion.
+
 ## Corrected Nifty 500 control parity
 
 Parity method: fresh replay from retained data root with frozen ffaeec2d delivery capacity checkout first, worktree research bytecode next, main checkout as original evidence repo, and 3-notice amendment. Status: **VERIFIED_FRESH_REPLAY**.
@@ -111,7 +260,7 @@ Universe | Extra bps | Comparison | CAGR delta | Win-rate delta | Drawdown impro
 
 ### Nifty 500 versus Nifty 200 under the same arm
 
-Nifty 500 minus Nifty 200 (positive means Nifty 500 better; drawdown improvement means smaller maximum decline on Nifty 500).
+Descriptive only: neither universe is declared a winner. Nifty 500 minus Nifty 200 (positive means Nifty 500 higher; drawdown improvement means smaller maximum decline on Nifty 500) is reconstructed exploratory arithmetic, not a definitive universe ranking; membership evidence coverage differs and both universes remain incomplete.
 
 Extra bps | Arm | CAGR (500 vs 200) | CAGR delta | Win rate (500 vs 200) | Win delta | Max DD (500 vs 200) | Drawdown improvement
 |---:|---|---:|---:|---:|---:|---:|---:|
@@ -514,11 +663,31 @@ Universe | Cost | Profile | Monthly product ends at equity | Annual product ends
 | NIFTY_200 | 25 | selective-sizing-rotating | True (2,336,834.78) | True (2,336,834.78) | True | True | True |
 | NIFTY_200 | 25 | selective-sizing-pooled | True (1,792,046.23) | True (1,792,046.23) | True | True | True |
 
+## Deltas from superseded `907723c2` results
+
+Superseded source: commit `907723c2e4046f58e44b8992255ed3adfa4a88a7`; Pre-review pooled comparison: prior issuer full-ISIN key, shared sector/industry proxy undisclosed, output before review fixes; retained only to compute deltas.
+
+Universe | Cost | Profile | Superseded CAGR / win / DD | Current CAGR / win / DD | CAGR delta | Win delta | DD delta (negative = smaller) | NAV changed | Fills changed
+|---|---:|---|---:|---:|---:|---:|---:|---|---|
+| NIFTY_500 | 0 | rank-first-daily | 14.5550% / 46.8852% / 27.5747% | 14.5550% / 46.8852% / 27.5747% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_500 | 0 | selective-sizing-rotating | 14.9749% / 46.7159% / 27.0216% | 14.9749% / 46.7159% / 27.0216% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_500 | 0 | selective-sizing-pooled | 15.4259% / 46.1260% / 28.1584% | 15.4259% / 46.1260% / 28.1584% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_500 | 25 | rank-first-daily | 12.0289% / 45.5894% / 30.5754% | 12.0289% / 45.5894% / 30.5754% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_500 | 25 | selective-sizing-rotating | 12.6665% / 45.9016% / 30.4986% | 12.6665% / 45.9016% / 30.4986% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_500 | 25 | selective-sizing-pooled | 10.5645% / 43.5142% / 30.9448% | 10.5645% / 43.5142% / 30.9448% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_200 | 0 | rank-first-daily | 9.3272% / 45.2493% / 36.0158% | 9.3272% / 45.2493% / 36.0158% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_200 | 0 | selective-sizing-rotating | 9.8949% / 45.3346% / 37.8706% | 9.8949% / 45.3346% / 37.8706% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_200 | 0 | selective-sizing-pooled | 9.3903% / 45.9054% / 38.7385% | 9.3903% / 45.9054% / 38.7385% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_200 | 25 | rank-first-daily | 7.2338% / 43.4619% / 38.8814% | 7.2338% / 43.4619% / 38.8814% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_200 | 25 | selective-sizing-rotating | 7.3590% / 42.1550% / 41.0745% | 7.3590% / 42.1550% / 41.0745% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+| NIFTY_200 | 25 | selective-sizing-pooled | 5.0013% / 42.4769% / 48.3559% | 5.0013% / 42.4769% / 48.3559% | +0.0000 pp | +0.0000 pp | +0.0000 pp | False | False |
+
+
 ## Evidence limits and window
 
 - The full reconstructed common window is 1 January 2015 through 14 December 2026 (2,961 sessions, including the restored 13 July 2020 session) for both universes; Nifty 500 and Nifty 200 use the same archived dates, membership path and costs. Partial 2026 is kept separate in annual/monthly rows.
-- The longest contiguous common interval with any dated overlay evidence in `membership_daily_coverage.csv` is 17 August 2023 through 14 December 2026 (825 of its 2,960 rows), but only one full official anchor snapshot exists (19 October 2026) and 2,959 rows still rely on retained fallback constituents without complete independent point-in-time lists. Nifty 200 lacks dated lists on 1,546 of 2,961 sessions (1,415 with only derived coverage); the Nifty 500 overlay has 144 sessions without any dated overlay evidence. The symmetric Nifty 500 panel also omits Nifty 500-only 3-notice/recovered-quote supplements used in the separately verified parity reference. Therefore this is exploratory reconstructed history, not point-in-time validation, and there is no validated 10–15 year common window. No winner is promoted.
-- The retained historical archive has no raw tick table; the pooled planner applies the standard NSE EQ ₹0.05 tick ceiling and whole-share reservations. Adjusted prices and incomplete corporate-action/identity evidence remain limitations.
+- The longest contiguous common interval with any dated overlay evidence in `membership_daily_coverage.csv` is 17 August 2023 through 14 December 2026 (825 of its 2,960 rows), but only one full official anchor snapshot exists (19 October 2026) and 2,959 rows still rely on retained fallback constituents without complete independent point-in-time lists. Nifty 200 lacks dated lists on 1,546 of 2,961 sessions (1,415 with only derived coverage); the Nifty 500 overlay has 144 sessions without any dated overlay evidence. The matched symmetric section uses one common evidence path and omits Nifty 500-only 3-notice/recovered-quote corrections; the corrected Nifty 500 section adds those known corrections and reproduces the retained control parity accounts full-precision. All strategy histories remain exploratory reconstructed history for 1 January 2015 through 14 December 2026, not point-in-time validation or out-of-sample verification; only the retained-control parity reproduction is verified evidence, and there is no validated 10–15 year common window. No universe or profile winner is declared or promoted.
+- The retained historical archive has no raw tick table or independent dated sector map; the pooled planner applies the standard NSE EQ ₹0.05 tick ceiling, uses the static October 2026 Industry snapshot as the 25% sector-cap proxy, and aggregates issuer exposure by verified ISIN issuer code. Adjusted prices and incomplete corporate-action/identity evidence remain limitations.
 - Research only. No scheduled paper, broker or live setting changed.
 
 ### Runner membership coverage summary

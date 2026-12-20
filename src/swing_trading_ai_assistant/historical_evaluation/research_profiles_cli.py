@@ -32,7 +32,10 @@ def _show(args: argparse.Namespace) -> int:
 
 def _run(args: argparse.Namespace) -> int:
     p = profiles.validate_selection(
-        args.profile, universe=args.universe, workflow=args.workflow
+        args.profile,
+        universe=args.universe,
+        workflow=args.workflow,
+        fixture=args.fixture,
     )
     report = profiles.run_profile(
         p.id,

@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime
 from math import isclose
@@ -206,7 +207,9 @@ def _pooled_selective(data, daily_orders, flags, regimes, rankings, indexes, ext
     budget = precommitted.LiquidityBudget(
         precommitted.prior_traded_value(panel[0], featured[1][0]), 0.005
     )
-    planner = pooled.SelectivePooledPlanner(execution, data["symbols"], featured[2])
+    planner = pooled.SelectivePooledPlanner(
+        execution, data["symbols"], featured[2], featured[2]
+    )
     review = pooled.make_selective_review(
         regimes, rankings, indexes, featured[2], flags
     )
@@ -416,7 +419,9 @@ def _shortfall_causes(days, daily, fills, planner_logs):  # noqa: C901 - determi
     return {"counts": dict(causes), "per_session": per_session}
 
 
-def _utilization_report(panel, data, curve, fills, daily, planner_logs, flags=None):
+def _utilization_report(
+    panel, data, curve, fills, daily, planner_logs, flags=None, *, regimes=None
+):
     days = panel[-1]
     first_open = _first_executable_open(days, panel[0], fills, curve[0])
     first_open_index = (
@@ -501,6 +506,25 @@ def _utilization_report(panel, data, curve, fills, daily, planner_logs, flags=No
         "longest_shortfall": longest,
         "shortfall_causes_all_closes": (attribution["counts"] if attribution else None),
         "shortfall_attribution_available": attribution is not None,
+        "first_open_capital_attribution": (
+            pooled.first_open_capital_attribution(
+                days,
+                curve,
+                fills,
+                planner_logs,
+                panel[0],
+                regimes=regimes,
+            )
+            if planner_logs is not None
+            else None
+        ),
+        "turnover_fee_audit": pooled.turnover_fee_audit(
+            days,
+            curve,
+            fills,
+            actions=data.get("actions"),
+            transfers=data.get("position_transfers"),
+        ),
         "filled_holdings_counted_only": True,
         "first_executable_open_index": first_open_index,
     }
@@ -519,6 +543,11 @@ def _account_metrics(
     planner_logs=None,
     review=None,
     trigger_diagnostics=None,
+    regimes=None,
+    gap_marks=None,
+    position_transfers=None,
+    verified_close_marks=None,
+    report_cross=None,
 ):
     days = panel[-1]
     daily: list[dict[str, Any]] = []
@@ -528,8 +557,11 @@ def _account_metrics(
         curve,
         fills,
         0,
-        panel[1],
+        panel[1] if report_cross is None else report_cross,
         share_actions=data["actions"],
+        gap_marks=gap_marks,
+        position_transfers=position_transfers,
+        verified_close_marks=verified_close_marks,
         daily_audit=daily,
         audit_rows=annual_audit,
     )
@@ -597,7 +629,7 @@ def _account_metrics(
         "years_reconciled": len(annual),
     }
     utilization = _utilization_report(
-        panel, data, curve, fills, daily, planner_logs, flags
+        panel, data, curve, fills, daily, planner_logs, flags, regimes=regimes
     )
     trigger = None
     if flags is not None and review is not None:
@@ -648,10 +680,13 @@ def _account_metrics(
         complete_curve,
         complete_fills,
         0,
-        complete_panel[1],
+        complete_panel[1] if report_cross is None else report_cross,
         share_actions={
             d: v for d, v in data["actions"].items() if d <= days[complete_cutoff]
         },
+        gap_marks=gap_marks,
+        position_transfers=position_transfers,
+        verified_close_marks=verified_close_marks,
     )
     complete_span_days = (days[complete_cutoff] - days[0]).days + 1
     complete_cagr = 100 * (
@@ -715,7 +750,11 @@ def _replay_universe(data, label: str, universe: str):
     flags_by_cost: dict[int, dict[date, bool]] = {}
     trigger_by_cost: dict[int, dict[str, Any]] = {}
     for extra in (0, 25):
-        print(f"replaying {label} extra={extra} rank-first-daily", flush=True)
+        print(
+            f"replaying {label} extra={extra} rank-first-daily",
+            file=sys.stderr,
+            flush=True,
+        )
         curve, fills, _execution, _review, _logs = _official_control(
             data, daily_orders, regimes, schedule, rankings, indexes, extra
         )
@@ -728,6 +767,7 @@ def _replay_universe(data, label: str, universe: str):
             universe=universe,
             extra=extra,
             flags=None,
+            regimes=regimes,
         )
         flags, trigger_diag = pooled.eligibility_decisions(days, curve, regimes)
         flags_by_cost[extra] = flags
@@ -736,11 +776,16 @@ def _replay_universe(data, label: str, universe: str):
             f"trigger {label} extra={extra}: eligible={trigger_diag['eligible_sessions']} "
             f"warmup={trigger_diag['warmup_sessions']} "
             f"eligible_during_warmup={trigger_diag['eligible_during_warmup']}",
+            file=sys.stderr,
             flush=True,
         )
     for extra in (0, 25):
         flags = flags_by_cost[extra]
-        print(f"replaying {label} extra={extra} selective-sizing-rotating", flush=True)
+        print(
+            f"replaying {label} extra={extra} selective-sizing-rotating",
+            file=sys.stderr,
+            flush=True,
+        )
         curve, fills, _execution, review, _logs = _rotating_selective(
             data, daily_orders, flags, regimes, schedule, rankings, indexes, extra
         )
@@ -755,8 +800,13 @@ def _replay_universe(data, label: str, universe: str):
             flags=flags,
             review=review,
             trigger_diagnostics=trigger_by_cost[extra],
+            regimes=regimes,
         )
-        print(f"replaying {label} extra={extra} selective-sizing-pooled", flush=True)
+        print(
+            f"replaying {label} extra={extra} selective-sizing-pooled",
+            file=sys.stderr,
+            flush=True,
+        )
         curve, fills, _execution, review, logs = _pooled_selective(
             data, daily_orders, flags, regimes, rankings, indexes, extra
         )
@@ -772,6 +822,7 @@ def _replay_universe(data, label: str, universe: str):
             planner_logs=logs,
             review=review,
             trigger_diagnostics=trigger_by_cost[extra],
+            regimes=regimes,
         )
         reconciliation = metrics["reconciliation"]
         if not all(
@@ -836,15 +887,16 @@ def run(root: Path, *, universes=("NIFTY_500", "NIFTY_200")):
     triggers: dict[str, Any] = {}
     for universe in universes:
         label = {"NIFTY_500": "nifty500", "NIFTY_200": "nifty200"}[universe]
-        print(f"loading panel {label}", flush=True)
+        print(f"loading panel {label}", file=sys.stderr, flush=True)
         data = load_panel(label, root, inputs)
         print(
             f"panel {label} sessions={len(data['panel'][-1])} symbols={len(data['panel'][0])}",
+            file=sys.stderr,
             flush=True,
         )
         results[universe], triggers[universe] = _replay_universe(data, label, universe)
         membership[universe] = _membership_summary(label, data)
-        print(f"completed {label}", flush=True)
+        print(f"completed {label}", file=sys.stderr, flush=True)
     return {
         "schema": "selective-sizing-comparison@v2",
         "status": "EXPLORATORY_RECONSTRUCTED_HISTORY",
@@ -870,6 +922,13 @@ def run(root: Path, *, universes=("NIFTY_500", "NIFTY_200")):
             "costs": "modeled Angel One NSE delivery tariff, standard and +25 bps round-trip stress",
             "tick_size_inr": "0.05 assumed for NSE EQ (no raw tick table retained)",
             "caps": "10% issuer entry, 25% sector, at most 2 names per industry, 0.5% prior-20-session participation",
+            "issuer_identity": "verified NSE issuer code ISIN[3:7] from a valid INE/IN9 ISIN; values aggregated across securities sharing the code; missing/unverified identity fails closed",
+            "classification_mapping": "static Industry column from the retained October 2026 snapshot",
+            "classification_proxy": pooled.CLASSIFICATION_PROXY_NOTE,
+            "classification_sector_is_industry_proxy": True,
+            "classification_proxy_affected_sessions": 2961,
+            "classification_proxy_affected_dates": ["2015-01-01", "2026-12-14"],
+            "classification_proxy_exploratory": True,
             "settlement": "no same-open reuse of sale proceeds; no leverage",
             "research_only": True,
         },

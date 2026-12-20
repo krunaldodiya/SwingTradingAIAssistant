@@ -22,7 +22,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import pyarrow as pa  # pyright: ignore[reportMissingImports]
 import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
@@ -54,11 +54,15 @@ REPORT_SCHEMA = "research-profile-run@v1"
 CACHE_TMP = Path.home() / ".cache" / "swing-trading-ai-assistant" / "tmp"
 
 
+def _empty_unavailable() -> dict[str, str]:
+    return {}
+
+
 @dataclass(frozen=True)
 class WorkflowSupport:
     workflow: str
     universes: tuple[str, ...]
-    unavailable: Mapping[str, str] = field(default_factory=dict)
+    unavailable: Mapping[str, str] = field(default_factory=_empty_unavailable)
 
 
 @dataclass(frozen=True)
@@ -108,6 +112,20 @@ def _both(
             workflow,
             ("NIFTY_500", "NIFTY_200"),
             dict(unavailable or {}),
+        ),
+    )
+
+
+def _fixture_only() -> tuple[WorkflowSupport, ...]:
+    reason = (
+        "historical replay is not routed for this rotation profile; the "
+        "synthetic fixture remains available through run_profile(fixture=True)"
+    )
+    return (
+        WorkflowSupport(
+            "historical_backtest",
+            (),
+            {"NIFTY_500": reason, "NIFTY_200": reason},
         ),
     )
 
@@ -175,24 +193,24 @@ CORE_PROFILES: tuple[ResearchProfile, ...] = (
         display_name="Fast",
         engine="rotation_challenger",
         engine_profile="fast",
-        description="Fast rotation family.",
-        workflows=_both(),
+        description="Fast rotation family (fixture routing only; historical route unavailable).",
+        workflows=_fixture_only(),
     ),
     ResearchProfile(
         id="breadth",
         display_name="Breadth",
         engine="rotation_challenger",
         engine_profile="breadth",
-        description="Breadth rotation family.",
-        workflows=_both(),
+        description="Breadth rotation family (fixture routing only; historical route unavailable).",
+        workflows=_fixture_only(),
     ),
     ResearchProfile(
         id="defensive",
         display_name="Defensive",
         engine="rotation_challenger",
         engine_profile="defensive",
-        description="Defensive rotation family.",
-        workflows=_both(),
+        description="Defensive rotation family (fixture routing only; historical route unavailable).",
+        workflows=_fixture_only(),
     ),
     ResearchProfile(
         id="rank-first-daily",
@@ -278,7 +296,7 @@ class ProfileError(ValueError):
 
 
 def _normalize_name(name: str) -> str:
-    if not isinstance(name, str) or not name.strip():
+    if not name.strip():
         raise ProfileError("profile name must be a non-empty string")
     return name.strip().casefold()
 
@@ -325,6 +343,16 @@ def profile_support(
             "reason": f"workflow {workflow} is not registered for profile {p.id}",
             "universes": [],
         }
+    if not row.universes:
+        reason = next(iter(row.unavailable.values()), "no historical universe routed")
+        return {
+            "profile": p.id,
+            "workflow": workflow,
+            "supported": False,
+            "reason": reason,
+            "universes": [],
+            "unavailable": dict(row.unavailable),
+        }
     return {
         "profile": p.id,
         "workflow": workflow,
@@ -339,12 +367,15 @@ def validate_selection(
     *,
     universe: str,
     workflow: str = "historical_backtest",
+    fixture: bool = False,
 ) -> ResearchProfile:
     p = resolve_profile(profile)
     row = p.support(workflow)
     if row is None:
         raise ProfileError(f"workflow {workflow!r} is unavailable for profile {p.id!r}")
-    if universe not in row.universes:
+    if fixture and p.engine == "rotation_challenger" and not row.universes:
+        pass
+    elif universe not in row.universes:
         reason = row.unavailable.get(
             universe,
             f"universe {universe!r} is not supported for {p.id!r}/{workflow!r}",
@@ -401,9 +432,16 @@ def save_config(
     return payload
 
 
+def _json_object(path: Path, message: str) -> dict[str, Any]:
+    raw: object = json.loads(Path(path).read_text())
+    if not isinstance(raw, dict):
+        raise ProfileError(message)
+    return cast("dict[str, Any]", raw)
+
+
 def load_config(path: Path) -> dict[str, Any]:
-    payload = json.loads(Path(path).read_text())
-    if not isinstance(payload, dict) or payload.get("schema") != CONFIG_SCHEMA:
+    payload = _json_object(path, "invalid research profile configuration")
+    if payload.get("schema") != CONFIG_SCHEMA:
         raise ProfileError("invalid research profile configuration")
     p = validate_selection(
         str(payload.get("profile", "")),
@@ -421,9 +459,16 @@ def load_config(path: Path) -> dict[str, Any]:
 
 
 def report_identity(
-    profile: str, *, universe: str, workflow: str, config: Mapping[str, Any]
+    profile: str,
+    *,
+    universe: str,
+    workflow: str,
+    config: Mapping[str, Any],
+    fixture: bool = False,
 ) -> dict[str, Any]:
-    p = validate_selection(profile, universe=universe, workflow=workflow)
+    p = validate_selection(
+        profile, universe=universe, workflow=workflow, fixture=fixture
+    )
     canonical = json.dumps(
         {
             "profile": p.id,
@@ -445,9 +490,10 @@ def report_identity(
 
 
 def save_report(path: Path, report: Mapping[str, Any]) -> None:
-    identity = report.get("identity")
-    if not isinstance(identity, Mapping):
+    identity_raw: object = report.get("identity")
+    if not isinstance(identity_raw, Mapping):
         raise ProfileError("report lacks profile identity")
+    identity = cast("Mapping[str, Any]", identity_raw)
     p = resolve_profile(str(identity.get("profile", "")))
     if (
         identity.get("display_name") != p.display_name
@@ -460,12 +506,13 @@ def save_report(path: Path, report: Mapping[str, Any]) -> None:
 
 
 def load_report(path: Path) -> dict[str, Any]:
-    payload = json.loads(Path(path).read_text())
-    if not isinstance(payload, dict) or payload.get("schema") != REPORT_SCHEMA:
+    payload = _json_object(path, "invalid research profile report")
+    if payload.get("schema") != REPORT_SCHEMA:
         raise ProfileError("invalid research profile report")
-    identity = payload.get("identity")
-    if not isinstance(identity, dict):
+    identity_raw: object = payload.get("identity")
+    if not isinstance(identity_raw, Mapping):
         raise ProfileError("report lacks profile identity")
+    identity = cast("Mapping[str, Any]", identity_raw)
     p = resolve_profile(str(identity.get("profile", "")))
     if (
         identity.get("display_name") != p.display_name
@@ -536,7 +583,7 @@ def _synthetic_walkforward_root() -> tempfile.TemporaryDirectory[str]:
         root / "adjusted_daily" / "provider=bharatstock" / "year=2026" / "data.parquet"
     )
     path.parent.mkdir(parents=True, exist_ok=True)
-    pq.write_table(pa.Table.from_pylist(rows), path)
+    pq.write_table(pa.Table.from_pylist(rows), path)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
     return tmp
 
 
@@ -614,16 +661,20 @@ def _run_rotation(
         module = importlib.import_module("profile_backtest")
     except Exception as exc:  # noqa: BLE001
         raise ProfileError(f"rotation research engine unavailable: {exc}") from exc
-    return module.run_profile(
-        p.id,
-        engine_profile=p.engine_profile,
-        universe=universe,
-        storage_root=Path(storage_root) if storage_root else None,
-        fixture=fixture,
-        cost_bps=cost_bps,
-        capital_inr=capital_inr,
-        options=dict(options or {}),
-    )
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            return module.run_profile(
+                p.id,
+                engine_profile=p.engine_profile,
+                universe=universe,
+                storage_root=Path(storage_root) if storage_root else None,
+                fixture=fixture,
+                cost_bps=cost_bps,
+                capital_inr=capital_inr,
+                options=dict(options or {}),
+            )
+    except ValueError as exc:
+        raise ProfileError(str(exc)) from exc
 
 
 def run_profile(
@@ -637,7 +688,9 @@ def run_profile(
     workflow: str = "historical_backtest",
     options: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    p = validate_selection(profile, universe=universe, workflow=workflow)
+    p = validate_selection(
+        profile, universe=universe, workflow=workflow, fixture=fixture
+    )
     if not fixture and storage_root is None:
         raise ProfileError("a storage root is required for a historical backtest")
     if p.engine == "walkforward_eval":
@@ -666,7 +719,7 @@ def run_profile(
         "options": dict(options or {}),
     }
     identity = report_identity(
-        p.id, universe=universe, workflow=workflow, config=config
+        p.id, universe=universe, workflow=workflow, config=config, fixture=fixture
     )
     return {
         "schema": REPORT_SCHEMA,

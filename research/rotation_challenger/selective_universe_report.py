@@ -377,7 +377,368 @@ def _universe_comparison_lines(payload):
     return lines
 
 
-def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None):  # noqa: C901 - full report rendering
+def _first_open_lines(extra, metrics):
+    util = metrics.get("utilization") or {}
+    attr = util.get("first_open_capital_attribution")
+    if not attr:
+        return []
+    per_symbol = attr.get("per_symbol", {})
+    requested_total = sum(row["requested_shares"] for row in per_symbol.values())
+    capped_total = sum(row["quantity_cap"] for row in per_symbol.values())
+    reserved_total = sum(row["reserved_shares"] for row in per_symbol.values())
+    filled_total = sum(row["filled_shares"] for row in per_symbol.values())
+    unit_weights = sorted({round(100 * float(w), 6) for w in attr["weights"].values()})
+    weight_text = ", ".join(f"{w:.4f}%" for w in unit_weights)
+    lines = [
+        f"**Extra {extra} bps · first-open capital attribution.** "
+        f"Review {attr['review_session']} → first executable open "
+        f"{attr['first_open_session']}; regime {attr.get('regime')}; "
+        f"target weight sum {attr['target_weight_sum_pct']:.4f}% across "
+        f"{attr['target_names']} names; reservation budget "
+        f"{_inr(attr.get('reservation_budget_inr'))}; actual first-open buys "
+        f"{attr['actual_first_open_fills']}; invested at open "
+        f"{_inr(attr['invested_at_open_inr'])} ({attr['invested_pct_at_open']:.4f}%); "
+        f"post-fill idle cash {_inr(attr['idle_cash_after_open_inr'])}; fees "
+        f"{_inr(attr['fees_inr'])}; strategy shortfall classification "
+        f"`{attr.get('strategy_weight_shortfall_detail')}`. Every rupee of idle "
+        "cash below is assigned once in an additive reserve-to-fill waterfall; "
+        "components sum exactly to post-fill cash.",
+        "",
+        "Component | INR | % starting equity",
+        "|---|---:|---:|",
+    ]
+    lines += [
+        "",
+        f"Actual target weights are {weight_text} per name (sum "
+        f"{attr['target_weight_sum_pct']:.4f}%); summing the per-symbol rows: "
+        f"{requested_total:,} requested shares → {capped_total:,} after pooled "
+        f"caps → {reserved_total:,} reserved under cash/fees → {filled_total:,} "
+        f"filled at the first open. Pooled cap clipping is "
+        f"{_inr(attr['components_inr']['pooled_cap_clipping_inr'])}, cash/fee "
+        f"reservation clipping {_inr(attr['components_inr']['cash_reservation_clipping_inr'])}, "
+        f"unfilled/unexecuted reservations "
+        f"{_inr(attr['components_inr']['unfilled_reservation_or_execution_inr'])}; "
+        "the remaining idle cash is the additive sum of strategy target "
+        "shortfall, whole-share rounding, close-to-open price move and fees, not "
+        "a single first matching reason.",
+    ]
+    labels = {
+        "review_equity_gap_inr": "Review equity vs starting equity",
+        "strategy_weight_shortfall_inr": "Strategy target weight shortfall (weak-market / breadth protection)",
+        "whole_share_rounding_inr": "Whole-share rounding after target weights",
+        "review_close_to_open_price_move_inr": "Review close to executable open price move",
+        "pooled_cap_clipping_inr": "Pooled issuer / sector / industry cap clipping",
+        "cash_reservation_clipping_inr": "Cash and fee reservation clipping",
+        "unfilled_reservation_or_execution_inr": "Reserved but unfilled or unexecuted at first open",
+        "fees_inr": "Paid delivery fees",
+    }
+    for key, value in attr["components_inr"].items():
+        lines.append(
+            f"| {labels.get(key, key)} | {_inr(value)} | "
+            f"{attr['components_pct_starting_equity'][key]:+.4f}% |"
+        )
+    lines += [
+        "",
+        "Symbol | Issuer code | Target weight % | Review close ₹ | Limit ₹ | Requested shares | Capped quantity | Reserved shares | Filled shares | Filled value ₹ | Reason",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for symbol, row in sorted(attr.get("per_symbol", {}).items()):
+        weight = 100 * float(attr["weights"].get(symbol, 0.0))
+        limit = row.get("limit_inr")
+        if limit is None:
+            limit = float(pooled.tick_limit(row["review_close_inr"]))
+        lines.append(
+            f"| {symbol} | {row.get('issuer', '')} | {weight:.4f}% | "
+            f"{row['review_close_inr']:.2f} | {limit:.2f} | "
+            f"{row['requested_shares']} | {row['quantity_cap']} | "
+            f"{row['reserved_shares']} | {row['filled_shares']} | "
+            f"{_inr(row['filled_open_inr'])} | {row.get('reason')} |"
+        )
+    lines += [
+        "",
+        "This attributes the first-open shortfall without assuming the first "
+        "matching reason explains all missing exposure: weak-market target "
+        "shortfall is separated from whole-share rounding, close-to-open gap, "
+        "pooled caps, cash reservation clipping, unfilled reservations and fees.",
+        "",
+    ]
+    return lines
+
+
+def _turnover_lines(results_by_arm_extra):
+    lines = [
+        "Cost | Arm | Fills | Days with fills | Gross turnover ₹ | Turnover × avg NAV / yr | Fees ₹ | Fee bps of turnover | Fee bps of avg NAV / yr | Selection entry/exit fills · turnover ₹ · fees ₹ · share | Rebalancing add/trim fills · turnover ₹ · fees ₹ · share",
+        "|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|",
+    ]
+    for extra in (0, 25):
+        for arm in ARMS:
+            m = results_by_arm_extra.get(f"{arm}@{extra}")
+            if not m:
+                continue
+            a = (m.get("utilization") or {}).get("turnover_fee_audit")
+            if not a:
+                continue
+            sel = a["selection_entry_exit"]
+            reb = a["rebalancing_add_trim"]
+            lines.append(
+                f"| {extra} | {arm} | {a['fills']} | {a['days_with_fills']} | "
+                f"{_inr(a['gross_turnover_inr'])} | "
+                f"{a['turnover_x_average_nav_per_year']:.2f}× | "
+                f"{_inr(a['fees_inr'])} | "
+                f"{a['fees_bps_of_turnover']:.2f} | "
+                f"{a['fees_bps_of_average_nav_per_year']:.2f} | "
+                f"{sel['fills']} · {_inr(sel['turnover_inr'])} · "
+                f"{_inr(sel['fees_inr'])} · "
+                f"{sel['share_of_turnover_pct']:.2f}% | "
+                f"{reb['fills']} · {_inr(reb['turnover_inr'])} · "
+                f"{_inr(reb['fees_inr'])} · "
+                f"{reb['share_of_turnover_pct']:.2f}% |"
+            )
+    lines.append("")
+    return lines
+
+
+def _corrected_lines(corrected):  # noqa: C901 - report section rendering
+    if not corrected:
+        return []
+    accounts = corrected["results"]["NIFTY_500"]
+    method = corrected["method"]
+    parity = corrected.get("parity", {})
+    lines = [
+        "## Corrected Nifty 500 panel comparison (known corrections included)",
+        "",
+        f"Status: **{corrected['status']}**. {method['corrected_panel']}. "
+        "The corrected Daily and rotating Selective controls were re-run on the "
+        "same panel and match the retained 3-notice parity accounts "
+        f"(`{parity.get('reference')}`): "
+        f"{', '.join(sorted(k for k, v in parity.get('checks', {}).items() if v.get('verified')))}. "
+        "This corrected comparison is reported in addition to the matched "
+        "two-universe symmetric exploratory comparison below.",
+        "",
+        "### Corrected Nifty 500 full period",
+        "",
+        "Cost | Profile | Ending equity ₹ | Net CAGR | Win rate | Max DD | Recovery (peak→trough→recovery) | Mean invested | Fees ₹ | Turnover ₹ | Fills | 25% DD ceiling",
+        "|---:|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|",
+    ]
+    for extra in (0, 25):
+        for arm in ARMS:
+            m = accounts.get(f"{arm}@{extra}")
+            if not m:
+                continue
+            rec = m.get("recovery") or {}
+            lines.append(
+                f"| {extra} | {arm} | {_inr(m['ending_equity_inr'])} | "
+                f"{m['net_cagr_pct']:.4f}% | {m['win_rate_pct']:.4f}% | "
+                f"{m['max_drawdown_pct']:.4f}% | {_recovery_text(rec)} | "
+                f"{m['mean_exposure_pct']:.2f}% | {_inr(m['fees_inr'])} | "
+                f"{_inr(m['turnover_inr'])} | {m['fill_count']} | "
+                f"{'PASS' if m['max_drawdown_pct'] <= 25 else 'FAIL'} |"
+            )
+    lines += [
+        "",
+        "### Corrected Nifty 500 utilization and positive complete years",
+        "",
+        "Cost | Profile | First executable open | First close after open | First close 95–100% | Mean invested | Closes 95–100% | Longest shortfall | Positive complete years 2015–25",
+        "|---:|---|---:|---|---:|---:|---:|---|---:|",
+    ]
+    for extra in (0, 25):
+        for arm in ARMS:
+            m = accounts.get(f"{arm}@{extra}")
+            if not m:
+                continue
+            util = m.get("utilization") or {}
+            fo = util.get("first_executable_open") or {}
+            fc = util.get("first_close_after_first_executable_open") or {}
+            first95 = util.get("first_close_in_95_100")
+            ls = util.get("longest_shortfall") or {}
+            positive = sum(
+                1
+                for row in m.get("annual_returns", [])
+                if int(row["year"]) < 2026 and float(row["net_return_pct"]) > 0
+            )
+            complete = sum(
+                1 for row in m.get("annual_returns", []) if int(row["year"]) < 2026
+            )
+            lines.append(
+                f"| {extra} | {arm} | "
+                f"{fo.get('day', 'n/a')} · {_pct(fo.get('invested_pct'))} | "
+                f"{fc.get('day', 'n/a')} · {_pct(fc.get('exposure_pct'))} | "
+                f"{'n/a' if first95 is None else first95['day'] + ' · ' + str(first95['sessions_from_start_inclusive']) + ' sessions'} | "
+                f"{_pct(util.get('mean_invested_pct'))} | "
+                f"{util.get('closes_in_95_100_count')}/{m['sessions']} ({util.get('closes_in_95_100_share_pct', 0):.2f}%) | "
+                f"{ls.get('start', 'n/a')}→{ls.get('end', 'n/a')} · {ls.get('sessions', 0)} sessions | "
+                f"{positive}/{complete} |"
+            )
+    lines += [
+        "",
+        "### Corrected pooled versus rotating Selective",
+        "",
+        "Cost | Comparison | CAGR delta | Win-rate delta | Drawdown improvement | 25% DD ceiling | Return band",
+        "|---:|---|---:|---:|---:|---|---|",
+    ]
+    for extra in (0, 25):
+        pooled_m = accounts.get(f"selective-sizing-pooled@{extra}")
+        rotating_m = accounts.get(f"selective-sizing-rotating@{extra}")
+        if pooled_m and rotating_m:
+            d = _deltas(pooled_m, rotating_m)
+            win_text = "n/a" if d["win_pp"] is None else f"{d['win_pp']:+.2f} pp"
+            lines.append(
+                f"| {extra} | pooled vs rotating | {d['cagr_pp']:+.4f} pp "
+                f"({d['cagr_label']}) | {win_text} ({d['win_label']}) | "
+                f"{d['dd_improvement_pp']:+.4f} pp ({d['dd_label']}) | "
+                f"{'PASS' if d['drawdown_ceiling_pass'] else 'FAIL'} | "
+                f"{d['return_band']} |"
+            )
+    lines += [
+        "",
+        "### Corrected pooled first-open capital attribution (~80% invested)",
+        "",
+    ]
+    for extra in (0, 25):
+        m = accounts.get(f"selective-sizing-pooled@{extra}")
+        if m:
+            lines += _first_open_lines(extra, m)
+    lines += [
+        "### Corrected turnover and fee-drag audit",
+        "",
+        "Fills are classified per instrument and sleeve into selection entry/exit "
+        "versus rebalancing additions/trims from the actual executed ledger.",
+        "",
+        *_turnover_lines(accounts),
+        "### Equivalent execution constraints",
+        "",
+    ]
+    eq = method["equivalent_execution_constraints"]
+    for key, value in eq.items():
+        if key == "intended_differences":
+            continue
+        lines.append(f"- `{key}`: {value}")
+    lines += ["- Intended differences:"]
+    for item in eq["intended_differences"]:
+        lines.append(f"  - {item}")
+    lines += [
+        "",
+        "### Issuer-aggregation historical decision audit",
+        "",
+        "The current planner aggregates exposure by verified NSE issuer code "
+        "`ISIN[3:7]` across securities; the superseded full-ISIN key is re-run "
+        "on the same corrected panel solely to measure affected decisions.",
+        "",
+        "Cost | Reviews | Sessions any plan change | Buy-quantity changed sessions | Sell changed sessions | Target rows changed | Reserved shares changed rows | First changed sessions | New CAGR / win / DD | Superseded-ISIN CAGR / win / DD",
+        "|---:|---:|---:|---:|---:|---:|---:|---|---|---|",
+    ]
+    for extra in ("0", "25"):
+        row = corrected.get("issuer_aggregation_audit", {}).get(extra)
+        if not row:
+            continue
+        c = row["counts"]
+        old = row["superseded_isin_key"]
+        new = row["new"]
+        lines.append(
+            f"| {extra} | {c.get('review_sessions')} | "
+            f"{c.get('sessions_any_plan_change', 0)} | "
+            f"{c.get('sessions_buy_quantities_changed', 0)} | "
+            f"{c.get('sessions_sells_changed', 0)} | "
+            f"{c.get('target_rows_changed', 0)} | "
+            f"{c.get('target_rows_reserved_shares_changed', 0)} | "
+            f"{', '.join(row.get('first_changed_sessions', [])) or 'none'} | "
+            f"{new['net_cagr_pct']:.4f}% / {new['win_rate_pct']:.4f}% / "
+            f"{new['max_drawdown_pct']:.4f}% | "
+            f"{old['net_cagr_pct']:.4f}% / {old['win_rate_pct']:.4f}% / "
+            f"{old['max_drawdown_pct']:.4f}% |"
+        )
+    lines += [
+        "",
+        "### Corrected trigger and reconciliation checks",
+        "",
+        "Cost | Profile | Eligible sessions | Trigger invoked | Changed sessions | Warm-up sessions | Eligible during warm-up | Reviews | Monthly reconciles | Annual reconciles | Annual metrics match",
+        "|---:|---|---:|---:|---:|---:|---:|---:|---|---|---|",
+    ]
+    for extra in (0, 25):
+        for arm in ARMS:
+            m = accounts.get(f"{arm}@{extra}")
+            if not m:
+                continue
+            t = m.get("trigger") or {}
+            r = m["reconciliation"]
+            lines.append(
+                f"| {extra} | {arm} | {t.get('eligible_sessions', 'n/a')} | "
+                f"{t.get('trigger_invoked_reviews', 'n/a')} | "
+                f"{t.get('target_changed_sessions', 'n/a')} | "
+                f"{t.get('warmup_sessions', 'n/a')} | "
+                f"{t.get('eligible_during_warmup', 'n/a')} | "
+                f"{t.get('reviews', 'n/a')} | "
+                f"{r.get('monthly_matches_ending_equity')} | "
+                f"{r.get('annual_matches_ending_equity')} | "
+                f"{r.get('annual_metrics_match')} |"
+            )
+    lines += [
+        "",
+        "The corrected panel still uses the static retained Industry label as the "
+        "sector-cap proxy for all affected sessions (see limitations). All "
+        "corrected arms fail the strict 25% drawdown ceiling; no promotion.",
+        "",
+    ]
+    return lines
+
+
+def _superseded_lines(payload, superseded):
+    if not superseded:
+        return []
+    old = superseded.get("results", {})
+    lines = [
+        "",
+        "## Deltas from superseded `907723c2` results",
+        "",
+        f"Superseded source: commit `{superseded.get('superseded_commit')}`; "
+        f"{superseded.get('reason')}",
+        "",
+        "Universe | Cost | Profile | Superseded CAGR / win / DD | Current CAGR / win / DD | CAGR delta | Win delta | DD delta (negative = smaller) | NAV changed | Fills changed",
+        "|---|---:|---|---:|---:|---:|---:|---:|---|---|",
+    ]
+    any_row = False
+    for universe in UNIVERSES:
+        for extra in (0, 25):
+            for arm in ARMS:
+                key = f"{arm}@{extra}"
+                old_m = old.get(universe, {}).get(key)
+                cur_m = payload.get("results", {}).get(universe, {}).get(key)
+                if not old_m or not cur_m:
+                    continue
+                any_row = True
+                win_old = old_m.get("win_rate_pct")
+                win_cur = cur_m.get("win_rate_pct")
+                win_delta = (
+                    "n/a"
+                    if win_old is None or win_cur is None
+                    else f"{win_cur - win_old:+.4f} pp"
+                )
+                lines.append(
+                    f"| {universe} | {extra} | {arm} | "
+                    f"{old_m['net_cagr_pct']:.4f}% / {win_old if win_old is None else f'{win_old:.4f}%'} / "
+                    f"{old_m['max_drawdown_pct']:.4f}% | "
+                    f"{cur_m['net_cagr_pct']:.4f}% / {win_cur if win_cur is None else f'{win_cur:.4f}%'} / "
+                    f"{cur_m['max_drawdown_pct']:.4f}% | "
+                    f"{cur_m['net_cagr_pct'] - old_m['net_cagr_pct']:+.4f} pp | "
+                    f"{win_delta} | "
+                    f"{cur_m['max_drawdown_pct'] - old_m['max_drawdown_pct']:+.4f} pp | "
+                    f"{cur_m.get('nav_sha256') != old_m.get('nav_sha256')} | "
+                    f"{cur_m.get('fills_sha256') != old_m.get('fills_sha256')} |"
+                )
+    if not any_row:
+        return []
+    lines.append("")
+    return lines
+
+
+def render(  # noqa: C901 - full report rendering
+    payload: dict,
+    *,
+    parity: dict | None = None,
+    q01: dict | None = None,
+    corrected: dict | None = None,
+    superseded: dict | None = None,
+):
     summary = _summary_rows(payload)
     monthly = _monthly_rows(payload)
     annual = _annual_rows(payload)
@@ -399,6 +760,18 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
         "",
         "Research only: no scheduled paper, broker or live change.",
         "",
+        "**Review-fix disclosures.** Issuer exposure is aggregated by the verified "
+        "four-character NSE issuer code `ISIN[3:7]` (valid `INE`/`IN9` ISINs; missing "
+        "or unverified identity fails closed), retaining separate quantities per "
+        "security. The retained data contains only a static October 2026 `Industry` "
+        "column and no independent dated sector map; the same label is therefore "
+        "used as the 25% sector-cap proxy and the two-per-industry count for every "
+        "session in the affected 1 January 2015–14 December 2026 window (2,961 "
+        "sessions), and these runs remain exploratory. The historical "
+        "`profile_backtest` adapter now rejects unsupported capital/cost settings "
+        "and reports effective settings instead of silently bucketing them.",
+        "",
+        *_corrected_lines(corrected),
         "## Corrected Nifty 500 control parity",
         "",
     ]
@@ -598,7 +971,7 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
         "",
         "### Nifty 500 versus Nifty 200 under the same arm",
         "",
-        "Nifty 500 minus Nifty 200 (positive means Nifty 500 better; drawdown improvement means smaller maximum decline on Nifty 500).",
+        "Descriptive only: neither universe is declared a winner. Nifty 500 minus Nifty 200 (positive means Nifty 500 higher; drawdown improvement means smaller maximum decline on Nifty 500) is reconstructed exploratory arithmetic, not a definitive universe ranking; membership evidence coverage differs and both universes remain incomplete.",
         "",
         "Extra bps | Arm | CAGR (500 vs 200) | CAGR delta | Win rate (500 vs 200) | Win delta | Max DD (500 vs 200) | Drawdown improvement",
         "|---:|---|---:|---:|---:|---:|---:|---:|",
@@ -690,6 +1063,16 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
                     f"{r['annual_balances_reconcile']} | {r['year_boundary_links_match']} | "
                     f"{r['annual_metrics_match']} |"
                 )
+    lines += (
+        [
+            "",
+            "## Deltas from superseded `907723c2` results",
+            "",
+        ]
+        if False
+        else []
+    )
+    lines += _superseded_lines(payload, superseded)
     lines += [
         "",
         "## Evidence limits and window",
@@ -704,13 +1087,19 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
         "(19 October 2026) and 2,959 rows still rely on retained fallback constituents "
         "without complete independent point-in-time lists. Nifty 200 lacks dated lists "
         "on 1,546 of 2,961 sessions (1,415 with only derived coverage); the Nifty 500 "
-        "overlay has 144 sessions without any dated overlay evidence. The symmetric "
-        "Nifty 500 panel also omits Nifty 500-only 3-notice/recovered-quote supplements "
-        "used in the separately verified parity reference. Therefore this is exploratory "
-        "reconstructed history, not point-in-time validation, and there is no validated "
-        "10–15 year common window. No winner is promoted.",
-        "- The retained historical archive has no raw tick table; the pooled planner applies "
-        "the standard NSE EQ ₹0.05 tick ceiling and whole-share reservations. Adjusted prices "
+        "overlay has 144 sessions without any dated overlay evidence. The matched "
+        "symmetric section uses one common evidence path and omits Nifty 500-only "
+        "3-notice/recovered-quote corrections; the corrected Nifty 500 section adds "
+        "those known corrections and reproduces the retained control parity accounts "
+        "full-precision. All strategy histories remain exploratory reconstructed "
+        "history for 1 January 2015 through 14 December 2026, not point-in-time "
+        "validation or out-of-sample verification; only the retained-control parity "
+        "reproduction is verified evidence, and there is no validated 10–15 year common "
+        "window. No universe or profile winner is declared or promoted.",
+        "- The retained historical archive has no raw tick table or independent dated "
+        "sector map; the pooled planner applies the standard NSE EQ ₹0.05 tick ceiling, "
+        "uses the static October 2026 Industry snapshot as the 25% sector-cap proxy, "
+        "and aggregates issuer exposure by verified ISIN issuer code. Adjusted prices "
         "and incomplete corporate-action/identity evidence remain limitations.",
         "- Research only. No scheduled paper, broker or live setting changed.",
         "",
@@ -747,9 +1136,25 @@ def main(argv=None):
     parser.add_argument(
         "--parity", type=Path, default=HERE / "selective_universe_parity_v1.json"
     )
+    parser.add_argument(
+        "--corrected",
+        type=Path,
+        default=HERE / "selective_sizing_corrected_comparison_v1.json",
+    )
+    parser.add_argument(
+        "--superseded",
+        type=Path,
+        default=HERE / "selective_sizing_superseded_907723c2.json",
+    )
     args = parser.parse_args(argv)
     payload = json.loads(args.input.read_text())
     parity = json.loads(args.parity.read_text()) if args.parity.exists() else None
+    corrected = (
+        json.loads(args.corrected.read_text()) if args.corrected.exists() else None
+    )
+    superseded = (
+        json.loads(args.superseded.read_text()) if args.superseded.exists() else None
+    )
     q01 = {
         "Standard pooled first batch": pooled.run_q01_fixture(stress=0),
         "Stress +25 bps pooled first batch": pooled.run_q01_fixture(stress=25),
@@ -757,7 +1162,13 @@ def main(argv=None):
             stress=0, reserve_fraction=Decimal("0.25"), per_name_weight=0.025
         ),
     }
-    markdown, summary, monthly, annual = render(payload, parity=parity, q01=q01)
+    markdown, summary, monthly, annual = render(
+        payload,
+        parity=parity,
+        q01=q01,
+        corrected=corrected,
+        superseded=superseded,
+    )
     args.output.write_text(
         json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     )

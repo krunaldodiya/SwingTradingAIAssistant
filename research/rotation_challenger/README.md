@@ -40,8 +40,14 @@ PYTHONPATH=research/rotation_challenger:src:. .venv/bin/python \
 
 The generated `selective_sizing_pooled_comparison_v1.md`, CSV and JSON contain
 side-by-side performance, utilization, trigger audit, Q01 actual-fill proof and
-reconciliation checks. Results remain exploratory reconstructed history, not
-point-in-time validation; no scheduled paper, broker or live change.
+reconciliation checks. The report also consumes the corrected Nifty 500 panel
+run (`selective_corrected_comparison.py`, frozen capacity checkout first on
+`PYTHONPATH`) and the superseded `907723c2` deltas file. Issuer exposure is
+aggregated by verified NSE issuer code `ISIN[3:7]`; the static October 2026
+`Industry` snapshot is disclosed as the sector-cap proxy because no independent
+dated sector map is retained, so these runs remain exploratory reconstructed
+history, not point-in-time validation. No scheduled paper, broker or live
+change.
 
 ## Original rotation prototype
 

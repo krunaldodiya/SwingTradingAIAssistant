@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal as D
 from math import isfinite
+from types import SimpleNamespace
 
 import pytest
 import selective_pooled as pooled
@@ -108,14 +109,18 @@ def test_sideways_elevated_trigger_application_and_weak_market_rules() -> None:
 
 
 def test_planner_caps_and_uses_closing_cash_not_sale_proceeds() -> None:
-    securities = {s: (f"ISIN{s}", f"Name {s}", "EQ") for s in "AB"}
+    securities = {
+        "A": ("INE0001A0101", "Name A", "EQ"),
+        "B": ("INE0002A0101", "Name B", "EQ"),
+    }
     sectors = {"A": "Sector 1", "B": "Sector 2"}
+    industries = {"A": "Industry 1", "B": "Industry 2"}
     execution = type(
         "Execution",
         (),
         {"stress": D("0"), "fills": []},
     )()
-    planner = pooled.SelectivePooledPlanner(execution, securities, sectors)
+    planner = pooled.SelectivePooledPlanner(execution, securities, sectors, industries)
     planner.mark_review(date(2025, 1, 1))
     sells, buys = planner.plan(
         {"A": 100},
@@ -144,15 +149,20 @@ def test_planner_caps_and_uses_closing_cash_not_sale_proceeds() -> None:
     assert buys["A"][0] <= 970  # 10% cap at tick-rounded 103 limit
 
 
-def test_mixed_tick_sector_industry_and_issuer_caps() -> None:
+def test_mixed_industry_cap_uses_independent_maps() -> None:
     securities = {
-        "A": ("ISIN-A", "A", "EQ"),
-        "B": ("ISIN-B", "B", "EQ"),
-        "C": ("ISIN-C", "C", "EQ"),
+        "A": ("INE0001A0101", "A", "EQ"),
+        "B": ("INE0002A0101", "B", "EQ"),
+        "C": ("INE0003A0101", "C", "EQ"),
     }
-    sectors = {"A": "Shared", "B": "Shared", "C": "Shared"}
+    sectors = {"A": "Sector 1", "B": "Sector 2", "C": "Sector 3"}
+    industries = {
+        "A": "Shared industry",
+        "B": "Shared industry",
+        "C": "Shared industry",
+    }
     execution = type("Execution", (), {"stress": D("0"), "fills": []})()
-    planner = pooled.SelectivePooledPlanner(execution, securities, sectors)
+    planner = pooled.SelectivePooledPlanner(execution, securities, sectors, industries)
     planner.mark_review(date(2025, 1, 1))
     _, buys = planner.plan(
         {},
@@ -168,11 +178,104 @@ def test_mixed_tick_sector_industry_and_issuer_caps() -> None:
     assert planner.logs["2025-01-01"]["targets"]["C"]["reason"] == "INDUSTRY_CAP"
 
 
-def test_planner_preserves_two_percent_no_trade_band() -> None:
-    securities = {"A": ("ISINA", "A", "EQ")}
-    sectors = {"A": "Sector A"}
+def test_three_different_industries_in_one_sector_hit_sector_cap() -> None:
+    securities = {
+        "A": ("INE0001A0101", "A", "EQ"),
+        "B": ("INE0002A0101", "B", "EQ"),
+        "C": ("INE0003A0101", "C", "EQ"),
+    }
+    sectors = {"A": "Shared sector", "B": "Shared sector", "C": "Shared sector"}
+    industries = {"A": "Industry 1", "B": "Industry 2", "C": "Industry 3"}
     execution = type("Execution", (), {"stress": D("0"), "fills": []})()
-    planner = pooled.SelectivePooledPlanner(execution, securities, sectors)
+    planner = pooled.SelectivePooledPlanner(execution, securities, sectors, industries)
+    planner.mark_review(date(2025, 1, 1))
+    _, buys = planner.plan(
+        {},
+        1_000_000.0,
+        {"A": 0.10, "B": 0.10, "C": 0.10},
+        {"A": 100.0, "B": 100.0, "C": 100.0},
+        1_000_000.0,
+        0.0,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    assert set(buys) == {"A", "B", "C"}
+    assert buys["A"][0] == buys["B"][0] == 970
+    assert 0 < buys["C"][0] < 970
+    assert sum(qty * limit for qty, limit in buys.values()) <= 250_000
+    assert planner.logs["2025-01-01"]["targets"]["C"]["reason"] == "SECTOR_CAP"
+
+
+def test_two_securities_sharing_issuer_code_aggregate_ceiling() -> None:
+    securities = {
+        "A": ("INE1234A0101", "A", "EQ"),
+        "B": ("INE1234A0102", "B", "EQ"),
+    }
+    sectors = {"A": "Sector A", "B": "Sector B"}
+    industries = {"A": "Industry A", "B": "Industry B"}
+    execution = type("Execution", (), {"stress": D("0"), "fills": []})()
+    planner = pooled.SelectivePooledPlanner(execution, securities, sectors, industries)
+    planner.mark_review(date(2025, 1, 1))
+    _, buys = planner.plan(
+        {},
+        1_000_000.0,
+        {"A": 0.10, "B": 0.10},
+        {"A": 100.0, "B": 100.0},
+        1_000_000.0,
+        0.0,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    assert list(buys) == ["A"]
+    assert buys["A"] == (970, 103.0)
+    assert planner.logs["2025-01-01"]["targets"]["B"]["reason"] == "ISSUER_CAP"
+    assert sum(qty * limit for qty, limit in buys.values()) <= 100_000
+
+
+def test_missing_or_unverified_identity_and_classification_fail_closed() -> None:
+    securities = {
+        "A": ("INE1234A0101", "A", "EQ"),
+        "B": ("INE1234A0102", "B", "EQ"),
+    }
+    execution = type("Execution", (), {"stress": D("0"), "fills": []})()
+    planner = pooled.SelectivePooledPlanner(
+        execution, securities, {"A": "S", "B": "S"}, {"A": "I", "B": "I"}
+    )
+    planner.mark_review(date(2025, 1, 1))
+    with pytest.raises(ValueError, match="missing or unverified security identity"):
+        planner.plan(
+            {},
+            1_000_000.0,
+            {"A": 0.10, "C": 0.10},
+            {"A": 100.0, "C": 100.0},
+            1_000_000.0,
+            0.0,
+            reserve_by_rank=True,
+            whole_shares=True,
+        )
+    with pytest.raises(ValueError, match="missing sector classification"):
+        missing_sector = pooled.SelectivePooledPlanner(
+            execution, securities, {"B": "S"}, {"A": "I", "B": "I"}
+        )
+        missing_sector.mark_review(date(2025, 1, 1))
+        missing_sector.plan(
+            {},
+            1_000_000.0,
+            {"A": 0.10},
+            {"A": 100.0},
+            1_000_000.0,
+            0.0,
+            reserve_by_rank=True,
+            whole_shares=True,
+        )
+
+
+def test_planner_preserves_two_percent_no_trade_band() -> None:
+    securities = {"A": ("INE0001A0101", "A", "EQ")}
+    sectors = {"A": "Sector A"}
+    industries = {"A": "Industry A"}
+    execution = type("Execution", (), {"stress": D("0"), "fills": []})()
+    planner = pooled.SelectivePooledPlanner(execution, securities, sectors, industries)
     planner.mark_review(date(2025, 1, 1))
     sells, buys = planner.plan(
         {"A": 980},
@@ -234,3 +337,155 @@ def test_monthly_and_annual_year_boundary_reconciles_to_ending_equity() -> None:
     for row in monthly:
         product *= 1 + row["net_return_pct"] / 100
     assert abs(1_000_000.0 * product - 1_020_100.0) < 1e-6
+
+
+def test_issuer_code_validation_and_missing_identity_fail_closed() -> None:
+    assert pooled.issuer_code("INE1234A0101") == "1234"
+    assert pooled.issuer_code("IN9123456789") == "1234"
+    for bad in ("INE1234A010", "XX1234A0101", "INE1234A0101X", None, 123, " ISA "):
+        with pytest.raises(ValueError, match="missing or unverified security ISIN"):
+            pooled.issuer_code(bad)
+    securities = {
+        "A": "INE1234A0101",
+        "B": ("INE1234A0102", "B", "EQ"),
+        "C": ("BAD", "C", "EQ"),
+    }
+    assert pooled.security_isin(securities, "A") == "INE1234A0101"
+    assert pooled.security_isin(securities, "B") == "INE1234A0102"
+    with pytest.raises(ValueError, match="missing or unverified security identity"):
+        pooled.security_isin(securities, "C")
+    with pytest.raises(ValueError, match="missing or unverified security identity"):
+        pooled.security_isin(securities, "MISSING")
+    assert pooled.classification_label({"A": " Sector One "}, "A", "sector") == (
+        "Sector One"
+    )
+    with pytest.raises(ValueError, match="missing industry classification"):
+        pooled.classification_label({"A": "   "}, "A", "industry")
+
+
+def test_held_issuer_exposure_blocks_reservations_and_keeps_separate_quantities() -> (
+    None
+):
+    securities = {
+        "A": ("INE1234A0101", "A", "EQ"),
+        "B": ("INE1234A0102", "B", "EQ"),
+    }
+    sectors = {"A": "Sector A", "B": "Sector B"}
+    industries = {"A": "Industry A", "B": "Industry B"}
+    execution = type("Execution", (), {"stress": D("0"), "fills": []})()
+    planner = pooled.SelectivePooledPlanner(execution, securities, sectors, industries)
+    planner.mark_review(date(2025, 1, 1))
+    sells, buys = planner.plan(
+        {"A": 400, "B": 600},
+        500_000.0,
+        {"A": 0.10, "B": 0.10},
+        {"A": 100.0, "B": 100.0},
+        1_000_000.0,
+        0.0,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    # 100,000 of issuer exposure is already held; no additional reservation fits.
+    assert sells == {} and buys == {}
+    assert planner.logs["2025-01-01"]["targets"]["A"]["reason"] == "ISSUER_CAP"
+    assert planner.logs["2025-01-01"]["targets"]["B"]["reason"] == "ISSUER_CAP"
+    assert planner.logs["2025-01-01"]["targets"]["A"]["issuer"] == "1234"
+    assert planner.logs["2025-01-01"]["targets"]["B"]["issuer"] == "1234"
+    planner.mark_review(date(2025, 1, 2))
+    sells, buys = planner.plan(
+        {"A": 400, "B": 600},
+        700_000.0,
+        {},
+        {"A": 100.0, "B": 100.0},
+        1_000_000.0,
+        0.0,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    assert sells == {"A": 400, "B": 600}
+    assert buys == {}
+
+
+def test_first_open_attribution_reconciles_reservations_to_cash() -> None:
+    d1, d2 = date(2025, 1, 1), date(2025, 1, 2)
+    securities = {
+        "A": ("INE0001A0101", "A", "EQ"),
+        "B": ("INE0002A0101", "B", "EQ"),
+    }
+    sectors = {"A": "Sector 1", "B": "Sector 2"}
+    industries = {"A": "Industry 1", "B": "Industry 2"}
+    execution = type("Execution", (), {"stress": D("0"), "fills": []})()
+    planner = pooled.SelectivePooledPlanner(execution, securities, sectors, industries)
+    planner.mark_review(d1)
+    _, buys = planner.plan(
+        {},
+        1_000_000.0,
+        {"A": 0.10, "B": 0.10},
+        {"A": 100.0, "B": 100.0},
+        1_000_000.0,
+        0.0,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    assert buys == {"A": (970, 103.0), "B": (970, 103.0)}
+    fills = [
+        (d2, "OPEN", "A", "BUY", 600, 101.0, 120.0, "0"),
+        (d2, "OPEN", "B", "BUY", 300, 101.0, 60.0, "0"),
+    ]
+    data = {
+        symbol: SimpleNamespace(
+            bars=[
+                SimpleNamespace(session=d1, open=100.0, close=100.0),
+                SimpleNamespace(session=d2, open=101.0, close=102.0),
+            ],
+            date_to_idx={d1: 0, d2: 1},
+        )
+        for symbol in ("A", "B")
+    }
+    attribution = pooled.first_open_capital_attribution(
+        [d1, d2], [1_000_000.0, 1_090_000.0], fills, planner.logs, data
+    )
+    assert attribution is not None
+    assert attribution["starting_equity_inr"] == 1_000_000.0
+    assert attribution["invested_at_open_inr"] == 90_900.0
+    assert attribution["fees_inr"] == 180.0
+    assert attribution["idle_cash_after_open_inr"] == 908_920.0
+    components = attribution["components_inr"]
+    assert components["strategy_weight_shortfall_inr"] == 800_000.0
+    assert components["whole_share_rounding_inr"] == 0.0
+    assert components["review_close_to_open_price_move_inr"] == -2_000.0
+    assert components["pooled_cap_clipping_inr"] == 6_060.0
+    assert components["cash_reservation_clipping_inr"] == 0.0
+    assert components["unfilled_reservation_or_execution_inr"] == 105_040.0
+    assert components["fees_inr"] == -180.0
+    assert abs(sum(components.values()) - 908_920.0) < 1e-6
+    assert attribution["strategy_weight_shortfall_detail"] == (
+        "insufficient_eligible_names"
+    )
+    assert attribution["per_symbol"]["A"]["filled_shares"] == 600
+    assert attribution["per_symbol"]["B"]["filled_shares"] == 300
+
+
+def test_turnover_fee_audit_classifies_selection_and_rebalancing() -> None:
+    d1, d2, d3 = date(2025, 1, 1), date(2025, 1, 2), date(2025, 1, 3)
+    fills = [
+        (d1, "OPEN", "A", "BUY", 10, 100.0, 5.0, "0"),
+        (d2, "OPEN", "A", "BUY", 5, 110.0, 3.0, "0"),
+        (d2, "OPEN", "A", "SELL", 5, 112.0, 3.0, "0"),
+        (d3, "OPEN", "A", "SELL", 10, 120.0, 4.0, "0"),
+    ]
+    audit = pooled.turnover_fee_audit([d1, d2, d3], [1_000_000.0] * 4, fills)
+    assert audit["fills"] == 4
+    assert audit["days_with_fills"] == 3
+    assert audit["gross_turnover_inr"] == 3_310.0
+    assert audit["fees_inr"] == 15.0
+    assert audit["selection_entry_exit"]["fills"] == 2
+    assert audit["selection_entry_exit"]["turnover_inr"] == 2_200.0
+    assert audit["selection_entry_exit"]["fees_inr"] == 9.0
+    assert audit["rebalancing_add_trim"]["fills"] == 2
+    assert audit["rebalancing_add_trim"]["turnover_inr"] == 1_110.0
+    assert audit["rebalancing_add_trim"]["fees_inr"] == 6.0
+    assert audit["by_kind"]["selection_entry_exit:entry"]["fills"] == 1
+    assert audit["by_kind"]["selection_entry_exit:exit"]["fills"] == 1
+    assert audit["by_kind"]["rebalancing_add_trim:add"]["fills"] == 1
+    assert audit["by_kind"]["rebalancing_add_trim:trim"]["fills"] == 1

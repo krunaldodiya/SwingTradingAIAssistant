@@ -162,3 +162,100 @@ def test_fresh_restart_cli_lists_all_seven_together() -> None:
     assert payload["core_profile_ids"] == list(profiles.CORE_PROFILE_IDS)
     assert [row["display_name"] for row in payload["profiles"]] == list(CORE_DISPLAY)
     assert all("workflows" in row for row in payload["profiles"])
+
+
+def test_fixture_only_rotation_profiles_do_not_advertise_historical_route() -> None:
+    support = profiles.profile_support("fast", "historical_backtest")
+    assert support["supported"] is False
+    assert support["universes"] == []
+    assert "not routed" in support["reason"]
+    with pytest.raises(profiles.ProfileError, match="not routed"):
+        profiles.validate_selection("fast", universe="NIFTY_500")
+    report = profiles.run_profile("fast", fixture=True)
+    assert report["result"]["status"] == "FIXTURE_COMPLETE"
+    assert report["result"]["effective_settings"]["fixture"] is True
+
+
+def test_replay_settings_reject_nondefaults_and_report_effective() -> None:
+    with pytest.raises(profiles.ProfileError, match="unsupported cost_bps"):
+        profiles.run_profile("selective-sizing-pooled", fixture=True, cost_bps=0)
+    with pytest.raises(profiles.ProfileError, match="unsupported capital_inr"):
+        profiles.run_profile(
+            "selective-sizing-pooled", fixture=True, capital_inr=100_000
+        )
+    with pytest.raises(profiles.ProfileError, match="do not support options"):
+        profiles.run_profile(
+            "selective-sizing-pooled", fixture=True, options={"unused": 1}
+        )
+    standard = profiles.run_profile("selective-sizing-pooled", fixture=True)["result"][
+        "effective_settings"
+    ]
+    assert standard["capital_inr"] == 1_000_000.0
+    assert standard["cost_bps"] == 25.0
+    assert standard["extra_round_trip_bps"] == 0
+    assert standard["mode"] == "synthetic_fixture"
+    stress = profiles.run_profile("selective-sizing-pooled", fixture=True, cost_bps=50)[
+        "result"
+    ]["effective_settings"]
+    assert stress["cost_bps"] == 50.0
+    assert stress["extra_round_trip_bps"] == 25
+
+
+def test_historical_replay_reports_effective_settings_and_cost_selection(
+    monkeypatch, tmp_path: Path
+) -> None:
+    profiles._ensure_repo_imports()
+    import profile_backtest  # noqa: PLC0415
+
+    seen = {}
+
+    def fake_run(root, *, universes):
+        seen["root"] = root
+        seen["universes"] = universes
+        keys = (
+            "rank-first-daily",
+            "selective-sizing-pooled",
+            "selective-sizing-rotating",
+        )
+        return {
+            "results": {
+                universe: {
+                    f"{key}@{extra}": {"net_cagr_pct": float(extra + len(key))}
+                    for key in keys
+                    for extra in (0, 25)
+                }
+                for universe in universes
+            }
+        }
+
+    monkeypatch.setattr(profile_backtest.comparison, "run", fake_run)
+    standard = profiles.run_profile(
+        "selective-sizing-pooled",
+        universe="NIFTY_500",
+        storage_root=tmp_path,
+        cost_bps=25,
+        capital_inr=1_000_000,
+    )
+    assert seen["root"] == tmp_path.resolve()
+    assert seen["universes"] == ("NIFTY_500",)
+    settings = standard["result"]["effective_settings"]
+    assert settings["mode"] == "historical_replay"
+    assert settings["capital_inr"] == 1_000_000.0
+    assert settings["cost_bps"] == 25.0
+    assert settings["extra_round_trip_bps"] == 0
+    assert settings["delivery_tariff"] == "angel-one-nse-delivery-2026-12-17"
+    assert standard["result"]["metrics"]["net_cagr_pct"] == float(
+        len("selective-sizing-pooled")
+    )
+    stress = profiles.run_profile(
+        "selective-sizing-pooled",
+        universe="NIFTY_200",
+        storage_root=tmp_path,
+        cost_bps=50,
+        capital_inr=1_000_000,
+    )
+    assert stress["result"]["effective_settings"]["extra_round_trip_bps"] == 25
+    assert stress["result"]["metrics"]["net_cagr_pct"] == float(
+        25 + len("selective-sizing-pooled")
+    )
+    assert seen["universes"] == ("NIFTY_200",)

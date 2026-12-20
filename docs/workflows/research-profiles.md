@@ -10,9 +10,9 @@ change strategy logic, scheduled paper, broker permissions or live defaults.
 |---|---|---|---|
 | `swing-growth-v3` | Swing Growth V3 | `walkforward_eval` | `NIFTY_500`, `NIFTY_200` |
 | `swing-growth-v4` | Swing Growth V4 | `walkforward_eval` | `NIFTY_500`, `NIFTY_200` |
-| `fast` | Fast | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
-| `breadth` | Breadth | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
-| `defensive` | Defensive | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
+| `fast` | Fast | `rotation_challenger` | fixture only; historical route unavailable |
+| `breadth` | Breadth | `rotation_challenger` | fixture only; historical route unavailable |
+| `defensive` | Defensive | `rotation_challenger` | fixture only; historical route unavailable |
 | `rank-first-daily` | Rank-First Daily | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
 | `selective-sizing-pooled` | Selective Sizing | `rotation_challenger` | `NIFTY_500`, `NIFTY_200` |
 
@@ -64,6 +64,24 @@ python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli
 The equivalent installed console script is `research-profiles` (same
 subcommands). Unknown profiles, unavailable workflows and unsupported universes
 fail with an explicit reason rather than falling back to another engine.
+`fast`, `breadth` and `defensive` currently route only the synthetic fixture;
+their historical capability is reported as unavailable until a historical
+runner is implemented.
+
+## Supported replay settings and output
+
+The fresh historical rotation replay is valid only at the fixed ₹10,00,000
+starting cash and the two documented modeled delivery-cost arms: `--cost-bps
+25` (standard modeled Angel One NSE delivery tariff) and `--cost-bps 50`
+(+25 bps round-trip stress). Any other `capital_inr`, `cost_bps` or rotation
+`options` value is rejected explicitly instead of silently mapping to a
+different account or cost experiment. Every rotation result includes
+`effective_settings` with the effective capital, requested cost, extra
+round-trip stress bps, tariff identifier, mode (`historical_replay` or
+`synthetic_fixture`) and basis.
+
+Replay progress is written to stderr; `--output json` writes only the report
+JSON to stdout so it remains valid for pipeline consumers.
 
 ## Fresh matched universe comparison
 
@@ -80,7 +98,18 @@ The Nifty 500 3-notice parity check uses the frozen capacity checkout before
 the current research directory and the main checkout as the original evidence
 repository; it is a separate reproducibility check, not a scheduled job.
 
-Render the tracked comparison report and CSV views from the fresh output:
+The corrected Nifty 500 panel (recovered quotes, split/abbreviated-action
+corrections, custody/calendar restoration and the 3-notice amendment) is
+replayed separately with the frozen capacity checkout first on `PYTHONPATH`:
+
+```sh
+PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \
+  .venv/bin/python research/rotation_challenger/selective_corrected_comparison.py
+```
+
+Render the tracked comparison report and CSV views from the fresh output; the
+report also reads the corrected panel JSON and the superseded `907723c2`
+deltas file when present:
 
 ```sh
 PYTHONPATH=research/rotation_challenger:src:. \

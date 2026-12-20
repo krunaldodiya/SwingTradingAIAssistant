@@ -8,6 +8,7 @@ name, builds the selected universe and returns a normalised research report.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from math import isfinite
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -19,6 +20,48 @@ import precommitted
 import selective_pooled as pooled
 import selective_universe_comparison as comparison
 import study
+
+SUPPORTED_CAPITAL_INR = 1_000_000.0
+SUPPORTED_COST_BPS = {25.0: 0, 50.0: 25}
+SUPPORTED_WINDOW = ("2015-01-01", "2026-12-14")
+
+
+def validate_settings(
+    cost_bps: float, capital_inr: float, options: dict[str, Any] | None
+) -> int:
+    """Validate inputs the fresh comparison can actually honor.
+
+    The historical runner sizes whole shares, limits liquidity and charges
+    delivery fees from a fixed ₹10 lakh starting account and supports exactly
+    the standard tariff (25 bps configuration) and the +25 bps round-trip
+    stress arm (50 bps configuration).  Anything else is rejected explicitly
+    instead of silently producing a different account or cost experiment.
+    """
+    if (
+        not isinstance(cost_bps, (int, float))
+        or isinstance(cost_bps, bool)
+        or not isfinite(float(cost_bps))
+        or float(cost_bps) not in SUPPORTED_COST_BPS
+    ):
+        raise ValueError(
+            "unsupported cost_bps; supported values are 25 (standard modeled "
+            f"delivery tariff) and 50 (+25 bps stress), got {cost_bps!r}"
+        )
+    if (
+        not isinstance(capital_inr, (int, float))
+        or isinstance(capital_inr, bool)
+        or not isfinite(float(capital_inr))
+        or float(capital_inr) != SUPPORTED_CAPITAL_INR
+    ):
+        raise ValueError(
+            "unsupported capital_inr; the fresh rotation replay is valid only "
+            f"at the fixed 1,000,000 account, got {capital_inr!r}"
+        )
+    if options:
+        raise ValueError(
+            f"rotation research profiles do not support options: {sorted(options)}"
+        )
+    return SUPPORTED_COST_BPS[float(cost_bps)]
 
 
 def _fixture_panel(days: int = 36):
@@ -114,7 +157,9 @@ def _metrics(dates, curve, fills):
     }
 
 
-def _run_fixture(engine_profile: str) -> dict[str, Any]:
+def _run_fixture(
+    engine_profile: str, *, extra_round_trip_bps: int = 0
+) -> dict[str, Any]:
     panel = _fixture_panel()
     dates = panel[-1]
     weights = {"A": 0.1, "B": 0.1}
@@ -122,14 +167,18 @@ def _run_fixture(engine_profile: str) -> dict[str, Any]:
     fills: list[tuple[Any, ...]] = []
     if engine_profile == "selective-sizing-pooled":
         securities = {
-            "A": ("ISA", "Company A", "EQ"),
-            "B": ("ISB", "Company B", "EQ"),
-            "C": ("ISC", "Company C", "EQ"),
+            "A": ("INE0001A0101", "Company A", "EQ"),
+            "B": ("INE0002A0101", "Company B", "EQ"),
+            "C": ("INE0003A0101", "Company C", "EQ"),
         }
         execution = delivery_costs.DeliveryExecution(
-            fills, {k: v[0] for k, v in securities.items()}, extra_bps=25
+            fills,
+            {k: v[0] for k, v in securities.items()},
+            extra_bps=extra_round_trip_bps,
         )
-        planner = pooled.SelectivePooledPlanner(execution, securities, panel[2])
+        planner = pooled.SelectivePooledPlanner(
+            execution, securities, panel[2], panel[2]
+        )
         review = _fixture_review(engine_profile, panel)
         schedule = dict.fromkeys(dates, 0)
 
@@ -169,7 +218,9 @@ def _run_fixture(engine_profile: str) -> dict[str, Any]:
         schedule = research.daily_rank_first_schedule(dates)
         review = _fixture_review(engine_profile, panel)
         execution = delivery_costs.DeliveryExecution(
-            fills, {"A": "ISA", "B": "ISB", "C": "ISC"}, extra_bps=25
+            fills,
+            {"A": "INE0001A0101", "B": "INE0002A0101", "C": "INE0003A0101"},
+            extra_bps=extra_round_trip_bps,
         )
         budget = precommitted.LiquidityBudget(lambda s, d: 1e9, 0.005)
         curve, fills = research.matrix_account(
@@ -198,7 +249,7 @@ def _run_fixture(engine_profile: str) -> dict[str, Any]:
             {},
             orders,
             "breadth_buffer",
-            25,
+            50 if extra_round_trip_bps else 25,
             1_000_000,
             None,
             review_schedule=schedule,
@@ -236,7 +287,7 @@ def _run_fixture(engine_profile: str) -> dict[str, Any]:
             {},
             orders,
             model,
-            25,
+            50 if extra_round_trip_bps else 25,
             1_000_000,
             None,
             reserve_by_rank=True,
@@ -268,9 +319,23 @@ def run_profile(
     capital_inr: float = 1_000_000.0,
     options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    extra = validate_settings(cost_bps, capital_inr, options)
     if fixture:
-        result = _run_fixture(engine_profile)
+        result = _run_fixture(engine_profile, extra_round_trip_bps=extra)
         result["universe"] = universe
+        result["effective_settings"] = {
+            "mode": "synthetic_fixture",
+            "fixture": True,
+            "capital_inr": SUPPORTED_CAPITAL_INR,
+            "cost_bps": float(cost_bps),
+            "extra_round_trip_bps": extra,
+            "delivery_tariff": delivery_costs.TARIFF,
+            "basis": (
+                "synthetic fixture dispatch proof only; not historical cost or "
+                "performance evidence"
+            ),
+            "options": {},
+        }
         return result
     if engine_profile in {
         "rank-first-daily",
@@ -290,6 +355,22 @@ def run_profile(
             "status": "HISTORICAL_COMPLETE",
             "synthetic": False,
             "metrics": metrics,
+            "effective_settings": {
+                "mode": "historical_replay",
+                "fixture": False,
+                "capital_inr": SUPPORTED_CAPITAL_INR,
+                "cost_bps": float(cost_bps),
+                "extra_round_trip_bps": extra,
+                "delivery_tariff": delivery_costs.TARIFF,
+                "starting_cash_inr": SUPPORTED_CAPITAL_INR,
+                "window": list(SUPPORTED_WINDOW),
+                "basis": (
+                    "modeled Angel One NSE delivery tariff on retained "
+                    "reconstructed adjusted prices; whole shares and 0.5% "
+                    "prior-20-session participation cap"
+                ),
+                "options": {},
+            },
             "research_only": True,
             "orders": [],
         }
@@ -306,14 +387,16 @@ def run_daily_universe_comparison(
 ):
     """Fresh matched daily profile replay for Nifty 200 and Nifty 500.
 
-    Standard modeled Angel One delivery costs are used; the +25 bps stress
-    arm is selected with cost_bps >= 50. Both universes and cost arms are
-    returned by the shared runner so a caller can inspect parity directly.
+    Supported values are exactly ``cost_bps=25`` (standard modeled Angel One
+    delivery tariff) and ``cost_bps=50`` (+25 bps round-trip stress), with the
+    fixed ₹10,00,000 account; anything else is rejected explicitly. Both
+    universes and cost arms are returned by the shared runner so a caller can
+    inspect parity directly.
     """
+    extra = validate_settings(cost_bps, capital_inr, None)
     root = Path(storage_root).resolve()
     universes = (universe,) if universe else ("NIFTY_500", "NIFTY_200")
     payload = comparison.run(root, universes=universes)
-    extra = 25 if float(cost_bps) >= 50 else 0
     names = {
         "rank-first-daily": "rank-first-daily",
         "selective-sizing-pooled": "selective-sizing-pooled",

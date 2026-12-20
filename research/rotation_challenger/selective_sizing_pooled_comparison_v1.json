@@ -54,7 +54,17 @@
   },
   "method": {
     "caps": "10% issuer entry, 25% sector, at most 2 names per industry, 0.5% prior-20-session participation",
+    "classification_mapping": "static Industry column from the retained October 2026 snapshot",
+    "classification_proxy": "Only the retained October 2026 Industry snapshot is available; no independent dated sector classification exists for 2015-2026, so the same Industry label is used as the 25% sector-cap proxy and disclosed for all affected sessions. Proxy runs remain exploratory.",
+    "classification_proxy_affected_dates": [
+      "2015-01-01",
+      "2026-12-14"
+    ],
+    "classification_proxy_affected_sessions": 2961,
+    "classification_proxy_exploratory": true,
+    "classification_sector_is_industry_proxy": true,
     "costs": "modeled Angel One NSE delivery tariff, standard and +25 bps round-trip stress",
+    "issuer_identity": "verified NSE issuer code ISIN[3:7] from a valid INE/IN9 ISIN; values aggregated across securities sharing the code; missing/unverified identity fails closed",
     "pooled_identity": "selective-sizing-pooled",
     "pooled_ledger": "one shared cash/holdings ledger, one review every session",
     "reference": "matched rank-first-daily control curve per universe and cost, decision-close lagged to next open",
@@ -3522,6 +3532,7 @@
             "invested_value_inr": 197582.85
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": null,
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": null,
@@ -3536,7 +3547,44 @@
           "median_invested_pct": 79.4684556181293,
           "shortfall_attribution_available": false,
           "shortfall_causes_all_closes": null,
-          "time_to_95_sessions_from_start": 24
+          "time_to_95_sessions_from_start": 24,
+          "turnover_fee_audit": {
+            "average_nav_inr": 1538911.1876111522,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 2596
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 1990
+              },
+              "selection_entry_exit:entry": {
+                "fills": 3623
+              },
+              "selection_entry_exit:exit": {
+                "fills": 3584
+              }
+            },
+            "days_with_fills": 2548,
+            "fees_bps_of_average_nav_per_year": 351.0590795701079,
+            "fees_bps_of_turnover": 24.10379804046027,
+            "fees_inr": 645783.9893072352,
+            "fills": 11793,
+            "gross_turnover_inr": 267917938.99999994,
+            "rebalancing_add_trim": {
+              "fees_inr": 232417.846161605,
+              "fills": 4586,
+              "share_of_turnover_pct": 34.22738480008983,
+              "turnover_inr": 91701303.92999993
+            },
+            "selection_entry_exit": {
+              "fees_inr": 413366.14314562915,
+              "fills": 7207,
+              "share_of_turnover_pct": 65.77261519991022,
+              "turnover_inr": 176216635.07000017
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 14.564471498675248
+          }
         },
         "win_rate_pct": 45.24929444967074
       },
@@ -6993,6 +7041,7 @@
             "invested_value_inr": 197582.85
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": null,
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": null,
@@ -7007,7 +7056,44 @@
           "median_invested_pct": 79.24844122511354,
           "shortfall_attribution_available": false,
           "shortfall_causes_all_closes": null,
-          "time_to_95_sessions_from_start": 24
+          "time_to_95_sessions_from_start": 24,
+          "turnover_fee_audit": {
+            "average_nav_inr": 1334379.0537740765,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 2605
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 1986
+              },
+              "selection_entry_exit:entry": {
+                "fills": 3614
+              },
+              "selection_entry_exit:exit": {
+                "fills": 3575
+              }
+            },
+            "days_with_fills": 2534,
+            "fees_bps_of_average_nav_per_year": 557.2624180377125,
+            "fees_bps_of_turnover": 38.238504608253706,
+            "fees_inr": 888858.189031946,
+            "fills": 11780,
+            "gross_turnover_inr": 232451085.13999987,
+            "rebalancing_add_trim": {
+              "fees_inr": 312751.366665654,
+              "fills": 4591,
+              "share_of_turnover_pct": 34.00191033412357,
+              "turnover_inr": 79037809.53999999
+            },
+            "selection_entry_exit": {
+              "fees_inr": 576106.822366294,
+              "fills": 7189,
+              "share_of_turnover_pct": 65.99808966587655,
+              "turnover_inr": 153413275.60000014
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 14.573331874422424
+          }
         },
         "win_rate_pct": 43.461900282220135
       },
@@ -10678,6 +10764,273 @@
             "invested_value_inr": 798922.4500000001
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": {
+            "actual_first_open_fills": 10,
+            "components_excluding_fee_add_to_capital_before_fee_inr": 201077.54999999993,
+            "components_inr": {
+              "cash_reservation_clipping_inr": 0.0,
+              "fees_inr": -1184.6453106647,
+              "pooled_cap_clipping_inr": 0.0,
+              "review_close_to_open_price_move_inr": -1796.5,
+              "review_equity_gap_inr": 0.0,
+              "strategy_weight_shortfall_inr": 199999.99999999977,
+              "unfilled_reservation_or_execution_inr": 0.0,
+              "whole_share_rounding_inr": 2874.050000000163
+            },
+            "components_pct_starting_equity": {
+              "cash_reservation_clipping_inr": 0.0,
+              "fees_inr": -0.11846453106647,
+              "pooled_cap_clipping_inr": 0.0,
+              "review_close_to_open_price_move_inr": -0.17965,
+              "review_equity_gap_inr": 0.0,
+              "strategy_weight_shortfall_inr": 19.99999999999998,
+              "unfilled_reservation_or_execution_inr": 0.0,
+              "whole_share_rounding_inr": 0.2874050000000163
+            },
+            "fees_inr": 1184.6453106647,
+            "first_open_session": "2015-01-02",
+            "idle_cash_after_open_inr": 199892.90468933524,
+            "invested_at_open_inr": 798922.4500000001,
+            "invested_pct_at_open": 79.98700122591642,
+            "method": "additive exact reserve-to-fill waterfall; components sum to post-fill cash",
+            "per_symbol": {
+              "ADANIENT": {
+                "filled_open_inr": 80081.90000000001,
+                "filled_shares": 163,
+                "first_open": "2015-01-02",
+                "industry": "Metals & Mining",
+                "issuer": "423A",
+                "limit_inr": 504.7,
+                "open_anchor_inr": 491.3,
+                "open_status": "observed_open",
+                "quantity_cap": 163,
+                "quantity_cap_open_inr": 80081.90000000001,
+                "reason": "RESERVED",
+                "requested_close_inr": 79870.0,
+                "requested_open_inr": 80081.90000000001,
+                "requested_shares": 163,
+                "reserved_open_inr": 80081.90000000001,
+                "reserved_shares": 163,
+                "review": "2015-01-01",
+                "review_close_inr": 490.0,
+                "sector": "Metals & Mining"
+              },
+              "ASHOKLEY": {
+                "filled_open_inr": 80745.0,
+                "filled_shares": 1538,
+                "first_open": "2015-01-02",
+                "industry": "Capital Goods",
+                "issuer": "208A",
+                "limit_inr": 53.6,
+                "open_anchor_inr": 52.5,
+                "open_status": "observed_open",
+                "quantity_cap": 1538,
+                "quantity_cap_open_inr": 80745.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79976.0,
+                "requested_open_inr": 80745.0,
+                "requested_shares": 1538,
+                "reserved_open_inr": 80745.0,
+                "reserved_shares": 1538,
+                "review": "2015-01-01",
+                "review_close_inr": 52.0,
+                "sector": "Capital Goods"
+              },
+              "AUROPHARMA": {
+                "filled_open_inr": 78750.0,
+                "filled_shares": 70,
+                "first_open": "2015-01-02",
+                "industry": "Healthcare",
+                "issuer": "406A",
+                "limit_inr": 1160.95,
+                "open_anchor_inr": 1125.0,
+                "open_status": "observed_open",
+                "quantity_cap": 70,
+                "quantity_cap_open_inr": 78750.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 78897.0,
+                "requested_open_inr": 78750.0,
+                "requested_shares": 70,
+                "reserved_open_inr": 78750.0,
+                "reserved_shares": 70,
+                "review": "2015-01-01",
+                "review_close_inr": 1127.1,
+                "sector": "Healthcare"
+              },
+              "BHARATFORG": {
+                "filled_open_inr": 80133.75,
+                "filled_shares": 85,
+                "first_open": "2015-01-02",
+                "industry": "Automobile and Auto Components",
+                "issuer": "465A",
+                "limit_inr": 966.1,
+                "open_anchor_inr": 942.75,
+                "open_status": "observed_open",
+                "quantity_cap": 85,
+                "quantity_cap_open_inr": 80133.75,
+                "reason": "RESERVED",
+                "requested_close_inr": 79725.75,
+                "requested_open_inr": 80133.75,
+                "requested_shares": 85,
+                "reserved_open_inr": 80133.75,
+                "reserved_shares": 85,
+                "review": "2015-01-01",
+                "review_close_inr": 937.95,
+                "sector": "Automobile and Auto Components"
+              },
+              "HINDPETRO": {
+                "filled_open_inr": 79315.0,
+                "filled_shares": 145,
+                "first_open": "2015-01-02",
+                "industry": "Oil Gas & Consumable Fuels",
+                "issuer": "094A",
+                "limit_inr": 567.1,
+                "open_anchor_inr": 547.0,
+                "open_status": "observed_open",
+                "quantity_cap": 145,
+                "quantity_cap_open_inr": 79315.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79829.75,
+                "requested_open_inr": 79315.0,
+                "requested_shares": 145,
+                "reserved_open_inr": 79315.0,
+                "reserved_shares": 145,
+                "review": "2015-01-01",
+                "review_close_inr": 550.55,
+                "sector": "Oil Gas & Consumable Fuels"
+              },
+              "HINDUNILVR": {
+                "filled_open_inr": 79485.0,
+                "filled_shares": 105,
+                "first_open": "2015-01-02",
+                "industry": "Fast Moving Consumer Goods",
+                "issuer": "030A",
+                "limit_inr": 781.25,
+                "open_anchor_inr": 757.0,
+                "open_status": "observed_open",
+                "quantity_cap": 105,
+                "quantity_cap_open_inr": 79485.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79637.25,
+                "requested_open_inr": 79485.0,
+                "requested_shares": 105,
+                "reserved_open_inr": 79485.0,
+                "reserved_shares": 105,
+                "review": "2015-01-01",
+                "review_close_inr": 758.45,
+                "sector": "Fast Moving Consumer Goods"
+              },
+              "INDUSINDBK": {
+                "filled_open_inr": 79968.0,
+                "filled_shares": 98,
+                "first_open": "2015-01-02",
+                "industry": "Financial Services",
+                "issuer": "095A",
+                "limit_inr": 836.4,
+                "open_anchor_inr": 816.0,
+                "open_status": "observed_open",
+                "quantity_cap": 98,
+                "quantity_cap_open_inr": 79968.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79576.0,
+                "requested_open_inr": 79968.0,
+                "requested_shares": 98,
+                "reserved_open_inr": 79968.0,
+                "reserved_shares": 98,
+                "review": "2015-01-01",
+                "review_close_inr": 812.0,
+                "sector": "Financial Services"
+              },
+              "LICHSGFIN": {
+                "filled_open_inr": 80389.4,
+                "filled_shares": 182,
+                "first_open": "2015-01-02",
+                "industry": "Financial Services",
+                "issuer": "115A",
+                "limit_inr": 451.25,
+                "open_anchor_inr": 441.7,
+                "open_status": "observed_open",
+                "quantity_cap": 182,
+                "quantity_cap_open_inr": 80389.4,
+                "reason": "RESERVED",
+                "requested_close_inr": 79734.2,
+                "requested_open_inr": 80389.4,
+                "requested_shares": 182,
+                "reserved_open_inr": 80389.4,
+                "reserved_shares": 182,
+                "review": "2015-01-01",
+                "review_close_inr": 438.1,
+                "sector": "Financial Services"
+              },
+              "TVSMOTOR": {
+                "filled_open_inr": 80640.0,
+                "filled_shares": 288,
+                "first_open": "2015-01-02",
+                "industry": "Automobile and Auto Components",
+                "issuer": "494B",
+                "limit_inr": 285.9,
+                "open_anchor_inr": 280.0,
+                "open_status": "observed_open",
+                "quantity_cap": 288,
+                "quantity_cap_open_inr": 80640.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79934.40000000001,
+                "requested_open_inr": 80640.0,
+                "requested_shares": 288,
+                "reserved_open_inr": 80640.0,
+                "reserved_shares": 288,
+                "review": "2015-01-01",
+                "review_close_inr": 277.55,
+                "sector": "Automobile and Auto Components"
+              },
+              "VOLTAS": {
+                "filled_open_inr": 79414.4,
+                "filled_shares": 332,
+                "first_open": "2015-01-02",
+                "industry": "Consumer Durables",
+                "issuer": "226A",
+                "limit_inr": 248.05,
+                "open_anchor_inr": 239.2,
+                "open_status": "observed_open",
+                "quantity_cap": 332,
+                "quantity_cap_open_inr": 79414.4,
+                "reason": "RESERVED",
+                "requested_close_inr": 79945.6,
+                "requested_open_inr": 79414.4,
+                "requested_shares": 332,
+                "reserved_open_inr": 79414.4,
+                "reserved_shares": 332,
+                "review": "2015-01-01",
+                "review_close_inr": 240.8,
+                "sector": "Consumer Durables"
+              }
+            },
+            "regime": [
+              "bear",
+              61,
+              61,
+              -2.5770957000144876
+            ],
+            "reservation_budget_inr": 1000000.0,
+            "review_equity_inr": 1000000.0,
+            "review_session": "2015-01-01",
+            "starting_equity_inr": 1000000.0,
+            "strategy_weight_shortfall_detail": "weak_market_bear_target_reduction",
+            "target_names": 10,
+            "target_weight_sum_pct": 80.00000000000003,
+            "weights": {
+              "ADANIENT": 0.08000000000000002,
+              "ASHOKLEY": 0.08000000000000002,
+              "AUROPHARMA": 0.08000000000000002,
+              "BHARATFORG": 0.08000000000000002,
+              "HINDPETRO": 0.08000000000000002,
+              "HINDUNILVR": 0.08000000000000002,
+              "INDUSINDBK": 0.08000000000000002,
+              "LICHSGFIN": 0.08000000000000002,
+              "TVSMOTOR": 0.08000000000000002,
+              "VOLTAS": 0.08000000000000002
+            }
+          },
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": {
@@ -10703,7 +11056,44 @@
             "opening_liquidity_or_price_limit_partial_fill": 2,
             "weak_market_or_breadth_risk_reduction": 1022
           },
-          "time_to_95_sessions_from_start": 13
+          "time_to_95_sessions_from_start": 13,
+          "turnover_fee_audit": {
+            "average_nav_inr": 1407048.6088837737,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 1421
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 943
+              },
+              "selection_entry_exit:entry": {
+                "fills": 1743
+              },
+              "selection_entry_exit:exit": {
+                "fills": 1734
+              }
+            },
+            "days_with_fills": 1804,
+            "fees_bps_of_average_nav_per_year": 434.4978983672163,
+            "fees_bps_of_turnover": 15.217980577988003,
+            "fees_inr": 730786.1165417134,
+            "fills": 5841,
+            "gross_turnover_inr": 480212280.9899997,
+            "rebalancing_add_trim": {
+              "fees_inr": 264877.32607531734,
+              "fills": 2364,
+              "share_of_turnover_pct": 34.57877175645533,
+              "turnover_inr": 166051508.5899999
+            },
+            "selection_entry_exit": {
+              "fees_inr": 465908.79046639503,
+              "fills": 3477,
+              "share_of_turnover_pct": 65.42122824354472,
+              "turnover_inr": 314160772.40000004
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 28.55161341155174
+          }
         },
         "win_rate_pct": 45.905420991926185
       },
@@ -14375,6 +14765,273 @@
             "invested_value_inr": 798922.4500000001
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": {
+            "actual_first_open_fills": 10,
+            "components_excluding_fee_add_to_capital_before_fee_inr": 201077.54999999993,
+            "components_inr": {
+              "cash_reservation_clipping_inr": 0.0,
+              "fees_inr": -2183.2983731647,
+              "pooled_cap_clipping_inr": 0.0,
+              "review_close_to_open_price_move_inr": -1796.5,
+              "review_equity_gap_inr": 0.0,
+              "strategy_weight_shortfall_inr": 199999.99999999977,
+              "unfilled_reservation_or_execution_inr": 0.0,
+              "whole_share_rounding_inr": 2874.050000000163
+            },
+            "components_pct_starting_equity": {
+              "cash_reservation_clipping_inr": 0.0,
+              "fees_inr": -0.21832983731647,
+              "pooled_cap_clipping_inr": 0.0,
+              "review_close_to_open_price_move_inr": -0.17965,
+              "review_equity_gap_inr": 0.0,
+              "strategy_weight_shortfall_inr": 19.99999999999998,
+              "unfilled_reservation_or_execution_inr": 0.0,
+              "whole_share_rounding_inr": 0.2874050000000163
+            },
+            "fees_inr": 2183.2983731647,
+            "first_open_session": "2015-01-02",
+            "idle_cash_after_open_inr": 198894.25162683523,
+            "invested_at_open_inr": 798922.4500000001,
+            "invested_pct_at_open": 80.0670552715184,
+            "method": "additive exact reserve-to-fill waterfall; components sum to post-fill cash",
+            "per_symbol": {
+              "ADANIENT": {
+                "filled_open_inr": 80081.90000000001,
+                "filled_shares": 163,
+                "first_open": "2015-01-02",
+                "industry": "Metals & Mining",
+                "issuer": "423A",
+                "limit_inr": 504.7,
+                "open_anchor_inr": 491.3,
+                "open_status": "observed_open",
+                "quantity_cap": 163,
+                "quantity_cap_open_inr": 80081.90000000001,
+                "reason": "RESERVED",
+                "requested_close_inr": 79870.0,
+                "requested_open_inr": 80081.90000000001,
+                "requested_shares": 163,
+                "reserved_open_inr": 80081.90000000001,
+                "reserved_shares": 163,
+                "review": "2015-01-01",
+                "review_close_inr": 490.0,
+                "sector": "Metals & Mining"
+              },
+              "ASHOKLEY": {
+                "filled_open_inr": 80745.0,
+                "filled_shares": 1538,
+                "first_open": "2015-01-02",
+                "industry": "Capital Goods",
+                "issuer": "208A",
+                "limit_inr": 53.6,
+                "open_anchor_inr": 52.5,
+                "open_status": "observed_open",
+                "quantity_cap": 1538,
+                "quantity_cap_open_inr": 80745.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79976.0,
+                "requested_open_inr": 80745.0,
+                "requested_shares": 1538,
+                "reserved_open_inr": 80745.0,
+                "reserved_shares": 1538,
+                "review": "2015-01-01",
+                "review_close_inr": 52.0,
+                "sector": "Capital Goods"
+              },
+              "AUROPHARMA": {
+                "filled_open_inr": 78750.0,
+                "filled_shares": 70,
+                "first_open": "2015-01-02",
+                "industry": "Healthcare",
+                "issuer": "406A",
+                "limit_inr": 1160.95,
+                "open_anchor_inr": 1125.0,
+                "open_status": "observed_open",
+                "quantity_cap": 70,
+                "quantity_cap_open_inr": 78750.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 78897.0,
+                "requested_open_inr": 78750.0,
+                "requested_shares": 70,
+                "reserved_open_inr": 78750.0,
+                "reserved_shares": 70,
+                "review": "2015-01-01",
+                "review_close_inr": 1127.1,
+                "sector": "Healthcare"
+              },
+              "BHARATFORG": {
+                "filled_open_inr": 80133.75,
+                "filled_shares": 85,
+                "first_open": "2015-01-02",
+                "industry": "Automobile and Auto Components",
+                "issuer": "465A",
+                "limit_inr": 966.1,
+                "open_anchor_inr": 942.75,
+                "open_status": "observed_open",
+                "quantity_cap": 85,
+                "quantity_cap_open_inr": 80133.75,
+                "reason": "RESERVED",
+                "requested_close_inr": 79725.75,
+                "requested_open_inr": 80133.75,
+                "requested_shares": 85,
+                "reserved_open_inr": 80133.75,
+                "reserved_shares": 85,
+                "review": "2015-01-01",
+                "review_close_inr": 937.95,
+                "sector": "Automobile and Auto Components"
+              },
+              "HINDPETRO": {
+                "filled_open_inr": 79315.0,
+                "filled_shares": 145,
+                "first_open": "2015-01-02",
+                "industry": "Oil Gas & Consumable Fuels",
+                "issuer": "094A",
+                "limit_inr": 567.1,
+                "open_anchor_inr": 547.0,
+                "open_status": "observed_open",
+                "quantity_cap": 145,
+                "quantity_cap_open_inr": 79315.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79829.75,
+                "requested_open_inr": 79315.0,
+                "requested_shares": 145,
+                "reserved_open_inr": 79315.0,
+                "reserved_shares": 145,
+                "review": "2015-01-01",
+                "review_close_inr": 550.55,
+                "sector": "Oil Gas & Consumable Fuels"
+              },
+              "HINDUNILVR": {
+                "filled_open_inr": 79485.0,
+                "filled_shares": 105,
+                "first_open": "2015-01-02",
+                "industry": "Fast Moving Consumer Goods",
+                "issuer": "030A",
+                "limit_inr": 781.25,
+                "open_anchor_inr": 757.0,
+                "open_status": "observed_open",
+                "quantity_cap": 105,
+                "quantity_cap_open_inr": 79485.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79637.25,
+                "requested_open_inr": 79485.0,
+                "requested_shares": 105,
+                "reserved_open_inr": 79485.0,
+                "reserved_shares": 105,
+                "review": "2015-01-01",
+                "review_close_inr": 758.45,
+                "sector": "Fast Moving Consumer Goods"
+              },
+              "INDUSINDBK": {
+                "filled_open_inr": 79968.0,
+                "filled_shares": 98,
+                "first_open": "2015-01-02",
+                "industry": "Financial Services",
+                "issuer": "095A",
+                "limit_inr": 836.4,
+                "open_anchor_inr": 816.0,
+                "open_status": "observed_open",
+                "quantity_cap": 98,
+                "quantity_cap_open_inr": 79968.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79576.0,
+                "requested_open_inr": 79968.0,
+                "requested_shares": 98,
+                "reserved_open_inr": 79968.0,
+                "reserved_shares": 98,
+                "review": "2015-01-01",
+                "review_close_inr": 812.0,
+                "sector": "Financial Services"
+              },
+              "LICHSGFIN": {
+                "filled_open_inr": 80389.4,
+                "filled_shares": 182,
+                "first_open": "2015-01-02",
+                "industry": "Financial Services",
+                "issuer": "115A",
+                "limit_inr": 451.25,
+                "open_anchor_inr": 441.7,
+                "open_status": "observed_open",
+                "quantity_cap": 182,
+                "quantity_cap_open_inr": 80389.4,
+                "reason": "RESERVED",
+                "requested_close_inr": 79734.2,
+                "requested_open_inr": 80389.4,
+                "requested_shares": 182,
+                "reserved_open_inr": 80389.4,
+                "reserved_shares": 182,
+                "review": "2015-01-01",
+                "review_close_inr": 438.1,
+                "sector": "Financial Services"
+              },
+              "TVSMOTOR": {
+                "filled_open_inr": 80640.0,
+                "filled_shares": 288,
+                "first_open": "2015-01-02",
+                "industry": "Automobile and Auto Components",
+                "issuer": "494B",
+                "limit_inr": 285.9,
+                "open_anchor_inr": 280.0,
+                "open_status": "observed_open",
+                "quantity_cap": 288,
+                "quantity_cap_open_inr": 80640.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79934.40000000001,
+                "requested_open_inr": 80640.0,
+                "requested_shares": 288,
+                "reserved_open_inr": 80640.0,
+                "reserved_shares": 288,
+                "review": "2015-01-01",
+                "review_close_inr": 277.55,
+                "sector": "Automobile and Auto Components"
+              },
+              "VOLTAS": {
+                "filled_open_inr": 79414.4,
+                "filled_shares": 332,
+                "first_open": "2015-01-02",
+                "industry": "Consumer Durables",
+                "issuer": "226A",
+                "limit_inr": 248.05,
+                "open_anchor_inr": 239.2,
+                "open_status": "observed_open",
+                "quantity_cap": 332,
+                "quantity_cap_open_inr": 79414.4,
+                "reason": "RESERVED",
+                "requested_close_inr": 79945.6,
+                "requested_open_inr": 79414.4,
+                "requested_shares": 332,
+                "reserved_open_inr": 79414.4,
+                "reserved_shares": 332,
+                "review": "2015-01-01",
+                "review_close_inr": 240.8,
+                "sector": "Consumer Durables"
+              }
+            },
+            "regime": [
+              "bear",
+              61,
+              61,
+              -2.5770957000144876
+            ],
+            "reservation_budget_inr": 1000000.0,
+            "review_equity_inr": 1000000.0,
+            "review_session": "2015-01-01",
+            "starting_equity_inr": 1000000.0,
+            "strategy_weight_shortfall_detail": "weak_market_bear_target_reduction",
+            "target_names": 10,
+            "target_weight_sum_pct": 80.00000000000003,
+            "weights": {
+              "ADANIENT": 0.08000000000000002,
+              "ASHOKLEY": 0.08000000000000002,
+              "AUROPHARMA": 0.08000000000000002,
+              "BHARATFORG": 0.08000000000000002,
+              "HINDPETRO": 0.08000000000000002,
+              "HINDUNILVR": 0.08000000000000002,
+              "INDUSINDBK": 0.08000000000000002,
+              "LICHSGFIN": 0.08000000000000002,
+              "TVSMOTOR": 0.08000000000000002,
+              "VOLTAS": 0.08000000000000002
+            }
+          },
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": {
@@ -14402,7 +15059,44 @@
             "opening_liquidity_or_price_limit_partial_fill": 1,
             "weak_market_or_breadth_risk_reduction": 1021
           },
-          "time_to_95_sessions_from_start": 13
+          "time_to_95_sessions_from_start": 13,
+          "turnover_fee_audit": {
+            "average_nav_inr": 1055697.5715171152,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 1433
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 957
+              },
+              "selection_entry_exit:entry": {
+                "fills": 1737
+              },
+              "selection_entry_exit:exit": {
+                "fills": 1728
+              }
+            },
+            "days_with_fills": 1812,
+            "fees_bps_of_average_nav_per_year": 839.1733209246665,
+            "fees_bps_of_turnover": 28.997383043262065,
+            "fees_inr": 1058972.537348104,
+            "fills": 5855,
+            "gross_turnover_inr": 365195899.1499995,
+            "rebalancing_add_trim": {
+              "fees_inr": 381347.8256736473,
+              "fills": 2390,
+              "share_of_turnover_pct": 34.92259916303615,
+              "turnover_inr": 127535900.02000009
+            },
+            "selection_entry_exit": {
+              "fees_inr": 677624.7116744565,
+              "fills": 3465,
+              "share_of_turnover_pct": 65.07740083696406,
+              "turnover_inr": 237659999.13000017
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 28.93962257465367
+          }
         },
         "win_rate_pct": 42.476851851851855
       },
@@ -18073,6 +18767,7 @@
             "invested_value_inr": 197582.85
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": null,
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": null,
@@ -18087,7 +18782,44 @@
           "median_invested_pct": 80.40532246060694,
           "shortfall_attribution_available": false,
           "shortfall_causes_all_closes": null,
-          "time_to_95_sessions_from_start": 24
+          "time_to_95_sessions_from_start": 24,
+          "turnover_fee_audit": {
+            "average_nav_inr": 1558567.5704903763,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 2620
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 1954
+              },
+              "selection_entry_exit:entry": {
+                "fills": 3611
+              },
+              "selection_entry_exit:exit": {
+                "fills": 3572
+              }
+            },
+            "days_with_fills": 2558,
+            "fees_bps_of_average_nav_per_year": 347.937129117719,
+            "fees_bps_of_turnover": 23.898266606875794,
+            "fees_inr": 648216.2558713584,
+            "fills": 11757,
+            "gross_turnover_inr": 271239862.92999995,
+            "rebalancing_add_trim": {
+              "fees_inr": 231817.9208672166,
+              "fills": 4574,
+              "share_of_turnover_pct": 33.81126960076218,
+              "turnover_inr": 91709641.32000007
+            },
+            "selection_entry_exit": {
+              "fees_inr": 416398.3350041433,
+              "fills": 7183,
+              "share_of_turnover_pct": 66.18873039923797,
+              "turnover_inr": 179530221.61000025
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 14.559094801361605
+          }
         },
         "win_rate_pct": 45.33459000942507
       },
@@ -21759,6 +22491,7 @@
             "invested_value_inr": 197582.85
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": null,
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": null,
@@ -21773,7 +22506,44 @@
           "median_invested_pct": 80.39376956668788,
           "shortfall_attribution_available": false,
           "shortfall_causes_all_closes": null,
-          "time_to_95_sessions_from_start": 24
+          "time_to_95_sessions_from_start": 24,
+          "turnover_fee_audit": {
+            "average_nav_inr": 1315968.0362370324,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 2641
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 1954
+              },
+              "selection_entry_exit:entry": {
+                "fills": 3605
+              },
+              "selection_entry_exit:exit": {
+                "fills": 3566
+              }
+            },
+            "days_with_fills": 2562,
+            "fees_bps_of_average_nav_per_year": 558.9381226600046,
+            "fees_bps_of_turnover": 38.34631388756273,
+            "fees_inr": 879230.1645878968,
+            "fills": 11766,
+            "gross_turnover_inr": 229286748.96000028,
+            "rebalancing_add_trim": {
+              "fees_inr": 308760.77538540366,
+              "fills": 4595,
+              "share_of_turnover_pct": 33.913794884660106,
+              "turnover_inr": 77759837.74000002
+            },
+            "selection_entry_exit": {
+              "fees_inr": 570469.3892024946,
+              "fills": 7171,
+              "share_of_turnover_pct": 66.08620511533995,
+              "turnover_inr": 151526911.22000036
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 14.576058713202448
+          }
         },
         "win_rate_pct": 42.15500945179584
       }
@@ -25232,6 +26002,7 @@
             "invested_value_inr": 197375.85
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": null,
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": null,
@@ -25246,7 +26017,44 @@
           "median_invested_pct": 75.63394665945458,
           "shortfall_attribution_available": false,
           "shortfall_causes_all_closes": null,
-          "time_to_95_sessions_from_start": 13
+          "time_to_95_sessions_from_start": 13,
+          "turnover_fee_audit": {
+            "average_nav_inr": 2356924.0415310143,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 2657
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 1974
+              },
+              "selection_entry_exit:entry": {
+                "fills": 4058
+              },
+              "selection_entry_exit:exit": {
+                "fills": 4018
+              }
+            },
+            "days_with_fills": 2603,
+            "fees_bps_of_average_nav_per_year": 317.25334240325634,
+            "fees_bps_of_turnover": 19.87608876095587,
+            "fees_inr": 893810.1855805313,
+            "fills": 12707,
+            "gross_turnover_inr": 449691182.37,
+            "rebalancing_add_trim": {
+              "fees_inr": 297582.03359017667,
+              "fills": 4631,
+              "share_of_turnover_pct": 31.314033107755712,
+              "turnover_inr": 140816445.72999993
+            },
+            "selection_entry_exit": {
+              "fees_inr": 596228.1519903576,
+              "fills": 8076,
+              "share_of_turnover_pct": 68.68596689224427,
+              "turnover_inr": 308874736.64
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 15.961557941241514
+          }
         },
         "win_rate_pct": 46.885245901639344
       },
@@ -28703,6 +29511,7 @@
             "invested_value_inr": 197375.85
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": null,
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": null,
@@ -28717,7 +29526,44 @@
           "median_invested_pct": 75.81543560848061,
           "shortfall_attribution_available": false,
           "shortfall_causes_all_closes": null,
-          "time_to_95_sessions_from_start": 13
+          "time_to_95_sessions_from_start": 13,
+          "turnover_fee_audit": {
+            "average_nav_inr": 1999624.2059784667,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 2662
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 1972
+              },
+              "selection_entry_exit:entry": {
+                "fills": 4060
+              },
+              "selection_entry_exit:exit": {
+                "fills": 4020
+              }
+            },
+            "days_with_fills": 2606,
+            "fees_bps_of_average_nav_per_year": 538.9452792691216,
+            "fees_bps_of_turnover": 33.81505162066029,
+            "fees_inr": 1288209.6980311994,
+            "fills": 12714,
+            "gross_turnover_inr": 380957483.80999964,
+            "rebalancing_add_trim": {
+              "fees_inr": 420385.08069212787,
+              "fills": 4634,
+              "share_of_turnover_pct": 31.33450455577233,
+              "turnover_inr": 119371140.11999999
+            },
+            "selection_entry_exit": {
+              "fees_inr": 867824.6173390673,
+              "fills": 8080,
+              "share_of_turnover_pct": 68.66549544422776,
+              "turnover_inr": 261586343.69
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 15.938029174553655
+          }
         },
         "win_rate_pct": 45.58944765045342
       },
@@ -32384,6 +33230,273 @@
             "invested_value_inr": 799387.4500000001
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": {
+            "actual_first_open_fills": 10,
+            "components_excluding_fee_add_to_capital_before_fee_inr": 200612.54999999993,
+            "components_inr": {
+              "cash_reservation_clipping_inr": 0.0,
+              "fees_inr": -1185.1974544547,
+              "pooled_cap_clipping_inr": 0.0,
+              "review_close_to_open_price_move_inr": -2241.25,
+              "review_equity_gap_inr": 0.0,
+              "strategy_weight_shortfall_inr": 199999.99999999977,
+              "unfilled_reservation_or_execution_inr": 0.0,
+              "whole_share_rounding_inr": 2853.800000000163
+            },
+            "components_pct_starting_equity": {
+              "cash_reservation_clipping_inr": 0.0,
+              "fees_inr": -0.11851974544546999,
+              "pooled_cap_clipping_inr": 0.0,
+              "review_close_to_open_price_move_inr": -0.224125,
+              "review_equity_gap_inr": 0.0,
+              "strategy_weight_shortfall_inr": 19.99999999999998,
+              "unfilled_reservation_or_execution_inr": 0.0,
+              "whole_share_rounding_inr": 0.2853800000000163
+            },
+            "fees_inr": 1185.1974544547,
+            "first_open_session": "2015-01-02",
+            "idle_cash_after_open_inr": 199427.35254554523,
+            "invested_at_open_inr": 799387.4500000001,
+            "invested_pct_at_open": 80.03360061972535,
+            "method": "additive exact reserve-to-fill waterfall; components sum to post-fill cash",
+            "per_symbol": {
+              "ADANIENT": {
+                "filled_open_inr": 80081.90000000001,
+                "filled_shares": 163,
+                "first_open": "2015-01-02",
+                "industry": "Metals & Mining",
+                "issuer": "423A",
+                "limit_inr": 504.7,
+                "open_anchor_inr": 491.3,
+                "open_status": "observed_open",
+                "quantity_cap": 163,
+                "quantity_cap_open_inr": 80081.90000000001,
+                "reason": "RESERVED",
+                "requested_close_inr": 79870.0,
+                "requested_open_inr": 80081.90000000001,
+                "requested_shares": 163,
+                "reserved_open_inr": 80081.90000000001,
+                "reserved_shares": 163,
+                "review": "2015-01-01",
+                "review_close_inr": 490.0,
+                "sector": "Metals & Mining"
+              },
+              "ASHOKLEY": {
+                "filled_open_inr": 80745.0,
+                "filled_shares": 1538,
+                "first_open": "2015-01-02",
+                "industry": "Capital Goods",
+                "issuer": "208A",
+                "limit_inr": 53.6,
+                "open_anchor_inr": 52.5,
+                "open_status": "observed_open",
+                "quantity_cap": 1538,
+                "quantity_cap_open_inr": 80745.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79976.0,
+                "requested_open_inr": 80745.0,
+                "requested_shares": 1538,
+                "reserved_open_inr": 80745.0,
+                "reserved_shares": 1538,
+                "review": "2015-01-01",
+                "review_close_inr": 52.0,
+                "sector": "Capital Goods"
+              },
+              "AUROPHARMA": {
+                "filled_open_inr": 78750.0,
+                "filled_shares": 70,
+                "first_open": "2015-01-02",
+                "industry": "Healthcare",
+                "issuer": "406A",
+                "limit_inr": 1160.95,
+                "open_anchor_inr": 1125.0,
+                "open_status": "observed_open",
+                "quantity_cap": 70,
+                "quantity_cap_open_inr": 78750.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 78897.0,
+                "requested_open_inr": 78750.0,
+                "requested_shares": 70,
+                "reserved_open_inr": 78750.0,
+                "reserved_shares": 70,
+                "review": "2015-01-01",
+                "review_close_inr": 1127.1,
+                "sector": "Healthcare"
+              },
+              "BHARATFORG": {
+                "filled_open_inr": 80133.75,
+                "filled_shares": 85,
+                "first_open": "2015-01-02",
+                "industry": "Automobile and Auto Components",
+                "issuer": "465A",
+                "limit_inr": 966.1,
+                "open_anchor_inr": 942.75,
+                "open_status": "observed_open",
+                "quantity_cap": 85,
+                "quantity_cap_open_inr": 80133.75,
+                "reason": "RESERVED",
+                "requested_close_inr": 79725.75,
+                "requested_open_inr": 80133.75,
+                "requested_shares": 85,
+                "reserved_open_inr": 80133.75,
+                "reserved_shares": 85,
+                "review": "2015-01-01",
+                "review_close_inr": 937.95,
+                "sector": "Automobile and Auto Components"
+              },
+              "HINDPETRO": {
+                "filled_open_inr": 79315.0,
+                "filled_shares": 145,
+                "first_open": "2015-01-02",
+                "industry": "Oil Gas & Consumable Fuels",
+                "issuer": "094A",
+                "limit_inr": 567.1,
+                "open_anchor_inr": 547.0,
+                "open_status": "observed_open",
+                "quantity_cap": 145,
+                "quantity_cap_open_inr": 79315.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79829.75,
+                "requested_open_inr": 79315.0,
+                "requested_shares": 145,
+                "reserved_open_inr": 79315.0,
+                "reserved_shares": 145,
+                "review": "2015-01-01",
+                "review_close_inr": 550.55,
+                "sector": "Oil Gas & Consumable Fuels"
+              },
+              "INDUSINDBK": {
+                "filled_open_inr": 79968.0,
+                "filled_shares": 98,
+                "first_open": "2015-01-02",
+                "industry": "Financial Services",
+                "issuer": "095A",
+                "limit_inr": 836.4,
+                "open_anchor_inr": 816.0,
+                "open_status": "observed_open",
+                "quantity_cap": 98,
+                "quantity_cap_open_inr": 79968.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79576.0,
+                "requested_open_inr": 79968.0,
+                "requested_shares": 98,
+                "reserved_open_inr": 79968.0,
+                "reserved_shares": 98,
+                "review": "2015-01-01",
+                "review_close_inr": 812.0,
+                "sector": "Financial Services"
+              },
+              "LICHSGFIN": {
+                "filled_open_inr": 80389.4,
+                "filled_shares": 182,
+                "first_open": "2015-01-02",
+                "industry": "Financial Services",
+                "issuer": "115A",
+                "limit_inr": 451.25,
+                "open_anchor_inr": 441.7,
+                "open_status": "observed_open",
+                "quantity_cap": 182,
+                "quantity_cap_open_inr": 80389.4,
+                "reason": "RESERVED",
+                "requested_close_inr": 79734.2,
+                "requested_open_inr": 80389.4,
+                "requested_shares": 182,
+                "reserved_open_inr": 80389.4,
+                "reserved_shares": 182,
+                "review": "2015-01-01",
+                "review_close_inr": 438.1,
+                "sector": "Financial Services"
+              },
+              "TVSMOTOR": {
+                "filled_open_inr": 80640.0,
+                "filled_shares": 288,
+                "first_open": "2015-01-02",
+                "industry": "Automobile and Auto Components",
+                "issuer": "494B",
+                "limit_inr": 285.9,
+                "open_anchor_inr": 280.0,
+                "open_status": "observed_open",
+                "quantity_cap": 288,
+                "quantity_cap_open_inr": 80640.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79934.40000000001,
+                "requested_open_inr": 80640.0,
+                "requested_shares": 288,
+                "reserved_open_inr": 80640.0,
+                "reserved_shares": 288,
+                "review": "2015-01-01",
+                "review_close_inr": 277.55,
+                "sector": "Automobile and Auto Components"
+              },
+              "VOLTAS": {
+                "filled_open_inr": 79414.4,
+                "filled_shares": 332,
+                "first_open": "2015-01-02",
+                "industry": "Consumer Durables",
+                "issuer": "226A",
+                "limit_inr": 248.05,
+                "open_anchor_inr": 239.2,
+                "open_status": "observed_open",
+                "quantity_cap": 332,
+                "quantity_cap_open_inr": 79414.4,
+                "reason": "RESERVED",
+                "requested_close_inr": 79945.6,
+                "requested_open_inr": 79414.4,
+                "requested_shares": 332,
+                "reserved_open_inr": 79414.4,
+                "reserved_shares": 332,
+                "review": "2015-01-01",
+                "review_close_inr": 240.8,
+                "sector": "Consumer Durables"
+              },
+              "WOCKPHARMA": {
+                "filled_open_inr": 79950.0,
+                "filled_shares": 78,
+                "first_open": "2015-01-02",
+                "industry": "Healthcare",
+                "issuer": "049B",
+                "limit_inr": 1051.9,
+                "open_anchor_inr": 1025.0,
+                "open_status": "observed_open",
+                "quantity_cap": 78,
+                "quantity_cap_open_inr": 79950.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79657.5,
+                "requested_open_inr": 79950.0,
+                "requested_shares": 78,
+                "reserved_open_inr": 79950.0,
+                "reserved_shares": 78,
+                "review": "2015-01-01",
+                "review_close_inr": 1021.25,
+                "sector": "Healthcare"
+              }
+            },
+            "regime": [
+              "bear",
+              72,
+              72,
+              -2.572831698505288
+            ],
+            "reservation_budget_inr": 1000000.0,
+            "review_equity_inr": 1000000.0,
+            "review_session": "2015-01-01",
+            "starting_equity_inr": 1000000.0,
+            "strategy_weight_shortfall_detail": "weak_market_bear_target_reduction",
+            "target_names": 10,
+            "target_weight_sum_pct": 80.00000000000003,
+            "weights": {
+              "ADANIENT": 0.08000000000000002,
+              "ASHOKLEY": 0.08000000000000002,
+              "AUROPHARMA": 0.08000000000000002,
+              "BHARATFORG": 0.08000000000000002,
+              "HINDPETRO": 0.08000000000000002,
+              "INDUSINDBK": 0.08000000000000002,
+              "LICHSGFIN": 0.08000000000000002,
+              "TVSMOTOR": 0.08000000000000002,
+              "VOLTAS": 0.08000000000000002,
+              "WOCKPHARMA": 0.08000000000000002
+            }
+          },
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": {
@@ -32409,7 +33522,44 @@
             "mark_move_or_target_timing": 43,
             "weak_market_or_breadth_risk_reduction": 1122
           },
-          "time_to_95_sessions_from_start": 8
+          "time_to_95_sessions_from_start": 8,
+          "turnover_fee_audit": {
+            "average_nav_inr": 2592900.461069253,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 1382
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 861
+              },
+              "selection_entry_exit:entry": {
+                "fills": 1946
+              },
+              "selection_entry_exit:exit": {
+                "fills": 1936
+              }
+            },
+            "days_with_fills": 1895,
+            "fees_bps_of_average_nav_per_year": 423.46934520128,
+            "fees_bps_of_turnover": 13.200231533283382,
+            "fees_inr": 1312506.0957148513,
+            "fills": 6125,
+            "gross_turnover_inr": 994305359.2699996,
+            "rebalancing_add_trim": {
+              "fees_inr": 435695.73128482973,
+              "fills": 2243,
+              "share_of_turnover_pct": 32.15878450004124,
+              "turnover_inr": 319756517.76
+            },
+            "selection_entry_exit": {
+              "fees_inr": 876810.3644300232,
+              "fills": 3882,
+              "share_of_turnover_pct": 67.84121549995872,
+              "turnover_inr": 674548841.5099993
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 32.08044829619345
+          }
         },
         "win_rate_pct": 46.12603305785124
       },
@@ -36076,6 +37226,273 @@
             "invested_value_inr": 799387.4500000001
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": {
+            "actual_first_open_fills": 10,
+            "components_excluding_fee_add_to_capital_before_fee_inr": 200612.54999999993,
+            "components_inr": {
+              "cash_reservation_clipping_inr": 0.0,
+              "fees_inr": -2184.4317669547,
+              "pooled_cap_clipping_inr": 0.0,
+              "review_close_to_open_price_move_inr": -2241.25,
+              "review_equity_gap_inr": 0.0,
+              "strategy_weight_shortfall_inr": 199999.99999999977,
+              "unfilled_reservation_or_execution_inr": 0.0,
+              "whole_share_rounding_inr": 2853.800000000163
+            },
+            "components_pct_starting_equity": {
+              "cash_reservation_clipping_inr": 0.0,
+              "fees_inr": -0.21844317669547,
+              "pooled_cap_clipping_inr": 0.0,
+              "review_close_to_open_price_move_inr": -0.224125,
+              "review_equity_gap_inr": 0.0,
+              "strategy_weight_shortfall_inr": 19.99999999999998,
+              "unfilled_reservation_or_execution_inr": 0.0,
+              "whole_share_rounding_inr": 0.2853800000000163
+            },
+            "fees_inr": 2184.4317669547,
+            "first_open_session": "2015-01-02",
+            "idle_cash_after_open_inr": 198428.11823304524,
+            "invested_at_open_inr": 799387.4500000001,
+            "invested_pct_at_open": 80.11374801613626,
+            "method": "additive exact reserve-to-fill waterfall; components sum to post-fill cash",
+            "per_symbol": {
+              "ADANIENT": {
+                "filled_open_inr": 80081.90000000001,
+                "filled_shares": 163,
+                "first_open": "2015-01-02",
+                "industry": "Metals & Mining",
+                "issuer": "423A",
+                "limit_inr": 504.7,
+                "open_anchor_inr": 491.3,
+                "open_status": "observed_open",
+                "quantity_cap": 163,
+                "quantity_cap_open_inr": 80081.90000000001,
+                "reason": "RESERVED",
+                "requested_close_inr": 79870.0,
+                "requested_open_inr": 80081.90000000001,
+                "requested_shares": 163,
+                "reserved_open_inr": 80081.90000000001,
+                "reserved_shares": 163,
+                "review": "2015-01-01",
+                "review_close_inr": 490.0,
+                "sector": "Metals & Mining"
+              },
+              "ASHOKLEY": {
+                "filled_open_inr": 80745.0,
+                "filled_shares": 1538,
+                "first_open": "2015-01-02",
+                "industry": "Capital Goods",
+                "issuer": "208A",
+                "limit_inr": 53.6,
+                "open_anchor_inr": 52.5,
+                "open_status": "observed_open",
+                "quantity_cap": 1538,
+                "quantity_cap_open_inr": 80745.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79976.0,
+                "requested_open_inr": 80745.0,
+                "requested_shares": 1538,
+                "reserved_open_inr": 80745.0,
+                "reserved_shares": 1538,
+                "review": "2015-01-01",
+                "review_close_inr": 52.0,
+                "sector": "Capital Goods"
+              },
+              "AUROPHARMA": {
+                "filled_open_inr": 78750.0,
+                "filled_shares": 70,
+                "first_open": "2015-01-02",
+                "industry": "Healthcare",
+                "issuer": "406A",
+                "limit_inr": 1160.95,
+                "open_anchor_inr": 1125.0,
+                "open_status": "observed_open",
+                "quantity_cap": 70,
+                "quantity_cap_open_inr": 78750.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 78897.0,
+                "requested_open_inr": 78750.0,
+                "requested_shares": 70,
+                "reserved_open_inr": 78750.0,
+                "reserved_shares": 70,
+                "review": "2015-01-01",
+                "review_close_inr": 1127.1,
+                "sector": "Healthcare"
+              },
+              "BHARATFORG": {
+                "filled_open_inr": 80133.75,
+                "filled_shares": 85,
+                "first_open": "2015-01-02",
+                "industry": "Automobile and Auto Components",
+                "issuer": "465A",
+                "limit_inr": 966.1,
+                "open_anchor_inr": 942.75,
+                "open_status": "observed_open",
+                "quantity_cap": 85,
+                "quantity_cap_open_inr": 80133.75,
+                "reason": "RESERVED",
+                "requested_close_inr": 79725.75,
+                "requested_open_inr": 80133.75,
+                "requested_shares": 85,
+                "reserved_open_inr": 80133.75,
+                "reserved_shares": 85,
+                "review": "2015-01-01",
+                "review_close_inr": 937.95,
+                "sector": "Automobile and Auto Components"
+              },
+              "HINDPETRO": {
+                "filled_open_inr": 79315.0,
+                "filled_shares": 145,
+                "first_open": "2015-01-02",
+                "industry": "Oil Gas & Consumable Fuels",
+                "issuer": "094A",
+                "limit_inr": 567.1,
+                "open_anchor_inr": 547.0,
+                "open_status": "observed_open",
+                "quantity_cap": 145,
+                "quantity_cap_open_inr": 79315.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79829.75,
+                "requested_open_inr": 79315.0,
+                "requested_shares": 145,
+                "reserved_open_inr": 79315.0,
+                "reserved_shares": 145,
+                "review": "2015-01-01",
+                "review_close_inr": 550.55,
+                "sector": "Oil Gas & Consumable Fuels"
+              },
+              "INDUSINDBK": {
+                "filled_open_inr": 79968.0,
+                "filled_shares": 98,
+                "first_open": "2015-01-02",
+                "industry": "Financial Services",
+                "issuer": "095A",
+                "limit_inr": 836.4,
+                "open_anchor_inr": 816.0,
+                "open_status": "observed_open",
+                "quantity_cap": 98,
+                "quantity_cap_open_inr": 79968.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79576.0,
+                "requested_open_inr": 79968.0,
+                "requested_shares": 98,
+                "reserved_open_inr": 79968.0,
+                "reserved_shares": 98,
+                "review": "2015-01-01",
+                "review_close_inr": 812.0,
+                "sector": "Financial Services"
+              },
+              "LICHSGFIN": {
+                "filled_open_inr": 80389.4,
+                "filled_shares": 182,
+                "first_open": "2015-01-02",
+                "industry": "Financial Services",
+                "issuer": "115A",
+                "limit_inr": 451.25,
+                "open_anchor_inr": 441.7,
+                "open_status": "observed_open",
+                "quantity_cap": 182,
+                "quantity_cap_open_inr": 80389.4,
+                "reason": "RESERVED",
+                "requested_close_inr": 79734.2,
+                "requested_open_inr": 80389.4,
+                "requested_shares": 182,
+                "reserved_open_inr": 80389.4,
+                "reserved_shares": 182,
+                "review": "2015-01-01",
+                "review_close_inr": 438.1,
+                "sector": "Financial Services"
+              },
+              "TVSMOTOR": {
+                "filled_open_inr": 80640.0,
+                "filled_shares": 288,
+                "first_open": "2015-01-02",
+                "industry": "Automobile and Auto Components",
+                "issuer": "494B",
+                "limit_inr": 285.9,
+                "open_anchor_inr": 280.0,
+                "open_status": "observed_open",
+                "quantity_cap": 288,
+                "quantity_cap_open_inr": 80640.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79934.40000000001,
+                "requested_open_inr": 80640.0,
+                "requested_shares": 288,
+                "reserved_open_inr": 80640.0,
+                "reserved_shares": 288,
+                "review": "2015-01-01",
+                "review_close_inr": 277.55,
+                "sector": "Automobile and Auto Components"
+              },
+              "VOLTAS": {
+                "filled_open_inr": 79414.4,
+                "filled_shares": 332,
+                "first_open": "2015-01-02",
+                "industry": "Consumer Durables",
+                "issuer": "226A",
+                "limit_inr": 248.05,
+                "open_anchor_inr": 239.2,
+                "open_status": "observed_open",
+                "quantity_cap": 332,
+                "quantity_cap_open_inr": 79414.4,
+                "reason": "RESERVED",
+                "requested_close_inr": 79945.6,
+                "requested_open_inr": 79414.4,
+                "requested_shares": 332,
+                "reserved_open_inr": 79414.4,
+                "reserved_shares": 332,
+                "review": "2015-01-01",
+                "review_close_inr": 240.8,
+                "sector": "Consumer Durables"
+              },
+              "WOCKPHARMA": {
+                "filled_open_inr": 79950.0,
+                "filled_shares": 78,
+                "first_open": "2015-01-02",
+                "industry": "Healthcare",
+                "issuer": "049B",
+                "limit_inr": 1051.9,
+                "open_anchor_inr": 1025.0,
+                "open_status": "observed_open",
+                "quantity_cap": 78,
+                "quantity_cap_open_inr": 79950.0,
+                "reason": "RESERVED",
+                "requested_close_inr": 79657.5,
+                "requested_open_inr": 79950.0,
+                "requested_shares": 78,
+                "reserved_open_inr": 79950.0,
+                "reserved_shares": 78,
+                "review": "2015-01-01",
+                "review_close_inr": 1021.25,
+                "sector": "Healthcare"
+              }
+            },
+            "regime": [
+              "bear",
+              72,
+              72,
+              -2.572831698505288
+            ],
+            "reservation_budget_inr": 1000000.0,
+            "review_equity_inr": 1000000.0,
+            "review_session": "2015-01-01",
+            "starting_equity_inr": 1000000.0,
+            "strategy_weight_shortfall_detail": "weak_market_bear_target_reduction",
+            "target_names": 10,
+            "target_weight_sum_pct": 80.00000000000003,
+            "weights": {
+              "ADANIENT": 0.08000000000000002,
+              "ASHOKLEY": 0.08000000000000002,
+              "AUROPHARMA": 0.08000000000000002,
+              "BHARATFORG": 0.08000000000000002,
+              "HINDPETRO": 0.08000000000000002,
+              "INDUSINDBK": 0.08000000000000002,
+              "LICHSGFIN": 0.08000000000000002,
+              "TVSMOTOR": 0.08000000000000002,
+              "VOLTAS": 0.08000000000000002,
+              "WOCKPHARMA": 0.08000000000000002
+            }
+          },
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": {
@@ -36101,7 +37518,44 @@
             "mark_move_or_target_timing": 44,
             "weak_market_or_breadth_risk_reduction": 1123
           },
-          "time_to_95_sessions_from_start": 8
+          "time_to_95_sessions_from_start": 8,
+          "turnover_fee_audit": {
+            "average_nav_inr": 1873696.278854568,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 1385
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 861
+              },
+              "selection_entry_exit:entry": {
+                "fills": 1945
+              },
+              "selection_entry_exit:exit": {
+                "fills": 1935
+              }
+            },
+            "days_with_fills": 1900,
+            "fees_bps_of_average_nav_per_year": 846.9037031417745,
+            "fees_bps_of_turnover": 26.50709431404772,
+            "fees_inr": 1896822.676130677,
+            "fills": 6126,
+            "gross_turnover_inr": 715590571.2100008,
+            "rebalancing_add_trim": {
+              "fees_inr": 621153.7021275143,
+              "fills": 2246,
+              "share_of_turnover_pct": 32.12838596534975,
+              "turnover_inr": 229907700.65
+            },
+            "selection_entry_exit": {
+              "fees_inr": 1275668.9740031653,
+              "fills": 3880,
+              "share_of_turnover_pct": 67.87161403465022,
+              "turnover_inr": 485682870.56000054
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 31.950076953283737
+          }
         },
         "win_rate_pct": 43.514211886304906
       },
@@ -39768,6 +41222,7 @@
             "invested_value_inr": 197375.85
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": null,
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": null,
@@ -39782,7 +41237,44 @@
           "median_invested_pct": 77.66876971654347,
           "shortfall_attribution_available": false,
           "shortfall_causes_all_closes": null,
-          "time_to_95_sessions_from_start": 13
+          "time_to_95_sessions_from_start": 13,
+          "turnover_fee_audit": {
+            "average_nav_inr": 2401391.6500757947,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 2637
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 1892
+              },
+              "selection_entry_exit:entry": {
+                "fills": 4049
+              },
+              "selection_entry_exit:exit": {
+                "fills": 4009
+              }
+            },
+            "days_with_fills": 2612,
+            "fees_bps_of_average_nav_per_year": 312.5920614320744,
+            "fees_bps_of_turnover": 19.58460768545963,
+            "fees_inr": 897293.3465960679,
+            "fills": 12587,
+            "gross_turnover_inr": 458162533.0499998,
+            "rebalancing_add_trim": {
+              "fees_inr": 294545.25996116904,
+              "fills": 4529,
+              "share_of_turnover_pct": 30.933325234286134,
+              "turnover_inr": 141724906.45000014
+            },
+            "selection_entry_exit": {
+              "fees_inr": 602748.0866348997,
+              "fills": 8058,
+              "share_of_turnover_pct": 69.06667476571413,
+              "turnover_inr": 316437626.60000086
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 15.961109175761269
+          }
         },
         "win_rate_pct": 46.71592775041051
       },
@@ -43449,6 +44941,7 @@
             "invested_value_inr": 197375.85
           },
           "first_executable_open_index": 1,
+          "first_open_capital_attribution": null,
           "first_session_close_invested_pct": 0.0,
           "longest_shortfall": {
             "causes": null,
@@ -43463,7 +44956,44 @@
           "median_invested_pct": 77.46471421312252,
           "shortfall_attribution_available": false,
           "shortfall_causes_all_closes": null,
-          "time_to_95_sessions_from_start": 13
+          "time_to_95_sessions_from_start": 13,
+          "turnover_fee_audit": {
+            "average_nav_inr": 2040018.7693398534,
+            "by_kind": {
+              "rebalancing_add_trim:add": {
+                "fills": 2616
+              },
+              "rebalancing_add_trim:trim": {
+                "fills": 1894
+              },
+              "selection_entry_exit:entry": {
+                "fills": 4047
+              },
+              "selection_entry_exit:exit": {
+                "fills": 4007
+              }
+            },
+            "days_with_fills": 2622,
+            "fees_bps_of_average_nav_per_year": 533.864147985236,
+            "fees_bps_of_turnover": 33.45458094650121,
+            "fees_inr": 1301842.4431330184,
+            "fills": 12564,
+            "gross_turnover_inr": 389137273.97,
+            "rebalancing_add_trim": {
+              "fees_inr": 417074.26708605763,
+              "fills": 4510,
+              "share_of_turnover_pct": 30.809250444418424,
+              "turnover_inr": 119890277.30999999
+            },
+            "selection_entry_exit": {
+              "fees_inr": 884768.1760469609,
+              "fills": 8054,
+              "share_of_turnover_pct": 69.1907495555816,
+              "turnover_inr": 269246996.66000015
+            },
+            "span_years": 11.953456536618754,
+            "turnover_x_average_nav_per_year": 15.957878798092347
+          }
         },
         "win_rate_pct": 45.90163934426229
       }
