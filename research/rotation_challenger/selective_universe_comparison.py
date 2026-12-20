@@ -62,7 +62,7 @@ def load_panel(label: str, root: Path, inputs):
     actions, unresolved, revisions, audit = research.match_retained_actions(
         root, symbols, prices, sessions
     )
-    locks, bonus = research.verified_bonus_exceptions(
+    locks, bonus_evidence = research.verified_bonus_exceptions(
         panel, symbols, actions, unresolved, revisions, audit
     )
     featured, ranks, orders = research.matrix_decisions(
@@ -77,7 +77,8 @@ def load_panel(label: str, root: Path, inputs):
         "actions": actions,
         "locks": locks,
         "blocked": blocked,
-        "bonus": bonus,
+        "bonus": {},
+        "bonus_evidence": bonus_evidence,
         "unresolved": unresolved,
         "coverage": coverage,
         "aliases": aliases,
