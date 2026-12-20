@@ -1,5 +1,16 @@
 # Rotation research reproduction
 
+## Unified research profile selector
+
+The permanent seven-profile catalog is exposed by
+`research-profiles` / `python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli`:
+Swing Growth V3, Swing Growth V4, Fast, Breadth, Defensive, Rank-First Daily
+and Selective Sizing (Dynamic Sizing alias). Buffered Breadth and older
+walk-forward options remain available with `list --legacy`; V5 is excluded from
+the seven core choices and this study. See
+[docs/workflows/research-profiles.md](../../docs/workflows/research-profiles.md)
+for discovery, fixture execution, configuration and report persistence.
+
 ## Default daily research comparison
 
 [Selective sizing](delivery_april_replay_v1.md) is the primary offline research comparison. Rank-First Daily with weak-market retention remains the control. Run from the repository root.
