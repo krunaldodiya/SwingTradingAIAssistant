@@ -168,6 +168,26 @@ def test_mixed_tick_sector_industry_and_issuer_caps() -> None:
     assert planner.logs["2025-01-01"]["targets"]["C"]["reason"] == "INDUSTRY_CAP"
 
 
+def test_planner_preserves_two_percent_no_trade_band() -> None:
+    securities = {"A": ("ISINA", "A", "EQ")}
+    sectors = {"A": "Sector A"}
+    execution = type("Execution", (), {"stress": D("0"), "fills": []})()
+    planner = pooled.SelectivePooledPlanner(execution, securities, sectors)
+    planner.mark_review(date(2025, 1, 1))
+    sells, buys = planner.plan(
+        {"A": 980},
+        902_000.0,
+        {"A": 0.10},
+        {"A": 100.0},
+        1_000_000.0,
+        0.0,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    assert sells == {} and buys == {}  # 2% band preserved: 100k - 98k = 2k < 2% equity
+    assert planner.logs["2025-01-01"]["buffered_weights"]["A"] < 0.1
+
+
 def test_monthly_and_annual_year_boundary_reconciles_to_ending_equity() -> None:
     days = [date(2024, 12, 30), date(2024, 12, 31), date(2025, 1, 1)]
     daily = [

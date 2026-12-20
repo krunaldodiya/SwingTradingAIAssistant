@@ -254,6 +254,21 @@ class SelectivePooledPlanner:
         remaining_cash = D(str(max(0.0, cash))) * self.reservation_fraction
         initial_budget = remaining_cash
 
+        # Preserve the original breadth_buffer 2% no-trade band before sizing.
+        adjusted = dict(weights)
+        for symbol in book.keys() & weights.keys():
+            if symbol not in closes:
+                continue
+            current = book.get(symbol, 0) * closes[symbol]
+            target = weights.get(symbol, 0) * equity
+            if abs(target - current) < 0.02 * equity:
+                if book.get(symbol, 0):
+                    adjusted[symbol] = (
+                        (book[symbol] + 0.000001) * closes[symbol] / equity
+                    )
+                else:
+                    adjusted.pop(symbol, None)
+
         issuer_value: dict[str, Decimal] = defaultdict(lambda: D("0"))
         sector_value: dict[str, Decimal] = defaultdict(lambda: D("0"))
         industry_issuers: dict[str, set[str]] = defaultdict(set)
@@ -270,18 +285,18 @@ class SelectivePooledPlanner:
 
         sells: dict[str, int] = {}
         targets: dict[str, tuple[int, float]] = {}
-        for symbol in sorted(book.keys() | weights.keys()):
+        for symbol in sorted(book.keys() | adjusted.keys()):
             if symbol not in closes:
                 continue
             close = float(closes[symbol])
-            target_shares = int(weights.get(symbol, 0.0) * equity / close)
+            target_shares = int(adjusted.get(symbol, 0.0) * equity / close)
             delta = int(target_shares - int(book.get(symbol, 0)))
             if delta < 0:
                 sells[symbol] = -delta
             elif delta > 0:
                 limit = float(tick_limit(close, buffer=limit_buffer, tick=self.tick))
                 targets[symbol] = (delta, limit)
-        priority = weights.keys() if reserve_by_rank else targets.keys()
+        priority = adjusted.keys() if reserve_by_rank else targets.keys()
         if requested is not None:
             for symbol, (quantity, limit) in targets.items():
                 requested[symbol] = (quantity, limit)
@@ -355,6 +370,7 @@ class SelectivePooledPlanner:
             "reservation_budget_inr": float(initial_budget),
             "remaining_reservation_inr": float(remaining_cash),
             "weights": {str(k): float(v) for k, v in weights.items()},
+            "buffered_weights": {str(k): float(v) for k, v in adjusted.items()},
             "target_exposure_pct": 100.0 * sum(float(v) for v in weights.values()),
             "sells": {k: int(v) for k, v in sells.items()},
             "buys": {k: [int(q), float(limit)] for k, (q, limit) in buys.items()},

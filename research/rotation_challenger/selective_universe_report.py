@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 from decimal import Decimal
+from math import prod
 from pathlib import Path
 
 import selective_pooled as pooled
@@ -45,6 +46,19 @@ def _label(delta):
     return "improves" if delta > 0 else "regresses"
 
 
+def _recovery_text(rec):
+    if rec.get("recovery"):
+        return (
+            f"{rec.get('peak')} / {rec.get('trough')} / {rec.get('recovery')} "
+            f"({rec.get('peak_to_recovery_sessions')} sessions peak->recovery; "
+            f"{rec.get('trough_to_recovery_sessions')} trough->recovery)"
+        )
+    return (
+        f"{rec.get('peak')} / {rec.get('trough')} / not recovered by cutoff "
+        f"(peak->recovery n/a; trough->recovery n/a)"
+    )
+
+
 def _deltas(candidate, baseline):
     if not candidate or not baseline:
         return None
@@ -78,6 +92,41 @@ def _deltas(candidate, baseline):
     }
 
 
+def _period_stats(metrics):
+    rows = {
+        int(row["year"]): float(row["net_return_pct"]) / 100
+        for row in metrics.get("annual_returns", [])
+    }
+
+    def annualized(years):
+        values = [rows[y] for y in years if y in rows]
+        if not values:
+            return None
+        return 100 * (prod(1 + value for value in values) ** (1 / len(values)) - 1)
+
+    complete = [y for y in range(2015, 2026) if y in rows]
+    return {
+        "2016_2020_annualized_pct": annualized(range(2016, 2021)),
+        "2021_2025_annualized_pct": annualized(range(2021, 2026)),
+        "2016_2025_annualized_pct": annualized(range(2016, 2026)),
+        "2016_2025_excluding_2021_annualized_pct": annualized(
+            [y for y in range(2016, 2026) if y != 2021]
+        ),
+        "2026_partial_return_pct": 100 * rows[2026] if 2026 in rows else None,
+        "positive_complete_years_2015_2025": sum(rows[y] > 0 for y in complete),
+        "complete_years_2015_2025": len(complete),
+        "years_above_1pct_2016_2025": sum(
+            rows[y] > 0.01 for y in range(2016, 2026) if y in rows
+        ),
+        "years_above_2pct_2016_2025": sum(
+            rows[y] > 0.02 for y in range(2016, 2026) if y in rows
+        ),
+        "years_above_5pct_2016_2025": sum(
+            rows[y] > 0.05 for y in range(2016, 2026) if y in rows
+        ),
+    }
+
+
 def _summary_rows(payload):
     rows = []
     for universe in UNIVERSES:
@@ -89,6 +138,7 @@ def _summary_rows(payload):
                     continue
                 rec = metrics.get("recovery") or {}
                 util = metrics.get("utilization") or {}
+                periods = _period_stats(metrics)
                 rows.append(
                     {
                         "universe": universe,
@@ -102,12 +152,7 @@ def _summary_rows(payload):
                         "net_cagr_pct": metrics["net_cagr_pct"],
                         "win_rate_pct": metrics.get("win_rate_pct"),
                         "max_drawdown_pct": metrics["max_drawdown_pct"],
-                        "recovery": (
-                            f"{rec.get('peak')} / {rec.get('trough')} / "
-                            f"{rec.get('recovery')} "
-                            f"({rec.get('peak_to_recovery_sessions')} sessions peak->recovery; "
-                            f"{rec.get('trough_to_recovery_sessions')} trough->recovery)"
-                        ),
+                        "recovery": _recovery_text(rec),
                         "mean_exposure_pct": metrics.get("mean_exposure_pct"),
                         "median_exposure_pct": metrics.get("median_exposure_pct"),
                         "closed_round_trips": metrics.get("closed_round_trips"),
@@ -134,6 +179,7 @@ def _summary_rows(payload):
                         ).get("exposure_pct"),
                         "nav_sha256": metrics["nav_sha256"],
                         "fills_sha256": metrics["fills_sha256"],
+                        **periods,
                     }
                 )
     return rows
@@ -306,9 +352,19 @@ def _universe_comparison_lines(payload):
             if not left or not right:
                 continue
             delta = _deltas(right, left)
-            right_win = "n/a" if right["win_rate_pct"] is None else f"{right['win_rate_pct']:.2f}%"
-            left_win = "n/a" if left["win_rate_pct"] is None else f"{left['win_rate_pct']:.2f}%"
-            win_delta = "n/a" if delta["win_pp"] is None else f"{delta['win_pp']:+.2f} pp"
+            right_win = (
+                "n/a"
+                if right["win_rate_pct"] is None
+                else f"{right['win_rate_pct']:.2f}%"
+            )
+            left_win = (
+                "n/a"
+                if left["win_rate_pct"] is None
+                else f"{left['win_rate_pct']:.2f}%"
+            )
+            win_delta = (
+                "n/a" if delta["win_pp"] is None else f"{delta['win_pp']:+.2f} pp"
+            )
             lines.append(
                 f"| {extra} | {arm} | "
                 f"{right['net_cagr_pct']:.2f}% vs {left['net_cagr_pct']:.2f}% | "
@@ -363,7 +419,69 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
                 f"{row.get('nav_sha256_match')} | {row.get('fills_sha256_match')} | "
                 f"{row.get('annual_balances_match')} |"
             )
-        lines.append("")
+        lines += [
+            "",
+            "### Fresh symmetric-panel control reconciliation",
+            "",
+        ]
+        fresh_daily = (
+            payload.get("results", {}).get("NIFTY_500", {}).get("rank-first-daily@0")
+        )
+        fresh_rotating = (
+            payload.get("results", {})
+            .get("NIFTY_500", {})
+            .get("selective-sizing-rotating@0")
+        )
+        parity_daily = next(
+            (
+                row
+                for row in parity.get("results", [])
+                if row["profile"] == "rank-first-daily"
+                and row["extra_round_trip_bps"] == 0
+            ),
+            None,
+        )
+        parity_rotating = next(
+            (
+                row
+                for row in parity.get("results", [])
+                if row["profile"] == "legacy-selective-sizing"
+                and row["extra_round_trip_bps"] == 0
+            ),
+            None,
+        )
+        if fresh_daily and parity_daily:
+            lines += [
+                f"The fresh symmetric Nifty 500 Daily control is "
+                f"{fresh_daily['net_cagr_pct']:.4f}% CAGR / "
+                f"{fresh_daily['win_rate_pct']:.4f}% win / "
+                f"{fresh_daily['max_drawdown_pct']:.4f}% DD, while the separately "
+                f"verified corrected 3-notice control is "
+                f"{parity_daily['cagr_pct']:.4f}% / {parity_daily['win_rate_pct']:.4f}% / "
+                f"{parity_daily['max_drawdown_magnitude_pct']:.4f}% "
+                f"(delta {fresh_daily['net_cagr_pct'] - parity_daily['cagr_pct']:+.4f} pp CAGR).",
+            ]
+        if fresh_rotating and parity_rotating:
+            lines += [
+                f"The fresh symmetric Nifty 500 rotating Selective control is "
+                f"{fresh_rotating['net_cagr_pct']:.4f}% / "
+                f"{fresh_rotating['win_rate_pct']:.4f}% / "
+                f"{fresh_rotating['max_drawdown_pct']:.4f}% versus "
+                f"{parity_rotating['cagr_pct']:.4f}% / "
+                f"{parity_rotating['win_rate_pct']:.4f}% / "
+                f"{parity_rotating['max_drawdown_magnitude_pct']:.4f}% "
+                f"(delta {fresh_rotating['net_cagr_pct'] - parity_rotating['cagr_pct']:+.4f} pp CAGR).",
+            ]
+        lines += [
+            "",
+            "The symmetric two-universe panel omits Nifty 500-only 3-notice, "
+            "recovered-quote, custody-gap and related reconstructed corrections used in "
+            "the corrected parity reference. The parity table above is the verification "
+            "of the original corrected control; the fresh side-by-side comparison below "
+            "uses one common reconstructed evidence path for both universes and is "
+            "therefore exploratory. Differences are disclosed rather than hidden.",
+            "",
+        ]
     else:
         lines += [
             "See `selective_universe_parity_v1.json` and `delivery_april_replay_v1.json`.",
@@ -392,7 +510,7 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
                 m = accounts.get(f"{arm}@{extra}")
                 if not m:
                     continue
-                rec = m["recovery"]
+                recovery = _recovery_text(m["recovery"])
                 win_text = (
                     "n/a" if m["win_rate_pct"] is None else f"{m['win_rate_pct']:.2f}%"
                 )
@@ -400,9 +518,7 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
                     f"| {extra} | {arm} | {_inr(m['ending_equity_inr'])} | "
                     f"{m['net_cagr_pct']:.2f}% | {win_text} | "
                     f"{m.get('closed_round_trips')} | {m['max_drawdown_pct']:.2f}% | "
-                    f"{rec['peak']} → {rec['trough']} → {rec.get('recovery')} "
-                    f"({rec.get('peak_to_recovery_sessions')} sessions peak→recovery; "
-                    f"{rec.get('trough_to_recovery_sessions')} trough→recovery) | "
+                    f"{recovery} | "
                     f"{m['mean_exposure_pct']:.2f}% | {_inr(m['fees_inr'])} | "
                     f"{_inr(m['turnover_inr'])} | {m['fill_count']} | "
                     f"{'PASS' if m['max_drawdown_pct'] <= 25 else 'FAIL'} | "
@@ -488,6 +604,34 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
         "|---:|---|---:|---:|---:|---:|---:|---:|",
         *_universe_comparison_lines(payload),
         "",
+        "## Comparison periods and complete-year counts",
+        "",
+        "Period returns compound the matching calendar-year returns without restarting the account; "
+        "2016–2025 excluding 2021 is a sensitivity check. Complete years are 2015–2025; 2026 is partial.",
+        "",
+        "Universe | Cost | Profile | 2016–20 ann. | 2021–25 ann. | 2016–25 ann. | 2016–25 ex-2021 ann. | 2026 partial | Positive complete years | Years >1% / >2% / >5% (2016–25)",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for universe in UNIVERSES:
+        accounts = payload["results"].get(universe, {})
+        for extra in (0, 25):
+            for arm in ARMS:
+                m = accounts.get(f"{arm}@{extra}")
+                if not m:
+                    continue
+                p = _period_stats(m)
+                lines.append(
+                    f"| {universe} | {extra} | {arm} | "
+                    f"{_pct(p['2016_2020_annualized_pct'])} | "
+                    f"{_pct(p['2021_2025_annualized_pct'])} | "
+                    f"{_pct(p['2016_2025_annualized_pct'])} | "
+                    f"{_pct(p['2016_2025_excluding_2021_annualized_pct'])} | "
+                    f"{_pct(p['2026_partial_return_pct'])} | "
+                    f"{p['positive_complete_years_2015_2025']}/{p['complete_years_2015_2025']} | "
+                    f"{p['years_above_1pct_2016_2025']} / {p['years_above_2pct_2016_2025']} / {p['years_above_5pct_2016_2025']} |"
+                )
+    lines += [
+        "",
         "## Annual returns",
         "",
     ]
@@ -550,21 +694,45 @@ def render(payload: dict, *, parity: dict | None = None, q01: dict | None = None
         "",
         "## Evidence limits and window",
         "",
-        "- The full reconstructed window is 1 January 2015 through 14 December 2026 "
-        "(2,961 common sessions) for both universes; Nifty 500 and Nifty 200 use the "
-        "same archived dates and costs. Partial 2026 is kept separate in annual/monthly rows.",
-        "- The dated membership overlay is incomplete. Nifty 200 is known to lack dated "
-        "constituent lists on 1,546 of 2,961 sessions (1,415 with only derived coverage); "
-        "the symmetric Nifty 500 panel omits Nifty 500-only 3-notice/recovered-quote "
-        "supplements used in the corrected parity reference. Therefore this is exploratory "
-        "reconstructed history, not point-in-time validation and has no validated 10–15 year "
-        "common window. No winner is promoted.",
+        "- The full reconstructed common window is 1 January 2015 through 14 December "
+        "2026 (2,961 sessions, including the restored 13 July 2020 session) for both "
+        "universes; Nifty 500 and Nifty 200 use the same archived dates, membership "
+        "path and costs. Partial 2026 is kept separate in annual/monthly rows.",
+        "- The longest contiguous common interval with any dated overlay evidence in "
+        "`membership_daily_coverage.csv` is 17 August 2023 through 14 December 2026 "
+        "(825 of its 2,960 rows), but only one full official anchor snapshot exists "
+        "(19 October 2026) and 2,959 rows still rely on retained fallback constituents "
+        "without complete independent point-in-time lists. Nifty 200 lacks dated lists "
+        "on 1,546 of 2,961 sessions (1,415 with only derived coverage); the Nifty 500 "
+        "overlay has 144 sessions without any dated overlay evidence. The symmetric "
+        "Nifty 500 panel also omits Nifty 500-only 3-notice/recovered-quote supplements "
+        "used in the separately verified parity reference. Therefore this is exploratory "
+        "reconstructed history, not point-in-time validation, and there is no validated "
+        "10–15 year common window. No winner is promoted.",
         "- The retained historical archive has no raw tick table; the pooled planner applies "
         "the standard NSE EQ ₹0.05 tick ceiling and whole-share reservations. Adjusted prices "
         "and incomplete corporate-action/identity evidence remain limitations.",
         "- Research only. No scheduled paper, broker or live setting changed.",
         "",
     ]
+    if payload.get("membership"):
+        lines += [
+            "### Runner membership coverage summary",
+            "",
+            "Universe | Sessions | Symbols admitted | Dated overlay evidence sessions | Sessions without dated overlay evidence | Blocked days | Anchor day",
+            "|---|---:|---:|---:|---:|---:|---|",
+        ]
+        for universe in UNIVERSES:
+            row = payload["membership"].get(universe)
+            if not row:
+                continue
+            lines.append(
+                f"| {universe} | {row['sessions']} | {row['symbols_admitted']} | "
+                f"{row['sessions_with_dated_overlay_evidence']} | "
+                f"{row['sessions_without_dated_overlay_evidence']} | "
+                f"{row['blocked_days']} | {row['anchor_day']} |"
+            )
+        lines.append("")
     return "\n".join(lines), summary, monthly, annual
 
 

@@ -270,7 +270,8 @@
     }
   },
   "schema": "selective-universe-comparison@v1",
-  "status": "EXPLORATORY_RECONSTRUCTED_HISTORY",
+  "status": "SUPERSEDED_AUDIT_CHECKPOINT_NOT_EVIDENCE_FOR_SELECTIVE_SIZING_POOLED",
+  "superseded_by": "selective_sizing_pooled_comparison_v1.json",
   "universes": [
     "NIFTY_500",
     "NIFTY_200"
