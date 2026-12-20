@@ -262,7 +262,7 @@ LEGACY_PROFILES: tuple[ResearchProfile, ...] = (
         engine_profile="breadth_buffer",
         legacy=True,
         description="Legacy buffered breadth profile preserved separately.",
-        workflows=_both(),
+        workflows=_fixture_only(),
     ),
     *(
         ResearchProfile(
@@ -272,7 +272,7 @@ LEGACY_PROFILES: tuple[ResearchProfile, ...] = (
             engine_profile=name,
             legacy=True,
             description="Legacy rotation profile retained for reproduction.",
-            workflows=_both(),
+            workflows=_fixture_only(),
         )
         for name, display in _ROTATION_LEGACY
     ),
@@ -295,8 +295,8 @@ class ProfileError(ValueError):
     """Invalid profile selection or unsupported requested combination."""
 
 
-def _normalize_name(name: str) -> str:
-    if not name.strip():
+def _normalize_name(name: object) -> str:
+    if not isinstance(name, str) or not name.strip():
         raise ProfileError("profile name must be a non-empty string")
     return name.strip().casefold()
 
@@ -374,7 +374,10 @@ def validate_selection(
     if row is None:
         raise ProfileError(f"workflow {workflow!r} is unavailable for profile {p.id!r}")
     if fixture and p.engine == "rotation_challenger" and not row.universes:
-        pass
+        if universe not in row.unavailable:
+            raise ProfileError(
+                f"universe {universe!r} is not supported for {p.id!r}/{workflow!r}"
+            )
     elif universe not in row.universes:
         reason = row.unavailable.get(
             universe,

@@ -5,7 +5,8 @@ corrected 3-notice evidence is reproduced with the same execution engine used
 for the retained parity receipt::
 
     PYTHONPATH=<frozen-capacity-research>:<this-worktree>/research/rotation_challenger:<this-worktree>/src:<this-worktree> \
-      .venv/bin/python research/rotation_challenger/selective_corrected_comparison.py
+      .venv/bin/python research/rotation_challenger/selective_corrected_comparison.py \
+      --output /tmp/selective-corrected.json
 
 The script builds the recovered-quote/split/custody/calendar corrected Nifty
 500 panel, applies the 3-notice amendment, verifies the Daily and rotating
@@ -352,6 +353,9 @@ def _run_pooled(
     budget = capacity.AuditedBudget(prior)
     guard = capacity.VerifiedMarks(marks, verified)
     terminal: dict[str, Any] = {}
+    ctx["engine"].verify_delivery_capacity_transfers(
+        panel, transfers, locks, budget, execution, True, True
+    )
     with (
         patch.object(precommitted, "plan", planner.plan),
         patch.object(precommitted, "execute", execution.executor(precommitted.execute)),
@@ -383,6 +387,7 @@ def _run_pooled(
             selection_events=[],
         )
         curve, *_ = precommitted.finish_simulation(steps)
+    pooled.verify_pooled_fills(panel, fills, actions, locks, blocked)
     row = _audit_row(ctx, curve, fills, execution, terminal, budget, guard)
     return curve, fills, row, review, planner.logs, budget, guard
 
@@ -416,6 +421,13 @@ def _parity_check(row: dict[str, Any], reference: dict[str, Any]) -> dict[str, A
         "turnover_inr",
         "closed_round_trips",
     )
+    missing = [
+        key
+        for key in metric_keys
+        if key not in reference["metrics"] or key not in row["metrics"]
+    ]
+    if missing:
+        raise ValueError(f"corrected parity metrics missing: {missing}")
     metric_match = {
         key: isclose(
             float(row["metrics"][key]),
@@ -424,7 +436,6 @@ def _parity_check(row: dict[str, Any], reference: dict[str, Any]) -> dict[str, A
             abs_tol=1e-9,
         )
         for key in metric_keys
-        if key in reference["metrics"] and row["metrics"].get(key) is not None
     }
     if not all(scalar_match.values()) or not all(metric_match.values()):
         raise ValueError(

@@ -407,21 +407,6 @@ def _first_open_lines(extra, metrics):
         "Component | INR | % starting equity",
         "|---|---:|---:|",
     ]
-    lines += [
-        "",
-        f"Actual target weights are {weight_text} per name (sum "
-        f"{attr['target_weight_sum_pct']:.4f}%); summing the per-symbol rows: "
-        f"{requested_total:,} requested shares → {capped_total:,} after pooled "
-        f"caps → {reserved_total:,} reserved under cash/fees → {filled_total:,} "
-        f"filled at the first open. Pooled cap clipping is "
-        f"{_inr(attr['components_inr']['pooled_cap_clipping_inr'])}, cash/fee "
-        f"reservation clipping {_inr(attr['components_inr']['cash_reservation_clipping_inr'])}, "
-        f"unfilled/unexecuted reservations "
-        f"{_inr(attr['components_inr']['unfilled_reservation_or_execution_inr'])}; "
-        "the remaining idle cash is the additive sum of strategy target "
-        "shortfall, whole-share rounding, close-to-open price move and fees, not "
-        "a single first matching reason.",
-    ]
     labels = {
         "review_equity_gap_inr": "Review equity vs starting equity",
         "strategy_weight_shortfall_inr": "Strategy target weight shortfall (weak-market / breadth protection)",
@@ -437,6 +422,21 @@ def _first_open_lines(extra, metrics):
             f"| {labels.get(key, key)} | {_inr(value)} | "
             f"{attr['components_pct_starting_equity'][key]:+.4f}% |"
         )
+    lines += [
+        "",
+        f"Actual target weights are {weight_text} per name (sum "
+        f"{attr['target_weight_sum_pct']:.4f}%); summing the per-symbol rows: "
+        f"{requested_total:,} requested shares → {capped_total:,} after pooled "
+        f"caps → {reserved_total:,} reserved under cash/fees → {filled_total:,} "
+        f"filled at the first open. Pooled cap clipping is "
+        f"{_inr(attr['components_inr']['pooled_cap_clipping_inr'])}, cash/fee "
+        f"reservation clipping {_inr(attr['components_inr']['cash_reservation_clipping_inr'])}, "
+        f"unfilled/unexecuted reservations "
+        f"{_inr(attr['components_inr']['unfilled_reservation_or_execution_inr'])}; "
+        "the remaining idle cash is the additive sum of strategy target "
+        "shortfall, whole-share rounding, close-to-open price move and fees, not "
+        "a single first matching reason.",
+    ]
     lines += [
         "",
         "Symbol | Issuer code | Target weight % | Review close ₹ | Limit ₹ | Requested shares | Capped quantity | Reserved shares | Filled shares | Filled value ₹ | Reason",

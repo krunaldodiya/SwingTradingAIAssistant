@@ -323,13 +323,26 @@ def run_profile(
     if fixture:
         result = _run_fixture(engine_profile, extra_round_trip_bps=extra)
         result["universe"] = universe
+        delivery_fixture = engine_profile in {
+            "selective-sizing-pooled",
+            "selective-sizing-rotating",
+        }
         result["effective_settings"] = {
             "mode": "synthetic_fixture",
             "fixture": True,
             "capital_inr": SUPPORTED_CAPITAL_INR,
             "cost_bps": float(cost_bps),
             "extra_round_trip_bps": extra,
-            "delivery_tariff": delivery_costs.TARIFF,
+            "delivery_tariff": delivery_costs.TARIFF if delivery_fixture else None,
+            "cost_model": (
+                "modeled Angel One NSE delivery tariff plus requested stress in "
+                "synthetic fixture"
+                if delivery_fixture
+                else "flat proportional 25/50 bps fee in synthetic fixture "
+                "matrix_account; not the Angel delivery tariff"
+            ),
+            "classification_mapping": None,
+            "classification_proxy_exploratory": False,
             "basis": (
                 "synthetic fixture dispatch proof only; not historical cost or "
                 "performance evidence"
@@ -364,6 +377,12 @@ def run_profile(
                 "delivery_tariff": delivery_costs.TARIFF,
                 "starting_cash_inr": SUPPORTED_CAPITAL_INR,
                 "window": list(SUPPORTED_WINDOW),
+                "classification_mapping": (
+                    "static October 2026 Industry snapshot used as the 25% "
+                    "sector-cap proxy and two-per-industry label"
+                ),
+                "classification_proxy": pooled.CLASSIFICATION_PROXY_NOTE,
+                "classification_proxy_exploratory": True,
                 "basis": (
                     "modeled Angel One NSE delivery tariff on retained "
                     "reconstructed adjusted prices; whole shares and 0.5% "
@@ -371,6 +390,9 @@ def run_profile(
                 ),
                 "options": {},
             },
+            "classification_proxy": pooled.CLASSIFICATION_PROXY_NOTE,
+            "classification_proxy_exploratory": True,
+            "exploratory_reconstructed_history": True,
             "research_only": True,
             "orders": [],
         }

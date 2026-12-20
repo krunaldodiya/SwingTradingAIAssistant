@@ -104,7 +104,8 @@ replayed separately with the frozen capacity checkout first on `PYTHONPATH`:
 
 ```sh
 PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \
-  .venv/bin/python research/rotation_challenger/selective_corrected_comparison.py
+  .venv/bin/python research/rotation_challenger/selective_corrected_comparison.py \
+  --output /tmp/selective-corrected.json
 ```
 
 Render the tracked comparison report and CSV views from the fresh output; the
@@ -114,7 +115,9 @@ deltas file when present:
 ```sh
 PYTHONPATH=research/rotation_challenger:src:. \
   .venv/bin/python research/rotation_challenger/selective_universe_report.py \
-  /tmp/selective-comparison.json
+  /tmp/selective-comparison.json \
+  --corrected /tmp/selective-corrected.json \
+  --output /tmp/selective-pooled-report.json
 ```
 
 The report includes the pooled combined strategy identity

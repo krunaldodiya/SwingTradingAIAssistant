@@ -165,15 +165,31 @@ def test_fresh_restart_cli_lists_all_seven_together() -> None:
 
 
 def test_fixture_only_rotation_profiles_do_not_advertise_historical_route() -> None:
-    support = profiles.profile_support("fast", "historical_backtest")
-    assert support["supported"] is False
-    assert support["universes"] == []
-    assert "not routed" in support["reason"]
-    with pytest.raises(profiles.ProfileError, match="not routed"):
-        profiles.validate_selection("fast", universe="NIFTY_500")
+    for profile_id in (
+        "fast",
+        "breadth",
+        "defensive",
+        "buffered-breadth",
+        "fast_guard",
+        "fast_40",
+        "breadth_narrow75",
+        "breadth_40",
+        "defensive_recovery",
+        "defensive_40",
+    ):
+        support = profiles.profile_support(profile_id, "historical_backtest")
+        assert support["supported"] is False
+        assert support["universes"] == []
+        assert "not routed" in support["reason"]
+        with pytest.raises(profiles.ProfileError, match="not routed"):
+            profiles.validate_selection(profile_id, universe="NIFTY_500")
     report = profiles.run_profile("fast", fixture=True)
     assert report["result"]["status"] == "FIXTURE_COMPLETE"
     assert report["result"]["effective_settings"]["fixture"] is True
+    with pytest.raises(profiles.ProfileError, match="not supported"):
+        profiles.run_profile("fast", universe="NIFTY_999", fixture=True)
+    with pytest.raises(profiles.ProfileError, match="non-empty string"):
+        profiles.resolve_profile(None)  # type: ignore[arg-type]
 
 
 def test_replay_settings_reject_nondefaults_and_report_effective() -> None:
@@ -244,6 +260,10 @@ def test_historical_replay_reports_effective_settings_and_cost_selection(
     assert settings["cost_bps"] == 25.0
     assert settings["extra_round_trip_bps"] == 0
     assert settings["delivery_tariff"] == "angel-one-nse-delivery-2026-12-17"
+    assert settings["classification_proxy_exploratory"] is True
+    assert "October 2026" in settings["classification_proxy"]
+    assert standard["result"]["exploratory_reconstructed_history"] is True
+    assert standard["result"]["classification_proxy_exploratory"] is True
     assert standard["result"]["metrics"]["net_cagr_pct"] == float(
         len("selective-sizing-pooled")
     )

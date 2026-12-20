@@ -248,6 +248,9 @@ def _pooled_selective(data, daily_orders, flags, regimes, rankings, indexes, ext
             selection_events=events,
         )
         curve, *_ = precommitted.finish_simulation(steps)
+    pooled.verify_pooled_fills(
+        panel, fills, data["actions"], data["locks"], data["blocked"]
+    )
     return curve, fills, execution, review, planner.logs
 
 
@@ -885,23 +888,32 @@ def run(root: Path, *, universes=("NIFTY_500", "NIFTY_200")):
     results: dict[str, Any] = {}
     membership: dict[str, Any] = {}
     triggers: dict[str, Any] = {}
+    sessions: set[int] = set()
+    ranges: set[tuple[str, str]] = set()
     for universe in universes:
         label = {"NIFTY_500": "nifty500", "NIFTY_200": "nifty200"}[universe]
         print(f"loading panel {label}", file=sys.stderr, flush=True)
         data = load_panel(label, root, inputs)
+        days = data["panel"][-1]
+        sessions.add(len(days))
+        ranges.add((str(days[0]), str(days[-1])))
         print(
-            f"panel {label} sessions={len(data['panel'][-1])} symbols={len(data['panel'][0])}",
+            f"panel {label} sessions={len(days)} symbols={len(data['panel'][0])}",
             file=sys.stderr,
             flush=True,
         )
         results[universe], triggers[universe] = _replay_universe(data, label, universe)
         membership[universe] = _membership_summary(label, data)
         print(f"completed {label}", file=sys.stderr, flush=True)
+    if len(sessions) != 1 or len(ranges) != 1:
+        raise ValueError("universes do not share one session calendar")
+    session_count = sessions.pop()
+    date_range = list(ranges.pop())
     return {
         "schema": "selective-sizing-comparison@v2",
         "status": "EXPLORATORY_RECONSTRUCTED_HISTORY",
-        "window": ["2015-01-01", "2026-12-14"],
-        "sessions": 2961,
+        "window": date_range,
+        "sessions": session_count,
         "starting_cash_inr": 1_000_000,
         "universes": list(universes),
         "cost_levels_bps": [0, 25],
@@ -926,8 +938,8 @@ def run(root: Path, *, universes=("NIFTY_500", "NIFTY_200")):
             "classification_mapping": "static Industry column from the retained October 2026 snapshot",
             "classification_proxy": pooled.CLASSIFICATION_PROXY_NOTE,
             "classification_sector_is_industry_proxy": True,
-            "classification_proxy_affected_sessions": 2961,
-            "classification_proxy_affected_dates": ["2015-01-01", "2026-12-14"],
+            "classification_proxy_affected_sessions": session_count,
+            "classification_proxy_affected_dates": date_range,
             "classification_proxy_exploratory": True,
             "settlement": "no same-open reuse of sale proceeds; no leverage",
             "research_only": True,

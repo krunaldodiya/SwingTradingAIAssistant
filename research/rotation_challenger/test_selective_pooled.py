@@ -464,6 +464,42 @@ def test_first_open_attribution_reconciles_reservations_to_cash() -> None:
     )
     assert attribution["per_symbol"]["A"]["filled_shares"] == 600
     assert attribution["per_symbol"]["B"]["filled_shares"] == 300
+    with pytest.raises(ValueError, match="fills outside reviewed targets"):
+        pooled.first_open_capital_attribution(
+            [d1, d2],
+            [1_000_000.0, 1_090_000.0],
+            [*fills, (d2, "OPEN", "C", "BUY", 1, 101.0, 1.0, "0")],
+            planner.logs,
+            data,
+        )
+
+
+def test_pooled_fill_validation_rejects_off_session_or_action_fills() -> None:
+    d1, d2 = date(2025, 1, 1), date(2025, 1, 2)
+    series = SimpleNamespace(
+        bars=[
+            SimpleNamespace(session=d1, open=100.0, high=102.0, low=99.0, close=101.0),
+            SimpleNamespace(session=d2, open=101.0, high=103.0, low=100.0, close=102.0),
+        ],
+        date_to_idx={d1: 0, d2: 1},
+    )
+    panel = ({"A": series}, None, None, None, [d1, d2])
+    good = [(d2, "OPEN", "A", "BUY", 10, 101.0, 1.0, "0")]
+    pooled.verify_pooled_fills(panel, good, {}, {}, {})
+    with pytest.raises(ValueError, match="inconsistent with raw session"):
+        pooled.verify_pooled_fills(
+            panel, [(d2, "OPEN", "A", "BUY", 10, 101.5, 1.0, "0")], {}, {}, {}
+        )
+    with pytest.raises(ValueError, match="inconsistent with raw session"):
+        pooled.verify_pooled_fills(panel, good, {d2: {"A": 2}}, {}, {})
+    with pytest.raises(ValueError, match="lacks raw session bar"):
+        pooled.verify_pooled_fills(
+            panel,
+            [(date(2025, 1, 3), "OPEN", "A", "BUY", 10, 101.0, 1.0, "0")],
+            {},
+            {},
+            {},
+        )
 
 
 def test_turnover_fee_audit_classifies_selection_and_rebalancing() -> None:

@@ -47,8 +47,6 @@ Cost | Comparison | CAGR delta | Win-rate delta | Drawdown improvement | 25% DD 
 
 Component | INR | % starting equity
 |---|---:|---:|
-
-Actual target weights are 8.0000% per name (sum 80.0000%); summing the per-symbol rows: 2,979 requested shares → 2,979 after pooled caps → 2,979 reserved under cash/fees → 2,979 filled at the first open. Pooled cap clipping is ₹0.00, cash/fee reservation clipping ₹0.00, unfilled/unexecuted reservations ₹0.00; the remaining idle cash is the additive sum of strategy target shortfall, whole-share rounding, close-to-open price move and fees, not a single first matching reason.
 | Cash and fee reservation clipping | ₹0.00 | +0.0000% |
 | Paid delivery fees | ₹-1,185.20 | -0.1185% |
 | Pooled issuer / sector / industry cap clipping | ₹0.00 | +0.0000% |
@@ -57,6 +55,8 @@ Actual target weights are 8.0000% per name (sum 80.0000%); summing the per-symbo
 | Strategy target weight shortfall (weak-market / breadth protection) | ₹200,000.00 | +20.0000% |
 | Reserved but unfilled or unexecuted at first open | ₹0.00 | +0.0000% |
 | Whole-share rounding after target weights | ₹2,853.80 | +0.2854% |
+
+Actual target weights are 8.0000% per name (sum 80.0000%); summing the per-symbol rows: 2,979 requested shares → 2,979 after pooled caps → 2,979 reserved under cash/fees → 2,979 filled at the first open. Pooled cap clipping is ₹0.00, cash/fee reservation clipping ₹0.00, unfilled/unexecuted reservations ₹0.00; the remaining idle cash is the additive sum of strategy target shortfall, whole-share rounding, close-to-open price move and fees, not a single first matching reason.
 
 Symbol | Issuer code | Target weight % | Review close ₹ | Limit ₹ | Requested shares | Capped quantity | Reserved shares | Filled shares | Filled value ₹ | Reason
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -77,8 +77,6 @@ This attributes the first-open shortfall without assuming the first matching rea
 
 Component | INR | % starting equity
 |---|---:|---:|
-
-Actual target weights are 8.0000% per name (sum 80.0000%); summing the per-symbol rows: 2,979 requested shares → 2,979 after pooled caps → 2,979 reserved under cash/fees → 2,979 filled at the first open. Pooled cap clipping is ₹0.00, cash/fee reservation clipping ₹0.00, unfilled/unexecuted reservations ₹0.00; the remaining idle cash is the additive sum of strategy target shortfall, whole-share rounding, close-to-open price move and fees, not a single first matching reason.
 | Cash and fee reservation clipping | ₹0.00 | +0.0000% |
 | Paid delivery fees | ₹-2,184.43 | -0.2184% |
 | Pooled issuer / sector / industry cap clipping | ₹0.00 | +0.0000% |
@@ -87,6 +85,8 @@ Actual target weights are 8.0000% per name (sum 80.0000%); summing the per-symbo
 | Strategy target weight shortfall (weak-market / breadth protection) | ₹200,000.00 | +20.0000% |
 | Reserved but unfilled or unexecuted at first open | ₹0.00 | +0.0000% |
 | Whole-share rounding after target weights | ₹2,853.80 | +0.2854% |
+
+Actual target weights are 8.0000% per name (sum 80.0000%); summing the per-symbol rows: 2,979 requested shares → 2,979 after pooled caps → 2,979 reserved under cash/fees → 2,979 filled at the first open. Pooled cap clipping is ₹0.00, cash/fee reservation clipping ₹0.00, unfilled/unexecuted reservations ₹0.00; the remaining idle cash is the additive sum of strategy target shortfall, whole-share rounding, close-to-open price move and fees, not a single first matching reason.
 
 Symbol | Issuer code | Target weight % | Review close ₹ | Limit ₹ | Requested shares | Capped quantity | Reserved shares | Filled shares | Filled value ₹ | Reason
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|

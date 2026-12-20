@@ -50,7 +50,11 @@ CLASSIFICATION_PROXY_NOTE = (
 
 
 def issuer_code(isin: object) -> str:
-    """Return the verified four-character NSE issuer code from an ISIN."""
+    """Return NSE issuer code from a format-valid INE/IN9 ISIN.
+
+    Uses the same 12-character ISIN format/prefix rule as the project's
+    ``_valid_isin`` identity check; values that do not match fail closed.
+    """
     if (
         not isinstance(isin, str)
         or _ISIN.fullmatch(isin) is None
@@ -434,6 +438,33 @@ class SelectivePooledPlanner:
         return sells, buys
 
 
+def verify_pooled_fills(
+    panel: Mapping[str, Any],
+    fills: list[tuple[Any, ...]],
+    actions: Mapping[date, Mapping[str, float]] | None,
+    locked_symbols: Mapping[date, set[str]] | None,
+    entry_blocked: Mapping[date, set[str]] | None,
+) -> None:
+    """Reject fills off the raw session bar or on action/lock/blocked dates."""
+    data = panel[0]
+    for day, phase, symbol, side, _quantity, price, _fee, _sleeve in fills:
+        series = data[symbol]
+        index = series.date_to_idx.get(day)
+        if index is None:
+            raise ValueError(f"pooled fill lacks raw session bar: {symbol} {day}")
+        bar = series.bars[index]
+        if (
+            symbol in (actions or {}).get(day, {})
+            or symbol in (locked_symbols or {}).get(day, ())
+            or (side == "BUY" and symbol in (entry_blocked or {}).get(day, ()))
+            or (phase == "OPEN" and abs(price - bar.open) > 1e-8)
+            or not bar.low - 1e-8 <= price <= bar.high + 1e-8
+        ):
+            raise ValueError(
+                f"pooled fill inconsistent with raw session or action: {symbol} {day}"
+            )
+
+
 def first_open_capital_attribution(  # noqa: C901 - deterministic waterfall
     days: list[date] | tuple[date, ...],
     curve: list[float] | tuple[float, ...],
@@ -469,6 +500,13 @@ def first_open_capital_attribution(  # noqa: C901 - deterministic waterfall
     for fill in first_fills:
         filled[str(fill[2])] += int(fill[4])
     targets = plan["targets"]
+    weights = plan["weights"]
+    if set(weights) != set(targets):
+        raise ValueError(
+            "first open attribution requires every target weight in plan targets"
+        )
+    if set(filled) - set(targets):
+        raise ValueError("first open attribution has fills outside reviewed targets")
     rows = {}
     totals = Counter()
     for symbol, row in targets.items():
@@ -516,7 +554,6 @@ def first_open_capital_attribution(  # noqa: C901 - deterministic waterfall
             "industry": row.get("industry"),
             **values,
         }
-    weights = plan["weights"]
     weights_sum = sum(float(value) for value in weights.values())
     equity_review = float(plan["equity_inr"])
     starting = float(curve[0])
@@ -854,4 +891,5 @@ __all__ = [
     "security_isin",
     "tick_limit",
     "turnover_fee_audit",
+    "verify_pooled_fills",
 ]
