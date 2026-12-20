@@ -525,3 +525,51 @@ def test_turnover_fee_audit_classifies_selection_and_rebalancing() -> None:
     assert audit["by_kind"]["selection_entry_exit:exit"]["fills"] == 1
     assert audit["by_kind"]["rebalancing_add_trim:add"]["fills"] == 1
     assert audit["by_kind"]["rebalancing_add_trim:trim"]["fills"] == 1
+
+
+def test_gap_marked_holding_counts_toward_issuer_cap() -> None:
+    day = date(2025, 1, 1)
+    securities = {
+        "A": ("INE1234A0100", "A", "EQ"),
+        "B": ("INE1234B0109", "B", "EQ"),
+    }
+    sectors = {"A": "Sector A", "B": "Sector B"}
+    industries = {"A": "Industry A", "B": "Industry B"}
+    execution = type("Execution", (), {"stress": D("0"), "fills": []})()
+    planner = pooled.SelectivePooledPlanner(
+        execution,
+        securities,
+        sectors,
+        industries,
+        held_mark=lambda _day, symbol: 100.0 if symbol == "A" else 0.0,
+    )
+    planner.mark_review(day, {"A": 1000})
+    # A is held but lacks a current-session bar/quote (only its gap mark exists).
+    sells, buys = planner.plan(
+        {},
+        900_000.0,
+        {"B": 0.10},
+        {"B": 100.0},
+        1_000_000.0,
+        0.0,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    assert sells == {} and buys == {}
+    row = planner.logs["2025-01-01"]["targets"]["B"]
+    assert row["reason"] == "ISSUER_CAP"
+    assert row["issuer_room_inr"] == 0.0
+
+    no_mark = pooled.SelectivePooledPlanner(execution, securities, sectors, industries)
+    no_mark.mark_review(day, {"A": 1000})
+    with pytest.raises(ValueError, match="lacks mark for held security"):
+        no_mark.plan(
+            {},
+            900_000.0,
+            {"B": 0.10},
+            {"B": 100.0},
+            1_000_000.0,
+            0.0,
+            reserve_by_rank=True,
+            whole_shares=True,
+        )

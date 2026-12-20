@@ -215,7 +215,7 @@ def _pooled_selective(data, daily_orders, flags, regimes, rankings, indexes, ext
     )
 
     def marked_review(day, book, weights):
-        planner.mark_review(day)
+        planner.mark_review(day, book)
         return review(day, book, weights)
 
     schedule = dict.fromkeys(days, 0)

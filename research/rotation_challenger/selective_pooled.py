@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_CEILING, Decimal
@@ -266,13 +266,20 @@ class SelectivePooledPlanner:
     industry_limit: int = INDUSTRY_LIMIT
     reservation_fraction: Decimal = D("1")
     limit_buffer: float = 0.03
+    held_mark: Callable[[date, str], float] | None = None
 
     def __post_init__(self) -> None:
         self.day: date | None = None
+        self.review_book: dict[str, int] | None = None
         self.logs: dict[str, dict[str, Any]] = {}
 
-    def mark_review(self, day: date) -> None:
+    def mark_review(self, day: date, book: Mapping[str, int] | None = None) -> None:
         self.day = day
+        self.review_book = (
+            None
+            if book is None
+            else {str(k): int(v) for k, v in book.items() if int(v) > 0}
+        )
 
     def _issuer(self, symbol: str) -> str:
         return issuer_code(security_isin(self.securities, symbol))
@@ -312,9 +319,12 @@ class SelectivePooledPlanner:
             for w in weights.values()
         ):
             raise ValueError("pooled target weights exceed the 10% issuer limit")
+        held_book = dict(self.review_book or {})
+        for symbol, quantity in book.items():
+            held_book[str(symbol)] = int(quantity)
         # Fail closed before any reservation when a held/target identity or
         # required classification is absent.
-        for symbol in book.keys() | weights.keys():
+        for symbol in held_book.keys() | weights.keys():
             self._issuer(symbol)
             self._sector(symbol)
             self._industry(symbol)
@@ -340,17 +350,30 @@ class SelectivePooledPlanner:
         issuer_value: dict[str, Decimal] = defaultdict(lambda: D("0"))
         sector_value: dict[str, Decimal] = defaultdict(lambda: D("0"))
         industry_issuers: dict[str, set[str]] = defaultdict(set)
-        for symbol, quantity in book.items():
+        for symbol, quantity in held_book.items():
             if quantity <= 0:
                 continue
             issuer = self._issuer(symbol)
             sector = self._sector(symbol)
             industry = self._industry(symbol)
             if symbol in closes:
-                close = D(str(closes[symbol]))
-                marked = close * int(quantity)
-                issuer_value[issuer] += marked
-                sector_value[sector] += marked
+                mark = float(closes[symbol])
+            elif self.day is not None and self.held_mark is not None:
+                try:
+                    mark = float(self.held_mark(self.day, symbol))
+                except Exception as exc:  # fail closed on unverified gap marks
+                    raise ValueError(
+                        f"pooled plan lacks verified mark for held security: {symbol}"
+                    ) from exc
+            else:
+                raise ValueError(f"pooled plan lacks mark for held security: {symbol}")
+            if not isfinite(mark) or mark <= 0:
+                raise ValueError(
+                    f"pooled plan has invalid mark for held security: {symbol}"
+                )
+            marked = D(str(mark)) * int(quantity)
+            issuer_value[issuer] += marked
+            sector_value[sector] += marked
             industry_issuers[industry].add(issuer)
 
         sells: dict[str, int] = {}

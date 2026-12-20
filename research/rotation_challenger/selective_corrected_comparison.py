@@ -333,11 +333,28 @@ def _run_pooled(
     security_ids = ctx["security_ids"]
     fills: list[tuple[Any, ...]] = []
     execution = delivery_costs.DeliveryExecution(fills, security_ids, extra_bps=extra)
+    prior = precommitted.prior_traded_value(panel[0], features[1][0])
+    budget = capacity.AuditedBudget(prior)
+    guard = capacity.VerifiedMarks(marks, verified)
+
+    def held_mark(day, symbol):
+        series = panel[0].get(symbol)
+        index = series.date_to_idx.get(day) if series is not None else None
+        if index is not None:
+            return float(series.bars[index].close)
+        try:
+            return float(guard[day][symbol])
+        except Exception as exc:  # fail closed on unverified gap marks
+            raise ValueError(
+                f"pooled plan lacks verified mark for held security: {symbol}"
+            ) from exc
+
     planner = planner_cls(
         execution,
         security_ids,
         features[2],
         features[2],
+        held_mark=held_mark,
     )
     review = pooled.make_selective_review(
         regimes, rankings, indices, features[2], flags, announced=announced
@@ -345,13 +362,10 @@ def _run_pooled(
     marked = {"review": review}
 
     def marked_review(day, book, weights):
-        planner.mark_review(day)
+        planner.mark_review(day, book)
         return marked["review"](day, book, weights)
 
     schedule = dict.fromkeys(days, 0)
-    prior = precommitted.prior_traded_value(panel[0], features[1][0])
-    budget = capacity.AuditedBudget(prior)
-    guard = capacity.VerifiedMarks(marks, verified)
     terminal: dict[str, Any] = {}
     ctx["engine"].verify_delivery_capacity_transfers(
         panel, transfers, locks, budget, execution, True, True

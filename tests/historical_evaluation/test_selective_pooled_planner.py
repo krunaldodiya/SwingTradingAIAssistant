@@ -151,3 +151,31 @@ def test_missing_identity_or_classification_fails_closed() -> None:
             reserve_by_rank=True,
             whole_shares=True,
         )
+
+
+def test_gap_marked_holding_enters_pooled_caps() -> None:
+    day = date(2025, 1, 1)
+    securities = {
+        "A": ("INE1234A0100", "A", "EQ"),
+        "B": ("INE1234B0109", "B", "EQ"),
+    }
+    planner = pooled.SelectivePooledPlanner(
+        _execution(),
+        securities,
+        {"A": "Sector A", "B": "Sector B"},
+        {"A": "Industry A", "B": "Industry B"},
+        held_mark=lambda _day, symbol: 100.0 if symbol == "A" else 0.0,
+    )
+    planner.mark_review(day, {"A": 1000})
+    sells, buys = planner.plan(
+        {},
+        900_000.0,
+        {"B": 0.10},
+        {"B": 100.0},
+        1_000_000.0,
+        0.0,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    assert sells == {} and buys == {}
+    assert planner.logs["2025-01-01"]["targets"]["B"]["reason"] == "ISSUER_CAP"
