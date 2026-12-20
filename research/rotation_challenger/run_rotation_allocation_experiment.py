@@ -109,13 +109,13 @@ def run_symmetric(args: argparse.Namespace) -> int:
         flush=True,
     )
     panels: dict[str, Any] = {}
-    for label, panel_id in (
-        ("nifty500", "symmetric_nifty500"),
-        ("nifty200", "symmetric_nifty200"),
+    for universe, panel_id in (
+        ("NIFTY_500", "symmetric_nifty500"),
+        ("NIFTY_200", "symmetric_nifty200"),
     ):
         print(f"running {panel_id}", file=sys.stderr, flush=True)
         panels[panel_id] = exp.run_context_experiment(
-            contexts[label],
+            contexts[universe],
             panel_id=panel_id,
             include_sensitivity=not args.skip_sensitivity,
         )

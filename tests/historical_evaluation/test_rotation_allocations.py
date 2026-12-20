@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import argparse
 import csv
+import json
 import math
 from datetime import date, timedelta
 from fractions import Fraction
@@ -19,6 +21,7 @@ import precommitted  # noqa: E402
 import rotation  # noqa: E402
 import rotation_allocations as exp  # noqa: E402
 import rotation_allocations_report as report  # noqa: E402
+import run_rotation_allocation_experiment as cli  # noqa: E402
 import study  # noqa: E402
 
 
@@ -605,3 +608,51 @@ def test_exchange_session_gaps_special_saturday_and_partial_liquidity_fills() ->
         assert (
             str(event["sleeve"]) == phases[day_positions[event["review"]] % len(phases)]
         )
+
+
+def test_symmetric_runner_uses_universe_keyed_context_contract(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # symmetric_contexts() returns contexts keyed by the universe identifiers
+    # NIFTY_500 / NIFTY_200.  Exercise the real CLI runner with a stub loader
+    # so a label/context-key regression (such as contexts["nifty500"]) fails.
+    sentinels = {"NIFTY_500": object(), "NIFTY_200": object()}
+    calls: list[tuple[str, object, bool]] = []
+
+    def fake_contexts(data_root: Path | None = None) -> dict[str, object]:
+        assert data_root == tmp_path
+        return dict(sentinels)
+
+    def fake_run_context(
+        context: object, *, panel_id: str, include_sensitivity: bool = True
+    ) -> dict[str, object]:
+        calls.append((panel_id, context, include_sensitivity))
+        return {
+            "panel_id": panel_id,
+            "panel_kind": "symmetric",
+            "universe": "NIFTY_500" if panel_id.endswith("500") else "NIFTY_200",
+            "sessions": 2,
+            "baseline_parity": {
+                "25": {"passed": True},
+                "50": {"passed": True},
+            },
+        }
+
+    monkeypatch.setattr(exp, "symmetric_contexts", fake_contexts)
+    monkeypatch.setattr(exp, "run_context_experiment", fake_run_context)
+    monkeypatch.setattr(cli, "source_fingerprints", lambda: {"stub.py": "abc"})
+    output = tmp_path / "symmetric-partial.json"
+    args = argparse.Namespace(data_root=tmp_path, output=output, skip_sensitivity=True)
+    assert cli.run_symmetric(args) == 0
+    payload = json.loads(output.read_text())
+    assert list(payload["panels"]) == ["symmetric_nifty500", "symmetric_nifty200"]
+    assert [call[0] for call in calls] == [
+        "symmetric_nifty500",
+        "symmetric_nifty200",
+    ]
+    assert calls[0][1] is sentinels["NIFTY_500"]
+    assert calls[1][1] is sentinels["NIFTY_200"]
+    assert all(call[2] is False for call in calls)
+    assert payload["schema"] == "rotation-allocations-partial@v1"
+    assert payload["panels"]["symmetric_nifty500"]["universe"] == "NIFTY_500"
+    assert payload["panels"]["symmetric_nifty200"]["universe"] == "NIFTY_200"
