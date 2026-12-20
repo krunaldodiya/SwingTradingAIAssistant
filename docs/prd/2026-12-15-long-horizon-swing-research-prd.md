@@ -1,6 +1,6 @@
 # Long-horizon swing research and consistent daily decisions
 
-**Product requirements document · 15 December 2026 · Revised 19 December 2026**
+**Product requirements document · 15 December 2026 · Revised 20 December 2026**
 
 **Current status** — Selective sizing is the default offline research comparison. Rank-First Daily with weak-market retention remains the control and scheduled paper sizing policy. Both installed reports enable the Rank-First Daily research watchlist alongside the V3 control. The pre-open calendar timer is installed. Successful prospective handoff and purchase eligibility remain unverified. No candidate has met the full promotion requirements. The current decisions below supersede conflicting earlier proposals and historical labels in this document.
 
@@ -10,6 +10,7 @@
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
+- **Whole-account sizing and verified quantities · 20 December 2026 IST.** [Implementation handoff and acceptance matrix](2026-12-20-verified-portfolio-quantities.md) governs the next experiment. Test 95–100% actual utilization from the first feasible batch and throughout the full replay. Size up to 10 eligible names together against a shared budget, compare with 4 rotating allocations and test wider lists separately. Preserve the control, risk gates, read-only account boundary and evidence requirements. This changes the research requirements only.
 - **Morning action recheck · 19 December 2026 IST.** The [isolated paper report](../../research/rotation_challenger/delivery_session_ledger.md#morning-action-readback--19-december-2026) must recheck retained action evidence after calculating the plan and before displaying the projection, including holdings outside the shortlist. A changed state blocks publication at that stage. Preserve sealed history and original cutoffs. Synthetic notice and clock checks cover the change. Complete source coverage and a prospective scheduled run remain unverified.
 - **Latest completed session · 19 December 2026 IST.** Every on-demand review uses the market calendar at request time. Show the request timestamp, ranking session and account observation time separately. After today's official close, require today's completed scan. Before that close or on a non-trading day, use the most recent completed trading session. A missing or incomplete expected scan must never silently fall back to an older ranking. The [closed-market research calculation](../../research/rotation_challenger/broker_context.md#completed-close-scenario) passed isolated checks for same-day closes and weekends. The 19 December offline replay used the 18 December close, 164 rankings and 10 shortlisted securities. All 10 had positive turnover references. None had complete corporate-action coverage across both dates. Keep dated event warnings separate from missing coverage even when account checks fail. Actual account quantities remain unverified.
 - **Changing capital · 19 December 2026 IST.** Refresh the read-only account for each request. The [private cash reconciliation](../../research/rotation_challenger/broker_context.md#settled-cash-changes) accepts documented settled deposits and withdrawals after the reference close only in the current snapshot and daily report. Standalone handoffs retain their original ledger format. A balance difference alone cannot establish a deposit or determine its distribution. Simulated checks passed. Actual usable funds and allocation records still require verification.
@@ -434,6 +435,8 @@ The [local study](../notes/shared-strategy-study.md) describes a shared V3 close
 | Reviewer investigating a difference | Load both input manifests and replay the same phase and account state | First differing input, rule, reason, rank or amount, with both versions |
 
 ### On-demand portfolio review
+
+Use the [standalone verified portfolio quantities PRD](2026-12-20-verified-portfolio-quantities.md) for implementation order, acceptance cases, evidence requirements and unresolved dependencies.
 
 Use the same completed ranking throughout a request. Refresh cash, holdings, positions, orders, trades and standing instructions. Show the shortlist and every holding, including names outside it. Distinguish a new purchase, addition, hold, partial sale and full exit across all allocations. Show current shares, modeled change and resulting shares when verified. Explain each missing assessment separately. An unknown quantity is neither zero nor a hold.
 
