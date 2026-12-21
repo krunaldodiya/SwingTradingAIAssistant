@@ -491,7 +491,12 @@ def verify_snapshot(  # noqa: C901
     order_ids: set[str] = set()
     trade_order_ids: set[str] = set()
     for row in snapshot.orders.rows:
-        order_id = str(row.get("order_id", ""))
+        raw_order_id = row.get("order_id")
+        order_id = (
+            raw_order_id
+            if isinstance(raw_order_id, str) and raw_order_id.strip()
+            else ""
+        )
         if not order_id or order_id in order_ids:
             blockers.append("DUPLICATE_OR_INVALID_ORDER_ID")
         order_ids.add(order_id)
@@ -514,7 +519,12 @@ def verify_snapshot(  # noqa: C901
                 flags[flag].add("contingent_cash")
     accepted_order_ids = order_ids | trade_order_ids
     for row in snapshot.trades.rows:
-        trade_id = str(row.get("trade_id", ""))
+        raw_trade_id = row.get("trade_id")
+        trade_id = (
+            raw_trade_id
+            if isinstance(raw_trade_id, str) and raw_trade_id.strip()
+            else ""
+        )
         if not trade_id or trade_id in trade_ids:
             blockers.append("DUPLICATE_OR_INVALID_TRADE_ID")
         trade_ids.add(trade_id)
@@ -957,12 +967,17 @@ def _ledger_validate(ledger: Mapping[str, Any]) -> None:  # noqa: C901
         raise ReadinessError("LEDGER_PURCHASE_SETTLEMENTS_INVALID")
 
 
-def _ensure_private_parent(path: Path) -> None:
-    parent = path.parent
-    normalized_parent = Path(os.path.abspath(str(parent)))
-    for ancestor in (normalized_parent, *normalized_parent.parents):
+def _validate_ledger_location(path: Path) -> Path:
+    normalized = _assert_no_symlink_components(path, "UNSAFE_LEDGER_PATH")
+    for ancestor in (normalized, *normalized.parents):
         if (ancestor / ".git").exists():
             raise ReadinessError("UNSAFE_LEDGER_LOCATION")
+    return normalized
+
+
+def _ensure_private_parent(path: Path) -> None:
+    path = _validate_ledger_location(path)
+    parent = path.parent
     if parent.is_symlink():
         raise ReadinessError("UNSAFE_LEDGER_PARENT")
     if not parent.exists():
@@ -1105,9 +1120,7 @@ def _ledger_lock(path: Path):
 
 def _write_ledger_unlocked(path: Path, ledger: Mapping[str, Any]) -> None:
     """Validate replay and atomically write a private ledger (caller holds lock)."""
-    path = Path(path)
-    if path.is_symlink() or path.parent.is_symlink():
-        raise ReadinessError("UNSAFE_LEDGER_PATH")
+    path = _validate_ledger_location(path)
     _ledger_validate(ledger)
     replay = replay_ledger(ledger)
     if replay["status"] != "REPLAY_MATCH":
@@ -1146,14 +1159,10 @@ def save_ledger(path: Path, ledger: Mapping[str, Any]) -> None:
 
 
 def load_ledger(path: Path) -> dict[str, Any]:
-    path = Path(path)
+    path = _validate_ledger_location(path)
     if path.is_symlink() or not path.is_file():
         raise ReadinessError("LEDGER_UNAVAILABLE")
     parent = path.parent
-    normalized_parent = Path(os.path.abspath(str(parent)))
-    for ancestor in (normalized_parent, *normalized_parent.parents):
-        if (ancestor / ".git").exists():
-            raise ReadinessError("UNSAFE_LEDGER_LOCATION")
     if parent.is_symlink() or not parent.is_dir():
         raise ReadinessError("LEDGER_UNAVAILABLE")
     parent_info = parent.stat()
@@ -5621,6 +5630,7 @@ def _read_private_json_input(path: Path, label: str) -> tuple[Any, str, bytes]:
     path = Path(path)
     if path.is_symlink():
         raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+    _assert_no_symlink_components(path, "UNSAFE_PRIVATE_INPUT")
     try:
         info = path.stat()
     except OSError as exc:
@@ -5628,7 +5638,8 @@ def _read_private_json_input(path: Path, label: str) -> tuple[Any, str, bytes]:
     if (
         not stat.S_ISREG(info.st_mode)
         or info.st_uid != os.getuid()
-        or info.st_mode & 0o077
+        or info.st_mode & 0o777 != 0o600
+        or info.st_nlink != 1
         or not 0 < info.st_size <= 2_000_000
     ):
         raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
@@ -7107,32 +7118,57 @@ def _ensure_private_cache_component(path: Path, *, require_owner_only: bool) -> 
             raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
 
 
-def _private_output_root() -> Path:
+def _assert_no_symlink_components(
+    path: Path, code: str, *, require_dirs_through_end: bool = False
+) -> Path:
+    normalized = Path(os.path.abspath(str(path)))
+    current = Path(normalized.anchor)
+    for part in normalized.parts[1:]:
+        current = current / part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            break
+        if stat.S_ISLNK(info.st_mode):
+            raise ReadinessError(code)
+        if (current != normalized or require_dirs_through_end) and not stat.S_ISDIR(
+            info.st_mode
+        ):
+            raise ReadinessError(code)
+    return normalized
+
+
+def _private_output_root_path() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME")
     base = Path(xdg) if xdg else Path.home() / ".cache"
     if not base.is_absolute():
         raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
-    parent = base.parent
-    if parent.is_symlink() or not parent.is_dir():
-        raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+    base = Path(os.path.abspath(str(base)))
+    root = base / "swing-trading-ai-assistant" / "tmp"
+    _assert_no_symlink_components(
+        root, "UNSAFE_PRIVATE_OUTPUT_ROOT", require_dirs_through_end=True
+    )
+    return root
+
+
+def _private_output_root() -> Path:
+    root = _private_output_root_path()
+    base = root.parent.parent
+    app = root.parent
     _ensure_private_cache_component(base, require_owner_only=False)
-    app = base / "swing-trading-ai-assistant"
     _ensure_private_cache_component(app, require_owner_only=True)
-    root = app / "tmp"
     _ensure_private_cache_component(root, require_owner_only=True)
     return root
 
 
 def _validate_private_output_path(path: Path) -> Path:
-    root = _private_output_root()
+    root = _private_output_root_path()
     normalized = Path(os.path.abspath(str(path)))
     if normalized.parts[: len(root.parts)] != root.parts:
         raise ReadinessError("OUTPUT_NOT_IN_PRIVATE_CACHE")
-    current = Path(normalized.anchor)
-    for part in normalized.parts[1:]:
-        current = current / part
-        if current.is_symlink():
-            raise ReadinessError("UNSAFE_OUTPUT_PATH")
+    _assert_no_symlink_components(
+        normalized, "UNSAFE_OUTPUT_PATH", require_dirs_through_end=False
+    )
     for parent in (normalized, *normalized.parents):
         if (parent / ".git").exists():
             raise ReadinessError("OUTPUT_IN_REPOSITORY")
@@ -7203,22 +7239,13 @@ def _write_private_file(path: Path, text: str) -> None:
 
 
 def _private_review_summary(report: Mapping[str, Any]) -> dict[str, Any]:
-    quote_rows = report.get("quotes") or {}
-    verified_quotes = sum(
-        isinstance(row, Mapping) and row.get("status") == "VERIFIED"
-        for row in quote_rows.values()
-    )
     return {
         "status": report.get("assessment_status"),
         "review_id": report.get("review_id"),
         "blockers": report.get("blockers", []),
-        "warning_count": len(report.get("warnings", [])),
         "recheck_performed": report.get("recheck_performed"),
         "ranking_session": report.get("ranking_session"),
         "market_state": report.get("market_state"),
-        "shortlist_candidate_count": len(report.get("shortlist_candidates", [])),
-        "quote_observation_count": len(quote_rows),
-        "verified_quote_count": verified_quotes,
     }
 
 

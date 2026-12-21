@@ -4883,6 +4883,10 @@ def test_private_review_cli_writes_private_files_and_summary(
     assert "holding_count" not in summary
     assert "external_holding_count" not in summary
     assert "manual_entry_count" not in summary
+    assert "warning_count" not in summary
+    assert "quote_observation_count" not in summary
+    assert "verified_quote_count" not in summary
+    assert "shortlist_candidate_count" not in summary
     json_path = output / "rotation4_review.json"
     text_path = output / "rotation4_review.txt"
     assert json_path.is_file() and text_path.is_file()
@@ -5099,6 +5103,24 @@ def test_private_cache_intermediate_symlinks_rejected_without_outside_changes(
         readiness._validate_private_output_path(root / "linked" / "report.json")
     assert not (outside2 / "report.json").exists()
     assert outside2.stat().st_mode & 0o777 == outside2_mode
+    outside_tree = tmp_path / "outside-tree"
+    outside_app = outside_tree / "sub" / "cache" / "swing-trading-ai-assistant"
+    outside_app.mkdir(parents=True)
+    outside_app_mode = outside_app.stat().st_mode & 0o777
+    alias = tmp_path / "cache-alias"
+    alias.symlink_to(outside_tree)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(alias / "sub" / "cache"))
+    with pytest.raises(readiness.ReadinessError, match="UNSAFE_PRIVATE_OUTPUT_ROOT"):
+        readiness._validate_private_output_path(
+            alias
+            / "sub"
+            / "cache"
+            / "swing-trading-ai-assistant"
+            / "tmp"
+            / "report.json"
+        )
+    assert outside_app.stat().st_mode & 0o777 == outside_app_mode
+    assert not (outside_app / "tmp").exists()
 
 
 def test_funds_evidence_resolution_path_and_adapter_statement_reference(tmp_path):
@@ -5678,3 +5700,29 @@ def test_resolve_market_session_states_boundaries_and_calendar_gap(
     assert gap["exchange_sessions"] is None
     assert "CALENDAR_UNVERIFIED" in gap["blockers"]
     assert any("CALENDAR_DATE_UNKNOWN" in item for item in gap["warnings"])
+
+
+def test_ledger_location_rejects_symlinked_git_worktree_ancestor(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    private = repo / "sub" / "private"
+    private.mkdir(parents=True, mode=0o700)
+    os.chmod(private, 0o700)
+    alias = tmp_path / "alias"
+    alias.symlink_to(repo / "sub")
+    proposal = _proposal()
+    with pytest.raises(readiness.ReadinessError, match="UNSAFE_LEDGER_PATH"):
+        readiness.initialize_ledger(
+            proposal,
+            readiness.Confirmation(
+                approved=True,
+                proposal_digest=proposal["proposal_digest"],
+                confirmed_by="synthetic-owner",
+                confirmed_at=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+                reference="confirmation-alias",
+            ),
+            path=alias / "private" / "ledger.json",
+        )
+    assert not (private / "ledger.json").exists()
+    with pytest.raises(readiness.ReadinessError, match="UNSAFE_LEDGER_PATH"):
+        readiness.load_ledger(alias / "private" / "ledger.json")

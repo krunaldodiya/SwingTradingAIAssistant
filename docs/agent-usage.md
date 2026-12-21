@@ -180,10 +180,10 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
   rejected without following or changing outside targets. `initialize-ledger`
   and `review --record` write only the explicit owner-private ledger path
   (default `DATA_ROOT/rotation4-readiness/ledger.json`; mode `0600`, owner-only
-  parent, outside Git worktrees). Stdout summaries contain status/blockers and
-  public ranking/quote counts only, never private holdings, balances, counts,
-  identifiers or raw error details; `statement-review` without `--output`
-  prints its explicit stale-result JSON.
+  parent, outside Git worktrees). Stdout summaries contain only status, review
+  id, blockers and market/ranking state, never private holdings, balances,
+  counts, identifiers or raw error details; `statement-review` without
+  `--output` prints its explicit stale-result JSON.
 - Optional `--funds-evidence PRIVATE_JSON` (owner-private mode `0600`, data root
   and cache rules) accepts documented funds/payout semantics bound to the
   registered account and a dated statement reference within seven days of the
