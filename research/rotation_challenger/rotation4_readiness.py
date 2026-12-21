@@ -14,12 +14,13 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_CEILING, Decimal
 from math import isfinite
 from pathlib import Path
@@ -55,21 +56,17 @@ TICK = Decimal("0.05")
 LIMIT_BUFFER = Decimal("0.03")
 INCUMBENT_BUFFER = Decimal("0.02")
 PARTICIPATION = Decimal("0.005")
+ACCOUNT_ISSUER_CAP = Decimal("0.10")
+ACCOUNT_SECTOR_CAP = Decimal("0.25")
+CONCENTRATION_TOLERANCE = Decimal("0.0005")
 STRESS_BPS_BY_COST = {25: 0, 50: 25}
 SECONDARY_COVERAGE = "SECONDARY_COVERAGE_UNVERIFIED"
 DEFAULT_OPENING_CASH_PAISE = 100_000_000
 CLEAR_ACTION = "ACTION_COVERAGE_VERIFIED"
 QUOTE_MAX_AGE = timedelta(minutes=15)
 TERMINAL_ORDER_STATES = {"REJECTED", "CANCELLED", "COMPLETE", "FILLED", "EXPIRED"}
-ACTIVE_RULE_STATES = {
-    "ACTIVE",
-    "OPEN",
-    "PENDING",
-    "TRIGGERED",
-    "OCO",
-    "GTT",
-    "AWAITING",
-}
+ACTIVE_GTT_STATUSES = frozenset({"NEW"})
+TERMINAL_GTT_STATUSES = frozenset({"CANCELLED", "CANCELED", "TRIGGERED", "EXPIRED"})
 
 
 class ReadinessError(ValueError):
@@ -204,6 +201,7 @@ class SectionRead:
     rows: tuple[Mapping[str, Any], ...] = ()
     limitation: str | None = None
     pagination_complete: bool = True
+    limitations: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -307,6 +305,8 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
             and funds.payout_resolved is True
             and isinstance(funds.payout_reference, str)
             and bool(funds.payout_reference.strip())
+            and isinstance(funds.statement_reference, str)
+            and bool(funds.statement_reference.strip())
         ):
             blockers.append("PAYOUT_AMBIGUOUS")
         else:
@@ -407,7 +407,11 @@ def verify_snapshot(  # noqa: C901
         if section.status == "CONFIRMED_EMPTY" and section.rows:
             blockers.append(f"EMPTY_SECTION_HAS_ROWS_{name.upper()}")
         if section.limitation:
-            blockers.append(str(section.limitation))
+            if section.status in {"NULL", "FAILED", "TRUNCATED"}:
+                blockers.append(str(section.limitation))
+            else:
+                warnings.append(f"{name.upper()}:{section.limitation}")
+        warnings.extend(f"{name.upper()}:{item}" for item in section.limitations)
         confirmed_empty[name] = section.status == "CONFIRMED_EMPTY"
     cash = verify_delivery_cash(snapshot.funds)
     blockers.extend(cash["blockers"])
@@ -447,14 +451,11 @@ def verify_snapshot(  # noqa: C901
         if row.get("settled_shares", 0) == 0 and row.get("unsettled_shares", 0) > 0:
             flags[symbol].add("unsettled_only")
     for row in snapshot.positions.rows:
+        raw_symbol = str(row.get("symbol") or "").strip().upper()
         if row.get("quantity", 0):
-            flags[str(row.get("symbol", ""))].add("position")
-        if (
-            row.get("exchange") not in (None, "NSE")
-            or row.get("symbol")
-            and not str(row.get("symbol")).endswith("-EQ")
-        ):
-            flags[str(row.get("symbol", ""))].add("identity_unverified")
+            flags[raw_symbol.removesuffix("-EQ")].add("position")
+        if row.get("exchange") not in (None, "NSE") or not raw_symbol:
+            flags[raw_symbol.removesuffix("-EQ")].add("identity_unverified")
     trade_ids: set[str] = set()
     order_ids: set[str] = set()
     for row in snapshot.orders.rows:
@@ -478,26 +479,45 @@ def verify_snapshot(  # noqa: C901
             blockers.append("TRADE_WITHOUT_ORDER")
         flags[str(row.get("symbol", ""))].add("recent_fill")
     active_gtts = 0
+    gtt_rows: list[dict[str, Any]] = []
     for row in snapshot.gtts.rows:
         rule_id = str(row.get("rule_id", ""))
         if not rule_id:
             blockers.append("INVALID_GTT_ID")
-        status = str(row.get("status") or "").upper()
+        status = str(row.get("status") or "").strip().upper()
         if not status:
             blockers.append("GTT_STATUS_UNAVAILABLE")
-        if status in ACTIVE_RULE_STATES or row.get("active") is True:
+        active = (
+            status in ACTIVE_GTT_STATUSES
+            or (bool(status) and status not in TERMINAL_GTT_STATUSES)
+            or row.get("active") is True
+        )
+        if active:
             active_gtts += 1
+            if status not in ACTIVE_GTT_STATUSES:
+                blockers.append("GTT_STATUS_UNKNOWN")
             symbol = str(row.get("symbol", ""))
             flags[symbol].add("standing_instruction")
             if str(row.get("side", "")).upper() != "SELL":
                 flags[symbol].add("contingent_cash")
+        elif status not in TERMINAL_GTT_STATUSES:
+            blockers.append("GTT_STATUS_UNKNOWN")
+        gtt_rows.append(
+            {
+                "rule_id": rule_id,
+                "symbol": str(row.get("symbol") or ""),
+                "side": str(row.get("side") or "").upper(),
+                "status": status,
+                "quantity": row.get("quantity"),
+                "active": active,
+            }
+        )
     for labels in flags.values():
         blockers.extend(
             reason.upper()
             for reason in (
                 "open_order",
                 "contingent_cash",
-                "standing_instruction",
                 "identity_unverified",
                 "unsettled",
             )
@@ -531,6 +551,7 @@ def verify_snapshot(  # noqa: C901
         "holdings_by_isin": holdings_by_isin,
         "confirmed_empty": confirmed_empty,
         "active_gtt_count": active_gtts,
+        "gtt_rows": gtt_rows,
         "cash": cash,
         "short_holdings_total": holdings_total,
         "checklist": checklist + cash["checklist"],
@@ -672,7 +693,39 @@ def propose_opening_inventory(  # noqa: C901
                 "source_receipt": raw.get("source_receipt"),
             }
         )
-    gtts = [dict(row, managed_by="EXTERNAL") for row in external_gtts]
+    snapshot_gtts = {str(row.get("rule_id")): dict(row) for row in snapshot.gtts.rows}
+    supplied_gtts: dict[str, dict[str, Any]] = {}
+    for raw in external_gtts:
+        rule_id = str(raw.get("rule_id") or "")
+        if rule_id not in snapshot_gtts:
+            raise ReadinessError("INVALID_EXTERNAL_GTT", rule_id)
+        broker_row = snapshot_gtts[rule_id]
+        for field in ("symbol", "side", "quantity", "status"):
+            if field in raw and raw[field] != broker_row.get(field):
+                raise ReadinessError("INVALID_EXTERNAL_GTT", rule_id)
+        supplied_gtts[rule_id] = dict(raw)
+    gtts = [
+        {
+            **broker_row,
+            **supplied_gtts.get(rule_id, {}),
+            "managed_by": "EXTERNAL",
+        }
+        for rule_id, broker_row in sorted(snapshot_gtts.items())
+    ]
+    active_by_symbol: dict[str, int] = Counter()
+    for row in snapshot_check["gtt_rows"]:
+        if not row["active"]:
+            continue
+        if row["side"] != "SELL":
+            blockers.append("EXTERNAL_GTT_BUY_CASH_UNRESOLVED")
+        symbol = row["symbol"]
+        quantity = row.get("quantity")
+        if type(quantity) is not int or quantity <= 0:
+            blockers.append("INVALID_GTT_QUANTITY")
+        else:
+            active_by_symbol[symbol] += quantity
+        if assigned_by_symbol.get(symbol, 0) > 0:
+            blockers.append("STRATEGY_GTT_COMMITMENT_UNRESOLVED")
     ambiguous: list[dict[str, Any]] = [dict(row) for row in ambiguous_fills]
     for symbol, row in sorted(snapshot_check["holdings_by_symbol"].items()):
         assigned = assigned_by_symbol.get(symbol, 0)
@@ -698,8 +751,14 @@ def propose_opening_inventory(  # noqa: C901
             blockers.append("UNSETTLED_OPENING_HOLDING")
         if row.get("settled_shares", 0) == 0 and row.get("unsettled_shares", 0) > 0:
             blockers.append("UNSETTLED_ONLY_POSITION")
-    if snapshot_check["active_gtt_count"]:
-        blockers.append("EXTERNAL_GTT_COMMITMENT_UNRESOLVED")
+    for symbol, locked in sorted(active_by_symbol.items()):
+        external_qty = sum(
+            int(item["shares"]) for item in external if item["symbol"] == symbol
+        )
+        if external_qty <= 0:
+            blockers.append("GTT_WITHOUT_EXTERNAL_HOLDING")
+        elif locked > external_qty:
+            blockers.append("GTT_EXCEEDS_EXTERNAL_HOLDING")
     cash = snapshot_check["cash"]
     payload = _proposal_payload(
         account_id,
@@ -713,12 +772,84 @@ def propose_opening_inventory(  # noqa: C901
         ambiguous,
         source_receipts,
     )
-    payload["blockers"] = sorted(set(blockers)) + list(cash["blockers"])
+    payload["blockers"] = sorted(set(blockers) | set(cash["blockers"]))
     payload["snapshot_digest"] = snapshot.digest()
-    payload["proposal_digest"] = canonical_digest(payload)
-    if payload["blockers"]:
-        payload["status"] = "BLOCKED"
+    payload["status"] = (
+        "BLOCKED" if payload["blockers"] else "AWAITING_OWNER_CONFIRMATION"
+    )
+    payload["proposal_digest"] = _proposal_digest(payload)
     return payload
+
+
+def _proposal_digest(proposal: Mapping[str, Any]) -> str:
+    return canonical_digest(
+        {key: value for key, value in proposal.items() if key != "proposal_digest"}
+    )
+
+
+def _validate_confirmed_proposal(proposal: Mapping[str, Any]) -> None:  # noqa: C901
+    if not isinstance(proposal, Mapping):
+        raise ReadinessError("PROPOSAL_INVALID")
+    if proposal.get("schema") != "rotation4-opening-proposal@v1":
+        raise ReadinessError("PROPOSAL_SCHEMA_INVALID")
+    if proposal.get("policy_version") != POLICY_VERSION:
+        raise ReadinessError("PROPOSAL_POLICY_MISMATCH")
+    if proposal.get("status") != "AWAITING_OWNER_CONFIRMATION":
+        raise ReadinessError("PROPOSAL_NOT_CONFIRMABLE", str(proposal.get("status")))
+    if proposal.get("blockers"):
+        raise ReadinessError("PROPOSAL_HAS_BLOCKERS", str(proposal.get("blockers")))
+    digest = _proposal_digest(proposal)
+    if proposal.get("proposal_digest") != digest:
+        raise ReadinessError("PROPOSAL_DIGEST_INVALID")
+    if not isinstance(proposal.get("account_id"), str) or not proposal["account_id"]:
+        raise ReadinessError("PROPOSAL_ACCOUNT_INVALID")
+    _date_parse(str(proposal.get("opening_session")), "opening_session")
+    cash = proposal.get("opening_cash_paise")
+    _int_paise(cash, "opening cash", minimum=1)
+    allocations = proposal.get("allocations_paise")
+    if not isinstance(allocations, Mapping) or dict(allocations) != split_opening_cash(
+        int(cash)
+    ):
+        raise ReadinessError("OPENING_ALLOCATION_INVALID")
+    receipts = proposal.get("source_receipts")
+    if (
+        not isinstance(receipts, list)
+        or not receipts
+        or any(not isinstance(item, str) or not item.strip() for item in receipts)
+    ):
+        raise ReadinessError("SOURCE_RECEIPTS_MISSING")
+    if not isinstance(proposal.get("snapshot_digest"), str) or not re.fullmatch(
+        r"[a-f0-9]{64}", str(proposal.get("snapshot_digest"))
+    ):
+        raise ReadinessError("PROPOSAL_SNAPSHOT_DIGEST_INVALID")
+    if proposal.get("ambiguous_holdings"):
+        raise ReadinessError("PROPOSAL_HAS_AMBIGUOUS_HOLDINGS")
+    for field in ("strategy_assignments", "external_holdings", "external_gtts"):
+        if not isinstance(proposal.get(field), list):
+            raise ReadinessError("PROPOSAL_SECTION_INVALID", field)
+    for item in proposal["strategy_assignments"]:
+        if (
+            not isinstance(item, Mapping)
+            or not isinstance(item.get("lot_id"), str)
+            or not item["lot_id"]
+            or not isinstance(item.get("symbol"), str)
+            or not valid_isin(item.get("isin"))
+            or str(item.get("allocation")) not in PHASE_KEYS
+            or type(item.get("shares")) is not int
+            or item["shares"] <= 0
+        ):
+            raise ReadinessError("INVALID_OPENING_ASSIGNMENT")
+    for item in proposal["external_holdings"]:
+        if (
+            not isinstance(item, Mapping)
+            or not isinstance(item.get("lot_id"), str)
+            or not item["lot_id"]
+            or not isinstance(item.get("symbol"), str)
+            or not valid_isin(item.get("isin"))
+            or type(item.get("shares")) is not int
+            or item["shares"] <= 0
+        ):
+            raise ReadinessError("INVALID_EXTERNAL_HOLDING")
 
 
 @dataclass(frozen=True)
@@ -778,6 +909,16 @@ def _ledger_validate(ledger: Mapping[str, Any]) -> None:  # noqa: C901
             raise ReadinessError("LEDGER_EVENT_LOG_INVALID", key)
 
 
+def _ensure_private_parent(path: Path) -> None:
+    parent = path.parent
+    if parent.is_symlink():
+        raise ReadinessError("UNSAFE_LEDGER_PARENT")
+    if not parent.exists():
+        parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if not parent.is_dir():
+        raise ReadinessError("UNSAFE_LEDGER_PARENT")
+
+
 def initialize_ledger(
     proposal: Mapping[str, Any],
     confirmation: Confirmation,
@@ -785,14 +926,11 @@ def initialize_ledger(
     path: Path,
 ) -> dict[str, Any]:
     """Confirm the proposed opening inventory once and atomically persist it."""
-    if path.exists() or path.is_symlink():
-        raise ReadinessError("LEDGER_ALREADY_EXISTS")
-    if proposal.get("status") != "AWAITING_OWNER_CONFIRMATION":
-        raise ReadinessError("PROPOSAL_NOT_CONFIRMABLE", str(proposal.get("status")))
+    path = Path(path)
+    if not isinstance(confirmation, Confirmation):
+        raise ReadinessError("OWNER_CONFIRMATION_REQUIRED")
     if not confirmation.approved:
         raise ReadinessError("OWNER_CONFIRMATION_REQUIRED")
-    if confirmation.proposal_digest != proposal.get("proposal_digest"):
-        raise ReadinessError("PROPOSAL_DIGEST_MISMATCH")
     if (
         not isinstance(confirmation.confirmed_by, str)
         or not confirmation.confirmed_by.strip()
@@ -803,39 +941,22 @@ def initialize_ledger(
         or not confirmation.reference.strip()
     ):
         raise ReadinessError("CONFIRMATION_REFERENCE_MISSING")
+    if path.exists() or path.is_symlink():
+        raise ReadinessError("LEDGER_ALREADY_EXISTS")
     confirmed = _now_aware(confirmation.confirmed_at, "confirmed_at")
-    opening_session = proposal.get("opening_session")
-    _date_parse(str(opening_session), "opening_session")
-    allocations = proposal.get("allocations_paise")
-    if not isinstance(allocations, dict) or set(allocations) != set(PHASE_KEYS):
-        raise ReadinessError("OPENING_ALLOCATION_INVALID")
-    if sum(allocations.values()) != proposal.get("opening_cash_paise"):
-        raise ReadinessError("OPENING_CASH_TOTAL_MISMATCH")
-    ledger: dict[str, Any] = {
-        "schema": LEDGER_SCHEMA,
-        "policy_version": proposal["policy_version"],
-        "account_id": proposal["account_id"],
-        "opening_session": opening_session,
-        "phase_zero": opening_session,
-        "created_at": confirmed.isoformat(),
-        "confirmation": {
-            "confirmed_by": confirmation.confirmed_by,
-            "confirmed_at": confirmed.isoformat(),
-            "reference": confirmation.reference,
-            "proposal_digest": proposal["proposal_digest"],
-            "snapshot_digest": proposal["snapshot_digest"],
-        },
-        "source_receipts": list(proposal.get("source_receipts", [])),
-        "allocations": {
-            key: {
-                "cash_paise": int(allocations[key]),
-                "unsettled_cash_paise": 0,
-                "reservations_paise": 0,
-                "pending_sales": [],
-            }
-            for key in PHASE_KEYS
-        },
-        "strategy_lots": [
+    _validate_confirmed_proposal(proposal)
+    digest = _proposal_digest(proposal)
+    if confirmation.proposal_digest != digest:
+        raise ReadinessError("PROPOSAL_DIGEST_MISMATCH")
+    _ensure_private_parent(path)
+    with _ledger_lock(path):
+        if path.exists() or path.is_symlink():
+            raise ReadinessError("LEDGER_ALREADY_EXISTS")
+        opening_session = str(proposal["opening_session"])
+        allocations = {
+            key: int(proposal["allocations_paise"][key]) for key in PHASE_KEYS
+        }
+        opening_lots = [
             {
                 "lot_id": item["lot_id"],
                 "symbol": item["symbol"],
@@ -847,50 +968,63 @@ def initialize_ledger(
                 "managed_by": "STRATEGY",
             }
             for item in proposal["strategy_assignments"]
-        ],
-        "external_holdings": [
+        ]
+        opening_external = [
             dict(item, managed_by="EXTERNAL") for item in proposal["external_holdings"]
-        ],
-        "external_gtts": [dict(item) for item in proposal["external_gtts"]],
-        "external_events": [],
-        "pending_external_markers": list(proposal.get("ambiguous_holdings", [])),
-        "processed_sessions": [],
-        "processed_cash_changes": {},
-        "processed_fills": {},
-        "processed_external_events": {},
-        "settled_sales": {},
-        "orders": [],
-        "reviews": [],
-        "opening_allocations_paise": {key: int(allocations[key]) for key in PHASE_KEYS},
-        "opening_strategy_lots": [
-            {
-                "lot_id": item["lot_id"],
-                "symbol": item["symbol"],
-                "isin": item["isin"],
-                "allocation": str(item["allocation"]),
-                "shares": int(item["shares"]),
-                "origin": item.get("origin", "opening_statement"),
-                "opened_session": opening_session,
-                "managed_by": "STRATEGY",
-            }
-            for item in proposal["strategy_assignments"]
-        ],
-        "opening_external_holdings": [
-            dict(item, managed_by="EXTERNAL") for item in proposal["external_holdings"]
-        ],
-        "fill_events": [],
-        "settlement_events": [],
-        "cash_change_events": [],
-        "revision": 0,
-    }
-    _ledger_validate(ledger)
-    save_ledger(path, ledger)
-    return ledger
+        ]
+        ledger: dict[str, Any] = {
+            "schema": LEDGER_SCHEMA,
+            "policy_version": proposal["policy_version"],
+            "account_id": proposal["account_id"],
+            "opening_session": opening_session,
+            "phase_zero": opening_session,
+            "created_at": confirmed.isoformat(),
+            "confirmation": {
+                "confirmed_by": confirmation.confirmed_by,
+                "confirmed_at": confirmed.isoformat(),
+                "reference": confirmation.reference,
+                "proposal_digest": digest,
+                "snapshot_digest": proposal["snapshot_digest"],
+            },
+            "confirmed_proposal": copy.deepcopy(dict(proposal)),
+            "source_receipts": list(proposal.get("source_receipts", [])),
+            "allocations": {
+                key: {
+                    "cash_paise": allocations[key],
+                    "unsettled_cash_paise": 0,
+                    "reservations_paise": 0,
+                    "pending_sales": [],
+                }
+                for key in PHASE_KEYS
+            },
+            "strategy_lots": copy.deepcopy(opening_lots),
+            "external_holdings": copy.deepcopy(opening_external),
+            "external_gtts": copy.deepcopy(list(proposal.get("external_gtts", []))),
+            "external_events": [],
+            "pending_external_markers": list(proposal.get("ambiguous_holdings", [])),
+            "processed_sessions": [],
+            "processed_cash_changes": {},
+            "processed_fills": {},
+            "processed_external_events": {},
+            "settled_sales": {},
+            "orders": [],
+            "reviews": [],
+            "opening_allocations_paise": copy.deepcopy(allocations),
+            "opening_strategy_lots": copy.deepcopy(opening_lots),
+            "opening_external_holdings": copy.deepcopy(opening_external),
+            "fill_events": [],
+            "settlement_events": [],
+            "cash_change_events": [],
+            "revision": 0,
+        }
+        _ledger_validate(ledger)
+        _write_ledger_unlocked(path, ledger)
+        return ledger
 
 
 @contextmanager
 def _ledger_lock(path: Path):
-    path.parent.mkdir(parents=True, exist_ok=True)
+    _ensure_private_parent(path)
     lock_path = path.with_suffix(path.suffix + ".lock")
     if lock_path.is_symlink():
         raise ReadinessError("UNSAFE_LEDGER_LOCK_PATH")
@@ -900,6 +1034,9 @@ def _ledger_lock(path: Path):
         0o600,
     )
     try:
+        info = os.fstat(lock_fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            raise ReadinessError("UNSAFE_LEDGER_LOCK_PATH")
         os.fchmod(lock_fd, 0o600)
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
         yield
@@ -908,15 +1045,16 @@ def _ledger_lock(path: Path):
         os.close(lock_fd)
 
 
-def save_ledger(path: Path, ledger: Mapping[str, Any]) -> None:
-    """Atomic private JSON write (0600, fsync file + directory)."""
+def _write_ledger_unlocked(path: Path, ledger: Mapping[str, Any]) -> None:
+    """Validate replay and atomically write a private ledger (caller holds lock)."""
     path = Path(path)
-    if path.is_symlink():
+    if path.is_symlink() or path.parent.is_symlink():
         raise ReadinessError("UNSAFE_LEDGER_PATH")
+    _ledger_validate(ledger)
     replay = replay_ledger(ledger)
     if replay["status"] != "REPLAY_MATCH":
         raise ReadinessError("LEDGER_REPLAY_MISMATCH", ",".join(replay["differences"]))
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     payload = json.dumps(
         ledger, sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode()
@@ -942,18 +1080,30 @@ def save_ledger(path: Path, ledger: Mapping[str, Any]) -> None:
         raise
 
 
+def save_ledger(path: Path, ledger: Mapping[str, Any]) -> None:
+    """Atomic private JSON write (0600, fsync file + directory)."""
+    path = Path(path)
+    with _ledger_lock(path):
+        _write_ledger_unlocked(path, ledger)
+
+
 def load_ledger(path: Path) -> dict[str, Any]:
     path = Path(path)
     if path.is_symlink() or not path.is_file():
         raise ReadinessError("LEDGER_UNAVAILABLE")
-    mode = path.stat().st_mode & 0o777
-    if mode & 0o077:
+    info = path.stat()
+    if info.st_mode & 0o777 != 0o600:
         raise ReadinessError("LEDGER_PERMISSIONS_UNSAFE")
+    if info.st_uid != os.getuid():
+        raise ReadinessError("LEDGER_OWNER_UNSAFE")
     try:
         ledger = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError) as exc:
         raise ReadinessError("LEDGER_CORRUPT") from exc
     _ledger_validate(ledger)
+    replay = replay_ledger(ledger)
+    if replay["status"] != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH", ",".join(replay["differences"]))
     return ledger
 
 
@@ -990,7 +1140,7 @@ def allocation_totals(ledger: Mapping[str, Any]) -> dict[str, Any]:
         "strategy_shares_by_allocation": dict(strategy),
         "strategy_symbol_shares": {k: dict(v) for k, v in by_symbol_strategy.items()},
         "external_shares_by_symbol": dict(external),
-        "broker_settled_shares_by_symbol": {
+        "broker_total_shares_by_symbol": {
             symbol: sum(by_alloc.values()) + external.get(symbol, 0)
             for symbol, by_alloc in by_symbol_strategy.items()
         }
@@ -1004,7 +1154,7 @@ def allocation_totals(ledger: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def reconcile_ledger_to_snapshot(
+def reconcile_ledger_to_snapshot(  # noqa: C901
     ledger: Mapping[str, Any], snapshot: BrokerSnapshot
 ) -> dict[str, Any]:
     snapshot_check = verify_snapshot(snapshot, ledger["account_id"])
@@ -1012,19 +1162,32 @@ def reconcile_ledger_to_snapshot(
     broker_holdings = snapshot_check["holdings_by_symbol"]
     differences: list[dict[str, Any]] = []
     symbols = sorted(
-        set(totals["broker_settled_shares_by_symbol"]) | set(broker_holdings)
+        set(totals["broker_total_shares_by_symbol"]) | set(broker_holdings)
     )
     for symbol in symbols:
-        ledger_qty = int(totals["broker_settled_shares_by_symbol"].get(symbol, 0))
+        ledger_qty = int(totals["broker_total_shares_by_symbol"].get(symbol, 0))
         row = broker_holdings.get(symbol, {})
-        broker_qty = int(row.get("settled_shares", 0))
+        broker_settled = int(row.get("settled_shares", 0))
+        broker_unsettled = int(row.get("unsettled_shares", 0))
+        broker_qty = broker_settled + broker_unsettled
         if ledger_qty != broker_qty:
             differences.append(
                 {
                     "symbol": symbol,
                     "ledger_shares": ledger_qty,
-                    "broker_settled_shares": broker_qty,
+                    "broker_total_shares": broker_qty,
+                    "broker_settled_shares": broker_settled,
+                    "broker_unsettled_shares": broker_unsettled,
                     "reason": "SHARES_DIFFER",
+                }
+            )
+        if broker_unsettled > 0:
+            differences.append(
+                {
+                    "symbol": symbol,
+                    "broker_unsettled_shares": broker_unsettled,
+                    "reason": "UNSETTLED_EXPOSURE_PRESENT",
+                    "warning_only": True,
                 }
             )
         if row and row.get("isin") is not None:
@@ -1045,9 +1208,28 @@ def reconcile_ledger_to_snapshot(
                         "reason": "IDENTITY_MISMATCH",
                     }
                 )
-    cash_difference = totals["settled_cash_paise"] - int(
-        snapshot_check["cash"]["ceiling_paise"]
+    hard_differences = [
+        row for row in differences if not row.get("warning_only", False)
+    ]
+    cash = snapshot_check["cash"]
+    usable = cash.get("usable_paise")
+    cash_difference = (
+        totals["settled_cash_paise"] - int(usable) if usable is not None else None
     )
+    unsettled_cash_difference = totals["unsettled_cash_paise"] - int(
+        snapshot.funds.unsettled_credit_paise
+    )
+    if unsettled_cash_difference != 0:
+        differences.append(
+            {
+                "reason": "UNSETTLED_CASH_DIFFER",
+                "ledger_unsettled_cash_paise": totals["unsettled_cash_paise"],
+                "broker_unsettled_credit_paise": int(
+                    snapshot.funds.unsettled_credit_paise
+                ),
+            }
+        )
+        hard_differences.append(differences[-1])
     issuers: dict[str, set[str]] = defaultdict(set)
     for lot in [*ledger["strategy_lots"], *ledger.get("external_holdings", [])]:
         key = issuer_key(lot["isin"])
@@ -1061,16 +1243,41 @@ def reconcile_ledger_to_snapshot(
                     "reason": "ISSUER_IDENTITY_UNVERIFIED",
                 }
             )
+            hard_differences.append(differences[-1])
     issuer_overlaps = {
         key: sorted(symbols) for key, symbols in issuers.items() if len(symbols) > 1
     }
+    ledger_gtts = {
+        str(row.get("rule_id")): row
+        for row in ledger.get("external_gtts", [])
+        if isinstance(row, Mapping)
+    }
+    unrecorded_gtts = []
+    for row in snapshot_check.get("gtt_rows", []):
+        if not row.get("active"):
+            continue
+        ledger_gtt = ledger_gtts.get(str(row.get("rule_id")))
+        if (
+            ledger_gtt is None
+            or ledger_gtt.get("managed_by") != "EXTERNAL"
+            or str(ledger_gtt.get("symbol", "")).upper()
+            != str(row.get("symbol", "")).upper()
+            or str(ledger_gtt.get("side", "")).upper()
+            != str(row.get("side", "")).upper()
+            or ledger_gtt.get("quantity") != row.get("quantity")
+            or str(ledger_gtt.get("status", "")).upper()
+            != str(row.get("status", "")).upper()
+        ):
+            unrecorded_gtts.append(row)
     blockers = list(snapshot_check["blockers"])
-    if differences:
+    if hard_differences:
         blockers.append("LEDGER_BROKER_MISMATCH")
-    if cash_difference != 0:
+    if cash_difference not in (0, None):
         blockers.append("LEDGER_CASH_MISMATCH")
     if issuer_overlaps:
         blockers.append("ISSUER_RECONCILIATION_REQUIRED")
+    if unrecorded_gtts:
+        blockers.append("UNRECORDED_ACTIVE_GTT")
     return {
         "status": "VERIFIED" if not blockers else "BLOCKED",
         "blockers": sorted(set(blockers)),
@@ -1078,6 +1285,7 @@ def reconcile_ledger_to_snapshot(
         "differences": differences,
         "cash_difference_paise": cash_difference,
         "issuer_overlaps": issuer_overlaps,
+        "unrecorded_active_gtts": unrecorded_gtts,
         "totals": totals,
     }
 
@@ -1091,15 +1299,17 @@ def apply_settled_cash_changes(  # noqa: C901
 ) -> dict[str, Any]:
     """Apply documented settled deposits/withdrawals once in strict time order."""
     now = _now_aware(request_time, "request_time")
-    last_time = (
-        _iso_parse(ledger["confirmation"]["confirmed_at"], "confirmation")
-        if ledger.get("confirmation", {}).get("confirmed_at")
-        else datetime.combine(
-            _date_parse(ledger["opening_session"], "opening_session"),
-            time(15, 30),
-            tzinfo=IST,
-        )
+    candidate = copy.deepcopy(ledger)
+    confirmation_time = _iso_parse(
+        str(candidate["confirmation"]["confirmed_at"]), "confirmation"
     )
+    processed = candidate.setdefault("processed_cash_changes", {})
+    last_time = confirmation_time
+    for entry in processed.values():
+        if isinstance(entry, Mapping) and isinstance(entry.get("settled_at"), str):
+            last_time = max(
+                last_time, _iso_parse(entry["settled_at"], "processed settled_at")
+            )
     applied: list[str] = []
     skipped: list[str] = []
     for raw in changes:
@@ -1111,13 +1321,12 @@ def apply_settled_cash_changes(  # noqa: C901
         ):
             raise ReadinessError("INVALID_CASH_CHANGE_REFERENCE")
         digest = canonical_digest(dict(raw))
-        processed = ledger["processed_cash_changes"]
         if reference in processed:
             if processed[reference].get("digest") != digest:
                 raise ReadinessError("DUPLICATE_CASH_CHANGE_CONFLICT", reference)
             skipped.append(reference)
             continue
-        if raw.get("account_id") != ledger["account_id"]:
+        if raw.get("account_id") != candidate["account_id"]:
             raise ReadinessError("CASH_CHANGE_ACCOUNT_MISMATCH", reference)
         if raw.get("kind") not in {"SETTLED_DEPOSIT", "SETTLED_WITHDRAWAL"}:
             raise ReadinessError("CASH_CHANGE_KIND_INVALID", reference)
@@ -1142,7 +1351,7 @@ def apply_settled_cash_changes(  # noqa: C901
                 if raw["kind"] == "SETTLED_DEPOSIT"
                 else -allocations[key]
             )
-            updated = int(ledger["allocations"][key]["cash_paise"]) + delta
+            updated = int(candidate["allocations"][key]["cash_paise"]) + delta
             if updated < 0:
                 raise ReadinessError("CASH_CHANGE_OVERDRAWS_ALLOCATION", key)
             new_cash[key] = updated
@@ -1155,14 +1364,14 @@ def apply_settled_cash_changes(  # noqa: C901
         ):
             raise ReadinessError("CASH_CHANGE_BROKER_MISMATCH", reference)
         for key in PHASE_KEYS:
-            ledger["allocations"][key]["cash_paise"] = new_cash[key]
+            candidate["allocations"][key]["cash_paise"] = new_cash[key]
         processed[reference] = {
             "digest": digest,
             "settled_at": settled_at.isoformat(),
             "amount_paise": amount,
             "kind": raw["kind"],
         }
-        ledger.setdefault("cash_change_events", []).append(
+        candidate.setdefault("cash_change_events", []).append(
             {
                 "reference": reference,
                 "settled_at": settled_at.isoformat(),
@@ -1173,7 +1382,9 @@ def apply_settled_cash_changes(  # noqa: C901
         )
         last_time = settled_at
         applied.append(reference)
-        ledger["revision"] = int(ledger.get("revision", 0)) + 1
+        candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    ledger.clear()
+    ledger.update(candidate)
     return {"applied": applied, "skipped_duplicate": skipped}
 
 
@@ -1207,6 +1418,12 @@ def reconcile_fill(  # noqa: C901
         if processed[fill_id].get("digest") != digest:
             raise ReadinessError("DUPLICATE_FILL_CONFLICT", fill_id)
         return {"status": "DUPLICATE_FILL_IGNORED", "fill_id": fill_id}
+    if any(
+        event.get("fill_id") == fill_id
+        for event in ledger.get("fill_events", [])
+        if isinstance(event, Mapping)
+    ):
+        raise ReadinessError("LEDGER_EVENT_STATE_MISMATCH", fill_id)
     if fill.get("reconciled") is not True:
         raise ReadinessError("UNRECONCILED_FILL_REJECTED", fill_id)
     order_id = fill.get("order_id")
@@ -1216,6 +1433,8 @@ def reconcile_fill(  # noqa: C901
     order = orders[order_id]
     if order.get("status") in {"REJECTED", "CANCELLED", "EXPIRED"}:
         raise ReadinessError("ORDER_NOT_FILLABLE", order_id)
+    if fill_id in order.get("fills", []):
+        raise ReadinessError("DUPLICATE_FILL_CONFLICT", fill_id)
     if (
         fill.get("allocation") != order["allocation"]
         or fill.get("symbol") != order["symbol"]
@@ -1308,10 +1527,109 @@ def reconcile_fill(  # noqa: C901
             "net_cash_paise": net_cash,
             "session": str(fill.get("session")),
             "lot_id": fill.get("lot_id") or f"fill:{fill_id}",
+            "source_receipt": fill.get("source_receipt"),
         }
     )
     ledger["revision"] = int(ledger.get("revision", 0)) + 1
     return {"status": "RECONCILED_FILL_APPLIED", "fill_id": fill_id}
+
+
+def reconcile_manual_strategy_trade(
+    ledger: dict[str, Any],
+    *,
+    trade: Mapping[str, Any],
+    allocation: str,
+    isin: str,
+    net_cash_paise: int,
+    source_receipt: str,
+    session: str | None = None,
+) -> dict[str, Any]:
+    """Reconcile an explicitly attributed real/manual strategy trade from read-only evidence."""
+    trade_id = trade.get("trade_id")
+    order_id = trade.get("order_id")
+    symbol = trade.get("symbol")
+    side = str(trade.get("side") or "").upper()
+    shares = trade.get("quantity")
+    price = trade.get("price_paise")
+    exchange = str(trade.get("exchange") or "").upper()
+    if (
+        not isinstance(trade_id, str)
+        or not trade_id.strip()
+        or not isinstance(order_id, str)
+        or not order_id.strip()
+        or not isinstance(symbol, str)
+        or not symbol
+        or side not in {"BUY", "SELL"}
+        or type(shares) is not int
+        or shares <= 0
+        or type(price) is not int
+        or price <= 0
+        or exchange != "NSE"
+        or allocation not in PHASE_KEYS
+        or not valid_isin(isin)
+        or not isinstance(source_receipt, str)
+        or not source_receipt.strip()
+    ):
+        raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID")
+    net_cash = _int_paise(net_cash_paise, "manual trade net cash", minimum=1)
+    gross = price * shares
+    if side == "BUY" and net_cash < gross:
+        raise ReadinessError("MANUAL_TRADE_NET_CASH_INVALID")
+    if side == "SELL" and net_cash > gross:
+        raise ReadinessError("MANUAL_TRADE_NET_CASH_INVALID")
+    if session is None:
+        reported = str(trade.get("reported_at") or "")
+        session = reported[:10] if len(reported) >= 10 else None
+    if session is None:
+        raise ReadinessError("MANUAL_TRADE_SESSION_MISSING")
+    _date_parse(session, "manual trade session")
+    fill = {
+        "fill_id": trade_id,
+        "order_id": order_id,
+        "allocation": allocation,
+        "symbol": symbol,
+        "isin": isin,
+        "side": side,
+        "shares": shares,
+        "price_paise": price,
+        "net_cash_paise": net_cash,
+        "session": session,
+        "reconciled": True,
+        "source_receipt": source_receipt,
+    }
+    digest = canonical_digest(fill)
+    existing_processed = ledger.get("processed_fills", {}).get(trade_id)
+    if existing_processed is not None:
+        if existing_processed.get("digest") != digest:
+            raise ReadinessError("DUPLICATE_FILL_CONFLICT", trade_id)
+        return {"status": "DUPLICATE_FILL_IGNORED", "fill_id": trade_id}
+    existing_order = next(
+        (row for row in ledger.get("orders", []) if row.get("order_id") == order_id),
+        None,
+    )
+    if existing_order is None:
+        submit_simulated_order(
+            ledger,
+            order_id=order_id,
+            allocation=allocation,
+            symbol=symbol,
+            isin=isin,
+            side=side,
+            quantity=shares,
+            limit_price_paise=price if side == "BUY" else None,
+            session=session,
+            origin="manual_strategy_trade",
+            source_receipt=source_receipt,
+        )
+    else:
+        if (
+            existing_order.get("allocation") != allocation
+            or existing_order.get("symbol") != symbol
+            or existing_order.get("isin") != isin
+            or existing_order.get("side") != side
+        ):
+            raise ReadinessError("MANUAL_TRADE_ORDER_MISMATCH", order_id)
+    return reconcile_fill(ledger, fill)
 
 
 def settle_pending_sale(
@@ -1334,10 +1652,9 @@ def settle_pending_sale(
         for item in list(book["pending_sales"]):
             if item["fill_id"] != fill_id:
                 continue
-            if stamp <= _iso_parse(
-                str(item.get("session")) + "T15:30:00+05:30", "sale"
-            ):
-                raise ReadinessError("SETTLEMENT_BEFORE_SALE", fill_id)
+            sale_day = _date_parse(str(item.get("session")), "sale session")
+            if stamp.astimezone(IST).date() <= sale_day:
+                raise ReadinessError("SETTLEMENT_BEFORE_T1", fill_id)
             book["pending_sales"].remove(item)
             book["unsettled_cash_paise"] -= item["net_cash_paise"]
             book["cash_paise"] += item["net_cash_paise"]
@@ -1432,107 +1749,263 @@ def apply_external_activity(
 
 
 def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
-    """Reconstruct cash, lots and external holdings from opening state and events."""
-    if (
-        "opening_allocations_paise" not in ledger
-        or "opening_strategy_lots" not in ledger
+    """Reconstruct opening state and all events; detect tampering/inconsistency."""
+    differences: list[str] = []
+    proposal = ledger.get("confirmed_proposal")
+    if not isinstance(proposal, Mapping):
+        return {
+            "status": "REPLAY_MISMATCH",
+            "differences": ["confirmed_proposal_missing"],
+            "events": 0,
+        }
+    try:
+        _validate_confirmed_proposal(proposal)
+    except ReadinessError:
+        differences.append("confirmed_proposal_invalid")
+    if proposal.get("proposal_digest") != _proposal_digest(proposal):
+        differences.append("confirmed_proposal_digest")
+    confirmation = ledger.get("confirmation")
+    if not isinstance(confirmation, Mapping) or confirmation.get(
+        "proposal_digest"
+    ) != proposal.get("proposal_digest"):
+        differences.append("confirmation_proposal_digest")
+    if isinstance(confirmation, Mapping):
+        for field, proposal_field in (("snapshot_digest", "snapshot_digest"),):
+            if confirmation.get(field) != proposal.get(proposal_field):
+                differences.append(f"confirmation_{field}")
+    for ledger_field, proposal_field in (
+        ("policy_version", "policy_version"),
+        ("account_id", "account_id"),
+        ("opening_session", "opening_session"),
     ):
-        raise ReadinessError("LEDGER_REPLAY_BASELINE_MISSING")
+        if ledger.get(ledger_field) != proposal.get(proposal_field):
+            differences.append(ledger_field)
+    if ledger.get("source_receipts") != proposal.get("source_receipts"):
+        differences.append("source_receipts")
+    if ledger.get("external_gtts") != proposal.get("external_gtts"):
+        differences.append("external_gtts")
+    opening_cash = proposal.get("opening_cash_paise")
+    if type(opening_cash) is not int or opening_cash <= 0:
+        return {
+            "status": "REPLAY_MISMATCH",
+            "differences": differences + ["opening_cash"],
+            "events": 0,
+        }
+    expected_allocations = split_opening_cash(opening_cash)
+    if dict(proposal.get("allocations_paise") or {}) != expected_allocations:
+        differences.append("proposal_allocations")
     allocations = {
         key: {
-            "cash_paise": int(value),
+            "cash_paise": int(expected_allocations[key]),
             "unsettled_cash_paise": 0,
             "reservations_paise": 0,
             "pending_sales": [],
         }
-        for key, value in ledger["opening_allocations_paise"].items()
+        for key in PHASE_KEYS
     }
-    lots = copy.deepcopy(list(ledger["opening_strategy_lots"]))
-    external = copy.deepcopy(list(ledger.get("opening_external_holdings", [])))
-    for change in ledger.get("cash_change_events", []):
-        sign = 1 if change["kind"] == "SETTLED_DEPOSIT" else -1
+    opening_session = str(proposal.get("opening_session"))
+    expected_lots = [
+        {
+            "lot_id": item["lot_id"],
+            "symbol": item["symbol"],
+            "isin": item["isin"],
+            "allocation": str(item["allocation"]),
+            "shares": int(item["shares"]),
+            "origin": item.get("origin", "opening_statement"),
+            "opened_session": opening_session,
+            "managed_by": "STRATEGY",
+        }
+        for item in proposal.get("strategy_assignments", [])
+    ]
+    expected_external = [
+        dict(item, managed_by="EXTERNAL")
+        for item in proposal.get("external_holdings", [])
+    ]
+    if dict(ledger.get("opening_allocations_paise") or {}) != expected_allocations:
+        differences.append("opening_allocations")
+    if ledger.get("opening_strategy_lots") != expected_lots:
+        differences.append("opening_strategy_lots")
+    if ledger.get("opening_external_holdings") != expected_external:
+        differences.append("opening_external_holdings")
+    lots = copy.deepcopy(expected_lots)
+    external = copy.deepcopy(expected_external)
+    orders_list = ledger.get("orders")
+    if not isinstance(orders_list, list):
+        return {
+            "status": "REPLAY_MISMATCH",
+            "differences": differences + ["orders"],
+            "events": 0,
+        }
+    orders: dict[str, dict[str, Any]] = {}
+    for order in orders_list:
+        if not isinstance(order, Mapping):
+            differences.append("order_invalid")
+            continue
+        order_id = order.get("order_id")
+        if not isinstance(order_id, str) or not order_id or order_id in orders:
+            differences.append("order_id_invalid")
+            continue
+        if (
+            order.get("allocation") not in PHASE_KEYS
+            or order.get("side") not in {"BUY", "SELL"}
+            or type(order.get("quantity")) is not int
+            or order["quantity"] <= 0
+            or order.get("status")
+            not in {
+                "ACKNOWLEDGED",
+                "REJECTED",
+                "CANCELLED",
+                "EXPIRED",
+                "UNKNOWN",
+                "PARTIALLY_FILLED",
+                "FILLED",
+            }
+            or not valid_isin(order.get("isin"))
+            or not isinstance(order.get("symbol"), str)
+        ):
+            differences.append(f"order_fields:{order_id}")
+            continue
+        orders[order_id] = dict(order)
+    # Settled cash changes.
+    cash_events = ledger.get("cash_change_events")
+    processed_cash = ledger.get("processed_cash_changes")
+    if not isinstance(cash_events, list) or not isinstance(processed_cash, Mapping):
+        differences.append("cash_change_log_invalid")
+        cash_events = []
+        processed_cash = {}
+    cash_ids: set[str] = set()
+    last_cash_time = _iso_parse(
+        str((confirmation or {}).get("confirmed_at")), "confirmation"
+    )
+    for event in cash_events:
+        if not isinstance(event, Mapping):
+            differences.append("cash_change_event_invalid")
+            continue
+        reference = event.get("reference")
+        if (
+            not isinstance(reference, str)
+            or reference in cash_ids
+            or reference not in processed_cash
+        ):
+            differences.append(f"cash_change_reference:{reference}")
+            continue
+        cash_ids.add(reference)
+        try:
+            settled_at = _iso_parse(str(event.get("settled_at")), "settled_at")
+        except ReadinessError:
+            differences.append(f"cash_change_time:{reference}")
+            continue
+        if settled_at <= last_cash_time:
+            differences.append(f"cash_change_order:{reference}")
+        last_cash_time = max(last_cash_time, settled_at)
+        event_allocations = event.get("allocations_paise")
+        if (
+            not isinstance(event_allocations, Mapping)
+            or set(event_allocations) != set(PHASE_KEYS)
+            or any(
+                type(value) is not int or value < 0
+                for value in event_allocations.values()
+            )
+        ):
+            differences.append(f"cash_change_allocations:{reference}")
+            continue
+        amount = sum(event_allocations.values())
+        kind = event.get("kind")
+        if kind not in {"SETTLED_DEPOSIT", "SETTLED_WITHDRAWAL"}:
+            differences.append(f"cash_change_kind:{reference}")
+            continue
+        payload = {
+            "account_id": proposal.get("account_id"),
+            "reference": reference,
+            "settled_at": event.get("settled_at"),
+            "kind": kind,
+            "amount_paise": amount,
+            "allocations_paise": dict(event_allocations),
+            "balance_after_paise": event.get("balance_after_paise"),
+        }
+        processed = processed_cash.get(reference)
+        if (
+            not isinstance(processed, Mapping)
+            or processed.get("digest") != canonical_digest(payload)
+            or processed.get("kind") != kind
+            or processed.get("amount_paise") != amount
+            or processed.get("settled_at") != event.get("settled_at")
+        ):
+            differences.append(f"cash_change_digest:{reference}")
+        sign = 1 if kind == "SETTLED_DEPOSIT" else -1
         for key in PHASE_KEYS:
-            allocations[key]["cash_paise"] += sign * int(
-                change["allocations_paise"][key]
-            )
-    for fill in ledger.get("fill_events", []):
-        book = allocations[fill["allocation"]]
-        if fill["side"] == "BUY":
-            book["cash_paise"] -= int(fill["net_cash_paise"])
-            lots.append(
-                {
-                    "lot_id": fill.get("lot_id") or f"fill:{fill['fill_id']}",
-                    "symbol": fill["symbol"],
-                    "isin": fill["isin"],
-                    "allocation": fill["allocation"],
-                    "shares": int(fill["shares"]),
-                    "origin": "reconciled_fill",
-                    "opened_session": fill["session"],
-                    "managed_by": "STRATEGY",
-                    "fill_id": fill["fill_id"],
-                }
-            )
-        else:
-            remaining = int(fill["shares"])
-            for lot in sorted(lots, key=lambda row: row.get("opened_session", "")):
-                if (
-                    lot["allocation"] != fill["allocation"]
-                    or lot["symbol"] != fill["symbol"]
-                ):
-                    continue
-                take = min(remaining, int(lot["shares"]))
-                lot["shares"] = int(lot["shares"]) - take
-                remaining -= take
-                if remaining == 0:
-                    break
-            if remaining:
-                raise ReadinessError("LEDGER_REPLAY_SELL_EXCEEDS_LOTS")
-            lots = [lot for lot in lots if int(lot.get("shares", 0)) > 0]
-            book["unsettled_cash_paise"] += int(fill["net_cash_paise"])
-            book["pending_sales"].append(
-                {
-                    "fill_id": fill["fill_id"],
-                    "symbol": fill["symbol"],
-                    "shares": int(fill["shares"]),
-                    "net_cash_paise": int(fill["net_cash_paise"]),
-                    "session": fill["session"],
-                    "settled": False,
-                }
-            )
-    for settlement in ledger.get("settlement_events", []):
-        book = allocations[settlement["allocation"]]
-        book["unsettled_cash_paise"] -= int(settlement["net_cash_paise"])
-        book["cash_paise"] += int(settlement["net_cash_paise"])
-        book["pending_sales"] = [
-            item
-            for item in book["pending_sales"]
-            if item["fill_id"] != settlement["fill_id"]
-        ]
-    for activity in ledger.get("external_events", []):
-        symbol = activity["symbol"]
-        isin = activity["isin"]
-        shares = int(activity["shares"])
-        if activity["side"] == "SELL":
+            allocations[key]["cash_paise"] += sign * int(event_allocations[key])
+        if sum(allocations[key]["cash_paise"] for key in PHASE_KEYS) != event.get(
+            "balance_after_paise"
+        ):
+            differences.append(f"cash_change_balance:{reference}")
+    if set(processed_cash) != cash_ids:
+        differences.append("processed_cash_changes_keys")
+    # External activity events.
+    external_events = ledger.get("external_events")
+    processed_external = ledger.get("processed_external_events")
+    if not isinstance(external_events, list) or not isinstance(
+        processed_external, Mapping
+    ):
+        differences.append("external_event_log_invalid")
+        external_events = []
+        processed_external = {}
+    external_ids: set[str] = set()
+    for activity in external_events:
+        if not isinstance(activity, Mapping):
+            differences.append("external_event_invalid")
+            continue
+        event_id = activity.get("event_id")
+        if (
+            not isinstance(event_id, str)
+            or event_id in external_ids
+            or event_id not in processed_external
+        ):
+            differences.append(f"external_event_id:{event_id}")
+            continue
+        external_ids.add(event_id)
+        processed = processed_external[event_id]
+        if (
+            not isinstance(processed, Mapping)
+            or processed.get("digest") != canonical_digest(dict(activity))
+            or processed.get("side") != activity.get("side")
+            or processed.get("shares") != activity.get("shares")
+        ):
+            differences.append(f"external_event_digest:{event_id}")
+        side = str(activity.get("side", "")).upper()
+        symbol = activity.get("symbol")
+        isin = activity.get("isin")
+        shares = activity.get("shares")
+        if (
+            activity.get("managed_by") != "EXTERNAL"
+            or side not in {"BUY", "SELL"}
+            or not isinstance(symbol, str)
+            or not valid_isin(isin)
+            or type(shares) is not int
+            or shares <= 0
+        ):
+            differences.append(f"external_event_fields:{event_id}")
+            continue
+        if side == "SELL":
             remaining = shares
-            for lot in sorted(external, key=lambda row: row.get("lot_id", "")):
-                if lot["symbol"] != symbol or lot["isin"] != isin:
+            for lot in sorted(
+                external,
+                key=lambda row: (str(row.get("symbol")), str(row.get("lot_id"))),
+            ):
+                if lot.get("symbol") != symbol or lot.get("isin") != isin:
                     continue
-                take = min(remaining, int(lot["shares"]))
-                lot["shares"] = int(lot["shares"]) - take
+                take = min(remaining, int(lot.get("shares", 0)))
+                lot["shares"] = int(lot.get("shares", 0)) - take
                 remaining -= take
                 if remaining == 0:
                     break
             if remaining:
-                return {
-                    "status": "REPLAY_MISMATCH",
-                    "differences": ["external_sell_exceeds_holdings"],
-                }
+                differences.append(f"external_event_sell_exceeds:{event_id}")
             external = [lot for lot in external if int(lot.get("shares", 0)) > 0]
         else:
             external.append(
                 {
-                    "lot_id": activity.get("lot_id")
-                    or f"external:{activity['event_id']}",
+                    "lot_id": activity.get("lot_id") or f"external:{event_id}",
                     "symbol": symbol,
                     "isin": isin,
                     "shares": shares,
@@ -1541,12 +2014,218 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
                     "source_receipt": activity.get("source_receipt"),
                 }
             )
-    differences: list[str] = []
+    if set(processed_external) != external_ids:
+        differences.append("processed_external_events_keys")
+    # Reconciled fills and order state.
+    fill_events = ledger.get("fill_events")
+    processed_fills = ledger.get("processed_fills")
+    if not isinstance(fill_events, list) or not isinstance(processed_fills, Mapping):
+        differences.append("fill_log_invalid")
+        fill_events = []
+        processed_fills = {}
+    fill_ids: set[str] = set()
+    fills_by_order: dict[str, list[str]] = defaultdict(list)
+    order_filled: Counter[str] = Counter()
+    for event in fill_events:
+        if not isinstance(event, Mapping):
+            differences.append("fill_event_invalid")
+            continue
+        fill_id = event.get("fill_id")
+        if not isinstance(fill_id, str) or fill_id in fill_ids:
+            differences.append(f"fill_id_invalid:{fill_id}")
+            continue
+        fill_ids.add(fill_id)
+        processed = processed_fills.get(fill_id)
+        if not isinstance(processed, Mapping) or not isinstance(
+            processed.get("fill"), Mapping
+        ):
+            differences.append(f"processed_fill_missing:{fill_id}")
+            continue
+        fill = processed["fill"]
+        if processed.get("digest") != canonical_digest(dict(fill)):
+            differences.append(f"fill_digest:{fill_id}")
+        if fill.get("reconciled") is not True:
+            differences.append(f"fill_not_reconciled:{fill_id}")
+        differences.extend(
+            f"fill_event_field:{fill_id}:{field}"
+            for field in (
+                "fill_id",
+                "order_id",
+                "allocation",
+                "symbol",
+                "isin",
+                "side",
+                "shares",
+                "price_paise",
+                "net_cash_paise",
+            )
+            if event.get(field) != fill.get(field)
+        )
+        if str(event.get("session")) != str(fill.get("session")):
+            differences.append(f"fill_event_field:{fill_id}:session")
+        if (event.get("lot_id") or f"fill:{fill_id}") != (
+            fill.get("lot_id") or f"fill:{fill_id}"
+        ):
+            differences.append(f"fill_event_field:{fill_id}:lot_id")
+        if event.get("source_receipt") != fill.get("source_receipt"):
+            differences.append(f"fill_event_field:{fill_id}:source_receipt")
+        order_id = fill.get("order_id")
+        if order_id not in orders:
+            differences.append(f"fill_unknown_order:{fill_id}")
+            continue
+        order = orders[order_id]
+        if (
+            fill.get("allocation") != order.get("allocation")
+            or fill.get("symbol") != order.get("symbol")
+            or fill.get("isin") != order.get("isin")
+            or fill.get("side") != order.get("side")
+        ):
+            differences.append(f"fill_order_mismatch:{fill_id}")
+            continue
+
+        shares = fill.get("shares")
+        if type(shares) is not int or shares <= 0:
+            differences.append(f"fill_shares:{fill_id}")
+            continue
+        order_filled[order_id] += shares
+        fills_by_order[order_id].append(fill_id)
+        allocation = fill.get("allocation")
+        book = allocations[allocation]
+        net_cash = int(fill.get("net_cash_paise", -1))
+        if fill.get("side") == "BUY":
+            if order.get("limit_price_paise") is None or int(
+                fill.get("price_paise", 0)
+            ) > int(order["limit_price_paise"]):
+                differences.append(f"fill_above_limit:{fill_id}")
+            if book["cash_paise"] < net_cash:
+                differences.append(f"fill_insufficient_cash:{fill_id}")
+            book["cash_paise"] -= net_cash
+            lots.append(
+                {
+                    "lot_id": event.get("lot_id") or f"fill:{fill_id}",
+                    "symbol": fill.get("symbol"),
+                    "isin": fill.get("isin"),
+                    "allocation": allocation,
+                    "shares": shares,
+                    "origin": "reconciled_fill",
+                    "opened_session": str(fill.get("session")),
+                    "managed_by": "STRATEGY",
+                    "fill_id": fill_id,
+                }
+            )
+        else:
+            remaining = shares
+            for lot in sorted(
+                lots,
+                key=lambda row: (
+                    str(row.get("opened_session")),
+                    str(row.get("lot_id")),
+                ),
+            ):
+                if lot.get("allocation") != allocation or lot.get("symbol") != fill.get(
+                    "symbol"
+                ):
+                    continue
+                take = min(remaining, int(lot.get("shares", 0)))
+                lot["shares"] = int(lot.get("shares", 0)) - take
+                remaining -= take
+                if remaining == 0:
+                    break
+            if remaining:
+                differences.append(f"fill_sell_exceeds_lots:{fill_id}")
+            lots = [lot for lot in lots if int(lot.get("shares", 0)) > 0]
+            book["unsettled_cash_paise"] += net_cash
+            book["pending_sales"].append(
+                {
+                    "fill_id": fill_id,
+                    "symbol": fill.get("symbol"),
+                    "shares": shares,
+                    "net_cash_paise": net_cash,
+                    "session": str(fill.get("session")),
+                    "settled": False,
+                }
+            )
+    if set(processed_fills) != fill_ids:
+        differences.append("processed_fills_keys")
+    for order_id, order in orders.items():
+        filled = int(order.get("filled_shares", 0))
+        quantity = int(order.get("quantity", 0))
+        if filled != order_filled.get(order_id, 0):
+            differences.append(f"order_filled_mismatch:{order_id}")
+        if filled < 0 or filled > quantity:
+            differences.append(f"order_filled_bounds:{order_id}")
+        if order.get("fills", []) != fills_by_order.get(order_id, []):
+            differences.append(f"order_fills_list:{order_id}")
+        status = order.get("status")
+        if status == "FILLED" and filled != quantity:
+            differences.append(f"order_filled_status:{order_id}")
+        if status == "REJECTED" and filled != 0:
+            differences.append(f"order_rejected_filled:{order_id}")
+        if status == "PARTIALLY_FILLED" and not (0 < filled < quantity):
+            differences.append(f"order_partial_status:{order_id}")
+        if order.get("side") == "BUY" and order.get("limit_price_paise") is None:
+            differences.append(f"order_buy_limit_missing:{order_id}")
+    # Settlements.
+    settlement_events = ledger.get("settlement_events")
+    settled_sales = ledger.get("settled_sales")
+    if not isinstance(settlement_events, list) or not isinstance(
+        settled_sales, Mapping
+    ):
+        differences.append("settlement_log_invalid")
+        settlement_events = []
+        settled_sales = {}
+    settlement_ids: set[str] = set()
+    for event in settlement_events:
+        if not isinstance(event, Mapping):
+            differences.append("settlement_event_invalid")
+            continue
+        fill_id = event.get("fill_id")
+        if not isinstance(fill_id, str) or fill_id in settlement_ids:
+            differences.append(f"settlement_id:{fill_id}")
+            continue
+        settlement_ids.add(fill_id)
+        processed = settled_sales.get(fill_id)
+        if (
+            not isinstance(processed, Mapping)
+            or processed.get("settlement_reference")
+            != event.get("settlement_reference")
+            or processed.get("settled_at") != event.get("settled_at")
+            or processed.get("net_cash_paise") != event.get("net_cash_paise")
+            or processed.get("allocation") != event.get("allocation")
+        ):
+            differences.append(f"settlement_digest:{fill_id}")
+        allocation = event.get("allocation")
+        if allocation not in PHASE_KEYS:
+            differences.append(f"settlement_allocation:{fill_id}")
+            continue
+        book = allocations[allocation]
+        item = next(
+            (row for row in book["pending_sales"] if row.get("fill_id") == fill_id),
+            None,
+        )
+        if item is None:
+            differences.append(f"settlement_pending_missing:{fill_id}")
+            continue
+        try:
+            settled_at = _iso_parse(str(event.get("settled_at")), "settled_at")
+            sale_after = _iso_parse(
+                str(item.get("session")) + "T15:30:00+05:30", "sale"
+            )
+            if settled_at <= sale_after:
+                differences.append(f"settlement_before_sale:{fill_id}")
+        except ReadinessError:
+            differences.append(f"settlement_time:{fill_id}")
+        if item.get("net_cash_paise") != event.get("net_cash_paise"):
+            differences.append(f"settlement_cash:{fill_id}")
+        book["pending_sales"].remove(item)
+        book["unsettled_cash_paise"] -= int(item["net_cash_paise"])
+        book["cash_paise"] += int(item["net_cash_paise"])
+    if set(settled_sales) != settlement_ids:
+        differences.append("settled_sales_keys")
+    # Reservations/order exposure.
     expected_reservations = dict.fromkeys(PHASE_KEYS, 0)
-    for order in ledger.get("orders", []):
-        allocation_key = order.get("allocation")
-        if allocation_key in expected_reservations:
-            expected_reservations[allocation_key] += _order_reservation_paise(order)
+    for order in orders.values():
+        expected_reservations[order["allocation"]] += _order_reservation_paise(order)
     for key in PHASE_KEYS:
         if allocations[key]["cash_paise"] != ledger["allocations"][key]["cash_paise"]:
             differences.append(f"cash:{key}")
@@ -1558,16 +2237,39 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             "reservations_paise", 0
         ):
             differences.append(f"reservations:{key}")
-    if lots != ledger["strategy_lots"]:
+        if allocations[key]["pending_sales"] != ledger["allocations"][key].get(
+            "pending_sales", []
+        ):
+            differences.append(f"pending_sales:{key}")
+    if lots != ledger.get("strategy_lots"):
         differences.append("strategy_lots")
-    if external != ledger.get("external_holdings", []):
+    if external != ledger.get("external_holdings"):
         differences.append("external_holdings")
+    reviews = ledger.get("reviews")
+    if not isinstance(reviews, list):
+        differences.append("reviews")
+    else:
+        seen_reviews: set[tuple[str, str]] = set()
+        for row in reviews:
+            if (
+                not isinstance(row, Mapping)
+                or not isinstance(row.get("review_id"), str)
+                or not isinstance(row.get("session"), str)
+                or not isinstance(row.get("report_digest"), str)
+            ):
+                differences.append("review_invalid")
+                continue
+            key = (row["session"], row["report_digest"])
+            if key in seen_reviews:
+                differences.append("review_duplicate")
+            seen_reviews.add(key)
     return {
         "status": "REPLAY_MATCH" if not differences else "REPLAY_MISMATCH",
-        "differences": differences,
-        "events": len(ledger.get("fill_events", []))
-        + len(ledger.get("settlement_events", []))
-        + len(ledger.get("cash_change_events", [])),
+        "differences": sorted(set(differences)),
+        "events": len(fill_events)
+        + len(settlement_events)
+        + len(cash_events)
+        + len(external_events),
     }
 
 
@@ -1609,6 +2311,8 @@ def submit_simulated_order(
     quantity: int,
     limit_price_paise: int | None,
     session: str,
+    origin: str = "simulated",
+    source_receipt: str | None = None,
 ) -> dict[str, Any]:
     if not isinstance(order_id, str) or not order_id.strip():
         raise ReadinessError("INVALID_ORDER_ID")
@@ -1647,6 +2351,8 @@ def submit_simulated_order(
         "filled_shares": 0,
         "fills": [],
         "retry_of": None,
+        "origin": origin,
+        "source_receipt": source_receipt,
     }
     ledger["orders"].append(order)
     _recompute_reservations(ledger)
@@ -1661,6 +2367,7 @@ def update_order_status(
         "ACKNOWLEDGED",
         "REJECTED",
         "CANCELLED",
+        "EXPIRED",
         "UNKNOWN",
         "PARTIALLY_FILLED",
         "FILLED",
@@ -1690,6 +2397,9 @@ def retry_order(
             continue
         if order["status"] not in {"REJECTED", "CANCELLED", "UNKNOWN"}:
             raise ReadinessError("ORDER_NOT_RETRYABLE", order["status"])
+        remaining = int(order["quantity"]) - int(order.get("filled_shares", 0))
+        if remaining <= 0:
+            raise ReadinessError("ORDER_FULLY_FILLED", order_id)
         retried = submit_simulated_order(
             ledger,
             order_id=new_order_id,
@@ -1697,7 +2407,7 @@ def retry_order(
             symbol=order["symbol"],
             isin=order["isin"],
             side=order["side"],
-            quantity=order["quantity"],
+            quantity=remaining,
             limit_price_paise=order["limit_price_paise"],
             session=session,
         )
@@ -1745,6 +2455,35 @@ class ActionCheck:
 
 
 @dataclass(frozen=True)
+class ReferenceHistory:
+    extra_bps: int
+    sessions: tuple[str, ...]
+    returns: tuple[float, ...]
+    account_receipt: str
+
+    def digest(self) -> str:
+        return canonical_digest(
+            {
+                "extra_bps": self.extra_bps,
+                "sessions": self.sessions,
+                "returns": self.returns,
+                "account_receipt": self.account_receipt,
+            }
+        )
+
+
+def _reference_sessions(end_session: str, count: int) -> tuple[str, ...]:
+    end = _date_parse(end_session, "reference end_session")
+    days: list[str] = []
+    cursor = end
+    while len(days) < count:
+        if cursor.weekday() < 5:
+            days.append(cursor.isoformat())
+        cursor -= timedelta(days=1)
+    return tuple(reversed(days))
+
+
+@dataclass(frozen=True)
 class SessionScan:
     session: str
     receipt: str
@@ -1754,7 +2493,7 @@ class SessionScan:
     closes_paise: Mapping[str, int]
     breadth_pct: float
     median_pct: float
-    reference_returns: tuple[float, ...]
+    reference_history: Mapping[str, ReferenceHistory]
     liquidity_reference_paise: Mapping[str, int]
     action_checks: Mapping[str, ActionCheck]
     calendar_verified: bool = True
@@ -1770,7 +2509,15 @@ class SessionScan:
                 "closes_paise": self.closes_paise,
                 "breadth_pct": self.breadth_pct,
                 "median_pct": self.median_pct,
-                "reference_returns": self.reference_returns,
+                "reference_history": {
+                    str(key): {
+                        "extra_bps": history.extra_bps,
+                        "sessions": history.sessions,
+                        "returns": history.returns,
+                        "account_receipt": history.account_receipt,
+                    }
+                    for key, history in self.reference_history.items()
+                },
                 "liquidity_reference_paise": self.liquidity_reference_paise,
                 "action_checks": {k: v.__dict__ for k, v in self.action_checks.items()},
                 "calendar_verified": self.calendar_verified,
@@ -1815,6 +2562,42 @@ class MarketEvidence:
         )
 
 
+def _reference_history_state(
+    scan: SessionScan, cost_bps: int
+) -> tuple[str | None, ReferenceHistory]:
+    key = str(cost_bps)
+    history = scan.reference_history.get(key)
+    if history is None:
+        raise ReadinessError("REFERENCE_HISTORY_MISSING", key)
+    if history.extra_bps != STRESS_BPS_BY_COST.get(cost_bps):
+        raise ReadinessError("REFERENCE_PROFILE_MISMATCH", key)
+    if (
+        not isinstance(history.account_receipt, str)
+        or len(history.account_receipt.strip()) < 16
+    ):
+        raise ReadinessError("REFERENCE_RECEIPT_MISSING", key)
+    returns = tuple(history.returns)
+    sessions = tuple(history.sessions)
+    if len(returns) < 252:
+        return None, history
+    if len(returns) != 252 or len(sessions) != 252:
+        raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+    parsed: list[date] = []
+    for day in sessions:
+        parsed_date = _date_parse(day, "reference session")
+        if parsed_date.isoformat() != day:
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+        parsed.append(parsed_date)
+    if (
+        any(
+            later <= earlier for earlier, later in zip(parsed, parsed[1:], strict=False)
+        )
+        or sessions[-1] != scan.session
+    ):
+        raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+    return reference_volatility_state(returns), history
+
+
 def reference_volatility_state(returns: Sequence[float]) -> str | None:
     """Return elevated/calm only with 252 valid returns."""
     values = list(returns)
@@ -1837,6 +2620,15 @@ def _validate_action_checks(
         if check is None or security is None:
             blockers.append("ACTION_COVERAGE_MISSING")
             rows[symbol] = {"coverage": "MISSING", "warnings": [], "events": []}
+            continue
+        if check.symbol != symbol or security.symbol != symbol:
+            blockers.append("ACTION_IDENTITY_UNVERIFIED")
+            rows[symbol] = {
+                "coverage": "IDENTITY_UNVERIFIED",
+                "warnings": list(check.warnings),
+                "events": list(check.events),
+                "status": "IDENTITY_UNVERIFIED",
+            }
             continue
         warnings = list(check.warnings)
         row: dict[str, Any] = {
@@ -1863,6 +2655,13 @@ def _validate_action_checks(
         if check.isin != security.isin:
             blockers.append("ACTION_IDENTITY_UNVERIFIED")
             row["status"] = "IDENTITY_UNVERIFIED"
+        elif (
+            action_current
+            and _date_parse(check.checked_through, "action checked_through")
+            > request_date
+        ):
+            blockers.append("ACTION_CHECK_FUTURE_DATED")
+            row["status"] = "FUTURE_DATED"
         elif check.coverage != "VERIFIED":
             blockers.append("ACTION_COVERAGE_UNVERIFIED")
             row["status"] = "COVERAGE_UNVERIFIED"
@@ -1956,10 +2755,12 @@ def verify_market_evidence(  # noqa: C901
     if not evidence.calendar_verified:
         blockers.append("CALENDAR_UNVERIFIED")
     state = evidence.market_state
-    if state not in {"AFTER_CLOSE", "PREOPEN", "OPEN"}:
+    if state not in {"AFTER_CLOSE", "PREOPEN", "OPEN", "CLOSED"}:
         blockers.append("MARKET_STATE_UNVERIFIED")
     if evidence.stale_context:
         blockers.append("STALE_CONTEXT_NOT_LIVE")
+    today_ist = request_time.astimezone(IST).date()
+    session_dates: list[date] | None = None
     if evidence.exchange_sessions is not None:
         sessions = tuple(evidence.exchange_sessions)
         try:
@@ -1973,8 +2774,14 @@ def verify_market_evidence(  # noqa: C901
                     for day in sessions
                 )
             )
-        except ReadinessError:
+            session_dates = (
+                [date.fromisoformat(day) for day in sessions]
+                if valid_sessions
+                else None
+            )
+        except (ReadinessError, ValueError):
             valid_sessions = False
+            session_dates = None
         if not valid_sessions or (
             evidence.latest_completed_session is not None
             and evidence.latest_completed_session not in sessions
@@ -1989,26 +2796,62 @@ def verify_market_evidence(  # noqa: C901
     else:
         if scan.session != session or not scan.calendar_verified:
             blockers.append("LATEST_SCAN_INVALID")
-        today_ist = request_time.astimezone(IST).date()
-        if state == "AFTER_CLOSE" and scan.session != str(today_ist):
-            blockers.append("TODAY_CLOSE_SCAN_REQUIRED")
-        if state == "PREOPEN":
-            if evidence.current_session_open is None:
-                blockers.append("OPENING_TIME_MISSING")
-            elif request_time >= evidence.current_session_open:
-                blockers.append("PREOPEN_EXPIRED_AT_OPEN")
-        if state == "OPEN":
-            if (
-                evidence.current_session_open is None
-                or evidence.current_session_close is None
-            ):
-                blockers.append("SESSION_BOUNDARY_MISSING")
-            elif not (
-                evidence.current_session_open
-                <= request_time
-                < evidence.current_session_close
-            ):
-                blockers.append("SESSION_BOUNDARY_CHANGED")
+    if state in {"OPEN", "PREOPEN", "AFTER_CLOSE", "CLOSED"} and session_dates:
+        expected_latest: date | None = None
+        if state in {"PREOPEN", "OPEN"}:
+            if state == "PREOPEN":
+                if evidence.current_session_open is None:
+                    blockers.append("OPENING_TIME_MISSING")
+                else:
+                    open_ist = evidence.current_session_open.astimezone(IST)
+                    if open_ist.date() != today_ist:
+                        blockers.append("SESSION_BOUNDARY_CHANGED")
+                    if request_time >= evidence.current_session_open:
+                        blockers.append("PREOPEN_EXPIRED_AT_OPEN")
+                    completed = [day for day in session_dates if day < open_ist.date()]
+                    expected_latest = max(completed) if completed else None
+            else:
+                if (
+                    evidence.current_session_open is None
+                    or evidence.current_session_close is None
+                ):
+                    blockers.append("SESSION_BOUNDARY_MISSING")
+                else:
+                    open_ist = evidence.current_session_open.astimezone(IST)
+                    close_ist = evidence.current_session_close.astimezone(IST)
+                    if open_ist.date() != today_ist or close_ist.date() != today_ist:
+                        blockers.append("SESSION_BOUNDARY_CHANGED")
+                    if not (
+                        evidence.current_session_open
+                        <= request_time
+                        < evidence.current_session_close
+                    ):
+                        blockers.append("SESSION_BOUNDARY_CHANGED")
+                    completed = [day for day in session_dates if day < open_ist.date()]
+                    expected_latest = max(completed) if completed else None
+        else:
+            if evidence.current_session_close is not None:
+                close_ist = evidence.current_session_close.astimezone(IST)
+                if close_ist.date() != today_ist:
+                    blockers.append("SESSION_BOUNDARY_CHANGED")
+                if request_time < evidence.current_session_close:
+                    blockers.append("MARKET_STATE_CONFLICT")
+                close_time = evidence.current_session_close
+            else:
+                close_time = datetime.combine(
+                    today_ist, datetime.min.time(), tzinfo=IST
+                ).replace(hour=15, minute=30)
+            if today_ist in session_dates:
+                if request_time < close_time:
+                    blockers.append("MARKET_STATE_CONFLICT")
+                expected_latest = today_ist
+            else:
+                completed = [day for day in session_dates if day <= today_ist]
+                expected_latest = max(completed) if completed else None
+        if expected_latest is None:
+            blockers.append("LATEST_COMPLETED_SESSION_UNKNOWN")
+        elif evidence.latest_completed_session != expected_latest.isoformat():
+            blockers.append("LATEST_COMPLETED_SESSION_MISMATCH")
     if state == "OPEN" and not evidence.quotes and evidence.quote_provider_error:
         blockers.append("QUOTE_PROVIDER_UNAVAILABLE")
     if scan is not None:
@@ -2025,6 +2868,18 @@ def verify_market_evidence(  # noqa: C901
             security = scan.securities.get(symbol)
             if security is None:
                 blockers.append("SECURITY_UNIVERSE_INCOMPLETE")
+                break
+            if security.symbol != symbol:
+                blockers.append("SECURITY_IDENTITY_INVALID")
+                break
+            try:
+                _validate_security(security)
+            except ReadinessError:
+                blockers.append("SECURITY_IDENTITY_INVALID")
+                break
+        for key, security in scan.securities.items():
+            if security.symbol != key:
+                blockers.append("SECURITY_IDENTITY_INVALID")
                 break
             try:
                 _validate_security(security)
@@ -2045,13 +2900,16 @@ def verify_market_evidence(  # noqa: C901
             blockers.append("MISSING_CLOSE_MARK")
         if any(type(v) is not int or v <= 0 for v in scan.closes_paise.values()):
             blockers.append("INVALID_CLOSE_MARK")
-        try:
-            volatility_state = reference_volatility_state(scan.reference_returns)
-        except ReadinessError:
-            blockers.append("REFERENCE_RETURNS_INVALID")
-        else:
-            if volatility_state is None:
-                blockers.append("REFERENCE_HISTORY_INSUFFICIENT")
+        for reference_cost in (25, 50):
+            try:
+                volatility_state, _history = _reference_history_state(
+                    scan, reference_cost
+                )
+            except ReadinessError as exc:
+                blockers.append(exc.code)
+            else:
+                if volatility_state is None:
+                    blockers.append("REFERENCE_HISTORY_INSUFFICIENT")
         action_blockers, action_rows = _validate_action_checks(
             scan, required, request_time.astimezone(IST).date()
         )
@@ -2132,9 +2990,13 @@ def selective_targets(
     scan: SessionScan,
     holdings_by_symbol: Mapping[str, int],
     veto: set[str],
+    cost_bps: int = 25,
 ) -> dict[str, Any]:
     """Reuse the exact reference rules for four-session Selective Sizing."""
-    if reference_volatility_state(scan.reference_returns) is None:
+    if cost_bps not in STRESS_BPS_BY_COST:
+        raise ReadinessError("UNSUPPORTED_COST_SCENARIO")
+    state, history = _reference_history_state(scan, cost_bps)
+    if state is None:
         raise ReadinessError("REFERENCE_HISTORY_INSUFFICIENT")
     ranking = list(scan.ranking)
     industries = {s: v.industry for s, v in scan.securities.items()}
@@ -2164,7 +3026,6 @@ def selective_targets(
         industries,
         set(veto),
     )
-    state = reference_volatility_state(scan.reference_returns)
     eligible = state == "elevated" and label == "sideways"
     counts: Counter[str] = Counter()
     final = sideways.selective(
@@ -2176,6 +3037,9 @@ def selective_targets(
         "label": label,
         "breadth_pct": float(scan.breadth_pct),
         "base_target_pct": base_target_pct,
+        "cost_bps": cost_bps,
+        "reference_extra_bps": history.extra_bps,
+        "reference_history_digest": history.digest(),
         "reference_state": state,
         "eligible": eligible,
         "resized": final != adjusted,
@@ -2231,6 +3095,95 @@ def _max_affordable(
     return low, _buy_cost_paise(limit_paise, low, stress_bps)
 
 
+def _apply_concentration_limits(  # noqa: C901
+    rows: dict[str, dict[str, Any]],
+    closes_paise: Mapping[str, int],
+    concentration: Mapping[str, Any] | None,
+) -> dict[str, Any] | None:
+    if concentration is None:
+        return None
+    total_equity = concentration.get("total_equity_paise")
+    if type(total_equity) is not int or total_equity <= 0:
+        raise ReadinessError("CONCENTRATION_EQUITY_INVALID")
+    issuer_map = concentration.get("issuer_by_symbol", {})
+    industry_map = concentration.get("industry_by_symbol", {})
+    other_issuer = {
+        str(k): int(v)
+        for k, v in (concentration.get("other_issuer_value_paise") or {}).items()
+    }
+    other_sector = {
+        str(k): int(v)
+        for k, v in (concentration.get("other_sector_value_paise") or {}).items()
+    }
+    active_issuer: Counter[str] = Counter()
+    active_sector: Counter[str] = Counter()
+    for symbol, row in rows.items():
+        shares = int(row.get("resulting_quantity", 0))
+        if shares <= 0:
+            continue
+        close = closes_paise.get(symbol)
+        if close is None or close <= 0:
+            raise ReadinessError("MISSING_CLOSE_MARK", symbol)
+        issuer = issuer_map.get(symbol)
+        industry = industry_map.get(symbol)
+        if not issuer or not industry:
+            raise ReadinessError("MISSING_SECURITY_METADATA", symbol)
+        active_issuer[str(issuer)] += shares * int(close)
+        active_sector[str(industry)] += shares * int(close)
+    issuer_cap = int(
+        Decimal(total_equity) * ACCOUNT_ISSUER_CAP
+        + Decimal(total_equity) * CONCENTRATION_TOLERANCE
+    )
+    sector_cap = int(
+        Decimal(total_equity) * ACCOUNT_SECTOR_CAP
+        + Decimal(total_equity) * CONCENTRATION_TOLERANCE
+    )
+    violating_issuers = {
+        issuer
+        for issuer, value in active_issuer.items()
+        if value + other_issuer.get(issuer, 0) > issuer_cap
+    }
+    violating_sectors = {
+        sector
+        for sector, value in active_sector.items()
+        if value + other_sector.get(sector, 0) > sector_cap
+    }
+    blocked: list[dict[str, Any]] = []
+    for symbol, row in rows.items():
+        if int(row.get("planned_change", 0)) <= 0:
+            continue
+        issuer = str(issuer_map[symbol])
+        industry = str(industry_map[symbol])
+        if issuer in violating_issuers or industry in violating_sectors:
+            reason = (
+                "ISSUER_CONCENTRATION_LIMIT"
+                if issuer in violating_issuers
+                else "SECTOR_CONCENTRATION_LIMIT"
+            )
+            reserved = int(row.get("reserved_cost", 0))
+            row.update(
+                {
+                    "volume_limited_change": 0,
+                    "planned_change": 0,
+                    "resulting_quantity": int(row.get("projected_start_shares", 0)),
+                    "estimated_cash_effect_paise": 0,
+                    "estimated_fees_paise": 0,
+                    "action": "BLOCKED",
+                    "reason": reason,
+                    "reserved_cost": 0,
+                    "released_reservation_paise": reserved,
+                }
+            )
+            blocked.append({"symbol": symbol, "reason": reason})
+    return {
+        "issuer_cap_paise": issuer_cap,
+        "sector_cap_paise": sector_cap,
+        "violating_issuers": sorted(violating_issuers),
+        "violating_sectors": sorted(violating_sectors),
+        "blocked": blocked,
+    }
+
+
 def plan_active_allocation(  # noqa: C901
     *,
     allocation: str,
@@ -2241,17 +3194,24 @@ def plan_active_allocation(  # noqa: C901
     liquidity_reference_paise: Mapping[str, int],
     stress_bps: int,
     reserved_cash_paise: int = 0,
+    pending_buys: Mapping[str, int] | None = None,
+    pending_sells: Mapping[str, int] | None = None,
+    concentration: Mapping[str, Any] | None = None,
     quotes: Mapping[str, Quote] | None = None,
     market_state: str = "AFTER_CLOSE",
 ) -> dict[str, Any]:
-    """Apply target weights, buffers, liquidity caps, tick limits and exact fees."""
+    """Apply target weights, buffers, pending orders, concentration, fees and limits."""
     if market_state == "OPEN" and quotes is None:
         raise ReadinessError("QUOTE_UNAVAILABLE")
     _int_paise(cash_paise, "cash", minimum=0)
     _int_paise(reserved_cash_paise, "reserved cash", minimum=0)
     if reserved_cash_paise > cash_paise:
         raise ReadinessError("RESERVATIONS_EXCEED_CASH", allocation)
-    all_symbols = sorted(set(strategy_holdings) | set(weights))
+    pending_buys = {k: int(v) for k, v in (pending_buys or {}).items() if int(v) > 0}
+    pending_sells = {k: int(v) for k, v in (pending_sells or {}).items() if int(v) > 0}
+    all_symbols = sorted(
+        set(strategy_holdings) | set(weights) | set(pending_buys) | set(pending_sells)
+    )
     missing_marks = [
         s for s in all_symbols if s not in closes_paise or closes_paise[s] <= 0
     ]
@@ -2276,7 +3236,15 @@ def plan_active_allocation(  # noqa: C901
         dict.fromkeys(
             [
                 *weights.keys(),
-                *sorted((set(adjusted) | set(strategy_holdings)) - set(weights.keys())),
+                *sorted(
+                    (
+                        set(adjusted)
+                        | set(strategy_holdings)
+                        | set(pending_buys)
+                        | set(pending_sells)
+                    )
+                    - set(weights.keys())
+                ),
             ]
         )
     )
@@ -2285,28 +3253,82 @@ def plan_active_allocation(  # noqa: C901
         if close is None:
             continue
         held = int(strategy_holdings.get(symbol, 0))
+        pending_buy = int(pending_buys.get(symbol, 0))
+        pending_sell = int(pending_sells.get(symbol, 0))
+        projected_start = held + pending_buy - pending_sell
         target_shares = int(Decimal(str(adjusted.get(symbol, 0.0))) * equity / close)
-        requested = target_shares - held
+        requested = target_shares - projected_start
+        conflict = (
+            (pending_buy > 0 and requested < 0)
+            or (pending_sell > 0 and requested > 0)
+            or (pending_buy > 0 and pending_sell > 0)
+            or projected_start < 0
+        )
         rows[symbol] = {
             "symbol": symbol,
             "allocation": allocation,
             "held_shares": held,
+            "pending_buy_shares": pending_buy,
+            "pending_sell_shares": pending_sell,
+            "projected_start_shares": projected_start,
             "target_shares": target_shares,
             "requested_change": requested,
             "close_paise": close,
             "limit_price_paise": _tick_limit(close),
         }
+        if conflict:
+            rows[symbol].update(
+                {
+                    "execution_price_paise": close,
+                    "volume_limited_change": 0,
+                    "planned_change": 0,
+                    "resulting_quantity": max(0, projected_start),
+                    "estimated_cash_effect_paise": 0,
+                    "estimated_fees_paise": 0,
+                    "action": "BLOCKED",
+                    "reason": "PENDING_ORDER_CONFLICT",
+                }
+            )
+            continue
         if requested < 0:
-            requested_sells[symbol] = -requested
+            if pending_buy == 0:
+                requested_sells[symbol] = min(-requested, max(0, held - pending_sell))
+            if symbol not in requested_sells:
+                rows[symbol].update(
+                    {
+                        "execution_price_paise": close,
+                        "volume_limited_change": 0,
+                        "planned_change": 0,
+                        "resulting_quantity": max(0, projected_start),
+                        "estimated_cash_effect_paise": 0,
+                        "estimated_fees_paise": 0,
+                        "action": "BLOCKED",
+                        "reason": "PENDING_ORDER_CONFLICT",
+                    }
+                )
         elif requested > 0:
-            requested_buys.append((symbol, requested, close))
+            if pending_sell == 0:
+                requested_buys.append((symbol, requested, close))
+            else:
+                rows[symbol].update(
+                    {
+                        "execution_price_paise": close,
+                        "volume_limited_change": 0,
+                        "planned_change": 0,
+                        "resulting_quantity": max(0, projected_start),
+                        "estimated_cash_effect_paise": 0,
+                        "estimated_fees_paise": 0,
+                        "action": "BLOCKED",
+                        "reason": "PENDING_ORDER_CONFLICT",
+                    }
+                )
         else:
             rows[symbol].update(
                 {
                     "execution_price_paise": close,
                     "volume_limited_change": 0,
                     "planned_change": 0,
-                    "resulting_quantity": held,
+                    "resulting_quantity": projected_start,
                     "estimated_cash_effect_paise": 0,
                     "estimated_fees_paise": 0,
                     "action": "HOLD",
@@ -2318,12 +3340,13 @@ def plan_active_allocation(  # noqa: C901
         price = _tick_limit(close)
         reference = int(liquidity_reference_paise.get(symbol, 0))
         liquidity_cap = int(Decimal(reference) * PARTICIPATION / Decimal(price))
+        projected_start = int(rows[symbol]["projected_start_shares"])
         if liquidity_cap <= 0:
             rows[symbol].update(
                 {
                     "volume_limited_change": 0,
                     "planned_change": 0,
-                    "resulting_quantity": rows[symbol]["held_shares"],
+                    "resulting_quantity": projected_start,
                     "limit_price_paise": price,
                     "estimated_cash_effect_paise": 0,
                     "estimated_fees_paise": 0,
@@ -2351,7 +3374,9 @@ def plan_active_allocation(  # noqa: C901
         if qty == 0:
             action = "BLOCKED"
             reason = "INSUFFICIENT_CASH"
-        elif rows[symbol]["held_shares"] == 0:
+        elif (
+            rows[symbol]["held_shares"] == 0 and rows[symbol]["pending_buy_shares"] == 0
+        ):
             action = "BUY"
             reason = "TARGET_NEW_POSITION"
         else:
@@ -2362,7 +3387,7 @@ def plan_active_allocation(  # noqa: C901
                 "execution_price_paise": exit_price,
                 "volume_limited_change": qty,
                 "planned_change": qty,
-                "resulting_quantity": rows[symbol]["held_shares"] + qty,
+                "resulting_quantity": projected_start + qty,
                 "limit_price_paise": price,
                 "estimated_cash_effect_paise": -cost,
                 "estimated_fees_paise": fees,
@@ -2384,10 +3409,11 @@ def plan_active_allocation(  # noqa: C901
                 raise ReadinessError("QUOTE_UNAVAILABLE", symbol)
             price = quote.bid_paise
         liquidity_cap = int(Decimal(reference) * PARTICIPATION / Decimal(max(1, price)))
-        volume_limited = min(requested, max(0, liquidity_cap))
+        sellable = max(0, int(row["held_shares"]) - int(row["pending_sell_shares"]))
+        volume_limited = min(requested, max(0, liquidity_cap), sellable)
         fees = _sell_charges_paise(price, volume_limited, stress_bps)
         gross = price * volume_limited
-        resulting = row["held_shares"] - volume_limited
+        resulting = int(row["projected_start_shares"]) - volume_limited
         rows[symbol].update(
             {
                 "execution_price_paise": price,
@@ -2413,10 +3439,14 @@ def plan_active_allocation(  # noqa: C901
         if symbol in rows:
             continue
         close = closes_paise.get(symbol, 0)
+        held = int(strategy_holdings.get(symbol, 0))
         rows[symbol] = {
             "symbol": symbol,
             "allocation": allocation,
-            "held_shares": int(strategy_holdings.get(symbol, 0)),
+            "held_shares": held,
+            "pending_buy_shares": 0,
+            "pending_sell_shares": 0,
+            "projected_start_shares": held,
             "target_shares": int(
                 Decimal(str(weights.get(symbol, 0.0))) * equity / close
             )
@@ -2425,7 +3455,7 @@ def plan_active_allocation(  # noqa: C901
             "requested_change": 0,
             "volume_limited_change": 0,
             "planned_change": 0,
-            "resulting_quantity": int(strategy_holdings.get(symbol, 0)),
+            "resulting_quantity": held,
             "close_paise": close,
             "limit_price_paise": _tick_limit(close) if close else None,
             "execution_price_paise": close or None,
@@ -2435,6 +3465,14 @@ def plan_active_allocation(  # noqa: C901
             "reason": "TARGET_OR_RETAINED_HOLD",
         }
     for row in rows.values():
+        row.setdefault("pending_buy_shares", 0)
+        row.setdefault("pending_sell_shares", 0)
+        row.setdefault(
+            "projected_start_shares",
+            int(row.get("held_shares", 0))
+            + int(row.get("pending_buy_shares", 0))
+            - int(row.get("pending_sell_shares", 0)),
+        )
         row.setdefault("execution_price_paise", row.get("close_paise"))
         row.setdefault("estimated_cash_effect_paise", 0)
         row.setdefault("estimated_fees_paise", 0)
@@ -2445,6 +3483,14 @@ def plan_active_allocation(  # noqa: C901
         ):
             row["action"] = "NO_ACTION"
             row["reason"] = "NOT_HELD_NOT_TARGET"
+    concentration_summary = _apply_concentration_limits(
+        rows, closes_paise, concentration
+    )
+    if concentration_summary is not None:
+        released = sum(
+            int(row.get("released_reservation_paise", 0)) for row in rows.values()
+        )
+        available_cash += released
     return {
         "allocation": allocation,
         "equity_paise": equity,
@@ -2460,13 +3506,9 @@ def plan_active_allocation(  # noqa: C901
             for r in rows.values()
             if int(r["estimated_cash_effect_paise"]) > 0
         ),
+        "concentration": concentration_summary,
         "rows": rows,
     }
-
-
-# ---------------------------------------------------------------------------
-# Review assembly, idempotent recording, report and synthetic fixture
-# ---------------------------------------------------------------------------
 
 
 def _phase_for_session(
@@ -2517,6 +3559,22 @@ def run_review(  # noqa: C901
         and now - snapshot_observed > QUOTE_MAX_AGE
     ):
         request_blockers.append("ACCOUNT_SNAPSHOT_STALE")
+    if snapshot.funds.observed_at:
+        try:
+            funds_observed = _iso_parse(
+                str(snapshot.funds.observed_at), "funds observed_at"
+            )
+        except ReadinessError:
+            request_blockers.append("FUNDS_OBSERVATION_TIME_INVALID")
+        else:
+            if funds_observed > now + timedelta(seconds=1):
+                request_blockers.append("FUNDS_OBSERVATION_IN_FUTURE")
+            elif funds_observed.astimezone(IST).date() != now.astimezone(
+                IST
+            ).date() or (
+                evidence.market_state == "OPEN" and now - funds_observed > QUOTE_MAX_AGE
+            ):
+                request_blockers.append("ACCOUNT_FUNDS_STALE")
     if cost_bps not in STRESS_BPS_BY_COST:
         raise ReadinessError("UNSUPPORTED_COST_SCENARIO")
     stress_bps = STRESS_BPS_BY_COST[cost_bps]
@@ -2535,6 +3593,8 @@ def run_review(  # noqa: C901
     blockers = sorted(
         set(request_blockers) | set(reconcile["blockers"]) | set(market["blockers"])
     )
+    if recheck is None:
+        blockers.append("RECHECK_REQUIRED")
     scan = market["scan"]
     if scan is not None:
         required_symbols |= set(scan.shortlist)
@@ -2569,17 +3629,99 @@ def run_review(  # noqa: C901
             for symbol in set(holdings) | set(scan.shortlist)
             if (action_rows.get(symbol) or {}).get("status") != "VERIFIED_ABSENCE"
         }
+        pending_buys: Counter[str] = Counter()
+        pending_sells: Counter[str] = Counter()
+        for order in ledger.get("orders", []):
+            if order.get("allocation") != active_key or order.get("status") not in {
+                "ACKNOWLEDGED",
+                "UNKNOWN",
+                "PARTIALLY_FILLED",
+            }:
+                continue
+            remaining = int(order.get("quantity", 0)) - int(
+                order.get("filled_shares", 0)
+            )
+            if remaining > 0:
+                target_counter = (
+                    pending_buys if order.get("side") == "BUY" else pending_sells
+                )
+                target_counter[str(order.get("symbol"))] += remaining
+        total_equity = sum(
+            int(ledger["allocations"][key]["cash_paise"]) for key in PHASE_KEYS
+        )
+        issuer_by_symbol: dict[str, str] = {}
+        industry_by_symbol: dict[str, str] = {}
+        for symbol, security in scan.securities.items():
+            issuer_by_symbol[symbol] = str(issuer_key(security.isin) or "")
+            industry_by_symbol[symbol] = security.industry
+        other_issuer_value: Counter[str] = Counter()
+        other_sector_value: Counter[str] = Counter()
+        for lot in ledger.get("strategy_lots", []):
+            close = scan.closes_paise.get(str(lot.get("symbol")), 0)
+            total_equity += int(lot.get("shares", 0)) * int(close)
+            if lot.get("allocation") == active_key:
+                continue
+            issuer = issuer_by_symbol.get(str(lot.get("symbol")), "")
+            industry = industry_by_symbol.get(str(lot.get("symbol")), "")
+            if issuer:
+                other_issuer_value[issuer] += int(lot.get("shares", 0)) * int(close)
+            if industry:
+                other_sector_value[industry] += int(lot.get("shares", 0)) * int(close)
+        for lot in ledger.get("external_holdings", []):
+            symbol = str(lot.get("symbol"))
+            close = scan.closes_paise.get(symbol, 0)
+            total_equity += int(lot.get("shares", 0)) * int(close)
+            issuer = issuer_by_symbol.get(symbol) or str(
+                issuer_key(lot.get("isin")) or ""
+            )
+            industry = industry_by_symbol.get(symbol, "")
+            if issuer:
+                other_issuer_value[issuer] += int(lot.get("shares", 0)) * int(close)
+            if industry:
+                other_sector_value[industry] += int(lot.get("shares", 0)) * int(close)
+        for order in ledger.get("orders", []):
+            if (
+                order.get("allocation") == active_key
+                or order.get("side") != "BUY"
+                or order.get("status")
+                not in {"ACKNOWLEDGED", "UNKNOWN", "PARTIALLY_FILLED"}
+            ):
+                continue
+            remaining = int(order.get("quantity", 0)) - int(
+                order.get("filled_shares", 0)
+            )
+            if remaining <= 0:
+                continue
+            symbol = str(order.get("symbol"))
+            close = scan.closes_paise.get(symbol, 0)
+            issuer = issuer_by_symbol.get(symbol, "")
+            industry = industry_by_symbol.get(symbol, "")
+            if issuer:
+                other_issuer_value[issuer] += remaining * int(close)
+            if industry:
+                other_sector_value[industry] += remaining * int(close)
+        concentration = {
+            "total_equity_paise": total_equity,
+            "issuer_by_symbol": issuer_by_symbol,
+            "industry_by_symbol": industry_by_symbol,
+            "other_issuer_value_paise": dict(other_issuer_value),
+            "other_sector_value_paise": dict(other_sector_value),
+        }
         try:
             target_info = selective_targets(
                 scan=scan,
                 holdings_by_symbol=holdings,
                 veto=veto,
+                cost_bps=cost_bps,
             )
             plan = plan_active_allocation(
                 allocation=active_key,
                 strategy_holdings=holdings,
                 cash_paise=int(active_book["cash_paise"]),
                 reserved_cash_paise=int(active_book.get("reservations_paise", 0)),
+                pending_buys=dict(pending_buys),
+                pending_sells=dict(pending_sells),
+                concentration=concentration,
                 weights=target_info["weights"],
                 closes_paise=scan.closes_paise,
                 liquidity_reference_paise=scan.liquidity_reference_paise,
@@ -2645,7 +3787,9 @@ def run_review(  # noqa: C901
                 "ownership": "STRATEGY",
                 "ledger_origins": origins,
                 "simulated_ledger_component": "reconciled_fill" in origins,
-                "status": "VERIFIED"
+                "status": "SIMULATED"
+                if "reconciled_fill" in origins
+                else "VERIFIED"
                 if row["action"] not in {"BLOCKED", "NO_ACTION"}
                 else "ILLUSTRATIVE"
                 if row["action"] == "NO_ACTION"
@@ -2674,7 +3818,7 @@ def run_review(  # noqa: C901
                 "ownership": "STRATEGY",
                 "allocations": by_alloc,
                 "status": "BLOCKED" if blocked else "ILLUSTRATIVE",
-                "action": "HOLD",
+                "action": "NOT_ASSESSED",
                 "reason": "OTHER_ALLOCATION_NOT_IN_ACTIVE_REVIEW"
                 if not blocked
                 else "BLOCKED_EVIDENCE",
@@ -2784,6 +3928,7 @@ def run_review(  # noqa: C901
         ),
         "cost_scenario_bps": cost_bps,
         "stress_extra_bps": stress_bps,
+        "recheck_performed": recheck is not None,
         "active_allocation": allocation_key,
         "cash": {
             "verified_cash": reconcile["snapshot_check"]["cash"],
@@ -2868,6 +4013,22 @@ def record_review(
     review: Mapping[str, Any],
 ) -> dict[str, Any]:
     """Append review metadata without funding, rotating or rewriting prior reviews."""
+    if review.get("schema") != REPORT_SCHEMA:
+        raise ReadinessError("REVIEW_SCHEMA_INVALID")
+    report_digest = review.get("report_digest")
+    recomputed = canonical_digest(
+        {
+            key: value
+            for key, value in review.items()
+            if key not in {"report_digest", "review_id", "status"}
+        }
+    )
+    if (
+        not isinstance(report_digest, str)
+        or report_digest != recomputed
+        or review.get("review_id") != report_digest[:16]
+    ):
+        raise ReadinessError("REVIEW_DIGEST_INVALID")
     with _ledger_lock(ledger_path):
         ledger = load_ledger(ledger_path)
         if review.get("account_id") != ledger["account_id"]:
@@ -2903,7 +4064,7 @@ def record_review(
         }
         ledger["reviews"].append(recorded)
         ledger["revision"] = int(ledger.get("revision", 0)) + 1
-        save_ledger(ledger_path, ledger)
+        _write_ledger_unlocked(ledger_path, ledger)
         return {
             "status": "REVIEW_RECORDED",
             "review_id": recorded["review_id"],
@@ -2947,6 +4108,10 @@ def dated_statement_review(
     }
 
 
+def _cell(value: Any) -> str:
+    return "-" if value is None else str(value)
+
+
 def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
     """Render a human-readable private report with a manual Angel One entry table."""
     sections: list[str] = []
@@ -2964,7 +4129,7 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
         f"Expiry: {report.get('expiry')}  Freshness: {report.get('freshness')}"
     )
     sections.append(
-        f"Active allocation: {report.get('active_allocation')}  Cost scenario: {report.get('cost_scenario_bps')} bps  "
+        f"Active allocation: {report.get('active_allocation')}  Cost scenario: {report.get('cost_scenario_bps')} bps  Recheck: {report.get('recheck_performed')}  "
         f"Account observed: {report.get('account_observed_at')}  Evidence cutoff: {report.get('evidence_cutoff')}"
     )
     sections.append(f"Ranking receipt: {report.get('ranking_receipt')}")
@@ -3037,7 +4202,7 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
                 str(row["symbol"]),
                 str(row["exchange"]),
                 str(row.get("isin") or "-"),
-                str(row["quantity"]),
+                _cell(row.get("quantity")),
                 format_inr(row.get("limit_price_paise"))
                 if row.get("limit_price_paise") is not None
                 else "-",
@@ -3075,11 +4240,11 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
                 str(row.get("isin") or "-"),
                 str(row.get("ownership")),
                 str(row.get("action")),
-                str(row.get("held_shares", "-")),
-                str(row.get("target_shares", "-")),
-                str(row.get("requested_change", "-")),
-                str(row.get("planned_change", "-")),
-                str(row.get("resulting_quantity", "-")),
+                _cell(row.get("held_shares")),
+                _cell(row.get("target_shares")),
+                _cell(row.get("requested_change")),
+                _cell(row.get("planned_change")),
+                _cell(row.get("resulting_quantity")),
                 str(row.get("status")),
             ]
         )
@@ -3090,11 +4255,11 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
                 str(row.get("isin") or "-"),
                 "EXTERNAL",
                 "HOLD_EXTERNAL",
-                str(row.get("shares")),
+                _cell(row.get("shares")),
                 "-",
                 "-",
                 "-",
-                str(row.get("shares")),
+                _cell(row.get("shares")),
                 "EXTERNAL_MANAGED",
             ]
         )
@@ -3119,7 +4284,7 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
             str(row.get("industry") or "-"),
             format_inr(row.get("close_paise")),
             str(row.get("action")),
-            str(row.get("planned_change", "-")),
+            _cell(row.get("planned_change")),
             str(row.get("status")),
         ]
         for row in report.get("shortlist_candidates", [])
@@ -3133,7 +4298,7 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
                 str(row.get("symbol")),
                 str(row.get("action")),
                 str(row.get("held_shares")),
-                str(row.get("planned_change", "-")),
+                _cell(row.get("planned_change")),
                 str(row.get("reason")),
             ]
             for row in report["off_list_strategy_actions"]
@@ -3305,13 +4470,22 @@ def snapshot_from_angel_one_client(  # noqa: C901
         try:
             snapshot = reader()
             rows = tuple(mapper(row) for row in snapshot.rows)
-            limitations = tuple(getattr(snapshot, "limitations", ()))
-            if limitations:
-                joined = ",".join(str(item) for item in limitations)
-                status = "TRUNCATED" if "TRUNCATED" in joined else "FAILED"
-                return SectionRead(status=status, rows=rows, limitation=joined)
+            limitations = tuple(
+                str(item) for item in getattr(snapshot, "limitations", ())
+            )
+            truncated = any("TRUNCATED" in item for item in limitations)
+            nonfatal = tuple(item for item in limitations if "TRUNCATED" not in item)
+            if truncated:
+                return SectionRead(
+                    status="TRUNCATED",
+                    rows=rows,
+                    limitation=",".join(limitations),
+                    limitations=nonfatal,
+                )
             return SectionRead(
-                status="CONFIRMED_EMPTY" if not rows else "OK", rows=rows
+                status="CONFIRMED_EMPTY" if not rows else "OK",
+                rows=rows,
+                limitations=nonfatal,
             )
         except PortfolioError as exc:
             return SectionRead(status="FAILED", limitation=exc.code)
@@ -3375,8 +4549,10 @@ def snapshot_from_angel_one_client(  # noqa: C901
             "trade_id": row.trade_id,
             "order_id": row.order_id,
             "symbol": norm_symbol(row.symbol),
+            "exchange": getattr(row, "exchange", None),
             "side": row.side,
             "quantity": whole_quantity(row.quantity, "trade quantity"),
+            "price_paise": _decimal_paise(row.price, "trade price"),
         },
     )
     gtts = section(
@@ -3419,15 +4595,23 @@ def read_registered_broker_snapshot(
 
     Run only with authorized private credential injection and no terminal logging.
     """
-    accounts = list_accounts(root)
-    if len(accounts) != 1:
-        raise ReadinessError("REGISTERED_ACCOUNT_COUNT_INVALID")
-    account = accounts[0]
-    if expected_account_id is not None and account.account_id != expected_account_id:
-        raise ReadinessError("ACCOUNT_MISMATCH")
-    identity, client = open_connector(account.broker, account.credential_prefix)
-    if not identity_matches(root, account_id=account.account_id, client_code=identity):
-        raise ReadinessError("ACCOUNT_IDENTITY_MISMATCH")
+    try:
+        accounts = list_accounts(root)
+        if len(accounts) != 1:
+            raise ReadinessError("REGISTERED_ACCOUNT_COUNT_INVALID")
+        account = accounts[0]
+        if (
+            expected_account_id is not None
+            and account.account_id != expected_account_id
+        ):
+            raise ReadinessError("ACCOUNT_MISMATCH")
+        identity, client = open_connector(account.broker, account.credential_prefix)
+        if not identity_matches(
+            root, account_id=account.account_id, client_code=identity
+        ):
+            raise ReadinessError("ACCOUNT_IDENTITY_MISMATCH")
+    except PortfolioError as exc:
+        raise ReadinessError("BROKER_ACCOUNT_UNAVAILABLE", exc.code) from exc
     try:
         client.login()
     except PortfolioError as exc:
@@ -3444,7 +4628,7 @@ def read_registered_broker_snapshot(
         payout_resolved=payout_resolved,
         payout_reference=payout_reference,
         funds_semantics=funds_semantics,
-        returned_account_ids=(str(returned),) if returned else (),
+        returned_account_ids=(),
     )
 
 
@@ -3513,7 +4697,20 @@ def synthetic_demo_fixture() -> tuple[dict[str, Any], BrokerSnapshot, MarketEvid
         closes_paise=closes,
         breadth_pct=45.0,
         median_pct=0.0,
-        reference_returns=tuple(returns),
+        reference_history={
+            "25": ReferenceHistory(
+                extra_bps=0,
+                sessions=_reference_sessions("2026-12-18", len(returns)),
+                returns=tuple(returns),
+                account_receipt="synthetic-reference-history-receipt-25",
+            ),
+            "50": ReferenceHistory(
+                extra_bps=25,
+                sessions=_reference_sessions("2026-12-18", len(returns)),
+                returns=tuple(returns),
+                account_receipt="synthetic-reference-history-receipt-50",
+            ),
+        },
         liquidity_reference_paise=dict.fromkeys(symbols, 10**11),
         action_checks=action_checks,
         calendar_verified=True,
@@ -3622,6 +4819,56 @@ def synthetic_demo_fixture() -> tuple[dict[str, Any], BrokerSnapshot, MarketEvid
     return ledger, snapshot, evidence
 
 
+def _private_output_root() -> Path:
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".cache"
+    return (base / "swing-trading-ai-assistant" / "tmp").resolve()
+
+
+def _validate_private_output_path(path: Path) -> Path:
+    root = _private_output_root()
+    if not root.exists():
+        root.mkdir(parents=True, mode=0o700, exist_ok=True)
+    path = Path(path)
+    if path.is_symlink() or path.parent.is_symlink():
+        raise ReadinessError("UNSAFE_OUTPUT_PATH")
+    resolved = path.resolve(strict=False)
+    if not resolved.is_relative_to(root):
+        raise ReadinessError("OUTPUT_NOT_IN_PRIVATE_CACHE")
+    for parent in (resolved, *resolved.parents):
+        if (parent / ".git").exists():
+            raise ReadinessError("OUTPUT_IN_REPOSITORY")
+    return resolved
+
+
+def _write_private_file(path: Path, text: str) -> None:
+    resolved = _validate_private_output_path(path)
+    resolved.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if resolved.exists() and resolved.is_symlink():
+        raise ReadinessError("UNSAFE_OUTPUT_PATH")
+    payload = text.encode()
+    fd, temp_name = tempfile.mkstemp(
+        prefix=".rotation4-report-", suffix=".tmp", dir=resolved.parent
+    )
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, resolved)
+        os.chmod(resolved, 0o600)
+        dir_fd = os.open(resolved.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except Exception:
+        with suppress(OSError):
+            os.unlink(temp_name)
+        raise
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Read-only 4-session Selective Sizing portfolio review and manual basket preparation"
@@ -3647,15 +4894,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 cost_bps=25,
                 recheck=lambda: (snapshot, evidence),
             )
-            args.output.mkdir(parents=True, exist_ok=True)
-            json_path = args.output / "rotation4_synthetic_review.json"
-            text_path = args.output / "rotation4_synthetic_review.txt"
-            json_path.write_text(
-                json.dumps(review, indent=2, sort_keys=True, allow_nan=False) + "\n"
+            output_dir = _validate_private_output_path(args.output)
+            output_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
+            json_path = output_dir / "rotation4_synthetic_review.json"
+            text_path = output_dir / "rotation4_synthetic_review.txt"
+            _write_private_file(
+                json_path,
+                json.dumps(review, indent=2, sort_keys=True, allow_nan=False) + "\n",
             )
-            text_path.write_text(render_report_text(review))
-            os.chmod(json_path, 0o600)
-            os.chmod(text_path, 0o600)
+            _write_private_file(text_path, render_report_text(review))
             print(
                 json.dumps(
                     {
@@ -3676,8 +4923,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         encoded = json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n"
         if args.output is not None:
-            args.output.write_text(encoded)
-            os.chmod(args.output, 0o600)
+            _write_private_file(args.output, encoded)
         else:
             print(encoded, end="")
         return 0
