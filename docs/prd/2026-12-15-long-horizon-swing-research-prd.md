@@ -8,6 +8,8 @@
 
 ## Current decisions and revision history
 
+- **Agent-led account reviews · 21 December 2026 IST.** The [4-session review](2026-12-20-verified-portfolio-quantities.md#4-session-review) records the owner’s opening cash and external holdings decisions. The [usage guide](../agent-usage.md#portfolio-review) describes how to review new candidates alongside existing exposure, report missing evidence and investigate improvements. This is a product requirement. Current promotion gates, scheduled policy and the independent pooled experiment remain unchanged.
+
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
 - **Whole-account sizing and verified quantities · 20 December 2026 IST.** [Implementation handoff and acceptance matrix](2026-12-20-verified-portfolio-quantities.md) governs the next experiment. Test 95–100% actual utilization from the first feasible batch and throughout the full replay. Size up to 10 eligible names together against a shared budget, compare with 4 rotating allocations and test wider lists separately. Preserve the control, risk gates, read-only account boundary and evidence requirements. This changes the research requirements only.

@@ -8,6 +8,11 @@ policy. This file owns operating steps, not a second policy or a requirement
 to use a named AI harness. Pi, Oh My Pi, Codex, OpenCode, and other capable
 harnesses can use the same procedure.
 
+When a request concerns the portfolio itself, use the
+[research and portfolio review walkthrough](agent-usage.md#portfolio-review).
+For changes to the product, follow the development procedure below. A review
+may identify a research question without authorizing a change to the strategy.
+
 ## Start in any harness
 
 1. Open the intended checkout and read `AGENTS.md`, then its canonical link.

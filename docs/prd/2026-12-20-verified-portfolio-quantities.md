@@ -6,6 +6,34 @@
 
 **What remains open.** The current ranking, simulations and read-only checks exist. The pooled strategy, complete evidence chain and verified account quantities are unfinished. An agent must be able to reproduce the work from this document and the repository without access to earlier conversations. Update this record and the parent decision log with each material decision, dated evidence, exceptions and remaining work.
 
+## 4-session review
+
+**Owner direction · 21 December 2026 IST · Requirements pending validation.**
+The [agent walkthrough](../agent-usage.md#portfolio-review) describes the
+intended end-to-end review. Apply the existing evidence and privacy requirements
+below. Keep the pooled 95–100% utilization experiment and scheduled paper
+control separate from the requested Selective Sizing review.
+
+- At initialization allocate 100% of verified available delivery cash across
+  4 equal books. Deduct outstanding commitments once. Never assume reported
+  cash is deployable. Distribute residual paise in rotation order. A verified
+  ₹10 lakh opening budget gives each book ₹2.5 lakh.
+- Begin on any eligible trading session. Review 1 book per session and return
+  to its actual balance and holdings on session 5. Preserve the ledger across
+  repeated requests, weekends and deposits. A budget is neither a target to
+  force fills nor proof of invested exposure.
+- Separate verified manual lots and standing instructions from strategy
+  management. Reconcile both to the broker. Never guess book assignments.
+  Ambiguous commitments, unverified ownership and missing account or market
+  evidence prevent affected quantities. Preserve existing checks pending a
+  tested ownership model.
+- Acceptance includes a fully invested session 5 with fresh candidates,
+  no affordable buys, repeated requests without rotation, a manual holding
+  overlapping a candidate and missing history for Selective Sizing. Require
+  parity with the original 4-session reference before labeling its output.
+  Show the actual supported profile and gaps until then. Do not require
+  paid infrastructure or broker execution for offline validation.
+
 ## 1. Deliverable and boundaries
 
 The first screen answers “What changed, how many shares, and why?” Show a compact account summary, all current holdings, new candidates and a separate list of unresolved activity. Include off-list holdings even on a no-buy day. No extra login for public scans. No automatic trading, order files, basket deployment, order modification, GTT changes, margin, borrowing, derivatives or short sales. Never operate an external execution helper.

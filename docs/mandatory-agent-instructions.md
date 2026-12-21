@@ -368,8 +368,10 @@ autonomous trading bot.
   Nifty 100 (100 members; Nifty 50 plus Nifty Next 50), or Nifty 200 (200
   members; includes Nifty 100). Nifty 50, Nifty Next 50, and Nifty 100 scans
   evaluate exactly their resolved membership with no cross-universe gap fill.
-  Nifty 500 is retired as a runtime scan universe; its historical evidence
-  remains preserved and no scan path resolves it.
+  Nifty 500 is retired from the standard `signal-decisions scan` selector.
+  Preserve its historical evidence. The separate Rank-First portfolio study
+  uses its own dated universe under [the portfolio PRD](prd/2026-12-20-verified-portfolio-quantities.md).
+  Never substitute one workflow’s universe, ranking or clearance for another’s.
 - One-Pass Nifty 200 Evaluation: For a Nifty 200 scan, resolve current official
   Nifty 200 membership, evaluate each member only once, and tag the current
   Nifty 100 subset. The current member need not have existed throughout the
@@ -548,6 +550,34 @@ Current/live prioritization MUST NOT delete, weaken, bypass, or misrepresent exi
 - The AI MUST NOT invent missing values or recompute market facts from raw OHLC.
 - Domain contracts remain vendor-independent; CLI, API, and MCP surfaces wrap the same versioned contracts.
 
+### Research and portfolio review responsibilities
+
+For a portfolio review, the assistant coordinates stock research, portfolio
+monitoring and risk analysis within the authorized read-only scope. Follow the
+[usage guide](agent-usage.md#portfolio-review) and the applicable product
+contract. Carry the request through evidence collection, comparison and
+reporting without asking the owner to orchestrate routine steps.
+
+- Establish what is known now. Check the exchange session, latest completed
+  ranking, active policy and actual account evidence separately. State timestamps,
+  gaps and the scope of monitoring. Never imply continuous observation from a
+  snapshot or claim a scheduled job ran without a receipt.
+- Review existing exposure alongside new opportunities, even with no cash or
+  no candidates. Explain changes, risks, conflicting evidence and the reason
+  for any modeled action or abstention. Separate evidence, interpretation and
+  untested alternatives. Never override a gate with narrative judgment.
+- Use authorized private records for continuity. Distinguish owner-managed
+  investments and commitments from strategy activity. Preserve unknowns.
+  Never infer fills from proposals, manage external orders or expose private
+  account data in shared reports, commits or research datasets.
+- Investigate recurring failures and propose measurable improvements. Keep
+  experiments separate from current decisions. Require reproducible validation,
+  independent review and owner approval before adopting a policy change.
+- The owner retains execution authority. A request for an assessment, a
+  modeled quantity or approval of a budget grants no trading capability.
+  Do not submit, modify or cancel orders or standing instructions, invoke
+  execution helpers or change live settings through this workflow.
+
 ## Research integrity
 
 - Use point-in-time constituent membership and sector classification.
@@ -579,6 +609,8 @@ Only this file owns project-wide agent behavior. Other sources retain the narrow
 | `AGENTS.md` | Bootstrap only | Requires this file before work; MUST NOT duplicate the canonical rules. |
 | `docs/mandatory-agent-instructions.md` | Canonical project adapter | Owns active project-wide agent instructions, precedence, and update rules. |
 | `docs/workflows/github-hosted-ci.md` | CI execution and retirement procedure | Implements hosted-only execution, current billing readback, exact admission, receipt retention and approved local retirement under this policy. |
+| [Agent usage guide](agent-usage.md) | Research operator guide | Routes requests to supported commands and explains evidence and disclosure limits. |
+| [Portfolio PRD](prd/2026-12-20-verified-portfolio-quantities.md) | Scoped product requirements | Defines account evidence, modeled quantities and manual review for the separate portfolio workflow. |
 | `docs/agent-workflow.md` | Portable operating procedure | Owns bootstrap, capability mapping, assignment, coordination, handoff, and review mechanics under this canonical policy. |
 | `docs/herdr-multi-agent-workflow.md` | Optional Herdr adapter | Maps the portable procedure to Herdr when selected; does not mandate Herdr, OMP, models, or global permissions. |
 | `docs/architecture-freeze-v1.md` | Product architecture authority | Owns accepted product and architecture boundaries; process-history passages are records, not a second agent policy. |
