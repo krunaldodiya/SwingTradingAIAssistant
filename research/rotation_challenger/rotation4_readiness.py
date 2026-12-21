@@ -20,8 +20,8 @@ import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal
 from math import isfinite
 from pathlib import Path
@@ -489,11 +489,22 @@ def verify_snapshot(  # noqa: C901
             flags[raw_symbol.removesuffix("-EQ")].add("identity_unverified")
     trade_ids: set[str] = set()
     order_ids: set[str] = set()
+    trade_order_ids: set[str] = set()
     for row in snapshot.orders.rows:
         order_id = str(row.get("order_id", ""))
         if not order_id or order_id in order_ids:
             blockers.append("DUPLICATE_OR_INVALID_ORDER_ID")
         order_ids.add(order_id)
+        trade_order_id = row.get("trade_order_id")
+        if trade_order_id is not None:
+            if (
+                not isinstance(trade_order_id, str)
+                or not trade_order_id.strip()
+                or trade_order_id in trade_order_ids
+            ):
+                blockers.append("DUPLICATE_OR_INVALID_TRADE_ORDER_ID")
+            else:
+                trade_order_ids.add(trade_order_id)
         status = str(row.get("status") or "").upper()
         pending = row.get("pending_quantity", 0)
         if status not in TERMINAL_ORDER_STATES or pending > 0:
@@ -501,12 +512,13 @@ def verify_snapshot(  # noqa: C901
             flags[flag].add("open_order")
             if str(row.get("side", "")).upper() == "BUY":
                 flags[flag].add("contingent_cash")
+    accepted_order_ids = order_ids | trade_order_ids
     for row in snapshot.trades.rows:
         trade_id = str(row.get("trade_id", ""))
         if not trade_id or trade_id in trade_ids:
             blockers.append("DUPLICATE_OR_INVALID_TRADE_ID")
         trade_ids.add(trade_id)
-        if row.get("order_id") not in order_ids:
+        if row.get("order_id") not in accepted_order_ids:
             blockers.append("TRADE_WITHOUT_ORDER")
         flags[str(row.get("symbol", ""))].add("recent_fill")
     active_gtts = 0
@@ -947,6 +959,10 @@ def _ledger_validate(ledger: Mapping[str, Any]) -> None:  # noqa: C901
 
 def _ensure_private_parent(path: Path) -> None:
     parent = path.parent
+    normalized_parent = Path(os.path.abspath(str(parent)))
+    for ancestor in (normalized_parent, *normalized_parent.parents):
+        if (ancestor / ".git").exists():
+            raise ReadinessError("UNSAFE_LEDGER_LOCATION")
     if parent.is_symlink():
         raise ReadinessError("UNSAFE_LEDGER_PARENT")
     if not parent.exists():
@@ -1134,6 +1150,10 @@ def load_ledger(path: Path) -> dict[str, Any]:
     if path.is_symlink() or not path.is_file():
         raise ReadinessError("LEDGER_UNAVAILABLE")
     parent = path.parent
+    normalized_parent = Path(os.path.abspath(str(parent)))
+    for ancestor in (normalized_parent, *normalized_parent.parents):
+        if (ancestor / ".git").exists():
+            raise ReadinessError("UNSAFE_LEDGER_LOCATION")
     if parent.is_symlink() or not parent.is_dir():
         raise ReadinessError("LEDGER_UNAVAILABLE")
     parent_info = parent.stat()
@@ -1505,10 +1525,9 @@ def reconcile_fill(  # noqa: C901
     if int(order.get("filled_shares", 0)) + shares > int(order["quantity"]):
         raise ReadinessError("FILL_EXCEEDS_ORDER", fill_id)
     price = _int_paise(fill.get("price_paise"), "fill price", minimum=1)
-    if (
-        order["side"] == "BUY"
-        and order.get("origin") != "manual_strategy_trade"
-        and price > int(order["limit_price_paise"])
+    if order["side"] == "BUY" and (
+        order.get("limit_price_paise") is None
+        or price > int(order["limit_price_paise"])
     ):
         raise ReadinessError("FILL_ABOVE_LIMIT", fill_id)
     net_cash = _int_paise(fill.get("net_cash_paise"), "fill net cash", minimum=1)
@@ -1617,6 +1636,64 @@ def reconcile_fill(  # noqa: C901
     return {"status": "RECONCILED_FILL_APPLIED", "fill_id": fill_id}
 
 
+def _parse_broker_timestamp(value: Any, label: str) -> tuple[str, Any]:  # noqa: C901
+    """Parse only explicit broker timestamp shapes; reject malformed text."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ReadinessError("MANUAL_TRADE_TIMESTAMP_INVALID", label)
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        try:
+            return "date", date.fromisoformat(value)
+        except ValueError as exc:
+            raise ReadinessError("MANUAL_TRADE_TIMESTAMP_INVALID", label) from exc
+    if re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})",
+        value,
+    ):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ReadinessError("MANUAL_TRADE_TIMESTAMP_INVALID", label) from exc
+        if parsed.utcoffset() is None:
+            raise ReadinessError("MANUAL_TRADE_TIMESTAMP_INVALID", label)
+        return "datetime", parsed
+    if re.fullmatch(r"\d{2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?", value):
+        try:
+            naive = datetime.strptime(value, "%d-%b-%Y %H:%M:%S")
+        except ValueError:
+            try:
+                naive = datetime.strptime(value, "%d-%b-%Y %H:%M:%S.%f")
+            except ValueError as exc:
+                raise ReadinessError("MANUAL_TRADE_TIMESTAMP_INVALID", label) from exc
+        return "datetime", naive.replace(tzinfo=IST)
+    if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?", value):
+        try:
+            return "time", time.fromisoformat(value)
+        except ValueError as exc:
+            raise ReadinessError("MANUAL_TRADE_TIMESTAMP_INVALID", label) from exc
+    raise ReadinessError("MANUAL_TRADE_TIMESTAMP_INVALID", label)
+
+
+def _validate_broker_timestamp_not_future(
+    parsed: tuple[str, Any],
+    *,
+    session_day: date,
+    observed_at: datetime,
+    code: str,
+    label: str,
+) -> None:
+    kind, value = parsed
+    if kind == "date":
+        if value > observed_at.astimezone(IST).date():
+            raise ReadinessError(code, label)
+        return
+    if kind == "time":
+        stamp = datetime.combine(session_day, value, tzinfo=IST)
+    else:
+        stamp = value
+    if stamp > observed_at + timedelta(seconds=1):
+        raise ReadinessError(code, label)
+
+
 def reconcile_manual_strategy_trade(  # noqa: C901
     ledger: dict[str, Any],
     *,
@@ -1657,11 +1734,15 @@ def reconcile_manual_strategy_trade(  # noqa: C901
     ):
         raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID")
     reported = trade.get("reported_at")
-    if reported is not None and (not isinstance(reported, str) or not reported.strip()):
-        raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID", "reported_at")
     reported_day: date | None = None
-    if isinstance(reported, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", reported):
-        reported_day = _date_parse(reported[:10], "trade reported_at")
+    if reported is not None:
+        reported_kind, reported_value = _parse_broker_timestamp(
+            reported, "trade reported_at"
+        )
+        if reported_kind == "date":
+            reported_day = reported_value
+        elif reported_kind == "datetime":
+            reported_day = reported_value.astimezone(IST).date()
     if session is None:
         if reported_day is None:
             raise ReadinessError("MANUAL_TRADE_SESSION_MISSING")
@@ -1715,29 +1796,35 @@ def reconcile_manual_strategy_trade(  # noqa: C901
     snapshot_reported = trade_evidence.get("reported_at")
     if not isinstance(snapshot_reported, str) or not snapshot_reported.strip():
         raise ReadinessError("MANUAL_TRADE_TIMESTAMP_MISSING", trade_id)
+    snapshot_reported_parsed = _parse_broker_timestamp(
+        snapshot_reported, "trade reported_at"
+    )
     if reported is not None and reported != snapshot_reported:
         raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", "reported_at")
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", snapshot_reported):
-        snapshot_day = _date_parse(snapshot_reported[:10], "trade reported_at")
-        if snapshot_day != session_day:
-            raise ReadinessError("MANUAL_TRADE_SESSION_MISMATCH")
-        if re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", snapshot_reported):
-            try:
-                reported_dt = datetime.fromisoformat(snapshot_reported)
-            except ValueError as exc:
-                raise ReadinessError(
-                    "MANUAL_TRADE_SNAPSHOT_MISMATCH", "reported_at"
-                ) from exc
-            if reported_dt.utcoffset() is None:
-                raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", "reported_at")
-            if reported_dt > observed_at + timedelta(seconds=1):
-                raise ReadinessError(
-                    "MANUAL_TRADE_SNAPSHOT_MISMATCH", "reported_at_future"
-                )
+    snapshot_kind, snapshot_value = snapshot_reported_parsed
+    snapshot_day = (
+        snapshot_value
+        if snapshot_kind == "date"
+        else snapshot_value.astimezone(IST).date()
+        if snapshot_kind == "datetime"
+        else None
+    )
+    if snapshot_day is not None and snapshot_day != session_day:
+        raise ReadinessError("MANUAL_TRADE_SESSION_MISMATCH")
+    _validate_broker_timestamp_not_future(
+        snapshot_reported_parsed,
+        session_day=session_day,
+        observed_at=observed_at,
+        code="MANUAL_TRADE_SNAPSHOT_MISMATCH",
+        label="reported_at_future",
+    )
     matching_orders = [
         row
         for row in snapshot.orders.rows
-        if str(row.get("order_id")) == order_id
+        if (
+            str(row.get("order_id")) == order_id
+            or str(row.get("trade_order_id") or "") == order_id
+        )
         and str(row.get("symbol")) == symbol
         and str(row.get("side") or "").upper() == side
         and str(row.get("exchange") or "").upper() == "NSE"
@@ -1745,15 +1832,44 @@ def reconcile_manual_strategy_trade(  # noqa: C901
     if len(matching_orders) != 1:
         raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", order_id)
     order_evidence = matching_orders[0]
+    order_reported = order_evidence.get("reported_at")
+    if not isinstance(order_reported, str) or not order_reported.strip():
+        raise ReadinessError("MANUAL_TRADE_ORDER_TIMESTAMP_MISSING", order_id)
+    order_reported_parsed = _parse_broker_timestamp(order_reported, "order reported_at")
+    _validate_broker_timestamp_not_future(
+        order_reported_parsed,
+        session_day=session_day,
+        observed_at=observed_at,
+        code="MANUAL_TRADE_SNAPSHOT_MISMATCH",
+        label="order_reported_at_future",
+    )
     for field in ("symbol_token", "product_type"):
         trade_value = trade_evidence.get(field)
         order_value = order_evidence.get(field)
         if (
-            trade_value is not None
-            and order_value is not None
-            and str(trade_value) != str(order_value)
+            not isinstance(trade_value, str)
+            or not trade_value.strip()
+            or not isinstance(order_value, str)
+            or not order_value.strip()
+        ):
+            raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", f"{field}_missing")
+        if trade_value != order_value:
+            raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", field)
+        if (
+            field in trade
+            and trade.get(field) is not None
+            and str(trade[field]) != str(trade_value)
         ):
             raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", field)
+    if "isin" in trade and trade.get("isin") != isin:
+        raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID", "isin")
+    holding_isins = {
+        row.get("isin")
+        for row in snapshot.holdings.rows
+        if str(row.get("symbol")) == symbol
+    }
+    if holding_isins and (len(holding_isins) != 1 or isin not in holding_isins):
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", "isin")
     order_status = str(order_evidence.get("status") or "").upper()
     if order_status not in TERMINAL_ORDER_STATES:
         raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", "order_not_terminal")
@@ -1804,12 +1920,13 @@ def reconcile_manual_strategy_trade(  # noqa: C901
     )
     if existing_order is None:
         order_quantity = max(shares, int(order_evidence.get("quantity", 0)))
-        snapshot_limit = order_evidence.get("price_paise")
-        order_limit = (
-            int(snapshot_limit)
-            if side == "BUY" and type(snapshot_limit) is int and snapshot_limit > 0
-            else price
-        )
+        if side == "BUY":
+            snapshot_limit = order_evidence.get("price_paise")
+            if type(snapshot_limit) is not int or snapshot_limit <= 0:
+                raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", "order_price")
+            order_limit: int | None = snapshot_limit
+        else:
+            order_limit = None
         submit_simulated_order(
             candidate,
             order_id=order_id,
@@ -1818,7 +1935,7 @@ def reconcile_manual_strategy_trade(  # noqa: C901
             isin=isin,
             side=side,
             quantity=order_quantity,
-            limit_price_paise=order_limit if side == "BUY" else None,
+            limit_price_paise=order_limit,
             session=session,
             origin="manual_strategy_trade",
             source_receipt=source_receipt,
@@ -2318,6 +2435,7 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         processed_purchases = {}
     operations: list[tuple[date, int, int, str, Any]] = []
     fill_ids: set[str] = set()
+    fill_session_by_id: dict[str, date] = {}
     fills_by_order: dict[str, list[str]] = defaultdict(list)
     order_filled: Counter[str] = Counter()
     for index, event in enumerate(fill_events):
@@ -2409,6 +2527,7 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         except ReadinessError:
             differences.append(f"fill_session:{fill_id}")
             continue
+        fill_session_by_id[fill_id] = fill_day
         order_filled[order_id] += shares
         fills_by_order[order_id].append(fill_id)
         operations.append((fill_day, 1, index, "fill", (event, fill, order, shares)))
@@ -2465,6 +2584,57 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
                 (event, allocation, shares, reference, stamp),
             )
         )
+    settlement_events = ledger.get("settlement_events")
+    settled_sales = ledger.get("settled_sales")
+    if not isinstance(settlement_events, list) or not isinstance(
+        settled_sales, Mapping
+    ):
+        differences.append("settlement_log_invalid")
+        settlement_events = []
+        settled_sales = {}
+    settlement_ids: set[str] = set()
+    for index, event in enumerate(settlement_events):
+        if not isinstance(event, Mapping):
+            differences.append("settlement_event_invalid")
+            continue
+        fill_id = event.get("fill_id")
+        if not isinstance(fill_id, str) or fill_id in settlement_ids:
+            differences.append(f"settlement_id:{fill_id}")
+            continue
+        settlement_ids.add(fill_id)
+        processed = settled_sales.get(fill_id)
+        if (
+            not isinstance(processed, Mapping)
+            or processed.get("settlement_reference")
+            != event.get("settlement_reference")
+            or processed.get("settled_at") != event.get("settled_at")
+            or processed.get("net_cash_paise") != event.get("net_cash_paise")
+            or processed.get("allocation") != event.get("allocation")
+        ):
+            differences.append(f"settlement_digest:{fill_id}")
+        allocation = event.get("allocation")
+        if allocation not in PHASE_KEYS:
+            differences.append(f"settlement_allocation:{fill_id}")
+            continue
+        try:
+            settled_at = _iso_parse(str(event.get("settled_at")), "settled_at")
+        except ReadinessError:
+            differences.append(f"settlement_time:{fill_id}")
+            continue
+        sale_day = fill_session_by_id.get(fill_id)
+        if sale_day is not None and settled_at.astimezone(IST).date() <= sale_day:
+            differences.append(f"settlement_before_t1:{fill_id}")
+        operations.append(
+            (
+                settled_at.astimezone(IST).date(),
+                0,
+                index,
+                "sale_settlement",
+                (event, allocation, fill_id, settled_at),
+            )
+        )
+    if set(settled_sales) != settlement_ids:
+        differences.append("settled_sales_keys")
     for _op_day, _order, _index, kind, payload in sorted(
         operations, key=lambda item: (item[0], item[1], item[2])
     ):
@@ -2503,16 +2673,37 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             if remaining:
                 differences.append(f"purchase_settlement_exceeds:{reference}")
             continue
+        if kind == "sale_settlement":
+            event, allocation, fill_id, settled_at = payload
+            book = allocations[allocation]
+            item = next(
+                (row for row in book["pending_sales"] if row.get("fill_id") == fill_id),
+                None,
+            )
+            if item is None:
+                differences.append(f"settlement_pending_missing:{fill_id}")
+                continue
+            try:
+                sale_day = _date_parse(str(item.get("session")), "sale session")
+                if settled_at.astimezone(IST).date() <= sale_day:
+                    differences.append(f"settlement_before_t1:{fill_id}")
+            except ReadinessError:
+                differences.append(f"settlement_time:{fill_id}")
+            if item.get("net_cash_paise") != event.get("net_cash_paise"):
+                differences.append(f"settlement_cash:{fill_id}")
+            book["pending_sales"].remove(item)
+            book["unsettled_cash_paise"] -= int(item["net_cash_paise"])
+            book["cash_paise"] += int(item["net_cash_paise"])
+            continue
         event, fill, order, shares = payload
         fill_id = fill.get("fill_id")
         allocation = fill.get("allocation")
         book = allocations[allocation]
         net_cash = int(fill.get("net_cash_paise", -1))
         if fill.get("side") == "BUY":
-            if order.get("origin") != "manual_strategy_trade" and (
-                order.get("limit_price_paise") is None
-                or int(fill.get("price_paise", 0)) > int(order["limit_price_paise"])
-            ):
+            if order.get("limit_price_paise") is None or int(
+                fill.get("price_paise", 0)
+            ) > int(order["limit_price_paise"]):
                 differences.append(f"fill_above_limit:{fill_id}")
             if book["cash_paise"] < net_cash:
                 differences.append(f"fill_insufficient_cash:{fill_id}")
@@ -2607,61 +2798,6 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             _date_parse(str(order.get("session")), "order session")
         except ReadinessError:
             differences.append(f"order_session_invalid:{order_id}")
-    # Settlements.
-    settlement_events = ledger.get("settlement_events")
-    settled_sales = ledger.get("settled_sales")
-    if not isinstance(settlement_events, list) or not isinstance(
-        settled_sales, Mapping
-    ):
-        differences.append("settlement_log_invalid")
-        settlement_events = []
-        settled_sales = {}
-    settlement_ids: set[str] = set()
-    for event in settlement_events:
-        if not isinstance(event, Mapping):
-            differences.append("settlement_event_invalid")
-            continue
-        fill_id = event.get("fill_id")
-        if not isinstance(fill_id, str) or fill_id in settlement_ids:
-            differences.append(f"settlement_id:{fill_id}")
-            continue
-        settlement_ids.add(fill_id)
-        processed = settled_sales.get(fill_id)
-        if (
-            not isinstance(processed, Mapping)
-            or processed.get("settlement_reference")
-            != event.get("settlement_reference")
-            or processed.get("settled_at") != event.get("settled_at")
-            or processed.get("net_cash_paise") != event.get("net_cash_paise")
-            or processed.get("allocation") != event.get("allocation")
-        ):
-            differences.append(f"settlement_digest:{fill_id}")
-        allocation = event.get("allocation")
-        if allocation not in PHASE_KEYS:
-            differences.append(f"settlement_allocation:{fill_id}")
-            continue
-        book = allocations[allocation]
-        item = next(
-            (row for row in book["pending_sales"] if row.get("fill_id") == fill_id),
-            None,
-        )
-        if item is None:
-            differences.append(f"settlement_pending_missing:{fill_id}")
-            continue
-        try:
-            settled_at = _iso_parse(str(event.get("settled_at")), "settled_at")
-            sale_day = _date_parse(str(item.get("session")), "sale session")
-            if settled_at.astimezone(IST).date() <= sale_day:
-                differences.append(f"settlement_before_t1:{fill_id}")
-        except ReadinessError:
-            differences.append(f"settlement_time:{fill_id}")
-        if item.get("net_cash_paise") != event.get("net_cash_paise"):
-            differences.append(f"settlement_cash:{fill_id}")
-        book["pending_sales"].remove(item)
-        book["unsettled_cash_paise"] -= int(item["net_cash_paise"])
-        book["cash_paise"] += int(item["net_cash_paise"])
-    if set(settled_sales) != settlement_ids:
-        differences.append("settled_sales_keys")
     # Reservations/order exposure.
     expected_reservations = dict.fromkeys(PHASE_KEYS, 0)
     for order in orders.values():
@@ -3950,6 +4086,7 @@ def plan_active_allocation(  # noqa: C901
         rows[symbol].update(
             {
                 "execution_price_paise": price,
+                "limit_price_paise": price,
                 "volume_limited_change": -volume_limited,
                 "planned_change": -volume_limited,
                 "resulting_quantity": resulting,
@@ -4631,9 +4768,7 @@ def run_review(  # noqa: C901
         "generated_at_ist": now.astimezone(IST).isoformat(),
         "account_observed_at": snapshot.observed_at.isoformat(),
         "evidence_cutoff": evidence.request_time.isoformat(),
-        "pricing_basis": "VERIFIED_OPEN_QUOTES"
-        if evidence.market_state == "OPEN"
-        else "COMPLETED_CLOSE_REFERENCE",
+        "pricing_basis": _pricing_basis(evidence, market.get("quote_rows", {})),
         "freshness": "FRESH_VERIFIED" if not blocked else "BLOCKED_STALE_OR_INCOMPLETE",
         "research_only": True,
         "live_trading_enabled": False,
@@ -5189,6 +5324,7 @@ def snapshot_from_angel_one_client(  # noqa: C901
     payout_status: str | None = None,
     payout_resolved: bool = False,
     payout_reference: str | None = None,
+    statement_reference: str | None = None,
     funds_semantics: Mapping[str, bool] | None = None,
     returned_account_ids: tuple[str, ...] = (),
 ) -> BrokerSnapshot:
@@ -5226,6 +5362,7 @@ def snapshot_from_angel_one_client(  # noqa: C901
             payout_status=status,
             payout_resolved=payout_resolved,
             payout_reference=payout_reference,
+            statement_reference=statement_reference,
             semantics=funds_semantics,
             observed_at=observed.isoformat(),
         )
@@ -5417,6 +5554,7 @@ def read_registered_broker_snapshot(
     payout_status: str | None = None,
     payout_resolved: bool = False,
     payout_reference: str | None = None,
+    statement_reference: str | None = None,
     funds_semantics: Mapping[str, bool] | None = None,
 ) -> BrokerSnapshot:
     """Use the existing registered read-only Angel One client; never writes orders.
@@ -5455,6 +5593,7 @@ def read_registered_broker_snapshot(
         payout_status=payout_status,
         payout_resolved=payout_resolved,
         payout_reference=payout_reference,
+        statement_reference=statement_reference,
         funds_semantics=funds_semantics,
         returned_account_ids=(),
     )
@@ -6076,7 +6215,12 @@ def build_real_market_evidence(  # noqa: C901
     quote_error: str | None = None
     quotes: dict[str, Quote] = {}
     initial_state = initial_info["market_state"]
-    if initial_state == "OPEN" and scan is not None:
+    if (
+        initial_state == "OPEN"
+        and initial_info["calendar_verified"]
+        and scan is not None
+        and scan.calendar_verified
+    ):
         public_symbols = set(scan.shortlist)
         quotes, quote_error, quote_warnings = _read_public_open_quotes(
             scan.securities, public_symbols
@@ -6084,6 +6228,8 @@ def build_real_market_evidence(  # noqa: C901
         warnings.extend(quote_warnings)
         if ledger_set - public_symbols:
             warnings.append("OFF_SHORTLIST_HOLDING_QUOTES_WITHHELD")
+    elif initial_state == "OPEN" and not initial_info["calendar_verified"]:
+        warnings.append("OPEN_QUOTES_WITHHELD_CALENDAR_UNVERIFIED")
     if requested_clock is None:
         clock_candidates = [read_clock, datetime.now(UTC)]
         for quote in quotes.values():
@@ -6129,6 +6275,52 @@ def _default_private_snapshot_reader(
         observed_at=observed_at,
         expected_account_id=expected_account_id,
     )
+
+
+def _account_observation_blockers(
+    snapshot: BrokerSnapshot, evidence: MarketEvidence, now: datetime
+) -> list[str]:
+    blockers: list[str] = []
+    try:
+        observed = _now_aware(snapshot.observed_at, "snapshot observed_at")
+    except ReadinessError:
+        return ["ACCOUNT_OBSERVATION_INVALID"]
+    if observed > now + timedelta(seconds=1):
+        blockers.append("ACCOUNT_OBSERVATION_IN_FUTURE")
+    elif observed.astimezone(IST).date() != now.astimezone(IST).date() or (
+        evidence.market_state == "OPEN" and now - observed > QUOTE_MAX_AGE
+    ):
+        blockers.append("ACCOUNT_SNAPSHOT_STALE")
+    if snapshot.funds.observed_at:
+        try:
+            funds_observed = _iso_parse(
+                str(snapshot.funds.observed_at), "funds observed_at"
+            )
+        except ReadinessError:
+            blockers.append("FUNDS_OBSERVATION_TIME_INVALID")
+        else:
+            if funds_observed > now + timedelta(seconds=1):
+                blockers.append("FUNDS_OBSERVATION_IN_FUTURE")
+            elif funds_observed.astimezone(IST).date() != now.astimezone(
+                IST
+            ).date() or (
+                evidence.market_state == "OPEN" and now - funds_observed > QUOTE_MAX_AGE
+            ):
+                blockers.append("ACCOUNT_FUNDS_STALE")
+    else:
+        blockers.append("FUNDS_OBSERVATION_TIME_MISSING")
+    return blockers
+
+
+def _pricing_basis(evidence: MarketEvidence, quote_rows: Mapping[str, Any]) -> str:
+    if evidence.market_state != "OPEN":
+        return "COMPLETED_CLOSE_REFERENCE"
+    if quote_rows and all(
+        isinstance(row, Mapping) and row.get("status") == "VERIFIED"
+        for row in quote_rows.values()
+    ):
+        return "VERIFIED_OPEN_QUOTES"
+    return "UNVERIFIED_OPEN_QUOTES"
 
 
 def _report_expiry(evidence: MarketEvidence) -> str:
@@ -6181,9 +6373,7 @@ def _blocked_private_report(  # noqa: C901
         "generated_at_ist": now.astimezone(IST).isoformat(),
         "account_observed_at": snapshot.observed_at.isoformat(),
         "evidence_cutoff": now.isoformat(),
-        "pricing_basis": "VERIFIED_OPEN_QUOTES"
-        if evidence.market_state == "OPEN"
-        else "COMPLETED_CLOSE_REFERENCE",
+        "pricing_basis": _pricing_basis(evidence, market.get("quote_rows", {})),
         "freshness": "BLOCKED_STALE_OR_INCOMPLETE",
         "research_only": True,
         "live_trading_enabled": False,
@@ -6256,6 +6446,123 @@ def _blocked_private_report(  # noqa: C901
     return report
 
 
+_FUNDS_EVIDENCE_SCHEMA = "rotation4-funds-evidence@v1"
+_FUNDS_COMPONENT_KEYS = (
+    "unsettled_credit_paise",
+    "blocked_paise",
+    "reservation_paise",
+    "borrowed_paise",
+    "collateral_paise",
+)
+
+
+def _load_funds_evidence(path: Path) -> dict[str, Any]:  # noqa: C901
+    """Load owner-documented dated cash/payout semantics bound to one account."""
+    document, digest, _raw = _read_private_json_input(path, "funds evidence")
+    expected = {
+        "schema",
+        "account_id",
+        "statement_reference",
+        "statement_date",
+        "funds_semantics",
+        "payout_status",
+        "payout_resolved",
+        "payout_reference",
+        "components_paise",
+    }
+    if not isinstance(document, dict) or set(document) != expected:
+        raise ReadinessError("FUNDS_EVIDENCE_INVALID")
+    if document.get("schema") != _FUNDS_EVIDENCE_SCHEMA:
+        raise ReadinessError("FUNDS_EVIDENCE_INVALID")
+    account_id = document.get("account_id")
+    statement_reference = document.get("statement_reference")
+    if (
+        not isinstance(account_id, str)
+        or not account_id.strip()
+        or not isinstance(statement_reference, str)
+        or not statement_reference.strip()
+        or statement_reference != statement_reference.strip()
+        or len(statement_reference) > 500
+    ):
+        raise ReadinessError("FUNDS_EVIDENCE_INVALID")
+    statement_date = _date_parse(str(document.get("statement_date")), "statement_date")
+    semantics = document.get("funds_semantics")
+    if (
+        not isinstance(semantics, Mapping)
+        or set(semantics) != set(_SEMANTICS_KEYS)
+        or any(type(semantics[key]) is not bool for key in _SEMANTICS_KEYS)
+    ):
+        raise ReadinessError("FUNDS_SEMANTICS_INVALID")
+    payout_status = document.get("payout_status")
+    if payout_status not in {"NONE", "COMPLETED", "CANCELLED"}:
+        raise ReadinessError("FUNDS_PAYOUT_EVIDENCE_INVALID")
+    payout_resolved = document.get("payout_resolved")
+    payout_reference = document.get("payout_reference")
+    if type(payout_resolved) is not bool:
+        raise ReadinessError("FUNDS_PAYOUT_EVIDENCE_INVALID")
+    if payout_reference is not None and (
+        not isinstance(payout_reference, str)
+        or not payout_reference.strip()
+        or payout_reference != payout_reference.strip()
+        or len(payout_reference) > 200
+    ):
+        raise ReadinessError("FUNDS_PAYOUT_EVIDENCE_INVALID")
+    if payout_resolved:
+        if not payout_reference:
+            raise ReadinessError("FUNDS_PAYOUT_EVIDENCE_INVALID")
+    elif payout_status != "NONE" or payout_reference is not None:
+        raise ReadinessError("FUNDS_PAYOUT_EVIDENCE_INVALID")
+    components = document.get("components_paise")
+    if not isinstance(components, Mapping) or set(components) != set(
+        _FUNDS_COMPONENT_KEYS
+    ):
+        raise ReadinessError("FUNDS_COMPONENTS_INVALID")
+    parsed_components = {}
+    for key in _FUNDS_COMPONENT_KEYS:
+        value = components[key]
+        if type(value) is not int or value < 0:
+            raise ReadinessError("FUNDS_COMPONENTS_INVALID")
+        parsed_components[key] = value
+    return {
+        "account_id": account_id,
+        "statement_reference": statement_reference,
+        "statement_date": statement_date,
+        "funds_semantics": {key: bool(semantics[key]) for key in _SEMANTICS_KEYS},
+        "payout_status": payout_status,
+        "payout_resolved": payout_resolved,
+        "payout_reference": payout_reference,
+        "components_paise": parsed_components,
+        "digest": digest,
+    }
+
+
+def _apply_funds_evidence(
+    snapshot: BrokerSnapshot, resolution: Mapping[str, Any] | None
+) -> BrokerSnapshot:
+    if resolution is None:
+        return snapshot
+    if snapshot.account_id != resolution["account_id"]:
+        raise ReadinessError("FUNDS_EVIDENCE_ACCOUNT_MISMATCH")
+    observed_day = snapshot.observed_at.astimezone(IST).date()
+    statement_day = resolution["statement_date"]
+    if statement_day > observed_day:
+        raise ReadinessError("FUNDS_EVIDENCE_FUTURE")
+    if (observed_day - statement_day).days > 7:
+        raise ReadinessError("FUNDS_EVIDENCE_STALE")
+    funds = replace(
+        snapshot.funds,
+        **resolution["components_paise"],
+        semantics=dict(resolution["funds_semantics"]),
+        payout_status=resolution["payout_status"],
+        payout_resolved=resolution["payout_resolved"],
+        payout_reference=resolution["payout_reference"],
+        statement_reference=(
+            f"{resolution['statement_reference']}#sha256:{resolution['digest']}"
+        ),
+    )
+    return replace(snapshot, funds=funds)
+
+
 def run_private_review(  # noqa: C901
     root: Path,
     *,
@@ -6266,6 +6573,7 @@ def run_private_review(  # noqa: C901
     snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
     | None = None,
     market_builder: Callable[..., MarketEvidence] | None = None,
+    funds_evidence_path: Path | None = None,
     record: bool = False,
 ) -> dict[str, Any]:
     """Run the real on-demand private review against registered read-only evidence."""
@@ -6274,6 +6582,11 @@ def run_private_review(  # noqa: C901
     root = _validate_private_data_root(root)
     if now is not None:
         _now_aware(now, "request_time")
+    funds_evidence = (
+        _load_funds_evidence(Path(funds_evidence_path))
+        if funds_evidence_path is not None
+        else None
+    )
     using_default_io = snapshot_reader is None and market_builder is None
     account_id: str | None = None
     if using_default_io:
@@ -6329,7 +6642,9 @@ def run_private_review(  # noqa: C901
 
     def read_pair() -> tuple[BrokerSnapshot, MarketEvidence]:
         observed_at = now if now is not None else datetime.now(UTC)
-        snapshot = reader(root, observed_at, account_id)
+        snapshot = _apply_funds_evidence(
+            reader(root, observed_at, account_id), funds_evidence
+        )
         evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
         return snapshot, evidence
 
@@ -6347,6 +6662,7 @@ def run_private_review(  # noqa: C901
             "OPENING_LEDGER_MISSING",
             *snapshot_check["blockers"],
             *market["blockers"],
+            *_account_observation_blockers(snapshot, evidence, evidence.request_time),
         }
         try:
             second_snapshot, second_evidence = read_pair()
@@ -6416,11 +6732,17 @@ def run_opening_proposal(  # noqa: C901
     now: datetime | None = None,
     snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
     | None = None,
+    funds_evidence_path: Path | None = None,
 ) -> dict[str, Any]:
     """Read the registered account once and show a proposed opening inventory."""
     root = _validate_private_data_root(root)
     clock = now if now is not None else datetime.now(UTC)
     _now_aware(clock, "request_time")
+    funds_evidence = (
+        _load_funds_evidence(Path(funds_evidence_path))
+        if funds_evidence_path is not None
+        else None
+    )
     reader = snapshot_reader or _default_private_snapshot_reader
     expected: str | None = None
     if snapshot_reader is None:
@@ -6440,7 +6762,7 @@ def run_opening_proposal(  # noqa: C901
         if opening_session is None:
             raise ReadinessError("OPENING_SESSION_UNVERIFIED")
     _date_parse(opening_session, "opening_session")
-    snapshot = reader(root, clock, expected)
+    snapshot = _apply_funds_evidence(reader(root, clock, expected), funds_evidence)
     if expected is not None and snapshot.account_id != expected:
         raise ReadinessError("ACCOUNT_MISMATCH")
     assignments: dict[str, Any] = {}
@@ -6738,41 +7060,128 @@ def synthetic_demo_fixture() -> tuple[dict[str, Any], BrokerSnapshot, MarketEvid
     return ledger, snapshot, evidence
 
 
+def _ensure_private_cache_component(path: Path, *, require_owner_only: bool) -> None:
+    if path.is_symlink():
+        raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        try:
+            os.mkdir(path, 0o700)
+        except OSError as exc:
+            raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT") from exc
+        info = path.lstat()
+    if (
+        stat.S_ISLNK(info.st_mode)
+        or not stat.S_ISDIR(info.st_mode)
+        or info.st_uid != os.getuid()
+    ):
+        raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+    forbidden = 0o077 if require_owner_only else 0o022
+    if info.st_mode & forbidden:
+        if not require_owner_only:
+            raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+        try:
+            descriptor = os.open(
+                path,
+                os.O_RDONLY
+                | getattr(os, "O_NOFOLLOW", 0)
+                | getattr(os, "O_DIRECTORY", 0),
+            )
+        except OSError as exc:
+            raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT") from exc
+        try:
+            opened = os.fstat(descriptor)
+            if (
+                not stat.S_ISDIR(opened.st_mode)
+                or opened.st_uid != os.getuid()
+                or opened.st_dev != info.st_dev
+                or opened.st_ino != info.st_ino
+            ):
+                raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+            os.fchmod(descriptor, 0o700)
+        finally:
+            os.close(descriptor)
+        info = path.lstat()
+        if info.st_mode & forbidden:
+            raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+
+
 def _private_output_root() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME")
     base = Path(xdg) if xdg else Path.home() / ".cache"
-    return (base / "swing-trading-ai-assistant" / "tmp").resolve()
+    if not base.is_absolute():
+        raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+    parent = base.parent
+    if parent.is_symlink() or not parent.is_dir():
+        raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+    _ensure_private_cache_component(base, require_owner_only=False)
+    app = base / "swing-trading-ai-assistant"
+    _ensure_private_cache_component(app, require_owner_only=True)
+    root = app / "tmp"
+    _ensure_private_cache_component(root, require_owner_only=True)
+    return root
 
 
 def _validate_private_output_path(path: Path) -> Path:
     root = _private_output_root()
-    if not root.exists():
-        root.mkdir(parents=True, mode=0o700, exist_ok=True)
-    info = root.stat()
-    if info.st_uid != os.getuid():
-        raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
-    if info.st_mode & 0o077:
-        os.chmod(root, 0o700)
-    path = Path(path)
-    if path.is_symlink() or path.parent.is_symlink():
-        raise ReadinessError("UNSAFE_OUTPUT_PATH")
-    resolved = path.resolve(strict=False)
-    if not resolved.is_relative_to(root):
+    normalized = Path(os.path.abspath(str(path)))
+    if normalized.parts[: len(root.parts)] != root.parts:
         raise ReadinessError("OUTPUT_NOT_IN_PRIVATE_CACHE")
-    for parent in (resolved, *resolved.parents):
+    current = Path(normalized.anchor)
+    for part in normalized.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            raise ReadinessError("UNSAFE_OUTPUT_PATH")
+    for parent in (normalized, *normalized.parents):
         if (parent / ".git").exists():
             raise ReadinessError("OUTPUT_IN_REPOSITORY")
-    return resolved
+    return normalized
+
+
+def _ensure_private_output_directory(directory: Path) -> Path:
+    normalized = _validate_private_output_path(directory)
+    root = _private_output_root()
+    relative = normalized.relative_to(root)
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ReadinessError("UNSAFE_OUTPUT_PATH")
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            try:
+                os.mkdir(current, 0o700)
+            except OSError as exc:
+                raise ReadinessError("UNSAFE_OUTPUT_PATH") from exc
+            info = current.lstat()
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_mode & 0o077
+        ):
+            raise ReadinessError("UNSAFE_OUTPUT_PATH")
+    return normalized
 
 
 def _write_private_file(path: Path, text: str) -> None:
-    resolved = _validate_private_output_path(path)
-    resolved.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-    if resolved.exists() and resolved.is_symlink():
+    normalized = _validate_private_output_path(path)
+    parent = _ensure_private_output_directory(normalized.parent)
+    if normalized.exists() and normalized.is_symlink():
         raise ReadinessError("UNSAFE_OUTPUT_PATH")
+    if normalized.exists():
+        info = normalized.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_nlink != 1
+        ):
+            raise ReadinessError("UNSAFE_OUTPUT_PATH")
     payload = text.encode()
     fd, temp_name = tempfile.mkstemp(
-        prefix=".rotation4-report-", suffix=".tmp", dir=resolved.parent
+        prefix=".rotation4-report-", suffix=".tmp", dir=parent
     )
     try:
         os.fchmod(fd, 0o600)
@@ -6780,9 +7189,9 @@ def _write_private_file(path: Path, text: str) -> None:
             handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temp_name, resolved)
-        os.chmod(resolved, 0o600)
-        dir_fd = os.open(resolved.parent, os.O_RDONLY)
+        os.replace(temp_name, normalized)
+        os.chmod(normalized, 0o600)
+        dir_fd = os.open(parent, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
         finally:
@@ -6808,9 +7217,6 @@ def _private_review_summary(report: Mapping[str, Any]) -> dict[str, Any]:
         "ranking_session": report.get("ranking_session"),
         "market_state": report.get("market_state"),
         "shortlist_candidate_count": len(report.get("shortlist_candidates", [])),
-        "holding_count": len(report.get("holdings", [])),
-        "external_holding_count": len(report.get("external_holdings", [])),
-        "manual_entry_count": len(report.get("manual_entry_table", [])),
         "quote_observation_count": len(quote_rows),
         "verified_quote_count": verified_quotes,
     }
@@ -6836,6 +7242,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     opening.add_argument("--opening-session")
     opening.add_argument("--assignments", type=Path)
     opening.add_argument("--all-holdings-external", action="store_true")
+    opening.add_argument("--funds-evidence", type=Path)
     opening.add_argument("--requested-at")
     opening.add_argument("--output", type=Path)
     initialize = commands.add_parser("initialize-ledger")
@@ -6857,6 +7264,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     review_command.add_argument("--account-id")
     review_command.add_argument("--requested-at")
     review_command.add_argument("--cost-bps", type=int, default=25)
+    review_command.add_argument("--funds-evidence", type=Path)
     review_command.add_argument("--output", type=Path)
     review_command.add_argument("--record", action="store_true")
     args = parser.parse_args(argv)
@@ -6871,8 +7279,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 cost_bps=25,
                 recheck=lambda: (snapshot, evidence),
             )
-            output_dir = _validate_private_output_path(args.output)
-            output_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
+            output_dir = _ensure_private_output_directory(args.output)
             json_path = output_dir / "rotation4_synthetic_review.json"
             text_path = output_dir / "rotation4_synthetic_review.txt"
             _write_private_file(
@@ -6897,6 +7304,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 opening_session=args.opening_session,
                 assignments_path=args.assignments,
                 all_holdings_external=args.all_holdings_external,
+                funds_evidence_path=args.funds_evidence,
                 output_path=args.output,
                 now=_iso_parse(args.requested_at, "requested_at")
                 if args.requested_at
@@ -6909,13 +7317,6 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                         "proposal_digest": proposal["proposal_digest"],
                         "opening_session": proposal["opening_session"],
                         "blockers": proposal["blockers"],
-                        "broker_holding_count": len(proposal["broker_holdings"]),
-                        "strategy_assignment_count": len(
-                            proposal["strategy_assignments"]
-                        ),
-                        "external_holding_count": len(proposal["external_holdings"]),
-                        "external_gtt_count": len(proposal["external_gtts"]),
-                        "ambiguous_holding_count": len(proposal["ambiguous_holdings"]),
                         "output": str(args.output) if args.output else None,
                     },
                     indent=2,
@@ -6965,17 +7366,17 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 expected_account_id=args.account_id,
                 cost_bps=args.cost_bps,
                 now=requested if args.requested_at else None,
+                funds_evidence_path=args.funds_evidence,
                 record=args.record,
             )
             report = result["report"]
             if args.output is not None:
-                output_dir = _validate_private_output_path(args.output)
+                output_dir = _ensure_private_output_directory(args.output)
             else:
                 stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-                output_dir = _validate_private_output_path(
+                output_dir = _ensure_private_output_directory(
                     _private_output_root() / "rotation4-readiness" / f"review-{stamp}"
                 )
-            output_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
             json_path = output_dir / "rotation4_review.json"
             text_path = output_dir / "rotation4_review.txt"
             _write_private_file(
@@ -7006,10 +7407,13 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
             print(encoded, end="")
         return 0
     except ReadinessError as exc:
-        print(json.dumps({"status": "BLOCKED", "error": exc.code, "detail": str(exc)}))
+        print(json.dumps({"status": "BLOCKED", "error": exc.code}))
         return 2
     except PortfolioError as exc:
-        print(json.dumps({"status": "BLOCKED", "error": exc.code, "detail": str(exc)}))
+        print(json.dumps({"status": "BLOCKED", "error": exc.code}))
+        return 2
+    except Exception:  # noqa: BLE001 - CLI boundary must not print private details
+        print(json.dumps({"status": "BLOCKED", "error": "INTERNAL_ERROR"}))
         return 2
 
 

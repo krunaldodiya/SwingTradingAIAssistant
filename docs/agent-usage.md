@@ -158,6 +158,8 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
 # Real read-only on-demand review. Without a confirmed ledger it still reads
 # the account and retained ranking/evidence, performs the independent second
 # read, and returns an explicit BLOCKED report with OPENING_LEDGER_MISSING.
+# Optional --funds-evidence FILE supplies owner-documented dated cash/payout
+# semantics (see below); --data-root defaults to ~/SwingTradingAIAssistantData.
 PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
   review --output ~/.cache/swing-trading-ai-assistant/tmp/rotation4-readiness/review-private
 ```
@@ -168,21 +170,47 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
   liquidity from the replayed 20-session reference, uses cost-matched
   252-return reference histories when retained (otherwise reports
   `REFERENCE_HISTORY_INSUFFICIENT`), fetches public shortlist quotes only in a
-  verified OPEN session, and rereads account and evidence independently before
-  showing results. It never sends private holding symbols to the public quote
-  provider, never places or changes orders/GTTs, and never writes an order file.
+  verified OPEN session with a verified calendar (never sending private holding
+  symbols to the quote provider), and rereads account and evidence
+  independently before showing results. It never places or changes orders/GTTs
+  and never writes an order file.
+- Reports, proposals and default review directories are written atomically
+  (`0600` files, `0700` owner-only directories) only inside the validated
+  private cache; symlinks in the cache root or any output/intermediate path are
+  rejected without following or changing outside targets. `initialize-ledger`
+  and `review --record` write only the explicit owner-private ledger path
+  (default `DATA_ROOT/rotation4-readiness/ledger.json`; mode `0600`, owner-only
+  parent, outside Git worktrees). Stdout summaries contain status/blockers and
+  public ranking/quote counts only, never private holdings, balances, counts,
+  identifiers or raw error details; `statement-review` without `--output`
+  prints its explicit stale-result JSON.
+- Optional `--funds-evidence PRIVATE_JSON` (owner-private mode `0600`, data root
+  and cache rules) accepts documented funds/payout semantics bound to the
+  registered account and a dated statement reference within seven days of the
+  observation: schema `rotation4-funds-evidence@v1` with `account_id`,
+  `statement_reference`, `statement_date`, the five `funds_semantics` booleans,
+  `payout_status`/`payout_resolved`/`payout_reference`, and documented
+  `components_paise` (`unsettled_credit_paise`, `blocked_paise`,
+  `reservation_paise`, `borrowed_paise`, `collateral_paise`). Without this
+  evidence, unresolved payout semantics/components still block
+  (`FUNDS_SEMANTICS_UNVERIFIED`, `PAYOUT_AMBIGUOUS`, `PAYOUT_FIELD_MISSING`);
+  the file cannot override a provider failure or the broker's available/net
+  ceiling.
 - Any changed economic/provenance state, stale second observation, clock
   rollback, expiry crossing or changed open quote blocks quantities with
   `EVIDENCE_CHANGED_DURING_CALCULATION`, `RECHECK_CLOCK_ROLLBACK`,
   `ACCOUNT_SNAPSHOT_STALE`/`ACCOUNT_FUNDS_STALE`, `PREOPEN_EXPIRED_AT_OPEN`,
   `SESSION_BOUNDARY_CHANGED`, `QUOTE_TRADING_STATUS_BLOCKED`,
-  `QUOTE_ABOVE_ORIGINAL_LIMIT` and the other explicit blocker names; refreshed
-  snapshots/quotes with unchanged economic state are not treated as changes.
-  See the [readiness PRD verification](prd/2026-12-21-rotation4-portfolio-readiness.md#verification)
+  `QUOTE_ABOVE_ORIGINAL_LIMIT`, `RECHECK_FAILED` and the other explicit
+  blocker names; refreshed snapshots/quotes with unchanged economic state are
+  not treated as changes. See the
+  [readiness PRD verification](prd/2026-12-21-rotation4-portfolio-readiness.md#verification)
   for the 21 December real open-market blocked observation (no ledger/quantities),
-  unresolved account/provider evidence and remaining Q11 close/pre-open/closed-day
-  observations and owner actions. Real verified quantities require clearing all
-  blockers and an owner-confirmed opening ledger first.
+  unresolved account/provider evidence and remaining Q11
+  close/pre-open/closed-day observations and owner actions. Real verified
+  quantities require clearing all blockers and an owner-confirmed opening
+  ledger first; manual SELL/TRIM/EXIT rows use the execution/reference price as
+  their limit, not the buy-side 3% ceiling.
 
 ### 1.1 Required presentation format for every research/analysis response
 

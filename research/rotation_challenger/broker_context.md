@@ -154,12 +154,17 @@ This Rank-First reader alone cannot establish parity with that policy.
 The private four-session readiness entry point is
 [rotation4_readiness.py](rotation4_readiness.py) (`opening-proposal`,
 `initialize-ledger`, `review`). It reads the same registered read-only Angel One
-account and retained ranking/action evidence, writes only private cache artifacts
-(`0600`), and reports explicit blockers when funds/payout semantics, GTT
-readback, corporate-action coverage, the 252-session live reference history,
-quote trading status, the confirmed opening ledger or a clean second
-account/evidence read are unavailable. Do not present its blocked report as
-verified quantities or promote a synthetic fixture as real account evidence.
+account and retained ranking/action evidence, writes reports/proposals only in
+the validated private cache (`0600`, rejecting symlinked cache/output paths)
+and ledger state only to the explicit owner-private ledger path (`0600`,
+outside Git), and reports explicit blockers when funds/payout semantics (which
+may be supplied only through an owner-private dated `--funds-evidence` JSON
+bound to the account), GTT readback, corporate-action coverage, the
+252-session live reference history, quote trading status, the confirmed opening
+ledger or a clean second account/evidence read are unavailable. Stdout
+summaries omit private counts/values and raw error details. Do not present its
+blocked report as verified quantities or promote a synthetic fixture as real
+account evidence.
 
 Use [broker_now.py](broker_now.py) interactively with the same private environment and optional ledger pipe as broker_daily.py. No scheduled login. Before the open with a verified intervening calendar it uses the existing daily review. Outside that window it shows the latest completed ranking, current account observations and a separate research scenario when evidence permits. The same optional ledger is checked outside pre-open for the exact account and latest completed session. Every allocation is included in the cash and holdings comparison. A missing ledger leaves both results unknown. An unmatched share count, unsettled shares and cash differences remain visible even if another broker limitation already prevents sizing. A symbol with unsettled shares only appears as an unresolved difference when a ledger is supplied, without counting those shares as settled. Matching quantities are independent of the close price check. A reconciled ledger alone does not authorize sizing outside its review window. Unknown dates stay visible. A calendar conflict, a newer unverified report or a missing latest completed scan fails closed. The search spans today and the preceding 7 calendar dates.
 
