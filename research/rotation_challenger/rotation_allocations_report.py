@@ -1081,6 +1081,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
         "- Costs: standard modeled Angel One NSE delivery tariff (`25 bps` scenario, extra=0) and standard + 25 bps round-trip stress (`50 bps` scenario, extra=25). Cost components are recomputed from actual fills using the frozen tariff and reconciled to fill charges.",
         "- Primary panel: corrected Nifty 500 (recovered quotes, split/abbreviated actions, custody/calendar restoration, 3-notice amendment). Secondary panels: matched reconstructed symmetric Nifty 500 and Nifty 200. Corrected and symmetric results are kept separate.",
         "- **Data limitations:** historical membership is incomplete and reconstructed (Nifty 200 lacks dated lists on 1,546 of 2,961 sessions, 1,415 derived; longest common any-overlay interval 17 August 2023–14 December 2026, 825 rows; one full official anchor on 19 October 2026 and 2,959 fallback rows). The only retained classification is the static October 2026 Industry field, used as the 25% sector-cap proxy and two-per-industry label for all sessions; there is no independent dated sector map. Corporate-action/identity evidence is partial. All results are exploratory reconstructed history, not point-in-time validated, walk-forward or out-of-sample performance. No universe/profile winner is declared and no promotion occurs.",
+        "- **Disclosure records:** the global software-engineering handbook index was unavailable in this environment; the repository canonical adapter and local policies were applied. Gross-before-cost arms remove the full modeled tariff and recompute trigger flags from the zero-cost Daily reference rather than merely subtracting fees from net results. Actual loaded simulation module hashes are recorded in metadata.source_fingerprints and match the current worktree.",
         "",
         "## Baseline parity (Rotation-4 mandatory proof)",
         "",
@@ -1557,7 +1558,7 @@ function renderCharts(c){
     let h='<table><thead><tr><th>Year</th>'; for(let m=1;m<=12;m++)h+=`<th>${m}</th>`; h+='</tr></thead><tbody>';
     for(const y of Object.keys(byYear).sort()){ h+=`<tr><td>${y}</td>`; for(let m=1;m<=12;m++){ const key=String(m).padStart(2,'0'); const v=byYear[y][key]; const alpha=v===undefined?0:Math.min(1,Math.abs(v)/8); const bg=v===undefined?'transparent':v>=0?`rgba(63,185,80,${.15+.65*alpha})`:`rgba(248,81,73,${.15+.65*alpha})`; h+=`<td style="background:${bg}">${v===undefined?'':fmt(v,1)}</td>`; } h+='</tr>'; }
     sel('heatmap').innerHTML=h+'</tbody></table>';
-  } else sel('heatmap').innerHTML='<div class="note">Select continuous continuous account mode to view monthly returns.</div>';
+  } else sel('heatmap').innerHTML='<div class="note">Select continuous account mode to view monthly returns.</div>';
   // Cost and turnover bars
   const labels=DATA.variants, costs=labels.map(v=>parseFloat(panel.results[cost][v].costs.transaction_costs_pct_average_equity||0)), turns=labels.map(v=>parseFloat(panel.results[cost][v].costs.gross_turnover_inr||0)/1e7);
   drawBars(sel('costCanvas'), labels, costs, {digits:3,color:'#d29922'});

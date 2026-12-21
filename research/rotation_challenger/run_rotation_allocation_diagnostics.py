@@ -157,13 +157,16 @@ def render(args: argparse.Namespace) -> int:
             or panel.get("universe") != universe
         ):
             raise ValueError(f"invalid symmetric diagnostics panel: {panel_id}")
-    corrected_recorded = main_experiment.validate_source_fingerprints(
+    final_fingerprints = source_fingerprints()
+    corrected_recorded = main_experiment.validate_recorded_source_fingerprints(
         corrected_partial.get("source_fingerprints"),
+        final_fingerprints,
         label="corrected diagnostics partial",
         required=EXPECTED_DIAGNOSTIC_SOURCE_FILES,
     )
-    symmetric_recorded = main_experiment.validate_source_fingerprints(
+    symmetric_recorded = main_experiment.validate_recorded_source_fingerprints(
         symmetric_partial.get("source_fingerprints"),
+        final_fingerprints,
         label="symmetric diagnostics partial",
         required=EXPECTED_DIAGNOSTIC_SOURCE_FILES,
     )
@@ -194,7 +197,7 @@ def render(args: argparse.Namespace) -> int:
             "research_only": "diagnostics inspect replays only; no promotion or behavior change",
         },
         "metadata": {
-            "source_fingerprints": source_fingerprints(),
+            "source_fingerprints": final_fingerprints,
             "input_partials": {
                 "corrected": {
                     "file": args.corrected.name,

@@ -590,7 +590,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
             )
         lines += [
             "",
-            "| Concurrent allocations (daily) | Symbol-days | Net contribution ₹ | Share of total NAV change % | Mean symbol exposure ₹ |",
+            "| Concurrent allocations (daily) | Symbol-days | Net contribution ₹ | Share of total NAV change % | Mean aggregate bucket exposure per day ₹ |",
             "|---:|---:|---:|---:|---:|",
         ]
         for bucket, item in multi[

@@ -13,6 +13,7 @@ import hashlib
 import json
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -28,22 +29,80 @@ def sha256_file(path: Path) -> str:
 
 
 EXPECTED_SOURCE_FILES = (
+    "baseline.py",
+    "breadth_buffer_study.py",
+    "daily_company_outcomes.py",
+    "daily_delivery_fee_evidence.py",
+    "delivery_accounting.py",
+    "delivery_april_notice.py",
+    "delivery_bear_hold.py",
+    "delivery_bear_hold_capacity.py",
+    "delivery_capacity_drawdowns.py",
+    "delivery_carried_quotes.py",
+    "delivery_cash_sources.py",
+    "delivery_costs.py",
+    "delivery_daily_membership.py",
+    "delivery_daytime.py",
+    "delivery_deployment.py",
+    "delivery_exit_streaks.py",
+    "delivery_exposure_volatility.py",
+    "delivery_exposure_windows.py",
+    "delivery_full_target.py",
+    "delivery_funding.py",
+    "delivery_funding_outcomes.py",
+    "delivery_loss_patterns.py",
+    "delivery_loss_runs.py",
+    "delivery_membership_exceptions.py",
+    "delivery_monthly_identity.py",
+    "delivery_notice_supplement.py",
+    "delivery_notice_trial.py",
+    "delivery_peer_drawdown.py",
+    "delivery_peer_outcomes.py",
+    "delivery_peer_panel.py",
+    "delivery_peer_repeat.py",
+    "delivery_peer_switch.py",
+    "delivery_rebound.py",
+    "delivery_reference_capacity.py",
+    "delivery_reference_diagnostic.py",
+    "delivery_restart_gap.py",
+    "delivery_sale_outcomes.py",
+    "delivery_sale_paths.py",
+    "delivery_sector_hold.py",
+    "delivery_selective_history.py",
+    "delivery_selective_recovery.py",
+    "delivery_sideways_books.py",
+    "delivery_sideways_exposure.py",
+    "delivery_sideways_gap.py",
+    "delivery_sideways_only.py",
+    "delivery_small_add_study.py",
+    "delivery_split_controls.py",
+    "delivery_steady.py",
+    "delivery_streak_replay.py",
+    "delivery_winner_audit.py",
+    "delivery_winner_delay.py",
+    "delivery_year_reports.py",
+    "historical_action_diagnosis.py",
+    "industry_archive_audit.py",
+    "industry_month_end.py",
+    "legacy_asof_provider.py",
+    "portfolio_research.py",
+    "portfolio_utilization.py",
+    "practical_gates.py",
+    "precommitted.py",
+    "precommitted_controls.py",
+    "regime_metrics.py",
+    "return_quality.py",
+    "rotation.py",
     "rotation_allocations.py",
     "rotation_allocations_report.py",
-    "run_rotation_allocation_experiment.py",
-    "portfolio_research.py",
-    "precommitted.py",
-    "delivery_costs.py",
-    "delivery_reference_capacity.py",
-    "delivery_bear_hold_capacity.py",
-    "delivery_sideways_exposure.py",
-    "delivery_full_target.py",
-    "selective_pooled.py",
-    "selective_universe_comparison.py",
-    "selective_corrected_comparison.py",
-    "rotation.py",
     "round_trips.py",
-    "portfolio_utilization.py",
+    "run_rotation_allocation_experiment.py",
+    "selective_corrected_comparison.py",
+    "selective_pooled.py",
+    "selective_study.py",
+    "selective_universe_comparison.py",
+    "signal_exit_study.py",
+    "signal_funnel.py",
     "study.py",
 )
 
@@ -69,6 +128,25 @@ def validate_source_fingerprints(
         ):
             raise ValueError(f"invalid {label} source fingerprint for {name!r}")
         validated[name] = digest
+    return validated
+
+
+def validate_recorded_source_fingerprints(
+    mapping: Any,
+    final: Mapping[str, str],
+    *,
+    label: str,
+    required: tuple[str, ...] = EXPECTED_SOURCE_FILES,
+) -> dict[str, str]:
+    validated = validate_source_fingerprints(mapping, label=label, required=required)
+    mismatched = sorted(
+        name for name, digest in validated.items() if final.get(name) != digest
+    )
+    if mismatched:
+        raise ValueError(
+            f"{label} source fingerprints differ from current files: "
+            + ", ".join(mismatched)
+        )
     return validated
 
 
@@ -304,13 +382,16 @@ def render(args: argparse.Namespace) -> int:
             or panel.get("universe") != universe
         ):
             raise ValueError(f"invalid symmetric partial panel: {panel_id}")
-    corrected_recorded = validate_source_fingerprints(
+    final_fingerprints = source_fingerprints()
+    corrected_recorded = validate_recorded_source_fingerprints(
         corrected_partial.get("source_fingerprints"),
+        final_fingerprints,
         label="corrected partial",
         required=EXPECTED_SOURCE_FILES,
     )
-    symmetric_recorded = validate_source_fingerprints(
+    symmetric_recorded = validate_recorded_source_fingerprints(
         symmetric_partial.get("source_fingerprints"),
+        final_fingerprints,
         label="symmetric partial",
         required=EXPECTED_SOURCE_FILES,
     )
@@ -348,7 +429,7 @@ def render(args: argparse.Namespace) -> int:
             "research_only": "no promotion, default-profile, scheduled-paper, broker or live behavior change",
         },
         "metadata": {
-            "source_fingerprints": source_fingerprints(),
+            "source_fingerprints": final_fingerprints,
             "input_partials": {
                 "corrected": {
                     "file": args.corrected.name,

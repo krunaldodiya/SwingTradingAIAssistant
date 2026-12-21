@@ -325,7 +325,9 @@ def test_diagnostics_artifact_render_and_csv_consistency(tmp_path: Path) -> None
     assert report.position_overhang_rows(evidence)
 
 
-def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -> None:
+def test_diagnostics_runner_validates_panels_and_writes_render(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     context, _names = _fixture(days_count=44, names_count=10)
     flags = dict.fromkeys(context.days, False)
     replay = allocation.run_variant(context, 4, cost_bps=25, flags=flags)
@@ -370,11 +372,15 @@ def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -
                     ),
                 },
                 "source_fingerprints": dict.fromkeys(
-                    diag_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES, "b" * 64
+                    diag_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES, "a" * 64
                 ),
             }
         )
     )
+    stub_fingerprints = dict.fromkeys(
+        diag_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES, "a" * 64
+    )
+    monkeypatch.setattr(diag_cli, "source_fingerprints", lambda: stub_fingerprints)
     output = tmp_path / "rd" / "rotation_allocations_diagnostics_v1.json"
     assert (
         diag_cli.render(

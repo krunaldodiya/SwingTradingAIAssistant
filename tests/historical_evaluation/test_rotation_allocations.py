@@ -736,3 +736,10 @@ def test_fingerprint_validation_fails_closed(
         cli.validate_source_fingerprints(
             {"a.py": "short"}, label="partial", required=("a.py",)
         )
+    with pytest.raises(ValueError, match="differ from current files"):
+        cli.validate_recorded_source_fingerprints(
+            {"a.py": "b" * 64},
+            {"a.py": "a" * 64},
+            label="partial",
+            required=("a.py",),
+        )
