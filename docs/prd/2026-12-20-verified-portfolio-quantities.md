@@ -2,6 +2,8 @@
 
 20 December 2026 IST · Implementation handoff · [Governing issue](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/561) · [Long-horizon research PRD](2026-12-15-long-horizon-swing-research-prd.md)
 
+**21 December 2026 scope link.** The owner authorized a separate implementation scope for the original four-session Selective Sizing private review, one-time account setup, verified delivery cash, persistent allocation ledger and manual Angel One basket preparation in [Verified 4-session portfolio review and manual basket preparation](2026-12-21-rotation4-portfolio-readiness.md). It preserves this PRD's whole-account pooled research experiment separately and leaves live/scheduled behavior unchanged.
+
 **Decision.** On request, research the latest completed Nifty 500 session, refresh the registered Angel One account, review every holding and return one understandable portfolio report. Test using the whole eligible budget from the first review. Target 95–100% invested while respecting risk, cost, liquidity and settlement constraints. Execution stays manual. No profile is approved for live trading.
 
 **What remains open.** The current ranking, simulations and read-only checks exist. The pooled strategy, complete evidence chain and verified account quantities are unfinished. An agent must be able to reproduce the work from this document and the repository without access to earlier conversations. Update this record and the parent decision log with each material decision, dated evidence, exceptions and remaining work.
@@ -33,6 +35,20 @@ control separate from the requested Selective Sizing review.
   parity with the original 4-session reference before labeling its output.
   Show the actual supported profile and gaps until then. Do not require
   paid infrastructure or broker execution for offline validation.
+
+**21 December 2026 integration status.** The real private on-demand entry point
+now reads one registered read-only Angel One account, the verified latest
+completed-session ranked watchlist and closing marks, retained action evidence,
+public-shortlist open quotes, and an independent second account/evidence read.
+In the authorized 21 December open-market run it returned a private, sanitized
+`BLOCKED` report and no quantities: the current account has unresolved payout
+semantics, an unavailable GTT status and an unsettled opening holding; complete
+corporate-action coverage, a 252-session live reference history and a quote
+trading-status source are unavailable; no confirmed opening ledger exists; and
+quote prices changed between the two independent reads. Q11 close/following
+pre-open/closed-day observations and a real fully evidenced calculation remain
+open, with detailed blockers and external owner inputs recorded in the
+[readiness PRD](2026-12-21-rotation4-portfolio-readiness.md#remaining-gaps-external-evidence-and-owner-actions).
 
 ## 1. Deliverable and boundaries
 
@@ -161,6 +177,26 @@ Freeze the input inventory, hypotheses, profile versions and comparison threshol
 6. Finish Q11 with authorized read-only observations. Use a dated checklist for Q01–Q11 with pass, fail or pending, evidence and next action for each. Separate research completion, portfolio verification, scheduled reliability and strategy promotion. Keep working on independent checks while a source is unavailable. If blocked, state exactly what document, adapter, observation or decision is missing and who can supply it. Do not declare the task complete on the strength of a watchlist, illustrative counts, test totals or a merged pull request.
 
 **Starting checkpoint.** Q01–Q02 pooled implementation and full replay pending. Q03–Q10 have partial controls and synthetic checks, with missing exhaustive corporate-action coverage, account evidence and integration tests. Q11 remains open. The previous 60 synthetic portfolio comparisons matched 612 requested actions and signed changes on one ranking using simulated clearance. This establishes consistency across shared calculations only. No verified live quantities or profile promotion.
+
+**Dated checklist · 20 December 2026 IST.** Isolated pooled first-batch sizing is implemented in [delivery_pooled.py](../../research/rotation_challenger/delivery_pooled.py) on the existing delivery tariff, shared 0.5% liquidity budget and opening projection; the scheduled Rank-First Daily control, defaults and timers are unchanged and `orders` stay empty (`orders: []`) everywhere. On the tick-aligned uniform-price fixture (close ₹100.00, tick ₹0.05, limit ₹103.00 already aligned, no cap binding) the quarter-budget (rotate) arm matches the sealed paper preview share-for-share and rupee-for-rupee. In general the pooled module deliberately differs from that preview in three disclosed ways: it rounds the 3% limit up to the tick, it applies the 10% issuer entry cap at the buffered limit price, and it applies the 25% sector cap. Caps are computed on whole-account capital in both arms, so the rotate arm is a quarter-budget proxy, not a sleeve-capped plan; parity on the fixture is not claimed beyond it.
+
+| ID | Status 20 Dec 2026 | Evidence / next resolution |
+|---|---|---|
+| Q01 | Pass (synthetic) | 10 names sized together reach 95–100% invested at unchanged opens; 24–25% rotate arm fails the band; no overspend after charges. `test_delivery_pooled.py` (22 tests). Owner-reported private basket-helper adoption is outside this repository and not retained as public evidence. |
+| Q02 | Pass (synthetic) | 0/1/2/4/10/11/20 names, zero and 50% exposure, 15/20 wider lists, issuer/industry/sector caps, tied-rank input order preserved, every omission/unfilled/impossible target reason-coded. |
+| Q03 | Partial | Existing broker suites cover cash changes, 1-share/1-paisa drift, replay and price monotonicity (96 passed). Real account evidence still missing; see Q11. |
+| Q04 | Partial | Settlement/identity suites pass (73 passed incl. daily/now/gap calendar). Real settlement evidence missing. |
+| Q05 | Partial | Order/GTT ambiguity stays blocked in broker review/context tests. Authoritative final-state evidence still missing. |
+| Q06 | Blocked (by design) | Warning-only corporate-action feed still fails exhaustive coverage; validator not weakened. Needs a dated authoritative source contract (section 4). |
+| Q07 | Partial | Calendar/gap/session suites pass. Prospective scheduled pair still unverified. |
+| Q08 | Partial | Evening/morning parity and veto-without-resizing pass in preview/ledger/runner suites (122 passed). Prospective pair unverified. |
+| Q09 | Partial | Digest/mutation checks pass in the suites above. Full pooled replay (section 8) not yet wired into the frozen synchronized engine; point-in-time membership history for 2015 remains missing. |
+| Q10 | Pass (synthetic) | No credentials or private holdings in public output in any suite; no broker writes; scheduled jobs isolated. |
+| Q11 | Pending | No authorized real read-only account observation exists for this PRD. Requires owner-supplied private account evidence; synthetic tests do not certify actual data. |
+
+**Basket integration · 20 December 2026 IST (owner-reported, private).** The owner directed an external owner-private Angel One basket helper to use the same `delivery_pooled.reserve` contract instead of its former per-line arithmetic (10% issuer cap at the tick-rounded 3% buffered limit, 25% sector cap, 2-per-industry cap, shared fee-inclusive cash reservation and per-line reason codes; zero-quantity lines remain visible and are skipped at deploy). The 3% buffer is required for that helper and fails closed otherwise. This integration and its offline/fake-API checks occur outside this repository, are not reproducible public evidence, and retain no account values or private filenames here. No real orders were placed, live deploy remains manual and unchanged, and trading stays disabled.
+
+**Remaining work.** (1) Wire pooled sizing into the frozen synchronized replay for the section 8 comparisons (2015–2026, both cost levels, wider lists 15/20) — blocked on point-in-time membership and the frozen-engine checksum procedure. (2) Obtain the section 4 corporate-action source contract and broker payout/settlement semantics evidence. (3) Complete Q11 with authorized read-only observations. No profile change is recommended from synthetic evidence; trading remains disabled.
 
 **Dated implementation note · 20 December 2026 IST.** The seven-profile research catalog/selector (Swing Growth V3, Swing Growth V4, Fast, Breadth, Defensive, Rank-First Daily, Selective Sizing; Dynamic Sizing alias) is implemented with fixture routing, config/report identity persistence and 13 focused selector tests. The fresh matched 2015-01-01–2026-12-14, ₹10 lakh whole-account comparison is recorded in [selective_universe_comparison_v1.md](../../research/rotation_challenger/selective_universe_comparison_v1.md): Nifty 500 is materially stronger than Nifty 200, and within Nifty 500 the pooled whole-account profile improves standard-cost CAGR (+1.45 pp) with essentially unchanged win rate but worsens drawdown (+3.29 pp) and loses the return edge under +25 bps stress. Nifty 200 dated membership remains incomplete (1,546 of 2,961 sessions missing dated lists), the symmetric Nifty 500 panel omits Nifty 500-only 3-notice supplements (the separate corrected 3-notice parity replay matched exactly), and no profile is promoted or scheduled/live changed. Q11 remains open.
 

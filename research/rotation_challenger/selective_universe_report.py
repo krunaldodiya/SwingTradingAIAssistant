@@ -1125,6 +1125,13 @@ def render(  # noqa: C901 - full report rendering
     return "\n".join(lines), summary, monthly, annual
 
 
+def _write_csv(path: Path, rows: list[dict[str, object]]) -> None:
+    with path.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
@@ -1173,24 +1180,9 @@ def main(argv=None):
         json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     )
     args.output.with_suffix(".md").write_text(markdown)
-    with args.output.with_name(args.output.stem + "_summary.csv").open(
-        "w", newline=""
-    ) as f:
-        writer = csv.DictWriter(f, fieldnames=list(summary[0]))
-        writer.writeheader()
-        writer.writerows(summary)
-    with args.output.with_name(args.output.stem + "_monthly.csv").open(
-        "w", newline=""
-    ) as f:
-        writer = csv.DictWriter(f, fieldnames=list(monthly[0]))
-        writer.writeheader()
-        writer.writerows(monthly)
-    with args.output.with_name(args.output.stem + "_annual.csv").open(
-        "w", newline=""
-    ) as f:
-        writer = csv.DictWriter(f, fieldnames=list(annual[0]))
-        writer.writeheader()
-        writer.writerows(annual)
+    _write_csv(args.output.with_name(args.output.stem + "_summary.csv"), summary)
+    _write_csv(args.output.with_name(args.output.stem + "_monthly.csv"), monthly)
+    _write_csv(args.output.with_name(args.output.stem + "_annual.csv"), annual)
     print(args.output)
     return 0
 
