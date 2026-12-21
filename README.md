@@ -204,6 +204,41 @@ Then use the
 to explain deterministic changes between compatible admitted observations.
 The separate live command still requires authorized acquisition and disclosure.
 
+## Long-horizon research and portfolio review status
+
+The research-only profile selector (`research-profiles`) exposes the seven core
+profiles (Swing Growth V3/V4, Fast, Breadth, Defensive, Rank-First Daily and
+Selective Sizing) and routes them to the existing engines without changing
+strategy logic. Long-horizon studies remain exploratory reconstructed-history
+research; no profile is promoted and no default, scheduled-paper, broker or live
+behavior changed. The consolidated 21 December 2026 workspace covers:
+
+- **Rotating allocation-count experiment:** Rotation-4 reproduced the frozen
+  Selective Sizing baseline full-precision at both costs; no allocation variant
+  cleared the strict 25% drawdown ceiling or 15% fallback floor. See
+  [the report](research/rotation_challenger/selective_rotation_allocations_v1.md)
+  and [dashboard](research/rotation_challenger/selective_rotation_allocations_v1.html).
+- **Stock-selection Phase 0/1 evaluation:** corrected Nifty 500 scan and cohort
+  outcomes, matched-cell weighting and frozen scanner/sizing arms found no
+  qualifying promotion; altered-account paths with unverified marks remain
+  explicit `BLOCKED` outcomes. See
+  [the report](research/rotation_challenger/stock_selection_research_v1.md).
+- **Pooled first-batch sizing:** `delivery_pooled.py` passes Q01–Q02 synthetic
+  first-batch checks with exact shared-budget/cap/fee accounting; full-history
+  pooled replay, real account evidence and Q11 verification remain pending.
+  See [verified portfolio quantities](docs/prd/2026-12-20-verified-portfolio-quantities.md).
+- **Private on-demand Rotation-4 readiness:** the read-only review CLI returns
+  sanitized `BLOCKED` reports and withholds quantities until a confirmed opening
+  ledger, payout/GTT semantics, corporate-action coverage, a 252-session live
+  reference history and quote trading-status evidence exist. The 21 December
+  open-market request returned `BLOCKED` with no ledger initialized and no order
+  or GTT change. See
+  [the readiness PRD](docs/prd/2026-12-21-rotation4-portfolio-readiness.md).
+
+Authoritative details, evidence links and remaining work are in the
+[long-horizon PRD](docs/prd/2026-12-15-long-horizon-swing-research-prd.md) and
+[research profiles workflow](docs/workflows/research-profiles.md).
+
 ## What this project is—and is not
 
 The product has two strict layers:
