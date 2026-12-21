@@ -1829,6 +1829,68 @@ def compact_account_metrics(
     }
 
 
+def _adjusted_forward_return_pct(  # noqa: C901 - explicit action/transfer path
+    context: RotationContext,
+    symbol: str,
+    *,
+    entry_index: int,
+    exit_index: int,
+) -> float | None:
+    """Next-open-to-close return with intervening share actions and transfers.
+
+    Share multipliers apply on ex-dates strictly after the entry open (a
+    purchase on the ex-date already trades at the adjusted price). Identity
+    transfers apply at the close of their effective session, including the
+    entry and exit sessions, matching the replay's custody book. Unsupported
+    non-positive/non-finite multipliers and cyclic transfers fail closed.
+    """
+    days = context.days
+    entry_day = days[entry_index]
+    exit_day = days[exit_index]
+    series = context.panel[0].get(symbol)
+    if series is None:
+        return None
+    entry_idx = series.date_to_idx.get(entry_day)
+    if entry_idx is None:
+        return None
+    entry_price = float(series.bars[entry_idx].open)
+    if not math.isfinite(entry_price) or entry_price <= 0:
+        return None
+    current = symbol
+    multiplier = 1.0
+    for index in range(entry_index, exit_index + 1):
+        day = days[index]
+        if index != entry_index:
+            change = ((context.actions or {}).get(day) or {}).get(current)
+            if change is not None:
+                value = float(change)
+                if not math.isfinite(value) or value <= 0:
+                    raise ValueError(
+                        f"unsupported share action multiplier for {current} on {day}"
+                    )
+                multiplier *= value
+        day_transfers = (context.transfers or {}).get(day) or {}
+        seen = {current}
+        while current in day_transfers:
+            moved = day_transfers[current]
+            if not isinstance(moved, str) or not moved or moved in seen:
+                raise ValueError(
+                    f"unsupported identity transfer for {current} on {day}"
+                )
+            seen.add(moved)
+            current = moved
+    exit_series = context.panel[0].get(current)
+    if exit_series is None:
+        return None
+    exit_idx = exit_series.date_to_idx.get(exit_day)
+    if exit_idx is None:
+        return None
+    exit_price = float(exit_series.bars[exit_idx].close)
+    if not math.isfinite(exit_price) or exit_price <= 0:
+        return None
+    return 100.0 * (multiplier * exit_price / entry_price - 1.0)
+
+
 def qualification_streak_analysis(  # noqa: C901 - explicit streak/outcome buckets
     context: RotationContext,
     *,
@@ -1842,7 +1904,6 @@ def qualification_streak_analysis(  # noqa: C901 - explicit streak/outcome bucke
     diagnostics only and never feed selection.
     """
     days = context.days
-    data = context.panel[0]
     streak: Counter[str] = Counter()
     buckets = ("1", "2", "3", "4", "5", "6-10", ">10")
     records: list[dict[str, Any]] = []
@@ -1880,20 +1941,14 @@ def qualification_streak_analysis(  # noqa: C901 - explicit streak/outcome bucke
                 exit_i = i + horizon
                 if ai >= len(days) or exit_i >= len(days):
                     continue
-                entry_day = days[ai]
-                exit_day = days[exit_i]
-                series = data.get(obs["symbol"])
-                if series is None:
+                ret = _adjusted_forward_return_pct(
+                    context,
+                    obs["symbol"],
+                    entry_index=ai,
+                    exit_index=exit_i,
+                )
+                if ret is None:
                     continue
-                entry_idx = series.date_to_idx.get(entry_day)
-                exit_idx = series.date_to_idx.get(exit_day)
-                if entry_idx is None or exit_idx is None:
-                    continue
-                entry = float(series.bars[entry_idx].open)
-                exit_price = float(series.bars[exit_idx].close)
-                if entry <= 0:
-                    continue
-                ret = 100.0 * (exit_price / entry - 1.0)
                 values.append(ret)
                 by_symbol[obs["symbol"]].append(ret)
                 by_regime[obs["regime"]].append(ret)
@@ -1924,6 +1979,7 @@ def qualification_streak_analysis(  # noqa: C901 - explicit streak/outcome bucke
                     },
                     "entry": "open of next trading session after decision close",
                     "exit": f"close of session T+{horizon}",
+                    "intervening_share_actions_and_transfers_adjusted": True,
                     "gross_before_costs": True,
                 }
             else:
@@ -1939,6 +1995,7 @@ def qualification_streak_analysis(  # noqa: C901 - explicit streak/outcome bucke
         "buckets": result,
         "total_observations": len(records),
         "overlapping_windows_control": "trimmed mean excludes top/bottom 1%; symbol-equal-weight mean controls repeated symbols; by_regime splits market regime",
+        "corporate_action_adjustment": "intervening share action multipliers and identity transfers applied to forward returns; unsupported multipliers/transfers fail closed",
         "separate_from_primary": True,
     }
 

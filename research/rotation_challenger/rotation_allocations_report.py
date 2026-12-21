@@ -1236,7 +1236,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
         "",
         "## Qualification repetition diagnostic (separate from primary selection)",
         "",
-        "Qualification is membership in the unchanged decision-close breadth shortlist. Streak length uses only sessions up to T; subsequent 5/10/20-session returns start at the next executable open and end at the close of session T+H. This diagnostic never feeds selection; repeated/overlapping observations are controlled by trimmed means (top/bottom 1% removed), symbol-equal-weight means and regime breakdown. Full rows: `rotation_allocations_qualification_streaks.csv`.",
+        "Qualification is membership in the unchanged decision-close breadth shortlist. Streak length uses only sessions up to T; subsequent 5/10/20-session returns start at the next executable open and end at the close of session T+H, with intervening verified share-action multipliers and identity transfers applied (unsupported multipliers/transfers fail closed). This diagnostic never feeds selection; repeated/overlapping observations are controlled by trimmed means (top/bottom 1% removed), symbol-equal-weight means and regime breakdown. Full rows: `rotation_allocations_qualification_streaks.csv`.",
         "",
         "## Robustness, regimes and sensitivity",
         "",
@@ -1470,7 +1470,7 @@ table{border-collapse:collapse;width:100%;font-size:12px}th,td{border-bottom:1px
 <div class="card half"><h2>Transaction costs / turnover comparison</h2><canvas id="costCanvas" class="small-canvas"></canvas><canvas id="turnoverCanvas" class="small-canvas" style="margin-top:8px"></canvas><div id="costLegend" class="legend"></div></div>
 <div class="card half"><h2>Holdings, repetition and utilization detail</h2><div id="holdingsTable" class="scroll"></div></div>
 <div class="card wide"><h2>Side-by-side metrics (selected panel / cost)</h2><div id="summaryTable" class="scroll"></div></div>
-<div class="card half"><h2>Qualification streak diagnostic</h2><div id="streakTable" class="scroll"></div><div class="note">Streak known at decision close T only; forward returns from next executable open; separate from primary selection and never fed back.</div></div>
+<div class="card half"><h2>Qualification streak diagnostic</h2><div id="streakTable" class="scroll"></div><div class="note">Streak known at decision close T only; forward returns from next executable open, adjusted for intervening share actions/transfers; separate from primary selection and never fed back.</div></div>
 <div class="card half"><h2>Sensitivity and baseline parity</h2><div id="sensitivityTable" class="scroll"></div><div id="parityPanel" class="note"></div></div>
 </main>
 <script id="evidence-data" type="application/json">__DATA__</script>
@@ -1492,6 +1492,23 @@ function periodIndices(dates, period){
   if(ranges[period]){ const [a,b]=ranges[period]; idx=idx.filter(i=> (!a||dates[i]>=a)&&(!b||dates[i]<=b)); }
   if(period==='excluding_2021') idx=idx.filter(i=>!dates[i].startsWith('2021'));
   return idx;
+}
+function periodNavSeries(acct, idx, period){
+  if(!idx.length) return [];
+  if(period==='excluding_2021'){
+    let level=acct.nav[0]/1e6; const out=[level];
+    for(const i of idx){ level*=acct.nav[i+1]/acct.nav[i]; out.push(level); }
+    return out;
+  }
+  return [acct.nav[idx[0]]/1e6,...idx.map(i=>acct.nav[i+1]/1e6)];
+}
+function periodDrawdownSeries(acct, idx, period){
+  if(period==='excluding_2021'){
+    const curve=periodNavSeries(acct,idx,period); let peak=curve[0]??0; const out=[];
+    for(let j=1;j<curve.length;j++){ peak=Math.max(peak,curve[j]); out.push(100*(curve[j]/peak-1)); }
+    return out;
+  }
+  return idx.map(i=>-acct.drawdown_pct[i+1]);
 }
 function drawLine(canvas, series, opts={}){
   const dpr=window.devicePixelRatio||1; const rect=canvas.getBoundingClientRect(); const W=Math.max(300,rect.width), H=Math.max(160,rect.height);
@@ -1542,13 +1559,13 @@ function renderCharts(c){
     const dates=panel.dates||[];
     const selected=panel.results[cost][variant];
     const idx=periodIndices(dates,c.period);
-    const navOf=acct=>idx.length===0?[]:[acct.nav[idx[0]]/1e6,...idx.map(i=>acct.nav[i+1]/1e6)];
+    const navOf=acct=>periodNavSeries(acct,idx,c.period);
     const navDates=idx.length===0?[]:[dates[idx[0]],...idx.map(i=>dates[i])];
     const series=[{values:navOf(selected),color:'#58a6ff',width:2.4,label:variant,selected:true}];
     for(const [i,v] of DATA.variants.entries()){ if(v===variant) continue; const acct=panel.results[cost][v]; if(!acct) continue; series.push({values:navOf(acct),color:COLORS[i%COLORS.length],width:1.1,alpha:.32,label:v,selected:false}); }
     drawLine(sel('equityCanvas'), series, {xLabels:navDates.map(d=>d.slice(0,7)),digits:2,zeroLine:undefined});
     sel('equityLegend').innerHTML=series.map(s=>`<span><i class="dot" style="background:${s.color}"></i>${s.selected?s.label:'comparison '+s.label}</span>`).join('')+'<span>₹ million NAV; selected variant '+variant+' bold; period '+c.period+'</span>';
-    drawLine(sel('ddCanvas'), [{values:idx.map(i=>selected.drawdown_pct[i+1]),color:'#f85149'}], {max:0,digits:0,xLabels:idx.map(i=>dates[i].slice(0,7))});
+    drawLine(sel('ddCanvas'), [{values:periodDrawdownSeries(selected,idx,c.period),color:'#f85149'}], {max:0,digits:0,xLabels:idx.map(i=>dates[i].slice(0,7))});
     drawLine(sel('utilCanvas'), [{values:idx.map(i=>selected.exposure_pct[i]),color:'#58a6ff'}], {min:0,max:100,digits:0,xLabels:idx.map(i=>dates[i].slice(0,7))});
     const ann=selected.annual_returns||[]; drawBars(sel('annualCanvas'), ann.map(r=>String(r.year)), ann.map(r=>r.net_return_pct), {digits:1});
   }

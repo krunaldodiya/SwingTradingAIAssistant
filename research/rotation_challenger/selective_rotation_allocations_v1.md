@@ -377,7 +377,7 @@ Unique-holding and concentration columns in this main experiment are symbol-leve
 
 ## Qualification repetition diagnostic (separate from primary selection)
 
-Qualification is membership in the unchanged decision-close breadth shortlist. Streak length uses only sessions up to T; subsequent 5/10/20-session returns start at the next executable open and end at the close of session T+H. This diagnostic never feeds selection; repeated/overlapping observations are controlled by trimmed means (top/bottom 1% removed), symbol-equal-weight means and regime breakdown. Full rows: `rotation_allocations_qualification_streaks.csv`.
+Qualification is membership in the unchanged decision-close breadth shortlist. Streak length uses only sessions up to T; subsequent 5/10/20-session returns start at the next executable open and end at the close of session T+H, with intervening verified share-action multipliers and identity transfers applied (unsupported multipliers/transfers fail closed). This diagnostic never feeds selection; repeated/overlapping observations are controlled by trimmed means (top/bottom 1% removed), symbol-equal-weight means and regime breakdown. Full rows: `rotation_allocations_qualification_streaks.csv`.
 
 ## Robustness, regimes and sensitivity
 
