@@ -28,10 +28,11 @@ otherwise verified; no strategy promotion, default switch, scheduled-paper,
 broker or live-trading change occurred, and trading remains disabled.
 
 Remaining open work: #561 verified real-account evidence/Q11 observations and
-verified quantities; #564 full-history pooled replay; #560 swing-growth-v5
-evidence, review and PR merge; #473 desktop Phase 3B–3D launchers/downloads and
-comparison; #457 later desktop phases; #332 G09 external prerequisites; #567
-future research backlog. Closed issue #469 has Project status **Done**.
+verified quantities; full-history pooled replay beyond the first-batch scope
+delivered by #564; #560 swing-growth-v5 evidence, review and PR merge; #473
+desktop Phase 3B–3D launchers/downloads and comparison; #457 later desktop
+phases; #332 G09 external prerequisites; #567 future research backlog. Closed
+issue #469 has Project status **Done**.
 
 ### Finite first-use checklist
 
