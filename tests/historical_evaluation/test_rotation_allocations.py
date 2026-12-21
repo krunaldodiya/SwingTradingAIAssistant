@@ -4,6 +4,9 @@ import argparse
 import csv
 import json
 import math
+import re
+import shutil
+import subprocess
 from datetime import date, timedelta
 from fractions import Fraction
 from pathlib import Path
@@ -25,7 +28,15 @@ import run_rotation_allocation_experiment as cli  # noqa: E402
 import study  # noqa: E402
 
 
-def _context(panel, *, names=("A", "B", "C"), weights=None, actions=None, blocks=None):
+def _context(
+    panel,
+    *,
+    names=("A", "B", "C"),
+    weights=None,
+    actions=None,
+    transfers=None,
+    blocks=None,
+):
     dates = panel[-1]
     sectors = panel[2]
     if weights is None:
@@ -78,7 +89,7 @@ def _context(panel, *, names=("A", "B", "C"), weights=None, actions=None, blocks
         locks=blocks or {},
         blocked={},
         announced={},
-        transfers={},
+        transfers=transfers or {},
         bonus={},
         marks=None,
         verified=None,
@@ -301,6 +312,128 @@ def test_activity_cost_streak_and_report_helpers_reconcile() -> None:
     assert streak["buckets"]["1"]["horizons"]["5_sessions"]["entry"].startswith(
         "open of next"
     )
+
+
+def test_qualification_streak_returns_apply_share_actions_and_transfers() -> None:
+    panel, _ = _ten_name_panel(12)
+    dates = panel[-1]
+    # A 2-for-1 split on session index 5 halves the raw price for later exits.
+    bars = []
+    for i, day in enumerate(dates):
+        price = 100.0 if i < 5 else 50.0
+        bars.append(study.w.DailyBar(day, price, price, price, price, 5_000_000))
+    panel[0]["A"] = study.w.prepare_symbol_series(bars)
+    context = _context(
+        panel,
+        names=("A",),
+        weights={"A": 0.1},
+        actions={dates[5]: {"A": 2.0}},
+    )
+    streak = exp.qualification_streak_analysis(context, horizons=(5,))
+    for bucket in ("1", "2", "3", "4", "5"):
+        horizon = streak["buckets"][bucket]["horizons"]["5_sessions"]
+        assert horizon["observations"] == 1, bucket
+        assert horizon["mean_return_pct"] == pytest.approx(0.0), bucket
+        assert horizon["intervening_share_actions_and_transfers_adjusted"] is True
+    # Entry on the ex-date trades at the already-adjusted open (no multiplier).
+    assert streak["buckets"]["5"]["horizons"]["5_sessions"]["mean_return_pct"] == 0
+
+    # Identity transfer at session index 2 close plus a later successor split.
+    panel, _ = _ten_name_panel(12)
+    a_bars = [
+        study.w.DailyBar(dates[i], 100.0, 100.0, 100.0, 110.0, 5_000_000)
+        for i in range(3)
+    ]
+    b_bars = []
+    for i in range(2, 12):
+        # Successor drops mechanically from 110 to 55 on session index 4.
+        price = 110.0 if i < 4 else 55.0
+        b_bars.append(study.w.DailyBar(dates[i], price, price, price, price, 5_000_000))
+    panel[0]["A"] = study.w.prepare_symbol_series(a_bars)
+    panel[0]["B"] = study.w.prepare_symbol_series(b_bars)
+    context = _context(
+        panel,
+        names=("A",),
+        weights={"A": 0.1},
+        actions={dates[4]: {"B": 2.0}},
+        transfers={dates[2]: {"A": "B"}},
+    )
+    streak = exp.qualification_streak_analysis(context, horizons=(5,))
+    horizon = streak["buckets"]["1"]["horizons"]["5_sessions"]
+    assert horizon["observations"] == 1
+    # Entry open 100; transfer to B; 2x split on B; exit close 55 => 0.1 * 2 = 10%.
+    assert horizon["mean_return_pct"] == pytest.approx(10.0)
+
+    # Unsupported multipliers and cyclic transfers fail closed.
+    bad = _context(
+        panel,
+        names=("A",),
+        weights={"A": 0.1},
+        actions={dates[2]: {"A": 0.0}},
+    )
+    with pytest.raises(ValueError, match="unsupported share action multiplier"):
+        exp.qualification_streak_analysis(bad, horizons=(5,))
+    bad = _context(
+        panel,
+        names=("A",),
+        weights={"A": 0.1},
+        actions={dates[1]: {"A": 2.0}},
+        transfers={dates[2]: {"A": "B", "B": "A"}},
+    )
+    with pytest.raises(ValueError, match="unsupported identity transfer"):
+        exp.qualification_streak_analysis(bad, horizons=(5,))
+
+
+def test_dashboard_charts_use_negative_drawdowns_and_recompounded_exclusion() -> None:
+    html_text = report.render_dashboard(
+        {
+            "panels": {
+                "corrected_nifty500": {
+                    "panel_id": "corrected_nifty500",
+                    "universe": "NIFTY_500",
+                    "panel_kind": "corrected",
+                    "annual_resets": {},
+                    "results": {},
+                }
+            }
+        }
+    )
+    assert "periodNavSeries(acct,idx,c.period)" in html_text
+    assert "periodDrawdownSeries(selected,idx,c.period)" in html_text
+    match = re.search(
+        r"function periodIndices\(.*?(?=function drawLine\()", html_text, re.DOTALL
+    )
+    assert match is not None
+    helpers = match.group(0)
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is unavailable for dashboard helper verification")
+    script = (
+        helpers
+        + """
+const dates=['2020-12-31','2021-01-04','2021-12-31','2022-01-03','2022-01-04'];
+const acct={nav:[1000000,1100000,2200000,1100000,880000,968000],
+  drawdown_pct:[0,0,5,10,20,15]};
+const idx=periodIndices(dates,'excluding_2021');
+const out={
+  idx,
+  excluded:periodNavSeries(acct,idx,'excluding_2021'),
+  full:periodNavSeries(acct,periodIndices(dates,'full'),'full'),
+  ddFull:periodDrawdownSeries(acct,periodIndices(dates,'full'),'full'),
+  ddExcluded:periodDrawdownSeries(acct,idx,'excluding_2021')
+};
+process.stdout.write(JSON.stringify(out));
+"""
+    )
+    result = subprocess.run(  # noqa: S603 - fixed local node helper harness
+        [node, "-e", script], check=True, capture_output=True, text=True
+    )
+    output = json.loads(result.stdout)
+    assert output["idx"] == [0, 3, 4]
+    assert output["full"] == pytest.approx([1.0, 1.1, 2.2, 1.1, 0.88, 0.968])
+    assert output["excluded"] == pytest.approx([1.0, 1.1, 0.88, 0.968])
+    assert output["ddFull"] == pytest.approx([0.0, -5.0, -10.0, -20.0, -15.0])
+    assert output["ddExcluded"] == pytest.approx([0.0, -20.0, -12.0])
 
 
 def test_rotation_allocations_do_not_modify_frozen_engine_files() -> None:
