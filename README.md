@@ -223,7 +223,8 @@ profiles (Swing Growth V3/V4, Fast, Breadth, Defensive, Rank-First Daily and
 Selective Sizing) and routes them to the existing engines without changing
 strategy logic. Long-horizon studies remain exploratory reconstructed-history
 research; no profile is promoted and no default, scheduled-paper, broker or live
-behavior changed. The consolidated 21 December 2026 workspace covers:
+behavior changed. The five consolidation PRs (#565, #566, #568, #564 and #570)
+are merged on `main` in dependency order. The consolidated workspace covers:
 
 - **Rotating allocation-count experiment:** Rotation-4 reproduced the frozen
   Selective Sizing baseline full-precision at both costs; no allocation variant
