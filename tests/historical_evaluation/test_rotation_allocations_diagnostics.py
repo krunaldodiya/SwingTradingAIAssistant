@@ -351,7 +351,9 @@ def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -
                 "schema": "rotation-allocations-diagnostics-partial@v1",
                 "panel_id": "corrected_nifty500",
                 "panel": panel("corrected_nifty500", "corrected", "NIFTY_500"),
-                "source_fingerprints": {"stub": "1"},
+                "source_fingerprints": dict.fromkeys(
+                    diag_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES, "a" * 64
+                ),
             }
         )
     )
@@ -367,7 +369,9 @@ def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -
                         "symmetric_nifty200", "symmetric", "NIFTY_200"
                     ),
                 },
-                "source_fingerprints": {"stub": "2"},
+                "source_fingerprints": dict.fromkeys(
+                    diag_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES, "b" * 64
+                ),
             }
         )
     )
@@ -385,6 +389,12 @@ def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -
         "symmetric_nifty200",
     }
     assert payload["metadata"]["source_fingerprints"]["rotation_allocations.py"]
+    assert (
+        payload["metadata"]["recorded_partial_source_fingerprints"]["corrected"][
+            "rotation_allocations.py"
+        ]
+        == "a" * 64
+    )
     assert payload["metadata"]["input_partials"]["corrected"]["sha256"]
     assert output.with_suffix(".md").is_file()
     bad = json.loads(symmetric.read_text())

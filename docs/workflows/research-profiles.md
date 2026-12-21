@@ -156,6 +156,29 @@ PYTHONPATH=research/rotation_challenger:src:. \
   --output research/rotation_challenger/selective_rotation_allocations_v1.json
 ```
 
+The separate replay-only diagnostics use the same corrected/symmetric
+`PYTHONPATH` ordering:
+
+```sh
+# Corrected Nifty 500 diagnostics (frozen capacity checkout first)
+PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py \
+  corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json"
+
+# Symmetric diagnostics
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py \
+  symmetric --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json"
+
+# Render diagnostics report and CSVs
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py \
+  render \
+  --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json" \
+  --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json" \
+  --output research/rotation_challenger/rotation_allocations_diagnostics_v1.json
+```
+
 Artifacts are `selective_rotation_allocations_v1.{json,md,html}` plus
 `rotation_allocations_*.csv` in `research/rotation_challenger/`; separate
 issuer-identity, overhang, multi-allocation and repetition diagnostics are in

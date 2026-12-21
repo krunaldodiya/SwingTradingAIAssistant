@@ -28,17 +28,27 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+EXPECTED_DIAGNOSTIC_SOURCE_FILES = main_experiment.EXPECTED_SOURCE_FILES + (
+    "rotation_allocations_diagnostics.py",
+    "rotation_allocations_diagnostics_report.py",
+    "run_rotation_allocation_diagnostics.py",
+)
+
+
 def source_fingerprints() -> dict[str, str]:
-    fingerprints = main_experiment.source_fingerprints()
-    for name in (
-        "rotation_allocations_diagnostics.py",
-        "rotation_allocations_diagnostics_report.py",
-        "run_rotation_allocation_diagnostics.py",
-    ):
-        path = study.HERE / name
-        if path.is_file():
-            fingerprints[name] = sha256_file(path)
-    return fingerprints
+    missing = [
+        name
+        for name in EXPECTED_DIAGNOSTIC_SOURCE_FILES
+        if not (study.HERE / name).is_file()
+    ]
+    if missing:
+        raise FileNotFoundError(
+            "missing required source fingerprint file(s): " + ", ".join(missing)
+        )
+    return {
+        name: sha256_file(study.HERE / name)
+        for name in EXPECTED_DIAGNOSTIC_SOURCE_FILES
+    }
 
 
 def _write_partial(path: Path, payload: dict[str, Any]) -> None:
@@ -147,6 +157,16 @@ def render(args: argparse.Namespace) -> int:
             or panel.get("universe") != universe
         ):
             raise ValueError(f"invalid symmetric diagnostics panel: {panel_id}")
+    corrected_recorded = main_experiment.validate_source_fingerprints(
+        corrected_partial.get("source_fingerprints"),
+        label="corrected diagnostics partial",
+        required=EXPECTED_DIAGNOSTIC_SOURCE_FILES,
+    )
+    symmetric_recorded = main_experiment.validate_source_fingerprints(
+        symmetric_partial.get("source_fingerprints"),
+        label="symmetric diagnostics partial",
+        required=EXPECTED_DIAGNOSTIC_SOURCE_FILES,
+    )
     panels = {"corrected_nifty500": corrected_panel, **symmetric_panels}
     evidence = {
         "schema": "selective-rotation-allocations-diagnostics@v1",
@@ -167,6 +187,11 @@ def render(args: argparse.Namespace) -> int:
             "diagnostic_isolation": "separate from original strategy logic; never feeds selection or sizing",
             "symbols_sharing_issuer_field": "number of validated issuer codes mapped to more than one admitted symbol (issuers_with_multiple_symbols alias in CSV)",
             "stale_reason_rule": "each stale position on the maximum day is assigned exactly one reason; counts sum to stale positions",
+            "classification_proxy": "static October 2026 Industry snapshot used as 25% sector-cap proxy for all history",
+            "partial_2026": "December 2026 through 14 December is partial and isolated",
+            "corporate_actions": "partial retained corporate-action/identity evidence",
+            "handbook_unavailable": "global software-engineering handbook index absent; repository canonical adapter applied",
+            "research_only": "diagnostics inspect replays only; no promotion or behavior change",
         },
         "metadata": {
             "source_fingerprints": source_fingerprints(),
@@ -181,8 +206,8 @@ def render(args: argparse.Namespace) -> int:
                 },
             },
             "recorded_partial_source_fingerprints": {
-                "corrected": dict(corrected_partial.get("source_fingerprints", {})),
-                "symmetric": dict(symmetric_partial.get("source_fingerprints", {})),
+                "corrected": corrected_recorded,
+                "symmetric": symmetric_recorded,
             },
             "handbook_disclosure": "global software-engineering handbook index absent in environment; repository canonical adapter applied",
         },

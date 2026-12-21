@@ -614,7 +614,7 @@ def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
             if key not in fieldnames:
                 fieldnames.append(key)
     with path.open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fieldnames)
+        writer = csv.DictWriter(stream, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -1103,11 +1103,11 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
                 f"{not bool(check.get('saved_reference_diffs'))} | "
                 f"{check.get('retained_reference_rounded_match', 'n/a')} | {'PASS' if check.get('passed') else 'FAIL'} |"
             )
-        lines += [
-            "",
-            "Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; corrected audit row, annual balances, allocation sleeve cash/NAV and transaction charges reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks.",
-            "",
-        ]
+        if panel.get("panel_kind") == "corrected":
+            parity_note = "Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays, retained hashes/metrics, corrected audit row, annual balances, allocation sleeve cash/NAV and transaction charges exactly. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks."
+        else:
+            parity_note = "Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; symmetric panels have no corrected audit row and retained balances reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks."
+        lines += ["", parity_note, ""]
     control_data = control_rows(evidence)
     if control_data:
         lines += [
@@ -1313,6 +1313,14 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
         '  --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json" \\',
         '  --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-symmetric.json" \\',
         "  --output research/rotation_challenger/selective_rotation_allocations_v1.json",
+        "```",
+        "",
+        "Separate replay-only diagnostics (same corrected/symmetric PYTHONPATH ordering):",
+        "",
+        "```sh",
+        'PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \\\n  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json"',
+        'PYTHONPATH=research/rotation_challenger:src:. \\\n  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py symmetric --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json"',
+        'PYTHONPATH=research/rotation_challenger:src:. \\\n  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py render --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json" --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json" --output research/rotation_challenger/rotation_allocations_diagnostics_v1.json',
         "```",
         "",
         "## Artifacts",

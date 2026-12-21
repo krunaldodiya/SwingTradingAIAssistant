@@ -6,6 +6,8 @@ import json
 import math
 from pathlib import Path
 
+import run_rotation_allocation_diagnostics as diagnostics_cli
+
 ROOT = Path(__file__).resolve().parents[2]
 RESEARCH = ROOT / "research" / "rotation_challenger"
 DIAGNOSTIC = RESEARCH / "rotation_allocations_diagnostics_v1.json"
@@ -115,12 +117,25 @@ def test_diagnostics_artifact_matches_main_simulation_and_issuer_contracts() -> 
         assert (
             r4["repeated_qualification_accumulation"]["closed_trips_all"]["trips"] > 0
         )
-    fingerprints = evidence["metadata"]["source_fingerprints"]
+    metadata = evidence["metadata"]
+    fingerprints = metadata["source_fingerprints"]
+    assert set(fingerprints) == set(diagnostics_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES)
     for name, digest in fingerprints.items():
         path = RESEARCH / name
         assert path.is_file(), name
+        assert len(digest) == 64 and all(ch in "0123456789abcdef" for ch in digest)
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest, name
-    assert set(evidence["metadata"]["input_partials"]) == {"corrected", "symmetric"}
+    assert set(metadata["input_partials"]) == {"corrected", "symmetric"}
+    for item in metadata["input_partials"].values():
+        assert len(item["sha256"]) == 64
+        assert all(ch in "0123456789abcdef" for ch in item["sha256"])
+    recorded = metadata["recorded_partial_source_fingerprints"]
+    assert set(recorded) == {"corrected", "symmetric"}
+    for mapping in recorded.values():
+        assert set(mapping) == set(diagnostics_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES)
+        for digest in mapping.values():
+            assert len(digest) == 64
+            assert all(ch in "0123456789abcdef" for ch in digest)
 
 
 def test_diagnostics_csv_and_markdown_agree_with_json() -> None:

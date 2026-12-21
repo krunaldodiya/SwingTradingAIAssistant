@@ -27,31 +27,60 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+EXPECTED_SOURCE_FILES = (
+    "rotation_allocations.py",
+    "rotation_allocations_report.py",
+    "run_rotation_allocation_experiment.py",
+    "portfolio_research.py",
+    "precommitted.py",
+    "delivery_costs.py",
+    "delivery_reference_capacity.py",
+    "delivery_bear_hold_capacity.py",
+    "delivery_sideways_exposure.py",
+    "delivery_full_target.py",
+    "selective_pooled.py",
+    "selective_universe_comparison.py",
+    "selective_corrected_comparison.py",
+    "rotation.py",
+    "round_trips.py",
+    "portfolio_utilization.py",
+    "study.py",
+)
+
+
+def validate_source_fingerprints(
+    mapping: Any, *, label: str, required: tuple[str, ...] = EXPECTED_SOURCE_FILES
+) -> dict[str, str]:
+    if not isinstance(mapping, dict) or not mapping:
+        raise ValueError(f"missing {label} source fingerprints")
+    missing = sorted(set(required) - set(mapping))
+    if missing:
+        raise ValueError(
+            f"incomplete {label} source fingerprints; missing: " + ", ".join(missing)
+        )
+    validated: dict[str, str] = {}
+    for name, digest in mapping.items():
+        if (
+            not isinstance(name, str)
+            or not name
+            or not isinstance(digest, str)
+            or len(digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in digest)
+        ):
+            raise ValueError(f"invalid {label} source fingerprint for {name!r}")
+        validated[name] = digest
+    return validated
+
+
 def source_fingerprints() -> dict[str, str]:
-    files = (
-        "rotation_allocations.py",
-        "rotation_allocations_report.py",
-        "run_rotation_allocation_experiment.py",
-        "portfolio_research.py",
-        "precommitted.py",
-        "delivery_costs.py",
-        "delivery_reference_capacity.py",
-        "delivery_bear_hold_capacity.py",
-        "delivery_sideways_exposure.py",
-        "delivery_full_target.py",
-        "selective_pooled.py",
-        "selective_universe_comparison.py",
-        "selective_corrected_comparison.py",
-        "rotation.py",
-        "round_trips.py",
-        "portfolio_utilization.py",
-        "study.py",
-    )
-    return {
-        name: sha256_file(study.HERE / name)
-        for name in files
-        if (study.HERE / name).is_file()
-    }
+    missing = [
+        name for name in EXPECTED_SOURCE_FILES if not (study.HERE / name).is_file()
+    ]
+    if missing:
+        raise FileNotFoundError(
+            "missing required source fingerprint file(s): " + ", ".join(missing)
+        )
+    return {name: sha256_file(study.HERE / name) for name in EXPECTED_SOURCE_FILES}
 
 
 def _write_partial(path: Path, payload: dict[str, Any]) -> None:
@@ -149,9 +178,23 @@ def run_symmetric(args: argparse.Namespace) -> int:
 def _existing_controls() -> dict[str, Any]:
     controls: dict[str, Any] = {}
     corrected_path = study.HERE / "selective_sizing_corrected_comparison_v1.json"
-    if corrected_path.is_file():
+    symmetric_path = study.HERE / "selective_sizing_pooled_comparison_v1.json"
+    for path in (corrected_path, symmetric_path):
+        if not path.is_file():
+            raise FileNotFoundError(f"missing retained control evidence: {path.name}")
+    if True:
         raw = json.loads(corrected_path.read_text())
         accounts = raw.get("results", {}).get("NIFTY_500", {})
+        required_corrected = {
+            "rank-first-daily@0",
+            "rank-first-daily@25",
+            "selective-sizing-pooled@0",
+            "selective-sizing-pooled@25",
+            "selective-sizing-rotating@0",
+            "selective-sizing-rotating@25",
+        }
+        if not required_corrected.issubset(accounts):
+            raise ValueError("missing required corrected control accounts")
         controls["corrected_nifty500"] = {
             "source": corrected_path.name,
             "source_sha256": sha256_file(corrected_path),
@@ -183,14 +226,23 @@ def _existing_controls() -> dict[str, Any]:
                 )
             },
         }
-    symmetric_path = study.HERE / "selective_sizing_pooled_comparison_v1.json"
-    if symmetric_path.is_file():
+    if True:
         raw = json.loads(symmetric_path.read_text())
         for universe, panel_id in (
             ("NIFTY_500", "symmetric_nifty500"),
             ("NIFTY_200", "symmetric_nifty200"),
         ):
             accounts = raw.get("results", {}).get(universe, {})
+            required_symmetric = {
+                "rank-first-daily@0",
+                "rank-first-daily@25",
+                "selective-sizing-pooled@0",
+                "selective-sizing-pooled@25",
+            }
+            if not required_symmetric.issubset(accounts):
+                raise ValueError(
+                    f"missing required symmetric control accounts: {universe}"
+                )
             controls[panel_id] = {
                 "source": symmetric_path.name,
                 "source_sha256": sha256_file(symmetric_path),
@@ -252,6 +304,16 @@ def render(args: argparse.Namespace) -> int:
             or panel.get("universe") != universe
         ):
             raise ValueError(f"invalid symmetric partial panel: {panel_id}")
+    corrected_recorded = validate_source_fingerprints(
+        corrected_partial.get("source_fingerprints"),
+        label="corrected partial",
+        required=EXPECTED_SOURCE_FILES,
+    )
+    symmetric_recorded = validate_source_fingerprints(
+        symmetric_partial.get("source_fingerprints"),
+        label="symmetric partial",
+        required=EXPECTED_SOURCE_FILES,
+    )
     panels = {
         "corrected_nifty500": corrected_panel,
         **symmetric_panels,
@@ -279,6 +341,11 @@ def render(args: argparse.Namespace) -> int:
             "sharpe_sortino": "annualized sqrt(252) with risk-free rate 0",
             "annual_resets": "fresh 1,000,000 account and zero holdings each January, not sliced continuous curve",
             "membership": "corrected Nifty 500 uses retained recovered-quote/split/custody/calendar/3-notice panel; symmetric uses matched exploratory reconstructed membership",
+            "classification_proxy": "only retained static October 2026 Industry snapshot is available and is used as the 25% sector-cap proxy and two-per-industry label for all history; no independent dated sector map exists",
+            "partial_2026": "window ends 14 December 2026; December 2026 is partial and reported separately/excluded from complete-year counts",
+            "corporate_actions": "partial retained corporate-action and identity evidence; unresolved gaps remain an exploratory limitation",
+            "handbook_unavailable": "global software-engineering handbook index was not present in this environment; repository canonical adapter and local policies were applied",
+            "research_only": "no promotion, default-profile, scheduled-paper, broker or live behavior change",
         },
         "metadata": {
             "source_fingerprints": source_fingerprints(),
@@ -293,8 +360,8 @@ def render(args: argparse.Namespace) -> int:
                 },
             },
             "recorded_partial_source_fingerprints": {
-                "corrected": dict(corrected_partial.get("source_fingerprints", {})),
-                "symmetric": dict(symmetric_partial.get("source_fingerprints", {})),
+                "corrected": corrected_recorded,
+                "symmetric": symmetric_recorded,
             },
             "existing_controls": controls,
         },

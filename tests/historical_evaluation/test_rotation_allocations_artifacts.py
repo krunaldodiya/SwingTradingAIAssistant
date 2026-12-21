@@ -7,6 +7,8 @@ import math
 import re
 from pathlib import Path
 
+import run_rotation_allocation_experiment as rotation_cli
+
 ROOT = Path(__file__).resolve().parents[2]
 RESEARCH = ROOT / "research" / "rotation_challenger"
 ARTIFACT = RESEARCH / "selective_rotation_allocations_v1.json"
@@ -19,20 +21,24 @@ def _load():
 
 def test_evidence_fingerprints_and_controls_match_committed_sources() -> None:
     evidence = _load()
-    fingerprints = evidence["metadata"]["source_fingerprints"]
-    for required in (
-        "rotation_allocations.py",
-        "rotation_allocations_report.py",
-        "run_rotation_allocation_experiment.py",
-        "rotation.py",
-        "portfolio_research.py",
-        "delivery_costs.py",
-    ):
-        assert required in fingerprints
+    metadata = evidence["metadata"]
+    fingerprints = metadata["source_fingerprints"]
+    assert set(fingerprints) == set(rotation_cli.EXPECTED_SOURCE_FILES)
     for name, digest in fingerprints.items():
         path = RESEARCH / name
         assert path.is_file(), name
+        assert len(digest) == 64 and all(ch in "0123456789abcdef" for ch in digest)
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest, name
+    assert set(metadata["input_partials"]) == {"corrected", "symmetric"}
+    for item in metadata["input_partials"].values():
+        assert len(item["sha256"]) == 64
+        assert all(ch in "0123456789abcdef" for ch in item["sha256"])
+    recorded = metadata["recorded_partial_source_fingerprints"]
+    assert set(recorded) == {"corrected", "symmetric"}
+    for mapping in recorded.values():
+        rotation_cli.validate_source_fingerprints(
+            mapping, label="test partial", required=rotation_cli.EXPECTED_SOURCE_FILES
+        )
     controls = evidence["controls"]
     assert set(controls) == {
         "corrected_nifty500",

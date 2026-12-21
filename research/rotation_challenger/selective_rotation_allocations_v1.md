@@ -21,7 +21,7 @@ This experiment compares 1, 2, 3, 4, 5, 6 and 10 equal rotating capital allocati
 | 25 | True | True | True | True | {'ending_equity_inr': True, 'net_cagr_pct': True, 'win_rate_pct': True, 'max_drawdown_pct': True, 'mean_exposure_pct': True} | PASS |
 | 50 | True | True | True | True | {'ending_equity_inr': True, 'net_cagr_pct': True, 'win_rate_pct': True, 'max_drawdown_pct': True} | PASS |
 
-Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; corrected audit row, annual balances, allocation sleeve cash/NAV and transaction charges reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks.
+Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays, retained hashes/metrics, corrected audit row, annual balances, allocation sleeve cash/NAV and transaction charges exactly. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks.
 
 ### Symmetric reconstructed Nifty 500
 
@@ -30,7 +30,7 @@ Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full 
 | 25 | True | True | n/a | True | n/a | PASS |
 | 50 | True | True | n/a | True | n/a | PASS |
 
-Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; corrected audit row, annual balances, allocation sleeve cash/NAV and transaction charges reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks.
+Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; symmetric panels have no corrected audit row and retained balances reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks.
 
 ### Symmetric reconstructed Nifty 200
 
@@ -39,7 +39,7 @@ Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full 
 | 25 | True | True | n/a | True | n/a | PASS |
 | 50 | True | True | n/a | True | n/a | PASS |
 
-Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; corrected audit row, annual balances, allocation sleeve cash/NAV and transaction charges reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks.
+Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; symmetric panels have no corrected audit row and retained balances reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks.
 
 ## Existing pooled Selective Sizing and Rank-First Daily controls (retained evidence)
 
@@ -491,6 +491,17 @@ PYTHONPATH=research/rotation_challenger:src:. \
   --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json" \
   --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-symmetric.json" \
   --output research/rotation_challenger/selective_rotation_allocations_v1.json
+```
+
+Separate replay-only diagnostics (same corrected/symmetric PYTHONPATH ordering):
+
+```sh
+PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json"
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py symmetric --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json"
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py render --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json" --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json" --output research/rotation_challenger/rotation_allocations_diagnostics_v1.json
 ```
 
 ## Artifacts
