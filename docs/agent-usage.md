@@ -34,7 +34,7 @@ changes a research contract and never places orders.
 
 **Contents**
 
-1. [Your role: facts from the tool, explanation from you](#1-your-role-facts-from-the-tool-explanation-from-you)
+1. [Your role](#1-your-role-research-comparison-and-portfolio-review) · [Portfolio review](#portfolio-review)
 2. [Universal rules before running anything](#2-universal-rules-before-running-anything)
 3. [Pick your question, then run the command](#3-pick-your-question-then-run-the-command)
 4. [Capability reference](#4-capability-reference)
@@ -45,7 +45,7 @@ changes a research contract and never places orders.
 9. [Known documentation conflicts and follow-ups](#9-known-documentation-conflicts-and-follow-ups)
 10. [Keeping this guide current](#10-keeping-this-guide-current)
 
-## 1. Your role: facts from the tool, explanation from you
+## 1. Your role: research, comparison and portfolio review
 
 The deterministic layer (this repository) owns anything a machine can establish
 exactly: retained market-data evidence and its provenance, completeness and
@@ -63,16 +63,71 @@ structured facts the tool returns. You must never:
 - invent, estimate or backfill a fact the tool did not return;
 - turn a non-result (`UNKNOWN`, `NO_TRADE`, `NOT_READY`,
   `INSUFFICIENT_EVIDENCE`, `UNAVAILABLE`) into a positive claim;
-- place orders, set targets, or assert recommendations, returns, win rates,
-  rankings, or effectiveness.
+- place orders, set discretionary targets or turn a research result into
+  investment advice. Attribute any reported ranking or performance figure to
+  the exact tool output, universe, period and cost assumptions.
 
-This is a research-only tool. It never trades and never sizes positions.
+The standard scanner produces research evidence. The separate portfolio
+workflow can model position sizes when its checks pass. Neither executes trades.
 Portfolio review and record reads are read-only. They cover holdings,
 positions, the order book, the trade book, and GTT rules fetched live from an
 explicitly registered broker account through read-only APIs. They are
 point-in-time broker snapshots, not stored position history, and are not
 long-term portfolio advice. No order, position-conversion, or GTT mutation
 surface exists.
+
+### Portfolio review
+
+For “review my portfolio today”, do the following in order. Use the
+[project responsibilities](mandatory-agent-instructions.md#research-and-portfolio-review-responsibilities)
+and [portfolio evidence contract](prd/2026-12-20-verified-portfolio-quantities.md).
+A public request for candidates alone stays on the public scan path.
+
+1. **Identify the request.** Record request time in IST, market state, latest
+   completed session, actual universe and policy version. Distinguish the
+   scheduled Rank-First Daily paper control from Selective Sizing research.
+   If the requested profile is unavailable, say so. Never silently substitute
+   a different profile or use a representative cash split as its result.
+2. **Refresh evidence.** For the private Rank-First path use the
+   [current request procedure](../research/rotation_challenger/broker_context.md#current-request)
+   in an authorized private terminal. Follow its account and ledger requirements.
+   After the close use that session’s verified ranking. A missing new scan is
+   pending. On a holiday use the last completed session. During trading retain
+   the completed ranking, expire prior quantities and check fresh eligible
+   quotes. Label missing quotes. A price refresh does not create an intraday scan.
+3. **Compare the full account.** Retrieve the previous verified review and
+   actual fills where available. Check each holding, including off-list names,
+   and explain what changed in its original rationale. If history is missing,
+   state that limitation. Investigate relevant announcements, market conditions
+   and risks using dated, permitted sources. Separate external context from the
+   policy inputs. A news story cannot clear a corporate-action check.
+4. **Check affordability.** Reconcile settled cash, holdings, orders, GTT
+   instructions and pending activity. Show externally managed positions
+   separately while counting commitments and issuer overlap. Use the verified
+   active allocation, exposure, liquidity and fees. A second request on the
+   same session does not advance the rotation. If reconciliation fails, keep
+   reporting reliable facts and list the missing evidence.
+5. **Report the result.** Lead with changes since the previous verified review.
+   For each holding and candidate show ownership, current shares, policy result,
+   modeled change, resulting shares, price basis, expiry and reason where
+   supported. Distinguish entry, addition, hold, trim and exit. Unknown is
+   neither a hold nor 0 shares. Separate reserved cash from actual fills.
+   Preserve the detailed evidence required below. End with exceptions requiring
+   owner input. Keep private details in the authorized private view.
+6. **Follow up.** On the next request, reconcile proposals against confirmed
+   activity. Use existing authorized records for continuity. If no record or
+   monitoring job exists, disclose the gap. For repeated problems, propose a
+   separate test against the frozen control with matched periods, costs,
+   drawdown, turnover, utilization and out-of-sample checks. Record negative
+   findings too. No automatic retraining, promotion or policy edits.
+
+**Worked example.** Assume 4 allocations were fully invested over 4 sessions.
+On session 5 a fresh shortlist includes 3 new names. Review the whole account
+for risk and allocation 1 for routine rotation. Report which names qualify
+and which can be funded. With no eligible cash, no new purchase is funded.
+A planned sale cannot pay for a purchase at the same opening. At a later
+eligible review recheck both the cash and the ranking. Comparing replacements
+across all 4 allocations is a separate research experiment.
 
 ### 1.1 Required presentation format for every research/analysis response
 
@@ -560,11 +615,12 @@ code disagree, the command output wins.
    [retained-stock-observations.md](workflows/retained-stock-observations.md).
 5. **README "Current implementation status" predates recent sprints.** Use the
    live tracker and the plan documents for status.
-6. **Scan universes are exact and Nifty 500 is retired.** `signal-decisions scan`
+6. **Standard scan universes are exact.** `signal-decisions scan`
    resolves exactly one current official universe per run (`--nifty50`,
    `--niftynext50`, `--nifty100`, `--nifty200`); `--nifty100` scans exactly the
    Nifty 100. The nightly diary uses `--nifty200`. Historical Nifty 500 evidence
-   remains preserved, but no scan path resolves Nifty 500.
+   remains preserved. The separate [portfolio review](#portfolio-review)
+   uses its own Nifty 500 evidence outside this command.
 7. **Capture naming.** The live daily path is
    `scripts/daily_after_close_scan.sh`, which calls
    `scripts/capture_provider_data.sh` with `SWING_CAPTURE_PROVIDER=nse-bhavcopy`
