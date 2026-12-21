@@ -116,6 +116,7 @@ def _fixture(days_count: int = 44, names_count: int = 10):
         cross=panel[1],
         symmetric_data={"symbols": symbols},
         context_sha256="fixture-diagnostics",
+        data_sha256="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     )
     return context, names
 
@@ -280,6 +281,7 @@ def test_diagnostics_artifact_render_and_csv_consistency(tmp_path: Path) -> None
         "universe": "NIFTY_500",
         "sessions": len(context.days),
         "context_sha256": context.context_sha256,
+        "data_content_sha256": context.data_sha256,
         "results": {"25": {"Rotation-4": row}},
     }
     evidence = {
@@ -325,7 +327,9 @@ def test_diagnostics_artifact_render_and_csv_consistency(tmp_path: Path) -> None
     assert report.position_overhang_rows(evidence)
 
 
-def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -> None:
+def test_diagnostics_runner_validates_panels_and_writes_render(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     context, _names = _fixture(days_count=44, names_count=10)
     flags = dict.fromkeys(context.days, False)
     replay = allocation.run_variant(context, 4, cost_bps=25, flags=flags)
@@ -340,6 +344,7 @@ def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -
             "universe": universe,
             "sessions": len(context.days),
             "context_sha256": context.context_sha256,
+            "data_content_sha256": context.data_sha256,
             "results": {"25": {"Rotation-4": row}},
         }
 
@@ -351,7 +356,9 @@ def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -
                 "schema": "rotation-allocations-diagnostics-partial@v1",
                 "panel_id": "corrected_nifty500",
                 "panel": panel("corrected_nifty500", "corrected", "NIFTY_500"),
-                "source_fingerprints": {"stub": "1"},
+                "source_fingerprints": dict.fromkeys(
+                    diag_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES, "a" * 64
+                ),
             }
         )
     )
@@ -367,10 +374,16 @@ def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -
                         "symmetric_nifty200", "symmetric", "NIFTY_200"
                     ),
                 },
-                "source_fingerprints": {"stub": "2"},
+                "source_fingerprints": dict.fromkeys(
+                    diag_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES, "a" * 64
+                ),
             }
         )
     )
+    stub_fingerprints = dict.fromkeys(
+        diag_cli.EXPECTED_DIAGNOSTIC_SOURCE_FILES, "a" * 64
+    )
+    monkeypatch.setattr(diag_cli, "source_fingerprints", lambda: stub_fingerprints)
     output = tmp_path / "rd" / "rotation_allocations_diagnostics_v1.json"
     assert (
         diag_cli.render(
@@ -385,6 +398,12 @@ def test_diagnostics_runner_validates_panels_and_writes_render(tmp_path: Path) -
         "symmetric_nifty200",
     }
     assert payload["metadata"]["source_fingerprints"]["rotation_allocations.py"]
+    assert (
+        payload["metadata"]["recorded_partial_source_fingerprints"]["corrected"][
+            "rotation_allocations.py"
+        ]
+        == "a" * 64
+    )
     assert payload["metadata"]["input_partials"]["corrected"]["sha256"]
     assert output.with_suffix(".md").is_file()
     bad = json.loads(symmetric.read_text())

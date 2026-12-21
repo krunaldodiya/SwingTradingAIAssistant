@@ -614,7 +614,7 @@ def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
             if key not in fieldnames:
                 fieldnames.append(key)
     with path.open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fieldnames)
+        writer = csv.DictWriter(stream, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -1080,7 +1080,8 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
         f"- Starting capital: ₹{float(evidence.get('capital_inr', 1_000_000)):,.0f}; no holdings; long-only cash equity; no leverage",
         "- Costs: standard modeled Angel One NSE delivery tariff (`25 bps` scenario, extra=0) and standard + 25 bps round-trip stress (`50 bps` scenario, extra=25). Cost components are recomputed from actual fills using the frozen tariff and reconciled to fill charges.",
         "- Primary panel: corrected Nifty 500 (recovered quotes, split/abbreviated actions, custody/calendar restoration, 3-notice amendment). Secondary panels: matched reconstructed symmetric Nifty 500 and Nifty 200. Corrected and symmetric results are kept separate.",
-        "- **Data limitations:** historical membership is incomplete and reconstructed (Nifty 200 lacks dated lists on 1,546 of 2,961 sessions, 1,415 derived; longest common any-overlay interval 17 August 2023–14 December 2026, 825 rows; one full official anchor on 19 October 2026 and 2,959 fallback rows). The only retained classification is the static October 2026 Industry field, used as the 25% sector-cap proxy and two-per-industry label for all sessions; there is no independent dated sector map. Corporate-action/identity evidence is partial. All results are exploratory reconstructed history, not point-in-time validated, walk-forward or out-of-sample performance. No universe/profile winner is declared and no promotion occurs.",
+        "- **Data limitations:** historical membership is incomplete and reconstructed (Nifty 200 lacks dated lists on 1,546 of 2,961 sessions, 1,415 derived; longest common any-overlay interval 17 August 2023–14 December 2026, 825 rows; one full official anchor on 19 October 2026 and 2,959 fallback rows). The only retained classification is the static October 2026 Industry field, used for the two-per-industry-per-sleeve label and reported sector-proxy concentration diagnostics for all sessions; the rotating experiment does not apply the pooled planner's 25% portfolio sector cap, and there is no independent dated sector map. Corporate-action/identity evidence is partial. All results are exploratory reconstructed history, not point-in-time validated, walk-forward or out-of-sample performance. No universe/profile winner is declared and no promotion occurs.",
+        "- **Disclosure records:** the global software-engineering handbook index was unavailable in this environment; the repository canonical adapter and local policies were applied. Gross-before-cost arms remove the full modeled tariff and recompute trigger flags from the zero-cost Daily reference rather than merely subtracting fees from net results. Actual loaded simulation module hashes are recorded in metadata.source_fingerprints and match the current worktree; each panel records both a context metadata hash and a content data hash covering raw/adjusted bars and dated orders, rankings, regimes, actions, locks, blocked sets, transfers, bonus restrictions, marks and identities.",
         "",
         "## Baseline parity (Rotation-4 mandatory proof)",
         "",
@@ -1103,11 +1104,11 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
                 f"{not bool(check.get('saved_reference_diffs'))} | "
                 f"{check.get('retained_reference_rounded_match', 'n/a')} | {'PASS' if check.get('passed') else 'FAIL'} |"
             )
-        lines += [
-            "",
-            "Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; corrected audit row, annual balances, allocation sleeve cash/NAV and transaction charges reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks.",
-            "",
-        ]
+        if panel.get("panel_kind") == "corrected":
+            parity_note = "Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays, retained hashes/metrics, corrected audit row, annual balances, allocation sleeve cash/NAV and transaction charges exactly. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks."
+        else:
+            parity_note = "Rotation-4 uses the unchanged original phases `(0,5,10,15)` and reproduces full curve/fill arrays and retained hashes/metrics exactly; symmetric panels have no corrected audit row and retained balances reconcile. See `rotation_allocations_parity.csv` / evidence JSON for the detailed checks."
+        lines += ["", parity_note, ""]
     control_data = control_rows(evidence)
     if control_data:
         lines += [
@@ -1288,10 +1289,10 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
     lines += [
         "## Reproduction",
         "",
-        "Corrected Nifty 500 (frozen delivery-capacity checkout first on PYTHONPATH):",
+        "Corrected Nifty 500 (run from the repository worktree; the runner script directory is first on Python's import path, so recorded result-affecting modules load from this worktree):",
         "",
         "```sh",
-        'PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \\',
+        "PYTHONPATH=research/rotation_challenger:src:. \\",
         "  .venv/bin/python research/rotation_challenger/run_rotation_allocation_experiment.py \\",
         '  corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json"',
         "```",
@@ -1313,6 +1314,14 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
         '  --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json" \\',
         '  --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-symmetric.json" \\',
         "  --output research/rotation_challenger/selective_rotation_allocations_v1.json",
+        "```",
+        "",
+        "Separate replay-only diagnostics (same uniform worktree PYTHONPATH):",
+        "",
+        "```sh",
+        'PYTHONPATH=research/rotation_challenger:src:. \\\n  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json"',
+        'PYTHONPATH=research/rotation_challenger:src:. \\\n  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py symmetric --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json"',
+        'PYTHONPATH=research/rotation_challenger:src:. \\\n  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py render --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json" --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json" --output research/rotation_challenger/rotation_allocations_diagnostics_v1.json',
         "```",
         "",
         "## Artifacts",
@@ -1549,7 +1558,7 @@ function renderCharts(c){
     let h='<table><thead><tr><th>Year</th>'; for(let m=1;m<=12;m++)h+=`<th>${m}</th>`; h+='</tr></thead><tbody>';
     for(const y of Object.keys(byYear).sort()){ h+=`<tr><td>${y}</td>`; for(let m=1;m<=12;m++){ const key=String(m).padStart(2,'0'); const v=byYear[y][key]; const alpha=v===undefined?0:Math.min(1,Math.abs(v)/8); const bg=v===undefined?'transparent':v>=0?`rgba(63,185,80,${.15+.65*alpha})`:`rgba(248,81,73,${.15+.65*alpha})`; h+=`<td style="background:${bg}">${v===undefined?'':fmt(v,1)}</td>`; } h+='</tr>'; }
     sel('heatmap').innerHTML=h+'</tbody></table>';
-  } else sel('heatmap').innerHTML='<div class="note">Select continuous continuous account mode to view monthly returns.</div>';
+  } else sel('heatmap').innerHTML='<div class="note">Select continuous account mode to view monthly returns.</div>';
   // Cost and turnover bars
   const labels=DATA.variants, costs=labels.map(v=>parseFloat(panel.results[cost][v].costs.transaction_costs_pct_average_equity||0)), turns=labels.map(v=>parseFloat(panel.results[cost][v].costs.gross_turnover_inr||0)/1e7);
   drawBars(sel('costCanvas'), labels, costs, {digits:3,color:'#d29922'});

@@ -224,6 +224,7 @@ class RotationContext:
     trigger_flags: dict[int, dict[date, bool]] = field(default_factory=dict)
     trigger_diagnostics: dict[int, dict[str, Any]] = field(default_factory=dict)
     context_sha256: str = ""
+    data_sha256: str = ""
 
     def slice_days(self, year: int | None, start: date | None = None) -> list[date]:
         days = (
@@ -332,6 +333,7 @@ def corrected_context(data_root: Path | None = None) -> RotationContext:
         corrected_ctx=ctx,
     )
     context.context_sha256 = _context_digest(context)
+    context.data_sha256 = _data_content_digest(context)
     return context
 
 
@@ -385,8 +387,92 @@ def symmetric_contexts(
             symmetric_data=data,
         )
         context.context_sha256 = _context_digest(context)
+        context.data_sha256 = _data_content_digest(context)
         output[universe] = context
     return output
+
+
+def _canonical_payload(value: Any) -> Any:
+    """Convert prepared data into a deterministic JSON-compatible structure."""
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
+    if isinstance(value, (date, Path, Fraction, Decimal)):
+        return str(value)
+    if isinstance(value, Mapping):
+        return [
+            [str(key), _canonical_payload(item)]
+            for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))
+        ]
+    if isinstance(value, (list, tuple)):
+        return [_canonical_payload(item) for item in value]
+    if isinstance(value, (set, frozenset)):
+        items = [_canonical_payload(item) for item in value]
+        return sorted(items, key=lambda item: json.dumps(item, sort_keys=True))
+    return repr(value)
+
+
+def _data_content_digest(context: RotationContext) -> str:
+    """Hash actual price bars and the complete dated decision/action inputs."""
+    digest = hashlib.sha256()
+
+    def update_payload(label: str, payload: Any) -> None:
+        digest.update(label.encode())
+        digest.update(b"\n")
+        digest.update(
+            json.dumps(
+                _canonical_payload(payload),
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode()
+        )
+        digest.update(b"\n")
+
+    def update_mapping(label: str, mapping: Mapping[Any, Any] | None) -> None:
+        digest.update(label.encode())
+        digest.update(b"\n")
+        if not mapping:
+            return
+        for key, value in sorted(mapping.items(), key=lambda pair: str(pair[0])):
+            update_payload(str(key), value)
+
+    def update_series(label: str, mapping: Mapping[str, Any]) -> None:
+        digest.update(label.encode())
+        digest.update(b"\n")
+        for symbol in sorted(mapping):
+            series = mapping[symbol]
+            digest.update(symbol.encode())
+            digest.update(b"\n")
+            for bar in series.bars:
+                digest.update(
+                    (
+                        f"{bar.session.isoformat()}|{bar.open!r}|{bar.high!r}|"
+                        f"{bar.low!r}|{bar.close!r}|{bar.volume!r}\n"
+                    ).encode()
+                )
+            digest.update(b"\n")
+
+    update_series("panel.raw.bars", context.panel[0])
+    update_series("features.adjusted.bars", context.features[0])
+    update_payload("panel.cross", context.panel[1])
+    update_payload("features.cross", context.features[1])
+    update_payload("days", [day.isoformat() for day in context.days])
+    update_payload("sectors", context.sectors)
+    update_payload("security_ids", context.security_ids)
+    update_mapping("orders", context.orders)
+    update_mapping("rankings", context.rankings)
+    update_mapping("regimes", context.regimes)
+    update_mapping("indices", context.indices)
+    update_mapping("actions", context.actions)
+    update_mapping("locks", context.locks)
+    update_mapping("blocked", context.blocked)
+    update_mapping("announced", context.announced)
+    update_mapping("transfers", context.transfers)
+    update_mapping("bonus", context.bonus)
+    update_mapping("marks", context.marks)
+    update_mapping("verified", context.verified)
+    update_payload("context_metadata_sha256", context.context_sha256)
+    return digest.hexdigest()
 
 
 def _context_digest(context: RotationContext) -> str:
@@ -2607,6 +2693,7 @@ def run_context_experiment(
         "panel_kind": context.panel_kind,
         "universe": context.universe,
         "context_sha256": context.context_sha256,
+        "data_content_sha256": context.data_sha256,
         "start": str(context.days[0]),
         "end": str(context.days[-1]),
         "sessions": len(context.days),

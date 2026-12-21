@@ -87,6 +87,7 @@ def _context(panel, *, names=("A", "B", "C"), weights=None, actions=None, blocks
         cross=panel[1],
         symmetric_data={"symbols": symbols},
         context_sha256="fixture",
+        data_sha256="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     )
 
 
@@ -718,3 +719,43 @@ def test_recovery_details_selects_peak_of_maximum_drawdown_episode() -> None:
     assert result["trough"] == "2025-01-02"
     assert result["recovery"] is None
     assert result["peak_to_trough_sessions"] == 1
+
+
+def test_fingerprint_validation_fails_closed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(cli.study, "HERE", tmp_path)
+    with pytest.raises(FileNotFoundError, match="missing required source fingerprint"):
+        cli.source_fingerprints()
+    with pytest.raises(ValueError, match="missing .* source fingerprints"):
+        cli.validate_source_fingerprints({}, label="partial")
+    with pytest.raises(ValueError, match="incomplete .* source fingerprints"):
+        cli.validate_source_fingerprints(
+            {"a.py": "0" * 64}, label="partial", required=("a.py", "b.py")
+        )
+    with pytest.raises(ValueError, match="invalid .* source fingerprint"):
+        cli.validate_source_fingerprints(
+            {"a.py": "short"}, label="partial", required=("a.py",)
+        )
+    with pytest.raises(ValueError, match="differ from current files"):
+        cli.validate_recorded_source_fingerprints(
+            {"a.py": "b" * 64},
+            {"a.py": "a" * 64},
+            label="partial",
+            required=("a.py",),
+        )
+
+
+def test_data_content_digest_is_deterministic_and_sensitive_to_inputs() -> None:
+    panel, names = _ten_name_panel(5)
+    context = _context(panel, names=names)
+    context.context_sha256 = exp._context_digest(context)
+    first = exp._data_content_digest(context)
+    assert len(first) == 64 and all(ch in "0123456789abcdef" for ch in first)
+    assert first == exp._data_content_digest(context)
+    assert first != context.context_sha256
+    context.context_sha256 = "changed-metadata-digest"
+    assert exp._data_content_digest(context) != first
+    assert exp._canonical_payload({date(2025, 1, 2): {"b", "a"}}) == [
+        ["2025-01-02", ["a", "b"]]
+    ]

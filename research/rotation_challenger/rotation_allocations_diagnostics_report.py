@@ -55,7 +55,7 @@ def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
             if key not in fields:
                 fields.append(key)
     with path.open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -318,7 +318,7 @@ def multi_allocation_rows(evidence: dict[str, Any]) -> list[dict[str, Any]]:
                                 "total_bought_notional_inr"
                             ],
                             "symbol_days": None,
-                            "mean_symbol_exposure_inr": None,
+                            "mean_aggregate_bucket_exposure_per_day_inr": None,
                         }
                     )
                 for bucket, item in data[
@@ -344,8 +344,8 @@ def multi_allocation_rows(evidence: dict[str, Any]) -> list[dict[str, Any]]:
                             "fees_inr": None,
                             "total_bought_notional_inr": None,
                             "symbol_days": item["symbol_days"],
-                            "mean_symbol_exposure_inr": item[
-                                "mean_symbol_exposure_inr"
+                            "mean_aggregate_bucket_exposure_per_day_inr": item[
+                                "mean_aggregate_bucket_exposure_per_day_inr"
                             ],
                         }
                     )
@@ -376,7 +376,7 @@ def multi_allocation_rows(evidence: dict[str, Any]) -> list[dict[str, Any]]:
                             "fees_inr": None,
                             "total_bought_notional_inr": None,
                             "symbol_days": None,
-                            "mean_symbol_exposure_inr": None,
+                            "mean_aggregate_bucket_exposure_per_day_inr": None,
                         }
                     )
     return rows
@@ -481,10 +481,12 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         "",
         "## 1. Validated issuer identities and concentration",
         "",
-        "Every held symbol is mapped through a checksum-valid ISIN to its validated NSE issuer code (`ISIN[3:7]`). Company counts and concentration below aggregate securities sharing an issuer code, rather than counting ticker symbols alone. Symbols with missing or invalid ISIN would fail closed; all held identities passed.",
+        "Every held symbol is mapped through a checksum-valid ISIN to its validated NSE issuer code (`ISIN[3:7]`). Company counts and concentration below aggregate securities sharing an issuer code, rather than counting ticker symbols alone. Symbols with missing or invalid ISIN would fail closed; all held identities passed. The validated symbol/issuer counts cover the panel context's full validated security-ID map, so a mapped symbol need not be held in every replay.",
         "",
-        "| Panel | Cost | Validated symbols / issuers | Avg symbols / issuers held | Max symbols / issuers held | Max allocation positions | Max symbol conc % | Max issuer conc % | Max symbol / issuer multi-allocation holdings |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "The rotating experiment applies the two-per-Industry-per-sleeve label on the static October 2026 Industry snapshot and does not apply the pooled planner's 25% portfolio sector cap. The maximum sector/industry proxy concentration column is a descriptive diagnostic on raw daily holdings, not an enforced limit.",
+        "",
+        "| Panel | Cost | Validated symbols / issuers | Avg symbols / issuers held | Max symbols / issuers held | Max allocation positions | Max symbol conc % | Max issuer conc % | Max sector/industry proxy conc % | Max symbol / issuer multi-allocation holdings |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for panel_id in PANEL_ORDER:
         for cost in COSTS:
@@ -507,6 +509,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
                 f"{ident['maximum_unique_symbols_held']} / {ident['maximum_unique_issuers_held']} | "
                 f"{_fmt(ident['average_allocation_positions_held'])} avg / {ident['maximum_allocation_positions_held']} max | "
                 f"{_fmt(ident['maximum_symbol_concentration_pct'])} | {_fmt(ident['maximum_issuer_concentration_pct'])} | "
+                f"{_fmt(ident['maximum_sector_and_industry_proxy_concentration_pct'])} | "
                 f"{ident['maximum_symbols_held_in_multiple_allocations']} / {ident['maximum_issuers_held_in_multiple_allocations']} |"
             )
     lines += [
@@ -590,7 +593,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
             )
         lines += [
             "",
-            "| Concurrent allocations (daily) | Symbol-days | Net contribution ₹ | Share of total NAV change % | Mean symbol exposure ₹ |",
+            "| Concurrent allocations (daily) | Symbol-days | Net contribution ₹ | Share of total NAV change % | Mean aggregate bucket exposure per day ₹ |",
             "|---:|---:|---:|---:|---:|",
         ]
         for bucket, item in multi[
@@ -598,7 +601,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         ].items():
             lines.append(
                 f"| {bucket} | {item['symbol_days']} | {_fmt(item['net_pnl_contribution_inr'], 0)} | "
-                f"{_fmt(item['share_of_total_nav_change_pct'])} | {_fmt(item['mean_symbol_exposure_inr'], 0)} |"
+                f"{_fmt(item['share_of_total_nav_change_pct'])} | {_fmt(item['mean_aggregate_bucket_exposure_per_day_inr'], 0)} |"
             )
         lines += [
             "",
@@ -708,7 +711,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         "- `rotation_allocations_multi_allocation_profitability.csv` — trip, daily-contribution and symbol-lifetime overlap metrics",
         "- `rotation_allocations_repeat_qualification.csv` — repeated qualification, accumulation, combination, entry-type and open-position metrics",
         "",
-        "These are retrospective exploratory diagnostics on reconstructed history, with incomplete point-in-time membership and static October 2026 Industry classification used as the sector cap proxy. Payment/cost, corporate-action, gap-mark and execution assumptions are identical to the main rotation experiment and every replay hash is verified against that evidence. Repeated qualification and accumulation are observational associations, not causal effects or a promoted rule.",
+        "These are retrospective exploratory diagnostics on reconstructed history, with incomplete point-in-time membership and static October 2026 Industry classification used for the two-per-industry-per-sleeve label and reported sector-proxy concentration diagnostics (no portfolio-wide 25% sector cap is applied in the rotating experiment). Payment/cost, corporate-action, gap-mark and execution assumptions are identical to the main rotation experiment and every replay hash is verified against that evidence. Repeated qualification and accumulation are observational associations, not causal effects or a promoted rule.",
     ]
     return "\n".join(lines) + "\n"
 
