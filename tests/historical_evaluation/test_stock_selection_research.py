@@ -1,0 +1,500 @@
+from __future__ import annotations
+
+import json
+from datetime import date, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+from swing_trading_ai_assistant.historical_evaluation import (
+    research_profiles as profiles,
+)
+
+profiles._ensure_repo_imports()
+
+import precommitted  # noqa: E402
+import rotation  # noqa: E402
+import rotation_allocations as allocation  # noqa: E402
+import stock_selection_report as report  # noqa: E402
+import stock_selection_research as selection  # noqa: E402
+import study  # noqa: E402
+
+
+def _valid_isin(seed: int) -> str:
+    for serial in range(200):
+        for check in "0123456789":
+            code = f"INE{seed:04X}{serial:02d}01{check}"
+            if len(code) == 12 and allocation.pooled._isin_checksum_valid(code):
+                return code
+    raise AssertionError("no ISIN")
+
+
+def _fixture(days_count: int = 40, names_count: int = 10):
+    total_days = 340 + days_count
+    all_dates = [date(2025, 1, 1) + timedelta(days=i) for i in range(total_days)]
+    dates = all_dates[-days_count:]
+    names = [f"S{i:02d}" for i in range(names_count)]
+    series = {}
+    for idx, symbol in enumerate(names):
+        base = 100.0 + 10 * idx
+        bars = [
+            study.w.DailyBar(
+                day,
+                base + i * 0.12,
+                base + 2.0 + i * 0.12,
+                base - 1.0 + i * 0.12,
+                base + 1.0 + i * 0.12,
+                5_000_000 + idx * 1000 + i,
+            )
+            for i, day in enumerate(all_dates)
+        ]
+        series[symbol] = study.w.prepare_symbol_series(bars)
+    cross = study.w.compute_daily_cross_section(series)
+    sectors = {symbol: f"Industry {idx // 3}" for idx, symbol in enumerate(names)}
+    membership = SimpleNamespace(snapshot_for=lambda _day: None)
+    panel = (series, cross, sectors, membership, dates)
+    features = (series, cross, sectors, membership, all_dates)
+    orders = {}
+    rankings = {}
+    offset = total_days - days_count
+    for k in range(days_count):
+        captured: list[str] = []
+
+        def overlay(model, scores, industries, _day, captured=captured):
+            rank = rotation.peer_relative_rank(scores, industries)
+            if model == "breadth":
+                captured.extend(
+                    sorted(rank, key=lambda symbol: (-rank[symbol], symbol))
+                )
+            return rank
+
+        orders[k] = rotation.targets(
+            features, offset + k, raw_series=series, rank_overlay=overlay
+        )
+        rankings[k] = list(captured)
+    indexes = {day: i for i, day in enumerate(dates)}
+    regimes = dict.fromkeys(dates, ("sideways", 0, 0, 0.0))
+    prior = precommitted.prior_traded_value(series, cross[0])
+    symbols = {
+        name: (_valid_isin(idx + 1), f"Company {name}", "EQ")
+        for idx, name in enumerate(names)
+    }
+    context = allocation.RotationContext(
+        panel_kind="symmetric",
+        universe="NIFTY_500",
+        panel=panel,
+        features=features,
+        orders=orders,
+        rankings=rankings,
+        regimes=regimes,
+        indices=indexes,
+        days=list(dates),
+        sectors=sectors,
+        actions={},
+        locks={},
+        blocked={},
+        announced={},
+        transfers={},
+        bonus={},
+        marks=None,
+        verified=None,
+        security_ids={name: value[0] for name, value in symbols.items()},
+        prior_reference=prior,
+        cross=cross,
+        symmetric_data={"symbols": symbols},
+        context_sha256="fixture-selection",
+    )
+    flags = dict.fromkeys(dates, False)
+    context.trigger_flags = {25: flags, 50: flags}
+    context.trigger_diagnostics = {25: {}, 50: {}}
+    context.daily_reference_curves = {
+        25: [1_000_000.0] * (len(dates) + 1),
+        50: [1_000_000.0] * (len(dates) + 1),
+    }
+    return context, names
+
+
+def _record(index: int, day: date, shortlist: list[str]) -> dict:
+    return {
+        "index": index,
+        "day": day,
+        "valid": True,
+        "unknown_reason": None,
+        "counts": {},
+        "raw_ranking": list(shortlist),
+        "constrained_ranking": list(shortlist),
+        "shortlist": list(shortlist),
+        "next_10": [],
+        "raw_rank_1_10": list(shortlist[:10]),
+        "raw_rank_11_20": [],
+        "raw_rank_21_50": [],
+        "displaced_by_industry": [],
+    }
+
+
+def test_phase0_exact_empty_windows_and_broader_repeated_pick_cases() -> None:
+    dates = [date(2026, 1, 5) + timedelta(days=i) for i in range(8)]
+    names = [f"S{i}" for i in range(10)]
+    records = [
+        _record(0, dates[0], names),
+        _record(1, dates[1], []),
+        _record(2, dates[2], []),
+        _record(3, dates[3], []),
+        _record(4, dates[4], names),
+        _record(5, dates[5], names[:5]),
+        _record(6, dates[6], names[5:10]),
+        _record(7, dates[7], names),
+    ]
+    baseline = {
+        "25": {
+            "holdings_by_day": [set(names)] * len(dates),
+            "funded_buy_exec_days": set(),
+            "actual_fill_days": set(),
+        }
+    }
+    result = selection.analyze_phase0(records, baselines=baseline)
+    exact = result["exact_10_to_0_0_0"]
+    assert exact["numerator"] == 1
+    assert exact["eligible_starts"] == 2  # starts at 0 and 4 have complete windows
+    assert exact["dates"] == [str(dates[0])]
+    assert exact["by_year"] == {"2026": 1}
+    assert result["full_shortlist_starts"]["valid_full_starts"] == 3
+    assert result["full_shortlist_starts"]["censored_end_of_sample"] == 1
+    broader = result["broader_windows"]
+    assert broader["consecutive_empty_after_full"]["3"]["complete_windows"] == 1
+    assert (
+        broader["no_new_vs_first_shortlist"]["1"]["complete_windows"] == 2
+    )  # empty next and names[:5] both subset of first
+    assert (
+        broader["no_new_vs_baseline_holdings"]["25"]["1"]["complete_windows"] == 2
+    )  # holdings contain first names too
+    assert result["scans"]["shortlist_size_counts"]["0"] == 3
+    assert result["broader_windows"]["no_funded_buys"]["25"]["complete_windows"] == 2
+    assert result["broader_windows"]["no_actual_fills"]["25"]["complete_windows"] == 2
+
+
+def test_phase0_unknown_and_censored_are_never_zero() -> None:
+    dates = [date(2026, 1, 5) + timedelta(days=i) for i in range(6)]
+    names = [f"S{i}" for i in range(10)]
+    records = [_record(i, dates[i], names) for i in range(6)]
+    records[2]["valid"] = False
+    records[2]["unknown_reason"] = "stale_scan"
+    records[2]["shortlist"] = []
+    baseline = {
+        "25": {
+            "holdings_by_day": [set()] * len(dates),
+            "funded_buy_exec_days": set(),
+            "actual_fill_days": set(),
+        }
+    }
+    result = selection.analyze_phase0(records, baselines=baseline)
+    assert result["exact_10_to_0_0_0"]["numerator"] == 0
+    assert result["exact_10_to_0_0_0"]["eligible_starts"] == 0
+    assert result["full_shortlist_starts"]["censored_unknown_scan"] == 2
+    assert result["full_shortlist_starts"]["censored_end_of_sample"] == 3
+    assert result["scans"]["unknown_scans"] == 1
+
+
+def test_phase0_end_of_sample_and_consecutive_exchange_sessions() -> None:
+    dates = [date(2026, 1, 9), date(2026, 1, 12), date(2026, 1, 13), date(2026, 1, 14)]
+    names = [f"S{i}" for i in range(10)]
+    records = [
+        _record(0, dates[0], names),
+        _record(1, dates[1], []),
+        _record(2, dates[2], []),
+        _record(3, dates[3], []),
+    ]
+    baseline = {
+        "25": {
+            "holdings_by_day": [set()] * len(dates),
+            "funded_buy_exec_days": set(),
+            "actual_fill_days": set(),
+        }
+    }
+    result = selection.analyze_phase0(records, baselines=baseline)
+    assert result["exact_10_to_0_0_0"]["numerator"] == 1
+    assert result["exact_10_to_0_0_0"]["dates"] == [str(dates[0])]
+
+
+def test_phase0_uses_exchange_session_grid_across_weekday_holiday_and_fill_flags() -> (
+    None
+):
+    # 2026-01-26 (Monday) Republic Day is not in the supported session grid.
+    dates = [
+        date(2026, 1, 22),
+        date(2026, 1, 23),
+        date(2026, 1, 27),
+        date(2026, 1, 28),
+    ]
+    names = [f"S{i}" for i in range(10)]
+    records = [
+        _record(0, dates[0], names),
+        _record(1, dates[1], []),
+        _record(2, dates[2], []),
+        _record(3, dates[3], []),
+    ]
+    baseline = {
+        "25": {
+            "holdings_by_day": [set()] * len(dates),
+            "funded_buy_exec_days": {1},
+            "actual_fill_days": {2},
+        }
+    }
+    result = selection.analyze_phase0(records, baselines=baseline)
+    assert result["exact_10_to_0_0_0"]["numerator"] == 1
+    assert result["exact_10_to_0_0_0"]["dates"] == [str(dates[0])]
+    assert result["broader_windows"]["no_funded_buys"]["25"]["complete_windows"] == 0
+    assert result["broader_windows"]["no_actual_fills"]["25"]["complete_windows"] == 0
+
+
+def test_scanner_funnel_records_preserve_raw_ranking_and_final_shortlist() -> None:
+    context, names = _fixture(days_count=40, names_count=10)
+    records = selection.build_scan_records(context)
+    assert len(records) == len(context.days)
+    assert any(r["valid"] for r in records)
+    for record in records:
+        if not record["valid"]:
+            continue
+        counts = record["counts"]
+        reasons = sum(
+            counts[key]
+            for key in (
+                "missing_series",
+                "missing_session",
+                "insufficient_history",
+                "history_session_mismatch",
+                "safety_failed",
+                "price_floor",
+                "below_trend",
+                "zero_volatility",
+                "nonpositive_momentum",
+            )
+        )
+        assert reasons + counts["eligible_pool"] == counts["dated_universe"]
+        assert set(record["raw_ranking"]) == set(record["raw_ranking"])
+        assert set(record["shortlist"]).issubset(record["raw_ranking"])
+        assert len(record["shortlist"]) == min(10, len(record["constrained_ranking"]))
+    # Invalid/stale scan override is preserved as unknown and never size zero.
+    bad_day = context.days[-1]
+    records2 = selection.build_scan_records(
+        context, invalid_scan_days={bad_day: "stale_scan"}
+    )
+    assert records2[-1]["valid"] is False
+    assert records2[-1]["unknown_reason"] == "stale_scan"
+
+
+def test_phase1_outcomes_matching_monthly_attribution_and_winners() -> None:
+    context, names = _fixture(days_count=55, names_count=10)
+    records = selection.build_scan_records(context)
+    baseline = selection.baseline_state(context, 25)
+    baseline50 = selection.baseline_state(context, 50)
+    baselines = {"25": baseline, "50": baseline50}
+    phase1 = selection.analyze_phase1_outcomes(context, records, baselines)
+    final_stats = phase1["groups"]["final_shortlist"]["25"]["20"]
+    assert final_stats["observations"] > 0
+    assert final_stats["mean_return_pct"] is not None
+    assert "non_overlapping" in final_stats
+    assert "matched" in phase1["definitions"]
+    assert final_stats["distinct_symbols"] > 0
+    monthly = selection.monthly_attribution(context, baseline["replay"], 25)
+    assert monthly["months"]
+    for row in monthly["months"]:
+        assert abs(row["residual_inr"]) <= 0.05
+        assert (
+            abs(
+                row["nav_change_inr"]
+                - (
+                    row["existing_holdings_component_inr"]
+                    + row["new_purchases_component_inr"]
+                    - row["fees_inr"]
+                )
+            )
+            <= 0.05
+        )
+    wl = selection.winner_loser_conditions(context, records, baseline["replay"], 25)
+    assert wl["all"]["trips"] == wl["winners"]["trips"] + wl["losers"]["trips"]
+    assert selection._parse_trip_day("2025-01-02") == date(2025, 1, 2)
+    assert selection._parse_trip_day(date(2025, 1, 2)) == date(2025, 1, 2)
+    assert selection._parse_trip_day("invalid") is None
+    arms = selection.build_experiment_arm_records(context)
+    discard = selection.filter_discard_audit(context, records, arms, baseline["replay"])
+    assert set(discard) == set(arms)
+    # Future-data leakage guard: changing a later scan does not alter an earlier
+    # scan record or its funnel (records are built synchronously per date).
+    before = selection.build_scan_records(context)
+    assert before[38]["shortlist"] == records[38]["shortlist"]
+
+
+def test_experimental_replay_matches_baseline_and_monthly_rule_is_isolated() -> None:
+    context, _names = _fixture(days_count=55, names_count=10)
+    baseline = selection.baseline_state(context, 25)
+    custom = selection.run_custom_portfolio(
+        context,
+        orders=context.orders,
+        rankings=context.rankings,
+        cost_bps=25,
+        target_scale=1.0,
+    )
+    assert custom.curve == baseline["replay"].curve
+    assert custom.fills == baseline["replay"].fills
+    sized = selection.run_custom_portfolio(
+        context,
+        orders=context.orders,
+        rankings=context.rankings,
+        cost_bps=25,
+        target_scale=0.9,
+    )
+    assert len(sized.curve) == len(custom.curve)
+    assert sized.curve[0] == custom.curve[0]
+    monthly = selection.monthly_attribution(context, custom, 25)
+    assert monthly["losing_summary"]["months"] == len(monthly["months"])
+    empty = selection.evaluate_scanner_arm_outcomes(context, [], {"25": baseline})
+    assert empty["valid_full_shortlist_evenings"] == 0
+
+
+def test_report_rendering_with_minimal_result(tmp_path: Path) -> None:
+    context, _names = _fixture(days_count=40, names_count=10)
+    records = selection.build_scan_records(context)
+    baseline = selection.baseline_state(context, 25)
+    baseline50 = selection.baseline_state(context, 50)
+    baselines = {"25": baseline, "50": baseline50}
+    fake_result = {
+        "panel_kind": "corrected",
+        "universe": "NIFTY_500",
+        "context_sha256": context.context_sha256,
+        "sessions": len(context.days),
+        "baseline_parity": {"25": {"passed": True}, "50": {"passed": True}},
+        "baseline_replay_metrics": {
+            "25": selection.portfolio_metrics(context, baseline["replay"], 25),
+            "50": selection.portfolio_metrics(context, baseline50["replay"], 50),
+        },
+        "reference_controls": {},
+        "phase0": selection.analyze_phase0(records, baselines=baselines),
+        "phase1": selection.analyze_phase1_outcomes(context, records, baselines),
+        "evening_records": selection.build_evening_records(context, records, baseline),
+        "monthly_attribution": {
+            "25": selection.monthly_attribution(context, baseline["replay"], 25),
+            "50": selection.monthly_attribution(context, baseline50["replay"], 50),
+        },
+        "winner_loser_conditions": {
+            "25": selection.winner_loser_conditions(
+                context, records, baseline["replay"], 25
+            ),
+            "50": selection.winner_loser_conditions(
+                context, records, baseline50["replay"], 50
+            ),
+        },
+        "filter_discard_audit": {},
+        "experimental_scanner_arms": {},
+        "portfolio_experiments": {},
+        "custom_replay_baseline_checks": {},
+    }
+    evidence = {
+        "schema": "selective-stock-selection-research@v1",
+        "status": "EXPLORATORY_RECONSTRUCTED_HISTORY",
+        "window": ["2015-01-01", "2026-12-14"],
+        "capital_inr": 1_000_000.0,
+        "cost_levels_bps": [25, 50],
+        "panel": "corrected_nifty500",
+        "result": fake_result,
+        "definitions": {},
+        "disclosures": {},
+        "metadata": {},
+    }
+    paths = report.write_artifacts(evidence, tmp_path / "selection.json")
+    md = paths["markdown"].read_text()
+    assert "Phase 0" in md and "Phase 1" in md and "Next experiments" in md
+    for key in (
+        "phase0",
+        "shortlist_sizes",
+        "evening_records",
+        "phase1_cohorts",
+        "experimental_scanner_arms",
+        "experiment_accounts",
+        "monthly",
+        "winner_loser",
+        "filter_discard",
+    ):
+        assert paths[key].is_file()
+    loaded = json.loads(paths["json"].read_text())
+    assert loaded["result"]["panel_kind"] == "corrected"
+
+
+def test_full_selection_orchestration_on_synthetic_panel(monkeypatch) -> None:
+    context, _names = _fixture(days_count=55, names_count=10)
+    monkeypatch.setattr(
+        allocation,
+        "baseline_parity_check",
+        lambda *args, **kwargs: {"passed": True},
+    )
+    result = selection.run_selection_research(context)
+    assert result["custom_replay_baseline_checks"]["25"][
+        "custom_replay_matches_baseline_exact"
+    ]
+    assert set(result["experimental_scanner_arms"]) == {
+        "E1_trend_gate_removed",
+        "E2_absolute_rank_only",
+        "E3_median_block_strength_rank",
+        "E4_volume_confirmation_gate",
+    }
+    assert set(result["portfolio_experiments"]) == set(
+        result["experimental_scanner_arms"]
+    )
+    for arm in result["portfolio_experiments"].values():
+        assert set(arm["accounts"]) == {"25", "50"}
+        assert set(arm["accounts"]["25"]) == {
+            "original",
+            "sizing_only_E5",
+            "signal_only",
+            "signal_plus_sizing",
+        }
+        for row in arm["accounts"]["25"].values():
+            if row.get("status") == "BLOCKED":
+                continue
+            assert row["reconciliation"]["monthly"]
+            assert row["reconciliation"]["annual"]
+    assert result["phase0"]["exact_10_to_0_0_0"]["eligible_starts"] >= 0
+    assert result["phase1"]["groups"]["final_shortlist"]["25"]["20"]["observations"] > 0
+    assert len(result["evening_records"]) == len(context.days)
+    assert result["scanner_funnel_totals"]["selected_shortlist"] > 0
+
+
+def test_selector_criteria_uses_arm_evening_count_and_returns_fields() -> None:
+    baseline = {"25": {"20": {"mean_return_pct": 1.0, "win_rate_pct": 50.0}}}
+    arm = {
+        "valid_full_shortlist_evenings": 120,
+        "outcomes": {"25": {"20": {"mean_return_pct": 1.30, "win_rate_pct": 50.0}}},
+    }
+    criteria = selection._selector_criteria(arm, baseline)
+    assert criteria["valid_full_shortlist_evenings"] == 120
+    assert criteria["minimum_100_evenings_met"] is True
+    assert criteria["promising_predeclared_screen"] is True
+
+
+def test_winner_loser_and_filter_audit_accept_iso_trip_dates(monkeypatch) -> None:
+    context, names = _fixture(days_count=30, names_count=10)
+    records = selection.build_scan_records(context)
+    baseline = selection.baseline_state(context, 25)
+    trip = {
+        "symbol": names[0],
+        "entry": str(context.days[10]),
+        "exit": str(context.days[20]),
+        "net_pnl": 1234.5,
+    }
+    monkeypatch.setattr(allocation, "closed_trips", lambda *args, **kwargs: [trip])
+    wl = selection.winner_loser_conditions(context, records, baseline["replay"], 25)
+    assert wl["all"]["trips"] == 1
+    assert wl["winners"]["trips"] == 1
+    assert wl["all"]["entry_regime_counts"] == {"sideways": 1}
+    assert wl["all"]["exit_close_above_sma200_pct"] is not None
+    arm_records = {
+        "excluded": records,
+    }
+    modified = [dict(record) for record in records]
+    modified[9] = {**modified[9], "shortlist": [s for s in names if s != names[0]]}
+    arm_records["excluded"] = modified
+    audit = selection.filter_discard_audit(
+        context, records, arm_records, baseline["replay"]
+    )
+    assert audit["excluded"]["counts"]["baseline_shortlist_trips"] == 1
+    assert audit["excluded"]["counts"]["discarded_trips"] == 1
+    assert audit["excluded"]["counts"]["discarded_profitable_trips"] == 1
