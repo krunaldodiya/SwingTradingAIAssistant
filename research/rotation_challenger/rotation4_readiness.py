@@ -1103,6 +1103,12 @@ def load_ledger(path: Path) -> dict[str, Any]:
     path = Path(path)
     if path.is_symlink() or not path.is_file():
         raise ReadinessError("LEDGER_UNAVAILABLE")
+    parent = path.parent
+    if parent.is_symlink() or not parent.is_dir():
+        raise ReadinessError("LEDGER_UNAVAILABLE")
+    parent_info = parent.stat()
+    if parent_info.st_uid != os.getuid() or parent_info.st_mode & 0o077:
+        raise ReadinessError("LEDGER_PERMISSIONS_UNSAFE")
     info = path.stat()
     if info.st_mode & 0o777 != 0o600:
         raise ReadinessError("LEDGER_PERMISSIONS_UNSAFE")
@@ -1469,7 +1475,11 @@ def reconcile_fill(  # noqa: C901
     if int(order.get("filled_shares", 0)) + shares > int(order["quantity"]):
         raise ReadinessError("FILL_EXCEEDS_ORDER", fill_id)
     price = _int_paise(fill.get("price_paise"), "fill price", minimum=1)
-    if order["side"] == "BUY" and price > int(order["limit_price_paise"]):
+    if (
+        order["side"] == "BUY"
+        and order.get("origin") != "manual_strategy_trade"
+        and price > int(order["limit_price_paise"])
+    ):
         raise ReadinessError("FILL_ABOVE_LIMIT", fill_id)
     net_cash = _int_paise(fill.get("net_cash_paise"), "fill net cash", minimum=1)
     allocation = order["allocation"]
@@ -1585,6 +1595,7 @@ def reconcile_manual_strategy_trade(  # noqa: C901
     net_cash_paise: int,
     source_receipt: str,
     snapshot: BrokerSnapshot,
+    request_time: datetime | None = None,
     session: str | None = None,
 ) -> dict[str, Any]:
     """Reconcile an explicitly attributed real/manual strategy trade from read-only evidence."""
@@ -1616,6 +1627,33 @@ def reconcile_manual_strategy_trade(  # noqa: C901
         raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID")
     if snapshot.account_id != ledger["account_id"]:
         raise ReadinessError("MANUAL_TRADE_ACCOUNT_MISMATCH", snapshot.account_id)
+    if any(
+        returned != snapshot.account_id for returned in snapshot.returned_account_ids
+    ):
+        raise ReadinessError("MANUAL_TRADE_ACCOUNT_MISMATCH", snapshot.account_id)
+    verified_snapshot = verify_snapshot(snapshot, ledger["account_id"])
+    if verified_snapshot["status"] != "VERIFIED":
+        raise ReadinessError(
+            "MANUAL_TRADE_SNAPSHOT_INVALID",
+            ",".join(verified_snapshot["blockers"][:3]),
+        )
+    try:
+        observed_at = _now_aware(snapshot.observed_at, "snapshot observed_at")
+    except ReadinessError as exc:
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_at") from exc
+    if snapshot.trades.status != "OK" or not snapshot.trades.pagination_complete:
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "trades_status")
+    if snapshot.trades.limitation or snapshot.trades.limitations:
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "trades_limitations")
+    session_day = _date_parse(session, "manual trade session") if session else None
+    if session_day is not None and observed_at.astimezone(IST).date() < session_day:
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_before_trade")
+    if request_time is not None:
+        now = _now_aware(request_time, "request_time")
+        if observed_at > now + timedelta(seconds=1):
+            raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_future")
+        if observed_at.astimezone(IST).date() != now.astimezone(IST).date():
+            raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_stale")
     matches = [
         row
         for row in snapshot.trades.rows
@@ -1629,6 +1667,25 @@ def reconcile_manual_strategy_trade(  # noqa: C901
     ]
     if len(matches) != 1:
         raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", trade_id)
+    matching_orders = [
+        row
+        for row in snapshot.orders.rows
+        if str(row.get("order_id")) == order_id
+        and str(row.get("symbol")) == symbol
+        and str(row.get("side") or "").upper() == side
+        and str(row.get("exchange") or "").upper() == "NSE"
+    ]
+    if len(matching_orders) != 1:
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", order_id)
+    order_evidence = matching_orders[0]
+    order_status = str(order_evidence.get("status") or "").upper()
+    if order_status not in TERMINAL_ORDER_STATES:
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", "order_not_terminal")
+    if (
+        int(order_evidence.get("quantity", 0)) < shares
+        or int(order_evidence.get("filled_quantity", 0)) < shares
+    ):
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", "order_quantity")
     net_cash = _int_paise(net_cash_paise, "manual trade net cash", minimum=1)
     gross = price * shares
     if side == "BUY" and net_cash < gross:
@@ -1667,6 +1724,7 @@ def reconcile_manual_strategy_trade(  # noqa: C901
         None,
     )
     if existing_order is None:
+        order_quantity = max(shares, int(order_evidence.get("quantity", 0)))
         submit_simulated_order(
             candidate,
             order_id=order_id,
@@ -1674,13 +1732,15 @@ def reconcile_manual_strategy_trade(  # noqa: C901
             symbol=symbol,
             isin=isin,
             side=side,
-            quantity=shares,
+            quantity=order_quantity,
             limit_price_paise=price if side == "BUY" else None,
             session=session,
             origin="manual_strategy_trade",
             source_receipt=source_receipt,
         )
     else:
+        if existing_order.get("origin") != "manual_strategy_trade":
+            raise ReadinessError("MANUAL_TRADE_ORDER_ORIGIN_MISMATCH", order_id)
         if (
             existing_order.get("allocation") != allocation
             or existing_order.get("symbol") != symbol
@@ -2218,6 +2278,14 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             differences.append(f"fill_event_field:{fill_id}:lot_id")
         if event.get("source_receipt") != fill.get("source_receipt"):
             differences.append(f"fill_event_field:{fill_id}:source_receipt")
+        expected_event_unsettled = (
+            fill.get("shares") if fill.get("side") == "BUY" else 0
+        )
+        if (
+            event.get("unsettled_shares", expected_event_unsettled)
+            != expected_event_unsettled
+        ):
+            differences.append(f"fill_event_field:{fill_id}:unsettled_shares")
         order_id = fill.get("order_id")
         if order_id not in orders:
             differences.append(f"fill_unknown_order:{fill_id}")
@@ -3320,11 +3388,18 @@ def selective_targets(
     holdings_by_symbol: Mapping[str, int],
     veto: set[str],
     cost_bps: int = 25,
+    exchange_sessions: Sequence[str] | None = None,
+    strict_calendar: bool = False,
 ) -> dict[str, Any]:
     """Reuse the exact reference rules for four-session Selective Sizing."""
     if cost_bps not in STRESS_BPS_BY_COST:
         raise ReadinessError("UNSUPPORTED_COST_SCENARIO")
-    state, history = _reference_history_state(scan, cost_bps)
+    state, history = _reference_history_state(
+        scan,
+        cost_bps,
+        exchange_sessions=exchange_sessions,
+        strict_calendar=strict_calendar,
+    )
     if state is None:
         raise ReadinessError("REFERENCE_HISTORY_INSUFFICIENT")
     ranking = list(scan.ranking)
@@ -3883,6 +3958,19 @@ def _ledger_strategy_holdings_for(
     return dict(holdings)
 
 
+def _ledger_settled_strategy_holdings_for(
+    ledger: Mapping[str, Any], allocation: str
+) -> dict[str, int]:
+    settled: Counter[str] = Counter()
+    for lot in ledger["strategy_lots"]:
+        if lot["allocation"] == allocation:
+            settled_sq = max(
+                0, int(lot["shares"]) - int(lot.get("unsettled_shares", 0))
+            )
+            settled[lot["symbol"]] += settled_sq
+    return dict(settled)
+
+
 def run_review(  # noqa: C901
     ledger: Mapping[str, Any],
     snapshot: BrokerSnapshot,
@@ -4061,6 +4149,8 @@ def run_review(  # noqa: C901
                 holdings_by_symbol=holdings,
                 veto=veto,
                 cost_bps=cost_bps,
+                exchange_sessions=evidence.exchange_sessions,
+                strict_calendar=True,
             )
             plan = plan_active_allocation(
                 allocation=active_key,
@@ -4070,7 +4160,14 @@ def run_review(  # noqa: C901
                 pending_buys=dict(pending_buys),
                 pending_sells=dict(pending_sells),
                 settled_sellable_by_symbol={
-                    symbol: int(row.get("settled_shares", 0))
+                    symbol: min(
+                        int(row.get("settled_shares", 0)),
+                        int(
+                            _ledger_settled_strategy_holdings_for(
+                                ledger, active_key
+                            ).get(symbol, 0)
+                        ),
+                    )
                     for symbol, row in reconcile["snapshot_check"][
                         "holdings_by_symbol"
                     ].items()
@@ -4132,9 +4229,28 @@ def run_review(  # noqa: C901
                     and lot.get("symbol") == symbol
                 }
             )
+            active_unsettled = sum(
+                int(lot.get("unsettled_shares", 0))
+                for lot in ledger.get("strategy_lots", [])
+                if lot.get("allocation") == allocation_key
+                and lot.get("symbol") == symbol
+            )
+            active_settled = max(0, int(row.get("held_shares", 0)) - active_unsettled)
+            broker_settled = int(
+                (
+                    reconcile["snapshot_check"]["holdings_by_symbol"].get(symbol) or {}
+                ).get("settled_shares", 0)
+            )
             row_report = {
                 **row,
                 "symbol": symbol,
+                "settled_shares": active_settled,
+                "unsettled_shares": active_unsettled,
+                "sellable_shares": max(
+                    0,
+                    min(active_settled, broker_settled)
+                    - int(row.get("pending_sell_shares", 0)),
+                ),
                 "exchange": security.exchange if security else "NSE",
                 "isin": security.isin if security else None,
                 "industry": security.industry if security else None,
@@ -4594,6 +4710,8 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
         "Target",
         "Requested",
         "Planned",
+        "Unsettled",
+        "Sellable",
         "Result",
         "Status",
     ]
@@ -4609,6 +4727,8 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
                 _cell(row.get("target_shares")),
                 _cell(row.get("requested_change")),
                 _cell(row.get("planned_change")),
+                _cell(row.get("unsettled_shares")),
+                _cell(row.get("sellable_shares")),
                 _cell(row.get("resulting_quantity")),
                 str(row.get("status")),
             ]
@@ -4621,6 +4741,8 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
                 "EXTERNAL",
                 "HOLD_EXTERNAL",
                 _cell(row.get("shares")),
+                "-",
+                "-",
                 "-",
                 "-",
                 "-",
@@ -4717,7 +4839,9 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
         sections.append("")
     simulated_orders = (report.get("simulation") or {}).get("orders") or []
     if simulated_orders:
-        sections.append("## Simulated ledger orders (never submitted to broker)")
+        sections.append(
+            "## Simulated ledger orders / reconciled manual orders (never submitted to broker)"
+        )
         simulated_rows = [
             [
                 str(row.get("order_id")),

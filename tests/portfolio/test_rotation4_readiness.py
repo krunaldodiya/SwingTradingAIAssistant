@@ -1087,11 +1087,7 @@ def test_review_blocked_paths_keep_unknown_quantities_null_and_preserve_warnings
     assert "GTT_STATUS_UNAVAILABLE" in blocked["blockers"]
     assert blocked["manual_entry_table"] == []
     assert all(row["planned_change"] is None for row in blocked["holdings"])
-    assert (
-        "GTT_STATUS_UNAVAILABLE" in blocked["warnings"]
-        or "no events" in blocked["warnings"]
-        or True
-    )
+    assert all(row["action"] == "NOT_ASSESSED" for row in blocked["holdings"])
     # notice arriving during calculation invalidates quantities
     changed = _evidence(
         scan=_scan(
@@ -3030,7 +3026,20 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         "price_paise": 10_000,
         "exchange": "NSE",
     }
-    trade_snapshot = _snapshot(trades=readiness.SectionRead(status="OK", rows=(trade,)))
+    order_row = {
+        "order_id": "manual-order-1",
+        "symbol": "TCS",
+        "side": "BUY",
+        "status": "COMPLETE",
+        "quantity": 2,
+        "filled_quantity": 2,
+        "pending_quantity": 0,
+        "exchange": "NSE",
+    }
+    trade_snapshot = _snapshot(
+        trades=readiness.SectionRead(status="OK", rows=(trade,)),
+        orders=readiness.SectionRead(status="OK", rows=(order_row,)),
+    )
     applied = readiness.reconcile_manual_strategy_trade(
         ledger,
         trade=trade,
@@ -3078,7 +3087,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
             isin=SECURITIES["TCS"].isin,
             net_cash_paise=20_040,
             source_receipt="contract-note-1",
-            snapshot=_snapshot(),
+            snapshot=_snapshot(trades=readiness.SectionRead(status="OK", rows=())),
             session=OPENING,
         )
     # A reconciled manual fill remains a verified holding, never labeled simulated.
@@ -3126,7 +3135,22 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         "exchange": "NSE",
     }
     bad_snapshot = _snapshot(
-        trades=readiness.SectionRead(status="OK", rows=(bad_trade,))
+        trades=readiness.SectionRead(status="OK", rows=(bad_trade,)),
+        orders=readiness.SectionRead(
+            status="OK",
+            rows=(
+                {
+                    "order_id": "manual-sell-fail-order",
+                    "symbol": "TCS",
+                    "side": "SELL",
+                    "status": "COMPLETE",
+                    "quantity": 2,
+                    "filled_quantity": 2,
+                    "pending_quantity": 0,
+                    "exchange": "NSE",
+                },
+            ),
+        ),
     )
     before = json.dumps(ledger, sort_keys=True)
     with pytest.raises(readiness.ReadinessError, match="SELL_EXCEEDS_SETTLED_SHARES"):
@@ -3616,3 +3640,328 @@ def test_cash_change_digest_normalizes_timestamp_and_replays(tmp_path):
     assert (
         readiness.replay_ledger(readiness.load_ledger(path))["status"] == "REPLAY_MATCH"
     )
+
+
+def test_manual_trade_rejects_bad_snapshots_and_colliding_simulated_order(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    trade = {
+        "trade_id": "manual-t2",
+        "order_id": "manual-o2",
+        "symbol": "TCS",
+        "side": "BUY",
+        "quantity": 2,
+        "price_paise": 10_000,
+        "exchange": "NSE",
+    }
+    order_row = {
+        "order_id": "manual-o2",
+        "symbol": "TCS",
+        "side": "BUY",
+        "status": "COMPLETE",
+        "quantity": 2,
+        "filled_quantity": 2,
+        "pending_quantity": 0,
+        "exchange": "NSE",
+    }
+    for bad_trades in (
+        readiness.SectionRead(status="FAILED", rows=(trade,)),
+        readiness.SectionRead(status="TRUNCATED", rows=(trade,)),
+        readiness.SectionRead(status="NULL", rows=()),
+        readiness.SectionRead(
+            status="OK", rows=(trade,), limitations=("TRADES_TRUNCATED",)
+        ),
+    ):
+        with pytest.raises(
+            readiness.ReadinessError, match="MANUAL_TRADE_SNAPSHOT_INVALID"
+        ):
+            readiness.reconcile_manual_strategy_trade(
+                ledger,
+                trade=trade,
+                allocation="0",
+                isin=SECURITIES["TCS"].isin,
+                net_cash_paise=20_040,
+                source_receipt="note",
+                snapshot=_snapshot(
+                    trades=bad_trades,
+                    orders=readiness.SectionRead(status="OK", rows=(order_row,)),
+                ),
+                session=OPENING,
+            )
+    good_snapshot = _snapshot(
+        trades=readiness.SectionRead(status="OK", rows=(trade,)),
+        orders=readiness.SectionRead(status="OK", rows=(order_row,)),
+        returned_account_ids=("WRONG",),
+    )
+    with pytest.raises(readiness.ReadinessError, match="MANUAL_TRADE_ACCOUNT_MISMATCH"):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=trade,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="note",
+            snapshot=good_snapshot,
+            session=OPENING,
+        )
+    readiness.submit_simulated_order(
+        ledger,
+        order_id="manual-o2",
+        allocation="0",
+        symbol="TCS",
+        isin=SECURITIES["TCS"].isin,
+        side="BUY",
+        quantity=2,
+        limit_price_paise=10_005,
+        session=OPENING,
+        origin="simulated",
+    )
+    before = json.dumps(ledger, sort_keys=True)
+    with pytest.raises(
+        readiness.ReadinessError, match="MANUAL_TRADE_ORDER_ORIGIN_MISMATCH"
+    ):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=trade,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="note",
+            snapshot=_snapshot(
+                trades=readiness.SectionRead(status="OK", rows=(trade,)),
+                orders=readiness.SectionRead(status="OK", rows=(order_row,)),
+            ),
+            session=OPENING,
+        )
+    assert json.dumps(ledger, sort_keys=True) == before
+
+
+def test_manual_trade_multifill_order_supports_two_executions(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    first = {
+        "trade_id": "mf-1",
+        "order_id": "manual-mf",
+        "symbol": "TCS",
+        "side": "BUY",
+        "quantity": 2,
+        "price_paise": 10_000,
+        "exchange": "NSE",
+    }
+    second = {
+        **first,
+        "trade_id": "mf-2",
+        "quantity": 2,
+        "price_paise": 10_100,
+    }
+    order_row = {
+        "order_id": "manual-mf",
+        "symbol": "TCS",
+        "side": "BUY",
+        "status": "COMPLETE",
+        "quantity": 4,
+        "filled_quantity": 4,
+        "pending_quantity": 0,
+        "exchange": "NSE",
+    }
+    snapshot_one = _snapshot(
+        trades=readiness.SectionRead(status="OK", rows=(first,)),
+        orders=readiness.SectionRead(status="OK", rows=(order_row,)),
+    )
+    snapshot_two = _snapshot(
+        trades=readiness.SectionRead(status="OK", rows=(second,)),
+        orders=readiness.SectionRead(status="OK", rows=(order_row,)),
+    )
+    assert (
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=first,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="note-1",
+            snapshot=snapshot_one,
+            session=OPENING,
+        )["status"]
+        == "RECONCILED_FILL_APPLIED"
+    )
+    assert (
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=second,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_240,
+            source_receipt="note-2",
+            snapshot=snapshot_two,
+            session=OPENING,
+        )["status"]
+        == "RECONCILED_FILL_APPLIED"
+    )
+    assert readiness.strategy_shares(ledger, "0", "TCS") == 4
+    assert ledger["orders"][0]["quantity"] == 4
+    assert ledger["orders"][0]["filled_shares"] == 4
+
+
+def test_active_allocation_t1_sell_cap_uses_own_settled_lots(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    # Seed a settled same-symbol lot in another allocation and an unsettled lot
+    # in the active allocation at the ledger/helper level.
+    ledger["strategy_lots"].append(
+        {
+            "lot_id": "other-settled",
+            "symbol": "TCS",
+            "isin": SECURITIES["TCS"].isin,
+            "allocation": "5",
+            "shares": 5,
+            "origin": "opening_statement",
+            "opened_session": OPENING,
+            "managed_by": "STRATEGY",
+            "unsettled_shares": 0,
+        }
+    )
+    ledger["strategy_lots"].append(
+        {
+            "lot_id": "active-unsettled",
+            "symbol": "TCS",
+            "isin": SECURITIES["TCS"].isin,
+            "allocation": "0",
+            "shares": 2,
+            "origin": "reconciled_fill",
+            "opened_session": OPENING,
+            "managed_by": "STRATEGY",
+            "unsettled_shares": 2,
+        }
+    )
+    assert (
+        readiness._ledger_settled_strategy_holdings_for(ledger, "0").get("TCS", 0) == 0
+    )
+    assert readiness._ledger_settled_strategy_holdings_for(ledger, "5")["TCS"] == 5
+    active_settled = readiness._ledger_settled_strategy_holdings_for(ledger, "0")
+    broker_settled = 5
+    cap = min(broker_settled, active_settled.get("TCS", 0))
+    plan = readiness.plan_active_allocation(
+        allocation="0",
+        strategy_holdings={"TCS": 2},
+        cash_paise=1_000_000,
+        weights={},
+        closes_paise={"TCS": 100_000},
+        liquidity_reference_paise={"TCS": 10**13},
+        stress_bps=0,
+        settled_sellable_by_symbol={"TCS": cap},
+    )
+    row = plan["rows"]["TCS"]
+    assert row["planned_change"] == 0
+    assert row["action"] == "BLOCKED"
+    assert row["reason"] == "UNSETTLED_SHARES_LOCKED"
+    assert row["resulting_quantity"] == 2
+    # Exercise the run_review path: active allocation has 1000 unsettled TCS;
+    # another allocation has 5 settled TCS; sells must remain capped at the
+    # active allocation's own settled shares (zero).
+    review_ledger, _ = _ledger(tmp_path / "review-t1")
+    review_ledger["strategy_lots"].append(
+        {
+            "lot_id": "other-settled-review",
+            "symbol": "TCS",
+            "isin": SECURITIES["TCS"].isin,
+            "allocation": "5",
+            "shares": 5,
+            "origin": "opening_statement",
+            "opened_session": OPENING,
+            "managed_by": "STRATEGY",
+            "unsettled_shares": 0,
+        }
+    )
+    review_ledger["strategy_lots"].append(
+        {
+            "lot_id": "active-unsettled-review",
+            "symbol": "TCS",
+            "isin": SECURITIES["TCS"].isin,
+            "allocation": "0",
+            "shares": 1000,
+            "origin": "reconciled_fill",
+            "opened_session": OPENING,
+            "managed_by": "STRATEGY",
+            "unsettled_shares": 1000,
+        }
+    )
+    holdings_rows = (
+        *_holdings_rows(),
+        {
+            "symbol": "TCS",
+            "isin": SECURITIES["TCS"].isin,
+            "settled_shares": 5,
+            "unsettled_shares": 1000,
+        },
+    )
+    review = _run_review(
+        review_ledger,
+        _snapshot(holdings=readiness.SectionRead(status="OK", rows=holdings_rows)),
+        _evidence(),
+        request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+    )
+    assert review["assessment_status"] == "VERIFIED_REVIEW"
+    tcs_review = next(item for item in review["holdings"] if item["symbol"] == "TCS")
+    assert tcs_review["planned_change"] == 0
+    assert tcs_review["action"] == "BLOCKED"
+    assert tcs_review["reason"] == "UNSETTLED_SHARES_LOCKED"
+    assert tcs_review["settled_shares"] == 0
+    assert tcs_review["unsettled_shares"] == 1000
+    assert tcs_review["sellable_shares"] == 0
+
+
+def test_saturday_special_session_verifies_and_reviews(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    saturday = "2026-12-19"
+    sessions = (*readiness._reference_sessions("2026-12-18", 251), saturday)
+    assert sessions[-1] == saturday and len(sessions) == 252
+    action_checks = {
+        symbol: readiness.ActionCheck(
+            symbol=symbol,
+            isin=SECURITIES[symbol].isin,
+            coverage="VERIFIED",
+            checked_through=saturday,
+        )
+        for symbol in SYMBOLS
+    }
+    base_scan = _scan(
+        session=saturday,
+        action_checks=action_checks,
+        returns=_returns(elevated=True),
+    )
+    scan = replace(
+        base_scan,
+        reference_history={
+            key: replace(history, sessions=sessions)
+            for key, history in base_scan.reference_history.items()
+        },
+    )
+    assert scan.reference_history["25"].sessions == sessions
+    evidence = readiness.MarketEvidence(
+        request_time=datetime(2026, 12, 19, 16, 0, tzinfo=IST),
+        market_state="AFTER_CLOSE",
+        calendar_verified=True,
+        latest_completed_session=saturday,
+        current_session_open=None,
+        current_session_close=datetime(2026, 12, 19, 15, 30, tzinfo=IST),
+        scans={saturday: scan},
+        quotes={},
+        exchange_sessions=sessions,
+    )
+    checked = readiness.verify_market_evidence(evidence, required_symbols=set(SYMBOLS))
+    assert checked["status"] == "VERIFIED"
+    targets = readiness.selective_targets(
+        scan=scan,
+        holdings_by_symbol={"RELIANCE": 20, "HINDUNILVR": 5},
+        veto=set(),
+        cost_bps=25,
+        exchange_sessions=sessions,
+        strict_calendar=True,
+    )
+    assert targets["eligible"] is True
+    review = _run_review(
+        ledger,
+        _snapshot(observed_at=datetime(2026, 12, 19, 15, 55, tzinfo=IST)),
+        evidence,
+        request_time=datetime(2026, 12, 19, 16, 0, tzinfo=IST),
+    )
+    assert review["assessment_status"] == "VERIFIED_REVIEW"
+    assert review["ranking_session"] == saturday
