@@ -1,0 +1,577 @@
+{
+  "corporate_actions": [
+    {
+      "bytes": 22591,
+      "exdate_months_present": 11,
+      "field_sets": [
+        [
+          "bcEndDate",
+          "bcStartDate",
+          "caBroadcastDate",
+          "comp",
+          "exDate",
+          "faceVal",
+          "ind",
+          "isin",
+          "ndEndDate",
+          "ndStartDate",
+          "recDate",
+          "series",
+          "subject",
+          "symbol"
+        ]
+      ],
+      "http_status": 200,
+      "isins": 75,
+      "rows": 77,
+      "symbols": 75,
+      "top_subject_prefixes": [],
+      "unparsed_ex_dates": 0,
+      "url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=01-01-2004&to_date=31-12-2004",
+      "year": 2004
+    },
+    {
+      "bytes": 242771,
+      "exdate_months_present": 12,
+      "field_sets": [
+        [
+          "bcEndDate",
+          "bcStartDate",
+          "caBroadcastDate",
+          "comp",
+          "exDate",
+          "faceVal",
+          "ind",
+          "isin",
+          "ndEndDate",
+          "ndStartDate",
+          "recDate",
+          "series",
+          "subject",
+          "symbol"
+        ]
+      ],
+      "http_status": 200,
+      "isins": 828,
+      "rows": 829,
+      "symbols": 828,
+      "top_subject_prefixes": [],
+      "unparsed_ex_dates": 0,
+      "url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=01-01-2005&to_date=31-12-2005",
+      "year": 2005
+    },
+    {
+      "bytes": 340196,
+      "exdate_months_present": 12,
+      "field_sets": [
+        [
+          "bcEndDate",
+          "bcStartDate",
+          "caBroadcastDate",
+          "comp",
+          "exDate",
+          "faceVal",
+          "ind",
+          "isin",
+          "ndEndDate",
+          "ndStartDate",
+          "recDate",
+          "series",
+          "subject",
+          "symbol"
+        ]
+      ],
+      "http_status": 200,
+      "isins": 979,
+      "rows": 1156,
+      "symbols": 979,
+      "top_subject_prefixes": [],
+      "unparsed_ex_dates": 0,
+      "url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=01-01-2006&to_date=31-12-2006",
+      "year": 2006
+    },
+    {
+      "bytes": 464546,
+      "exdate_months_present": 12,
+      "field_sets": [
+        [
+          "bcEndDate",
+          "bcStartDate",
+          "caBroadcastDate",
+          "comp",
+          "exDate",
+          "faceVal",
+          "ind",
+          "isin",
+          "ndEndDate",
+          "ndStartDate",
+          "recDate",
+          "series",
+          "subject",
+          "symbol"
+        ]
+      ],
+      "http_status": 200,
+      "isins": 1164,
+      "rows": 1572,
+      "symbols": 1164,
+      "top_subject_prefixes": [],
+      "unparsed_ex_dates": 0,
+      "url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=01-01-2007&to_date=31-12-2007",
+      "year": 2007
+    },
+    {
+      "bytes": 470790,
+      "exdate_months_present": 12,
+      "field_sets": [
+        [
+          "bcEndDate",
+          "bcStartDate",
+          "caBroadcastDate",
+          "comp",
+          "exDate",
+          "faceVal",
+          "ind",
+          "isin",
+          "ndEndDate",
+          "ndStartDate",
+          "recDate",
+          "series",
+          "subject",
+          "symbol"
+        ]
+      ],
+      "http_status": 200,
+      "isins": 1281,
+      "rows": 1571,
+      "symbols": 1281,
+      "top_subject_prefixes": [],
+      "unparsed_ex_dates": 0,
+      "url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=01-01-2008&to_date=31-12-2008",
+      "year": 2008
+    },
+    {
+      "bytes": 460626,
+      "exdate_months_present": 12,
+      "field_sets": [
+        [
+          "bcEndDate",
+          "bcStartDate",
+          "caBroadcastDate",
+          "comp",
+          "exDate",
+          "faceVal",
+          "ind",
+          "isin",
+          "ndEndDate",
+          "ndStartDate",
+          "recDate",
+          "series",
+          "subject",
+          "symbol"
+        ]
+      ],
+      "http_status": 200,
+      "isins": 1295,
+      "rows": 1524,
+      "symbols": 1295,
+      "top_subject_prefixes": [],
+      "unparsed_ex_dates": 0,
+      "url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=01-01-2009&to_date=31-12-2009",
+      "year": 2009
+    },
+    {
+      "bytes": 556512,
+      "exdate_months_present": 12,
+      "field_sets": [
+        [
+          "bcEndDate",
+          "bcStartDate",
+          "caBroadcastDate",
+          "comp",
+          "exDate",
+          "faceVal",
+          "ind",
+          "isin",
+          "ndEndDate",
+          "ndStartDate",
+          "recDate",
+          "series",
+          "subject",
+          "symbol"
+        ]
+      ],
+      "http_status": 200,
+      "isins": 1416,
+      "rows": 1778,
+      "symbols": 1416,
+      "top_subject_prefixes": [],
+      "unparsed_ex_dates": 0,
+      "url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=01-01-2010&to_date=31-12-2010",
+      "year": 2010
+    },
+    {
+      "bytes": 569171,
+      "exdate_months_present": 12,
+      "field_sets": [
+        [
+          "bcEndDate",
+          "bcStartDate",
+          "caBroadcastDate",
+          "comp",
+          "exDate",
+          "faceVal",
+          "ind",
+          "isin",
+          "ndEndDate",
+          "ndStartDate",
+          "recDate",
+          "series",
+          "subject",
+          "symbol"
+        ]
+      ],
+      "http_status": 200,
+      "isins": 1523,
+      "rows": 1808,
+      "symbols": 1523,
+      "top_subject_prefixes": [],
+      "unparsed_ex_dates": 0,
+      "url": "https://www.nseindia.in/api/corporates-corporateActions?index=equities&from_date=01-01-2011&to_date=31-12-2011",
+      "year": 2011
+    }
+  ],
+  "legacy_bhavcopy": [
+    {
+      "bytes": 22246,
+      "eq_be_rows": 744,
+      "eq_rows": 706,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": null,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm02JAN2004bhav.csv",
+      "rows_total": 749,
+      "session": "2004-01-02",
+      "sha256": "43f286a7d5608b281a60c022d5ec6d8af985f932753386ad4c983f9106c2065e",
+      "timestamp_values": [
+        "2-JAN-2004"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2004/JAN/cm02JAN2004bhav.csv.zip",
+      "valid_eq_be_rows": 744
+    },
+    {
+      "bytes": 21128,
+      "eq_be_rows": 759,
+      "eq_rows": 753,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": null,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm01JUL2004bhav.csv",
+      "rows_total": 763,
+      "session": "2004-07-01",
+      "sha256": "1ef6bdc1d4836f0f4a679adb5bfb0dfb2fb6214b4eef5e2d4b68c58be3073244",
+      "timestamp_values": [
+        "1-JUL-2004"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2004/JUL/cm01JUL2004bhav.csv.zip",
+      "valid_eq_be_rows": 759
+    },
+    {
+      "bytes": 24455,
+      "eq_be_rows": 814,
+      "eq_rows": 751,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": null,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm03JAN2005bhav.csv",
+      "rows_total": 816,
+      "session": "2005-01-03",
+      "sha256": "96d115c791363bb59616c4532581b216bde3d3e2336efcc6718ae2197b07e487",
+      "timestamp_values": [
+        "3-JAN-2005"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2005/JAN/cm03JAN2005bhav.csv.zip",
+      "valid_eq_be_rows": 814
+    },
+    {
+      "bytes": 25041,
+      "eq_be_rows": 837,
+      "eq_rows": 720,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": null,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm01JUL2005bhav.csv",
+      "rows_total": 842,
+      "session": "2005-07-01",
+      "sha256": "362ba928f5ffb1bd632b784cb5ba42e00f16f112a72ff32a06c6fbe45c7fe0bc",
+      "timestamp_values": [
+        "1-JUL-2005"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2005/JUL/cm01JUL2005bhav.csv.zip",
+      "valid_eq_be_rows": 837
+    },
+    {
+      "bytes": 26077,
+      "eq_be_rows": 872,
+      "eq_rows": 760,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": null,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm02JAN2006bhav.csv",
+      "rows_total": 876,
+      "session": "2006-01-02",
+      "sha256": "7380a1ef8f266fe3118b26f89779554db42ab19e98ea90516fcb6800b47271cd",
+      "timestamp_values": [
+        "2-JAN-2006"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2006/JAN/cm02JAN2006bhav.csv.zip",
+      "valid_eq_be_rows": 872
+    },
+    {
+      "bytes": 26697,
+      "eq_be_rows": 930,
+      "eq_rows": 830,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": null,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm03JUL2006bhav.csv",
+      "rows_total": 935,
+      "session": "2006-07-03",
+      "sha256": "ce8fb003295a68ebb974be94982b0a0db1cc1885c59d1d980cf9cb25b67fe48f",
+      "timestamp_values": [
+        "3-JUL-2006"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2006/JUL/cm03JUL2006bhav.csv.zip",
+      "valid_eq_be_rows": 930
+    },
+    {
+      "bytes": 29478,
+      "eq_be_rows": 998,
+      "eq_rows": 940,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": null,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm02JAN2007bhav.csv",
+      "rows_total": 1003,
+      "session": "2007-01-02",
+      "sha256": "481c7b037915154457d2c7b482715e965e7bc32b03b357d21db2431f824e528f",
+      "timestamp_values": [
+        "2-JAN-2007"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2007/JAN/cm02JAN2007bhav.csv.zip",
+      "valid_eq_be_rows": 998
+    },
+    {
+      "bytes": 32964,
+      "eq_be_rows": 1117,
+      "eq_rows": 1078,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": null,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm02JUL2007bhav.csv",
+      "rows_total": 1127,
+      "session": "2007-07-02",
+      "sha256": "7cc9e8d265c6d5f4b63775698fdd4143c09414136fda4d52a5066900f64a3d3d",
+      "timestamp_values": [
+        "2-JUL-2007"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2007/JUL/cm02JUL2007bhav.csv.zip",
+      "valid_eq_be_rows": 1117
+    },
+    {
+      "bytes": 36474,
+      "eq_be_rows": 1193,
+      "eq_rows": 1044,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": true,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm02JAN2008bhav.csv",
+      "rows_total": 1202,
+      "session": "2008-01-02",
+      "sha256": "cb2601051a866662043c506a783ce6aae3d4b833fe469a3cec9174571b7cc757",
+      "timestamp_values": [
+        "2-JAN-2008"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2008/JAN/cm02JAN2008bhav.csv.zip",
+      "valid_eq_be_rows": 1193
+    },
+    {
+      "bytes": 34402,
+      "eq_be_rows": 1248,
+      "eq_rows": 1214,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": true,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm02JAN2009bhav.csv",
+      "rows_total": 1253,
+      "session": "2009-01-02",
+      "sha256": "3e5d4c4eaa6f061cf96363aa32f1ed73988e5faec17cade3d1ba517aa996d589",
+      "timestamp_values": [
+        "2-JAN-2009"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2009/JAN/cm02JAN2009bhav.csv.zip",
+      "valid_eq_be_rows": 1248
+    },
+    {
+      "bytes": 33427,
+      "eq_be_rows": 1242,
+      "eq_rows": 1193,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": true,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm30JAN2009bhav.csv",
+      "rows_total": 1251,
+      "session": "2009-01-30",
+      "sha256": "21c2d75ceefbe97943a888c58521de6b940b7abcaa396f1da8e46dbf4de2108e",
+      "timestamp_values": [
+        "30-JAN-2009"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2009/JAN/cm30JAN2009bhav.csv.zip",
+      "valid_eq_be_rows": 1242
+    },
+    {
+      "bytes": 39269,
+      "eq_be_rows": 1306,
+      "eq_rows": 1223,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": true,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm04JAN2010bhav.csv",
+      "rows_total": 1333,
+      "session": "2010-01-04",
+      "sha256": "003b5499fbff00357b057e64402c682774063f68de49d75ad3ce4483ade76dc3",
+      "timestamp_values": [
+        "4-JAN-2010"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2010/JAN/cm04JAN2010bhav.csv.zip",
+      "valid_eq_be_rows": 1306
+    },
+    {
+      "bytes": 39672,
+      "eq_be_rows": 1326,
+      "eq_rows": 1147,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": true,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm29JAN2010bhav.csv",
+      "rows_total": 1351,
+      "session": "2010-01-29",
+      "sha256": "6580b3986607c9cf9afdcf12f27aa23485b31443c05c29a0eb78fcea10e6d322",
+      "timestamp_values": [
+        "29-JAN-2010"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2010/JAN/cm29JAN2010bhav.csv.zip",
+      "valid_eq_be_rows": 1326
+    },
+    {
+      "bytes": 42678,
+      "eq_be_rows": 1448,
+      "eq_rows": 1404,
+      "has_isin_column": false,
+      "has_trades_column": false,
+      "hash_matches_stored": true,
+      "header_columns": 12,
+      "http_status": 200,
+      "member_name": "cm03JAN2011bhav.csv",
+      "rows_total": 1471,
+      "session": "2011-01-03",
+      "sha256": "8efbc8f9bc3ec393b1fe2187e4f17dd7543c36044645a1e43285f4b19ebf195b",
+      "timestamp_values": [
+        "03-JAN-2011"
+      ],
+      "url": "https://nsearchives.nseindia.com/content/historical/EQUITIES/2011/JAN/cm03JAN2011bhav.csv.zip",
+      "valid_eq_be_rows": 1448
+    }
+  ],
+  "nifty500_price_index": [
+    {
+      "bytes": 2978,
+      "http_status": 200,
+      "index_names": {
+        "S&P CNX 500": 11
+      },
+      "max_date": "2004-01-15",
+      "min_date": "2004-01-01",
+      "rows": 11,
+      "url": "https://www.nseindia.com/api/historicalOr/indicesHistory?indexType=NIFTY+500&from=01-01-2004&to=15-01-2004",
+      "window": [
+        "01-01-2004",
+        "15-01-2004"
+      ]
+    },
+    {
+      "bytes": 2700,
+      "http_status": 200,
+      "index_names": {
+        "S&P CNX 500": 10
+      },
+      "max_date": "2005-01-14",
+      "min_date": "2005-01-03",
+      "rows": 10,
+      "url": "https://www.nseindia.com/api/historicalOr/indicesHistory?indexType=NIFTY+500&from=01-01-2005&to=15-01-2005",
+      "window": [
+        "01-01-2005",
+        "15-01-2005"
+      ]
+    },
+    {
+      "bytes": 2710,
+      "http_status": 200,
+      "index_names": {
+        "S&P CNX 500": 10
+      },
+      "max_date": "2010-01-15",
+      "min_date": "2010-01-04",
+      "rows": 10,
+      "url": "https://www.nseindia.com/api/historicalOr/indicesHistory?indexType=NIFTY+500&from=01-01-2010&to=15-01-2010",
+      "window": [
+        "01-01-2010",
+        "15-01-2010"
+      ]
+    },
+    {
+      "bytes": 2716,
+      "http_status": 200,
+      "index_names": {
+        "S&P CNX 500": 10
+      },
+      "max_date": "2011-01-14",
+      "min_date": "2011-01-03",
+      "rows": 10,
+      "url": "https://www.nseindia.com/api/historicalOr/indicesHistory?indexType=NIFTY+500&from=01-01-2011&to=15-01-2011",
+      "window": [
+        "01-01-2011",
+        "15-01-2011"
+      ]
+    }
+  ],
+  "raw_rows_retained": false,
+  "read_only": true,
+  "schema": "official-archive-bounded-probes@v1"
+}

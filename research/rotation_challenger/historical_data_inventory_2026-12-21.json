@@ -1,0 +1,3195 @@
+{
+  "adjusted_daily": {
+    "adjustment_basis": {
+      "SPLIT_AND_BONUS_ADJUSTED": 2225
+    },
+    "by_year": {
+      "2013": {
+        "identity_changed_rows": 735,
+        "isins": 143,
+        "non_unit_factor_rows": 1470,
+        "rows": 3003,
+        "series": {
+          "EQ": 3003
+        },
+        "sessions": 21,
+        "symbol_changed_rows": 273,
+        "symbols": 143
+      },
+      "2014": {
+        "identity_changed_rows": 8220,
+        "isins": 143,
+        "non_unit_factor_rows": 16857,
+        "rows": 34892,
+        "series": {
+          "BE": 78,
+          "EQ": 34814
+        },
+        "sessions": 244,
+        "symbol_changed_rows": 3172,
+        "symbols": 143
+      },
+      "2015": {
+        "identity_changed_rows": 6460,
+        "isins": 146,
+        "non_unit_factor_rows": 15764,
+        "rows": 35639,
+        "series": {
+          "BE": 20,
+          "EQ": 35619
+        },
+        "sessions": 248,
+        "symbol_changed_rows": 3200,
+        "symbols": 146
+      },
+      "2016": {
+        "identity_changed_rows": 5974,
+        "isins": 149,
+        "non_unit_factor_rows": 14556,
+        "rows": 36221,
+        "series": {
+          "BE": 10,
+          "EQ": 36211
+        },
+        "sessions": 247,
+        "symbol_changed_rows": 3260,
+        "symbols": 149
+      },
+      "2017": {
+        "identity_changed_rows": 5678,
+        "isins": 159,
+        "non_unit_factor_rows": 14198,
+        "rows": 37941,
+        "series": {
+          "BE": 20,
+          "EQ": 37921
+        },
+        "sessions": 248,
+        "symbol_changed_rows": 3021,
+        "symbols": 159
+      },
+      "2018": {
+        "identity_changed_rows": 6003,
+        "isins": 164,
+        "non_unit_factor_rows": 13688,
+        "rows": 39758,
+        "series": {
+          "BE": 37,
+          "EQ": 39721
+        },
+        "sessions": 246,
+        "symbol_changed_rows": 2990,
+        "symbols": 164
+      },
+      "2019": {
+        "identity_changed_rows": 5488,
+        "isins": 167,
+        "non_unit_factor_rows": 12683,
+        "rows": 40577,
+        "series": {
+          "BE": 19,
+          "EQ": 40558
+        },
+        "sessions": 245,
+        "symbol_changed_rows": 2951,
+        "symbols": 167
+      },
+      "2020": {
+        "identity_changed_rows": 5466,
+        "isins": 173,
+        "non_unit_factor_rows": 12935,
+        "rows": 42906,
+        "series": {
+          "BE": 310,
+          "EQ": 42596
+        },
+        "sessions": 251,
+        "symbol_changed_rows": 3184,
+        "symbols": 173
+      },
+      "2021": {
+        "identity_changed_rows": 4969,
+        "isins": 181,
+        "non_unit_factor_rows": 12740,
+        "rows": 43961,
+        "series": {
+          "BE": 689,
+          "EQ": 43272
+        },
+        "sessions": 248,
+        "symbol_changed_rows": 2847,
+        "symbols": 181
+      },
+      "2022": {
+        "identity_changed_rows": 4356,
+        "isins": 182,
+        "non_unit_factor_rows": 11526,
+        "rows": 45046,
+        "series": {
+          "BE": 364,
+          "EQ": 44682
+        },
+        "sessions": 248,
+        "symbol_changed_rows": 2504,
+        "symbols": 182
+      },
+      "2023": {
+        "identity_changed_rows": 3915,
+        "isins": 186,
+        "non_unit_factor_rows": 9448,
+        "rows": 45292,
+        "series": {
+          "BE": 402,
+          "EQ": 44890
+        },
+        "sessions": 246,
+        "symbol_changed_rows": 1896,
+        "symbols": 186
+      },
+      "2024": {
+        "identity_changed_rows": 2629,
+        "isins": 191,
+        "non_unit_factor_rows": 7189,
+        "rows": 46529,
+        "series": {
+          "BE": 450,
+          "EQ": 46079
+        },
+        "sessions": 249,
+        "symbol_changed_rows": 1377,
+        "symbols": 191
+      },
+      "2025": {
+        "identity_changed_rows": 985,
+        "isins": 199,
+        "non_unit_factor_rows": 3291,
+        "rows": 47932,
+        "series": {
+          "BE": 29,
+          "EQ": 47903
+        },
+        "sessions": 249,
+        "symbol_changed_rows": 519,
+        "symbols": 199
+      },
+      "2026": {
+        "identity_changed_rows": 10,
+        "isins": 200,
+        "non_unit_factor_rows": 434,
+        "rows": 46291,
+        "series": {
+          "BE": 10,
+          "EQ": 46281
+        },
+        "sessions": 232,
+        "symbol_changed_rows": 40,
+        "symbols": 200
+      }
+    },
+    "distinct_isins": 200,
+    "distinct_symbols": 200,
+    "duplicate_isin_session_rows": 0,
+    "files": 2225,
+    "identity_changed_rows": 60888,
+    "invalid_ohlc_rows": 0,
+    "max_date": "2026-12-09",
+    "metadata_row_count_mismatches": 0,
+    "min_date": "2013-12-02",
+    "missing_corporate_action_sha_rows": 0,
+    "non_eq_rows": 2438,
+    "non_unit_factor_rows": 146779,
+    "null_adjusted_close": 0,
+    "null_factor": 0,
+    "providers": {
+      "nse-bhavcopy": 2225
+    },
+    "rows": 545988,
+    "series": {
+      "BE": 2438,
+      "EQ": 543550
+    },
+    "source": "adjusted_daily",
+    "symbol_changed_rows": 31234
+  },
+  "calendars": {
+    "authoritative_historical_calendar_retained": false,
+    "calendar_session_dates_missing_from_raw": [],
+    "closure_reason_classes": {
+      "COMPOSED_WEEKEND_POLICY": 209138,
+      "NSE_CM_HOLIDAY": 53469
+    },
+    "covered_from_min": "2026-08-01",
+    "covered_to_max": "2026-12-21",
+    "files": 19792,
+    "holiday_closure_conflicts_with_raw": [
+      "2026-11-08"
+    ],
+    "invalid_files": 0,
+    "note": "No authoritative historical exchange calendar before 2026-08-03 is retained; observed archive dates are not a validated calendar.",
+    "raw_sessions_in_calendar_range": 97,
+    "raw_sessions_missing_from_calendar": [
+      "2026-11-08"
+    ],
+    "session_kinds": {
+      "REGULAR": 529019
+    },
+    "session_max": "2026-12-21",
+    "session_min": "2026-08-03",
+    "source": "calendar-schedules/sha256",
+    "sources": {
+      "nse-upstox-composed-calendar": 19792
+    },
+    "unique_session_dates": 96,
+    "valid_files": 19792
+  },
+  "corporate_actions": {
+    "by_year": {
+      "2012": {
+        "categories": {
+          "buyback": 1,
+          "dividend_or_agm": 1750,
+          "invalid_split_or_bonus": 1,
+          "merger_or_scheme": 4,
+          "rights": 11,
+          "split_or_bonus_factor": 39,
+          "unclassified": 10
+        },
+        "max_ex_date": "2012-12-27",
+        "min_ex_date": "2012-01-03",
+        "months_present": 12,
+        "unique_events": 1816
+      },
+      "2013": {
+        "categories": {
+          "buyback": 4,
+          "dividend_or_agm": 1812,
+          "invalid_split_or_bonus": 3,
+          "merger_or_scheme": 9,
+          "rights": 9,
+          "split_or_bonus_factor": 47,
+          "unclassified": 13
+        },
+        "max_ex_date": "2013-12-27",
+        "min_ex_date": "2013-01-03",
+        "months_present": 12,
+        "unique_events": 1897
+      },
+      "2014": {
+        "categories": {
+          "dividend_or_agm": 1841,
+          "invalid_split_or_bonus": 2,
+          "merger_or_scheme": 8,
+          "other_non_price": 2,
+          "rights": 12,
+          "split_or_bonus_factor": 42,
+          "unclassified": 22
+        },
+        "max_ex_date": "2014-12-26",
+        "min_ex_date": "2014-01-02",
+        "months_present": 12,
+        "unique_events": 1929
+      },
+      "2015": {
+        "categories": {
+          "buyback": 6,
+          "dividend_or_agm": 1792,
+          "invalid_split_or_bonus": 1,
+          "merger_or_scheme": 11,
+          "other_non_price": 4,
+          "rights": 10,
+          "split_or_bonus_factor": 63,
+          "unclassified": 8
+        },
+        "max_ex_date": "2015-12-30",
+        "min_ex_date": "2015-01-05",
+        "months_present": 12,
+        "unique_events": 1895
+      },
+      "2016": {
+        "categories": {
+          "buyback": 25,
+          "dividend_or_agm": 1993,
+          "merger_or_scheme": 13,
+          "rights": 6,
+          "split_or_bonus_factor": 49,
+          "unclassified": 20
+        },
+        "max_ex_date": "2016-12-30",
+        "min_ex_date": "2016-01-05",
+        "months_present": 12,
+        "unique_events": 2106
+      },
+      "2017": {
+        "categories": {
+          "buyback": 33,
+          "dividend_or_agm": 1881,
+          "merger_or_scheme": 11,
+          "other_non_price": 6,
+          "rights": 14,
+          "split_or_bonus_factor": 72,
+          "unclassified": 8
+        },
+        "max_ex_date": "2017-12-28",
+        "min_ex_date": "2017-01-02",
+        "months_present": 12,
+        "unique_events": 2025
+      },
+      "2018": {
+        "categories": {
+          "buyback": 42,
+          "dividend_or_agm": 1878,
+          "merger_or_scheme": 14,
+          "other_non_price": 9,
+          "rights": 6,
+          "split_or_bonus_factor": 55,
+          "unclassified": 1
+        },
+        "max_ex_date": "2018-12-31",
+        "min_ex_date": "2018-01-04",
+        "months_present": 12,
+        "unique_events": 2005
+      },
+      "2019": {
+        "categories": {
+          "buyback": 39,
+          "dividend_or_agm": 2042,
+          "merger_or_scheme": 19,
+          "other_non_price": 6,
+          "rights": 11,
+          "split_or_bonus_factor": 30
+        },
+        "max_ex_date": "2019-12-31",
+        "min_ex_date": "2019-01-01",
+        "months_present": 12,
+        "unique_events": 2147
+      },
+      "2020": {
+        "categories": {
+          "buyback": 28,
+          "dividend_or_agm": 2112,
+          "merger_or_scheme": 11,
+          "other_non_price": 13,
+          "rights": 20,
+          "split_or_bonus_factor": 24
+        },
+        "max_ex_date": "2020-12-31",
+        "min_ex_date": "2020-01-06",
+        "months_present": 12,
+        "unique_events": 2208
+      },
+      "2021": {
+        "categories": {
+          "buyback": 26,
+          "dividend_or_agm": 2199,
+          "merger_or_scheme": 4,
+          "other_non_price": 7,
+          "rights": 26,
+          "split_or_bonus_factor": 62
+        },
+        "max_ex_date": "2021-12-31",
+        "min_ex_date": "2021-01-05",
+        "months_present": 12,
+        "unique_events": 2324
+      },
+      "2022": {
+        "categories": {
+          "buyback": 31,
+          "dividend_or_agm": 2297,
+          "merger_or_scheme": 13,
+          "other_non_price": 6,
+          "rights": 22,
+          "split_or_bonus_factor": 110,
+          "unclassified": 1
+        },
+        "max_ex_date": "2022-12-30",
+        "min_ex_date": "2022-01-06",
+        "months_present": 12,
+        "unique_events": 2480
+      },
+      "2023": {
+        "categories": {
+          "buyback": 31,
+          "dividend_or_agm": 2416,
+          "merger_or_scheme": 14,
+          "other_non_price": 2,
+          "rights": 32,
+          "split_or_bonus_factor": 90
+        },
+        "max_ex_date": "2023-12-29",
+        "min_ex_date": "2023-01-02",
+        "months_present": 12,
+        "unique_events": 2585
+      },
+      "2024": {
+        "categories": {
+          "buyback": 39,
+          "dividend_or_agm": 2454,
+          "merger_or_scheme": 11,
+          "other_non_price": 3,
+          "rights": 56,
+          "split_or_bonus_factor": 129
+        },
+        "max_ex_date": "2024-12-30",
+        "min_ex_date": "2024-01-01",
+        "months_present": 12,
+        "unique_events": 2692
+      },
+      "2025": {
+        "categories": {
+          "buyback": 13,
+          "dividend_or_agm": 1731,
+          "merger_or_scheme": 19,
+          "other_non_price": 3,
+          "rights": 54,
+          "split_or_bonus_factor": 108
+        },
+        "max_ex_date": "2025-12-26",
+        "min_ex_date": "2025-01-01",
+        "months_present": 12,
+        "unique_events": 1928
+      },
+      "2026": {
+        "categories": {
+          "buyback": 38,
+          "dividend_or_agm": 1928,
+          "merger_or_scheme": 14,
+          "rights": 38,
+          "split_or_bonus_factor": 80
+        },
+        "max_ex_date": "2026-12-24",
+        "min_ex_date": "2026-01-02",
+        "months_present": 12,
+        "unique_events": 2098
+      }
+    },
+    "categories": {
+      "buyback": 356,
+      "dividend_or_agm": 30126,
+      "invalid_split_or_bonus": 7,
+      "merger_or_scheme": 175,
+      "other_non_price": 61,
+      "rights": 327,
+      "split_or_bonus_factor": 1000,
+      "unclassified": 83
+    },
+    "files": 68,
+    "invalid_files": 0,
+    "max_ex_date": "2026-12-24",
+    "min_ex_date": "2012-01-03",
+    "point_in_time_note": "Snapshot receipts are retrospective annual pulls; no publication or contemporaneous capture history is retained.",
+    "source": "corporate-actions/source=nse + optional legacy cache",
+    "total_snapshot_rows": 145239,
+    "unique_events": 32135
+  },
+  "coverage_matrix": [
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "unavailable",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 0,
+      "corporate_action_split_bonus_factors": 0,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 0,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 0,
+      "raw_ohlcv_sessions": 0,
+      "raw_ohlcv_sessions_with_isin": 0,
+      "raw_ohlcv_status": "unavailable",
+      "year": 2004
+    },
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "unavailable",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 0,
+      "corporate_action_split_bonus_factors": 0,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 0,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 0,
+      "raw_ohlcv_sessions": 0,
+      "raw_ohlcv_sessions_with_isin": 0,
+      "raw_ohlcv_status": "unavailable",
+      "year": 2005
+    },
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "unavailable",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 0,
+      "corporate_action_split_bonus_factors": 0,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 0,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 0,
+      "raw_ohlcv_sessions": 0,
+      "raw_ohlcv_sessions_with_isin": 0,
+      "raw_ohlcv_status": "unavailable",
+      "year": 2006
+    },
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "unavailable",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 0,
+      "corporate_action_split_bonus_factors": 0,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 0,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 0,
+      "raw_ohlcv_sessions": 0,
+      "raw_ohlcv_sessions_with_isin": 0,
+      "raw_ohlcv_status": "unavailable",
+      "year": 2007
+    },
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 0,
+      "corporate_action_split_bonus_factors": 0,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 0,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 286960,
+      "raw_ohlcv_sessions": 246,
+      "raw_ohlcv_sessions_with_isin": 0,
+      "raw_ohlcv_status": "observed_legacy_without_isin",
+      "year": 2008
+    },
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 0,
+      "corporate_action_split_bonus_factors": 0,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 0,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 278542,
+      "raw_ohlcv_sessions": 243,
+      "raw_ohlcv_sessions_with_isin": 0,
+      "raw_ohlcv_status": "observed_legacy_without_isin",
+      "year": 2009
+    },
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 0,
+      "corporate_action_split_bonus_factors": 0,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 0,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 328017,
+      "raw_ohlcv_sessions": 253,
+      "raw_ohlcv_sessions_with_isin": 0,
+      "raw_ohlcv_status": "observed_legacy_without_isin",
+      "year": 2010
+    },
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 0,
+      "corporate_action_split_bonus_factors": 0,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 130,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 350645,
+      "raw_ohlcv_sessions": 247,
+      "raw_ohlcv_sessions_with_isin": 130,
+      "raw_ohlcv_status": "partial_legacy_without_isin",
+      "year": 2011
+    },
+    {
+      "adjusted_daily_sessions": 0,
+      "adjusted_daily_symbols": 0,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 1816,
+      "corporate_action_split_bonus_factors": 39,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 0,
+      "nifty500_index_price_sessions": 251,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 357092,
+      "raw_ohlcv_sessions": 252,
+      "raw_ohlcv_sessions_with_isin": 252,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2012
+    },
+    {
+      "adjusted_daily_sessions": 21,
+      "adjusted_daily_symbols": 143,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 1897,
+      "corporate_action_split_bonus_factors": 47,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 9,
+      "nifty500_expected_roster_months": 9,
+      "nifty500_index_price_sessions": 250,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 331315,
+      "raw_ohlcv_sessions": 250,
+      "raw_ohlcv_sessions_with_isin": 250,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2013
+    },
+    {
+      "adjusted_daily_sessions": 244,
+      "adjusted_daily_symbols": 143,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 1929,
+      "corporate_action_split_bonus_factors": 42,
+      "industry_verified_months": 1,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 12,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 244,
+      "nifty500_tri_sessions": 0,
+      "raw_ohlcv_eq_rows": 325090,
+      "raw_ohlcv_sessions": 244,
+      "raw_ohlcv_sessions_with_isin": 244,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2014
+    },
+    {
+      "adjusted_daily_sessions": 248,
+      "adjusted_daily_symbols": 146,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 1895,
+      "corporate_action_split_bonus_factors": 63,
+      "industry_verified_months": 12,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 12,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 248,
+      "nifty500_tri_sessions": 248,
+      "raw_ohlcv_eq_rows": 356689,
+      "raw_ohlcv_sessions": 248,
+      "raw_ohlcv_sessions_with_isin": 248,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2015
+    },
+    {
+      "adjusted_daily_sessions": 247,
+      "adjusted_daily_symbols": 149,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2106,
+      "corporate_action_split_bonus_factors": 49,
+      "industry_verified_months": 12,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 12,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 247,
+      "nifty500_tri_sessions": 247,
+      "raw_ohlcv_eq_rows": 370662,
+      "raw_ohlcv_sessions": 247,
+      "raw_ohlcv_sessions_with_isin": 247,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2016
+    },
+    {
+      "adjusted_daily_sessions": 248,
+      "adjusted_daily_symbols": 159,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2025,
+      "corporate_action_split_bonus_factors": 72,
+      "industry_verified_months": 12,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 12,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 248,
+      "nifty500_tri_sessions": 248,
+      "raw_ohlcv_eq_rows": 368537,
+      "raw_ohlcv_sessions": 248,
+      "raw_ohlcv_sessions_with_isin": 248,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2017
+    },
+    {
+      "adjusted_daily_sessions": 246,
+      "adjusted_daily_symbols": 164,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2005,
+      "corporate_action_split_bonus_factors": 55,
+      "industry_verified_months": 12,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 12,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 246,
+      "nifty500_tri_sessions": 246,
+      "raw_ohlcv_eq_rows": 367880,
+      "raw_ohlcv_sessions": 246,
+      "raw_ohlcv_sessions_with_isin": 246,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2018
+    },
+    {
+      "adjusted_daily_sessions": 245,
+      "adjusted_daily_symbols": 167,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2147,
+      "corporate_action_split_bonus_factors": 30,
+      "industry_verified_months": 12,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 12,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 245,
+      "nifty500_tri_sessions": 245,
+      "raw_ohlcv_eq_rows": 368578,
+      "raw_ohlcv_sessions": 245,
+      "raw_ohlcv_sessions_with_isin": 245,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2019
+    },
+    {
+      "adjusted_daily_sessions": 251,
+      "adjusted_daily_symbols": 173,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2208,
+      "corporate_action_split_bonus_factors": 24,
+      "industry_verified_months": 12,
+      "nifty200_pit_snapshots": 0,
+      "nifty500_dated_roster_months": 12,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 252,
+      "nifty500_tri_sessions": 252,
+      "raw_ohlcv_eq_rows": 379782,
+      "raw_ohlcv_sessions": 252,
+      "raw_ohlcv_sessions_with_isin": 252,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2020
+    },
+    {
+      "adjusted_daily_sessions": 248,
+      "adjusted_daily_symbols": 181,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2324,
+      "corporate_action_split_bonus_factors": 62,
+      "industry_verified_months": 12,
+      "nifty200_pit_snapshots": 2,
+      "nifty500_dated_roster_months": 2,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 248,
+      "nifty500_tri_sessions": 248,
+      "raw_ohlcv_eq_rows": 389770,
+      "raw_ohlcv_sessions": 248,
+      "raw_ohlcv_sessions_with_isin": 248,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2021
+    },
+    {
+      "adjusted_daily_sessions": 248,
+      "adjusted_daily_symbols": 182,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2480,
+      "corporate_action_split_bonus_factors": 110,
+      "industry_verified_months": 3,
+      "nifty200_pit_snapshots": 2,
+      "nifty500_dated_roster_months": 1,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 248,
+      "nifty500_tri_sessions": 248,
+      "raw_ohlcv_eq_rows": 438894,
+      "raw_ohlcv_sessions": 248,
+      "raw_ohlcv_sessions_with_isin": 248,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2022
+    },
+    {
+      "adjusted_daily_sessions": 246,
+      "adjusted_daily_symbols": 186,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2585,
+      "corporate_action_split_bonus_factors": 90,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 2,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 246,
+      "nifty500_tri_sessions": 246,
+      "raw_ohlcv_eq_rows": 446991,
+      "raw_ohlcv_sessions": 246,
+      "raw_ohlcv_sessions_with_isin": 246,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2023
+    },
+    {
+      "adjusted_daily_sessions": 249,
+      "adjusted_daily_symbols": 191,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 2692,
+      "corporate_action_split_bonus_factors": 129,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 2,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 249,
+      "nifty500_tri_sessions": 249,
+      "raw_ohlcv_eq_rows": 467396,
+      "raw_ohlcv_sessions": 249,
+      "raw_ohlcv_sessions_with_isin": 249,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2024
+    },
+    {
+      "adjusted_daily_sessions": 249,
+      "adjusted_daily_symbols": 199,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "unavailable_historical",
+      "corporate_action_events": 1928,
+      "corporate_action_split_bonus_factors": 108,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 4,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 12,
+      "nifty500_index_price_sessions": 249,
+      "nifty500_tri_sessions": 249,
+      "raw_ohlcv_eq_rows": 531765,
+      "raw_ohlcv_sessions": 249,
+      "raw_ohlcv_sessions_with_isin": 249,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2025
+    },
+    {
+      "adjusted_daily_sessions": 232,
+      "adjusted_daily_symbols": 200,
+      "breadth_liquidity_status": "exchange_eq_panel_observed",
+      "calendar_status": "partial_2026_only",
+      "corporate_action_events": 2098,
+      "corporate_action_split_bonus_factors": 80,
+      "industry_verified_months": 0,
+      "nifty200_pit_snapshots": 2,
+      "nifty500_dated_roster_months": 0,
+      "nifty500_expected_roster_months": 11,
+      "nifty500_index_price_sessions": 235,
+      "nifty500_tri_sessions": 235,
+      "raw_ohlcv_eq_rows": 606627,
+      "raw_ohlcv_sessions": 240,
+      "raw_ohlcv_sessions_with_isin": 240,
+      "raw_ohlcv_status": "observed_with_isin",
+      "year": 2026
+    }
+  ],
+  "index_benchmarks": {
+    "nifty200_index_benchmark": {
+      "retained": false
+    },
+    "official_nifty500_receipts": {
+      "price_2015_2026": {
+        "by_year": {
+          "2015": 248,
+          "2016": 247,
+          "2017": 248,
+          "2018": 246,
+          "2019": 245,
+          "2020": 252,
+          "2021": 248,
+          "2022": 248,
+          "2023": 246,
+          "2024": 248,
+          "2025": 249,
+          "2026": 235
+        },
+        "digest_mismatches": 0,
+        "entries": 48,
+        "max_date": "2026-12-14",
+        "min_date": "2015-01-01",
+        "parse_errors": 0,
+        "present": true,
+        "row_count_mismatches": 0,
+        "rows": 2960,
+        "unique_dates": 2960
+      },
+      "special_session": {
+        "by_year": {
+          "2024": 1
+        },
+        "digest_mismatches": 0,
+        "entries": 1,
+        "max_date": "2024-03-02",
+        "min_date": "2024-03-02",
+        "parse_errors": 0,
+        "present": true,
+        "row_count_mismatches": 0,
+        "rows": 1,
+        "unique_dates": 1
+      },
+      "tri_2015_2026": {
+        "by_year": {
+          "2015": 248,
+          "2016": 247,
+          "2017": 248,
+          "2018": 246,
+          "2019": 245,
+          "2020": 252,
+          "2021": 248,
+          "2022": 248,
+          "2023": 246,
+          "2024": 249,
+          "2025": 249,
+          "2026": 235
+        },
+        "digest_mismatches": 0,
+        "entries": 12,
+        "max_date": "2026-12-14",
+        "min_date": "2015-01-01",
+        "parse_errors": 0,
+        "present": true,
+        "row_count_mismatches": 0,
+        "rows": 2961,
+        "unique_dates": 2961
+      }
+    },
+    "verified_nifty500_price_warmup": {
+      "2011_h2": {
+        "by_year": {
+          "2011": 130
+        },
+        "digest_mismatches": 0,
+        "max_date": "2011-12-30",
+        "min_date": "2011-06-22",
+        "parse_errors": 0,
+        "present": true,
+        "responses": 3,
+        "row_count_mismatches": 0,
+        "rows": 130,
+        "schema": "official-nifty500-price-warmup@v1",
+        "unique_dates": 130
+      },
+      "2012_2014": {
+        "by_year": {
+          "2012": 251,
+          "2013": 250,
+          "2014": 244
+        },
+        "digest_mismatches": 0,
+        "max_date": "2014-12-31",
+        "min_date": "2012-01-02",
+        "parse_errors": 0,
+        "present": true,
+        "responses": 12,
+        "row_count_mismatches": 0,
+        "rows": 745,
+        "schema": "official-nifty500-price-warmup@v1",
+        "unique_dates": 745
+      }
+    }
+  },
+  "profile_warmup": {
+    "calendar_targets": {
+      "2010-01-04": {
+        "prior_observed_sessions": 489,
+        "start_for_120_bar_minimum": "2009-07-09",
+        "start_for_241_bar_minimum": "2009-01-06",
+        "start_for_252_bar_minimum": "2008-12-19",
+        "start_for_252_prior_sessions": "2008-12-18"
+      },
+      "2011-01-03": {
+        "prior_observed_sessions": 742,
+        "start_for_120_bar_minimum": "2010-07-15",
+        "start_for_241_bar_minimum": "2010-01-21",
+        "start_for_252_bar_minimum": "2010-01-06",
+        "start_for_252_prior_sessions": "2010-01-05"
+      },
+      "2015-01-01": {
+        "prior_observed_sessions": 1735,
+        "start_for_120_bar_minimum": "2014-07-03",
+        "start_for_241_bar_minimum": "2014-01-07",
+        "start_for_252_bar_minimum": "2013-12-20",
+        "start_for_252_prior_sessions": "2013-12-19"
+      }
+    },
+    "profiles": {
+      "breadth": {
+        "basis": "rotation engine: idx>=240, 240 prior aligned bars",
+        "minimum_bars_including_decision": 241
+      },
+      "breadth_40": {
+        "basis": "rotation engine: idx>=240",
+        "minimum_bars_including_decision": 241
+      },
+      "breadth_narrow75": {
+        "basis": "rotation engine: idx>=240",
+        "minimum_bars_including_decision": 241
+      },
+      "buffered-breadth": {
+        "basis": "rotation engine: idx>=240",
+        "minimum_bars_including_decision": 241
+      },
+      "default": {
+        "basis": "stage-2 strategies require idx>=251",
+        "minimum_bars_including_decision": 252
+      },
+      "defensive": {
+        "basis": "rotation engine: idx>=240, 240 prior aligned bars",
+        "minimum_bars_including_decision": 241
+      },
+      "defensive_40": {
+        "basis": "rotation engine: idx>=240",
+        "minimum_bars_including_decision": 241
+      },
+      "defensive_recovery": {
+        "basis": "rotation engine: idx>=240",
+        "minimum_bars_including_decision": 241
+      },
+      "fast": {
+        "basis": "rotation engine: idx>=240, 240 prior aligned bars",
+        "minimum_bars_including_decision": 241
+      },
+      "fast_40": {
+        "basis": "rotation engine: idx>=240",
+        "minimum_bars_including_decision": 241
+      },
+      "fast_guard": {
+        "basis": "rotation engine: idx>=240",
+        "minimum_bars_including_decision": 241
+      },
+      "rank-first-daily": {
+        "basis": "rotation engine: 240 prior aligned bars",
+        "minimum_bars_including_decision": 241
+      },
+      "selective-sizing": {
+        "basis": "rotation 240 prior bars; trigger first classified after 251 in-window reviews",
+        "minimum_bars_including_decision": 241
+      },
+      "selective-sizing-pooled": {
+        "basis": "rotation 240 prior bars; trigger first classified after 251 in-window reviews",
+        "minimum_bars_including_decision": 241
+      },
+      "swing-growth": {
+        "basis": "pure_pa_smc_20d; common safety idx>=119",
+        "minimum_bars_including_decision": 120
+      },
+      "swing-growth-dynamic": {
+        "basis": "pure_pa_smc_20d; common safety idx>=119",
+        "minimum_bars_including_decision": 120
+      },
+      "swing-growth-v2": {
+        "basis": "pure_pa_smc_20d; common safety idx>=119",
+        "minimum_bars_including_decision": 120
+      },
+      "swing-growth-v2-3r": {
+        "basis": "pure_pa_smc_20d; common safety idx>=119",
+        "minimum_bars_including_decision": 120
+      },
+      "swing-growth-v3": {
+        "basis": "pure_pa_smc_20d_pb; common safety idx>=119",
+        "minimum_bars_including_decision": 120
+      },
+      "swing-growth-v3-active": {
+        "basis": "pure_pa_smc_20d_pb; common safety idx>=119",
+        "minimum_bars_including_decision": 120
+      },
+      "swing-growth-v4": {
+        "basis": "pure_pa_smc_20d_pb; common safety idx>=119",
+        "minimum_bars_including_decision": 120
+      },
+      "swing-growth-v5": {
+        "basis": "pure_pa_smc_20d_pb; common safety idx>=119",
+        "minimum_bars_including_decision": 120
+      }
+    },
+    "walk_forward_protocol_note": "Promotion protocol requires at least 252 earlier sessions before development; profile feature minimums are separate."
+  },
+  "raw_nse_bhavcopy": {
+    "combined": {
+      "by_year": {
+        "2008": {
+          "be_rows": 14670,
+          "compressed_bytes": 8556878,
+          "distinct_eq_isins": 0,
+          "distinct_eq_symbols": 1336,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 286960,
+          "formats": {
+            "legacy": 246
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 301630,
+          "other_rows": 2043,
+          "positive_volume_eq_identities_max": 1227,
+          "positive_volume_eq_identities_min": 1008,
+          "positive_volume_eq_identities_sum": 286960,
+          "rows_total": 303673,
+          "session_mismatch_rows": 0,
+          "sessions": 246,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 0,
+          "sessions_without_isin": 246,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2009": {
+          "be_rows": 27829,
+          "compressed_bytes": 8715596,
+          "distinct_eq_isins": 0,
+          "distinct_eq_symbols": 1362,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 278542,
+          "formats": {
+            "legacy": 243
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 306371,
+          "other_rows": 3673,
+          "positive_volume_eq_identities_max": 1279,
+          "positive_volume_eq_identities_min": 578,
+          "positive_volume_eq_identities_sum": 278542,
+          "rows_total": 310044,
+          "session_mismatch_rows": 0,
+          "sessions": 243,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 0,
+          "sessions_without_isin": 243,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2010": {
+          "be_rows": 19009,
+          "compressed_bytes": 10352675,
+          "distinct_eq_isins": 0,
+          "distinct_eq_symbols": 1515,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 328017,
+          "formats": {
+            "legacy": 253
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [
+            "2010-05-16"
+          ],
+          "missing_isin_rows": 347026,
+          "other_rows": 6987,
+          "positive_volume_eq_identities_max": 1398,
+          "positive_volume_eq_identities_min": 7,
+          "positive_volume_eq_identities_sum": 328017,
+          "rows_total": 354013,
+          "session_mismatch_rows": 0,
+          "sessions": 253,
+          "sessions_below_100_eq": 1,
+          "sessions_with_isin": 0,
+          "sessions_without_isin": 253,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2011": {
+          "be_rows": 12418,
+          "compressed_bytes": 11924018,
+          "distinct_eq_isins": 1560,
+          "distinct_eq_symbols": 1585,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 350645,
+          "formats": {
+            "legacy": 247
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 169866,
+          "other_rows": 8793,
+          "positive_volume_eq_identities_max": 1488,
+          "positive_volume_eq_identities_min": 1364,
+          "positive_volume_eq_identities_sum": 350645,
+          "rows_total": 371856,
+          "session_mismatch_rows": 0,
+          "sessions": 247,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 130,
+          "sessions_without_isin": 117,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2012": {
+          "be_rows": 21973,
+          "compressed_bytes": 13700397,
+          "distinct_eq_isins": 1611,
+          "distinct_eq_symbols": 1612,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 357092,
+          "formats": {
+            "legacy": 252
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [
+            "2012-11-11"
+          ],
+          "missing_isin_rows": 0,
+          "other_rows": 12143,
+          "positive_volume_eq_identities_max": 1476,
+          "positive_volume_eq_identities_min": 14,
+          "positive_volume_eq_identities_sum": 357092,
+          "rows_total": 391208,
+          "session_mismatch_rows": 0,
+          "sessions": 252,
+          "sessions_below_100_eq": 1,
+          "sessions_with_isin": 252,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2013": {
+          "be_rows": 20800,
+          "compressed_bytes": 12718930,
+          "distinct_eq_isins": 1602,
+          "distinct_eq_symbols": 1608,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 331315,
+          "formats": {
+            "legacy": 250
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 15609,
+          "positive_volume_eq_identities_max": 1499,
+          "positive_volume_eq_identities_min": 1165,
+          "positive_volume_eq_identities_sum": 331315,
+          "rows_total": 367724,
+          "session_mismatch_rows": 0,
+          "sessions": 250,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 250,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2014": {
+          "be_rows": 40818,
+          "compressed_bytes": 13700836,
+          "distinct_eq_isins": 1594,
+          "distinct_eq_symbols": 1587,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 325090,
+          "formats": {
+            "legacy": 244
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 20480,
+          "positive_volume_eq_identities_max": 1463,
+          "positive_volume_eq_identities_min": 1141,
+          "positive_volume_eq_identities_sum": 325090,
+          "rows_total": 386388,
+          "session_mismatch_rows": 0,
+          "sessions": 244,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 244,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2015": {
+          "be_rows": 11686,
+          "compressed_bytes": 14181822,
+          "distinct_eq_isins": 1628,
+          "distinct_eq_symbols": 1618,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 356689,
+          "formats": {
+            "legacy": 248
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 23394,
+          "positive_volume_eq_identities_max": 1474,
+          "positive_volume_eq_identities_min": 1395,
+          "positive_volume_eq_identities_sum": 356689,
+          "rows_total": 391769,
+          "session_mismatch_rows": 0,
+          "sessions": 248,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 248,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2016": {
+          "be_rows": 11353,
+          "compressed_bytes": 14903499,
+          "distinct_eq_isins": 1659,
+          "distinct_eq_symbols": 1654,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 370662,
+          "formats": {
+            "legacy": 247
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 27148,
+          "positive_volume_eq_identities_max": 1548,
+          "positive_volume_eq_identities_min": 1439,
+          "positive_volume_eq_identities_sum": 370662,
+          "rows_total": 409163,
+          "session_mismatch_rows": 0,
+          "sessions": 247,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 247,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2017": {
+          "be_rows": 26075,
+          "compressed_bytes": 16141089,
+          "distinct_eq_isins": 1705,
+          "distinct_eq_symbols": 1691,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 368537,
+          "formats": {
+            "legacy": 248
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 42629,
+          "positive_volume_eq_identities_max": 1535,
+          "positive_volume_eq_identities_min": 1404,
+          "positive_volume_eq_identities_sum": 368537,
+          "rows_total": 437241,
+          "session_mismatch_rows": 0,
+          "sessions": 248,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 248,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2018": {
+          "be_rows": 33895,
+          "compressed_bytes": 16848436,
+          "distinct_eq_isins": 1682,
+          "distinct_eq_symbols": 1682,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 367880,
+          "formats": {
+            "legacy": 246
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 61261,
+          "positive_volume_eq_identities_max": 1547,
+          "positive_volume_eq_identities_min": 1366,
+          "positive_volume_eq_identities_sum": 367880,
+          "rows_total": 463036,
+          "session_mismatch_rows": 0,
+          "sessions": 246,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 246,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2019": {
+          "be_rows": 33217,
+          "compressed_bytes": 16744761,
+          "distinct_eq_isins": 1697,
+          "distinct_eq_symbols": 1703,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 368578,
+          "formats": {
+            "legacy": 245
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 70869,
+          "positive_volume_eq_identities_max": 1538,
+          "positive_volume_eq_identities_min": 1458,
+          "positive_volume_eq_identities_sum": 368578,
+          "rows_total": 472664,
+          "session_mismatch_rows": 0,
+          "sessions": 245,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 245,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2020": {
+          "be_rows": 38478,
+          "compressed_bytes": 17750936,
+          "distinct_eq_isins": 1740,
+          "distinct_eq_symbols": 1743,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 379782,
+          "formats": {
+            "legacy": 252
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 80384,
+          "positive_volume_eq_identities_max": 1630,
+          "positive_volume_eq_identities_min": 1384,
+          "positive_volume_eq_identities_sum": 379782,
+          "rows_total": 498644,
+          "session_mismatch_rows": 0,
+          "sessions": 252,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 252,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 1659,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2021": {
+          "be_rows": 46165,
+          "compressed_bytes": 19204925,
+          "distinct_eq_isins": 1918,
+          "distinct_eq_symbols": 1897,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 389770,
+          "formats": {
+            "legacy": 248
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 79183,
+          "positive_volume_eq_identities_max": 1693,
+          "positive_volume_eq_identities_min": 1451,
+          "positive_volume_eq_identities_sum": 389770,
+          "rows_total": 515118,
+          "session_mismatch_rows": 0,
+          "sessions": 248,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 248,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2022": {
+          "be_rows": 36155,
+          "compressed_bytes": 20938376,
+          "distinct_eq_isins": 2060,
+          "distinct_eq_symbols": 2041,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 438894,
+          "formats": {
+            "legacy": 248
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 81982,
+          "positive_volume_eq_identities_max": 1888,
+          "positive_volume_eq_identities_min": 1635,
+          "positive_volume_eq_identities_sum": 438894,
+          "rows_total": 557031,
+          "session_mismatch_rows": 0,
+          "sessions": 248,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 248,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2023": {
+          "be_rows": 52509,
+          "compressed_bytes": 22686184,
+          "distinct_eq_isins": 2161,
+          "distinct_eq_symbols": 2178,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 446991,
+          "formats": {
+            "legacy": 246
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 105728,
+          "positive_volume_eq_identities_max": 1930,
+          "positive_volume_eq_identities_min": 1679,
+          "positive_volume_eq_identities_sum": 446991,
+          "rows_total": 605228,
+          "session_mismatch_rows": 0,
+          "sessions": 246,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 246,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2024": {
+          "be_rows": 74144,
+          "compressed_bytes": 40204374,
+          "distinct_eq_isins": 2338,
+          "distinct_eq_symbols": 2304,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 467396,
+          "formats": {
+            "udiff": 249
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 151598,
+          "positive_volume_eq_identities_max": 1989,
+          "positive_volume_eq_identities_min": 1779,
+          "positive_volume_eq_identities_sum": 467396,
+          "rows_total": 693138,
+          "session_mismatch_rows": 0,
+          "sessions": 249,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 249,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2025": {
+          "be_rows": 55233,
+          "compressed_bytes": 43143357,
+          "distinct_eq_isins": 2555,
+          "distinct_eq_symbols": 2552,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 531765,
+          "formats": {
+            "udiff": 249
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 176794,
+          "positive_volume_eq_identities_max": 2381,
+          "positive_volume_eq_identities_min": 1981,
+          "positive_volume_eq_identities_sum": 531765,
+          "rows_total": 763792,
+          "session_mismatch_rows": 0,
+          "sessions": 249,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 249,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2026": {
+          "be_rows": 45674,
+          "compressed_bytes": 46865117,
+          "distinct_eq_isins": 3053,
+          "distinct_eq_symbols": 3043,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 606627,
+          "formats": {
+            "udiff": 240
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 184246,
+          "positive_volume_eq_identities_max": 2821,
+          "positive_volume_eq_identities_min": 2370,
+          "positive_volume_eq_identities_sum": 606627,
+          "rows_total": 836547,
+          "session_mismatch_rows": 0,
+          "sessions": 240,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 240,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        }
+      },
+      "max_date": "2026-12-21",
+      "min_date": "2008-01-01",
+      "sessions": 4701,
+      "unique_session_dates": 4701,
+      "weekend_session_dates": [
+        "2009-10-17",
+        "2010-02-06",
+        "2010-05-16",
+        "2012-01-07",
+        "2012-03-03",
+        "2012-04-28",
+        "2012-09-08",
+        "2012-11-11",
+        "2013-05-11",
+        "2013-11-03",
+        "2014-03-22",
+        "2015-02-28",
+        "2016-10-30",
+        "2019-10-27",
+        "2020-02-01",
+        "2020-11-14",
+        "2023-11-12",
+        "2024-01-20",
+        "2024-03-02",
+        "2024-05-18",
+        "2025-02-01",
+        "2026-02-01",
+        "2026-11-08"
+      ]
+    },
+    "data_root": {
+      "by_year": {
+        "2011": {
+          "be_rows": 5539,
+          "compressed_bytes": 6982029,
+          "distinct_eq_isins": 1560,
+          "distinct_eq_symbols": 1559,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 187658,
+          "formats": {
+            "legacy": 130
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 4965,
+          "positive_volume_eq_identities_max": 1488,
+          "positive_volume_eq_identities_min": 1407,
+          "positive_volume_eq_identities_sum": 187658,
+          "rows_total": 198162,
+          "session_mismatch_rows": 0,
+          "sessions": 130,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 130,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2012": {
+          "be_rows": 21973,
+          "compressed_bytes": 13700397,
+          "distinct_eq_isins": 1611,
+          "distinct_eq_symbols": 1612,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 357092,
+          "formats": {
+            "legacy": 252
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [
+            "2012-11-11"
+          ],
+          "missing_isin_rows": 0,
+          "other_rows": 12143,
+          "positive_volume_eq_identities_max": 1476,
+          "positive_volume_eq_identities_min": 14,
+          "positive_volume_eq_identities_sum": 357092,
+          "rows_total": 391208,
+          "session_mismatch_rows": 0,
+          "sessions": 252,
+          "sessions_below_100_eq": 1,
+          "sessions_with_isin": 252,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2013": {
+          "be_rows": 20800,
+          "compressed_bytes": 12718930,
+          "distinct_eq_isins": 1602,
+          "distinct_eq_symbols": 1608,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 331315,
+          "formats": {
+            "legacy": 250
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 15609,
+          "positive_volume_eq_identities_max": 1499,
+          "positive_volume_eq_identities_min": 1165,
+          "positive_volume_eq_identities_sum": 331315,
+          "rows_total": 367724,
+          "session_mismatch_rows": 0,
+          "sessions": 250,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 250,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2014": {
+          "be_rows": 40818,
+          "compressed_bytes": 13700836,
+          "distinct_eq_isins": 1594,
+          "distinct_eq_symbols": 1587,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 325090,
+          "formats": {
+            "legacy": 244
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 20480,
+          "positive_volume_eq_identities_max": 1463,
+          "positive_volume_eq_identities_min": 1141,
+          "positive_volume_eq_identities_sum": 325090,
+          "rows_total": 386388,
+          "session_mismatch_rows": 0,
+          "sessions": 244,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 244,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2015": {
+          "be_rows": 11686,
+          "compressed_bytes": 14181822,
+          "distinct_eq_isins": 1628,
+          "distinct_eq_symbols": 1618,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 356689,
+          "formats": {
+            "legacy": 248
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 23394,
+          "positive_volume_eq_identities_max": 1474,
+          "positive_volume_eq_identities_min": 1395,
+          "positive_volume_eq_identities_sum": 356689,
+          "rows_total": 391769,
+          "session_mismatch_rows": 0,
+          "sessions": 248,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 248,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2016": {
+          "be_rows": 11353,
+          "compressed_bytes": 14903499,
+          "distinct_eq_isins": 1659,
+          "distinct_eq_symbols": 1654,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 370662,
+          "formats": {
+            "legacy": 247
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 27148,
+          "positive_volume_eq_identities_max": 1548,
+          "positive_volume_eq_identities_min": 1439,
+          "positive_volume_eq_identities_sum": 370662,
+          "rows_total": 409163,
+          "session_mismatch_rows": 0,
+          "sessions": 247,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 247,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2017": {
+          "be_rows": 26075,
+          "compressed_bytes": 16141089,
+          "distinct_eq_isins": 1705,
+          "distinct_eq_symbols": 1691,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 368537,
+          "formats": {
+            "legacy": 248
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 42629,
+          "positive_volume_eq_identities_max": 1535,
+          "positive_volume_eq_identities_min": 1404,
+          "positive_volume_eq_identities_sum": 368537,
+          "rows_total": 437241,
+          "session_mismatch_rows": 0,
+          "sessions": 248,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 248,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2018": {
+          "be_rows": 33895,
+          "compressed_bytes": 16848436,
+          "distinct_eq_isins": 1682,
+          "distinct_eq_symbols": 1682,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 367880,
+          "formats": {
+            "legacy": 246
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 61261,
+          "positive_volume_eq_identities_max": 1547,
+          "positive_volume_eq_identities_min": 1366,
+          "positive_volume_eq_identities_sum": 367880,
+          "rows_total": 463036,
+          "session_mismatch_rows": 0,
+          "sessions": 246,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 246,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2019": {
+          "be_rows": 33217,
+          "compressed_bytes": 16744761,
+          "distinct_eq_isins": 1697,
+          "distinct_eq_symbols": 1703,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 368578,
+          "formats": {
+            "legacy": 245
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 70869,
+          "positive_volume_eq_identities_max": 1538,
+          "positive_volume_eq_identities_min": 1458,
+          "positive_volume_eq_identities_sum": 368578,
+          "rows_total": 472664,
+          "session_mismatch_rows": 0,
+          "sessions": 245,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 245,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2020": {
+          "be_rows": 38478,
+          "compressed_bytes": 17750936,
+          "distinct_eq_isins": 1740,
+          "distinct_eq_symbols": 1743,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 379782,
+          "formats": {
+            "legacy": 252
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 80384,
+          "positive_volume_eq_identities_max": 1630,
+          "positive_volume_eq_identities_min": 1384,
+          "positive_volume_eq_identities_sum": 379782,
+          "rows_total": 498644,
+          "session_mismatch_rows": 0,
+          "sessions": 252,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 252,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 1659,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2021": {
+          "be_rows": 46165,
+          "compressed_bytes": 19204925,
+          "distinct_eq_isins": 1918,
+          "distinct_eq_symbols": 1897,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 389770,
+          "formats": {
+            "legacy": 248
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 79183,
+          "positive_volume_eq_identities_max": 1693,
+          "positive_volume_eq_identities_min": 1451,
+          "positive_volume_eq_identities_sum": 389770,
+          "rows_total": 515118,
+          "session_mismatch_rows": 0,
+          "sessions": 248,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 248,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2022": {
+          "be_rows": 36155,
+          "compressed_bytes": 20938376,
+          "distinct_eq_isins": 2060,
+          "distinct_eq_symbols": 2041,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 438894,
+          "formats": {
+            "legacy": 248
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 81982,
+          "positive_volume_eq_identities_max": 1888,
+          "positive_volume_eq_identities_min": 1635,
+          "positive_volume_eq_identities_sum": 438894,
+          "rows_total": 557031,
+          "session_mismatch_rows": 0,
+          "sessions": 248,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 248,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2023": {
+          "be_rows": 52509,
+          "compressed_bytes": 22686184,
+          "distinct_eq_isins": 2161,
+          "distinct_eq_symbols": 2178,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 446991,
+          "formats": {
+            "legacy": 246
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 105728,
+          "positive_volume_eq_identities_max": 1930,
+          "positive_volume_eq_identities_min": 1679,
+          "positive_volume_eq_identities_sum": 446991,
+          "rows_total": 605228,
+          "session_mismatch_rows": 0,
+          "sessions": 246,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 246,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2024": {
+          "be_rows": 74144,
+          "compressed_bytes": 40204374,
+          "distinct_eq_isins": 2338,
+          "distinct_eq_symbols": 2304,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 467396,
+          "formats": {
+            "udiff": 249
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 151598,
+          "positive_volume_eq_identities_max": 1989,
+          "positive_volume_eq_identities_min": 1779,
+          "positive_volume_eq_identities_sum": 467396,
+          "rows_total": 693138,
+          "session_mismatch_rows": 0,
+          "sessions": 249,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 249,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2025": {
+          "be_rows": 55233,
+          "compressed_bytes": 43143357,
+          "distinct_eq_isins": 2555,
+          "distinct_eq_symbols": 2552,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 531765,
+          "formats": {
+            "udiff": 249
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 176794,
+          "positive_volume_eq_identities_max": 2381,
+          "positive_volume_eq_identities_min": 1981,
+          "positive_volume_eq_identities_sum": 531765,
+          "rows_total": 763792,
+          "session_mismatch_rows": 0,
+          "sessions": 249,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 249,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2026": {
+          "be_rows": 45674,
+          "compressed_bytes": 46865117,
+          "distinct_eq_isins": 3053,
+          "distinct_eq_symbols": 3043,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 606627,
+          "formats": {
+            "udiff": 240
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 184246,
+          "positive_volume_eq_identities_max": 2821,
+          "positive_volume_eq_identities_min": 2370,
+          "positive_volume_eq_identities_sum": 606627,
+          "rows_total": 836547,
+          "session_mismatch_rows": 0,
+          "sessions": 240,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 240,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        }
+      },
+      "compressed_bytes": 336715068,
+      "formats": {
+        "legacy": 3104,
+        "udiff": 738
+      },
+      "identity_churn": {
+        "distinct_positive_eq_isins": 4221,
+        "first_observed_positive_eq_isin_by_year": {
+          "2011": 1560,
+          "2012": 79,
+          "2013": 53,
+          "2014": 59,
+          "2015": 129,
+          "2016": 126,
+          "2017": 112,
+          "2018": 83,
+          "2019": 104,
+          "2020": 114,
+          "2021": 228,
+          "2022": 223,
+          "2023": 207,
+          "2024": 282,
+          "2025": 317,
+          "2026": 545
+        },
+        "last_observed_positive_eq_isin_by_year": {
+          "2011": 28,
+          "2012": 57,
+          "2013": 64,
+          "2014": 79,
+          "2015": 93,
+          "2016": 70,
+          "2017": 94,
+          "2018": 86,
+          "2019": 68,
+          "2020": 57,
+          "2021": 83,
+          "2022": 101,
+          "2023": 98,
+          "2024": 110,
+          "2025": 80,
+          "2026": 3053
+        }
+      },
+      "integrity": {
+        "error_codes": {},
+        "sidecar_and_digest_errors": 0
+      },
+      "max_date": "2026-12-21",
+      "min_date": "2011-06-22",
+      "sessions": 3842,
+      "source": "bhavcopy-raw/source=nse-cm",
+      "validation_errors": [],
+      "weekend_session_dates": [
+        "2012-01-07",
+        "2012-03-03",
+        "2012-04-28",
+        "2012-09-08",
+        "2012-11-11",
+        "2013-05-11",
+        "2013-11-03",
+        "2014-03-22",
+        "2015-02-28",
+        "2016-10-30",
+        "2019-10-27",
+        "2020-02-01",
+        "2020-11-14",
+        "2023-11-12",
+        "2024-01-20",
+        "2024-03-02",
+        "2024-05-18",
+        "2025-02-01",
+        "2026-02-01",
+        "2026-11-08"
+      ]
+    },
+    "legacy_cache": {
+      "by_year": {
+        "2008": {
+          "be_rows": 14670,
+          "compressed_bytes": 8556878,
+          "distinct_eq_isins": 0,
+          "distinct_eq_symbols": 1336,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 286960,
+          "formats": {
+            "legacy": 246
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 301630,
+          "other_rows": 2043,
+          "positive_volume_eq_identities_max": 1227,
+          "positive_volume_eq_identities_min": 1008,
+          "positive_volume_eq_identities_sum": 286960,
+          "rows_total": 303673,
+          "session_mismatch_rows": 0,
+          "sessions": 246,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 0,
+          "sessions_without_isin": 246,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2009": {
+          "be_rows": 27829,
+          "compressed_bytes": 8715596,
+          "distinct_eq_isins": 0,
+          "distinct_eq_symbols": 1362,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 278542,
+          "formats": {
+            "legacy": 243
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 306371,
+          "other_rows": 3673,
+          "positive_volume_eq_identities_max": 1279,
+          "positive_volume_eq_identities_min": 578,
+          "positive_volume_eq_identities_sum": 278542,
+          "rows_total": 310044,
+          "session_mismatch_rows": 0,
+          "sessions": 243,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 0,
+          "sessions_without_isin": 243,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2010": {
+          "be_rows": 19009,
+          "compressed_bytes": 10352675,
+          "distinct_eq_isins": 0,
+          "distinct_eq_symbols": 1515,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 328017,
+          "formats": {
+            "legacy": 253
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [
+            "2010-05-16"
+          ],
+          "missing_isin_rows": 347026,
+          "other_rows": 6987,
+          "positive_volume_eq_identities_max": 1398,
+          "positive_volume_eq_identities_min": 7,
+          "positive_volume_eq_identities_sum": 328017,
+          "rows_total": 354013,
+          "session_mismatch_rows": 0,
+          "sessions": 253,
+          "sessions_below_100_eq": 1,
+          "sessions_with_isin": 0,
+          "sessions_without_isin": 253,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2011": {
+          "be_rows": 12418,
+          "compressed_bytes": 11924018,
+          "distinct_eq_isins": 1560,
+          "distinct_eq_symbols": 1585,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 350645,
+          "formats": {
+            "legacy": 247
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 169866,
+          "other_rows": 8793,
+          "positive_volume_eq_identities_max": 1488,
+          "positive_volume_eq_identities_min": 1364,
+          "positive_volume_eq_identities_sum": 350645,
+          "rows_total": 371856,
+          "session_mismatch_rows": 0,
+          "sessions": 247,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 130,
+          "sessions_without_isin": 117,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2012": {
+          "be_rows": 21973,
+          "compressed_bytes": 13700397,
+          "distinct_eq_isins": 1611,
+          "distinct_eq_symbols": 1612,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 357092,
+          "formats": {
+            "legacy": 252
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [
+            "2012-11-11"
+          ],
+          "missing_isin_rows": 0,
+          "other_rows": 12143,
+          "positive_volume_eq_identities_max": 1476,
+          "positive_volume_eq_identities_min": 14,
+          "positive_volume_eq_identities_sum": 357092,
+          "rows_total": 391208,
+          "session_mismatch_rows": 0,
+          "sessions": 252,
+          "sessions_below_100_eq": 1,
+          "sessions_with_isin": 252,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        },
+        "2013": {
+          "be_rows": 18535,
+          "compressed_bytes": 11667889,
+          "distinct_eq_isins": 1602,
+          "distinct_eq_symbols": 1607,
+          "duplicate_identity_rows": 0,
+          "eq_rows": 304620,
+          "formats": {
+            "legacy": 229
+          },
+          "invalid_isin_rows": 0,
+          "invalid_ohlc_rows": 0,
+          "invalid_rows": 0,
+          "invalid_symbol_rows": 0,
+          "invalid_turnover_rows": 0,
+          "invalid_volume_rows": 0,
+          "low_row_sessions": [],
+          "missing_isin_rows": 0,
+          "other_rows": 14108,
+          "positive_volume_eq_identities_max": 1499,
+          "positive_volume_eq_identities_min": 1165,
+          "positive_volume_eq_identities_sum": 304620,
+          "rows_total": 337263,
+          "session_mismatch_rows": 0,
+          "sessions": 229,
+          "sessions_below_100_eq": 0,
+          "sessions_with_isin": 229,
+          "sessions_without_isin": 0,
+          "short_timestamp_rows": 0,
+          "zero_turnover_rows": 0,
+          "zero_volume_rows": 0
+        }
+      },
+      "compressed_bytes": 64917453,
+      "fetch_summaries": {
+        "2008": {
+          "invalid_lines": 0,
+          "logged_statuses": {
+            "cached": 246
+          },
+          "reported_summary": {
+            "cached": 246,
+            "failed": 0,
+            "not_found": 120
+          }
+        },
+        "2009": {
+          "invalid_lines": 0,
+          "logged_statuses": {
+            "cached": 243
+          },
+          "reported_summary": {
+            "cached": 243,
+            "failed": 0,
+            "not_found": 122
+          }
+        },
+        "2010-2013": {
+          "invalid_lines": 0,
+          "logged_statuses": {
+            "cached": 981
+          },
+          "reported_summary": {
+            "cached": 981,
+            "failed": 0,
+            "not_found": 450
+          }
+        }
+      },
+      "identity_churn": {
+        "distinct_positive_eq_isins": 0,
+        "first_observed_positive_eq_isin_by_year": {},
+        "last_observed_positive_eq_isin_by_year": {}
+      },
+      "overlap_with_data_root": {
+        "matching_sha256": 611,
+        "mismatching_sha256": 0,
+        "overlapping_sessions": 611,
+        "unique_sessions_outside_data_root": 859
+      },
+      "sessions": 1470,
+      "source": "legacy-cache/raw-*",
+      "validation_errors": [],
+      "weekend_session_dates": [
+        "2009-10-17",
+        "2010-02-06",
+        "2010-05-16",
+        "2012-01-07",
+        "2012-03-03",
+        "2012-04-28",
+        "2012-09-08",
+        "2012-11-11",
+        "2013-05-11",
+        "2013-11-03"
+      ]
+    }
+  },
+  "schema": "historical-data-feasibility-audit@v1",
+  "scope": {
+    "inputs": {
+      "data_root": "provided",
+      "legacy_cache": "provided",
+      "official_index_receipts": "provided",
+      "research_dir": "provided"
+    },
+    "read_only": true,
+    "sanitization": "aggregate counts, dates and digests only; no raw rows or filesystem paths"
+  },
+  "sector_industry": {
+    "archive_audit": {
+      "gap_counts": {
+        "no report": 56
+      },
+      "gap_max": "2026-11",
+      "gap_min": "2022-04",
+      "gap_months": 56,
+      "gap_ranges": [
+        [
+          "2022-04",
+          "2026-11"
+        ]
+      ],
+      "months_total": 144,
+      "publication_dates_verified": false,
+      "use": "retrospective_only",
+      "verified_max": "2022-03",
+      "verified_min": "2014-12",
+      "verified_months": 88,
+      "verified_ranges": [
+        [
+          "2014-12",
+          "2022-03"
+        ]
+      ]
+    },
+    "archive_audit_present": true,
+    "early_monthly_csv_with_industry": true,
+    "month_end_binding": {
+      "max_month": "2022-03-31",
+      "min_month": "2015-01-30",
+      "months": 87
+    },
+    "month_end_binding_present": true
+  },
+  "universe_snapshots": {
+    "current_snapshots": {
+      "nifty-universe-v3.json:nifty100": {
+        "digest_matches": true,
+        "distinct_industry_labels": 17,
+        "nonempty_industry": 100,
+        "retrieved_at": "2026-10-19T07:06:31.244559Z",
+        "rows": 100,
+        "session": null,
+        "unique_isins": 100,
+        "unique_symbols": 100,
+        "window_end": "2026-10-15",
+        "window_start": "2026-09-09"
+      },
+      "nifty-universe-v3.json:nifty200": {
+        "digest_matches": true,
+        "distinct_industry_labels": 18,
+        "nonempty_industry": 200,
+        "retrieved_at": "2026-10-19T07:06:31.244559Z",
+        "rows": 200,
+        "session": null,
+        "unique_isins": 200,
+        "unique_symbols": 200,
+        "window_end": "2026-10-15",
+        "window_start": "2026-09-09"
+      },
+      "nifty-universe-v3.json:nifty50": {
+        "digest_matches": true,
+        "distinct_industry_labels": 15,
+        "nonempty_industry": 50,
+        "retrieved_at": "2026-10-19T07:06:31.244559Z",
+        "rows": 50,
+        "session": null,
+        "unique_isins": 50,
+        "unique_symbols": 50,
+        "window_end": "2026-10-15",
+        "window_start": "2026-09-09"
+      },
+      "nifty-universe-v3.json:niftynext50": {
+        "digest_matches": true,
+        "distinct_industry_labels": 14,
+        "nonempty_industry": 50,
+        "retrieved_at": "2026-10-19T07:06:31.244559Z",
+        "rows": 50,
+        "session": null,
+        "unique_isins": 50,
+        "unique_symbols": 50,
+        "window_end": "2026-10-15",
+        "window_start": "2026-09-09"
+      },
+      "nifty500-current.json:nifty500": {
+        "digest_matches": true,
+        "distinct_industry_labels": 20,
+        "nonempty_industry": 500,
+        "retrieved_at": "2026-12-21T11:15:53.865097+00:00",
+        "rows": 500,
+        "session": "2026-12-21",
+        "unique_isins": 500,
+        "unique_symbols": 500,
+        "window_end": null,
+        "window_start": null
+      }
+    },
+    "historical_membership_notices": {
+      "by_index": {
+        "nifty200": 478,
+        "nifty500": 1248
+      },
+      "by_state": {
+        "add": 862,
+        "cancel_add": 2,
+        "cancel_remove": 1,
+        "remove": 861
+      },
+      "distinct_symbols": 854,
+      "effective_max": "2026-09-30",
+      "effective_min": "2015-03-27",
+      "published_max": "2026-08-10",
+      "published_min": "2015-02-20",
+      "rows": 1726,
+      "source_documents": 31
+    },
+    "membership_daily_coverage": {
+      "nifty200": {
+        "max_date": "2026-12-14",
+        "mean_admitted_members": 197.46,
+        "mean_priced_members": 154.73,
+        "min_date": "2015-01-01",
+        "negative_evidence_sum": 25425,
+        "official_snapshot_sessions": 1,
+        "positive_evidence_sum": 25735,
+        "retained_default_without_evidence_sum": 565299,
+        "sessions": 2960
+      },
+      "nifty500": {
+        "max_date": "2026-12-14",
+        "mean_admitted_members": 475.91,
+        "mean_priced_members": 341.71,
+        "min_date": "2015-01-01",
+        "negative_evidence_sum": 65992,
+        "official_snapshot_sessions": 1,
+        "positive_evidence_sum": 66315,
+        "retained_default_without_evidence_sum": 1366778,
+        "sessions": 2960
+      }
+    },
+    "nifty200_point_in_time": {
+      "evidence_quality": {
+        "THIRD_PARTY_DERIVED": 14
+      },
+      "max_date": "2026-09-30",
+      "member_counts": {
+        "200": 14
+      },
+      "min_date": "2021-03-31",
+      "rows": [
+        {
+          "date": "2021-03-31",
+          "effective_from": "2021-03-31",
+          "effective_to": "2021-09-29",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2021-09-30",
+          "effective_from": "2021-09-30",
+          "effective_to": "2022-03-30",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2022-03-31",
+          "effective_from": "2022-03-31",
+          "effective_to": "2022-09-29",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2022-09-30",
+          "effective_from": "2022-09-30",
+          "effective_to": "2023-03-30",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2023-03-31",
+          "effective_from": "2023-03-31",
+          "effective_to": "2023-09-29",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2023-09-30",
+          "effective_from": "2023-09-30",
+          "effective_to": "2024-03-30",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2024-03-31",
+          "effective_from": "2024-03-31",
+          "effective_to": "2024-09-29",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2024-09-30",
+          "effective_from": "2024-09-30",
+          "effective_to": "2025-03-30",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2025-03-31",
+          "effective_from": "2025-03-31",
+          "effective_to": "2025-09-29",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2025-09-30",
+          "effective_from": "2025-09-30",
+          "effective_to": "2025-10-13",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2025-10-14",
+          "effective_from": "2025-10-14",
+          "effective_to": "2025-11-11",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2025-11-12",
+          "effective_from": "2025-11-12",
+          "effective_to": "2026-03-30",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2026-03-31",
+          "effective_from": "2026-03-31",
+          "effective_to": "2026-09-29",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        },
+        {
+          "date": "2026-09-30",
+          "effective_from": "2026-09-30",
+          "effective_to": "2026-12-31",
+          "evidence_quality": "THIRD_PARTY_DERIVED",
+          "members": 200,
+          "source_host": "niftyhistory.in"
+        }
+      ],
+      "snapshots": 14,
+      "source_hosts": {
+        "niftyhistory.in": 14
+      }
+    },
+    "nifty500_monthly_archive": {
+      "by_year": {
+        "2013": {
+          "dated_roster_months_present": 9,
+          "expected_months_in_audit_window": 9,
+          "missing_months": 0
+        },
+        "2014": {
+          "dated_roster_months_present": 12,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 0
+        },
+        "2015": {
+          "dated_roster_months_present": 12,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 0
+        },
+        "2016": {
+          "dated_roster_months_present": 12,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 0
+        },
+        "2017": {
+          "dated_roster_months_present": 12,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 0
+        },
+        "2018": {
+          "dated_roster_months_present": 12,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 0
+        },
+        "2019": {
+          "dated_roster_months_present": 12,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 0
+        },
+        "2020": {
+          "dated_roster_months_present": 12,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 0
+        },
+        "2021": {
+          "dated_roster_months_present": 2,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 10
+        },
+        "2022": {
+          "dated_roster_months_present": 1,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 11
+        },
+        "2023": {
+          "dated_roster_months_present": 0,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 12
+        },
+        "2024": {
+          "dated_roster_months_present": 0,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 12
+        },
+        "2025": {
+          "dated_roster_months_present": 0,
+          "expected_months_in_audit_window": 12,
+          "missing_months": 12
+        },
+        "2026": {
+          "dated_roster_months_present": 0,
+          "expected_months_in_audit_window": 11,
+          "missing_months": 11
+        }
+      },
+      "dated_roster_months_present": 96,
+      "expected_months": 164,
+      "json_files": 172,
+      "mapped_pdf_digests": 107,
+      "missing_month_ranges": [
+        [
+          "2021-03",
+          "2022-02"
+        ],
+        [
+          "2022-04",
+          "2026-11"
+        ]
+      ],
+      "missing_months": 68,
+      "pdf_files": 107,
+      "present_month_ranges": [
+        [
+          "2013-04",
+          "2021-02"
+        ],
+        [
+          "2022-03",
+          "2022-03"
+        ]
+      ],
+      "roster_symbol_counts": {
+        "500": 36,
+        "501": 60
+      },
+      "statuses_by_year": {
+        "2008": {
+          "invalid_report": 1
+        },
+        "2009": {
+          "invalid_report": 1
+        },
+        "2010": {
+          "invalid_report": 1
+        },
+        "2011": {
+          "invalid_report": 1
+        },
+        "2012": {
+          "invalid_report": 1
+        },
+        "2013": {
+          "archive_without_nifty500_report": 1,
+          "full_dated_report": 8,
+          "invalid_report": 3
+        },
+        "2014": {
+          "archive_without_nifty500_report": 1,
+          "full_dated_report": 11
+        },
+        "2015": {
+          "full_dated_report": 12
+        },
+        "2016": {
+          "full_dated_report": 12
+        },
+        "2017": {
+          "full_dated_report": 12
+        },
+        "2018": {
+          "full_dated_report": 12
+        },
+        "2019": {
+          "full_dated_report": 12
+        },
+        "2020": {
+          "full_dated_report": 12
+        },
+        "2021": {
+          "full_dated_report": 2,
+          "invalid_report": 10
+        },
+        "2022": {
+          "archive_without_nifty500_report": 9,
+          "full_dated_report": 1,
+          "invalid_report": 2
+        },
+        "2023": {
+          "archive_without_nifty500_report": 12
+        },
+        "2024": {
+          "archive_without_nifty500_report": 12
+        },
+        "2025": {
+          "archive_without_nifty500_report": 12
+        },
+        "2026": {
+          "archive_without_nifty500_report": 11
+        }
+      },
+      "unmatched_pdf_digests": [],
+      "unreferenced_pdf_files": []
+    },
+    "nifty500_web_archive_captures": {
+      "captures": 14,
+      "captures_list": [
+        {
+          "captured_at": "2022-05-04T10:39:23+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        },
+        {
+          "captured_at": "2022-10-09T16:09:59+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        },
+        {
+          "captured_at": "2023-04-04T16:47:10+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        },
+        {
+          "captured_at": "2024-02-07T23:39:33+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        },
+        {
+          "captured_at": "2024-02-26T22:49:31+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        },
+        {
+          "captured_at": "2025-06-16T11:36:21+00:00",
+          "official_constituents": 503,
+          "parsed_rows": 503
+        },
+        {
+          "captured_at": "2025-08-15T23:53:04+00:00",
+          "official_constituents": 501,
+          "parsed_rows": null
+        },
+        {
+          "captured_at": "2026-05-02T11:40:23+00:00",
+          "official_constituents": 504,
+          "parsed_rows": 504
+        },
+        {
+          "captured_at": "2026-05-30T12:34:07+00:00",
+          "official_constituents": 504,
+          "parsed_rows": 504
+        },
+        {
+          "captured_at": "2026-08-27T16:16:51+00:00",
+          "official_constituents": 500,
+          "parsed_rows": 500
+        },
+        {
+          "captured_at": "2026-09-21T15:05:35+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        },
+        {
+          "captured_at": "2026-09-29T20:45:33+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        },
+        {
+          "captured_at": "2026-10-09T15:07:03+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        },
+        {
+          "captured_at": "2026-10-22T15:09:13+00:00",
+          "official_constituents": 501,
+          "parsed_rows": 501
+        }
+      ],
+      "max_date": "2026-10-22",
+      "min_date": "2022-05-04",
+      "parsed_row_counts": {
+        "500": 1,
+        "501": 9,
+        "503": 1,
+        "504": 2
+      }
+    },
+    "same_session_nifty500": {
+      "member_counts": [
+        500
+      ],
+      "sessions": [
+        "2026-12-16",
+        "2026-12-16",
+        "2026-12-17",
+        "2026-12-18",
+        "2026-12-21"
+      ],
+      "snapshots": 5
+    }
+  }
+}
