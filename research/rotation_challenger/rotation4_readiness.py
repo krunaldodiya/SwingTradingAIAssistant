@@ -1725,6 +1725,12 @@ def reconcile_manual_strategy_trade(  # noqa: C901
     )
     if existing_order is None:
         order_quantity = max(shares, int(order_evidence.get("quantity", 0)))
+        snapshot_limit = order_evidence.get("price_paise")
+        order_limit = (
+            int(snapshot_limit)
+            if side == "BUY" and type(snapshot_limit) is int and snapshot_limit > 0
+            else price
+        )
         submit_simulated_order(
             candidate,
             order_id=order_id,
@@ -1733,7 +1739,7 @@ def reconcile_manual_strategy_trade(  # noqa: C901
             isin=isin,
             side=side,
             quantity=order_quantity,
-            limit_price_paise=price if side == "BUY" else None,
+            limit_price_paise=order_limit if side == "BUY" else None,
             session=session,
             origin="manual_strategy_trade",
             source_receipt=source_receipt,
@@ -2419,9 +2425,10 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         book = allocations[allocation]
         net_cash = int(fill.get("net_cash_paise", -1))
         if fill.get("side") == "BUY":
-            if order.get("limit_price_paise") is None or int(
-                fill.get("price_paise", 0)
-            ) > int(order["limit_price_paise"]):
+            if order.get("origin") != "manual_strategy_trade" and (
+                order.get("limit_price_paise") is None
+                or int(fill.get("price_paise", 0)) > int(order["limit_price_paise"])
+            ):
                 differences.append(f"fill_above_limit:{fill_id}")
             if book["cash_paise"] < net_cash:
                 differences.append(f"fill_insufficient_cash:{fill_id}")
@@ -5050,6 +5057,7 @@ def snapshot_from_angel_one_client(  # noqa: C901
             "pending_quantity": whole_quantity(
                 row.pending_quantity, "order pending quantity"
             ),
+            "price_paise": _decimal_paise(getattr(row, "price", 0), "order price"),
             "exchange": getattr(row, "exchange", None),
         },
     )

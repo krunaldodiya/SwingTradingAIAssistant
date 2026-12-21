@@ -3799,6 +3799,11 @@ def test_manual_trade_multifill_order_supports_two_executions(tmp_path):
     assert readiness.strategy_shares(ledger, "0", "TCS") == 4
     assert ledger["orders"][0]["quantity"] == 4
     assert ledger["orders"][0]["filled_shares"] == 4
+    path = tmp_path / "multifill-ledger.json"
+    readiness.save_ledger(path, ledger)
+    reloaded = readiness.load_ledger(path)
+    assert readiness.replay_ledger(reloaded)["status"] == "REPLAY_MATCH"
+    assert readiness.strategy_shares(reloaded, "0", "TCS") == 4
 
 
 def test_active_allocation_t1_sell_cap_uses_own_settled_lots(tmp_path):
