@@ -126,6 +126,84 @@ PYTHONPATH=research/rotation_challenger:src:. \
   --output /tmp/selective-pooled-report.json
 ```
 
+## Rotating allocation-count experiment (separate research branch)
+
+The configurable rotating-allocation experiment is separate from PR #565 and
+the architecture refactoring. Rotation-4 keeps the frozen original
+`(0,5,10,15)` phases as the baseline; Rotation-1/2/3/5/6/10 use exact
+1/N capital fractions and cyclic one-book-per-session review. Run the
+corrected Nifty 500 and symmetric Nifty 500/Nifty 200 phases in separate
+processes, run from the repository worktree with
+`research/rotation_challenger:src:.` on `PYTHONPATH`. The runner script
+directory is first on Python's import path, so all recorded result-affecting
+modules load from this worktree:
+
+```sh
+# Corrected Nifty 500 primary panel
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_experiment.py \
+  corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json"
+
+# Matched symmetric Nifty 500 / Nifty 200 secondary panels
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_experiment.py \
+  symmetric --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-symmetric.json"
+
+# Merge partial JSON, write evidence JSON, Markdown, CSVs and HTML dashboard
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_experiment.py \
+  render \
+  --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json" \
+  --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-symmetric.json" \
+  --output research/rotation_challenger/selective_rotation_allocations_v1.json
+```
+
+The separate replay-only diagnostics use the same uniform `PYTHONPATH`:
+
+```sh
+# Corrected Nifty 500 diagnostics
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py \
+  corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json"
+
+# Symmetric diagnostics
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py \
+  symmetric --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json"
+
+# Render diagnostics report and CSVs
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py \
+  render \
+  --corrected "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json" \
+  --symmetric "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json" \
+  --output research/rotation_challenger/rotation_allocations_diagnostics_v1.json
+```
+
+Artifacts are `selective_rotation_allocations_v1.{json,md,html}` plus
+`rotation_allocations_*.csv` in `research/rotation_challenger/`; separate
+issuer-identity, overhang, multi-allocation and repetition diagnostics are in
+`rotation_allocations_diagnostics_v1.{json,md}` and their CSV tables
+(`rotation_allocations_issuer_identity.csv`, `_position_overhang.csv`,
+`_multi_allocation_profitability.csv`, `_repeat_qualification.csv`). Those
+diagnostics inspect completed replays only and never change strategy logic.
+All results are exploratory reconstructed history; no profile or scheduled
+paper/broker/live behavior changes. Rotation-4 matched the frozen baseline
+full-precision at both costs on all panels; Rotation-5 regressed on corrected
+Nifty 500 and no variant cleared the 25% drawdown ceiling, so no promotion or
+default change occurred. The dashboard exposes panel/universe, cost,
+variant/profile, period and continuous-vs-annual-reset selectors. Artifact and
+focused checks:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/pytest -q --no-cov \
+  tests/historical_evaluation/test_rotation_allocations.py \
+  tests/historical_evaluation/test_rotation_allocations_artifacts.py \
+  tests/historical_evaluation/test_rotation_allocations_diagnostics.py \
+  tests/historical_evaluation/test_rotation_allocations_diagnostics_artifacts.py
+```
+
 The report includes the pooled combined strategy identity
 `selective-sizing-pooled`, the rotating Selective Sizing control, the matched
 Rank-First Daily control, Q01 actual-fill proof, trigger warm-up/application
