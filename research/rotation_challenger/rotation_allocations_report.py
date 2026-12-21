@@ -249,32 +249,52 @@ def summary_rows(evidence: dict[str, Any]) -> list[dict[str, Any]]:
                             "maximum_sector_and_industry_proxy_concentration_pct"
                         ),
                         "new_company_purchases": _get(
-                            holdings, "activity_categories", "new_company_purchase"
+                            holdings,
+                            "activity_categories",
+                            "new_company_purchase",
+                            default=0,
                         ),
                         "repeat_company_purchases": _get(
                             holdings,
                             "activity_categories",
                             "repeat_purchase_existing_company",
+                            default=0,
                         ),
                         "addition_within_allocation": _get(
                             holdings,
                             "activity_categories",
                             "addition_within_allocation",
+                            default=0,
                         ),
                         "averaging_up_frequency": _get(
-                            holdings, "activity_categories", "addition_averaging_up"
+                            holdings,
+                            "activity_categories",
+                            "addition_averaging_up",
+                            default=0,
                         ),
                         "averaging_down_frequency": _get(
-                            holdings, "activity_categories", "addition_averaging_down"
+                            holdings,
+                            "activity_categories",
+                            "addition_averaging_down",
+                            default=0,
                         ),
                         "partial_reductions": _get(
-                            holdings, "activity_categories", "partial_reductions"
+                            holdings,
+                            "activity_categories",
+                            "partial_reductions",
+                            default=0,
                         ),
                         "complete_exits": _get(
-                            holdings, "activity_categories", "complete_exits"
+                            holdings,
+                            "activity_categories",
+                            "complete_exits",
+                            default=0,
                         ),
                         "complete_company_exits": _get(
-                            holdings, "activity_categories", "complete_company_exits"
+                            holdings,
+                            "activity_categories",
+                            "complete_company_exits",
+                            default=0,
                         ),
                         "replacement_trade_events": _get(
                             holdings, "activity_categories", "replacement_trade_events"
