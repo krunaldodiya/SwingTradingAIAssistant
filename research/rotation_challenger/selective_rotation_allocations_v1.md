@@ -77,7 +77,7 @@ Panel | Source | Account | Net CAGR % | Win rate % | Max DD % | Mean invested % 
 | Total fees ₹ | 1,039,733.38 | 912,905.85 | 860,038.96 | 881,095.37 | 827,831.26 | 775,047.28 | 719,669.24 |
 | Gross turnover ₹ | 741,135,868.91 | 547,708,353.24 | 454,013,076.51 | 437,725,111.99 | 364,806,978.46 | 304,808,280.80 | 232,375,923.25 |
 | Average holding days (sessions) | 15.16 | 20.71 | 24.82 | 28.63 | 31.81 | 35.13 | 45.15 |
-| Average unique holdings | 10.14 | 11.30 | 12.07 | 12.74 | 13.23 | 13.86 | 15.71 |
+| Average unique symbols | 10.14 | 11.30 | 12.07 | 12.74 | 13.23 | 13.86 | 15.71 |
 | Positive complete years | 7 | 6 | 7 | 7 | 7 | 6 | 7 |
 | Recovery duration (peak→recovery sessions) | 727 | 705 | 700 | 651 | 653 | 700 | 704 |
 | Sharpe (rf=0) | 0.762 | 0.782 | 0.821 | 0.875 | 0.832 | 0.786 | 0.835 |
@@ -112,7 +112,7 @@ Panel | Source | Account | Net CAGR % | Win rate % | Max DD % | Mean invested % 
 | Total fees ₹ | 1,493,548.65 | 1,297,689.84 | 1,233,664.70 | 1,264,040.23 | 1,149,126.40 | 1,047,484.50 | 934,518.63 |
 | Gross turnover ₹ | 542,479,403.53 | 422,750,083.77 | 374,284,429.47 | 371,086,676.82 | 311,990,797.93 | 264,243,822.33 | 206,821,964.83 |
 | Average holding days (sessions) | 15.15 | 20.63 | 24.92 | 28.65 | 31.86 | 35.11 | 45.39 |
-| Average unique holdings | 10.12 | 11.29 | 12.03 | 12.72 | 13.25 | 13.80 | 15.70 |
+| Average unique symbols | 10.12 | 11.29 | 12.03 | 12.72 | 13.25 | 13.80 | 15.70 |
 | Positive complete years | 5 | 5 | 5 | 7 | 6 | 6 | 7 |
 | Recovery duration (peak→recovery sessions) | 1,359 | 750 | 728 | 700 | 706 | 731 | 727 |
 | Sharpe (rf=0) | 0.556 | 0.604 | 0.679 | 0.755 | 0.717 | 0.677 | 0.747 |
@@ -147,7 +147,7 @@ Panel | Source | Account | Net CAGR % | Win rate % | Max DD % | Mean invested % 
 | Total fees ₹ | 1,303,066.53 | 1,022,707.99 | 969,513.66 | 897,293.35 | 901,313.76 | 853,980.18 | 758,189.49 |
 | Gross turnover ₹ | 986,072,832.92 | 657,058,681.31 | 557,500,819.28 | 458,162,533.05 | 431,418,519.92 | 371,264,259.76 | 255,164,479.61 |
 | Average holding days (sessions) | 15.66 | 21.48 | 26.46 | 30.44 | 34.27 | 38.14 | 49.09 |
-| Average unique holdings | 9.82 | 10.87 | 11.60 | 12.26 | 12.79 | 13.35 | 14.94 |
+| Average unique symbols | 9.82 | 10.87 | 11.60 | 12.26 | 12.79 | 13.35 | 14.94 |
 | Positive complete years | 5 | 6 | 8 | 9 | 9 | 8 | 8 |
 | Recovery duration (peak→recovery sessions) | n/a | 701 | 705 | 700 | 696 | 700 | 417 |
 | Sharpe (rf=0) | 0.879 | 0.859 | 0.937 | 0.898 | 0.918 | 0.907 | 0.894 |
@@ -182,7 +182,7 @@ Panel | Source | Account | Net CAGR % | Win rate % | Max DD % | Mean invested % 
 | Total fees ₹ | 1,907,643.30 | 1,485,282.59 | 1,416,542.00 | 1,301,842.44 | 1,294,702.05 | 1,194,286.07 | 1,016,802.93 |
 | Gross turnover ₹ | 720,464,796.91 | 505,885,547.41 | 452,985,746.04 | 389,137,273.97 | 371,599,224.17 | 322,742,295.12 | 233,848,292.24 |
 | Average holding days (sessions) | 15.62 | 21.52 | 26.43 | 30.31 | 34.41 | 38.14 | 49.25 |
-| Average unique holdings | 9.82 | 10.86 | 11.57 | 12.23 | 12.77 | 13.31 | 14.95 |
+| Average unique symbols | 9.82 | 10.86 | 11.57 | 12.23 | 12.77 | 13.31 | 14.95 |
 | Positive complete years | 5 | 5 | 6 | 7 | 8 | 7 | 8 |
 | Recovery duration (peak→recovery sessions) | n/a | 731 | 750 | 727 | 706 | 727 | 707 |
 | Sharpe (rf=0) | 0.650 | 0.676 | 0.784 | 0.781 | 0.809 | 0.805 | 0.821 |
@@ -217,7 +217,7 @@ Panel | Source | Account | Net CAGR % | Win rate % | Max DD % | Mean invested % 
 | Total fees ₹ | 711,727.45 | 651,039.62 | 663,372.31 | 648,216.26 | 638,657.30 | 619,392.26 | 602,683.11 |
 | Gross turnover ₹ | 463,112,080.92 | 344,447,653.13 | 311,662,801.07 | 271,239,862.93 | 246,431,121.17 | 221,896,138.72 | 180,842,322.11 |
 | Average holding days (sessions) | 17.20 | 24.05 | 29.58 | 34.42 | 39.28 | 42.88 | 57.29 |
-| Average unique holdings | 9.80 | 10.79 | 11.53 | 12.17 | 12.59 | 13.18 | 14.58 |
+| Average unique symbols | 9.80 | 10.79 | 11.53 | 12.17 | 12.59 | 13.18 | 14.58 |
 | Positive complete years | 7 | 7 | 7 | 7 | 7 | 7 | 7 |
 | Recovery duration (peak→recovery sessions) | 793 | 770 | 769 | 768 | 759 | 759 | 757 |
 | Sharpe (rf=0) | 0.589 | 0.657 | 0.679 | 0.687 | 0.710 | 0.683 | 0.746 |
@@ -252,7 +252,7 @@ Panel | Source | Account | Net CAGR % | Win rate % | Max DD % | Mean invested % 
 | Total fees ₹ | 1,019,782.99 | 934,517.36 | 944,615.86 | 879,230.16 | 870,230.41 | 834,756.56 | 782,647.20 |
 | Gross turnover ₹ | 348,219,703.90 | 282,753,674.79 | 266,580,985.37 | 229,286,748.96 | 217,543,993.23 | 199,379,031.70 | 165,337,370.69 |
 | Average holding days (sessions) | 17.08 | 24.01 | 29.73 | 34.52 | 38.85 | 42.85 | 57.08 |
-| Average unique holdings | 9.79 | 10.79 | 11.55 | 12.17 | 12.59 | 13.13 | 14.58 |
+| Average unique symbols | 9.79 | 10.79 | 11.55 | 12.17 | 12.59 | 13.13 | 14.58 |
 | Positive complete years | 6 | 5 | 6 | 6 | 6 | 6 | 7 |
 | Recovery duration (peak→recovery sessions) | 1,881 | 1,568 | 810 | 790 | 768 | 769 | 758 |
 | Sharpe (rf=0) | 0.319 | 0.461 | 0.517 | 0.537 | 0.581 | 0.583 | 0.658 |
@@ -364,9 +364,11 @@ Cost components are computed per executed fill from the frozen tariff: brokerage
 | Sessions 95–100% | 30.53 | 15.13 | 10.00 | 5.94 | 4.09 | 2.16 | 0.20 |
 | Time to first 95% (sessions) | 8 | 9 | 10 | 11 | 12 | 72 | 827 |
 | Longest below 95% (sessions) | 63 | 92 | 261 | 410 | 361 | 492 | 1,998 |
-| Avg unique companies held | 10.14 | 11.30 | 12.07 | 12.74 | 13.23 | 13.86 | 15.71 |
-| Max company concentration % | 15.24 | 14.54 | 14.08 | 14.34 | 13.45 | 13.43 | 14.18 |
+| Avg unique symbols held | 10.14 | 11.30 | 12.07 | 12.74 | 13.23 | 13.86 | 15.71 |
+| Max symbol concentration % | 15.24 | 14.54 | 14.08 | 14.34 | 13.45 | 13.43 | 14.18 |
 | Avg holding days (sessions) | 15.16 | 20.71 | 24.82 | 28.63 | 31.81 | 35.13 | 45.15 |
+
+Unique-holding and concentration columns in this main experiment are symbol-level. Validated issuer-code company counts, issuer concentration, position-overhang causes, multi-allocation profitability and repeated-qualification/accumulation diagnostics are kept separate in `rotation_allocations_diagnostics_v1.md` / `.json` and `rotation_allocations_issuer_identity.csv`.
 
 ## Qualification repetition diagnostic (separate from primary selection)
 

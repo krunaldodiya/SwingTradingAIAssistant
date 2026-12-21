@@ -157,9 +157,28 @@ PYTHONPATH=research/rotation_challenger:src:. \
 ```
 
 Artifacts are `selective_rotation_allocations_v1.{json,md,html}` plus
-`rotation_allocations_*.csv` in `research/rotation_challenger/`.
+`rotation_allocations_*.csv` in `research/rotation_challenger/`; separate
+issuer-identity, overhang, multi-allocation and repetition diagnostics are in
+`rotation_allocations_diagnostics_v1.{json,md}` and their CSV tables
+(`rotation_allocations_issuer_identity.csv`, `_position_overhang.csv`,
+`_multi_allocation_profitability.csv`, `_repeat_qualification.csv`). Those
+diagnostics inspect completed replays only and never change strategy logic.
 All results are exploratory reconstructed history; no profile or scheduled
-paper/broker/live behavior changes.
+paper/broker/live behavior changes. Rotation-4 matched the frozen baseline
+full-precision at both costs on all panels; Rotation-5 regressed on corrected
+Nifty 500 and no variant cleared the 25% drawdown ceiling, so no promotion or
+default change occurred. The dashboard exposes panel/universe, cost,
+variant/profile, period and continuous-vs-annual-reset selectors. Artifact and
+focused checks:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/pytest -q --no-cov \
+  tests/historical_evaluation/test_rotation_allocations.py \
+  tests/historical_evaluation/test_rotation_allocations_artifacts.py \
+  tests/historical_evaluation/test_rotation_allocations_diagnostics.py \
+  tests/historical_evaluation/test_rotation_allocations_diagnostics_artifacts.py
+```
 
 The report includes the pooled combined strategy identity
 `selective-sizing-pooled`, the rotating Selective Sizing control, the matched

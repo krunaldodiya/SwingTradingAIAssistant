@@ -11,9 +11,21 @@ matched symmetric Nifty 500 / Nifty 200 at standard and +25 bps stress
 costs, with independent January annual resets, gross-before-cost and
 cost/turnover/utilization/holdings/qualification-streak diagnostics.
 No default profile, scheduled paper job, broker path or live behavior
-changes. See [the workflow commands](../../docs/workflows/research-profiles.md#rotating-allocation-count-experiment-separate-research-branch)
+changes. Rotation-4 matched the frozen baseline full-precision at both cost
+levels on every panel; Rotation-5 regressed on corrected Nifty 500 and no
+variant cleared the strict 25% drawdown ceiling or 15% fallback floor. See
+[the workflow commands](../../docs/workflows/research-profiles.md#rotating-allocation-count-experiment-separate-research-branch)
 and `selective_rotation_allocations_v1.{md,json,html}` plus
-`rotation_allocations_*.csv` for evidence and exact reproduction.
+`rotation_allocations_*.csv` for evidence and exact reproduction. Separate
+`rotation_allocations_diagnostics_v1.{md,json}` and
+`rotation_allocations_{issuer_identity,position_overhang,multi_allocation_profitability,repeat_qualification}.csv`
+verify validated issuer-code company counts/concentration (1,133 symbols to
+968 issuers on corrected Nifty 500), explain the 59-position peak as 40 active
+targets plus 19 stale non-EQ/BE quote-gap holdings, and show that stocks held
+across all four allocations and accumulated repeated qualifiers supplied
+almost all Rotation-4 profit. Those diagnostics inspect finished replays only
+and change no strategy rule. Research only; exploratory reconstructed history,
+no promotion.
 
 ## Unified research profile selector
 

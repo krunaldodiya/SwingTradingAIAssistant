@@ -673,7 +673,7 @@ def _variant_matrix_table(
             "",
         ),
         (
-            "Average unique holdings",
+            "Average unique symbols",
             lambda a: _get(a, "holdings", "average_unique_companies_held"),
             2,
             "",
@@ -1220,8 +1220,8 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
         ("Sessions 95–100%", "sessions_95_100_pct", 2),
         ("Time to first 95% (sessions)", "time_to_first_95_sessions", 0),
         ("Longest below 95% (sessions)", "longest_below_95_sessions", 0),
-        ("Avg unique companies held", "average_unique_companies_held", 2),
-        ("Max company concentration %", "maximum_company_concentration_pct", 2),
+        ("Avg unique symbols held", "average_unique_companies_held", 2),
+        ("Max symbol concentration %", "maximum_company_concentration_pct", 2),
         ("Avg holding days (sessions)", "average_holding_sessions_closed_trips", 2),
     ):
         cells = []
@@ -1230,6 +1230,8 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
             cells.append(_fmt(value, digits))
         lines.append(f"| {label} | " + " | ".join(cells) + " |")
     lines += [
+        "",
+        "Unique-holding and concentration columns in this main experiment are symbol-level. Validated issuer-code company counts, issuer concentration, position-overhang causes, multi-allocation profitability and repeated-qualification/accumulation diagnostics are kept separate in `rotation_allocations_diagnostics_v1.md` / `.json` and `rotation_allocations_issuer_identity.csv`.",
         "",
         "## Qualification repetition diagnostic (separate from primary selection)",
         "",
@@ -1556,13 +1558,13 @@ function renderCharts(c){
   // Holdings table
   const a=c.acct, u=a.utilization_extended||{}, h=a.holdings||{};
   sel('holdingsTable').innerHTML=`<table><tbody>
-   <tr><td>Average unique companies held</td><td>${fmt(h.average_unique_companies_held,2)}</td></tr>
-   <tr><td>Maximum unique companies held</td><td>${fmt(h.maximum_unique_companies_held,2)}</td></tr>
+   <tr><td>Average unique symbols held</td><td>${fmt(h.average_unique_companies_held,2)}</td></tr>
+   <tr><td>Maximum unique symbols held</td><td>${fmt(h.maximum_unique_companies_held,2)}</td></tr>
    <tr><td>Average allocation positions</td><td>${fmt(h.average_allocation_positions_held,2)}</td></tr>
    <tr><td>Maximum companies across multiple allocations</td><td>${fmt(h.maximum_companies_in_multiple_allocations,0)}</td></tr>
    <tr><td>Average holding sessions (closed)</td><td>${fmt(h.average_holding_sessions_closed_trips,2)}</td></tr>
    <tr><td>Median holding sessions (closed)</td><td>${fmt(h.median_holding_sessions_closed_trips,2)}</td></tr>
-   <tr><td>Maximum company concentration %</td><td>${fmt(h.maximum_company_concentration_pct,2)}</td></tr>
+   <tr><td>Maximum symbol concentration %</td><td>${fmt(h.maximum_company_concentration_pct,2)}</td></tr>
    <tr><td>Maximum sector/industry proxy concentration %</td><td>${fmt(h.maximum_sector_and_industry_proxy_concentration_pct,2)}</td></tr>
    <tr><td>First purchase session utilization %</td><td>${fmt(u.first_purchase_close_utilization_pct,2)}</td></tr>
    <tr><td>Mean / median invested %</td><td>${fmt(u.mean_invested_pct,2)} / ${fmt(u.median_invested_pct,2)}</td></tr>
@@ -1574,7 +1576,7 @@ function renderCharts(c){
   // Summary table
   let table='<table><thead><tr><th>Metric</th>'+DATA.variants.map(v=>`<th>${v}</th>`).join('')+'</tr></thead><tbody>';
   const row=(label,fn)=>{ table+=`<tr><td>${label}</td>`+DATA.variants.map(v=>`<td>${fn(panel.results[cost][v],v)}</td>`).join('')+'</tr>'; };
-  row('Net CAGR %',a=>fmt(a.net_cagr_pct,4)); row('Gross CAGR before costs %',a=>fmt(a.gross_cagr_pct,4)); row('Win rate %',a=>fmt(a.win_rate_pct,4)); row('Maximum drawdown %',a=>fmt(a.max_drawdown_pct,4)); row('Ending capital ₹',a=>'₹'+fmt(a.ending_equity_inr,2)); row('Average utilization %',a=>fmt(a.mean_exposure_pct,2)); row('Total fees ₹',a=>'₹'+fmt(a.fees_inr,2)); row('Gross turnover ₹',a=>'₹'+fmt(a.turnover_inr,2)); row('Average holding sessions',a=>fmt(a.holdings.average_holding_sessions_closed_trips,2)); row('Average unique holdings',a=>fmt(a.holdings.average_unique_companies_held,2)); row('Positive complete years',a=>fmt(a.performance.positive_years,0)); row('Peak→recovery sessions',a=>fmt(a.performance.drawdown_peak_to_recovery_sessions,0)); row('Sharpe (rf=0)',a=>fmt(a.performance.sharpe_ratio_rf0,3)); row('Sortino (rf=0)',a=>fmt(a.performance.sortino_ratio_rf0,3)); row('Profit factor',a=>fmt(a.performance.profit_factor,3)); row('Costs % average equity',a=>fmt(a.costs.transaction_costs_pct_average_equity,4));
+  row('Net CAGR %',a=>fmt(a.net_cagr_pct,4)); row('Gross CAGR before costs %',a=>fmt(a.gross_cagr_pct,4)); row('Win rate %',a=>fmt(a.win_rate_pct,4)); row('Maximum drawdown %',a=>fmt(a.max_drawdown_pct,4)); row('Ending capital ₹',a=>'₹'+fmt(a.ending_equity_inr,2)); row('Average utilization %',a=>fmt(a.mean_exposure_pct,2)); row('Total fees ₹',a=>'₹'+fmt(a.fees_inr,2)); row('Gross turnover ₹',a=>'₹'+fmt(a.turnover_inr,2)); row('Average holding sessions',a=>fmt(a.holdings.average_holding_sessions_closed_trips,2)); row('Average unique symbols',a=>fmt(a.holdings.average_unique_companies_held,2)); row('Positive complete years',a=>fmt(a.performance.positive_years,0)); row('Peak→recovery sessions',a=>fmt(a.performance.drawdown_peak_to_recovery_sessions,0)); row('Sharpe (rf=0)',a=>fmt(a.performance.sharpe_ratio_rf0,3)); row('Sortino (rf=0)',a=>fmt(a.performance.sortino_ratio_rf0,3)); row('Profit factor',a=>fmt(a.performance.profit_factor,3)); row('Costs % average equity',a=>fmt(a.costs.transaction_costs_pct_average_equity,4));
   sel('summaryTable').innerHTML=table+'</tbody></table>';
   // Streak table
   const st=panel.qualification_streaks||{}; let sh='<table><thead><tr><th>Streak bucket</th><th>Obs</th><th>Symbols</th><th>5s mean %</th><th>10s mean %</th><th>20s mean %</th><th>20s trimmed %</th></tr></thead><tbody>';
