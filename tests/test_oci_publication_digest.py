@@ -126,6 +126,8 @@ def _engine(args, state):
 
 def _gh(args, state):
     if "git/ref/heads/main" in args[1]:
+        if state["scenario"] == "superseded_main":
+            return 0, "c" * 40, ""
         return 0, SOURCE, ""
     state["visibility_checks"] += 1
     if state["scenario"] == "visibility_denied":
@@ -292,6 +294,7 @@ def test_publication_verifies_registry_digest_after_discarding_local_metadata(
         "visibility_missing",
         "public_before",
         "public_after",
+        "superseded_main",
     ),
 )
 def test_publication_fails_closed_without_success_receipt(tmp_path, runtime, scenario):
@@ -314,6 +317,14 @@ def test_publication_fails_closed_without_success_receipt(tmp_path, runtime, sce
     if scenario == "public_after":
         assert not any(
             command[0] == runtime and command[1] in {"tag", "push"}
+            for command in state["commands"]
+        )
+    if scenario == "superseded_main":
+        assert "refusing publication of a superseded commit" in result.stderr
+        assert state["visibility_checks"] == 0
+        assert not any(
+            command[0] == runtime
+            and command[1] in {"login", "manifest", "tag", "push", "pull", "run"}
             for command in state["commands"]
         )
     if scenario == "changed_alias":
