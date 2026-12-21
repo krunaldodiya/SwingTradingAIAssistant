@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import base64
+import contextlib
+import hashlib
 import json
 import os
 import sys
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +19,10 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "research" / "rotation_challenger"))
 
 import rotation4_readiness as readiness  # noqa: E402
+
+from swing_trading_ai_assistant.historical_evaluation.bounded_actions import (  # noqa: E402
+    request_url,
+)
 
 IST = ZoneInfo("Asia/Kolkata")
 OPENING_DAY = date(2026, 12, 18)
@@ -3025,6 +3032,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         "quantity": 2,
         "price_paise": 10_000,
         "exchange": "NSE",
+        "reported_at": "2026-12-18T15:30:00+05:30",
     }
     order_row = {
         "order_id": "manual-order-1",
@@ -3137,6 +3145,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         "quantity": 2,
         "price_paise": 10_000,
         "exchange": "NSE",
+        "reported_at": "2026-12-18T15:31:00+05:30",
     }
     bad_snapshot = _snapshot(
         trades=readiness.SectionRead(status="OK", rows=(bad_trade,)),
@@ -3657,6 +3666,7 @@ def test_manual_trade_rejects_bad_snapshots_and_colliding_simulated_order(tmp_pa
         "quantity": 2,
         "price_paise": 10_000,
         "exchange": "NSE",
+        "reported_at": "2026-12-18T15:30:00+05:30",
     }
     order_row = {
         "order_id": "manual-o2",
@@ -3753,6 +3763,7 @@ def test_manual_trade_multifill_order_supports_two_executions(tmp_path):
         "quantity": 2,
         "price_paise": 10_000,
         "exchange": "NSE",
+        "reported_at": "2026-12-18T15:30:00+05:30",
     }
     second = {
         **first,
@@ -4043,3 +4054,947 @@ def test_manual_trade_rejects_future_reported_session_and_stale_snapshot(tmp_pat
             request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
             session=OPENING,
         )
+
+
+def _current_action_checks(checked_through="2026-12-21"):
+    return {
+        symbol: readiness.ActionCheck(
+            symbol=symbol,
+            isin=SECURITIES[symbol].isin,
+            coverage="VERIFIED",
+            checked_through=checked_through,
+        )
+        for symbol in SYMBOLS
+    }
+
+
+def _open_quote(
+    symbol,
+    *,
+    quoted,
+    retrieved,
+    bid=10_000,
+    ask=10_010,
+    last=10_005,
+):
+    security = SECURITIES[symbol]
+    return readiness.Quote(
+        symbol=symbol,
+        isin=security.isin,
+        exchange="NSE",
+        series="EQ",
+        trading_status="ACTIVE",
+        bid_paise=bid,
+        ask_paise=ask,
+        last_paise=last,
+        lower_circuit_paise=9_000,
+        upper_circuit_paise=11_000,
+        quoted_at=quoted,
+        retrieved_at=retrieved,
+    )
+
+
+def _open_evidence(
+    request_time,
+    *,
+    quoted,
+    retrieved,
+    ask_overrides=None,
+    scan=None,
+    close=None,
+):
+    open_scan = scan or _scan(action_checks=_current_action_checks())
+    overrides = ask_overrides or {}
+    quotes = {
+        symbol: _open_quote(
+            symbol,
+            quoted=quoted,
+            retrieved=retrieved,
+            ask=overrides.get(symbol, 10_010),
+        )
+        for symbol in SYMBOLS
+    }
+    return readiness.MarketEvidence(
+        request_time=request_time,
+        market_state="OPEN",
+        calendar_verified=True,
+        latest_completed_session=OPENING,
+        current_session_open=datetime(2026, 12, 21, 9, 15, tzinfo=IST),
+        current_session_close=close or datetime(2026, 12, 21, 15, 30, tzinfo=IST),
+        scans={OPENING: open_scan},
+        quotes=quotes,
+        exchange_sessions=_calendar(("2026-12-18", "2026-12-21"), open_scan),
+    )
+
+
+def test_recheck_separates_economic_state_from_timestamps_and_detects_changes(
+    tmp_path,
+):
+    ledger, _ = _ledger(tmp_path)
+    first_time = datetime(2026, 12, 21, 10, 0, tzinfo=IST)
+    first_observed = datetime(2026, 12, 21, 9, 55, tzinfo=IST)
+    second_observed = datetime(2026, 12, 21, 10, 1, tzinfo=IST)
+    second_time = datetime(2026, 12, 21, 10, 2, tzinfo=IST)
+    first_snapshot = _snapshot(observed_at=first_observed)
+    second_snapshot = _snapshot(observed_at=second_observed)
+    first_evidence = _open_evidence(
+        first_time,
+        quoted=datetime(2026, 12, 21, 9, 59, 30, tzinfo=IST),
+        retrieved=datetime(2026, 12, 21, 9, 59, 45, tzinfo=IST),
+    )
+    second_evidence = _open_evidence(
+        second_time,
+        quoted=datetime(2026, 12, 21, 10, 1, 30, tzinfo=IST),
+        retrieved=datetime(2026, 12, 21, 10, 1, 45, tzinfo=IST),
+    )
+    assert first_snapshot.digest() != second_snapshot.digest()
+    assert first_snapshot.state_digest() == second_snapshot.state_digest()
+    assert first_evidence.digest() != second_evidence.digest()
+    assert first_evidence.state_digest() == second_evidence.state_digest()
+    verified = readiness.run_review(
+        ledger,
+        first_snapshot,
+        first_evidence,
+        request_time=first_time,
+        recheck=lambda: (second_snapshot, second_evidence),
+    )
+    assert verified["assessment_status"] == "VERIFIED_REVIEW"
+    assert "EVIDENCE_CHANGED_DURING_CALCULATION" not in verified["blockers"]
+    assert "RECHECK_CLOCK_ROLLBACK" not in verified["blockers"]
+    changed_funds = _snapshot(
+        observed_at=second_observed,
+        funds=_funds(
+            observed_at=second_observed.isoformat(),
+            available_paise=TOTAL_CASH - 1,
+            net_paise=TOTAL_CASH - 1,
+        ),
+    )
+    changed_holding_rows = tuple(
+        {
+            **row,
+            "settled_shares": row["settled_shares"] - 1
+            if row["symbol"] == HOLDING
+            else row["settled_shares"],
+        }
+        for row in _holdings_rows()
+    )
+    changed_holdings = replace(
+        second_snapshot,
+        holdings=readiness.SectionRead(status="OK", rows=changed_holding_rows),
+    )
+    changed_orders = replace(
+        second_snapshot,
+        orders=readiness.SectionRead(
+            status="OK",
+            rows=(
+                {
+                    "order_id": "o-1",
+                    "symbol": HOLDING,
+                    "side": "BUY",
+                    "status": "COMPLETE",
+                    "quantity": 1,
+                    "filled_quantity": 1,
+                    "pending_quantity": 0,
+                    "exchange": "NSE",
+                },
+            ),
+        ),
+    )
+    changed_gtts = replace(
+        second_snapshot,
+        gtts=readiness.SectionRead(
+            status="OK",
+            rows=(
+                {
+                    "rule_id": "g-1",
+                    "symbol": HOLDING,
+                    "side": "SELL",
+                    "status": "NEW",
+                    "quantity": 1,
+                },
+            ),
+        ),
+    )
+    reordered = replace(
+        second_snapshot,
+        holdings=readiness.SectionRead(
+            status="OK", rows=tuple(reversed(_holdings_rows()))
+        ),
+    )
+    changed_provenance = replace(
+        second_snapshot,
+        holdings=readiness.SectionRead(
+            status="OK",
+            rows=tuple(_holdings_rows()),
+            limitations=("DAY_CHANGE_UNAVAILABLE",),
+        ),
+    )
+    changed_quote = _open_evidence(
+        second_time,
+        quoted=datetime(2026, 12, 21, 10, 1, 30, tzinfo=IST),
+        retrieved=datetime(2026, 12, 21, 10, 1, 45, tzinfo=IST),
+        ask_overrides={HOLDING: 10_020},
+    )
+    changed_expiry = _open_evidence(
+        second_time,
+        quoted=datetime(2026, 12, 21, 10, 1, 30, tzinfo=IST),
+        retrieved=datetime(2026, 12, 21, 10, 1, 45, tzinfo=IST),
+        close=datetime(2026, 12, 21, 15, 31, tzinfo=IST),
+    )
+    changed_cases = (
+        (changed_funds, second_evidence),
+        (changed_holdings, second_evidence),
+        (changed_orders, second_evidence),
+        (changed_gtts, second_evidence),
+        (reordered, second_evidence),
+        (changed_provenance, second_evidence),
+        (second_snapshot, changed_quote),
+        (second_snapshot, changed_expiry),
+    )
+    for mutated_snapshot, mutated_evidence in changed_cases:
+        blocked = readiness.run_review(
+            ledger,
+            first_snapshot,
+            first_evidence,
+            request_time=first_time,
+            recheck=lambda m_snapshot=mutated_snapshot, m_evidence=mutated_evidence: (
+                m_snapshot,
+                m_evidence,
+            ),
+        )
+        assert blocked["assessment_status"] == "BLOCKED"
+        assert "EVIDENCE_CHANGED_DURING_CALCULATION" in blocked["blockers"]
+        assert blocked["manual_entry_table"] == []
+
+
+def test_recheck_blocks_stale_data_clock_rollback_and_refresh_failure(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    first_time = datetime(2026, 12, 21, 10, 0, tzinfo=IST)
+    first_snapshot = _snapshot(observed_at=datetime(2026, 12, 21, 9, 55, tzinfo=IST))
+    first_evidence = _open_evidence(
+        first_time,
+        quoted=datetime(2026, 12, 21, 9, 59, 30, tzinfo=IST),
+        retrieved=datetime(2026, 12, 21, 9, 59, 45, tzinfo=IST),
+    )
+    stale_snapshot = _snapshot(observed_at=datetime(2026, 12, 21, 10, 1, tzinfo=IST))
+    stale_evidence = _open_evidence(
+        datetime(2026, 12, 21, 10, 20, tzinfo=IST),
+        quoted=datetime(2026, 12, 21, 10, 1, 30, tzinfo=IST),
+        retrieved=datetime(2026, 12, 21, 10, 1, 45, tzinfo=IST),
+    )
+    stale = readiness.run_review(
+        ledger,
+        first_snapshot,
+        first_evidence,
+        request_time=first_time,
+        recheck=lambda: (stale_snapshot, stale_evidence),
+    )
+    assert stale["assessment_status"] == "BLOCKED"
+    assert "EVIDENCE_CHANGED_DURING_CALCULATION" not in stale["blockers"]
+    assert "ACCOUNT_SNAPSHOT_STALE" in stale["blockers"]
+    assert "ACCOUNT_FUNDS_STALE" in stale["blockers"]
+    assert "QUOTE_STALE" in stale["blockers"]
+    rolled_snapshot = _snapshot(observed_at=datetime(2026, 12, 21, 9, 54, tzinfo=IST))
+    rolled_evidence = _open_evidence(
+        datetime(2026, 12, 21, 9, 59, tzinfo=IST),
+        quoted=datetime(2026, 12, 21, 9, 54, 30, tzinfo=IST),
+        retrieved=datetime(2026, 12, 21, 9, 54, 45, tzinfo=IST),
+    )
+    rolled = readiness.run_review(
+        ledger,
+        first_snapshot,
+        first_evidence,
+        request_time=first_time,
+        recheck=lambda: (rolled_snapshot, rolled_evidence),
+    )
+    assert rolled["assessment_status"] == "BLOCKED"
+    assert "RECHECK_CLOCK_ROLLBACK" in rolled["blockers"]
+    assert "EVIDENCE_CHANGED_DURING_CALCULATION" not in rolled["blockers"]
+
+    def failed_recheck():
+        raise readiness.ReadinessError("BROKER_AUTH_FAILED")
+
+    failed = readiness.run_review(
+        ledger,
+        first_snapshot,
+        first_evidence,
+        request_time=first_time,
+        recheck=failed_recheck,
+    )
+    assert failed["assessment_status"] == "BLOCKED"
+    assert "RECHECK_FAILED" in failed["blockers"]
+    assert "RECHECK_FAILED_BROKER_AUTH_FAILED" in failed["blockers"]
+    assert failed["manual_entry_table"] == []
+
+
+def test_snapshot_adapter_preserves_trade_timestamps_and_identity_evidence(
+    tmp_path,
+):
+    ledger, _ = _ledger(tmp_path)
+
+    class TimedClient:
+        authenticated_client_code = "CLIENT"
+
+        def funds_evidence(self):
+            return SimpleNamespace(
+                available=Decimal("1000000.00"),
+                net=Decimal("1000000.00"),
+                payout=Decimal("0"),
+            )
+
+        def _snapshot(self, rows=(), limitations=()):
+            return SimpleNamespace(rows=rows, limitations=limitations)
+
+        def holdings(self):
+            return self._snapshot(())
+
+        def positions(self):
+            return self._snapshot(())
+
+        def orders(self):
+            return self._snapshot(
+                (
+                    SimpleNamespace(
+                        order_id="ord-1",
+                        exchange_order_id="ex-1",
+                        trade_order_id="raw-1",
+                        parent_order_id=None,
+                        symbol="TCS-EQ",
+                        exchange="NSE",
+                        symbol_token="12345",  # noqa: S106
+                        side="BUY",
+                        order_type="LIMIT",
+                        product_type="DELIVERY",
+                        variety="NORMAL",
+                        status="COMPLETE",
+                        status_message=None,
+                        quantity=Decimal("2"),
+                        filled_quantity=Decimal("2"),
+                        pending_quantity=Decimal("0"),
+                        price=Decimal("100.00"),
+                        trigger_price=None,
+                        average_fill_price=Decimal("100.00"),
+                        validity="DAY",
+                        reported_at="2026-12-18T15:20:00+05:30",
+                    ),
+                )
+            )
+
+        def trades(self):
+            return self._snapshot(
+                (
+                    SimpleNamespace(
+                        trade_id="tr-1",
+                        order_id="ord-1",
+                        symbol="TCS-EQ",
+                        exchange="NSE",
+                        symbol_token="12345",  # noqa: S106
+                        side="BUY",
+                        product_type="DELIVERY",
+                        quantity=Decimal("2"),
+                        price=Decimal("100.00"),
+                        trade_value=Decimal("200.00"),
+                        reported_at="2026-12-18T15:20:01+05:30",
+                    ),
+                )
+            )
+
+        def checked_gtt_rules(self):
+            return self._snapshot(
+                (
+                    SimpleNamespace(
+                        rule_id="g-1",
+                        symbol="TCS-EQ",
+                        exchange="NSE",
+                        symbol_token="12345",  # noqa: S106
+                        side="SELL",
+                        product_type="DELIVERY",
+                        gtt_type="SINGLE",
+                        quantity=Decimal("1"),
+                        disclosed_quantity=Decimal("0"),
+                        price=Decimal("110.00"),
+                        trigger_price=Decimal("109.00"),
+                        stoploss_price=None,
+                        stoploss_trigger_price=None,
+                        status="NEW",
+                        created_at="2026-12-18T15:00:00+05:30",
+                        updated_at="2026-12-18T15:00:00+05:30",
+                        expires_at="2027-12-18T15:00:00+05:30",
+                    ),
+                )
+            )
+
+    snapshot = readiness.snapshot_from_angel_one_client(
+        TimedClient(),
+        account_id="synthetic-account",
+        observed_at=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+        funds_semantics={
+            "available_includes_unsettled_credits": False,
+            "available_includes_blocked": False,
+            "available_includes_reservations": False,
+            "available_includes_borrowings": False,
+            "available_includes_collateral": False,
+        },
+    )
+    assert snapshot.orders.rows[0]["reported_at"] == "2026-12-18T15:20:00+05:30"
+    assert snapshot.orders.rows[0]["exchange_order_id"] == "ex-1"
+    assert snapshot.orders.rows[0]["average_fill_price_paise"] == 10_000
+    assert snapshot.trades.rows[0]["reported_at"] == "2026-12-18T15:20:01+05:30"
+    assert snapshot.trades.rows[0]["trade_value_paise"] == 20_000
+    assert snapshot.trades.rows[0]["symbol_token"] == "12345"  # noqa: S105
+    assert snapshot.trades.rows[0]["product_type"] == "DELIVERY"
+    assert snapshot.gtts.rows[0]["updated_at"] == "2026-12-18T15:00:00+05:30"
+    assert snapshot.gtts.rows[0]["expires_at"] == "2027-12-18T15:00:00+05:30"
+    trade = {
+        "trade_id": "tr-1",
+        "order_id": "ord-1",
+        "symbol": "TCS",
+        "side": "BUY",
+        "quantity": 2,
+        "price_paise": 10_000,
+        "exchange": "NSE",
+        "reported_at": "2026-12-18T15:20:01+05:30",
+    }
+    applied = readiness.reconcile_manual_strategy_trade(
+        ledger,
+        trade=trade,
+        allocation="0",
+        isin=SECURITIES["TCS"].isin,
+        net_cash_paise=20_040,
+        source_receipt="contract-note-timed",
+        snapshot=snapshot,
+        request_time=datetime(2026, 12, 18, 16, 5, tzinfo=IST),
+        session=OPENING,
+    )
+    assert applied["status"] == "RECONCILED_FILL_APPLIED"
+    fill = ledger["processed_fills"]["tr-1"]["fill"]
+    assert fill["reported_at"] == "2026-12-18T15:20:01+05:30"
+    assert fill["order_reported_at"] == "2026-12-18T15:20:00+05:30"
+    assert fill["exchange_order_id"] == "ex-1"
+    assert fill["symbol_token"] == "12345"  # noqa: S105
+    assert fill["product_type"] == "DELIVERY"
+    assert fill["trade_value_paise"] == 20_000
+    event = ledger["fill_events"][-1]
+    for field in (
+        "reported_at",
+        "order_reported_at",
+        "exchange_order_id",
+        "symbol_token",
+        "product_type",
+        "trade_value_paise",
+    ):
+        assert event[field] == fill[field]
+    path = tmp_path / "timed-ledger.json"
+    readiness.save_ledger(path, ledger)
+    reloaded = readiness.load_ledger(path)
+    assert reloaded["processed_fills"]["tr-1"]["fill"]["reported_at"] == (
+        "2026-12-18T15:20:01+05:30"
+    )
+    assert readiness.replay_ledger(reloaded)["status"] == "REPLAY_MATCH"
+    tampered = json.loads(json.dumps(reloaded))
+    tampered["fill_events"][-1]["reported_at"] = "2026-12-18T15:20:02+05:30"
+    replay = readiness.replay_ledger(tampered)
+    assert replay["status"] == "REPLAY_MISMATCH"
+    assert any("reported_at" in difference for difference in replay["differences"])
+    with pytest.raises(
+        readiness.ReadinessError, match="MANUAL_TRADE_SNAPSHOT_MISMATCH"
+    ):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=dict(trade, reported_at="2026-12-18T15:20:02+05:30"),
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="contract-note-timed",
+            snapshot=snapshot,
+            request_time=datetime(2026, 12, 18, 16, 5, tzinfo=IST),
+            session=OPENING,
+        )
+    missing_timestamp_snapshot = replace(
+        snapshot,
+        trades=readiness.SectionRead(
+            status="OK",
+            rows=(
+                {
+                    **snapshot.trades.rows[0],
+                    "trade_id": "tr-missing-time",
+                    "reported_at": None,
+                },
+            ),
+        ),
+    )
+    with pytest.raises(
+        readiness.ReadinessError, match="MANUAL_TRADE_TIMESTAMP_MISSING"
+    ):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=dict(trade, trade_id="tr-missing-time", order_id="ord-1"),
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="contract-note-timed",
+            snapshot=missing_timestamp_snapshot,
+            request_time=datetime(2026, 12, 18, 16, 5, tzinfo=IST),
+            session=OPENING,
+        )
+    future_snapshot = readiness.snapshot_from_angel_one_client(
+        TimedClient(),
+        account_id="synthetic-account",
+        observed_at=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+        funds_semantics={
+            "available_includes_unsettled_credits": False,
+            "available_includes_blocked": False,
+            "available_includes_reservations": False,
+            "available_includes_borrowings": False,
+            "available_includes_collateral": False,
+        },
+    )
+    future_trade_row = {
+        **future_snapshot.trades.rows[0],
+        "trade_id": "tr-future",
+        "reported_at": "2026-12-18T16:30:00+05:30",
+    }
+    future_trade = {
+        **trade,
+        "trade_id": "tr-future",
+        "reported_at": "2026-12-18T16:30:00+05:30",
+    }
+    with pytest.raises(
+        readiness.ReadinessError, match="MANUAL_TRADE_SNAPSHOT_MISMATCH"
+    ):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=future_trade,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="contract-note-timed",
+            snapshot=replace(
+                future_snapshot,
+                trades=readiness.SectionRead(status="OK", rows=(future_trade_row,)),
+            ),
+            request_time=datetime(2026, 12, 18, 16, 5, tzinfo=IST),
+            session=OPENING,
+        )
+
+
+def test_real_action_checks_preserve_positive_only_missing_coverage(tmp_path):
+    now = datetime(2026, 12, 21, 10, 0, tzinfo=IST)
+    securities = {symbol: SECURITIES[symbol] for symbol in (HOLDING, "TCS")}
+    checks = readiness._build_real_action_checks(
+        tmp_path, securities, set(securities), now, "2026-12-20"
+    )
+    assert set(checks) == set(securities)
+    assert all(
+        check.coverage in {"MISSING", "WARNINGS_ONLY"} for check in checks.values()
+    )
+    assert all(
+        any("POSITIVE_ONLY" in warning for warning in check.warnings)
+        for check in checks.values()
+    )
+    day = date(2026, 12, 21)
+    body = json.dumps(
+        [
+            {
+                "symbol": HOLDING,
+                "isin": SECURITIES[HOLDING].isin,
+                "exDate": "21-Dec-2026",
+            }
+        ],
+        separators=(",", ":"),
+    ).encode()
+    manifest = {
+        "schema": "nse-prospective-veto-only@v1",
+        "from": "2026-12-21",
+        "through": "2026-12-21",
+        "retrieved_at": "2026-12-21T03:01:03+00:00",
+        "row_count": 1,
+        "response_sha256": hashlib.sha256(body).hexdigest(),
+        "response_bytes": len(body),
+        "request_url": request_url(day, day),
+    }
+    record = {
+        "manifest": manifest,
+        "response_base64": base64.b64encode(body).decode(),
+    }
+    raw = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    directory = tmp_path / "strategy-action-veto-only"
+    directory.mkdir(mode=0o700)
+    path = directory / f"{hashlib.sha256(raw).hexdigest()}.json"
+    path.write_bytes(raw)
+    path.chmod(0o600)
+    checks = readiness._build_real_action_checks(
+        tmp_path, securities, {HOLDING}, now, "2026-12-20"
+    )
+    held = checks[HOLDING]
+    assert held.coverage == "WARNINGS_ONLY"
+    assert held.checked_through == "2026-12-21"
+    assert any(event.startswith("NSE_NOTICE:") for event in held.events)
+    assert any("COVERAGE" in warning for warning in held.warnings)
+    histories, warnings = readiness._retained_reference_histories(
+        tmp_path, "2026-12-18", ("2026-12-17", "2026-12-18"), now
+    )
+    assert histories == {}
+    assert any("EXCHANGE_SESSIONS" in warning for warning in warnings)
+
+
+def test_private_review_without_ledger_reports_real_blockers_and_no_quantities(
+    tmp_path,
+):
+    root = tmp_path
+    root.chmod(0o700)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    fixed_now = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    result = readiness.run_private_review(
+        root,
+        ledger_path=root / "missing-ledger.json",
+        now=fixed_now,
+        snapshot_reader=lambda _root, _obs, _expected: _snapshot(observed_at=observed),
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    report = result["report"]
+    assert result["ledger_loaded"] is False
+    assert result["record_status"] is None
+    assert report["assessment_status"] == "BLOCKED"
+    assert report["status"] == "BLOCKED"
+    assert "OPENING_LEDGER_MISSING" in report["blockers"]
+    assert report["recheck_performed"] is True
+    assert "EVIDENCE_CHANGED_DURING_CALCULATION" not in report["blockers"]
+    assert report["opening_inventory_status"] == "UNCONFIRMED"
+    assert report["manual_entry_table"] == []
+    assert report["holdings"] == []
+    assert all(
+        row["action"] == "NOT_ASSESSED"
+        and row["requested_change"] is None
+        and row["planned_change"] is None
+        for row in report["shortlist_candidates"]
+    )
+    assert report["report_digest"] == readiness.canonical_digest(
+        {
+            key: value
+            for key, value in report.items()
+            if key not in {"report_digest", "review_id", "status"}
+        }
+    )
+    assert not (root / "missing-ledger.json").exists()
+    assert "Manual Angel One entry table" in readiness.render_report_text(report)
+    reads = []
+
+    def changed_reader(_root, _obs, _expected):
+        reads.append(1)
+        if len(reads) == 1:
+            return _snapshot(observed_at=observed)
+        return _snapshot(
+            observed_at=observed,
+            funds=_funds(
+                observed_at=observed.isoformat(), available_paise=TOTAL_CASH - 1
+            ),
+        )
+
+    changed = readiness.run_private_review(
+        root,
+        ledger_path=root / "missing-ledger.json",
+        now=fixed_now,
+        snapshot_reader=changed_reader,
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    assert changed["report"]["assessment_status"] == "BLOCKED"
+    assert "EVIDENCE_CHANGED_DURING_CALCULATION" in changed["report"]["blockers"]
+    assert "OPENING_LEDGER_MISSING" in changed["report"]["blockers"]
+
+
+def test_opening_proposal_ledger_initialization_and_full_private_review(
+    tmp_path, monkeypatch
+):
+    root = tmp_path
+    root.chmod(0o700)
+    cache = root / "cache"
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache))
+    output = cache / "swing-trading-ai-assistant" / "tmp" / "opening-proposal.json"
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    fixed_now = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    proposal = readiness.run_opening_proposal(
+        root,
+        opening_session=OPENING,
+        all_holdings_external=True,
+        output_path=output,
+        now=fixed_now,
+        snapshot_reader=lambda _root, _obs, _expected: _snapshot(observed_at=observed),
+    )
+    assert proposal["status"] == "AWAITING_OWNER_CONFIRMATION"
+    assert proposal["blockers"] == []
+    assert proposal["strategy_assignments"] == []
+    assert len(proposal["external_holdings"]) == 3
+    assert output.is_file() and output.stat().st_mode & 0o077 == 0
+    ledger_path = root / "rotation4-readiness" / "ledger.json"
+    initialized = readiness.initialize_private_ledger(
+        proposal_path=output,
+        proposal_digest=proposal["proposal_digest"],
+        confirmed_by="synthetic-owner",
+        reference="owner-confirmation-1",
+        ledger_path=ledger_path,
+        confirmed_at=datetime(2026, 12, 18, 15, 50, tzinfo=IST),
+    )
+    assert initialized["status"] == "LEDGER_INITIALIZED"
+    assert initialized["proposal_digest"] == proposal["proposal_digest"]
+    assert ledger_path.is_file() and ledger_path.stat().st_mode & 0o777 == 0o600
+    ledger = readiness.load_ledger(ledger_path)
+    assert readiness.replay_ledger(ledger)["status"] == "REPLAY_MATCH"
+    assert ledger["strategy_lots"] == []
+    assert len(ledger["external_holdings"]) == 3
+    assert ledger["allocations"]["0"]["cash_paise"] == ALLOCATION_CASH
+    result = readiness.run_private_review(
+        root,
+        ledger_path=ledger_path,
+        now=fixed_now,
+        snapshot_reader=lambda _root, _obs, _expected: _snapshot(observed_at=observed),
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+        record=True,
+    )
+    report = result["report"]
+    assert result["ledger_loaded"] is True
+    assert result["record_status"] == "REVIEW_RECORDED"
+    assert report["assessment_status"] == "VERIFIED_REVIEW"
+    assert report["recheck_performed"] is True
+    assert report["blockers"] == []
+    assert any(row["action"] in {"BUY", "ADD"} for row in report["manual_entry_table"])
+    assert {row["symbol"] for row in report["external_holdings"]} == {
+        HOLDING,
+        OFF_LIST,
+        EXTERNAL,
+    }
+    recorded_ledger = readiness.load_ledger(ledger_path)
+    assert len(recorded_ledger["reviews"]) == 1
+    duplicate = readiness.run_private_review(
+        root,
+        ledger_path=ledger_path,
+        now=fixed_now,
+        snapshot_reader=lambda _root, _obs, _expected: _snapshot(observed_at=observed),
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+        record=True,
+    )
+    assert duplicate["record_status"] == "DUPLICATE_REVIEW_REFRESH"
+    assert len(readiness.load_ledger(ledger_path)["reviews"]) == 1
+    with pytest.raises(readiness.ReadinessError, match="PROPOSAL_DIGEST_MISMATCH"):
+        readiness.initialize_private_ledger(
+            proposal_path=output,
+            proposal_digest="0" * 64,
+            confirmed_by="synthetic-owner",
+            reference="owner-confirmation-2",
+            ledger_path=root / "rotation4-readiness" / "second-ledger.json",
+        )
+
+
+def test_private_review_cli_writes_private_files_and_summary(
+    tmp_path, capsys, monkeypatch
+):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    ledger, _snapshot_obj, evidence = readiness.synthetic_demo_fixture()
+    snapshot = _snapshot_obj
+    report = readiness.run_review(
+        ledger,
+        snapshot,
+        evidence,
+        request_time=evidence.request_time,
+        recheck=lambda: (snapshot, evidence),
+    )
+    monkeypatch.setattr(
+        readiness,
+        "run_private_review",
+        lambda *args, **kwargs: {
+            "report": report,
+            "ledger_loaded": True,
+            "record_status": "REVIEW_RECORDED",
+            "warnings": [],
+        },
+    )
+    output = (
+        tmp_path / "cache" / "swing-trading-ai-assistant" / "tmp" / "private-review"
+    )
+    code = readiness.main(
+        [
+            "review",
+            "--data-root",
+            str(tmp_path),
+            "--cost-bps",
+            "25",
+            "--output",
+            str(output),
+        ]
+    )
+    assert code == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["status"] == "VERIFIED_REVIEW"
+    assert summary["ledger_loaded"] is True
+    assert summary["record_status"] == "REVIEW_RECORDED"
+    assert "account_id" not in summary and "holdings" not in summary
+    json_path = output / "rotation4_review.json"
+    text_path = output / "rotation4_review.txt"
+    assert json_path.is_file() and text_path.is_file()
+    assert json_path.stat().st_mode & 0o077 == 0
+    assert json.loads(json_path.read_text())["assessment_status"] == "VERIFIED_REVIEW"
+    assert "Manual Angel One entry table" in text_path.read_text()
+    outside = readiness.main(
+        [
+            "review",
+            "--data-root",
+            str(tmp_path),
+            "--output",
+            str(tmp_path / "outside"),
+        ]
+    )
+    assert outside == 2
+
+
+def test_real_market_evidence_builder_reads_ranking_and_withholds_private_quotes(
+    tmp_path, monkeypatch
+):
+    now = datetime(2026, 12, 21, 10, 0, tzinfo=IST)
+    open_time = datetime(2026, 12, 18, 9, 15, tzinfo=IST)
+    close_time = datetime(2026, 12, 18, 15, 30, tzinfo=IST)
+    today_open = datetime(2026, 12, 21, 9, 15, tzinfo=IST)
+    today_close = datetime(2026, 12, 21, 15, 30, tzinfo=IST)
+    schedules = (
+        (
+            datetime(2026, 12, 21, 2, 45, tzinfo=UTC),
+            "schedule-digest",
+            date(2026, 12, 18),
+            date(2026, 12, 21),
+            frozenset({date(2026, 12, 18), date(2026, 12, 21)}),
+        ),
+    )
+
+    def fake_calendar(_root, _schedules, day, _cutoff):
+        if day == date(2026, 12, 18):
+            return {"state": "TRADING", "open": open_time, "close": close_time}
+        if day in {date(2026, 12, 19), date(2026, 12, 20)}:
+            return {"state": "CLOSED"}
+        if day == date(2026, 12, 21):
+            return {"state": "TRADING", "open": today_open, "close": today_close}
+        return {"state": "CALENDAR_UNKNOWN"}
+
+    members = {
+        security.isin: (symbol, security.industry)
+        for symbol, security in SECURITIES.items()
+    }
+    scores = {symbol: 1_000 - index for index, symbol in enumerate(SYMBOLS)}
+    pool = [
+        {
+            "rank": index,
+            "symbol": symbol,
+            "isin": SECURITIES[symbol].isin,
+            "industry": SECURITIES[symbol].industry,
+            "score": scores[symbol],
+        }
+        for index, symbol in enumerate(SYMBOLS, 1)
+    ]
+    sources = {"breadth_pct": 60.0, "bhavcopy_sha256": "b" * 64}
+    watch = {
+        "session": OPENING,
+        "status": "WATCHLIST_ONLY",
+        "ranked_pool": pool,
+        "shortlist": list(SHORTLIST),
+        "sources": sources,
+    }
+    header = {"receipt_digest": "r" * 32}
+    archive = SimpleNamespace(sha256="b" * 64)
+
+    @contextlib.contextmanager
+    def fake_inputs(_root, _day):
+        yield (members, {}, {}, {}, archive)
+
+    quote_symbols = []
+
+    def fake_quotes(securities, symbols):
+        quote_symbols.extend(sorted(symbols))
+        quotes = {
+            symbol: _open_quote(
+                symbol,
+                quoted=datetime(2026, 12, 21, 9, 59, 30, tzinfo=IST),
+                retrieved=datetime(2026, 12, 21, 9, 59, 45, tzinfo=IST),
+            )
+            for symbol in sorted(symbols)
+            if symbol in securities
+        }
+        return quotes, None, set()
+
+    monkeypatch.setattr(
+        readiness.research, "verified_paper_schedules", lambda _root: schedules
+    )
+    monkeypatch.setattr(readiness.research, "paper_followup_calendar", fake_calendar)
+    monkeypatch.setattr(
+        readiness.research,
+        "paper_daily_source",
+        lambda *_args, **_kwargs: (
+            tmp_path,
+            watch,
+            header,
+            datetime(2026, 12, 18, 17, 45, tzinfo=IST),
+            {"state": "TRADING", "close": close_time},
+        ),
+    )
+    monkeypatch.setattr(
+        readiness.research,
+        "paper_member_evidence",
+        lambda _root, _day: (members, "roster-receipt", "identity-receipt"),
+    )
+    monkeypatch.setattr(readiness.research, "replay_closing_inputs", fake_inputs)
+    monkeypatch.setattr(
+        readiness.shadow,
+        "_rebuild",
+        lambda _root, _day, _saved: (
+            {"regime": ("sideways", 1, 1, 0.0), "pool_sealed": True},
+            members,
+            {},
+        ),
+    )
+    monkeypatch.setattr(
+        readiness.research,
+        "paper_followup_quote",
+        lambda _evidence, _symbol, _isin: (
+            "PRICE_VERIFIED",
+            SimpleNamespace(close=Decimal("100.00")),
+        ),
+    )
+    monkeypatch.setattr(
+        readiness.session_plan,
+        "closing_values",
+        lambda _inputs, _day, ids: dict.fromkeys(ids, 2_000_000.0),
+    )
+    monkeypatch.setattr(readiness, "_read_public_open_quotes", fake_quotes)
+    evidence = readiness.build_real_market_evidence(
+        tmp_path, ledger_symbols=(OFF_LIST,), now=now
+    )
+    assert evidence.request_time == now
+    assert evidence.market_state == "OPEN"
+    assert evidence.calendar_verified is True
+    assert evidence.latest_completed_session == OPENING
+    assert tuple(evidence.exchange_sessions or ()) == (
+        "2026-12-18",
+        "2026-12-21",
+    )
+    scan = evidence.scans[OPENING]
+    assert scan.receipt == "r" * 32
+    assert scan.shortlist == SHORTLIST
+    assert len(scan.ranking) == len(SYMBOLS)
+    assert scan.closes_paise[HOLDING] == 10_000
+    assert scan.liquidity_reference_paise[HOLDING] == 200_000_000
+    assert scan.reference_history == {}
+    assert any(
+        "REFERENCE_HISTORY_EXCHANGE_SESSIONS" in warning
+        for warning in evidence.evidence_warnings
+    )
+    assert quote_symbols == sorted(SHORTLIST)
+    assert set(evidence.quotes) == set(SHORTLIST)
+    assert OFF_LIST not in evidence.quotes
+    assert "OFF_SHORTLIST_HOLDING_QUOTES_WITHHELD" in evidence.evidence_warnings
+
+
+def test_public_quote_reader_without_token_reports_unavailable(monkeypatch):
+    monkeypatch.delenv("UPSTOX_ACCESS_TOKEN", raising=False)
+    quotes, error, warnings = readiness._read_public_open_quotes(
+        {HOLDING: SECURITIES[HOLDING]}, {HOLDING}
+    )
+    assert quotes == {}
+    assert error == "QUOTE_PROVIDER_UNAVAILABLE"
+    assert warnings == {"QUOTE_PROVIDER_UNAVAILABLE"}

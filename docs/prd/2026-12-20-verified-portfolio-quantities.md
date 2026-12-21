@@ -36,6 +36,20 @@ control separate from the requested Selective Sizing review.
   Show the actual supported profile and gaps until then. Do not require
   paid infrastructure or broker execution for offline validation.
 
+**21 December 2026 integration status.** The real private on-demand entry point
+now reads one registered read-only Angel One account, the verified latest
+completed-session ranked watchlist and closing marks, retained action evidence,
+public-shortlist open quotes, and an independent second account/evidence read.
+In the authorized 21 December open-market run it returned a private, sanitized
+`BLOCKED` report and no quantities: the current account has unresolved payout
+semantics, an unavailable GTT status and an unsettled opening holding; complete
+corporate-action coverage, a 252-session live reference history and a quote
+trading-status source are unavailable; no confirmed opening ledger exists; and
+quote prices changed between the two independent reads. Q11 close/following
+pre-open/closed-day observations and a real fully evidenced calculation remain
+open, with detailed blockers and external owner inputs recorded in the
+[readiness PRD](2026-12-21-rotation4-portfolio-readiness.md#remaining-gaps-external-evidence-and-owner-actions).
+
 ## 1. Deliverable and boundaries
 
 The first screen answers “What changed, how many shares, and why?” Show a compact account summary, all current holdings, new candidates and a separate list of unresolved activity. Include off-list holdings even on a no-buy day. No extra login for public scans. No automatic trading, order files, basket deployment, order modification, GTT changes, margin, borrowing, derivatives or short sales. Never operate an external execution helper.
