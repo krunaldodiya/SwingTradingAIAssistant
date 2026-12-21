@@ -590,13 +590,19 @@ def test_phase1_and_arm_last_evening_rows_reconcile_as_censored() -> None:
 def test_non_overlapping_retention_includes_trial_without_observations() -> None:
     acc = selection._GroupAccumulator("final_shortlist", "25", 20)
 
-    def add(day_index: int, status: str, value: float | None = None) -> None:
+    def add(
+        day_index: int,
+        status: str,
+        value: float | None = None,
+        symbol: str | None = None,
+    ) -> None:
+        chosen_symbol = symbol or f"S{day_index}"
         acc.add(
             day_index=day_index,
             year=2025,
             regime="sideways",
-            symbol=f"S{day_index}",
-            issuer=f"I{day_index}",
+            symbol=chosen_symbol,
+            issuer=f"I{chosen_symbol}",
             outcome={
                 "status": status,
                 "reason": "end_of_sample" if status == "censored" else None,
@@ -612,17 +618,22 @@ def test_non_overlapping_retention_includes_trial_without_observations() -> None
             },
         )
 
-    add(0, "observed", 1.0)
+    # Multiple symbols on the same selected evening must be retained together;
+    # the first row must not advance the non-overlap clock for later symbols.
+    add(0, "observed", 1.0, "S0A")
+    add(0, "observed", 3.0, "S0B")
     add(5, "observed", 4.0)
-    add(21, "observed", 2.0)
+    add(21, "observed", 2.0, "S21A")
+    add(21, "observed", 4.0, "S21B")
     add(42, "censored")
     stats = acc.finish()
     non_overlap = stats["non_overlapping"]
     assert non_overlap["window_trials"] == 3
-    assert non_overlap["observations"] == 2
+    assert non_overlap["observations"] == 4
     assert non_overlap["evenings"] == 2
-    assert non_overlap["mean_return_pct"] == pytest.approx(1.5)
-    assert non_overlap["status_counts"] == {"observed": 2, "censored": 1}
+    assert non_overlap["average_observations_per_evening"] == pytest.approx(2.0)
+    assert non_overlap["mean_return_pct"] == pytest.approx(2.5)
+    assert non_overlap["status_counts"] == {"observed": 4, "censored": 1}
 
 
 def test_matched_cell_evening_weighting_distinct_counts(monkeypatch) -> None:
