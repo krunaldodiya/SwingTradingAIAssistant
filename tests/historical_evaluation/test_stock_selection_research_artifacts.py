@@ -76,12 +76,52 @@ def test_stock_selection_artifact_contract_and_provenance() -> None:  # noqa: C9
         == controls["source_sha256"]
     )
     assert controls["accounts"]
+    for account_key in (
+        "rank-first-daily@0",
+        "rank-first-daily@25",
+        "selective-sizing-rotating@0",
+        "selective-sizing-rotating@25",
+        "selective-sizing-pooled@0",
+        "selective-sizing-pooled@25",
+    ):
+        account = controls["accounts"][account_key]
+        assert len(account["nav_sha256"]) == 64
+        assert len(account["fills_sha256"]) == 64
+    v3_v4_pins = controls["v3_v4_source_sha256"]
+    assert set(v3_v4_pins) == {
+        "fixed_all_profiles.json",
+        "swing-growth-v3.json",
+        "swing-growth-v4.json",
+    }
+    for name, digest in v3_v4_pins.items():
+        assert hashlib.sha256((RESEARCH / name).read_bytes()).hexdigest() == digest
     streak_ref = result["rotation_qualification_streak_reference"]
+    assert streak_ref["source"] == "selective_rotation_allocations_v1.json"
     assert (
         hashlib.sha256((RESEARCH / streak_ref["source"]).read_bytes()).hexdigest()
         == streak_ref["source_sha256"]
     )
-    assert result["scanner_funnel_totals"]["selected_shortlist"] > 0
+    rotation = json.loads((RESEARCH / streak_ref["source"]).read_text())
+    streak_payload = {
+        panel_id: rotation["panels"][panel_id]["qualification_streaks"]
+        for panel_id in sorted(rotation["panels"])
+    }
+    expected_streak_digest = hashlib.sha256(
+        json.dumps(
+            streak_payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode()
+    ).hexdigest()
+    assert streak_ref["streak_buckets_sha256"] == expected_streak_digest
+    funnel = result["scanner_funnel_totals"]
+    assert funnel["selected_shortlist"] > 0
+    assert funnel["beyond_ten_name_shortlist"] > 0
+    assert (
+        funnel["missing_classification"]
+        + funnel["industry_cap_excluded"]
+        + funnel["beyond_ten_name_shortlist"]
+        + funnel["selected_shortlist"]
+        == funnel["eligible_pool"]
+    )
     # Phase 1
     phase1 = result["phase1"]
     for group in (
@@ -104,10 +144,50 @@ def test_stock_selection_artifact_contract_and_provenance() -> None:  # noqa: C9
                     assert (
                         stats["worst_5pct_mean_return_pct"] <= stats["mean_return_pct"]
                     )
-                    assert 0 <= stats["partial_fill_pct"] <= 100
+                    assert stats["evenings"] >= 1
+                    assert stats["observations"] >= stats["evenings"]
+                    assert (
+                        abs(
+                            stats["average_observations_per_evening"]
+                            - stats["observations"] / stats["evenings"]
+                        )
+                        < 1e-9
+                    )
+                    filled_entries = stats["filled_entry_observations"]
+                    assert filled_entries >= stats["observations"]
+                    assert 0 <= stats["partial_fill_entries"] <= filled_entries
+                    assert (
+                        stats["partial_fill_observations"]
+                        == stats["partial_fill_entries"]
+                    )
+                    expected_partial_pct = (
+                        100.0 * stats["partial_fill_entries"] / filled_entries
+                        if filled_entries
+                        else None
+                    )
+                    if expected_partial_pct is None:
+                        assert stats["partial_fill_pct"] is None
+                    else:
+                        assert (
+                            abs(stats["partial_fill_pct"] - expected_partial_pct) < 1e-9
+                        )
+                    assert (
+                        0
+                        <= stats["reservation_below_close_target_entries"]
+                        <= filled_entries
+                    )
+                    assert 0 <= stats["reservation_below_close_target_pct"] <= 100
                     assert stats["distinct_issuers"] >= 1
                     assert stats["distinct_issuers"] <= stats["distinct_symbols"]
                     assert 0 <= stats["observations_from_repeat_issuers_pct"] <= 100
+                    assert 2026 in {int(year) for year in stats["by_year"]}
+                    assert stats["by_year"]["2026"]["partial_2026"] is True
+                    non_overlap = stats["non_overlapping"]
+                    assert non_overlap["window_trials"] >= 1
+                    assert (
+                        non_overlap["status_counts"].get("observed", 0)
+                        == non_overlap["observations"]
+                    )
     final20 = phase1["groups"]["final_shortlist"]["25"]["20"]
     assert final20["observations"] > 0
     assert "non_overlapping" in final20
@@ -116,6 +196,26 @@ def test_stock_selection_artifact_contract_and_provenance() -> None:  # noqa: C9
         "addition",
     }
     assert set(phase1["matched_industry_liquidity"]) == {"25", "50"}
+    for cost_block in phase1["matched_industry_liquidity"].values():
+        for horizon_row in cost_block.values():
+            assert horizon_row["matched_distinct_cells"] >= 1
+            assert (
+                horizon_row["matched_distinct_cells"]
+                <= horizon_row["matched_evenings"]
+                <= horizon_row["matched_cell_days"]
+            )
+            assert (
+                0
+                <= horizon_row["cells_final_ahead"]
+                <= horizon_row["matched_distinct_cells"]
+            )
+            assert (
+                0
+                <= horizon_row["cell_days_final_ahead"]
+                <= horizon_row["matched_cell_days"]
+            )
+            assert horizon_row["mean_final_minus_next_pp"] is not None
+            assert horizon_row["cell_equal_weight_mean_final_minus_next_pp"] is not None
     # Monthly attribution exact reconciliation
     for block in result["monthly_attribution"].values():
         assert block["months"]
@@ -155,7 +255,20 @@ def test_stock_selection_artifact_contract_and_provenance() -> None:  # noqa: C9
         assert "raw_ranking" in row and "shortlist" in row
         assert "holdings_at_close" in row
         assert "review_orders" in row and "executed_fills" in row
-        assert "missed_entries" in row
+        assert "next_open_fills" in row and "next_session" in row
+        assert "missed_entries" in row and "censored_entries" in row
+    assert evening[1]["executed_fills"] == evening[0]["next_open_fills"]
+    assert evening[0]["review_orders"]
+    assert evening[0]["next_open_fills"]
+    last_evening = evening[-1]
+    assert last_evening["next_session"] is None
+    assert last_evening["next_open_fills"] == []
+    assert last_evening["missed_entries"] == []
+    assert last_evening["censored_entries"]
+    assert all(
+        row["status"] == "censored_end_of_sample"
+        for row in last_evening["censored_entries"]
+    )
     # Experimental arms and four accounts
     assert set(result["experimental_scanner_arms"]) == {
         "E1_trend_gate_removed",
@@ -206,13 +319,14 @@ def test_stock_selection_artifact_contract_and_provenance() -> None:  # noqa: C9
     metadata = evidence["metadata"]
     fingerprints = metadata["source_fingerprints"]
     expected = set(selection_cli.expected_source_files())
-    assert expected.issubset(fingerprints)
+    assert len(expected) == 78
+    assert set(fingerprints) == expected
     for name, digest in fingerprints.items():
         path = RESEARCH / name
         assert path.is_file(), name
         assert digest == hashlib.sha256(path.read_bytes()).hexdigest(), name
     recorded = metadata["recorded_partial_source_fingerprints"]["corrected"]
-    assert expected.issubset(recorded)
+    assert set(recorded) == expected
     for name in expected:
         assert recorded[name] == fingerprints[name]
     assert len(metadata["input_partials"]["corrected"]["sha256"]) == 64
@@ -256,5 +370,21 @@ def test_stock_selection_csv_and_markdown_agree_with_json() -> None:
         "partial 2026",
         "static October 2026 Industry",
         "handbook",
+        "21 December 2026 IST",
+        "827",
+        "302 of 123,930",
+        "1,037",
+        "evening-weighted",
+        "reservation below the naive close-price target",
     ):
         assert disclosure.lower() in markdown.lower()
+    with (RESEARCH / "stock_selection_evening_records.csv").open() as stream:
+        reader = csv.DictReader(stream)
+        assert reader.fieldnames is not None
+        assert "next_open_fills_json" in reader.fieldnames
+        assert "censored_entries_json" in reader.fieldnames
+    with (RESEARCH / "stock_selection_shortlist_sizes.csv").open() as stream:
+        size_rows = list(csv.DictReader(stream))
+    assert any(
+        row["year"] == "2026" and row["partial_2026"] == "True" for row in size_rows
+    )

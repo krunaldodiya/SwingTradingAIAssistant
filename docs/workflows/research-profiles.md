@@ -247,9 +247,21 @@ found zero exact 10→0→0→0
 windows in 2,949 eligible complete starts (3 end-of-sample censored, zero
 unknown scans; shortlist size 10 on 2,952/2,961 scans), so the conditional
 all-cash/first-basket replay was not estimated from an empty sample. Phase 1
-and the frozen arms show no qualifying promotion; scanner arms E1–E4 failed
+uses evening-weighted outcomes, reports funnel totals and censored end-of-sample
+orders separately, aligns next-open fills/missed entries with each decision
+evening, and reports matched-cell distinct cells, cell-days and evenings
+alongside evening-weighted and cell-equal means; actual liquidity partial fills
+are distinguished from reservations below the naive close-price target. The
+frozen arms show no qualifying promotion; scanner arms E1–E4 failed
 their predeclared screen and altered-account paths that encounter unverified
-marks are reported `BLOCKED`, not zero.
+marks are reported `BLOCKED`, not zero. Disclosures: exploratory reconstructed
+history, not point-in-time validated or walk-forward; partial December 2026 is
+isolated/flagged; static October 2026 Industry classification is used for the
+two-per-industry-per-sleeve rule and sector-proxy diagnostics (no
+portfolio-wide 25% sector cap is applied in this rotating experiment); corporate-
+action evidence is partial; V5 is excluded; the global software-engineering
+handbook index was unavailable and the repository canonical adapter was applied;
+no production strategy, scheduled paper, broker or live behavior changed.
 
 Focused checks:
 

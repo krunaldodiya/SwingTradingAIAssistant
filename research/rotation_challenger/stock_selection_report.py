@@ -130,6 +130,7 @@ def shortlist_size_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
         {
             "scope": "all",
             "year": None,
+            "partial_2026": False,
             "shortlist_size": size,
             "count": scans["shortlist_size_counts"].get(str(size), 0),
         }
@@ -140,6 +141,7 @@ def shortlist_size_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
             {
                 "scope": "year",
                 "year": year,
+                "partial_2026": str(year) == "2026",
                 "shortlist_size": size,
                 "count": counts.get(str(size), 0),
             }
@@ -152,6 +154,7 @@ def evening_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         {
             "day": row["day"],
+            "next_session": row.get("next_session"),
             "valid": row["valid"],
             "unknown_reason": row.get("unknown_reason"),
             **{f"funnel_{k}": v for k, v in row["funnel_counts"].items()},
@@ -166,7 +169,9 @@ def evening_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
             "holdings_at_close": ";".join(row["holdings_at_close"]),
             "review_orders_json": json.dumps(row["review_orders"]),
             "executed_fills_json": json.dumps(row["executed_fills"]),
+            "next_open_fills_json": json.dumps(row["next_open_fills"]),
             "missed_entries_json": json.dumps(row["missed_entries"]),
+            "censored_entries_json": json.dumps(row["censored_entries"]),
         }
         for row in result["evening_records"]
     ]
@@ -290,7 +295,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
     lines = [
         "# Stock-selection research · Phase 0 empty scans, Phase 1 scanner comparison and frozen next experiments",
         "",
-        "**Status: exploratory reconstructed research only; no promotion, default switch, paper/live/broker change, and no strategy logic change outside explicitly labelled experimental arms.** Primary panel: corrected Nifty 500 (2015-01-01–2026-12-14, 2,961 sessions; partial 2026 isolated).",
+        "**Status: exploratory reconstructed research only (21 December 2026 IST); no promotion, default switch, paper/live/broker change, and no strategy logic change outside explicitly labelled experimental arms.** Primary panel: corrected Nifty 500 (2015-01-01–2026-12-14, 2,961 sessions; partial 2026 isolated and flagged in year/month tables).",
         "",
         "## Phase 0 — how often does a full shortlist precede 3 empty sessions?",
         "",
@@ -341,8 +346,8 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         "## Phase 1 — does the current scanner select the better stocks?",
         "",
         f"- Corrected Nifty 500 Rotation-4 baseline parity: **{'PASS' if all(result['baseline_parity'][cost].get('passed') for cost in ('25', '50')) else 'FAIL'}** at both costs; baseline standard {_fmt(result['baseline_replay_metrics']['25']['net_cagr_pct'], 4)}% net CAGR, {_fmt(result['baseline_replay_metrics']['25']['win_rate_pct'], 4)}% win, {_fmt(result['baseline_replay_metrics']['25']['max_drawdown_pct'], 4)}% max DD, ending ₹{_fmt(result['baseline_replay_metrics']['25']['ending_equity_inr'], 2)}; stress {_fmt(result['baseline_replay_metrics']['50']['net_cagr_pct'], 4)}%, {_fmt(result['baseline_replay_metrics']['50']['win_rate_pct'], 4)}%, {_fmt(result['baseline_replay_metrics']['50']['max_drawdown_pct'], 4)}%, ending ₹{_fmt(result['baseline_replay_metrics']['50']['ending_equity_inr'], 2)}.",
-        "- Retained Rank-First Daily and pooled/rotating controls are kept in the evidence JSON; V3/V4 references are retained in existing frozen evidence; V5 is excluded. Qualification-streak diagnostics are reused descriptively from the retained rotation diagnostics artifact and never feed selection.",
-        "- Evening detail (funnel, full raw ranking, final shortlist, next-10 alternatives, industry-displaced names, actual R4 holdings, review orders, executed fills and missed entries) is in `stock_selection_evening_records.csv` and the evidence JSON.",
+        "- Retained Rank-First Daily and pooled/rotating controls are kept in the evidence JSON; V3/V4 reference files are SHA-256 pinned in the evidence; V5 is excluded. Qualification-streak buckets are reused descriptively from the retained rotation experiment JSON (`selective_rotation_allocations_v1.json`, `panels.*.qualification_streaks`) and never feed selection.",
+        "- Evening detail (funnel, full raw ranking, final shortlist, next-10 alternatives, industry-displaced names, actual R4 holdings, review orders, same-session fills from the prior review, next-open fills for that decision evening, missed entries and end-of-sample censored orders) is in `stock_selection_evening_records.csv` and the evidence JSON.",
         "",
         "Aggregate scanner funnel counts summed across all decision evenings:",
         "",
@@ -360,7 +365,8 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         "nonpositive_momentum": "Non-positive slow momentum",
         "eligible_pool": "Eligible pool",
         "missing_classification": "Missing Industry classification",
-        "industry_cap_excluded": "Excluded by two-per-industry cap",
+        "industry_cap_excluded": "Excluded by two-per-industry cap (whole ranked pool)",
+        "beyond_ten_name_shortlist": "Eligible names beyond ten-name shortlist",
         "selected_shortlist": "Selected shortlist names",
         "raw_rank_1_10": "Raw ranks 1–10 records",
         "raw_rank_11_20": "Raw ranks 11–20 records",
@@ -377,10 +383,10 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         "",
         "### Scanner funnel and cohort after-cost outcomes",
         "",
-        "Outcomes are next executable open (session i+1) to the open 5/10/20 sessions later (session i+1+H), using modeled 25/50 bps delivery costs, a 2.5% baseline-NAV slot, the 3% buy limit, 0.5% prior-value participation cap and event/lock censoring. Reported means are evening-weighted; partial fills count on filled quantity. Full statistics (median, winner/loser, worst 5%, during-hold downside, top-tail removal, overlap, year/regime, new versus addition, matched cells) are in `stock_selection_phase1_cohorts.csv` and JSON.",
+        "Outcomes are next executable open (session i+1) to the open 5/10/20 sessions later (session i+1+H), using modeled 25/50 bps delivery costs, a 2.5% baseline-NAV slot, the 3% buy limit, 0.5% prior-value participation cap and event/lock censoring. Each evening is weighted equally: per-evening mean/win rate/average winner-loser/worst-5%-tail/top-trimmed means are computed first and then averaged across evenings (median and p05 are over evening means); sample size shows symbol observations and evenings. Partial fill means filled quantity below reserved quantity across all filled entries regardless of later horizon censoring; reservation below the naive close-price target from fee/limit buffers is reported separately and is not a partial fill. Headline cohort rows are in the cohort CSV; year/regime, new-versus-addition, tail and matched-cell detail are in the JSON, and matched cells have their own Markdown table below.",
         "",
-        "| Cohort | Cost | H | Obs | Mean net % | Median net % | Win % | Worst 5% mean % | Partial % | Missed/censored counts |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| Cohort | Cost | H | Obs | Evenings | Mean net % | Median net % | Win % | Worst 5% mean % | Partial % | Reserved < close % | Missed/censored counts |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for group in (
         "final_shortlist",
@@ -395,23 +401,23 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
                 stats = result["phase1"]["groups"][group][cost][h]
                 status = stats["status_counts"]
                 lines.append(
-                    f"| {group} | {cost} | {h} | {_fmt(stats['observations'], 0)} | {_fmt(stats['mean_return_pct'], 4)} | {_fmt(stats['median_return_pct'], 4)} | {_fmt(stats['win_rate_pct'], 2)} | {_fmt(stats['worst_5pct_mean_return_pct'], 3)} | {_fmt(stats['partial_fill_pct'], 2)} | {status} |"
+                    f"| {group} | {cost} | {h} | {_fmt(stats['observations'], 0)} | {_fmt(stats.get('evenings'), 0)} | {_fmt(stats['mean_return_pct'], 4)} | {_fmt(stats['median_return_pct'], 4)} | {_fmt(stats['win_rate_pct'], 2)} | {_fmt(stats['worst_5pct_mean_return_pct'], 3)} | {_fmt(stats['partial_fill_pct'], 2)} | {_fmt(stats.get('reservation_below_close_target_pct'), 2)} | {status} |"
                 )
     lines += [
         "",
-        "Matched industry × liquidity quintile comparisons (final shortlist minus next-10 eligible alternatives, same cell/day):",
+        "Matched industry × liquidity quintile comparisons (final shortlist minus next-10 eligible alternatives, same evening and cell). Headline mean is the equal-evening mean of each evening's mean matched cell gap; the cell-equal mean weights distinct cells equally, so both are shown with distinct cells, matched cell-days and matched evenings:",
         "",
-        "| Cost | H | Matched cell-days | Mean final−next pp | Median pp | Cells final ahead | Final/Next unmatched obs |",
-        "|---:|---:|---:|---:|---:|---:|---|",
+        "| Cost | H | Distinct cells | Cell-days | Evenings | Mean final−next pp (evening-weighted) | Median pp (evening) | Cell-equal mean pp | Cells ahead | Cell-days ahead | Final/Next unmatched obs |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for cost, per_h in result["phase1"]["matched_industry_liquidity"].items():
         for h, row in per_h.items():
             lines.append(
-                f"| {cost} | {h} | {_fmt(row['matched_industry_liquidity_cell_days'], 0)} | {_fmt(row['mean_final_minus_next_pp'], 3)} | {_fmt(row['median_final_minus_next_pp'], 3)} | {row['cells_final_ahead']} | {row['final_unmatched']} / {row['next_unmatched']} |"
+                f"| {cost} | {h} | {row['matched_distinct_cells']} | {_fmt(row['matched_cell_days'], 0)} | {row['matched_evenings']} | {_fmt(row['mean_final_minus_next_pp'], 3)} | {_fmt(row['median_final_minus_next_pp'], 3)} | {_fmt(row['cell_equal_weight_mean_final_minus_next_pp'], 3)} | {row['cells_final_ahead']} | {row['cell_days_final_ahead']} | {row['final_unmatched']} / {row['next_unmatched']} |"
             )
     lines += [
         "",
-        "Final shortlist outcomes split by relationship to actual R4 holdings (new entry vs addition), plus non-overlapping and tail-dependence statistics, are included in the cohort CSV/JSON.",
+        "Final shortlist new-entry versus addition, non-overlapping and tail-dependence statistics are in the JSON; headline cohort rows (including non-overlapping status counts) are in the cohort CSV.",
         "",
         "### Losing months, winner/loser conditions and filter discard",
         "",
@@ -471,8 +477,8 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         "",
         "Four comparable whole-account accounts (original, sizing E5 only, signal only, both) — net CAGR % / win % / max DD % / ending ₹:",
         "",
-        "| Arm | Cost | Original | Sizing only | Signal only | Signal+sizing | Best material CAGR+win improvement | Any pass 25% DD & 15% CAGR? |",
-        "|---|---:|---|---|---|---|---|---|",
+        "| Arm | Cost | Original | Sizing only | Signal only | Signal+sizing | Material ≥1 pp improvement(s) | Material ≥1 pp regression(s) | Any pass 25% DD & 15% CAGR? |",
+        "|---|---:|---|---|---|---|---|---|---|",
     ]
     for arm, block in result["portfolio_experiments"].items():
         for cost, accounts in block["accounts"].items():
@@ -486,7 +492,12 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
             material = [
                 name
                 for name, d in block["deltas"][cost].items()
-                if d.get("cagr_and_win_material_improvement")
+                if d.get("material_improvement_any_primary")
+            ]
+            material_regressions = [
+                name
+                for name, d in block["deltas"][cost].items()
+                if d.get("material_regression_any_primary")
             ]
             passes = [
                 name
@@ -495,7 +506,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
                 and d.get("meets_15pct_fallback_floor")
             ]
             lines.append(
-                f"| {arm} | {cost} | {cell('original')} | {cell('sizing_only_E5')} | {cell('signal_only')} | {cell('signal_plus_sizing')} | {', '.join(material) or 'none'} | {', '.join(passes) or 'none'} |"
+                f"| {arm} | {cost} | {cell('original')} | {cell('sizing_only_E5')} | {cell('signal_only')} | {cell('signal_plus_sizing')} | {', '.join(material) or 'none'} | {', '.join(material_regressions) or 'none'} | {', '.join(passes) or 'none'} |"
             )
     lines += [
         "",
@@ -503,7 +514,7 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         "",
         "## Company and sector fundamentals evidence gap",
         "",
-        "The retained [filing coverage assessment](../../research/rotation_challenger/NIFTY500_FILING_COVERAGE.md) reports 948 verified annual profit/equity fact sets from 561 tickers, but zero of 123,930 eligible stock-at-rank observations had the three consecutive timely admissible annual statements required by the predeclared quality model. Reliable point-in-time sales/earnings growth, operating margin, cash conversion, leverage and valuation panels covering the universe are therefore unavailable; no modern fundamentals were backfilled and no fundamentals portfolio arm is claimed. Price-based work proceeds with the matched price-only baseline above. Exit/retention/trim/replacement-quality experiments beyond the independent E5 sizing arm remain explicitly unresolved and are listed for subsequent pre-registered work rather than fitted post hoc.",
+        "The retained [filing coverage assessment](../../research/rotation_challenger/NIFTY500_FILING_COVERAGE.md) and its [recovery follow-up](../../research/rotation_challenger/NIFTY500_FILING_RECOVERY_STUDY.md) show the current evidence gap: the initial inventory admitted 948 legacy annual sets across 561 tickers, but a consistency check quarantined 121 allocations and reduced the admitted legacy structured sample to 827 sets. The page-reviewed PDF bridge added 20 fact sets across six issuers (847 sets across 490 tickers) and recovered 302 of 123,930 three-year observations (0.24%, up from zero), while all 1,184 nonempty ranks still failed the predeclared 80% and 10-name per-rank gate; the later recovery study evaluated 88 reviewed PDF fact sets from 32 issuers and 1,037 verified three-year observations but still fails the per-rank gate everywhere, and its single-year overlay passed coverage in only 2015/2023/2024/2025 while all eight overlay accounts trailed matched momentum by 0.11–0.83 pp. Reliable point-in-time sales/earnings growth, operating margin, cash conversion, leverage and valuation panels covering the universe are therefore unavailable; no modern fundamentals were backfilled and no fundamentals portfolio arm is claimed. Price-based work proceeds with the matched price-only baseline above. Exit/retention/trim/replacement-quality experiments beyond the independent E5 sizing arm remain explicitly unresolved and are listed for subsequent pre-registered work rather than fitted post hoc.",
         "",
         "## Evidence files and limitations",
         "",

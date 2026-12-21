@@ -8,6 +8,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import rotation_allocations as allocation
 import run_rotation_allocation_experiment as rotation_cli
@@ -38,6 +39,62 @@ def is_sha256(value: object) -> bool:
         and len(value) == 64
         and all(ch in "0123456789abcdef" for ch in value)
     )
+
+
+def validate_recorded_fingerprints(
+    recorded: Any, current: dict[str, str], *, label: str = "partial"
+) -> None:
+    if not isinstance(recorded, dict) or not recorded:
+        raise ValueError(f"missing {label} source fingerprints")
+    if set(recorded) != set(current):
+        missing = sorted(set(current) - set(recorded))
+        extra = sorted(set(recorded) - set(current))
+        raise ValueError(
+            f"{label} source fingerprint set differs; missing={missing[:5]} extra={extra[:5]}"
+        )
+    for name, digest in recorded.items():
+        if not is_sha256(digest):
+            raise ValueError(f"invalid {label} fingerprint for {name}")
+        if digest != current[name]:
+            raise ValueError(
+                f"{label} source fingerprint differs from current file: {name}"
+            )
+
+
+def validate_retained_evidence_links(result: dict[str, Any]) -> None:  # noqa: C901
+    controls = result.get("reference_controls")
+    expected_controls = research._load_corrected_reference_controls()
+    if not isinstance(controls, dict):
+        raise ValueError("missing retained reference controls in partial result")
+    for field in ("source", "source_sha256", "v3_v4_source_sha256"):
+        if controls.get(field) != expected_controls.get(field):
+            raise ValueError(f"retained reference controls differ on {field}")
+    if set(controls.get("accounts", {})) != set(expected_controls["accounts"]):
+        raise ValueError("retained reference control accounts differ")
+    streak = result.get("rotation_qualification_streak_reference")
+    expected_streak = research._load_rotation_streak_reference()
+    if not isinstance(streak, dict):
+        raise ValueError("missing rotation qualification-streak reference")
+    for field in (
+        "source",
+        "source_sha256",
+        "streak_buckets_sha256",
+        "panels",
+    ):
+        if streak.get(field) != expected_streak.get(field):
+            raise ValueError(
+                f"rotation qualification-streak reference differs on {field}"
+            )
+    rotation_path = study.HERE / "selective_rotation_allocations_v1.json"
+    if not rotation_path.is_file():
+        raise FileNotFoundError("missing retained rotation evidence JSON")
+    rotation = json.loads(rotation_path.read_text())
+    rotation_panel = rotation.get("panels", {}).get("corrected_nifty500", {})
+    for field in ("context_sha256", "data_content_sha256"):
+        if result.get(field) != rotation_panel.get(field):
+            raise ValueError(
+                f"selection panel {field} does not match retained rotation evidence"
+            )
 
 
 def source_fingerprints() -> dict[str, str]:
@@ -97,22 +154,9 @@ def render(args: argparse.Namespace) -> int:
     ):
         raise ValueError("invalid stock selection partial panel")
     recorded = partial.get("source_fingerprints")
-    if not isinstance(recorded, dict) or not recorded:
-        raise ValueError("missing partial source fingerprints")
     current = source_fingerprints()
-    if set(recorded) != set(current):
-        missing = sorted(set(current) - set(recorded))
-        extra = sorted(set(recorded) - set(current))
-        raise ValueError(
-            f"partial source fingerprint set differs; missing={missing[:5]} extra={extra[:5]}"
-        )
-    for name, digest in recorded.items():
-        if not is_sha256(digest):
-            raise ValueError(f"invalid partial fingerprint for {name}")
-        if digest != current[name]:
-            raise ValueError(
-                f"partial source fingerprint differs from current file: {name}"
-            )
+    validate_recorded_fingerprints(recorded, current, label="partial")
+    validate_retained_evidence_links(result)
     evidence = {
         "schema": "selective-stock-selection-research@v1",
         "status": "EXPLORATORY_RECONSTRUCTED_HISTORY",
@@ -126,7 +170,8 @@ def render(args: argparse.Namespace) -> int:
             "phase0_unknown_rule": "missing/stale/failed/incomplete scans and end-of-sample windows are unknown/censored and never counted as zero",
             "phase1_entry_exit": "next executable open i+1 to open i+1+H for H=5,10,20; modeled 25/50 bps delivery costs",
             "experimental_arms": "E1 trend gate removed; E2 absolute rank only; E3 median block strength rank; E4 volume confirmation gate; E5 target scale 0.90; all frozen in PRD before replay",
-            "provenance": "source_fingerprints hash the recorded runtime module closure; per-panel context metadata and full data-content hashes cover raw/adjusted bars, dated orders/rankings and action/lock/transfer records",
+            "provenance": "source_fingerprints hash the recorded 78-module runtime closure; per-panel context metadata and full data-content hashes cover raw/adjusted bars, dated orders/rankings and action/lock/transfer records and match the retained rotation corrected evidence; retained controls and qualification-streak/ V3-V4 references are SHA-256 pinned",
+            "evening_records": "executed_fills are fills at the decision session's open from the prior review; next_open_fills are next-session fills for that decision evening's orders; missed_entries align next_open_fills with those orders; end-of-sample orders are separate censored_entries and monthly_censored_orders",
             "partial_fills": "partial fill means actual filled quantity was below reserved order quantity (for example liquidity participation clipping); reservation below the naive close-price target from fee/limit buffers is not labeled a partial fill",
             "isolation": "diagnostics/experiments only; no production strategy, scheduled paper, broker or live behavior change",
         },
@@ -136,7 +181,7 @@ def render(args: argparse.Namespace) -> int:
             "membership": "reconstructed, incomplete dated membership; not point-in-time validated or walk-forward",
             "classification": "static October 2026 Industry snapshot used for the two-per-industry-per-sleeve rule and reported sector-proxy concentration diagnostics; the rotating experiment does not apply the pooled planner's portfolio-wide 25% sector cap",
             "corporate_actions": "partial retained action/identity evidence; event/lock windows censored in hypothetical outcomes",
-            "fundamentals_gap": "NIFTY500_FILING_COVERAGE reports zero of 123,930 eligible stock-at-rank observations with three timely consecutive annual statements; no fundamentals backtest claimed",
+            "fundamentals_gap": "retained coverage evidence: initial 948 legacy annual sets across 561 tickers; consistency quarantine reduced admitted structured sample to 827; PDF bridge added 20 fact sets (847 across 490 tickers) and recovered 302 of 123,930 three-year observations (0.24%) while all 1,184 nonempty ranks failed the 80%/10-name gate; later recovery study added 88 reviewed PDF fact sets from 32 issuers and 1,037 verified three-year observations but still fails the per-rank gate everywhere; no fundamentals backtest claimed",
             "handbook": "global software-engineering handbook index absent in environment; repository canonical adapter applied",
             "promotion": "no promotion, default change, scheduled paper, broker or live change",
         },

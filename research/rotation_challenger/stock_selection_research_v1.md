@@ -1,6 +1,6 @@
 # Stock-selection research · Phase 0 empty scans, Phase 1 scanner comparison and frozen next experiments
 
-**Status: exploratory reconstructed research only; no promotion, default switch, paper/live/broker change, and no strategy logic change outside explicitly labelled experimental arms.** Primary panel: corrected Nifty 500 (2015-01-01–2026-12-14, 2,961 sessions; partial 2026 isolated).
+**Status: exploratory reconstructed research only (21 December 2026 IST); no promotion, default switch, paper/live/broker change, and no strategy logic change outside explicitly labelled experimental arms.** Primary panel: corrected Nifty 500 (2015-01-01–2026-12-14, 2,961 sessions; partial 2026 isolated and flagged in year/month tables).
 
 ## Phase 0 — how often does a full shortlist precede 3 empty sessions?
 
@@ -43,8 +43,8 @@ Broader windows (all denominators are complete valid three-scan windows; broader
 ## Phase 1 — does the current scanner select the better stocks?
 
 - Corrected Nifty 500 Rotation-4 baseline parity: **PASS** at both costs; baseline standard 14.8326% net CAGR, 46.6914% win, 26.1853% max DD, ending ₹5,223,817.06; stress 12.4283%, 44.7094%, 28.7967%, ending ₹4,056,376.85.
-- Retained Rank-First Daily and pooled/rotating controls are kept in the evidence JSON; V3/V4 references are retained in existing frozen evidence; V5 is excluded. Qualification-streak diagnostics are reused descriptively from the retained rotation diagnostics artifact and never feed selection.
-- Evening detail (funnel, full raw ranking, final shortlist, next-10 alternatives, industry-displaced names, actual R4 holdings, review orders, executed fills and missed entries) is in `stock_selection_evening_records.csv` and the evidence JSON.
+- Retained Rank-First Daily and pooled/rotating controls are kept in the evidence JSON; V3/V4 reference files are SHA-256 pinned in the evidence; V5 is excluded. Qualification-streak buckets are reused descriptively from the retained rotation experiment JSON (`selective_rotation_allocations_v1.json`, `panels.*.qualification_streaks`) and never feed selection.
+- Evening detail (funnel, full raw ranking, final shortlist, next-10 alternatives, industry-displaced names, actual R4 holdings, review orders, same-session fills from the prior review, next-open fills for that decision evening, missed entries and end-of-sample censored orders) is in `stock_selection_evening_records.csv` and the evidence JSON.
 
 Aggregate scanner funnel counts summed across all decision evenings:
 
@@ -62,7 +62,8 @@ Aggregate scanner funnel counts summed across all decision evenings:
 | Non-positive slow momentum | 49,143 |
 | Eligible pool | 338,824 |
 | Missing Industry classification | 0 |
-| Excluded by two-per-industry cap | 248,920 |
+| Excluded by two-per-industry cap (whole ranked pool) | 248,920 |
+| Eligible names beyond ten-name shortlist | 60,316 |
 | Selected shortlist names | 29,588 |
 | Raw ranks 1–10 records | 29,606 |
 | Raw ranks 11–20 records | 29,465 |
@@ -70,59 +71,59 @@ Aggregate scanner funnel counts summed across all decision evenings:
 
 ### Scanner funnel and cohort after-cost outcomes
 
-Outcomes are next executable open (session i+1) to the open 5/10/20 sessions later (session i+1+H), using modeled 25/50 bps delivery costs, a 2.5% baseline-NAV slot, the 3% buy limit, 0.5% prior-value participation cap and event/lock censoring. Reported means are evening-weighted; partial fills count on filled quantity. Full statistics (median, winner/loser, worst 5%, during-hold downside, top-tail removal, overlap, year/regime, new versus addition, matched cells) are in `stock_selection_phase1_cohorts.csv` and JSON.
+Outcomes are next executable open (session i+1) to the open 5/10/20 sessions later (session i+1+H), using modeled 25/50 bps delivery costs, a 2.5% baseline-NAV slot, the 3% buy limit, 0.5% prior-value participation cap and event/lock censoring. Each evening is weighted equally: per-evening mean/win rate/average winner-loser/worst-5%-tail/top-trimmed means are computed first and then averaged across evenings (median and p05 are over evening means); sample size shows symbol observations and evenings. Partial fill means filled quantity below reserved quantity across all filled entries regardless of later horizon censoring; reservation below the naive close-price target from fee/limit buffers is reported separately and is not a partial fill. Headline cohort rows are in the cohort CSV; year/regime, new-versus-addition, tail and matched-cell detail are in the JSON, and matched cells have their own Markdown table below.
 
-| Cohort | Cost | H | Obs | Mean net % | Median net % | Win % | Worst 5% mean % | Partial % | Missed/censored counts |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| final_shortlist | 25 | 5 | 28,837 | 0.0861 | -0.1486 | 48.73 | -13.821 | 0.00 | {'observed': 28837, 'missed': 564, 'censored': 177} |
-| final_shortlist | 25 | 10 | 28,680 | 0.5313 | 0.0192 | 50.12 | -18.604 | 0.00 | {'observed': 28680, 'missed': 564, 'censored': 334} |
-| final_shortlist | 25 | 20 | 28,386 | 1.3804 | 0.4816 | 51.92 | -25.161 | 0.00 | {'observed': 28386, 'missed': 564, 'censored': 628} |
-| final_shortlist | 50 | 5 | 28,809 | -0.1823 | -0.4158 | 46.40 | -14.051 | 0.00 | {'observed': 28809, 'missed': 592, 'censored': 177} |
-| final_shortlist | 50 | 10 | 28,652 | 0.2607 | -0.2502 | 48.49 | -18.826 | 0.00 | {'observed': 28652, 'missed': 592, 'censored': 334} |
-| final_shortlist | 50 | 20 | 28,358 | 1.1102 | 0.2135 | 50.78 | -25.373 | 0.00 | {'observed': 28358, 'missed': 592, 'censored': 628} |
-| next_10_eligible_alternatives | 25 | 5 | 28,076 | -0.0167 | -0.1505 | 48.61 | -12.673 | 0.00 | {'observed': 28076, 'missed': 333, 'censored': 62} |
-| next_10_eligible_alternatives | 25 | 10 | 28,015 | 0.4141 | 0.1448 | 50.89 | -17.292 | 0.00 | {'observed': 28015, 'missed': 333, 'censored': 123} |
-| next_10_eligible_alternatives | 25 | 20 | 27,866 | 1.2264 | 0.7392 | 53.39 | -23.475 | 0.00 | {'observed': 27866, 'missed': 333, 'censored': 272} |
-| next_10_eligible_alternatives | 50 | 5 | 28,064 | -0.2835 | -0.4149 | 45.98 | -12.905 | 0.00 | {'observed': 28064, 'missed': 345, 'censored': 62} |
-| next_10_eligible_alternatives | 50 | 10 | 28,003 | 0.1463 | -0.1218 | 49.18 | -17.514 | 0.00 | {'observed': 28003, 'missed': 345, 'censored': 123} |
-| next_10_eligible_alternatives | 50 | 20 | 27,854 | 0.9555 | 0.4691 | 52.16 | -23.687 | 0.00 | {'observed': 27854, 'missed': 345, 'censored': 272} |
-| raw_rank_1_10 | 25 | 5 | 28,889 | 0.0678 | -0.1762 | 48.51 | -14.095 | 0.00 | {'observed': 28889, 'missed': 529, 'censored': 178} |
-| raw_rank_1_10 | 25 | 10 | 28,726 | 0.5178 | 0.0022 | 50.01 | -18.908 | 0.00 | {'observed': 28726, 'missed': 529, 'censored': 341} |
-| raw_rank_1_10 | 25 | 20 | 28,420 | 1.4140 | 0.5121 | 52.00 | -25.702 | 0.00 | {'observed': 28420, 'missed': 529, 'censored': 647} |
-| raw_rank_1_10 | 50 | 5 | 28,864 | -0.1997 | -0.4450 | 46.24 | -14.324 | 0.00 | {'observed': 28864, 'missed': 554, 'censored': 178} |
-| raw_rank_1_10 | 50 | 10 | 28,701 | 0.2488 | -0.2712 | 48.44 | -19.130 | 0.00 | {'observed': 28701, 'missed': 554, 'censored': 341} |
-| raw_rank_1_10 | 50 | 20 | 28,395 | 1.1444 | 0.2443 | 50.89 | -25.907 | 0.00 | {'observed': 28395, 'missed': 554, 'censored': 647} |
-| raw_rank_11_20 | 25 | 5 | 28,914 | 0.0013 | -0.1409 | 48.74 | -13.394 | 0.00 | {'missed': 443, 'observed': 28914, 'censored': 98} |
-| raw_rank_11_20 | 25 | 10 | 28,826 | 0.4095 | 0.1701 | 51.07 | -18.426 | 0.00 | {'missed': 443, 'observed': 28826, 'censored': 186} |
-| raw_rank_11_20 | 25 | 20 | 28,654 | 1.1561 | 0.7756 | 53.22 | -25.222 | 0.00 | {'missed': 443, 'observed': 28654, 'censored': 358} |
-| raw_rank_11_20 | 50 | 5 | 28,907 | -0.2663 | -0.4067 | 46.37 | -13.624 | 0.00 | {'missed': 450, 'observed': 28907, 'censored': 98} |
-| raw_rank_11_20 | 50 | 10 | 28,819 | 0.1397 | -0.0975 | 49.35 | -18.650 | 0.00 | {'missed': 450, 'observed': 28819, 'censored': 186} |
-| raw_rank_11_20 | 50 | 20 | 28,647 | 0.8845 | 0.5058 | 52.12 | -25.424 | 0.00 | {'missed': 450, 'observed': 28647, 'censored': 358} |
-| raw_rank_21_50 | 25 | 5 | 80,583 | -0.0260 | -0.1622 | 48.43 | -12.163 | 0.00 | {'observed': 80583, 'missed': 1091, 'censored': 267} |
-| raw_rank_21_50 | 25 | 10 | 80,327 | 0.2987 | 0.0969 | 50.68 | -16.761 | 0.00 | {'observed': 80327, 'missed': 1091, 'censored': 523} |
-| raw_rank_21_50 | 25 | 20 | 79,802 | 0.9024 | 0.5482 | 52.50 | -23.084 | 0.00 | {'observed': 79802, 'missed': 1091, 'censored': 1048} |
-| raw_rank_21_50 | 50 | 5 | 80,563 | -0.2931 | -0.4291 | 45.72 | -12.399 | 0.00 | {'observed': 80563, 'missed': 1111, 'censored': 267} |
-| raw_rank_21_50 | 50 | 10 | 80,307 | 0.0309 | -0.1700 | 48.83 | -16.986 | 0.00 | {'observed': 80307, 'missed': 1111, 'censored': 523} |
-| raw_rank_21_50 | 50 | 20 | 79,782 | 0.6326 | 0.2769 | 51.27 | -23.293 | 0.00 | {'observed': 79782, 'missed': 1111, 'censored': 1048} |
-| raw_industry_displaced_top50 | 25 | 5 | 67,537 | -0.0754 | -0.1911 | 48.21 | -12.758 | 0.00 | {'observed': 67537, 'missed': 997, 'censored': 263} |
-| raw_industry_displaced_top50 | 25 | 10 | 67,303 | 0.2195 | 0.0789 | 50.57 | -17.571 | 0.00 | {'observed': 67303, 'missed': 997, 'censored': 497} |
-| raw_industry_displaced_top50 | 25 | 20 | 66,832 | 0.7959 | 0.5281 | 52.35 | -24.067 | 0.00 | {'observed': 66832, 'missed': 997, 'censored': 968} |
-| raw_industry_displaced_top50 | 50 | 5 | 67,527 | -0.3426 | -0.4587 | 45.60 | -12.992 | 0.00 | {'observed': 67527, 'missed': 1007, 'censored': 263} |
-| raw_industry_displaced_top50 | 50 | 10 | 67,293 | -0.0484 | -0.1882 | 48.74 | -17.794 | 0.00 | {'observed': 67293, 'missed': 1007, 'censored': 497} |
-| raw_industry_displaced_top50 | 50 | 20 | 66,822 | 0.5262 | 0.2586 | 51.16 | -24.271 | 0.00 | {'observed': 66822, 'missed': 1007, 'censored': 968} |
+| Cohort | Cost | H | Obs | Evenings | Mean net % | Median net % | Win % | Worst 5% mean % | Partial % | Reserved < close % | Missed/censored counts |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| final_shortlist | 25 | 5 | 28,837 | 2,954 | 0.0951 | 0.2720 | 48.80 | -7.611 | 0.00 | 86.53 | {'observed': 28837, 'missed': 564, 'censored': 177} |
+| final_shortlist | 25 | 10 | 28,680 | 2,949 | 0.5495 | 0.7145 | 50.18 | -10.182 | 0.00 | 86.53 | {'observed': 28680, 'missed': 564, 'censored': 334} |
+| final_shortlist | 25 | 20 | 28,386 | 2,939 | 1.4287 | 1.5462 | 52.06 | -13.981 | 0.00 | 86.53 | {'observed': 28386, 'missed': 564, 'censored': 628} |
+| final_shortlist | 50 | 5 | 28,809 | 2,954 | -0.1745 | -0.0008 | 46.44 | -7.857 | 0.00 | 85.48 | {'observed': 28809, 'missed': 592, 'censored': 177} |
+| final_shortlist | 50 | 10 | 28,652 | 2,949 | 0.2767 | 0.4426 | 48.55 | -10.420 | 0.00 | 85.48 | {'observed': 28652, 'missed': 592, 'censored': 334} |
+| final_shortlist | 50 | 20 | 28,358 | 2,939 | 1.1552 | 1.2747 | 50.91 | -14.212 | 0.00 | 85.48 | {'observed': 28358, 'missed': 592, 'censored': 628} |
+| next_10_eligible_alternatives | 25 | 5 | 28,076 | 2,935 | -0.0000 | 0.1846 | 48.76 | -6.808 | 0.00 | 87.21 | {'observed': 28076, 'missed': 333, 'censored': 62} |
+| next_10_eligible_alternatives | 25 | 10 | 28,015 | 2,930 | 0.4547 | 0.6330 | 51.13 | -9.210 | 0.00 | 87.21 | {'observed': 28015, 'missed': 333, 'censored': 123} |
+| next_10_eligible_alternatives | 25 | 20 | 27,866 | 2,920 | 1.2956 | 1.6374 | 53.73 | -12.487 | 0.00 | 87.21 | {'observed': 27866, 'missed': 333, 'censored': 272} |
+| next_10_eligible_alternatives | 50 | 5 | 28,064 | 2,935 | -0.2668 | -0.0826 | 46.12 | -7.056 | 0.00 | 86.18 | {'observed': 28064, 'missed': 345, 'censored': 62} |
+| next_10_eligible_alternatives | 50 | 10 | 28,003 | 2,930 | 0.1870 | 0.3635 | 49.40 | -9.452 | 0.00 | 86.18 | {'observed': 28003, 'missed': 345, 'censored': 123} |
+| next_10_eligible_alternatives | 50 | 20 | 27,854 | 2,920 | 1.0253 | 1.3763 | 52.50 | -12.721 | 0.00 | 86.18 | {'observed': 27854, 'missed': 345, 'censored': 272} |
+| raw_rank_1_10 | 25 | 5 | 28,889 | 2,954 | 0.0779 | 0.2546 | 48.59 | -7.754 | 0.00 | 85.44 | {'observed': 28889, 'missed': 529, 'censored': 178} |
+| raw_rank_1_10 | 25 | 10 | 28,726 | 2,949 | 0.5340 | 0.7421 | 50.05 | -10.295 | 0.00 | 85.44 | {'observed': 28726, 'missed': 529, 'censored': 341} |
+| raw_rank_1_10 | 25 | 20 | 28,420 | 2,939 | 1.4549 | 1.6330 | 52.09 | -14.066 | 0.00 | 85.44 | {'observed': 28420, 'missed': 529, 'censored': 647} |
+| raw_rank_1_10 | 50 | 5 | 28,864 | 2,954 | -0.1909 | -0.0241 | 46.30 | -8.000 | 0.00 | 84.50 | {'observed': 28864, 'missed': 554, 'censored': 178} |
+| raw_rank_1_10 | 50 | 10 | 28,701 | 2,949 | 0.2627 | 0.4711 | 48.47 | -10.533 | 0.00 | 84.50 | {'observed': 28701, 'missed': 554, 'censored': 341} |
+| raw_rank_1_10 | 50 | 20 | 28,395 | 2,939 | 1.1823 | 1.3679 | 50.97 | -14.296 | 0.00 | 84.50 | {'observed': 28395, 'missed': 554, 'censored': 647} |
+| raw_rank_11_20 | 25 | 5 | 28,914 | 2,953 | 0.0244 | 0.2668 | 48.88 | -7.212 | 0.00 | 85.41 | {'missed': 443, 'observed': 28914, 'censored': 98} |
+| raw_rank_11_20 | 25 | 10 | 28,826 | 2,948 | 0.4555 | 0.7434 | 51.26 | -9.857 | 0.00 | 85.41 | {'missed': 443, 'observed': 28826, 'censored': 186} |
+| raw_rank_11_20 | 25 | 20 | 28,654 | 2,938 | 1.2129 | 1.6567 | 53.36 | -13.448 | 0.00 | 85.41 | {'missed': 443, 'observed': 28654, 'censored': 358} |
+| raw_rank_11_20 | 50 | 5 | 28,907 | 2,953 | -0.2433 | -0.0029 | 46.53 | -7.458 | 0.00 | 84.26 | {'missed': 450, 'observed': 28907, 'censored': 98} |
+| raw_rank_11_20 | 50 | 10 | 28,819 | 2,948 | 0.1864 | 0.4741 | 49.55 | -10.096 | 0.00 | 84.26 | {'missed': 450, 'observed': 28819, 'censored': 186} |
+| raw_rank_11_20 | 50 | 20 | 28,647 | 2,938 | 0.9410 | 1.3845 | 52.26 | -13.679 | 0.00 | 84.26 | {'missed': 450, 'observed': 28647, 'censored': 358} |
+| raw_rank_21_50 | 25 | 5 | 80,583 | 2,915 | -0.0186 | 0.1836 | 48.62 | -7.972 | 0.00 | 86.20 | {'observed': 80583, 'missed': 1091, 'censored': 267} |
+| raw_rank_21_50 | 25 | 10 | 80,327 | 2,910 | 0.3246 | 0.6498 | 51.00 | -10.852 | 0.00 | 86.20 | {'observed': 80327, 'missed': 1091, 'censored': 523} |
+| raw_rank_21_50 | 25 | 20 | 79,802 | 2,900 | 0.9749 | 1.5091 | 53.02 | -14.834 | 0.00 | 86.20 | {'observed': 79802, 'missed': 1091, 'censored': 1048} |
+| raw_rank_21_50 | 50 | 5 | 80,563 | 2,915 | -0.2856 | -0.0815 | 45.87 | -8.218 | 0.00 | 85.16 | {'observed': 80563, 'missed': 1111, 'censored': 267} |
+| raw_rank_21_50 | 50 | 10 | 80,307 | 2,910 | 0.0568 | 0.3834 | 49.10 | -11.091 | 0.00 | 85.16 | {'observed': 80307, 'missed': 1111, 'censored': 523} |
+| raw_rank_21_50 | 50 | 20 | 79,782 | 2,900 | 0.7056 | 1.2375 | 51.77 | -15.063 | 0.00 | 85.16 | {'observed': 79782, 'missed': 1111, 'censored': 1048} |
+| raw_industry_displaced_top50 | 25 | 5 | 67,537 | 2,954 | -0.0189 | 0.1965 | 48.64 | -7.915 | 0.00 | 84.61 | {'observed': 67537, 'missed': 997, 'censored': 263} |
+| raw_industry_displaced_top50 | 25 | 10 | 67,303 | 2,949 | 0.3372 | 0.6595 | 51.04 | -10.713 | 0.00 | 84.61 | {'observed': 67303, 'missed': 997, 'censored': 497} |
+| raw_industry_displaced_top50 | 25 | 20 | 66,832 | 2,939 | 0.9949 | 1.5895 | 52.99 | -14.660 | 0.00 | 84.61 | {'observed': 66832, 'missed': 997, 'censored': 968} |
+| raw_industry_displaced_top50 | 50 | 5 | 67,527 | 2,954 | -0.2859 | -0.0752 | 46.08 | -8.161 | 0.00 | 83.55 | {'observed': 67527, 'missed': 1007, 'censored': 263} |
+| raw_industry_displaced_top50 | 50 | 10 | 67,293 | 2,949 | 0.0693 | 0.3907 | 49.23 | -10.953 | 0.00 | 83.55 | {'observed': 67293, 'missed': 1007, 'censored': 497} |
+| raw_industry_displaced_top50 | 50 | 20 | 66,822 | 2,939 | 0.7254 | 1.3240 | 51.84 | -14.890 | 0.00 | 83.55 | {'observed': 66822, 'missed': 1007, 'censored': 968} |
 
-Matched industry × liquidity quintile comparisons (final shortlist minus next-10 eligible alternatives, same cell/day):
+Matched industry × liquidity quintile comparisons (final shortlist minus next-10 eligible alternatives, same evening and cell). Headline mean is the equal-evening mean of each evening's mean matched cell gap; the cell-equal mean weights distinct cells equally, so both are shown with distinct cells, matched cell-days and matched evenings:
 
-| Cost | H | Matched cell-days | Mean final−next pp | Median pp | Cells final ahead | Final/Next unmatched obs |
-|---:|---:|---:|---:|---:|---:|---|
-| 25 | 5 | 78 | 0.602 | 0.581 | 48 | 26568 / 25807 |
-| 25 | 10 | 78 | 0.563 | 0.011 | 41 | 26419 / 25754 |
-| 25 | 20 | 78 | 1.054 | 0.228 | 45 | 26133 / 25613 |
-| 50 | 5 | 78 | 0.601 | 0.579 | 48 | 26540 / 25795 |
-| 50 | 10 | 78 | 0.561 | 0.012 | 41 | 26391 / 25742 |
-| 50 | 20 | 78 | 1.051 | 0.226 | 45 | 26105 / 25601 |
+| Cost | H | Distinct cells | Cell-days | Evenings | Mean final−next pp (evening-weighted) | Median pp (evening) | Cell-equal mean pp | Cells ahead | Cell-days ahead | Final/Next unmatched obs |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 25 | 5 | 78 | 2,269 | 1656 | 0.594 | 0.276 | 0.602 | 48 | 1182 | 26568 / 25807 |
+| 25 | 10 | 78 | 2,261 | 1653 | 0.469 | 0.125 | 0.563 | 41 | 1140 | 26419 / 25754 |
+| 25 | 20 | 78 | 2,253 | 1649 | -0.479 | -1.206 | 1.054 | 45 | 1018 | 26133 / 25613 |
+| 50 | 5 | 78 | 2,269 | 1656 | 0.593 | 0.272 | 0.601 | 48 | 1183 | 26540 / 25795 |
+| 50 | 10 | 78 | 2,261 | 1653 | 0.468 | 0.125 | 0.561 | 41 | 1140 | 26391 / 25742 |
+| 50 | 20 | 78 | 2,253 | 1649 | -0.477 | -1.199 | 1.051 | 45 | 1017 | 26105 / 25601 |
 
-Final shortlist outcomes split by relationship to actual R4 holdings (new entry vs addition), plus non-overlapping and tail-dependence statistics, are included in the cohort CSV/JSON.
+Final shortlist new-entry versus addition, non-overlapping and tail-dependence statistics are in the JSON; headline cohort rows (including non-overlapping status counts) are in the cohort CSV.
 
 ### Losing months, winner/loser conditions and filter discard
 
@@ -155,29 +156,29 @@ Exact arm definitions and predeclared screens are in the PRD. Scanner final-shor
 
 | Signal arm | Evenings | Mean net % | Baseline mean % | Mean gain pp | Win % | Win gain pp | Promising screen | Discarded profitable trips |
 |---|---:|---:|---:|---:|---:|---:|---|---:|
-| E1_trend_gate_removed | 2960 | 1.3702 | 1.3804 | -0.0102 | 51.91 | -0.0099 | False | 105 |
-| E2_absolute_rank_only | 2952 | 1.2632 | 1.3804 | -0.1172 | 51.48 | -0.4411 | False | 158 |
-| E3_median_block_strength_rank | 2952 | 1.2824 | 1.3804 | -0.0980 | 52.52 | 0.5962 | False | 385 |
-| E4_volume_confirmation_gate | 2772 | 1.1792 | 1.3804 | -0.2012 | 52.62 | 0.6995 | False | 302 |
+| E1_trend_gate_removed | 2960 | 1.4111 | 1.4287 | -0.0175 | 52.03 | -0.0275 | False | 105 |
+| E2_absolute_rank_only | 2952 | 1.3073 | 1.4287 | -0.1213 | 51.61 | -0.4449 | False | 158 |
+| E3_median_block_strength_rank | 2952 | 1.3053 | 1.4287 | -0.1234 | 52.56 | 0.5045 | False | 385 |
+| E4_volume_confirmation_gate | 2772 | 1.2266 | 1.4287 | -0.2020 | 52.84 | 0.7820 | False | 302 |
 
 Four comparable whole-account accounts (original, sizing E5 only, signal only, both) — net CAGR % / win % / max DD % / ending ₹:
 
-| Arm | Cost | Original | Sizing only | Signal only | Signal+sizing | Best material CAGR+win improvement | Any pass 25% DD & 15% CAGR? |
-|---|---:|---|---|---|---|---|---|
-| E1_trend_gate_removed | 25 | 14.8326 / 46.6914 / 26.1853 / ₹5,223,817 | 13.7717 / 48.0631 / 25.4437 / ₹4,675,215 | 13.8408 / 47.0312 / 30.7815 / ₹4,709,285 | 12.8609 / 47.7778 / 30.1600 / ₹4,246,933 | none | none |
-| E1_trend_gate_removed | 50 | 12.4283 / 44.7094 / 28.7967 / ₹4,056,377 | 11.1909 / 45.6381 / 28.8799 / ₹3,553,754 | 11.3322 / 45.0980 / 34.1512 / ₹3,608,123 | 10.6380 / 46.1538 / 32.9419 / ₹3,348,188 | none | none |
-| E2_absolute_rank_only | 25 | 14.8326 / 46.6914 / 26.1853 / ₹5,223,817 | 13.7717 / 48.0631 / 25.4437 / ₹4,675,215 | 13.8102 / 45.4400 / 34.5254 / ₹4,694,160 | 12.5513 / 46.2481 / 32.6571 / ₹4,109,744 | none | none |
-| E2_absolute_rank_only | 50 | 12.4283 / 44.7094 / 28.7967 / ₹4,056,377 | 11.1909 / 45.6381 / 28.8799 / ₹3,553,754 | 11.5620 / 44.1506 / 37.3440 / ₹3,698,149 | 10.2172 / 44.0367 / 35.6826 / ₹3,199,081 | none | none |
-| E3_median_block_strength_rank | 25 | 14.8326 / 46.6914 / 26.1853 / ₹5,223,817 | 13.7717 / 48.0631 / 25.4437 / ₹4,675,215 | BLOCKED: UnverifiedMark: 2017-09-01 UNVERIFIED_GAP_MARK | BLOCKED: UnverifiedMark: 2017-09-01 UNVERIFIED_GAP_MARK | none | none |
-| E3_median_block_strength_rank | 50 | 12.4283 / 44.7094 / 28.7967 / ₹4,056,377 | 11.1909 / 45.6381 / 28.8799 / ₹3,553,754 | BLOCKED: UnverifiedMark: 2017-09-01 UNVERIFIED_GAP_MARK | BLOCKED: UnverifiedMark: 2017-09-01 UNVERIFIED_GAP_MARK | none | none |
-| E4_volume_confirmation_gate | 25 | 14.8326 / 46.6914 / 26.1853 / ₹5,223,817 | 13.7717 / 48.0631 / 25.4437 / ₹4,675,215 | 3.1971 / 43.2733 / 41.3838 / ₹1,456,710 | BLOCKED: UnverifiedMark: 2021-05-12 UNVERIFIED_GAP_MARK | none | none |
-| E4_volume_confirmation_gate | 50 | 12.4283 / 44.7094 / 28.7967 / ₹4,056,377 | 11.1909 / 45.6381 / 28.8799 / ₹3,553,754 | BLOCKED: UnverifiedMark: 2021-05-12 UNVERIFIED_GAP_MARK | BLOCKED: UnverifiedMark: 2021-05-12 UNVERIFIED_GAP_MARK | none | none |
+| Arm | Cost | Original | Sizing only | Signal only | Signal+sizing | Material ≥1 pp improvement(s) | Material ≥1 pp regression(s) | Any pass 25% DD & 15% CAGR? |
+|---|---:|---|---|---|---|---|---|---|
+| E1_trend_gate_removed | 25 | 14.8326 / 46.6914 / 26.1853 / ₹5,223,817 | 13.7717 / 48.0631 / 25.4437 / ₹4,675,215 | 13.8408 / 47.0312 / 30.7815 / ₹4,709,285 | 12.8609 / 47.7778 / 30.1600 / ₹4,246,933 | sizing_only_E5, signal_plus_sizing | sizing_only_E5, signal_plus_sizing | none |
+| E1_trend_gate_removed | 50 | 12.4283 / 44.7094 / 28.7967 / ₹4,056,377 | 11.1909 / 45.6381 / 28.8799 / ₹3,553,754 | 11.3322 / 45.0980 / 34.1512 / ₹3,608,123 | 10.6380 / 46.1538 / 32.9419 / ₹3,348,188 | signal_plus_sizing | sizing_only_E5, signal_only, signal_plus_sizing | none |
+| E2_absolute_rank_only | 25 | 14.8326 / 46.6914 / 26.1853 / ₹5,223,817 | 13.7717 / 48.0631 / 25.4437 / ₹4,675,215 | 13.8102 / 45.4400 / 34.5254 / ₹4,694,160 | 12.5513 / 46.2481 / 32.6571 / ₹4,109,744 | sizing_only_E5 | sizing_only_E5, signal_only, signal_plus_sizing | none |
+| E2_absolute_rank_only | 50 | 12.4283 / 44.7094 / 28.7967 / ₹4,056,377 | 11.1909 / 45.6381 / 28.8799 / ₹3,553,754 | 11.5620 / 44.1506 / 37.3440 / ₹3,698,149 | 10.2172 / 44.0367 / 35.6826 / ₹3,199,081 | none | sizing_only_E5, signal_plus_sizing | none |
+| E3_median_block_strength_rank | 25 | 14.8326 / 46.6914 / 26.1853 / ₹5,223,817 | 13.7717 / 48.0631 / 25.4437 / ₹4,675,215 | BLOCKED: UnverifiedMark: 2017-09-01 UNVERIFIED_GAP_MARK | BLOCKED: UnverifiedMark: 2017-09-01 UNVERIFIED_GAP_MARK | sizing_only_E5 | sizing_only_E5 | none |
+| E3_median_block_strength_rank | 50 | 12.4283 / 44.7094 / 28.7967 / ₹4,056,377 | 11.1909 / 45.6381 / 28.8799 / ₹3,553,754 | BLOCKED: UnverifiedMark: 2017-09-01 UNVERIFIED_GAP_MARK | BLOCKED: UnverifiedMark: 2017-09-01 UNVERIFIED_GAP_MARK | none | sizing_only_E5 | none |
+| E4_volume_confirmation_gate | 25 | 14.8326 / 46.6914 / 26.1853 / ₹5,223,817 | 13.7717 / 48.0631 / 25.4437 / ₹4,675,215 | 3.1971 / 43.2733 / 41.3838 / ₹1,456,710 | BLOCKED: UnverifiedMark: 2021-05-12 UNVERIFIED_GAP_MARK | sizing_only_E5 | sizing_only_E5, signal_only | none |
+| E4_volume_confirmation_gate | 50 | 12.4283 / 44.7094 / 28.7967 / ₹4,056,377 | 11.1909 / 45.6381 / 28.8799 / ₹3,553,754 | BLOCKED: UnverifiedMark: 2021-05-12 UNVERIFIED_GAP_MARK | BLOCKED: UnverifiedMark: 2021-05-12 UNVERIFIED_GAP_MARK | none | sizing_only_E5 | none |
 
 A `BLOCKED` account means the unchanged engine refused to mark an unverified holding gap on that altered scanner path; it is not treated as zero return or silently skipped. Full whole-account metrics — expectancy, turnover, fees, company/sector concentration, exposure percentiles and time in the 95–100% band, drawdown/recovery episodes, annual returns, performance excluding 2021 and rolling windows — are in the JSON and account CSV. No experimental arm is promoted. All results are exploratory reconstructed history; repeated looks and multiple arms are disclosed. Any material improvement remains subject to separate pre-registration, out-of-sample validation and the strict 25% drawdown ceiling.
 
 ## Company and sector fundamentals evidence gap
 
-The retained [filing coverage assessment](../../research/rotation_challenger/NIFTY500_FILING_COVERAGE.md) reports 948 verified annual profit/equity fact sets from 561 tickers, but zero of 123,930 eligible stock-at-rank observations had the three consecutive timely admissible annual statements required by the predeclared quality model. Reliable point-in-time sales/earnings growth, operating margin, cash conversion, leverage and valuation panels covering the universe are therefore unavailable; no modern fundamentals were backfilled and no fundamentals portfolio arm is claimed. Price-based work proceeds with the matched price-only baseline above. Exit/retention/trim/replacement-quality experiments beyond the independent E5 sizing arm remain explicitly unresolved and are listed for subsequent pre-registered work rather than fitted post hoc.
+The retained [filing coverage assessment](../../research/rotation_challenger/NIFTY500_FILING_COVERAGE.md) and its [recovery follow-up](../../research/rotation_challenger/NIFTY500_FILING_RECOVERY_STUDY.md) show the current evidence gap: the initial inventory admitted 948 legacy annual sets across 561 tickers, but a consistency check quarantined 121 allocations and reduced the admitted legacy structured sample to 827 sets. The page-reviewed PDF bridge added 20 fact sets across six issuers (847 sets across 490 tickers) and recovered 302 of 123,930 three-year observations (0.24%, up from zero), while all 1,184 nonempty ranks still failed the predeclared 80% and 10-name per-rank gate; the later recovery study evaluated 88 reviewed PDF fact sets from 32 issuers and 1,037 verified three-year observations but still fails the per-rank gate everywhere, and its single-year overlay passed coverage in only 2015/2023/2024/2025 while all eight overlay accounts trailed matched momentum by 0.11–0.83 pp. Reliable point-in-time sales/earnings growth, operating margin, cash conversion, leverage and valuation panels covering the universe are therefore unavailable; no modern fundamentals were backfilled and no fundamentals portfolio arm is claimed. Price-based work proceeds with the matched price-only baseline above. Exit/retention/trim/replacement-quality experiments beyond the independent E5 sizing arm remain explicitly unresolved and are listed for subsequent pre-registered work rather than fitted post hoc.
 
 ## Evidence files and limitations
 

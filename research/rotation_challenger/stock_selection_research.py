@@ -20,6 +20,7 @@ from statistics import mean, median
 from typing import Any
 
 import delivery_costs
+import delivery_reference_capacity
 import portfolio_research as research
 import precommitted
 import rotation
@@ -66,6 +67,7 @@ def _scan_day_parts(  # noqa: C901 - explicit scanner funnel audit
     for key in (
         "missing_classification",
         "industry_cap_excluded",
+        "beyond_ten_name_shortlist",
         "selected_shortlist",
         "raw_rank_1_10",
         "raw_rank_11_20",
@@ -139,6 +141,7 @@ def _scan_day_parts(  # noqa: C901 - explicit scanner funnel audit
         if len(selected) < 10:
             selected.append(symbol)
     counts["selected_shortlist"] = len(selected)
+    counts["beyond_ten_name_shortlist"] = max(0, len(constrained) - len(selected))
     counts["raw_rank_1_10"] = min(10, len(raw_order))
     counts["raw_rank_11_20"] = max(0, min(20, len(raw_order)) - 10)
     counts["raw_rank_21_50"] = max(0, min(50, len(raw_order)) - 20)
@@ -622,10 +625,13 @@ def _outcome_for_horizon(
     }
 
 
-def _distribution_stats(values: list[float]) -> dict[str, Any]:
-    if not values:
+def _evening_weighted_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Distribution over observed rows with each decision evening equally weighted."""
+    if not rows:
         return {
             "observations": 0,
+            "evenings": 0,
+            "average_observations_per_evening": None,
             "mean_return_pct": None,
             "median_return_pct": None,
             "win_rate_pct": None,
@@ -637,26 +643,72 @@ def _distribution_stats(values: list[float]) -> dict[str, Any]:
             "mean_excluding_top_5pct": None,
             "positive_tail_top_5_symbols_share_pct": None,
         }
-    ordered = sorted(values)
-    n = len(ordered)
-    tail_n = max(1, int((n + 19) // 20))
-    top1 = max(1, int((n + 99) // 100))
-    wins = [v for v in values if v > 0]
-    losses = [v for v in values if v < 0]
-    p05_index = min(n - 1, max(0, int(0.05 * (n - 1))))
+    by_evening: dict[int, list[float]] = defaultdict(list)
+    for row in rows:
+        by_evening[int(row["day_index"])].append(float(row["value"]))
+    evening_values = [by_evening[day] for day in sorted(by_evening)]
+    evening_means = [mean(values) for values in evening_values]
+    evening_win_rates = [
+        100.0 * sum(value > 0 for value in values) / len(values)
+        for values in evening_values
+    ]
+    average_winners: list[float] = []
+    average_losers: list[float] = []
+    worst_five: list[float] = []
+    trimmed_one: list[float] = []
+    trimmed_five: list[float] = []
+    for values in evening_values:
+        ordered = sorted(values)
+        n = len(ordered)
+        wins = [value for value in ordered if value > 0]
+        losses = [value for value in ordered if value < 0]
+        if wins:
+            average_winners.append(mean(wins))
+        if losses:
+            average_losers.append(mean(losses))
+        tail_n = max(1, (n + 19) // 20)
+        worst_five.append(mean(ordered[:tail_n]))
+        top_one = max(1, (n + 99) // 100)
+        if n > top_one:
+            trimmed_one.append(mean(ordered[:-top_one]))
+        if n > tail_n:
+            trimmed_five.append(mean(ordered[:-tail_n]))
+    sorted_means = sorted(evening_means)
+    p05_index = min(len(sorted_means) - 1, max(0, int(0.05 * (len(sorted_means) - 1))))
+    positive_by_symbol: dict[str, float] = defaultdict(float)
+    for row in rows:
+        value = float(row["value"])
+        if value > 0:
+            positive_by_symbol[str(row.get("symbol", ""))] += value
+    positive_total = sum(positive_by_symbol.values())
+    top_symbols = sum(sorted(positive_by_symbol.values(), reverse=True)[:5])
     return {
-        "observations": n,
-        "mean_return_pct": mean(values),
-        "median_return_pct": median(values),
-        "win_rate_pct": 100.0 * len(wins) / n,
-        "average_winner_pct": mean(wins) if wins else None,
-        "average_loser_pct": mean(losses) if losses else None,
-        "worst_5pct_mean_return_pct": mean(ordered[:tail_n]),
-        "p05_return_pct": ordered[p05_index],
-        "mean_excluding_top_1pct": mean(ordered[:-top1]) if n > top1 else None,
-        "mean_excluding_top_5pct": mean(ordered[:-tail_n]) if n > tail_n else None,
-        "positive_tail_top_5_symbols_share_pct": None,
+        "observations": len(rows),
+        "evenings": len(evening_values),
+        "average_observations_per_evening": len(rows) / len(evening_values),
+        "mean_return_pct": mean(evening_means),
+        "median_return_pct": median(evening_means),
+        "win_rate_pct": mean(evening_win_rates),
+        "average_winner_pct": mean(average_winners) if average_winners else None,
+        "average_loser_pct": mean(average_losers) if average_losers else None,
+        "worst_5pct_mean_return_pct": mean(worst_five),
+        "p05_return_pct": sorted_means[p05_index],
+        "mean_excluding_top_1pct": mean(trimmed_one) if trimmed_one else None,
+        "mean_excluding_top_5pct": mean(trimmed_five) if trimmed_five else None,
+        "positive_tail_top_5_symbols_share_pct": (
+            100.0 * top_symbols / positive_total if positive_total > 0 else None
+        ),
     }
+
+
+def _evening_row_average(rows: list[dict[str, Any]], key: str) -> float | None:
+    by_evening: dict[int, list[float]] = defaultdict(list)
+    for row in rows:
+        if row.get(key) is not None:
+            by_evening[int(row["day_index"])].append(float(row[key]))
+    if not by_evening:
+        return None
+    return mean(mean(values) for _day, values in sorted(by_evening.items()))
 
 
 def _group_members(record: dict[str, Any], group: str) -> list[str]:
@@ -690,22 +742,7 @@ class _GroupAccumulator:
         self.group = group
         self.cost_key = cost_key
         self.horizon = horizon
-        self.values: list[float] = []
-        self.statuses: Counter[str] = Counter()
-        self.reasons: Counter[str] = Counter()
-        self.partial = 0
-        self.path_missing = 0
-        self.worst_sum = 0.0
-        self.dd_sum = 0.0
-        self.by_symbol: dict[str, list[float]] = defaultdict(list)
-        self.by_issuer: dict[str, list[float]] = defaultdict(list)
-        self.by_year: dict[str, list[float]] = defaultdict(list)
-        self.by_regime: dict[str, list[float]] = defaultdict(list)
-        self.non_overlap_values: list[float] = []
-        self.non_overlap_statuses: Counter[str] = Counter()
-        self.non_overlap_trials = 0
-        self.non_overlap_missed = 0
-        self.last_nonoverlap_decision = -(10**9)
+        self.rows: list[dict[str, Any]] = []
 
     def add(
         self,
@@ -716,95 +753,172 @@ class _GroupAccumulator:
         symbol: str,
         issuer: str,
         outcome: dict[str, Any],
-        partial_fill: bool,
+        entry: Mapping[str, Any],
     ) -> None:
         status = str(outcome["status"])
-        self.statuses[status] += 1
-        if outcome.get("reason") is not None:
-            self.reasons[str(outcome["reason"])] += 1
-        non_overlap = day_index > self.last_nonoverlap_decision + self.horizon
-        if non_overlap:
-            self.last_nonoverlap_decision = day_index
-            self.non_overlap_trials += 1
-        if status != "observed":
-            if non_overlap:
-                self.non_overlap_statuses[status] += 1
-            return
-        value = float(outcome["net_return_pct"])
-        self.values.append(value)
-        self.by_symbol[symbol].append(value)
-        self.by_issuer[issuer].append(value)
-        self.by_year[str(year)].append(value)
-        self.by_regime[regime].append(value)
-        self.partial += int(partial_fill)
-        self.path_missing += int(bool(outcome.get("path_missing")))
-        self.worst_sum += float(outcome["worst_close_return_pct"])
-        self.dd_sum += float(outcome["max_drawdown_during_hold_pct"])
-        if non_overlap:
-            self.non_overlap_values.append(value)
-        else:
-            self.non_overlap_statuses[status] += 0
+        observed = status == "observed"
+        self.rows.append(
+            {
+                "day_index": int(day_index),
+                "year": int(year),
+                "regime": str(regime),
+                "symbol": str(symbol),
+                "issuer": str(issuer),
+                "status": status,
+                "reason": outcome.get("reason"),
+                "value": float(outcome["net_return_pct"]) if observed else None,
+                "entry_filled": entry.get("status") == "filled",
+                "partial_fill": bool(entry.get("partial_fill", False)),
+                "reserved_below_close_target": bool(
+                    entry.get("reserved_below_close_target", False)
+                ),
+                "path_missing": bool(outcome.get("path_missing", False)),
+                "worst_close": (
+                    float(outcome["worst_close_return_pct"]) if observed else None
+                ),
+                "max_drawdown": (
+                    float(outcome["max_drawdown_during_hold_pct"]) if observed else None
+                ),
+            }
+        )
 
     def finish(self) -> dict[str, Any]:
-        stats = _distribution_stats(self.values)
-        positive_by_symbol = {
-            symbol: sum(v for v in vals if v > 0)
-            for symbol, vals in self.by_symbol.items()
-        }
-        positive_total = sum(positive_by_symbol.values())
-        top_symbols = sum(sorted(positive_by_symbol.values(), reverse=True)[:5])
-        n = len(self.values)
+        rows = self.rows
+        observed = [row for row in rows if row["status"] == "observed"]
+        observed_input = [
+            {
+                "day_index": row["day_index"],
+                "value": row["value"],
+                "symbol": row["symbol"],
+            }
+            for row in observed
+        ]
+        stats = _evening_weighted_stats(observed_input)
+        by_symbol: dict[str, list[float]] = defaultdict(list)
+        by_issuer: dict[str, list[float]] = defaultdict(list)
+        for row in observed:
+            by_symbol[row["symbol"]].append(float(row["value"]))
+            by_issuer[row["issuer"]].append(float(row["value"]))
+        n = len(observed)
+        filled = [row for row in rows if row["entry_filled"]]
+        partial_entries = sum(bool(row["partial_fill"]) for row in filled)
+        reserved_below_entries = sum(
+            bool(row["reserved_below_close_target"]) for row in filled
+        )
         repeated_issuer_observations = sum(
-            len(vals) for vals in self.by_issuer.values() if len(vals) > 1
+            len(vals) for vals in by_issuer.values() if len(vals) > 1
+        )
+        by_year: dict[str, Any] = {}
+        for year in sorted({row["year"] for row in observed}):
+            subset = [row for row in observed if row["year"] == year]
+            year_stats = _evening_weighted_stats(
+                [
+                    {
+                        "day_index": row["day_index"],
+                        "value": row["value"],
+                        "symbol": row["symbol"],
+                    }
+                    for row in subset
+                ]
+            )
+            year_stats["partial_2026"] = year == 2026
+            by_year[str(year)] = year_stats
+        by_regime = {
+            regime: _evening_weighted_stats(
+                [
+                    {
+                        "day_index": row["day_index"],
+                        "value": row["value"],
+                        "symbol": row["symbol"],
+                    }
+                    for row in observed
+                    if row["regime"] == regime
+                ]
+            )
+            for regime in sorted({row["regime"] for row in observed})
+        }
+        selected_days: set[int] = set()
+        last_selected = -(10**9)
+        for day_index in sorted({int(row["day_index"]) for row in rows}):
+            if day_index > last_selected + self.horizon:
+                selected_days.add(day_index)
+                last_selected = day_index
+        non_overlap_rows = [
+            row for row in rows if int(row["day_index"]) in selected_days
+        ]
+        non_overlap_observed = [
+            {
+                "day_index": row["day_index"],
+                "value": row["value"],
+                "symbol": row["symbol"],
+            }
+            for row in non_overlap_rows
+            if row["status"] == "observed"
+        ]
+        non_overlap_stats = _evening_weighted_stats(non_overlap_observed)
+        non_overlap_stats.update(
+            {
+                "window_trials": len(selected_days),
+                "status_counts": dict(
+                    Counter(row["status"] for row in non_overlap_rows)
+                ),
+            }
         )
         stats.update(
             {
                 "group": self.group,
                 "cost_bps": int(self.cost_key),
                 "horizon_sessions": self.horizon,
-                "status_counts": dict(self.statuses),
-                "missed_reason_counts": dict(self.reasons),
-                "partial_fill_observations": self.partial,
-                "partial_fill_pct": 100.0 * self.partial / n if n else None,
-                "distinct_symbols": len(self.by_symbol),
+                "status_counts": dict(Counter(row["status"] for row in rows)),
+                "missed_reason_counts": dict(
+                    Counter(
+                        str(row["reason"])
+                        for row in rows
+                        if row.get("reason") is not None
+                    )
+                ),
+                "filled_entry_observations": len(filled),
+                "partial_fill_observations": partial_entries,
+                "partial_fill_entries": partial_entries,
+                "partial_fill_pct": (
+                    100.0 * partial_entries / len(filled) if filled else None
+                ),
+                "reservation_below_close_target_entries": reserved_below_entries,
+                "reservation_below_close_target_pct": (
+                    100.0 * reserved_below_entries / len(filled) if filled else None
+                ),
+                "distinct_symbols": len(by_symbol),
                 "average_observations_per_symbol": (
-                    n / len(self.by_symbol) if self.by_symbol else None
+                    n / len(by_symbol) if by_symbol else None
                 ),
                 "maximum_observations_per_symbol": max(
-                    (len(v) for v in self.by_symbol.values()), default=0
+                    (len(vals) for vals in by_symbol.values()), default=0
                 ),
-                "distinct_issuers": len(self.by_issuer),
+                "distinct_issuers": len(by_issuer),
                 "average_observations_per_issuer": (
-                    n / len(self.by_issuer) if self.by_issuer else None
+                    n / len(by_issuer) if by_issuer else None
                 ),
                 "maximum_observations_per_issuer": max(
-                    (len(v) for v in self.by_issuer.values()), default=0
+                    (len(vals) for vals in by_issuer.values()), default=0
                 ),
                 "issuers_with_multiple_observations": sum(
-                    1 for vals in self.by_issuer.values() if len(vals) > 1
+                    1 for vals in by_issuer.values() if len(vals) > 1
                 ),
                 "observations_from_repeat_issuers_pct": (
                     100.0 * repeated_issuer_observations / n if n else None
                 ),
-                "path_missing_observations": self.path_missing,
-                "mean_during_hold_worst_close_pct": self.worst_sum / n if n else None,
-                "mean_during_hold_max_drawdown_pct": self.dd_sum / n if n else None,
-                "positive_tail_top_5_symbols_share_pct": (
-                    100.0 * top_symbols / positive_total if positive_total > 0 else None
+                "path_missing_observations": sum(
+                    bool(row["path_missing"]) for row in observed
                 ),
-                "by_year": {
-                    year: _distribution_stats(vals)
-                    for year, vals in sorted(self.by_year.items())
-                },
-                "by_regime": {
-                    regime: _distribution_stats(vals)
-                    for regime, vals in sorted(self.by_regime.items())
-                },
-                "non_overlapping": {
-                    **_distribution_stats(self.non_overlap_values),
-                    "window_trials": self.non_overlap_trials,
-                    "status_counts": dict(self.non_overlap_statuses),
-                },
+                "mean_during_hold_worst_close_pct": _evening_row_average(
+                    observed, "worst_close"
+                ),
+                "mean_during_hold_max_drawdown_pct": _evening_row_average(
+                    observed, "max_drawdown"
+                ),
+                "by_year": by_year,
+                "by_regime": by_regime,
+                "non_overlapping": non_overlap_stats,
             }
         )
         return stats
@@ -827,18 +941,18 @@ def analyze_phase1_outcomes(  # noqa: C901
     entry_caches: dict[str, dict[tuple[str, int, str], dict[str, Any]]] = {
         cost: {} for cost in costs
     }
-    matched_cells: dict[str, dict[int, dict[tuple[str, int], list[float]]]] = {
-        cost: {h: defaultdict(list) for h in HORIZONS} for cost in costs
+    matched_gap_records: dict[str, dict[int, list[dict[str, Any]]]] = {
+        cost: {horizon: [] for horizon in HORIZONS} for cost in costs
     }
     matched_unmatched: dict[str, dict[int, dict[str, int]]] = {
         cost: {
-            h: {"final_unmatched": 0, "next_unmatched": 0, "matched_cells": 0}
-            for h in HORIZONS
+            horizon: {"final_unmatched": 0, "next_unmatched": 0} for horizon in HORIZONS
         }
         for cost in costs
     }
-    split_values: dict[str, dict[int, dict[str, list[float]]]] = {
-        cost: {h: {"new_entry": [], "addition": []} for h in HORIZONS} for cost in costs
+    split_rows: dict[str, dict[int, dict[str, list[dict[str, Any]]]]] = {
+        cost: {horizon: {"new_entry": [], "addition": []} for horizon in HORIZONS}
+        for cost in costs
     }
     for i, record in enumerate(records):
         if not record["valid"] or i + 1 >= len(records):
@@ -861,6 +975,7 @@ def analyze_phase1_outcomes(  # noqa: C901
         for cost_key, stress in costs.items():
             baseline = baselines[cost_key]
             cache = entry_caches[cost_key]
+            entries: dict[str, dict[str, Any]] = {}
             outcomes: dict[tuple[str, int], dict[str, Any]] = {}
             for symbol in union_symbols:
                 entry = _entry_state(
@@ -873,16 +988,16 @@ def analyze_phase1_outcomes(  # noqa: C901
                     cache=cache,
                     cost_key=cost_key,
                 )
+                entries[symbol] = entry
                 entry_with_symbol = {**entry, "symbol": symbol}
                 for horizon in HORIZONS:
-                    outcome = _outcome_for_horizon(
+                    outcomes[(symbol, horizon)] = _outcome_for_horizon(
                         context,
                         entry_with_symbol,
                         decision_idx=i,
                         horizon=horizon,
                         stress=stress,
                     )
-                    outcomes[(symbol, horizon)] = outcome
             for group in PHASE1_GROUPS:
                 for symbol in group_members[group]:
                     for horizon in HORIZONS:
@@ -895,14 +1010,7 @@ def analyze_phase1_outcomes(  # noqa: C901
                             symbol=symbol,
                             issuer=issuer_by_symbol.get(symbol, symbol),
                             outcome=outcome,
-                            partial_fill=bool(
-                                outcome.get(
-                                    "partial_fill",
-                                    entry_caches[cost_key][(cost_key, i, symbol)].get(
-                                        "partial_fill", False
-                                    ),
-                                )
-                            ),
+                            entry=entries[symbol],
                         )
                         if (
                             group == "final_shortlist"
@@ -913,8 +1021,12 @@ def analyze_phase1_outcomes(  # noqa: C901
                                 if symbol in baseline["holdings_by_day"][i]
                                 else "new_entry"
                             )
-                            split_values[cost_key][horizon][bucket].append(
-                                float(outcome["net_return_pct"])
+                            split_rows[cost_key][horizon][bucket].append(
+                                {
+                                    "day_index": i,
+                                    "value": float(outcome["net_return_pct"]),
+                                    "symbol": symbol,
+                                }
                             )
             for horizon in HORIZONS:
                 final_obs = {
@@ -939,10 +1051,13 @@ def analyze_phase1_outcomes(  # noqa: C901
                         cells[cell][source].append(value)
                 for cell, values in cells.items():
                     if values["final"] and values["next"]:
-                        matched_cells[cost_key][horizon][cell].append(
-                            mean(values["final"]) - mean(values["next"])
+                        matched_gap_records[cost_key][horizon].append(
+                            {
+                                "day_index": i,
+                                "cell": cell,
+                                "gap": mean(values["final"]) - mean(values["next"]),
+                            }
                         )
-                        matched_unmatched[cost_key][horizon]["matched_cells"] += 1
                     elif values["final"]:
                         matched_unmatched[cost_key][horizon]["final_unmatched"] += len(
                             values["final"]
@@ -961,35 +1076,62 @@ def analyze_phase1_outcomes(  # noqa: C901
         }
         for group in PHASE1_GROUPS
     }
-    matched_summary = {}
+    matched_summary: dict[str, Any] = {}
     for cost_key in costs:
         matched_summary[cost_key] = {}
         for horizon in HORIZONS:
-            gaps = [
-                mean(vals) for vals in matched_cells[cost_key][horizon].values() if vals
+            records_for_horizon = matched_gap_records[cost_key][horizon]
+            by_cell: dict[tuple[str, int], list[float]] = defaultdict(list)
+            by_evening: dict[int, list[float]] = defaultdict(list)
+            for gap_record in records_for_horizon:
+                by_cell[gap_record["cell"]].append(float(gap_record["gap"]))
+                by_evening[int(gap_record["day_index"])].append(
+                    float(gap_record["gap"])
+                )
+            cell_means = {cell: mean(gaps) for cell, gaps in sorted(by_cell.items())}
+            evening_means = [
+                mean(by_evening[day_index]) for day_index in sorted(by_evening)
             ]
             matched_summary[cost_key][str(horizon)] = {
-                "matched_industry_liquidity_cell_days": len(gaps),
-                "mean_final_minus_next_pp": mean(gaps) if gaps else None,
-                "median_final_minus_next_pp": median(gaps) if gaps else None,
-                "cells_final_ahead": sum(g > 0 for g in gaps),
-                **matched_unmatched[cost_key][horizon],
+                "matched_distinct_cells": len(by_cell),
+                "matched_cell_days": len(records_for_horizon),
+                "matched_evenings": len(evening_means),
+                "mean_final_minus_next_pp": (
+                    mean(evening_means) if evening_means else None
+                ),
+                "median_final_minus_next_pp": (
+                    median(evening_means) if evening_means else None
+                ),
+                "cell_equal_weight_mean_final_minus_next_pp": (
+                    mean(cell_means.values()) if cell_means else None
+                ),
+                "cells_final_ahead": sum(gap > 0 for gap in cell_means.values()),
+                "cell_days_final_ahead": sum(
+                    gap_record["gap"] > 0 for gap_record in records_for_horizon
+                ),
+                "final_unmatched": matched_unmatched[cost_key][horizon][
+                    "final_unmatched"
+                ],
+                "next_unmatched": matched_unmatched[cost_key][horizon][
+                    "next_unmatched"
+                ],
             }
     return {
         "definitions": {
             "entry": "next executable open after decision close i (session i+1)",
             "exit": "open of session i+1+H for H=5,10,20",
             "costs": "modeled Angel One delivery tariff at 25/50 bps scenarios; 2.5% of baseline R4 decision-close NAV per stock slot, buy-limit 3% above decision close, 0.5% prior traded value participation cap",
-            "fillability": "whole-share budget, limit gap, participation cap, lock and corporate-action windows classified separately; partial fills measured on filled quantity",
-            "weighting": "each valid decision evening equally weighted; overlaps, symbols and windows disclosed",
-            "matched": "final shortlist minus next ten eligible alternatives within dated industry and prior-traded-value liquidity quintile cells; unmatched names reported",
+            "fillability": "whole-share budget, limit gap, participation cap, lock and corporate-action windows classified separately; partial fill means filled quantity below reserved quantity across all filled entries regardless of later horizon censoring; reservation below the naive close-price target from fee/limit buffers is reported separately and is not a partial fill",
+            "weighting": "each valid decision evening weighted equally: each evening's mean return, win rate, average winner/loser, 5% worst tail and top-tail-trimmed means are computed first, then averaged across evenings; median and p05 are over evening means; sample sizes still report symbol observations and evenings",
+            "matched": "final shortlist minus next ten eligible alternatives within the same decision day and dated industry x prior-traded-value liquidity quintile cell; headline is equal-evening mean of per-evening mean cell gaps, alongside cell-equal mean, distinct cells, matched cell-days, matched evenings, cell-days ahead and unmatched observations",
+            "partial_2026": "2026 year buckets are partial through 14 December and flagged partial_2026=true",
         },
         "groups": stats,
         "final_shortlist_new_vs_addition": {
             cost_key: {
                 str(horizon): {
-                    bucket: _distribution_stats(vals)
-                    for bucket, vals in split_values[cost_key][horizon].items()
+                    bucket: _evening_weighted_stats(rows)
+                    for bucket, rows in split_rows[cost_key][horizon].items()
                 }
                 for horizon in HORIZONS
             }
@@ -1139,6 +1281,13 @@ def _experiment_record(
             selected.append(symbol)
     counts["raw_ranking"] = len(raw_order)
     counts["shortlist"] = len(selected)
+    counts["beyond_ten_name_shortlist"] = max(
+        0,
+        len(raw_order)
+        - len(selected)
+        - counts.get("missing_classification", 0)
+        - counts.get("industry_cap_excluded", 0),
+    )
     return {
         "index": i,
         "day": day,
@@ -1429,7 +1578,7 @@ def evaluate_scanner_arm_outcomes(
                         symbol=symbol,
                         issuer=issuer_by_symbol.get(symbol, symbol),
                         outcome=outcome,
-                        partial_fill=bool(entry.get("partial_fill", False)),
+                        entry=entry,
                     )
     return {
         "valid_full_shortlist_evenings": valid_full,
@@ -1501,7 +1650,11 @@ def monthly_attribution(  # noqa: C901 - explicit FIFO ledger
         sleeve = str(event.get("sleeve"))
         for symbol, requested in (event.get("requested") or {}).items():
             reserved = int((event.get("reserved") or {}).get(symbol, 0))
-            actual = fills_key[(next_day, sleeve, symbol)] if next_day else 0
+            if next_day is None:
+                if int(requested) > 0:
+                    missed_by_month[month]["end_of_sample_censored_orders"] += 1
+                continue
+            actual = fills_key[(next_day, sleeve, symbol)]
             if reserved <= 0:
                 missed_by_month[month]["unfunded_requested_orders"] += 1
             elif actual <= 0:
@@ -1855,12 +2008,12 @@ def filter_discard_audit(  # noqa: C901 - explicit discarded-trip audit
     return audit
 
 
-def build_evening_records(
+def build_evening_records(  # noqa: C901 - explicit evening ledger
     context: allocation.RotationContext,
     records: list[dict[str, Any]],
     baseline: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
-    """Compact per-decision-close record of funnel, rankings, holdings, orders/fills."""
+    """Compact per-decision-close record of funnel, rankings, orders and fills."""
     days = context.days
     index = {day: i for i, day in enumerate(days)}
     replay = baseline["replay"]
@@ -1872,12 +2025,29 @@ def build_evening_records(
     fills_by_day: dict[int, list[tuple[Any, ...]]] = defaultdict(list)
     for fill in replay.fills:
         fills_by_day[index[fill[0]]].append(tuple(fill))
+
+    def fill_rows(fills: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
+        return [
+            {
+                "sleeve": str(fill[7]),
+                "symbol": fill[2],
+                "side": fill[3],
+                "qty": int(fill[4]),
+                "price": float(fill[5]),
+                "fee": float(fill[6]),
+            }
+            for fill in fills
+        ]
+
     out: list[dict[str, Any]] = []
     for i, record in enumerate(records):
         day = days[i]
+        next_idx = i + 1
+        next_day = days[next_idx] if next_idx < len(days) else None
+        next_fills = fills_by_day.get(next_idx, []) if next_day is not None else []
         review_orders = []
         missed_entries = []
-        next_idx = i + 1
+        censored_entries = []
         for event in events_by_review_day.get(i, []):
             sleeve = str(event.get("sleeve"))
             requested = dict(event.get("requested") or {})
@@ -1891,16 +2061,24 @@ def build_evening_records(
                     "reserved": reserved,
                 }
             )
-            for symbol, qty in requested.items():
-                actual = 0
-                if next_idx < len(days):
-                    actual = sum(
-                        int(fill[4])
-                        for fill in fills_by_day.get(next_idx, [])
-                        if str(fill[7]) == sleeve
-                        and fill[2] == symbol
-                        and fill[3] == "BUY"
+            if next_day is None:
+                for symbol, qty in requested.items():
+                    censored_entries.append(
+                        {
+                            "sleeve": sleeve,
+                            "symbol": symbol,
+                            "requested_qty": int(qty),
+                            "reserved_qty": int(reserved.get(symbol, 0)),
+                            "status": "censored_end_of_sample",
+                        }
                     )
+                continue
+            for symbol, qty in requested.items():
+                actual = sum(
+                    int(fill[4])
+                    for fill in next_fills
+                    if str(fill[7]) == sleeve and fill[2] == symbol and fill[3] == "BUY"
+                )
                 if actual <= 0:
                     status = (
                         "clipped_before_reservation"
@@ -1931,6 +2109,7 @@ def build_evening_records(
         out.append(
             {
                 "day": str(day),
+                "next_session": str(next_day) if next_day is not None else None,
                 "valid": bool(record["valid"]),
                 "unknown_reason": record.get("unknown_reason"),
                 "funnel_counts": record["counts"],
@@ -1940,37 +2119,72 @@ def build_evening_records(
                 "displaced_by_industry": list(record["displaced_by_industry"]),
                 "holdings_at_close": sorted(baseline["holdings_by_day"][i]),
                 "review_orders": review_orders,
-                "executed_fills": [
-                    {
-                        "sleeve": str(fill[7]),
-                        "symbol": fill[2],
-                        "side": fill[3],
-                        "qty": int(fill[4]),
-                        "price": float(fill[5]),
-                        "fee": float(fill[6]),
-                    }
-                    for fill in fills_by_day.get(i, [])
-                ],
+                "executed_fills": fill_rows(fills_by_day.get(i, [])),
+                "next_open_fills": fill_rows(next_fills),
                 "missed_entries": missed_entries,
+                "censored_entries": censored_entries,
             }
         )
     return out
 
 
 def _load_rotation_streak_reference() -> dict[str, Any]:
-    path = study.HERE / "rotation_allocations_diagnostics_v1.json"
+    path = study.HERE / "selective_rotation_allocations_v1.json"
     if not path.is_file():
         raise FileNotFoundError(
             "missing retained rotation qualification-streak evidence: " + path.name
         )
+    raw = json.loads(path.read_text())
+    panels = raw.get("panels")
+    expected_panels = {
+        "corrected_nifty500",
+        "symmetric_nifty500",
+        "symmetric_nifty200",
+    }
+    if not isinstance(panels, dict) or set(panels) != expected_panels:
+        raise ValueError("rotation evidence panels differ from expected set")
+    streak_payload: dict[str, Any] = {}
+    for panel_id in sorted(expected_panels):
+        panel = panels.get(panel_id)
+        if not isinstance(panel, dict):
+            raise ValueError(f"invalid rotation panel: {panel_id}")
+        streaks = panel.get("qualification_streaks")
+        if (
+            not isinstance(streaks, dict)
+            or not isinstance(streaks.get("buckets"), dict)
+            or not streaks["buckets"]
+            or not isinstance(streaks.get("total_observations"), int)
+        ):
+            raise ValueError(
+                f"missing rotation qualification-streak buckets: {panel_id}"
+            )
+        streak_payload[panel_id] = streaks
+    streak_digest = hashlib.sha256(
+        json.dumps(
+            streak_payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode()
+    ).hexdigest()
     return {
         "source": path.name,
         "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "note": "qualification-streak buckets are retained in the rotation diagnostics artifact and reused descriptively; no new streak rule is fit or promoted here",
+        "streak_buckets_sha256": streak_digest,
+        "panels": sorted(expected_panels),
+        "note": "qualification-streak buckets are retained in the rotation experiment JSON under panels.*.qualification_streaks and reused descriptively; no new streak rule is fit or promoted here",
     }
 
 
-def _load_corrected_reference_controls() -> dict[str, Any]:
+def _is_sha256(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value)
+    )
+
+
+def _load_corrected_reference_controls() -> dict[str, Any]:  # noqa: C901
     path = study.HERE / "selective_sizing_corrected_comparison_v1.json"
     if not path.is_file():
         raise FileNotFoundError(
@@ -1991,6 +2205,40 @@ def _load_corrected_reference_controls() -> dict[str, Any]:
         raise ValueError(
             "missing required corrected reference accounts: " + ", ".join(missing)
         )
+    for key in wanted:
+        row = accounts[key]
+        if not isinstance(row, dict):
+            raise ValueError(f"invalid corrected reference account: {key}")
+        for field in (
+            "ending_equity_inr",
+            "net_cagr_pct",
+            "win_rate_pct",
+            "max_drawdown_pct",
+            "mean_exposure_pct",
+            "fees_inr",
+            "turnover_inr",
+        ):
+            if field not in row:
+                raise ValueError(f"missing corrected reference field: {key}.{field}")
+        for field in ("nav_sha256", "fills_sha256"):
+            if not _is_sha256(row.get(field)):
+                raise ValueError(f"invalid corrected reference hash: {key}.{field}")
+    v3_v4_pins: dict[str, str] = {}
+    for name in (
+        "fixed_all_profiles.json",
+        "swing-growth-v3.json",
+        "swing-growth-v4.json",
+    ):
+        ref_path = study.HERE / name
+        if not ref_path.is_file():
+            raise FileNotFoundError(
+                "missing retained V3/V4 reference evidence: " + name
+            )
+        try:
+            json.loads(ref_path.read_text())
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"invalid V3/V4 reference JSON: {name}") from exc
+        v3_v4_pins[name] = hashlib.sha256(ref_path.read_bytes()).hexdigest()
     return {
         "source": path.name,
         "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -2013,8 +2261,8 @@ def _load_corrected_reference_controls() -> dict[str, Any]:
                 )
             }
             for key in wanted
-            if key in accounts
         },
+        "v3_v4_source_sha256": v3_v4_pins,
         "v3_v4_reference_note": "Existing V3/V4 references retained in fixed_all_profiles.json, swing-growth-v3.json and swing-growth-v4.json; V5 excluded; no V3/V4 rerun in this selection study.",
     }
 
@@ -2024,7 +2272,7 @@ def _attempt_replay(
 ) -> dict[str, Any]:
     try:
         replay = run_custom_portfolio(context, **kwargs)
-    except Exception as exc:  # fail closed: record unverified gap or engine refusal
+    except delivery_reference_capacity.UnverifiedMark as exc:
         return {
             "status": "BLOCKED",
             "reason": f"{type(exc).__name__}: {exc}",
@@ -2245,11 +2493,19 @@ def run_selection_research(  # noqa: C901 - orchestration
                     "net_cagr_delta_pp": cagr_delta,
                     "win_rate_delta_pp": win_delta,
                     "drawdown_improvement_pp": dd_improvement,
-                    "cagr_and_win_material_improvement": bool(
-                        cagr_delta is not None
-                        and win_delta is not None
-                        and cagr_delta >= 1.0
-                        and win_delta >= 1.0
+                    "net_cagr_material_improvement": bool(
+                        cagr_delta is not None and cagr_delta >= 1.0
+                    ),
+                    "win_rate_material_improvement": bool(
+                        win_delta is not None and win_delta >= 1.0
+                    ),
+                    "material_improvement_any_primary": bool(
+                        (cagr_delta is not None and cagr_delta >= 1.0)
+                        or (win_delta is not None and win_delta >= 1.0)
+                    ),
+                    "material_regression_any_primary": bool(
+                        (cagr_delta is not None and cagr_delta <= -1.0)
+                        or (win_delta is not None and win_delta <= -1.0)
                     ),
                     "drawdown_material_improvement": bool(
                         dd_improvement is not None and dd_improvement >= 1.0

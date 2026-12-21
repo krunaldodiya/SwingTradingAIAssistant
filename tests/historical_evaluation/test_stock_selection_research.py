@@ -5,6 +5,8 @@ from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from swing_trading_ai_assistant.historical_evaluation import (
     research_profiles as profiles,
 )
@@ -14,6 +16,7 @@ profiles._ensure_repo_imports()
 import precommitted  # noqa: E402
 import rotation  # noqa: E402
 import rotation_allocations as allocation  # noqa: E402
+import run_stock_selection_research as selection_cli  # noqa: E402
 import stock_selection_report as report  # noqa: E402
 import stock_selection_research as selection  # noqa: E402
 import study  # noqa: E402
@@ -498,3 +501,43 @@ def test_winner_loser_and_filter_audit_accept_iso_trip_dates(monkeypatch) -> Non
     assert audit["excluded"]["counts"]["baseline_shortlist_trips"] == 1
     assert audit["excluded"]["counts"]["discarded_trips"] == 1
     assert audit["excluded"]["counts"]["discarded_profitable_trips"] == 1
+
+
+def test_evening_weighting_gives_each_evening_equal_weight() -> None:
+    rows = [
+        {"day_index": 0, "value": 1.0, "symbol": "A"},
+        {"day_index": 0, "value": 3.0, "symbol": "B"},
+        {"day_index": 1, "value": -1.0, "symbol": "A"},
+    ]
+    stats = selection._evening_weighted_stats(rows)
+    assert stats["observations"] == 3
+    assert stats["evenings"] == 2
+    assert stats["average_observations_per_evening"] == 1.5
+    assert stats["mean_return_pct"] == 0.5
+    assert stats["median_return_pct"] == 0.5
+    assert stats["win_rate_pct"] == 50.0
+
+
+def test_selection_fingerprint_and_reference_validation_fails_closed() -> None:
+    digest = "0" * 64
+    other = "1" * 64
+    selection_cli.validate_recorded_fingerprints({"a.py": digest}, {"a.py": digest})
+    with pytest.raises(ValueError, match="missing"):
+        selection_cli.validate_recorded_fingerprints({}, {"a.py": digest})
+    with pytest.raises(ValueError, match="set differs"):
+        selection_cli.validate_recorded_fingerprints(
+            {"a.py": digest}, {"a.py": digest, "b.py": other}
+        )
+    with pytest.raises(ValueError, match="invalid"):
+        selection_cli.validate_recorded_fingerprints(
+            {"a.py": "short"}, {"a.py": digest}
+        )
+    with pytest.raises(ValueError, match="differs from current"):
+        selection_cli.validate_recorded_fingerprints({"a.py": other}, {"a.py": digest})
+    with pytest.raises(ValueError, match="retained reference controls differ"):
+        selection_cli.validate_retained_evidence_links(
+            {"reference_controls": {}, "rotation_qualification_streak_reference": {}}
+        )
+    streak = selection._load_rotation_streak_reference()
+    assert streak["source"] == "selective_rotation_allocations_v1.json"
+    assert len(streak["streak_buckets_sha256"]) == 64
