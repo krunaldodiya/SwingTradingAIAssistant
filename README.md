@@ -174,6 +174,18 @@ portfolio snapshot --storage-root PRIVATE_ROOT --account angel-main --output jso
 portfolio gtt --storage-root PRIVATE_ROOT --account angel-main
 ```
 
+The private on-demand four-session Selective Sizing review, opening-inventory
+proposal and persistent ledger commands live in
+[rotation4_readiness.py](research/rotation_challenger/rotation4_readiness.py)
+(`opening-proposal`, `initialize-ledger`, `review`). They read the same
+registered account and retained ranking/action evidence read-only, write only
+private cache artifacts (`0600`), and report explicit blockers (including
+missing confirmed opening ledger, unresolved payout/GTT/action evidence,
+insufficient reference history or a changed/stale second read) instead of
+fabricating quantities. See the
+[readiness PRD](docs/prd/2026-12-21-rotation4-portfolio-readiness.md) and
+[usage guide](docs/agent-usage.md#private-4-session-selective-sizing-review-commands).
+
 The prefix resolves four environment variables: `ANGEL_ONE_API_KEY`,
 `ANGEL_ONE_CLIENT_CODE`, `ANGEL_ONE_PIN`, and `ANGEL_ONE_TOTP_SECRET`. Use a
 distinct prefix for each account. `add` checks all four, performs a read-only

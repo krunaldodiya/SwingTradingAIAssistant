@@ -129,6 +129,89 @@ A planned sale cannot pay for a purchase at the same opening. At a later
 eligible review recheck both the cash and the ranking. Comparing replacements
 across all 4 allocations is a separate research experiment.
 
+#### Private 4-session Selective Sizing review commands
+
+The research module [rotation4_readiness.py](../research/rotation_challenger/rotation4_readiness.py)
+implements the requested four-session review privately and read-only; its
+contract is [the readiness PRD](prd/2026-12-21-rotation4-portfolio-readiness.md).
+Run it from the repository root in a private terminal with the registered
+account credentials injected through the documented route (for example
+`doppler run --project swing-trading --config dev -- ...`). Never put private
+holdings, balances or credentials on the command line, in chat, in Git or in
+CI logs. Commands write private artifacts only inside the validated private
+cache (`~/.cache/swing-trading-ai-assistant/tmp` or `$XDG_CACHE_HOME/...`),
+mode `0600`, and omit private values from their stdout summary.
+
+```bash
+# One-time opening inventory proposal: reads the registered account snapshot,
+# binds the session/snapshot/receipts and preserves existing manual holdings as
+# externally managed when explicitly requested.
+PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+  opening-proposal --all-holdings-external \
+  --output ~/.cache/swing-trading-ai-assistant/tmp/rotation4-readiness/opening-proposal.json
+
+# Explicit owner confirmation once the proposal is AWAITING_OWNER_CONFIRMATION.
+PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+  initialize-ledger --proposal PRIVATE_PROPOSAL_JSON --proposal-digest DIGEST \
+  --confirmed-by OWNER --reference REFERENCE --confirm
+
+# Real read-only on-demand review. Without a confirmed ledger it still reads
+# the account and retained ranking/evidence, performs the independent second
+# read, and returns an explicit BLOCKED report with OPENING_LEDGER_MISSING.
+# Optional --funds-evidence FILE supplies owner-documented dated cash/payout
+# semantics (see below); --data-root defaults to ~/SwingTradingAIAssistantData.
+PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+  review --output ~/.cache/swing-trading-ai-assistant/tmp/rotation4-readiness/review-private
+```
+
+- `review` requires exactly one registered `ANGEL_ONE` account when using real
+  I/O, verifies the latest verified completed-session ranked watchlist and
+  closing marks, retains positive-only corporate-action warnings, derives
+  liquidity from the replayed 20-session reference, uses cost-matched
+  252-return reference histories when retained (otherwise reports
+  `REFERENCE_HISTORY_INSUFFICIENT`), fetches public shortlist quotes only in a
+  verified OPEN session with a verified calendar (never sending private holding
+  symbols to the quote provider), and rereads account and evidence
+  independently before showing results. It never places or changes orders/GTTs
+  and never writes an order file.
+- Reports, proposals and default review directories are written atomically
+  (`0600` files, `0700` owner-only directories) only inside the validated
+  private cache; symlinks in the cache root or any output/intermediate path are
+  rejected without following or changing outside targets. `initialize-ledger`
+  and `review --record` write only the explicit owner-private ledger path
+  (default `DATA_ROOT/rotation4-readiness/ledger.json`; mode `0600`, owner-only
+  parent, outside Git worktrees). Stdout summaries contain only status, review
+  id, blockers and market/ranking state, never private holdings, balances,
+  counts, identifiers or raw error details; `statement-review` without
+  `--output` prints its explicit stale-result JSON.
+- Optional `--funds-evidence PRIVATE_JSON` (owner-private mode `0600`, data root
+  and cache rules) accepts documented funds/payout semantics bound to the
+  registered account and a dated statement reference within seven days of the
+  observation: schema `rotation4-funds-evidence@v1` with `account_id`,
+  `statement_reference`, `statement_date`, the five `funds_semantics` booleans,
+  `payout_status`/`payout_resolved`/`payout_reference`, and documented
+  `components_paise` (`unsettled_credit_paise`, `blocked_paise`,
+  `reservation_paise`, `borrowed_paise`, `collateral_paise`). Without this
+  evidence, unresolved payout semantics/components still block
+  (`FUNDS_SEMANTICS_UNVERIFIED`, `PAYOUT_AMBIGUOUS`, `PAYOUT_FIELD_MISSING`);
+  the file cannot override a provider failure or the broker's available/net
+  ceiling.
+- Any changed economic/provenance state, stale second observation, clock
+  rollback, expiry crossing or changed open quote blocks quantities with
+  `EVIDENCE_CHANGED_DURING_CALCULATION`, `RECHECK_CLOCK_ROLLBACK`,
+  `ACCOUNT_SNAPSHOT_STALE`/`ACCOUNT_FUNDS_STALE`, `PREOPEN_EXPIRED_AT_OPEN`,
+  `SESSION_BOUNDARY_CHANGED`, `QUOTE_TRADING_STATUS_BLOCKED`,
+  `QUOTE_ABOVE_ORIGINAL_LIMIT`, `RECHECK_FAILED` and the other explicit
+  blocker names; refreshed snapshots/quotes with unchanged economic state are
+  not treated as changes. See the
+  [readiness PRD verification](prd/2026-12-21-rotation4-portfolio-readiness.md#verification)
+  for the 21 December real open-market blocked observation (no ledger/quantities),
+  unresolved account/provider evidence and remaining Q11
+  close/pre-open/closed-day observations and owner actions. Real verified
+  quantities require clearing all blockers and an owner-confirmed opening
+  ledger first; manual SELL/TRIM/EXIT rows use the execution/reference price as
+  their limit, not the buy-side 3% ceiling.
+
 ### 1.1 Required presentation format for every research/analysis response
 
 When presenting scan, candidate, research-watchlist, level, or single-stock
@@ -270,6 +353,7 @@ the authoritative contract; §4 adds exits, boundaries and prerequisites.
 | Retained current facts for a supplied cohort / one aggregate regime fact | `market-data cohort-current --cohort-file FILE --storage-root ROOT --cutoff UTC --output json`; `market-data regime-current --input-file FILE --storage-root ROOT --output json` | [Plan 19](plans/19-current-supplied-cohort-market-data-contract.md), [Plan 20](plans/20-current-supplied-cohort-market-regime-contract.md) |
 | Inspect fixed owner-staged NSE safety evidence | `stock-safety-evidence inspect --storage-root ROOT --observation HANDLE --output json` | [owner-staged-nse-safety-evidence.md](workflows/owner-staged-nse-safety-evidence.md) |
 | Live read-only broker portfolio review | `portfolio accounts add --storage-root ROOT --broker angel-one --account-id ID --display-name NAME --credential-prefix PREFIX`; `portfolio accounts list --storage-root ROOT`; `portfolio accounts verify --storage-root ROOT --account ID`; `portfolio review --storage-root ROOT --account ID --output json` | [Plan 84](plans/84-live-broker-portfolio-accounts.md) |
+| Private 4-session Selective Sizing review, opening proposal and persistent ledger | `python -m research.rotation_challenger.rotation4_readiness opening-proposal --all-holdings-external --output CACHE_FILE`; `... initialize-ledger --proposal FILE --proposal-digest DIGEST --confirmed-by OWNER --reference REF --confirm`; `... review --output CACHE_DIR` | [Readiness PRD](prd/2026-12-21-rotation4-portfolio-readiness.md) |
 | Live read-only broker records | `portfolio holdings`, `positions`, `orders`, `trades`, `gtt` each with `--storage-root ROOT --account ID --output json`; `portfolio snapshot --storage-root ROOT --account ID --output json` | [Plan 85](plans/85-read-only-broker-records.md) |
 | Live portfolio heat & GTT audit | `portfolio heat --storage-root ROOT --account ID [--cash-inr INR \| --account-equity-inr INR] --output json`; offline consumers `pass_report --portfolio-heat-json FILE` and `market-data premarket-brief --portfolio-heat-json FILE` | [Plan 91](plans/91-live-portfolio-heat-gtt-audit.md) |
 | Forward paper test books (staged lifecycle + dynamic scaling) | `market-data staged-paper-update --storage-root ROOT [--artifacts-dir DIR] [--date YYYY-MM-DD] [--provider P] --output json`; the daily scan runs it before pass_report and the report renders the scoreboard | [Plan 94](plans/94-paper-staged-dynamic-test.md) |

@@ -2,6 +2,8 @@
 
 20 December 2026 IST · Implementation handoff · [Governing issue](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/561) · [Long-horizon research PRD](2026-12-15-long-horizon-swing-research-prd.md)
 
+**21 December 2026 scope link.** The owner authorized a separate implementation scope for the original four-session Selective Sizing private review, one-time account setup, verified delivery cash, persistent allocation ledger and manual Angel One basket preparation in [Verified 4-session portfolio review and manual basket preparation](2026-12-21-rotation4-portfolio-readiness.md). It preserves this PRD's whole-account pooled research experiment separately and leaves live/scheduled behavior unchanged.
+
 **Decision.** On request, research the latest completed Nifty 500 session, refresh the registered Angel One account, review every holding and return one understandable portfolio report. Test using the whole eligible budget from the first review. Target 95–100% invested while respecting risk, cost, liquidity and settlement constraints. Execution stays manual. No profile is approved for live trading.
 
 **What remains open.** The current ranking, simulations and read-only checks exist. The pooled strategy, complete evidence chain and verified account quantities are unfinished. An agent must be able to reproduce the work from this document and the repository without access to earlier conversations. Update this record and the parent decision log with each material decision, dated evidence, exceptions and remaining work.
@@ -33,6 +35,20 @@ control separate from the requested Selective Sizing review.
   parity with the original 4-session reference before labeling its output.
   Show the actual supported profile and gaps until then. Do not require
   paid infrastructure or broker execution for offline validation.
+
+**21 December 2026 integration status.** The real private on-demand entry point
+now reads one registered read-only Angel One account, the verified latest
+completed-session ranked watchlist and closing marks, retained action evidence,
+public-shortlist open quotes, and an independent second account/evidence read.
+In the authorized 21 December open-market run it returned a private, sanitized
+`BLOCKED` report and no quantities: the current account has unresolved payout
+semantics, an unavailable GTT status and an unsettled opening holding; complete
+corporate-action coverage, a 252-session live reference history and a quote
+trading-status source are unavailable; no confirmed opening ledger exists; and
+quote prices changed between the two independent reads. Q11 close/following
+pre-open/closed-day observations and a real fully evidenced calculation remain
+open, with detailed blockers and external owner inputs recorded in the
+[readiness PRD](2026-12-21-rotation4-portfolio-readiness.md#remaining-gaps-external-evidence-and-owner-actions).
 
 ## 1. Deliverable and boundaries
 
