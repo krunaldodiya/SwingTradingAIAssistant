@@ -249,6 +249,7 @@ class BrokerSnapshot:
                         "status": section.status,
                         "rows": section.rows,
                         "limitation": section.limitation,
+                        "limitations": section.limitations,
                         "pagination_complete": section.pagination_complete,
                     }
                     for name, section in _snapshot_sections(self).items()
@@ -535,11 +536,11 @@ def verify_snapshot(  # noqa: C901
         {
             "check": "open_orders_and_gtt",
             "status": "PASS"
-            if active_gtts == 0
-            and not any("ORDER" in b or "GTT" in b for b in blockers)
+            if not any("OPEN_ORDER" in b or "GTT_" in b for b in blockers)
             else "BLOCKED",
+            "active_gtt_preserved_count": active_gtts,
             "source": "orders, trades, positions, GTT list and detail",
-            "resolution": "authoritative final state or dated broker confirmation",
+            "resolution": "reconcile active external GTT instructions against the ledger; unresolved or unknown instructions block",
         },
     ]
     return {
@@ -902,11 +903,16 @@ def _ledger_validate(ledger: Mapping[str, Any]) -> None:  # noqa: C901
     for key in (
         "fill_events",
         "settlement_events",
+        "purchase_settlement_events",
         "cash_change_events",
         "external_events",
     ):
         if key in ledger and not isinstance(ledger[key], list):
             raise ReadinessError("LEDGER_EVENT_LOG_INVALID", key)
+    if "processed_purchase_settlements" in ledger and not isinstance(
+        ledger["processed_purchase_settlements"], dict
+    ):
+        raise ReadinessError("LEDGER_PURCHASE_SETTLEMENTS_INVALID")
 
 
 def _ensure_private_parent(path: Path) -> None:
@@ -917,6 +923,9 @@ def _ensure_private_parent(path: Path) -> None:
         parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     if not parent.is_dir():
         raise ReadinessError("UNSAFE_LEDGER_PARENT")
+    info = parent.stat()
+    if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ReadinessError("UNSAFE_LEDGER_PARENT_PERMISSIONS")
 
 
 def initialize_ledger(
@@ -966,6 +975,7 @@ def initialize_ledger(
                 "origin": item.get("origin", "opening_statement"),
                 "opened_session": opening_session,
                 "managed_by": "STRATEGY",
+                "unsettled_shares": 0,
             }
             for item in proposal["strategy_assignments"]
         ]
@@ -1014,6 +1024,8 @@ def initialize_ledger(
             "opening_external_holdings": copy.deepcopy(opening_external),
             "fill_events": [],
             "settlement_events": [],
+            "purchase_settlement_events": [],
+            "processed_purchase_settlements": {},
             "cash_change_events": [],
             "revision": 0,
         }
@@ -1320,12 +1332,6 @@ def apply_settled_cash_changes(  # noqa: C901
             or reference.strip() != reference
         ):
             raise ReadinessError("INVALID_CASH_CHANGE_REFERENCE")
-        digest = canonical_digest(dict(raw))
-        if reference in processed:
-            if processed[reference].get("digest") != digest:
-                raise ReadinessError("DUPLICATE_CASH_CHANGE_CONFLICT", reference)
-            skipped.append(reference)
-            continue
         if raw.get("account_id") != candidate["account_id"]:
             raise ReadinessError("CASH_CHANGE_ACCOUNT_MISMATCH", reference)
         if raw.get("kind") not in {"SETTLED_DEPOSIT", "SETTLED_WITHDRAWAL"}:
@@ -1340,10 +1346,25 @@ def apply_settled_cash_changes(  # noqa: C901
         ):
             raise ReadinessError("CASH_CHANGE_ALLOCATION_INVALID", reference)
         settled_at = _iso_parse(str(raw.get("settled_at")), "settled_at")
-        if settled_at <= last_time or settled_at > now:
-            raise ReadinessError("CASH_CHANGE_TIME_OUT_OF_ORDER", reference)
         after = raw.get("balance_after_paise")
         _int_paise(after, "balance_after_paise")
+        normalized = {
+            "account_id": candidate["account_id"],
+            "reference": reference,
+            "settled_at": settled_at.isoformat(),
+            "kind": raw["kind"],
+            "amount_paise": amount,
+            "allocations_paise": {key: int(allocations[key]) for key in PHASE_KEYS},
+            "balance_after_paise": int(after),
+        }
+        digest = canonical_digest(normalized)
+        if reference in processed:
+            if processed[reference].get("digest") != digest:
+                raise ReadinessError("DUPLICATE_CASH_CHANGE_CONFLICT", reference)
+            skipped.append(reference)
+            continue
+        if settled_at <= last_time or settled_at > now:
+            raise ReadinessError("CASH_CHANGE_TIME_OUT_OF_ORDER", reference)
         new_cash = {}
         for key in PHASE_KEYS:
             delta = (
@@ -1453,6 +1474,11 @@ def reconcile_fill(  # noqa: C901
     net_cash = _int_paise(fill.get("net_cash_paise"), "fill net cash", minimum=1)
     allocation = order["allocation"]
     book = ledger["allocations"][allocation]
+    order_origin = (
+        "manual_strategy_trade"
+        if order.get("origin") == "manual_strategy_trade"
+        else "reconciled_fill"
+    )
     if order["side"] == "BUY":
         reservation_for_order = _order_reservation_paise(order)
         available_cash = (
@@ -1471,20 +1497,34 @@ def reconcile_fill(  # noqa: C901
                 "isin": order["isin"],
                 "allocation": allocation,
                 "shares": shares,
-                "origin": "reconciled_fill",
+                "origin": order_origin,
                 "opened_session": str(fill.get("session")),
                 "managed_by": "STRATEGY",
+                "unsettled_shares": shares,
                 "fill_id": fill_id,
+                "source_receipt": fill.get("source_receipt"),
             }
         )
     else:
         lots = _strategy_lots_for(ledger, allocation, order["symbol"])
-        available = sum(int(lot["shares"]) for lot in lots)
-        if available < shares:
-            raise ReadinessError("SELL_EXCEEDS_STRATEGY_SHARES", fill_id)
+        settled_available = sum(
+            max(0, int(lot["shares"]) - int(lot.get("unsettled_shares", 0)))
+            for lot in lots
+        )
+        if settled_available < shares:
+            raise ReadinessError("SELL_EXCEEDS_SETTLED_SHARES", fill_id)
         remaining = shares
-        for lot in sorted(lots, key=lambda row: row.get("opened_session", "")):
-            take = min(remaining, int(lot["shares"]))
+        for lot in sorted(
+            lots,
+            key=lambda row: (
+                str(row.get("opened_session", "")),
+                str(row.get("lot_id", "")),
+            ),
+        ):
+            settled_qty = max(
+                0, int(lot["shares"]) - int(lot.get("unsettled_shares", 0))
+            )
+            take = min(remaining, settled_qty)
             lot["shares"] -= take
             remaining -= take
             if remaining == 0:
@@ -1528,13 +1568,15 @@ def reconcile_fill(  # noqa: C901
             "session": str(fill.get("session")),
             "lot_id": fill.get("lot_id") or f"fill:{fill_id}",
             "source_receipt": fill.get("source_receipt"),
+            "origin": order_origin,
+            "unsettled_shares": shares if order["side"] == "BUY" else 0,
         }
     )
     ledger["revision"] = int(ledger.get("revision", 0)) + 1
     return {"status": "RECONCILED_FILL_APPLIED", "fill_id": fill_id}
 
 
-def reconcile_manual_strategy_trade(
+def reconcile_manual_strategy_trade(  # noqa: C901
     ledger: dict[str, Any],
     *,
     trade: Mapping[str, Any],
@@ -1542,6 +1584,7 @@ def reconcile_manual_strategy_trade(
     isin: str,
     net_cash_paise: int,
     source_receipt: str,
+    snapshot: BrokerSnapshot,
     session: str | None = None,
 ) -> dict[str, Any]:
     """Reconcile an explicitly attributed real/manual strategy trade from read-only evidence."""
@@ -1571,6 +1614,21 @@ def reconcile_manual_strategy_trade(
         or not source_receipt.strip()
     ):
         raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID")
+    if snapshot.account_id != ledger["account_id"]:
+        raise ReadinessError("MANUAL_TRADE_ACCOUNT_MISMATCH", snapshot.account_id)
+    matches = [
+        row
+        for row in snapshot.trades.rows
+        if str(row.get("trade_id")) == trade_id
+        and str(row.get("order_id")) == order_id
+        and str(row.get("symbol")) == symbol
+        and str(row.get("side") or "").upper() == side
+        and row.get("quantity") == shares
+        and row.get("price_paise") == price
+        and str(row.get("exchange") or "").upper() == "NSE"
+    ]
+    if len(matches) != 1:
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_MISMATCH", trade_id)
     net_cash = _int_paise(net_cash_paise, "manual trade net cash", minimum=1)
     gross = price * shares
     if side == "BUY" and net_cash < gross:
@@ -1603,13 +1661,14 @@ def reconcile_manual_strategy_trade(
         if existing_processed.get("digest") != digest:
             raise ReadinessError("DUPLICATE_FILL_CONFLICT", trade_id)
         return {"status": "DUPLICATE_FILL_IGNORED", "fill_id": trade_id}
+    candidate = copy.deepcopy(ledger)
     existing_order = next(
-        (row for row in ledger.get("orders", []) if row.get("order_id") == order_id),
+        (row for row in candidate.get("orders", []) if row.get("order_id") == order_id),
         None,
     )
     if existing_order is None:
         submit_simulated_order(
-            ledger,
+            candidate,
             order_id=order_id,
             allocation=allocation,
             symbol=symbol,
@@ -1629,7 +1688,87 @@ def reconcile_manual_strategy_trade(
             or existing_order.get("side") != side
         ):
             raise ReadinessError("MANUAL_TRADE_ORDER_MISMATCH", order_id)
-    return reconcile_fill(ledger, fill)
+    result = reconcile_fill(candidate, fill)
+    ledger.clear()
+    ledger.update(candidate)
+    return result
+
+
+def settle_strategy_purchase(
+    ledger: dict[str, Any],
+    *,
+    allocation: str,
+    symbol: str,
+    shares: int,
+    settlement_reference: str,
+    settled_at: datetime,
+) -> dict[str, Any]:
+    """Mark previously bought strategy shares settled from fresh delivery evidence."""
+    if (
+        allocation not in PHASE_KEYS
+        or not isinstance(symbol, str)
+        or not symbol
+        or type(shares) is not int
+        or shares <= 0
+        or not isinstance(settlement_reference, str)
+        or not settlement_reference.strip()
+    ):
+        raise ReadinessError("INVALID_PURCHASE_SETTLEMENT")
+    stamp = _now_aware(settled_at, "settled_at")
+    candidate = copy.deepcopy(ledger)
+    processed = candidate.setdefault("processed_purchase_settlements", {})
+    payload = {
+        "allocation": allocation,
+        "symbol": symbol,
+        "shares": shares,
+        "settlement_reference": settlement_reference,
+        "settled_at": stamp.isoformat(),
+    }
+    digest = canonical_digest(payload)
+    if settlement_reference in processed:
+        if processed[settlement_reference].get("digest") != digest:
+            raise ReadinessError("PURCHASE_SETTLEMENT_CONFLICT", settlement_reference)
+        return {
+            "status": "DUPLICATE_PURCHASE_SETTLEMENT_IGNORED",
+            "settlement_reference": settlement_reference,
+        }
+    lots = [
+        lot
+        for lot in candidate["strategy_lots"]
+        if lot.get("allocation") == allocation
+        and lot.get("symbol") == symbol
+        and int(lot.get("unsettled_shares", 0)) > 0
+    ]
+    lots.sort(
+        key=lambda row: (str(row.get("opened_session", "")), str(row.get("lot_id", "")))
+    )
+    remaining = shares
+    for lot in lots:
+        opened = str(lot.get("opened_session", ""))
+        if stamp.astimezone(IST).date() <= _date_parse(opened, "lot opened_session"):
+            raise ReadinessError("PURCHASE_SETTLEMENT_BEFORE_T1", settlement_reference)
+        take = min(remaining, int(lot.get("unsettled_shares", 0)))
+        lot["unsettled_shares"] = int(lot.get("unsettled_shares", 0)) - take
+        remaining -= take
+        if remaining == 0:
+            break
+    if remaining:
+        raise ReadinessError(
+            "PURCHASE_SETTLEMENT_EXCEEDS_UNSETTLED", settlement_reference
+        )
+    processed[settlement_reference] = {
+        "digest": digest,
+        "shares": shares,
+        "settled_at": stamp.isoformat(),
+    }
+    candidate.setdefault("purchase_settlement_events", []).append(payload)
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "PURCHASE_SETTLEMENT_APPLIED",
+        "settlement_reference": settlement_reference,
+    }
 
 
 def settle_pending_sale(
@@ -1814,6 +1953,7 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             "origin": item.get("origin", "opening_statement"),
             "opened_session": opening_session,
             "managed_by": "STRATEGY",
+            "unsettled_shares": 0,
         }
         for item in proposal.get("strategy_assignments", [])
     ]
@@ -2016,17 +2156,26 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             )
     if set(processed_external) != external_ids:
         differences.append("processed_external_events_keys")
-    # Reconciled fills and order state.
+    # Reconciled fills, purchase settlements and order state in chronological order.
     fill_events = ledger.get("fill_events")
     processed_fills = ledger.get("processed_fills")
     if not isinstance(fill_events, list) or not isinstance(processed_fills, Mapping):
         differences.append("fill_log_invalid")
         fill_events = []
         processed_fills = {}
+    purchase_events = ledger.get("purchase_settlement_events", [])
+    processed_purchases = ledger.get("processed_purchase_settlements", {})
+    if not isinstance(purchase_events, list) or not isinstance(
+        processed_purchases, Mapping
+    ):
+        differences.append("purchase_settlement_log_invalid")
+        purchase_events = []
+        processed_purchases = {}
+    operations: list[tuple[date, int, int, str, Any]] = []
     fill_ids: set[str] = set()
     fills_by_order: dict[str, list[str]] = defaultdict(list)
     order_filled: Counter[str] = Counter()
-    for event in fill_events:
+    for index, event in enumerate(fill_events):
         if not isinstance(event, Mapping):
             differences.append("fill_event_invalid")
             continue
@@ -2074,6 +2223,17 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             differences.append(f"fill_unknown_order:{fill_id}")
             continue
         order = orders[order_id]
+        event_origin = event.get("origin", "reconciled_fill")
+        expected_origin = (
+            "manual_strategy_trade"
+            if order.get("origin") == "manual_strategy_trade"
+            else "reconciled_fill"
+        )
+        if (
+            event_origin not in {"reconciled_fill", "manual_strategy_trade"}
+            or event_origin != expected_origin
+        ):
+            differences.append(f"fill_event_field:{fill_id}:origin")
         if (
             fill.get("allocation") != order.get("allocation")
             or fill.get("symbol") != order.get("symbol")
@@ -2082,13 +2242,111 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         ):
             differences.append(f"fill_order_mismatch:{fill_id}")
             continue
-
         shares = fill.get("shares")
         if type(shares) is not int or shares <= 0:
             differences.append(f"fill_shares:{fill_id}")
             continue
+        try:
+            fill_day = _date_parse(str(fill.get("session")), "fill session")
+        except ReadinessError:
+            differences.append(f"fill_session:{fill_id}")
+            continue
         order_filled[order_id] += shares
         fills_by_order[order_id].append(fill_id)
+        operations.append((fill_day, 1, index, "fill", (event, fill, order, shares)))
+    purchase_refs: set[str] = set()
+    for index, event in enumerate(purchase_events):
+        if not isinstance(event, Mapping):
+            differences.append("purchase_settlement_invalid")
+            continue
+        reference = event.get("settlement_reference")
+        if (
+            not isinstance(reference, str)
+            or reference in purchase_refs
+            or reference not in processed_purchases
+        ):
+            differences.append(f"purchase_settlement_ref:{reference}")
+            continue
+        purchase_refs.add(reference)
+        payload = {
+            "allocation": event.get("allocation"),
+            "symbol": event.get("symbol"),
+            "shares": event.get("shares"),
+            "settlement_reference": reference,
+            "settled_at": event.get("settled_at"),
+        }
+        processed = processed_purchases.get(reference)
+        if (
+            not isinstance(processed, Mapping)
+            or processed.get("digest") != canonical_digest(payload)
+            or processed.get("shares") != event.get("shares")
+            or processed.get("settled_at") != event.get("settled_at")
+        ):
+            differences.append(f"purchase_settlement_digest:{reference}")
+        allocation = event.get("allocation")
+        shares = event.get("shares")
+        if (
+            allocation not in PHASE_KEYS
+            or type(shares) is not int
+            or shares <= 0
+            or not isinstance(event.get("symbol"), str)
+        ):
+            differences.append(f"purchase_settlement_fields:{reference}")
+            continue
+        try:
+            stamp = _iso_parse(str(event.get("settled_at")), "settled_at")
+        except ReadinessError:
+            differences.append(f"purchase_settlement_time:{reference}")
+            continue
+        operations.append(
+            (
+                stamp.astimezone(IST).date(),
+                0,
+                index,
+                "purchase_settlement",
+                (event, allocation, shares, reference, stamp),
+            )
+        )
+    for _op_day, _order, _index, kind, payload in sorted(
+        operations, key=lambda item: (item[0], item[1], item[2])
+    ):
+        if kind == "purchase_settlement":
+            event, allocation, shares, reference, stamp = payload
+            pending_lots = [
+                lot
+                for lot in lots
+                if lot.get("allocation") == allocation
+                and lot.get("symbol") == event.get("symbol")
+                and int(lot.get("unsettled_shares", 0)) > 0
+            ]
+            pending_lots.sort(
+                key=lambda row: (
+                    str(row.get("opened_session", "")),
+                    str(row.get("lot_id", "")),
+                )
+            )
+            remaining = shares
+            for lot in pending_lots:
+                try:
+                    opened = _date_parse(
+                        str(lot.get("opened_session")), "lot opened_session"
+                    )
+                except ReadinessError:
+                    differences.append(f"purchase_settlement_lot_date:{reference}")
+                    break
+                if stamp.astimezone(IST).date() <= opened:
+                    differences.append(f"purchase_settlement_before_t1:{reference}")
+                    break
+                take = min(remaining, int(lot.get("unsettled_shares", 0)))
+                lot["unsettled_shares"] = int(lot.get("unsettled_shares", 0)) - take
+                remaining -= take
+                if remaining == 0:
+                    break
+            if remaining:
+                differences.append(f"purchase_settlement_exceeds:{reference}")
+            continue
+        event, fill, order, shares = payload
+        fill_id = fill.get("fill_id")
         allocation = fill.get("allocation")
         book = allocations[allocation]
         net_cash = int(fill.get("net_cash_paise", -1))
@@ -2107,13 +2365,23 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
                     "isin": fill.get("isin"),
                     "allocation": allocation,
                     "shares": shares,
-                    "origin": "reconciled_fill",
+                    "origin": event.get("origin", "reconciled_fill"),
                     "opened_session": str(fill.get("session")),
                     "managed_by": "STRATEGY",
+                    "unsettled_shares": shares,
                     "fill_id": fill_id,
+                    "source_receipt": fill.get("source_receipt"),
                 }
             )
         else:
+            available_settled = sum(
+                max(0, int(lot.get("shares", 0)) - int(lot.get("unsettled_shares", 0)))
+                for lot in lots
+                if lot.get("allocation") == allocation
+                and lot.get("symbol") == fill.get("symbol")
+            )
+            if available_settled < shares:
+                differences.append(f"fill_sell_exceeds_settled:{fill_id}")
             remaining = shares
             for lot in sorted(
                 lots,
@@ -2126,13 +2394,17 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
                     "symbol"
                 ):
                     continue
-                take = min(remaining, int(lot.get("shares", 0)))
+                settled_qty = max(
+                    0,
+                    int(lot.get("shares", 0)) - int(lot.get("unsettled_shares", 0)),
+                )
+                take = min(remaining, settled_qty)
                 lot["shares"] = int(lot.get("shares", 0)) - take
                 remaining -= take
                 if remaining == 0:
                     break
             if remaining:
-                differences.append(f"fill_sell_exceeds_lots:{fill_id}")
+                differences.append(f"fill_sell_exceeds_settled:{fill_id}")
             lots = [lot for lot in lots if int(lot.get("shares", 0)) > 0]
             book["unsettled_cash_paise"] += net_cash
             book["pending_sales"].append(
@@ -2147,6 +2419,8 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             )
     if set(processed_fills) != fill_ids:
         differences.append("processed_fills_keys")
+    if set(processed_purchases) != purchase_refs:
+        differences.append("processed_purchase_settlements_keys")
     for order_id, order in orders.items():
         filled = int(order.get("filled_shares", 0))
         quantity = int(order.get("quantity", 0))
@@ -2165,6 +2439,15 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             differences.append(f"order_partial_status:{order_id}")
         if order.get("side") == "BUY" and order.get("limit_price_paise") is None:
             differences.append(f"order_buy_limit_missing:{order_id}")
+        if order.get("origin", "simulated") not in {
+            "simulated",
+            "manual_strategy_trade",
+        }:
+            differences.append(f"order_origin_invalid:{order_id}")
+        try:
+            _date_parse(str(order.get("session")), "order session")
+        except ReadinessError:
+            differences.append(f"order_session_invalid:{order_id}")
     # Settlements.
     settlement_events = ledger.get("settlement_events")
     settled_sales = ledger.get("settled_sales")
@@ -2208,11 +2491,9 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             continue
         try:
             settled_at = _iso_parse(str(event.get("settled_at")), "settled_at")
-            sale_after = _iso_parse(
-                str(item.get("session")) + "T15:30:00+05:30", "sale"
-            )
-            if settled_at <= sale_after:
-                differences.append(f"settlement_before_sale:{fill_id}")
+            sale_day = _date_parse(str(item.get("session")), "sale session")
+            if settled_at.astimezone(IST).date() <= sale_day:
+                differences.append(f"settlement_before_t1:{fill_id}")
         except ReadinessError:
             differences.append(f"settlement_time:{fill_id}")
         if item.get("net_cash_paise") != event.get("net_cash_paise"):
@@ -2268,6 +2549,7 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         "differences": sorted(set(differences)),
         "events": len(fill_events)
         + len(settlement_events)
+        + len(purchase_events)
         + len(cash_events)
         + len(external_events),
     }
@@ -2377,7 +2659,7 @@ def update_order_status(
     for order in ledger["orders"]:
         if order["order_id"] == order_id:
             if (
-                order["status"] in {"FILLED", "REJECTED", "CANCELLED"}
+                order["status"] in {"FILLED", "REJECTED", "CANCELLED", "EXPIRED"}
                 and status != order["status"]
             ):
                 raise ReadinessError("TERMINAL_ORDER_STATUS")
@@ -2562,8 +2844,12 @@ class MarketEvidence:
         )
 
 
-def _reference_history_state(
-    scan: SessionScan, cost_bps: int
+def _reference_history_state(  # noqa: C901
+    scan: SessionScan,
+    cost_bps: int,
+    *,
+    exchange_sessions: Sequence[str] | None = None,
+    strict_calendar: bool = False,
 ) -> tuple[str | None, ReferenceHistory]:
     key = str(cost_bps)
     history = scan.reference_history.get(key)
@@ -2578,10 +2864,6 @@ def _reference_history_state(
         raise ReadinessError("REFERENCE_RECEIPT_MISSING", key)
     returns = tuple(history.returns)
     sessions = tuple(history.sessions)
-    if len(returns) < 252:
-        return None, history
-    if len(returns) != 252 or len(sessions) != 252:
-        raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
     parsed: list[date] = []
     for day in sessions:
         parsed_date = _date_parse(day, "reference session")
@@ -2592,8 +2874,24 @@ def _reference_history_state(
         any(
             later <= earlier for earlier, later in zip(parsed, parsed[1:], strict=False)
         )
+        or not sessions
         or sessions[-1] != scan.session
     ):
+        raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+    if len(returns) < 252:
+        if len(returns) != len(sessions):
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+        return None, history
+    if len(returns) != 252 or len(sessions) != 252:
+        raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+    if strict_calendar:
+        if exchange_sessions is None:
+            raise ReadinessError("REFERENCE_CALENDAR_UNVERIFIED", key)
+        calendar = tuple(exchange_sessions)
+        prefix = tuple(day for day in calendar if day <= scan.session)
+        if len(prefix) < 252 or sessions != prefix[-252:]:
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+    elif any(parsed_date.weekday() >= 5 for parsed_date in parsed):
         raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
     return reference_volatility_state(returns), history
 
@@ -2727,7 +3025,11 @@ def _validate_quote(  # noqa: C901
         seconds=1
     ):
         issues.append("QUOTE_TIME_ROLLBACK")
-    if session_open is not None and request_time < session_open:
+    if (
+        session_open is not None
+        and getattr(session_open, "utcoffset", lambda: None)() is not None
+        and request_time < session_open
+    ):
         issues.append("QUOTE_BEFORE_OPEN")
     if original_limit_paise is not None and quote.ask_paise > original_limit_paise:
         issues.append("QUOTE_ABOVE_ORIGINAL_LIMIT")
@@ -2771,6 +3073,7 @@ def verify_market_evidence(  # noqa: C901
                 and all(
                     isinstance(day, str)
                     and _date_parse(day, "exchange session").isoformat() == day
+                    and _date_parse(day, "exchange session").weekday() != 6
                     for day in sessions
                 )
             )
@@ -2796,7 +3099,30 @@ def verify_market_evidence(  # noqa: C901
     else:
         if scan.session != session or not scan.calendar_verified:
             blockers.append("LATEST_SCAN_INVALID")
-    if state in {"OPEN", "PREOPEN", "AFTER_CLOSE", "CLOSED"} and session_dates:
+    for label, value in (
+        ("current_session_open", evidence.current_session_open),
+        ("current_session_close", evidence.current_session_close),
+    ):
+        if value is not None:
+            try:
+                _now_aware(value, label)
+            except ReadinessError:
+                blockers.append("SESSION_BOUNDARY_INVALID")
+    if (
+        state in {"OPEN", "PREOPEN"}
+        and session_dates is not None
+        and today_ist not in session_dates
+    ):
+        blockers.append("NON_EXCHANGE_SESSION_DAY")
+    boundary_valid = all(
+        value is None or value.utcoffset() is not None
+        for value in (evidence.current_session_open, evidence.current_session_close)
+    )
+    if (
+        state in {"OPEN", "PREOPEN", "AFTER_CLOSE", "CLOSED"}
+        and session_dates
+        and boundary_valid
+    ):
         expected_latest: date | None = None
         if state in {"PREOPEN", "OPEN"}:
             if state == "PREOPEN":
@@ -2903,7 +3229,10 @@ def verify_market_evidence(  # noqa: C901
         for reference_cost in (25, 50):
             try:
                 volatility_state, _history = _reference_history_state(
-                    scan, reference_cost
+                    scan,
+                    reference_cost,
+                    exchange_sessions=evidence.exchange_sessions,
+                    strict_calendar=True,
                 )
             except ReadinessError as exc:
                 blockers.append(exc.code)
@@ -3118,7 +3447,12 @@ def _apply_concentration_limits(  # noqa: C901
     active_issuer: Counter[str] = Counter()
     active_sector: Counter[str] = Counter()
     for symbol, row in rows.items():
-        shares = int(row.get("resulting_quantity", 0))
+        shares = max(
+            0,
+            int(row.get("held_shares", 0))
+            + int(row.get("pending_buy_shares", 0))
+            + max(0, int(row.get("planned_change", 0))),
+        )
         if shares <= 0:
             continue
         close = closes_paise.get(symbol)
@@ -3196,6 +3530,7 @@ def plan_active_allocation(  # noqa: C901
     reserved_cash_paise: int = 0,
     pending_buys: Mapping[str, int] | None = None,
     pending_sells: Mapping[str, int] | None = None,
+    settled_sellable_by_symbol: Mapping[str, int] | None = None,
     concentration: Mapping[str, Any] | None = None,
     quotes: Mapping[str, Quote] | None = None,
     market_state: str = "AFTER_CLOSE",
@@ -3410,6 +3745,9 @@ def plan_active_allocation(  # noqa: C901
             price = quote.bid_paise
         liquidity_cap = int(Decimal(reference) * PARTICIPATION / Decimal(max(1, price)))
         sellable = max(0, int(row["held_shares"]) - int(row["pending_sell_shares"]))
+        if settled_sellable_by_symbol is not None:
+            broker_settled = max(0, int(settled_sellable_by_symbol.get(symbol, 0)))
+            sellable = min(sellable, broker_settled)
         volume_limited = min(requested, max(0, liquidity_cap), sellable)
         fees = _sell_charges_paise(price, volume_limited, stress_bps)
         gross = price * volume_limited
@@ -3429,6 +3767,16 @@ def plan_active_allocation(  # noqa: C901
                 else "BLOCKED",
                 "reason": "LIQUIDITY_CAP_ZERO"
                 if liquidity_cap <= 0
+                else "UNSETTLED_SHARES_LOCKED"
+                if settled_sellable_by_symbol is not None
+                and volume_limited
+                < min(
+                    requested,
+                    max(0, liquidity_cap),
+                    max(0, int(row["held_shares"]) - int(row["pending_sell_shares"])),
+                )
+                else "NO_SELLABLE_SHARES"
+                if sellable <= 0
                 else "TARGET_REDUCTION"
                 if volume_limited == requested
                 else "LIQUIDITY_CAPPED",
@@ -3721,6 +4069,12 @@ def run_review(  # noqa: C901
                 reserved_cash_paise=int(active_book.get("reservations_paise", 0)),
                 pending_buys=dict(pending_buys),
                 pending_sells=dict(pending_sells),
+                settled_sellable_by_symbol={
+                    symbol: int(row.get("settled_shares", 0))
+                    for symbol, row in reconcile["snapshot_check"][
+                        "holdings_by_symbol"
+                    ].items()
+                },
                 concentration=concentration,
                 weights=target_info["weights"],
                 closes_paise=scan.closes_paise,
@@ -3789,6 +4143,7 @@ def run_review(  # noqa: C901
                 "simulated_ledger_component": "reconciled_fill" in origins,
                 "status": "SIMULATED"
                 if "reconciled_fill" in origins
+                and "manual_strategy_trade" not in origins
                 else "VERIFIED"
                 if row["action"] not in {"BLOCKED", "NO_ACTION"}
                 else "ILLUSTRATIVE"
@@ -3963,13 +4318,20 @@ def run_review(  # noqa: C901
         "allocation_plan": plan if plan is not None and not blocked else None,
         "holdings": strategy_rows,
         "external_holdings": external_rows,
+        "external_gtts": [dict(row) for row in ledger.get("external_gtts", [])],
         "shortlist_candidates": candidate_rows,
         "off_list_strategy_actions": off_list_actions,
         "manual_entry_table": manual_rows,
         "action_checks": action_rows,
         "quotes": market.get("quote_rows", {}),
-        "warnings": sorted(set(market.get("warnings", []))),
-        "evidence_checklist": market.get("checklist", []),
+        "warnings": sorted(
+            set(market.get("warnings", []))
+            | set(reconcile["snapshot_check"].get("warnings", []))
+        ),
+        "evidence_checklist": [
+            *reconcile["snapshot_check"].get("checklist", []),
+            *market.get("checklist", []),
+        ],
         "simulation": {
             "mode": "SIMULATED_LEDGER_ONLY",
             "orders_submitted": 0,
@@ -3977,7 +4339,10 @@ def run_review(  # noqa: C901
             "status": "NOT_SUBMITTED_MANUAL_ONLY",
             "orders": [
                 {
-                    "row_type": "SIMULATED",
+                    "row_type": "MANUAL_STRATEGY"
+                    if order.get("origin") == "manual_strategy_trade"
+                    else "SIMULATED",
+                    "origin": order.get("origin", "simulated"),
                     "order_id": order.get("order_id"),
                     "allocation": order.get("allocation"),
                     "symbol": order.get("symbol"),
@@ -4305,6 +4670,28 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
         ]
         sections.append(
             _table(["Symbol", "Action", "Held", "Planned", "Reason"], off_rows)
+        )
+        sections.append("")
+    if report.get("external_gtts"):
+        sections.append(
+            "## External/manual GTT instructions (preserved, never modified)"
+        )
+        gtt_rows = [
+            [
+                str(row.get("rule_id")),
+                str(row.get("symbol")),
+                str(row.get("side")),
+                str(row.get("status")),
+                _cell(row.get("quantity")),
+                str(row.get("managed_by")),
+            ]
+            for row in report["external_gtts"]
+        ]
+        sections.append(
+            _table(
+                ["Rule", "Symbol", "Side", "Status", "Qty", "Managed"],
+                gtt_rows,
+            )
         )
         sections.append("")
     if report.get("quotes"):
@@ -4814,7 +5201,7 @@ def synthetic_demo_fixture() -> tuple[dict[str, Any], BrokerSnapshot, MarketEvid
         current_session_close=None,
         scans={"2026-12-18": scan},
         quotes={},
-        exchange_sessions=("2026-12-18",),
+        exchange_sessions=_reference_sessions("2026-12-18", 252),
     )
     return ledger, snapshot, evidence
 
@@ -4829,6 +5216,11 @@ def _validate_private_output_path(path: Path) -> Path:
     root = _private_output_root()
     if not root.exists():
         root.mkdir(parents=True, mode=0o700, exist_ok=True)
+    info = root.stat()
+    if info.st_uid != os.getuid():
+        raise ReadinessError("UNSAFE_PRIVATE_OUTPUT_ROOT")
+    if info.st_mode & 0o077:
+        os.chmod(root, 0o700)
     path = Path(path)
     if path.is_symlink() or path.parent.is_symlink():
         raise ReadinessError("UNSAFE_OUTPUT_PATH")

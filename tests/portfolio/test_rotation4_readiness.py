@@ -304,7 +304,17 @@ def _evidence(
     scan = scan or _scan()
     chosen_scans = scans if scans is not None else {OPENING: scan}
     if exchange_sessions is None:
-        exchange_sessions = tuple(sorted(chosen_scans)) or (OPENING,)
+        sessions = set(chosen_scans)
+        for scan_obj in chosen_scans.values():
+            for history in scan_obj.reference_history.values():
+                sessions.update(history.sessions)
+        if (
+            state in {"OPEN", "PREOPEN"}
+            and current_open is not None
+            and current_open.utcoffset() is not None
+        ):
+            sessions.add(current_open.astimezone(IST).date().isoformat())
+        exchange_sessions = tuple(sorted(sessions)) or (OPENING,)
     return readiness.MarketEvidence(
         request_time=request_time,
         market_state=state,
@@ -322,6 +332,14 @@ def _evidence(
 def _run_review(ledger, snapshot, evidence, **kwargs):
     kwargs.setdefault("recheck", lambda: (snapshot, evidence))
     return readiness.run_review(ledger, snapshot, evidence, **kwargs)
+
+
+def _calendar(extra=(), scan=None):
+    sessions = set(extra)
+    if scan is not None:
+        for history in scan.reference_history.values():
+            sessions.update(history.sessions)
+    return tuple(sorted(sessions))
 
 
 def test_opening_cash_split_exact_paise_and_rotation_order():
@@ -1166,6 +1184,14 @@ def test_simulated_execution_changes_holdings_only_from_reconciled_fills_and_set
         ledger, order_id="ord-1", new_order_id="ord-2", session="2026-12-21"
     )
     assert retried["status"] == "ACKNOWLEDGED"
+    readiness.settle_strategy_purchase(
+        ledger,
+        allocation="0",
+        symbol="TCS",
+        shares=4,
+        settlement_reference="settle-buy-fill-1",
+        settled_at=datetime(2026, 12, 21, 9, 0, tzinfo=IST),
+    )
     # sell fill creates pending sale and unsettled cash; only settlement moves cash
     sell_order = readiness.submit_simulated_order(
         ledger,
@@ -1606,7 +1632,7 @@ def test_render_report_contains_quotes_expiry_allocations_and_simulation_disclos
         current_session_close=datetime(2026, 12, 21, 15, 30, tzinfo=IST),
         scans=scans,
         quotes=quotes,
-        exchange_sessions=("2026-12-18", "2026-12-21"),
+        exchange_sessions=_calendar(("2026-12-18", "2026-12-21"), scans["2026-12-18"]),
     )
     review = _run_review(
         ledger,
@@ -1694,7 +1720,7 @@ def test_day_five_returns_to_first_allocation_with_changed_prices_and_refresh_re
         request_time=request,
         scan=scan24,
         scans={"2026-12-24": scan24},
-        exchange_sessions=sessions,
+        exchange_sessions=_calendar(sessions, scan24),
         latest_completed_session="2026-12-24",
     )
     snapshot = _snapshot(observed_at=request - timedelta(minutes=5))
@@ -1718,7 +1744,7 @@ def test_day_five_returns_to_first_allocation_with_changed_prices_and_refresh_re
         request_time=request,
         scan=scan24b,
         scans={"2026-12-24": scan24b},
-        exchange_sessions=sessions,
+        exchange_sessions=_calendar(sessions, scan24b),
         latest_completed_session="2026-12-24",
     )
     restarted = readiness.load_ledger(path)
@@ -1865,6 +1891,14 @@ def test_partial_sale_and_retry_lifecycle_keeps_lots_and_pending_sales_exact(tmp
         },
     )
     assert readiness.strategy_shares(ledger, "0", "TCS") == 4
+    readiness.settle_strategy_purchase(
+        ledger,
+        allocation="0",
+        symbol="TCS",
+        shares=4,
+        settlement_reference="settle-buy-life",
+        settled_at=datetime(2026, 12, 21, 9, 0, tzinfo=IST),
+    )
     readiness.submit_simulated_order(
         ledger,
         order_id="sell-life",
@@ -2114,7 +2148,7 @@ def test_quote_identity_status_circuit_limit_and_rollback_fail_closed():
             quotes={**baseline_quotes, HOLDING: quote},
             current_open=datetime(2026, 12, 21, 9, 15, tzinfo=IST),
             current_close=datetime(2026, 12, 21, 15, 30, tzinfo=IST),
-            exchange_sessions=("2026-12-18", "2026-12-21"),
+            exchange_sessions=_calendar(("2026-12-18", "2026-12-21"), scan),
             latest_completed_session="2026-12-18",
         )
         result = readiness.verify_market_evidence(evidence, required_symbols={HOLDING})
@@ -2128,7 +2162,7 @@ def test_quote_identity_status_circuit_limit_and_rollback_fail_closed():
         quotes=baseline_quotes,
         current_open=datetime(2026, 12, 21, 9, 15, tzinfo=IST),
         current_close=datetime(2026, 12, 21, 15, 30, tzinfo=IST),
-        exchange_sessions=("2026-12-18", "2026-12-21"),
+        exchange_sessions=_calendar(("2026-12-18", "2026-12-21"), scan),
         latest_completed_session="2026-12-18",
     )
     assert (
@@ -2426,6 +2460,15 @@ def test_active_manual_gtt_preserved_external_and_unknown_status_blocks(tmp_path
     )
     assert review["assessment_status"] == "VERIFIED_REVIEW"
     assert ledger["external_gtts"][0]["managed_by"] == "EXTERNAL"
+    assert review["external_gtts"][0]["rule_id"] == "g1"
+    assert "External/manual GTT instructions" in readiness.render_report_text(review)
+    gtt_checklist = next(
+        item
+        for item in review["evidence_checklist"]
+        if item.get("check") == "open_orders_and_gtt"
+    )
+    assert gtt_checklist["status"] == "PASS"
+    assert gtt_checklist["active_gtt_preserved_count"] == 1
     strategy_gtt = _snapshot(
         gtts=readiness.SectionRead(
             status="OK",
@@ -2818,7 +2861,9 @@ def test_stale_latest_session_closed_weekend_and_recheck_requirement(tmp_path):
             state="PREOPEN",
             scan=scan17,
             scans={"2026-12-17": scan17},
-            exchange_sessions=("2026-12-17", "2026-12-18", "2026-12-21"),
+            exchange_sessions=_calendar(
+                ("2026-12-17", "2026-12-18", "2026-12-21"), scan17
+            ),
             latest_completed_session="2026-12-17",
             current_open=datetime(2026, 12, 21, 9, 15, tzinfo=IST),
             current_close=datetime(2026, 12, 21, 15, 30, tzinfo=IST),
@@ -2842,7 +2887,7 @@ def test_stale_latest_session_closed_weekend_and_recheck_requirement(tmp_path):
         state="CLOSED",
         scan=scan18,
         scans={OPENING: scan18},
-        exchange_sessions=("2026-12-18", "2026-12-21"),
+        exchange_sessions=_calendar(("2026-12-18", "2026-12-21"), scan18),
         latest_completed_session="2026-12-18",
     )
     weekend = _run_review(
@@ -2985,6 +3030,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         "price_paise": 10_000,
         "exchange": "NSE",
     }
+    trade_snapshot = _snapshot(trades=readiness.SectionRead(status="OK", rows=(trade,)))
     applied = readiness.reconcile_manual_strategy_trade(
         ledger,
         trade=trade,
@@ -2992,12 +3038,14 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         isin=SECURITIES["TCS"].isin,
         net_cash_paise=20_040,
         source_receipt="contract-note-1",
+        snapshot=trade_snapshot,
         session=OPENING,
     )
     assert applied["status"] == "RECONCILED_FILL_APPLIED"
     assert readiness.strategy_shares(ledger, "0", "TCS") == 2
     assert ledger["allocations"]["0"]["cash_paise"] == ALLOCATION_CASH - 20_040
     assert ledger["orders"][0]["origin"] == "manual_strategy_trade"
+    assert ledger["strategy_lots"][-1]["origin"] == "manual_strategy_trade"
     duplicate = readiness.reconcile_manual_strategy_trade(
         ledger,
         trade=trade,
@@ -3005,6 +3053,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         isin=SECURITIES["TCS"].isin,
         net_cash_paise=20_040,
         source_receipt="contract-note-1",
+        snapshot=trade_snapshot,
         session=OPENING,
     )
     assert duplicate["status"] == "DUPLICATE_FILL_IGNORED"
@@ -3016,8 +3065,82 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
             isin=SECURITIES["TCS"].isin,
             net_cash_paise=20_040,
             source_receipt="",
+            snapshot=trade_snapshot,
             session=OPENING,
         )
+    with pytest.raises(
+        readiness.ReadinessError, match="MANUAL_TRADE_SNAPSHOT_MISMATCH"
+    ):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=trade,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="contract-note-1",
+            snapshot=_snapshot(),
+            session=OPENING,
+        )
+    # A reconciled manual fill remains a verified holding, never labeled simulated.
+    rows = list(_holdings_rows())
+    rows.append(
+        {
+            "symbol": "TCS",
+            "isin": SECURITIES["TCS"].isin,
+            "settled_shares": 2,
+            "unsettled_shares": 0,
+        }
+    )
+    review_snapshot = _snapshot(
+        holdings=readiness.SectionRead(status="OK", rows=tuple(rows)),
+        funds=_funds(
+            available_paise=TOTAL_CASH - 20_040,
+            net_paise=TOTAL_CASH - 20_040,
+        ),
+    )
+    review = _run_review(
+        ledger,
+        review_snapshot,
+        _evidence(),
+        request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+    )
+    tcs_row = next(row for row in review["holdings"] if row["symbol"] == "TCS")
+    assert tcs_row["status"] == "VERIFIED"
+    assert tcs_row["simulated_ledger_component"] is False
+    assert "manual_strategy_trade" in tcs_row["ledger_origins"]
+    manual_order = next(
+        row
+        for row in review["simulation"]["orders"]
+        if row["order_id"] == "manual-order-1"
+    )
+    assert manual_order["row_type"] == "MANUAL_STRATEGY"
+    assert "Simulated ledger orders" in readiness.render_report_text(review)
+    # A failed manual reconciliation must roll back the newly created order.
+    bad_trade = {
+        "trade_id": "manual-sell-fail",
+        "order_id": "manual-sell-fail-order",
+        "symbol": "TCS",
+        "side": "SELL",
+        "quantity": 2,
+        "price_paise": 10_000,
+        "exchange": "NSE",
+    }
+    bad_snapshot = _snapshot(
+        trades=readiness.SectionRead(status="OK", rows=(bad_trade,))
+    )
+    before = json.dumps(ledger, sort_keys=True)
+    with pytest.raises(readiness.ReadinessError, match="SELL_EXCEEDS_SETTLED_SHARES"):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=bad_trade,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=19_960,
+            source_receipt="contract-note-2",
+            snapshot=bad_snapshot,
+            session=OPENING,
+        )
+    assert json.dumps(ledger, sort_keys=True) == before
 
 
 def test_settled_cash_order_across_calls_and_batch_atomicity(tmp_path):
@@ -3097,6 +3220,14 @@ def test_settlement_rejects_same_session_before_t1(tmp_path):
             "session": OPENING,
             "reconciled": True,
         },
+    )
+    readiness.settle_strategy_purchase(
+        ledger,
+        allocation="0",
+        symbol="TCS",
+        shares=2,
+        settlement_reference="settle-buy-t1",
+        settled_at=datetime(2026, 12, 21, 9, 0, tzinfo=IST),
     )
     readiness.submit_simulated_order(
         ledger,
@@ -3199,3 +3330,289 @@ def test_record_review_rejects_tampered_digest_and_load_verifies_replay(tmp_path
     assert recorded["status"] == "REVIEW_RECORDED"
     loaded = readiness.load_ledger(path)
     assert len(loaded["reviews"]) == 1
+
+
+def test_t1_shares_not_sellable_and_snapshot_warnings_preserved(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    plan = readiness.plan_active_allocation(
+        allocation="0",
+        strategy_holdings={"A": 7},
+        cash_paise=1_000_000,
+        weights={},
+        closes_paise={"A": 100_000},
+        liquidity_reference_paise={"A": 10**13},
+        stress_bps=0,
+        settled_sellable_by_symbol={"A": 5},
+    )
+    row = plan["rows"]["A"]
+    assert row["planned_change"] == -5
+    assert row["resulting_quantity"] == 2
+    assert row["action"] == "TRIM"
+    assert row["reason"] == "UNSETTLED_SHARES_LOCKED"
+    warning_snapshot = _snapshot(
+        holdings=readiness.SectionRead(
+            status="OK",
+            rows=tuple(_holdings_rows()),
+            limitations=("T1_QUANTITY_PRESENT",),
+        )
+    )
+    review = _run_review(
+        ledger,
+        warning_snapshot,
+        _evidence(),
+        request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+    )
+    assert "HOLDINGS:T1_QUANTITY_PRESENT" in review["warnings"]
+    assert warning_snapshot.digest() != _snapshot().digest()
+
+
+def test_purchase_settlement_t1_and_replay_tamper_guards(tmp_path):
+    ledger, path = _ledger(tmp_path)
+    readiness.submit_simulated_order(
+        ledger,
+        order_id="buy-settle",
+        allocation="0",
+        symbol="TCS",
+        isin=SECURITIES["TCS"].isin,
+        side="BUY",
+        quantity=2,
+        limit_price_paise=10_005,
+        session=OPENING,
+    )
+    readiness.reconcile_fill(
+        ledger,
+        {
+            "fill_id": "buy-settle-fill",
+            "order_id": "buy-settle",
+            "allocation": "0",
+            "symbol": "TCS",
+            "isin": SECURITIES["TCS"].isin,
+            "side": "BUY",
+            "shares": 2,
+            "price_paise": 10_000,
+            "net_cash_paise": 20_040,
+            "session": OPENING,
+            "reconciled": True,
+        },
+    )
+    readiness.submit_simulated_order(
+        ledger,
+        order_id="sell-unsettled",
+        allocation="0",
+        symbol="TCS",
+        isin=SECURITIES["TCS"].isin,
+        side="SELL",
+        quantity=2,
+        limit_price_paise=None,
+        session=OPENING,
+    )
+    with pytest.raises(readiness.ReadinessError, match="SELL_EXCEEDS_SETTLED_SHARES"):
+        readiness.reconcile_fill(
+            ledger,
+            {
+                "fill_id": "sell-unsettled-fill",
+                "order_id": "sell-unsettled",
+                "allocation": "0",
+                "symbol": "TCS",
+                "isin": SECURITIES["TCS"].isin,
+                "side": "SELL",
+                "shares": 2,
+                "price_paise": 10_100,
+                "net_cash_paise": 20_160,
+                "session": OPENING,
+                "reconciled": True,
+            },
+        )
+    with pytest.raises(readiness.ReadinessError, match="PURCHASE_SETTLEMENT_BEFORE_T1"):
+        readiness.settle_strategy_purchase(
+            ledger,
+            allocation="0",
+            symbol="TCS",
+            shares=2,
+            settlement_reference="settle-too-early",
+            settled_at=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+        )
+    settled = readiness.settle_strategy_purchase(
+        ledger,
+        allocation="0",
+        symbol="TCS",
+        shares=2,
+        settlement_reference="settle-buy-2",
+        settled_at=datetime(2026, 12, 21, 9, 0, tzinfo=IST),
+    )
+    assert settled["status"] == "PURCHASE_SETTLEMENT_APPLIED"
+    readiness.save_ledger(path, ledger)
+    assert readiness.load_ledger(path)["strategy_lots"][-1]["unsettled_shares"] == 0
+    sold = readiness.load_ledger(path)
+    readiness.submit_simulated_order(
+        sold,
+        order_id="sell-t1-check",
+        allocation="0",
+        symbol="TCS",
+        isin=SECURITIES["TCS"].isin,
+        side="SELL",
+        quantity=2,
+        limit_price_paise=None,
+        session="2026-12-21",
+    )
+    readiness.reconcile_fill(
+        sold,
+        {
+            "fill_id": "sell-t1-check-fill",
+            "order_id": "sell-t1-check",
+            "allocation": "0",
+            "symbol": "TCS",
+            "isin": SECURITIES["TCS"].isin,
+            "side": "SELL",
+            "shares": 2,
+            "price_paise": 10_100,
+            "net_cash_paise": 20_160,
+            "session": "2026-12-21",
+            "reconciled": True,
+        },
+    )
+    sale_day = "2026-12-21T16:00:00+05:30"
+    sold["settlement_events"] = [
+        {
+            "fill_id": "sell-t1-check-fill",
+            "allocation": "0",
+            "settlement_reference": "same-day-ref",
+            "settled_at": sale_day,
+            "net_cash_paise": 20_160,
+        }
+    ]
+    sold["settled_sales"] = {
+        "sell-t1-check-fill": {
+            "settlement_reference": "same-day-ref",
+            "settled_at": sale_day,
+            "net_cash_paise": 20_160,
+            "allocation": "0",
+        }
+    }
+    book = sold["allocations"]["0"]
+    book["pending_sales"] = []
+    book["unsettled_cash_paise"] = 0
+    book["cash_paise"] += 20_160
+    differences = readiness.replay_ledger(sold)["differences"]
+    assert any(item.startswith("settlement_before_t1:") for item in differences)
+
+
+def test_open_non_session_naive_boundary_and_reference_weekend_calendar(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    saturday = datetime(2026, 12, 19, 10, 0, tzinfo=IST)
+    scan18 = _scan(
+        action_checks={
+            symbol: readiness.ActionCheck(
+                symbol=symbol,
+                isin=SECURITIES[symbol].isin,
+                coverage="VERIFIED",
+                checked_through="2026-12-19",
+            )
+            for symbol in SYMBOLS
+        }
+    )
+    quotes = {
+        symbol: readiness.Quote(
+            symbol=symbol,
+            isin=SECURITIES[symbol].isin,
+            exchange="NSE",
+            series="EQ",
+            trading_status="ACTIVE",
+            bid_paise=9_900,
+            ask_paise=10_000,
+            last_paise=9_950,
+            lower_circuit_paise=9_000,
+            upper_circuit_paise=11_000,
+            quoted_at=saturday - timedelta(minutes=1),
+            retrieved_at=saturday - timedelta(minutes=1),
+        )
+        for symbol in SYMBOLS
+    }
+    non_session = readiness.verify_market_evidence(
+        _evidence(
+            request_time=saturday,
+            state="OPEN",
+            scan=scan18,
+            scans={OPENING: scan18},
+            exchange_sessions=_calendar((), scan18),
+            latest_completed_session=OPENING,
+            current_open=datetime(2026, 12, 19, 9, 15, tzinfo=IST),
+            current_close=datetime(2026, 12, 19, 15, 30, tzinfo=IST),
+            quotes=quotes,
+        )
+    )
+    assert "NON_EXCHANGE_SESSION_DAY" in non_session["blockers"]
+    naive = readiness.verify_market_evidence(
+        _evidence(
+            request_time=saturday,
+            state="OPEN",
+            scan=scan18,
+            scans={OPENING: scan18},
+            exchange_sessions=_calendar(("2026-12-19",), scan18),
+            latest_completed_session=OPENING,
+            current_open=datetime(2026, 12, 19, 9, 15),
+            current_close=datetime(2026, 12, 19, 15, 30),
+            quotes=quotes,
+        )
+    )
+    assert "SESSION_BOUNDARY_INVALID" in naive["blockers"]
+    weekend_history = _scan()
+    history = weekend_history.reference_history["25"]
+    end = date(2026, 12, 18)
+    calendar_days = tuple(
+        (end - timedelta(days=offset)).isoformat() for offset in range(251, -1, -1)
+    )
+    bad_scan = replace(
+        weekend_history,
+        reference_history={
+            **weekend_history.reference_history,
+            "25": replace(history, sessions=calendar_days),
+        },
+    )
+    result = readiness.verify_market_evidence(
+        _evidence(
+            scan=bad_scan,
+            scans={OPENING: bad_scan},
+            exchange_sessions=readiness._reference_sessions(OPENING, 252),
+        )
+    )
+    assert "REFERENCE_HISTORY_INVALID" in result["blockers"]
+    sunday_scan = _scan()
+    sunday_sessions = (*sunday_scan.reference_history["25"].sessions[:-1], "2026-12-20")
+    sunday_scan = replace(
+        sunday_scan,
+        reference_history={
+            **sunday_scan.reference_history,
+            "25": replace(
+                sunday_scan.reference_history["25"], sessions=sunday_sessions
+            ),
+        },
+    )
+    sunday_result = readiness.verify_market_evidence(
+        _evidence(
+            scan=sunday_scan,
+            scans={OPENING: sunday_scan},
+            exchange_sessions=sunday_sessions,
+        )
+    )
+    assert "CALENDAR_SESSIONS_INVALID" in sunday_result["blockers"]
+
+
+def test_cash_change_digest_normalizes_timestamp_and_replays(tmp_path):
+    ledger, path = _ledger(tmp_path)
+    change = {
+        "account_id": "synthetic-account",
+        "reference": "normalize-1",
+        "settled_at": "2026-12-19 09:00:00+05:30",
+        "kind": "SETTLED_DEPOSIT",
+        "amount_paise": 1000,
+        "allocations_paise": {"0": 250, "5": 250, "10": 250, "15": 250},
+        "balance_after_paise": TOTAL_CASH + 1000,
+    }
+    readiness.apply_settled_cash_changes(
+        ledger, [change], request_time=datetime(2026, 12, 19, 10, 0, tzinfo=IST)
+    )
+    readiness.save_ledger(path, ledger)
+    assert (
+        readiness.replay_ledger(readiness.load_ledger(path))["status"] == "REPLAY_MATCH"
+    )
