@@ -1761,6 +1761,13 @@
       "min_date": "2008-01-01",
       "sessions": 4701,
       "unique_session_dates": 4701,
+      "verification": {
+        "cache_fetch_log_verified_zips": 1470,
+        "cache_manifest_verified_zips": 1470,
+        "cache_only_sessions_without_provider_sidecar": 859,
+        "overlap_root_sha256_matches": 611,
+        "root_sidecar_digest_verified_sessions": 3842
+      },
       "weekend_session_dates": [
         "2009-10-17",
         "2010-02-06",
@@ -2580,6 +2587,11 @@
         }
       },
       "compressed_bytes": 64917453,
+      "fetch_log_digest_verification": {
+        "checked": 1470,
+        "matched": 1470,
+        "mismatches": 0
+      },
       "fetch_summaries": {
         "2008": {
           "invalid_lines": 0,
@@ -2619,6 +2631,11 @@
         "distinct_positive_eq_isins": 0,
         "first_observed_positive_eq_isin_by_year": {},
         "last_observed_positive_eq_isin_by_year": {}
+      },
+      "manifest_verification": {
+        "entries": 1470,
+        "matched": 1470,
+        "mismatches": 0
       },
       "overlap_with_data_root": {
         "matching_sha256": 611,
@@ -3131,7 +3148,7 @@
         {
           "captured_at": "2025-08-15T23:53:04+00:00",
           "official_constituents": 501,
-          "parsed_rows": null
+          "parsed_rows": 501
         },
         {
           "captured_at": "2026-05-02T11:40:23+00:00",
@@ -3173,7 +3190,7 @@
       "min_date": "2022-05-04",
       "parsed_row_counts": {
         "500": 1,
-        "501": 9,
+        "501": 10,
         "503": 1,
         "504": 2
       }

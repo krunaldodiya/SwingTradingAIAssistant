@@ -155,6 +155,16 @@ class ArchiveError(ValueError):
     """Sanitized archive validation error code."""
 
 
+class AuditError(ValueError):
+    """Sanitized fail-closed audit integrity error."""
+
+
+def _integrity_failure(family: str, errors: list[dict[str, str]]) -> None:
+    if errors:
+        codes = Counter(row["error"] for row in errors)
+        raise AuditError(f"{family} integrity failure: {dict(sorted(codes.items()))}")
+
+
 def _empty_year_state() -> dict[str, Any]:
     return {
         "sessions": 0,
@@ -619,6 +629,7 @@ def _audit_raw_root(  # noqa: C901 - bounded local archive scan
     resolved = {
         year: _finalize_year_state(state) for year, state in sorted(by_year.items())
     }
+    _integrity_failure("raw archive", errors)
     output = {
         "source": "bhavcopy-raw/source=nse-cm",
         "sessions": len(sessions),
@@ -660,38 +671,107 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
         for folder in sorted(cache.glob("raw-*"))
         for path in sorted(folder.glob("*.zip"))
     ]
+    if not raw_paths:
+        raise AuditError("legacy cache contains no raw ZIPs")
+    manifest_path = cache / "inventory.json"
+    if not manifest_path.is_file():
+        raise AuditError("legacy cache inventory manifest missing")
+    try:
+        manifest_payload = json.loads(manifest_path.read_text())
+    except (OSError, ValueError):
+        raise AuditError("legacy cache inventory manifest unreadable") from None
+    manifest = (
+        manifest_payload.get("sha256") if isinstance(manifest_payload, dict) else None
+    )
+    if not isinstance(manifest, dict) or not manifest:
+        raise AuditError("legacy cache inventory manifest invalid")
+    fetch_summaries: dict[str, dict[str, Any]] = {}
+    fetch_expected: dict[str, str] = {}
+    for path in sorted(cache.glob("fetch-*.jsonl")):
+        year = path.stem.split("-", 1)[1]
+        statuses: Counter[str] = Counter()
+        reported: dict[str, int] = {}
+        invalid_lines = 0
+        try:
+            lines = path.read_text().splitlines()
+        except OSError:
+            raise AuditError("legacy cache fetch log unreadable") from None
+        for line in lines:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                invalid_lines += 1
+                continue
+            if not isinstance(row, dict):
+                invalid_lines += 1
+                continue
+            if "summary" in row and isinstance(row["summary"], dict):
+                reported = {str(k): int(v) for k, v in row["summary"].items()}
+            elif "status" in row:
+                statuses[str(row["status"])] += 1
+            if "date" in row and "sha256" in row:
+                date_text = str(row["date"])
+                digest_text = str(row["sha256"])
+                if (
+                    date_text in fetch_expected
+                    and fetch_expected[date_text] != digest_text
+                ):
+                    raise AuditError("legacy cache fetch log conflicting hash")
+                fetch_expected[date_text] = digest_text
+        if invalid_lines:
+            raise AuditError("legacy cache fetch log invalid")
+        fetch_summaries[year] = {
+            "logged_statuses": dict(sorted(statuses.items())),
+            "reported_summary": reported,
+            "invalid_lines": 0,
+        }
     by_year: dict[str, dict[str, Any]] = defaultdict(_empty_year_state)
     cache_only: dict[str, dict[str, Any]] = defaultdict(_empty_year_state)
     errors: list[dict[str, str]] = []
     overlap_matches = 0
     overlap_mismatches = 0
     overlap_sessions = 0
+    manifest_matches = 0
+    fetch_matches = 0
+    fetch_checked = 0
     unique_sessions: dict[str, str] = {}
+    seen_cache: set[str] = set()
     first_seen: dict[str, str] = {}
     last_seen: dict[str, str] = {}
     weekend_dates: list[str] = []
     for path in raw_paths:
+        relative = path.relative_to(cache).as_posix()
         session_text = path.stem
         try:
             session = date.fromisoformat(session_text)
         except ValueError:
             errors.append({"session": session_text, "error": "SESSION_NAME_INVALID"})
             continue
+        if session_text in seen_cache:
+            raise AuditError("legacy cache duplicate session")
+        seen_cache.add(session_text)
         try:
             body = path.read_bytes()
-            digest = hashlib.sha256(body).hexdigest()
+        except OSError:
+            errors.append({"session": session_text, "error": "READ_INVALID"})
+            continue
+        digest = hashlib.sha256(body).hexdigest()
+        if relative not in manifest:
+            raise AuditError("legacy cache manifest missing entry")
+        if manifest[relative] != digest:
+            raise AuditError("legacy cache manifest digest mismatch")
+        manifest_matches += 1
+        if session_text in fetch_expected:
+            fetch_checked += 1
+            if fetch_expected[session_text] != digest:
+                raise AuditError("legacy cache fetch digest mismatch")
+            fetch_matches += 1
+        try:
             summary, eq_isins, eq_symbols, positive = _read_archive(
                 body, session, "legacy"
             )
-        except (OSError, ArchiveError) as exc:
-            errors.append(
-                {
-                    "session": session_text,
-                    "error": str(exc)
-                    if isinstance(exc, ArchiveError)
-                    else "READ_INVALID",
-                }
-            )
+        except ArchiveError as exc:
+            errors.append({"session": session_text, "error": str(exc)})
             continue
         _accumulate(
             by_year[str(session.year)],
@@ -711,8 +791,6 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
             else:
                 overlap_mismatches += 1
             continue
-        if session_text in unique_sessions:
-            continue
         unique_sessions[session_text] = digest
         _accumulate(
             cache_only[str(session.year)],
@@ -727,27 +805,11 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
             for isin in positive:
                 first_seen.setdefault(isin, session_text)
                 last_seen[isin] = session_text
-    fetch_summaries: dict[str, dict[str, Any]] = {}
-    for path in sorted(cache.glob("fetch-*.jsonl")):
-        year = path.stem.split("-", 1)[1]
-        statuses: Counter[str] = Counter()
-        reported: dict[str, int] = {}
-        invalid_lines = 0
-        for line in path.read_text().splitlines():
-            try:
-                row = json.loads(line)
-            except ValueError:
-                invalid_lines += 1
-                continue
-            if "summary" in row and isinstance(row["summary"], dict):
-                reported = {str(k): int(v) for k, v in row["summary"].items()}
-            elif "status" in row:
-                statuses[str(row["status"])] += 1
-        fetch_summaries[year] = {
-            "logged_statuses": dict(sorted(statuses.items())),
-            "reported_summary": reported,
-            "invalid_lines": invalid_lines,
-        }
+    if overlap_mismatches:
+        raise AuditError("legacy cache overlap digest mismatch")
+    if set(fetch_expected) - seen_cache:
+        raise AuditError("legacy cache fetch log missing ZIP")
+    _integrity_failure("legacy cache", errors)
     resolved = {
         year: _finalize_year_state(state) for year, state in sorted(by_year.items())
     }
@@ -755,12 +817,22 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
         "source": "legacy-cache/raw-*",
         "sessions": sum(row["sessions"] for row in resolved.values()),
         "compressed_bytes": sum(row["compressed_bytes"] for row in resolved.values()),
-        "validation_errors": errors[:100],
+        "validation_errors": [],
+        "manifest_verification": {
+            "entries": len(manifest),
+            "matched": manifest_matches,
+            "mismatches": 0,
+        },
+        "fetch_log_digest_verification": {
+            "checked": fetch_checked,
+            "matched": fetch_matches,
+            "mismatches": 0,
+        },
         "by_year": resolved,
         "overlap_with_data_root": {
             "overlapping_sessions": overlap_sessions,
             "matching_sha256": overlap_matches,
-            "mismatching_sha256": overlap_mismatches,
+            "mismatching_sha256": 0,
             "unique_sessions_outside_data_root": len(unique_sessions),
         },
         "fetch_summaries": fetch_summaries,
@@ -781,6 +853,19 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
 def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one parquet scan
     base = root / "adjusted_daily"
     files = sorted(base.glob("provider=*/req=*/data.parquet"))
+    required_columns = {
+        "isin",
+        "symbol",
+        "session",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "source_series",
+        "source_isin",
+        "source_symbol",
+    }
     years: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
             "rows": 0,
@@ -805,7 +890,6 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
     identity_changed = 0
     symbol_changed = 0
     invalid_ohlc = 0
-    meta_row_mismatch = 0
     missing_ca_sha = 0
     seen: set[tuple[str, date]] = set()
     duplicates = 0
@@ -816,16 +900,20 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
         try:
             table = pq.read_table(path)
             metadata = pq.ParquetFile(path).metadata.metadata or {}
-        except (OSError, ValueError):
-            continue
+        except Exception:
+            raise AuditError("adjusted daily parquet unreadable") from None
         meta = {
             key.decode("ascii", errors="ignore"): value.decode("utf-8", errors="ignore")
             for key, value in metadata.items()
         }
+        if not meta.get("provider") or not meta.get("adjustment_basis"):
+            raise AuditError("adjusted daily metadata missing")
+        if meta.get("row_count") != str(table.num_rows):
+            raise AuditError("adjusted daily metadata row count mismatch")
+        if not required_columns.issubset(table.column_names):
+            raise AuditError("adjusted daily schema missing required columns")
         providers[str(meta.get("provider", "<missing>"))] += 1
         bases[str(meta.get("adjustment_basis", "<missing>"))] += 1
-        if meta.get("row_count") != str(table.num_rows):
-            meta_row_mismatch += 1
         if not meta.get("corporate_action_sha256"):
             missing_ca_sha += 1
         for row in table.to_pylist():
@@ -920,7 +1008,7 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
         "invalid_ohlc_rows": invalid_ohlc,
         "non_eq_rows": non_eq_rows,
         "duplicate_isin_session_rows": duplicates,
-        "metadata_row_count_mismatches": meta_row_mismatch,
+        "metadata_row_count_mismatches": 0,
         "missing_corporate_action_sha_rows": missing_ca_sha,
         "by_year": resolved_years,
     }
@@ -954,15 +1042,12 @@ def _audit_corporate_actions(  # noqa: C901 - retrospective annual snapshots
             try:
                 payload = json.loads(path.read_text())
             except (OSError, ValueError):
-                invalid_files += 1
-                continue
+                raise AuditError("corporate action snapshot unreadable") from None
             if not isinstance(payload, list):
-                invalid_files += 1
-                continue
+                raise AuditError("corporate action snapshot invalid")
             for event in payload:
                 if not isinstance(event, dict):
-                    invalid_files += 1
-                    continue
+                    raise AuditError("corporate action event invalid")
                 total_rows += 1
                 key = (
                     event.get("symbol"),
@@ -1027,6 +1112,66 @@ def _decode_csv_payload(raw: bytes) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
 
 
+def _audit_recovered_roster_csv(path: Path) -> tuple[str, int]:
+    digest = path.stem
+    body = path.read_bytes()
+    if hashlib.sha256(body).hexdigest() != digest:
+        raise AuditError("recovered roster CSV digest mismatch")
+    rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
+    if not rows:
+        raise AuditError("recovered roster CSV empty")
+    required = {"Date", "Symbol", "Industry"}
+    if not required.issubset(rows[0]):
+        raise AuditError("recovered roster CSV header invalid")
+    months: set[str] = set()
+    symbols: set[str] = set()
+    for row in rows:
+        try:
+            day = datetime.strptime(str(row["Date"]), "%d-%m-%Y").date()
+        except ValueError:
+            raise AuditError("recovered roster CSV date invalid") from None
+        if not str(row["Symbol"]).strip() or not str(row["Industry"]).strip():
+            raise AuditError("recovered roster CSV row invalid")
+        months.add(f"{day.year:04d}-{day.month:02d}")
+        symbols.add(str(row["Symbol"]).strip())
+    if len(months) != 1:
+        raise AuditError("recovered roster CSV month ambiguous")
+    return next(iter(months)), len(symbols)
+
+
+def _audit_web_capture(archive_dir: Path, record: dict[str, Any]) -> int:
+    body_digest = str(record.get("body_sha256", ""))
+    if re.fullmatch(r"[0-9a-f]{64}", body_digest) is None:
+        raise AuditError("web archive capture digest missing")
+    raw_name = record.get("raw_filename")
+    candidates = (
+        [archive_dir / str(raw_name)]
+        if isinstance(raw_name, str) and raw_name
+        else [
+            archive_dir / f"{body_digest}{suffix}" for suffix in (".raw", ".csv", ".gz")
+        ]
+    )
+    raw_path = next((path for path in candidates if path.is_file()), None)
+    if raw_path is None:
+        raise AuditError("web archive capture raw file missing")
+    raw = raw_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != body_digest:
+        raise AuditError("web archive capture digest mismatch")
+    body = raw
+    if raw[:2] == b"\x1f\x8b":
+        try:
+            body = gzip.decompress(raw)
+        except OSError:
+            raise AuditError("web archive capture gzip invalid") from None
+    try:
+        lines = [line for line in body.decode("utf-8-sig").splitlines() if line.strip()]
+    except UnicodeDecodeError:
+        raise AuditError("web archive capture decode invalid") from None
+    if len(lines) < 2:
+        raise AuditError("web archive capture rows missing")
+    return len(lines) - 1
+
+
 def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
     root: Path, research_dir: Path
 ) -> dict[str, Any]:
@@ -1040,8 +1185,9 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
             try:
                 payload = json.loads(path.read_text())
             except (OSError, ValueError):
-                statuses_by_year[path.stem[:4]]["invalid_json"] += 1
-                continue
+                raise AuditError("monthly roster receipt unreadable") from None
+            if not isinstance(payload, dict):
+                raise AuditError("monthly roster receipt invalid")
             status = str(payload.get("status", "<missing>"))
             statuses_by_year[path.stem[:4]][status] += 1
             if "pdf_sha256" in payload:
@@ -1053,19 +1199,26 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
         if nested.exists():
             try:
                 payload = json.loads(nested.read_text())
-                if "pdf_sha256" in payload:
-                    pdf_digests.add(str(payload["pdf_sha256"]))
-                if payload.get("status") == "full_dated_report":
-                    dated_months.add("2014-02")
-                    symbol_counts["2014-02"] = len(payload.get("symbols", []))
             except (OSError, ValueError):
-                pass
+                raise AuditError("nested roster receipt unreadable") from None
+            if not isinstance(payload, dict):
+                raise AuditError("nested roster receipt invalid")
+            if "pdf_sha256" in payload:
+                pdf_digests.add(str(payload["pdf_sha256"]))
+            if payload.get("status") == "full_dated_report":
+                dated_months.add("2014-02")
+                symbol_counts["2014-02"] = len(payload.get("symbols", []))
         for path in sorted(monthly.glob("*.csv")):
             if re.fullmatch(r"[0-9a-f]{64}\.csv", path.name):
-                text = path.read_text(errors="replace").splitlines()
-                if text and "Symbol" in text[0]:
-                    dated_months.add("2013-04")
-                    symbol_counts["2013-04"] = max(0, len(text) - 1)
+                month, count = _audit_recovered_roster_csv(path)
+                dated_months.add(month)
+                symbol_counts[month] = count
+        for digest in pdf_digests:
+            pdf_path = monthly / f"{digest}.pdf"
+            if not pdf_path.is_file():
+                raise AuditError("monthly roster PDF missing")
+            if hashlib.sha256(pdf_path.read_bytes()).hexdigest() != digest:
+                raise AuditError("monthly roster PDF digest mismatch")
         pdfs = {p.name[: -len(".pdf")] for p in monthly.glob("*.pdf")}
     else:
         pdfs = set()
@@ -1093,29 +1246,10 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
             try:
                 record = json.loads(path.read_text())
             except (OSError, ValueError):
+                raise AuditError("web archive capture receipt unreadable") from None
+            if not isinstance(record, dict) or "captured_at" not in record:
                 continue
-            if "captured_at" not in record:
-                continue
-            raw_name = record.get("raw_filename")
-            row_count = None
-            if raw_name:
-                raw_path = archive_dir / raw_name
-                if raw_path.exists():
-                    body = raw_path.read_bytes()
-                    if body[:2] == b"\x1f\x8b":
-                        try:
-                            body = gzip.decompress(body)
-                        except OSError:
-                            body = b""
-                    try:
-                        lines = [
-                            line
-                            for line in body.decode("utf-8-sig").splitlines()
-                            if line.strip()
-                        ]
-                        row_count = max(0, len(lines) - 1)
-                    except UnicodeDecodeError:
-                        row_count = None
+            row_count = _audit_web_capture(archive_dir, record)
             captures.append(
                 {
                     "captured_at": str(record.get("captured_at")),
@@ -1130,12 +1264,18 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
         for path in sorted(same_session_dir.glob("*.json")):
             try:
                 payload = json.loads(path.read_text())
-                raw = base64.b64decode(payload["nifty500_source_csv_base64"])
-                rows = _decode_csv_payload(raw)
-                same_sessions.append(str(payload.get("session")))
-                same_members.add(len(rows))
+                raw = base64.b64decode(
+                    payload["nifty500_source_csv_base64"], validate=True
+                )
             except (OSError, ValueError, KeyError):
-                continue
+                raise AuditError("same-session snapshot unreadable") from None
+            if hashlib.sha256(raw).hexdigest() != payload.get("nifty500_source_sha256"):
+                raise AuditError("same-session snapshot digest mismatch")
+            rows = _decode_csv_payload(raw)
+            if not rows:
+                raise AuditError("same-session snapshot empty")
+            same_sessions.append(str(payload.get("session")))
+            same_members.add(len(rows))
     pit_dir = root / "universe_snapshots" / "point-in-time"
     pit_rows: list[dict[str, Any]] = []
     if pit_dir.exists():
@@ -1143,7 +1283,9 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
             try:
                 payload = json.loads(path.read_text())
             except (OSError, ValueError):
-                continue
+                raise AuditError("point-in-time snapshot unreadable") from None
+            if not isinstance(payload, dict):
+                raise AuditError("point-in-time snapshot invalid")
             pit_rows.append(
                 {
                     "date": path.stem,
@@ -1169,31 +1311,38 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
             continue
         try:
             payload = json.loads(path.read_text())
-            raw = base64.b64decode(payload[label + "_source_csv_base64"])
-            digest = hashlib.sha256(raw).hexdigest()
-            rows = _decode_csv_payload(raw)
-            current[f"{name}:{label}"] = {
-                "rows": len(rows),
-                "unique_symbols": len({r.get("Symbol") for r in rows}),
-                "unique_isins": len({r.get("ISIN Code") for r in rows}),
-                "nonempty_industry": sum(
-                    bool(str(r.get("Industry") or "").strip()) for r in rows
-                ),
-                "distinct_industry_labels": len(
-                    {str(r.get("Industry") or "").strip() for r in rows}
-                ),
-                "digest_matches": digest == payload.get(label + "_source_sha256"),
-                "retrieved_at": payload.get("retrieved_at"),
-                "window_start": payload.get("window_start"),
-                "window_end": payload.get("window_end"),
-                "session": payload.get("session"),
-            }
+            if not isinstance(payload, dict):
+                raise ValueError
+            raw = base64.b64decode(payload[label + "_source_csv_base64"], validate=True)
         except (OSError, ValueError, KeyError):
-            continue
+            raise AuditError("current snapshot unreadable") from None
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != payload.get(label + "_source_sha256"):
+            raise AuditError("current snapshot digest mismatch")
+        rows = _decode_csv_payload(raw)
+        current[f"{name}:{label}"] = {
+            "rows": len(rows),
+            "unique_symbols": len({r.get("Symbol") for r in rows}),
+            "unique_isins": len({r.get("ISIN Code") for r in rows}),
+            "nonempty_industry": sum(
+                bool(str(r.get("Industry") or "").strip()) for r in rows
+            ),
+            "distinct_industry_labels": len(
+                {str(r.get("Industry") or "").strip() for r in rows}
+            ),
+            "digest_matches": True,
+            "retrieved_at": payload.get("retrieved_at"),
+            "window_start": payload.get("window_start"),
+            "window_end": payload.get("window_end"),
+            "session": payload.get("session"),
+        }
     notices_path = research_dir / "historical_membership_notices.csv"
     notices: dict[str, Any] = {}
     if notices_path.exists():
-        rows = list(csv.DictReader(notices_path.open()))
+        try:
+            rows = list(csv.DictReader(notices_path.open()))
+        except OSError:
+            raise AuditError("membership notices unreadable") from None
         by_index = Counter(row["index"] for row in rows)
         states = Counter(row["state_change"] for row in rows)
         notices = {
@@ -1210,7 +1359,10 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
     daily_path = research_dir / "membership_daily_coverage.csv"
     daily: dict[str, Any] = {}
     if daily_path.exists():
-        rows = list(csv.DictReader(daily_path.open()))
+        try:
+            rows = list(csv.DictReader(daily_path.open()))
+        except OSError:
+            raise AuditError("membership daily coverage unreadable") from None
         for universe in sorted({row["universe"] for row in rows}):
             subset = [row for row in rows if row["universe"] == universe]
             daily[universe] = {
@@ -1350,6 +1502,30 @@ def _parse_index_rows(raw_response: str, kind: str) -> tuple[list[date], int]:
     return dates, bad
 
 
+def _validated_index_rows(
+    entry: object, kind: str, context: str
+) -> tuple[list[date], str]:
+    if not isinstance(entry, dict):
+        raise AuditError(f"{context} entry invalid")
+    raw = entry.get("raw_response")
+    if not isinstance(raw, str) or not raw:
+        raise AuditError(f"{context} raw response missing")
+    if hashlib.sha256(raw.encode()).hexdigest() != entry.get("sha256"):
+        raise AuditError(f"{context} digest mismatch")
+    kind_use = (
+        "tri"
+        if kind == "tri" or (kind == "price_or_tri" and "TotalReturnsIndex" in raw)
+        else "price"
+    )
+    parsed, misses = _parse_index_rows(raw, kind_use)
+    if misses or not parsed:
+        raise AuditError(f"{context} parse invalid")
+    row_count = entry.get("row_count")
+    if type(row_count) is not int or row_count != len(parsed):
+        raise AuditError(f"{context} row count mismatch")
+    return parsed, kind_use
+
+
 def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
     root: Path, official_index_dir: Path | None
 ) -> dict[str, Any]:
@@ -1365,22 +1541,26 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
         try:
             payload = json.loads(path.read_text())
         except (OSError, ValueError):
-            verified[label] = {"present": True, "valid": False}
-            continue
+            raise AuditError("verified index receipt unreadable") from None
+        if not isinstance(payload, dict):
+            raise AuditError("verified index receipt invalid")
+        if payload.get("schema") != "official-nifty500-price-warmup@v1":
+            raise AuditError("verified index receipt schema mismatch")
+        responses = payload.get("responses")
+        if not isinstance(responses, list) or not responses:
+            raise AuditError("verified index receipt responses missing")
         dates: list[date] = []
-        bad = 0
-        digest_mismatches = 0
-        count_mismatches = 0
-        responses = payload.get("responses", [])
         for response in responses:
-            raw = str(response.get("raw_response", ""))
-            if hashlib.sha256(raw.encode()).hexdigest() != response.get("sha256"):
-                digest_mismatches += 1
-            parsed, misses = _parse_index_rows(raw, "price")
+            if not isinstance(response, dict):
+                raise AuditError("verified index receipt entry invalid")
+            if not str(response.get("url", "")).startswith(
+                "https://www.nseindia.com/api/historicalOr/indicesHistory?"
+            ):
+                raise AuditError("verified index receipt url mismatch")
+            parsed, _kind = _validated_index_rows(
+                response, "price", "verified index receipt"
+            )
             dates.extend(parsed)
-            bad += misses
-            if "row_count" in response and response["row_count"] != len(parsed):
-                count_mismatches += 1
         unique = sorted(set(dates))
         verified[label] = {
             "present": True,
@@ -1391,12 +1571,12 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
             "min_date": str(unique[0]) if unique else None,
             "max_date": str(unique[-1]) if unique else None,
             "by_year": dict(sorted(Counter(str(day.year) for day in unique).items())),
-            "digest_mismatches": digest_mismatches,
-            "row_count_mismatches": count_mismatches,
-            "parse_errors": bad,
+            "digest_mismatches": 0,
+            "row_count_mismatches": 0,
+            "parse_errors": 0,
         }
     official: dict[str, Any] = {}
-    if official_index_dir is not None and official_index_dir.exists():
+    if official_index_dir is not None:
         for label, filename, kind in (
             ("price_2015_2026", "official_nifty500_price.json", "price"),
             ("tri_2015_2026", "official_nifty500_tri.json", "tri"),
@@ -1408,78 +1588,72 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
         ):
             path = official_index_dir / filename
             if not path.exists():
-                official[label] = {"present": False}
-                continue
+                raise AuditError("official index receipt missing")
             try:
                 payload = json.loads(path.read_text())
             except (OSError, ValueError):
-                official[label] = {"present": True, "valid": False}
-                continue
-            dates: list[date] = []
-            bad = 0
-            rows = 0
-            digest_mismatches = 0
-            count_mismatches = 0
+                raise AuditError("official index receipt unreadable") from None
             if label == "special_session":
-                raw = str(payload.get("raw_response", ""))
-                if (
-                    "sha256" in payload
-                    and hashlib.sha256(raw.encode()).hexdigest() != payload["sha256"]
+                if not isinstance(payload, dict):
+                    raise AuditError("special session receipt invalid")
+                raw = payload.get("raw_response")
+                if not isinstance(raw, str) or not raw:
+                    raise AuditError("special session response missing")
+                if hashlib.sha256(raw.encode()).hexdigest() != payload.get("sha256"):
+                    raise AuditError("special session digest mismatch")
+                if not str(payload.get("url", "")).startswith(
+                    "https://nsearchives.nseindia.com/content/indices/ind_close_all_"
                 ):
-                    digest_mismatches += 1
-                reader = csv.DictReader(io.StringIO(raw))
-                for csv_row in reader:
-                    if str(csv_row.get("Index Name", "")).strip() not in {
-                        "Nifty 500",
-                        "CNX 500",
-                    }:
-                        continue
-                    try:
-                        parsed_day = datetime.strptime(
-                            str(csv_row.get("Index Date")), "%d-%m-%Y"
-                        ).date()
-                    except ValueError:
-                        bad += 1
-                        continue
-                    dates.append(parsed_day)
-                    rows += 1
+                    raise AuditError("special session url mismatch")
+                rows = [
+                    row
+                    for row in csv.DictReader(io.StringIO(raw))
+                    if str(row.get("Index Name", "")).strip()
+                    in {"Nifty 500", "CNX 500"}
+                ]
+                if len(rows) != 1:
+                    raise AuditError("special session Nifty 500 row invalid")
+                try:
+                    day = datetime.strptime(
+                        str(rows[0].get("Index Date")), "%d-%m-%Y"
+                    ).date()
+                except ValueError:
+                    raise AuditError("special session date invalid") from None
                 official[label] = {
                     "present": True,
                     "entries": 1,
-                    "rows": rows,
-                    "unique_dates": len(set(dates)),
-                    "min_date": str(min(dates)) if dates else None,
-                    "max_date": str(max(dates)) if dates else None,
-                    "by_year": dict(
-                        sorted(Counter(str(day.year) for day in set(dates)).items())
-                    ),
-                    "digest_mismatches": digest_mismatches,
+                    "rows": 1,
+                    "unique_dates": 1,
+                    "min_date": str(day),
+                    "max_date": str(day),
+                    "by_year": {str(day.year): 1},
+                    "digest_mismatches": 0,
                     "row_count_mismatches": 0,
-                    "parse_errors": bad,
+                    "parse_errors": 0,
                 }
                 continue
             entries = payload if isinstance(payload, list) else [payload]
+            if not entries:
+                raise AuditError("official index receipt entries missing")
+            dates: list[date] = []
+            rows = 0
             for entry in entries:
-                raw = ""
-                if isinstance(entry, dict) and "raw_response" in entry:
-                    raw = str(entry["raw_response"])
-                    if (
-                        "sha256" in entry
-                        and hashlib.sha256(raw.encode()).hexdigest() != entry["sha256"]
-                    ):
-                        digest_mismatches += 1
-                    kind_use = (
-                        "tri"
-                        if kind == "tri"
-                        or (kind == "price_or_tri" and "TotalReturnsIndex" in raw)
-                        else "price"
-                    )
-                    parsed, misses = _parse_index_rows(raw, kind_use)
-                    dates.extend(parsed)
-                    rows += len(parsed)
-                    bad += misses
-                    if "row_count" in entry and entry["row_count"] != len(parsed):
-                        count_mismatches += 1
+                if not isinstance(entry, dict):
+                    raise AuditError("official index receipt entry invalid")
+                url = str(entry.get("url", ""))
+                if kind == "tri" and url != (
+                    "https://www.niftyindices.com/BackPage/getTotalReturnIndexString"
+                ):
+                    raise AuditError("official tri receipt url mismatch")
+                if kind == "price" and not url.startswith(
+                    "https://www.nseindia.com/api/historicalOr/indicesHistory?"
+                ):
+                    raise AuditError("official price receipt url mismatch")
+                parsed, _kind = _validated_index_rows(
+                    entry, kind, "official index receipt"
+                )
+                dates.extend(parsed)
+                rows += len(parsed)
             unique = sorted(set(dates))
             official[label] = {
                 "present": True,
@@ -1491,9 +1665,9 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
                 "by_year": dict(
                     sorted(Counter(str(day.year) for day in unique).items())
                 ),
-                "digest_mismatches": digest_mismatches,
-                "row_count_mismatches": count_mismatches,
-                "parse_errors": bad,
+                "digest_mismatches": 0,
+                "row_count_mismatches": 0,
+                "parse_errors": 0,
             }
     else:
         official = {"status": "official_index_directory_not_provided"}
@@ -1522,8 +1696,9 @@ def _audit_calendars(  # noqa: C901 - composed schedule inventory
         try:
             payload = json.loads(path.read_text())
         except (OSError, ValueError):
-            invalid += 1
-            continue
+            raise AuditError("calendar schedule unreadable") from None
+        if not isinstance(payload, dict):
+            raise AuditError("calendar schedule invalid")
         valid += 1
         sources[str(payload.get("source"))] += 1
         if payload.get("covered_from"):
@@ -1586,7 +1761,9 @@ def _audit_calendars(  # noqa: C901 - composed schedule inventory
     }
 
 
-def _audit_sector_industry(root: Path, research_dir: Path) -> dict[str, Any]:
+def _audit_sector_industry(  # noqa: C901 - explicit aggregate inputs
+    root: Path, research_dir: Path
+) -> dict[str, Any]:
     industry_path = research_dir / "industry_archive_audit_v1.json"
     month_end_path = research_dir / "industry_month_end_v1.json"
     output: dict[str, Any] = {
@@ -1596,53 +1773,61 @@ def _audit_sector_industry(root: Path, research_dir: Path) -> dict[str, Any]:
     if industry_path.exists():
         try:
             payload = json.loads(industry_path.read_text())
-            months = payload.get("months", {})
-            verified = [
-                m
-                for m, row in sorted(months.items())
-                if isinstance(row, dict) and "gap" not in row
-            ]
-            gaps = [
-                m
-                for m, row in sorted(months.items())
-                if isinstance(row, dict) and "gap" in row
-            ]
-            output["archive_audit"] = {
-                "use": payload.get("use"),
-                "publication_dates_verified": payload.get("publication_dates_verified"),
-                "months_total": len(months),
-                "verified_months": len(verified),
-                "gap_months": len(gaps),
-                "verified_min": min(verified) if verified else None,
-                "verified_max": max(verified) if verified else None,
-                "gap_min": min(gaps) if gaps else None,
-                "gap_max": max(gaps) if gaps else None,
-                "verified_ranges": _month_ranges(sorted(verified)),
-                "gap_ranges": _month_ranges(sorted(gaps)),
-                "gap_counts": dict(
-                    sorted(
-                        Counter(
-                            str(row.get("gap"))
-                            for row in months.values()
-                            if isinstance(row, dict) and "gap" in row
-                        ).items()
-                    )
-                ),
-            }
+            if not isinstance(payload, dict):
+                raise ValueError
         except (OSError, ValueError):
-            output["archive_audit"] = {"valid": False}
+            raise AuditError("industry archive audit unreadable") from None
+        months = payload.get("months", {})
+        if not isinstance(months, dict):
+            raise AuditError("industry archive audit invalid")
+        verified = [
+            m
+            for m, row in sorted(months.items())
+            if isinstance(row, dict) and "gap" not in row
+        ]
+        gaps = [
+            m
+            for m, row in sorted(months.items())
+            if isinstance(row, dict) and "gap" in row
+        ]
+        output["archive_audit"] = {
+            "use": payload.get("use"),
+            "publication_dates_verified": payload.get("publication_dates_verified"),
+            "months_total": len(months),
+            "verified_months": len(verified),
+            "gap_months": len(gaps),
+            "verified_min": min(verified) if verified else None,
+            "verified_max": max(verified) if verified else None,
+            "gap_min": min(gaps) if gaps else None,
+            "gap_max": max(gaps) if gaps else None,
+            "verified_ranges": _month_ranges(sorted(verified)),
+            "gap_ranges": _month_ranges(sorted(gaps)),
+            "gap_counts": dict(
+                sorted(
+                    Counter(
+                        str(row.get("gap"))
+                        for row in months.values()
+                        if isinstance(row, dict) and "gap" in row
+                    ).items()
+                )
+            ),
+        }
     if month_end_path.exists():
         try:
             payload = json.loads(month_end_path.read_text())
-            months = payload.get("months", {})
-            keys = sorted(months)
-            output["month_end_binding"] = {
-                "months": len(keys),
-                "min_month": keys[0] if keys else None,
-                "max_month": keys[-1] if keys else None,
-            }
+            if not isinstance(payload, dict):
+                raise ValueError
         except (OSError, ValueError):
-            output["month_end_binding"] = {"valid": False}
+            raise AuditError("industry month-end binding unreadable") from None
+        months = payload.get("months", {})
+        if not isinstance(months, dict):
+            raise AuditError("industry month-end binding invalid")
+        keys = sorted(months)
+        output["month_end_binding"] = {
+            "months": len(keys),
+            "min_month": keys[0] if keys else None,
+            "max_month": keys[-1] if keys else None,
+        }
     monthly = root / "universe_snapshots" / "official-nifty500-monthly"
     if monthly.exists():
         has_early_industry = False
@@ -1790,28 +1975,48 @@ def _coverage_csv_rows(  # noqa: C901 - explicit year-by-year matrix
     return rows
 
 
-def run_audit(
+def run_audit(  # noqa: C901 - explicit path validation and family aggregation
     data_root: Path,
     *,
     legacy_cache: Path | None = None,
     official_index_dir: Path | None = None,
     research_dir: Path | None = None,
 ) -> dict[str, Any]:
-    root = data_root.resolve()
+    root = data_root.expanduser().resolve()
     if not root.is_dir():
         raise ValueError("data root must be an existing directory")
+    required_paths = (
+        root / "bhavcopy-raw" / "source=nse-cm",
+        root / "adjusted_daily",
+        root / "corporate-actions" / "source=nse",
+        root / "universe_snapshots",
+        root / "backfill",
+        root / "calendar-schedules" / "sha256",
+    )
+    if any(not path.is_dir() for path in required_paths):
+        raise AuditError("required retained data family directory missing")
+    cache_path: Path | None = None
+    if legacy_cache is not None:
+        cache_path = legacy_cache.expanduser().resolve()
+        if not cache_path.is_dir():
+            raise ValueError("legacy cache must be an existing directory")
+    official_path: Path | None = None
+    if official_index_dir is not None:
+        official_path = official_index_dir.expanduser().resolve()
+        if not official_path.is_dir():
+            raise ValueError("official index directory must be an existing directory")
     research = (
-        research_dir.resolve()
+        research_dir.expanduser().resolve()
         if research_dir is not None
         else Path(__file__).resolve().parent
     )
+    if not research.is_dir():
+        raise ValueError("research directory must be an existing directory")
     raw_root, root_states, root_hashes = _audit_raw_root(root)
     cache_output: dict[str, Any]
     cache_only: dict[str, dict[str, Any]]
-    if legacy_cache is not None and legacy_cache.is_dir():
-        cache_output, cache_only = _audit_legacy_cache(
-            legacy_cache.resolve(), root_hashes
-        )
+    if cache_path is not None:
+        cache_output, cache_only = _audit_legacy_cache(cache_path, root_hashes)
     else:
         cache_output = {
             "status": "not_provided",
@@ -1829,8 +2034,8 @@ def run_audit(
             _merge_year_state(state, cache_only[year])
         combined_years[year] = _finalize_year_state(state)
     combined_session_dates = set(root_hashes)
-    if legacy_cache is not None and legacy_cache.is_dir():
-        for folder in sorted(legacy_cache.resolve().glob("raw-*")):
+    if cache_path is not None:
+        for folder in sorted(cache_path.glob("raw-*")):
             for path in folder.glob("*.zip"):
                 if re.fullmatch(r"\d{4}-\d{2}-\d{2}", path.stem):
                     combined_session_dates.add(path.stem)
@@ -1846,6 +2051,21 @@ def run_audit(
             }
         ),
         "unique_session_dates": len(combined_session_dates),
+        "verification": {
+            "root_sidecar_digest_verified_sessions": len(root_hashes),
+            "cache_manifest_verified_zips": cache_output.get(
+                "manifest_verification", {}
+            ).get("matched", 0),
+            "cache_fetch_log_verified_zips": cache_output.get(
+                "fetch_log_digest_verification", {}
+            ).get("matched", 0),
+            "overlap_root_sha256_matches": cache_output.get(
+                "overlap_with_data_root", {}
+            ).get("matching_sha256", 0),
+            "cache_only_sessions_without_provider_sidecar": cache_output.get(
+                "overlap_with_data_root", {}
+            ).get("unique_sessions_outside_data_root", 0),
+        },
     }
     payload: dict[str, Any] = {
         "schema": SCHEMA,
@@ -1853,15 +2073,9 @@ def run_audit(
             "read_only": True,
             "inputs": {
                 "data_root": "provided",
-                "legacy_cache": (
-                    "provided"
-                    if legacy_cache is not None and legacy_cache.is_dir()
-                    else "not_provided"
-                ),
+                "legacy_cache": "provided" if cache_path else "not_provided",
                 "official_index_receipts": (
-                    "provided"
-                    if official_index_dir is not None and official_index_dir.is_dir()
-                    else "not_provided"
+                    "provided" if official_path else "not_provided"
                 ),
                 "research_dir": "provided",
             },
@@ -1876,15 +2090,52 @@ def run_audit(
             "combined": combined,
         },
         "adjusted_daily": _audit_adjusted_daily(root),
-        "corporate_actions": _audit_corporate_actions(root, legacy_cache),
+        "corporate_actions": _audit_corporate_actions(root, cache_path),
         "universe_snapshots": _audit_universe_snapshots(root, research),
-        "index_benchmarks": _audit_index_benchmarks(root, official_index_dir),
+        "index_benchmarks": _audit_index_benchmarks(root, official_path),
         "calendars": _audit_calendars(root, combined_session_dates),
         "sector_industry": _audit_sector_industry(root, research),
         "profile_warmup": _profile_warmup_table(sorted(combined_session_dates)),
     }
     payload["coverage_matrix"] = _coverage_csv_rows(payload)
     return payload
+
+
+def _validate_output_paths(
+    *,
+    data_root: Path,
+    legacy_cache: Path | None,
+    official_index_dir: Path | None,
+    research_dir: Path | None,
+    output_json: Path,
+    output_csv: Path,
+) -> None:
+    out_json = output_json.expanduser().resolve(strict=False)
+    out_csv = output_csv.expanduser().resolve(strict=False)
+    if out_json == out_csv:
+        raise ValueError("output paths must differ")
+    protected_roots = [data_root.expanduser().resolve(strict=False)]
+    if legacy_cache is not None:
+        protected_roots.append(legacy_cache.expanduser().resolve(strict=False))
+    if official_index_dir is not None:
+        protected_roots.append(official_index_dir.expanduser().resolve(strict=False))
+    research = (
+        research_dir.expanduser().resolve(strict=False)
+        if research_dir is not None
+        else Path(__file__).resolve().parent
+    )
+    protected_files = {
+        research / "industry_archive_audit_v1.json",
+        research / "industry_month_end_v1.json",
+        research / "historical_membership_notices.csv",
+        research / "membership_daily_coverage.csv",
+    }
+    for out in (out_json, out_csv):
+        for root_path in protected_roots:
+            if out == root_path or root_path in out.parents:
+                raise ValueError("output path must be outside input storage roots")
+        if out in protected_files:
+            raise ValueError("output path must not overwrite research input")
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -1914,13 +2165,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-json", required=True)
     parser.add_argument("--output-csv", required=True)
     args = parser.parse_args(argv)
+    data_root = Path(args.data_root)
+    legacy_cache = Path(args.legacy_cache) if args.legacy_cache else None
+    official_index_dir = (
+        Path(args.official_index_dir) if args.official_index_dir else None
+    )
+    research_dir = Path(args.research_dir) if args.research_dir else None
+    _validate_output_paths(
+        data_root=data_root,
+        legacy_cache=legacy_cache,
+        official_index_dir=official_index_dir,
+        research_dir=research_dir,
+        output_json=Path(args.output_json),
+        output_csv=Path(args.output_csv),
+    )
     payload = run_audit(
-        Path(args.data_root),
-        legacy_cache=Path(args.legacy_cache) if args.legacy_cache else None,
-        official_index_dir=(
-            Path(args.official_index_dir) if args.official_index_dir else None
-        ),
-        research_dir=Path(args.research_dir) if args.research_dir else None,
+        data_root,
+        legacy_cache=legacy_cache,
+        official_index_dir=official_index_dir,
+        research_dir=research_dir,
     )
     _write_json(Path(args.output_json), payload)
     _write_csv(Path(args.output_csv), payload["coverage_matrix"])
