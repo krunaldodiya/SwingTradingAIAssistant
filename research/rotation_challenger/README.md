@@ -1,5 +1,16 @@
 # Rotation research reproduction
 
+## Unified research profile selector
+
+The permanent seven-profile catalog is exposed by
+`research-profiles` / `python -m swing_trading_ai_assistant.historical_evaluation.research_profiles_cli`:
+Swing Growth V3, Swing Growth V4, Fast, Breadth, Defensive, Rank-First Daily
+and Selective Sizing (Dynamic Sizing alias). Buffered Breadth and older
+walk-forward options remain available with `list --legacy`; V5 is excluded from
+the seven core choices and this study. See
+[docs/workflows/research-profiles.md](../../docs/workflows/research-profiles.md)
+for discovery, fixture execution, configuration and report persistence.
+
 ## Default daily research comparison
 
 [Selective sizing](delivery_april_replay_v1.md) is the primary offline research comparison. Rank-First Daily with weak-market retention remains the control. Run from the repository root.
@@ -9,6 +20,34 @@ PYTHONPATH=.:src .venv/bin/python research/rotation_challenger/delivery_notice_s
 ```
 
 Use `--profile daily` to put the control first. Both views compare 12 distinct histories after checking the 4 repeated controls. The latest 3-notice correction comes first for each profile, followed by the earlier 2-notice correction and frozen history. Use `--legacy` to reproduce the earlier 8-row report. Neither profile meets the 25% drawdown ceiling. This selection leaves the scheduled paper planner and live account unchanged.
+
+## Pooled whole-account Selective Sizing comparison
+
+The distinct combined research profile is `selective-sizing-pooled` (original
+Selective Sizing ranking, weak-market protection, exit rules and sideways +
+elevated-volatility trigger, with one shared ledger and 95-100% objective). It
+is compared against `selective-sizing-rotating` (legacy rotating control) and
+`rank-first-daily` (matched control) in the fresh Nifty 500/Nifty 200 runner:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. .venv/bin/python \
+  research/rotation_challenger/selective_universe_comparison.py \
+  "$HOME/SwingTradingAIAssistantData" --output /tmp/selective-pooled.json
+PYTHONPATH=research/rotation_challenger:src:. .venv/bin/python \
+  research/rotation_challenger/selective_universe_report.py \
+  /tmp/selective-pooled.json
+```
+
+The generated `selective_sizing_pooled_comparison_v1.md`, CSV and JSON contain
+side-by-side performance, utilization, trigger audit, Q01 actual-fill proof and
+reconciliation checks. The report also consumes the corrected Nifty 500 panel
+run (`selective_corrected_comparison.py`, frozen capacity checkout first on
+`PYTHONPATH`) and the superseded `907723c2` deltas file. Issuer exposure is
+aggregated by verified NSE issuer code `ISIN[3:7]`; the static October 2026
+`Industry` snapshot is disclosed as the sector-cap proxy because no independent
+dated sector map is retained, so these runs remain exploratory reconstructed
+history, not point-in-time validation. No scheduled paper, broker or live
+change.
 
 ## Original rotation prototype
 
