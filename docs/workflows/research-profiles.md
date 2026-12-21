@@ -247,11 +247,13 @@ found zero exact 10→0→0→0
 windows in 2,949 eligible complete starts (3 end-of-sample censored, zero
 unknown scans; shortlist size 10 on 2,952/2,961 scans), so the conditional
 all-cash/first-basket replay was not estimated from an empty sample. Phase 1
-uses evening-weighted outcomes, reports funnel totals and censored end-of-sample
-orders separately, aligns next-open fills/missed entries with each decision
-evening, and reports matched-cell distinct cells, cell-days and evenings
-alongside evening-weighted and cell-equal means; actual liquidity partial fills
-are distinguished from reservations below the naive close-price target. The
+uses evening-weighted outcomes, includes the final decision evening's rows as
+censored/end_of_sample so cohort counts reconcile to the funnel, reports funnel
+totals and censored end-of-sample orders separately, aligns next-open
+fills/missed entries with each decision evening, and reports matched-cell
+distinct cells, cell-days and evenings alongside evening-weighted and cell-equal
+means; actual liquidity partial fills are distinguished from reservations below
+the naive close-price target, and filter-discard counts are labeled 25 bps. The
 frozen arms show no qualifying promotion; scanner arms E1–E4 failed
 their predeclared screen and altered-account paths that encounter unverified
 marks are reported `BLOCKED`, not zero. Disclosures: exploratory reconstructed

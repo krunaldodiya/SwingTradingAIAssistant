@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -321,10 +322,25 @@ def test_phase1_outcomes_matching_monthly_attribution_and_winners() -> None:
     arms = selection.build_experiment_arm_records(context)
     discard = selection.filter_discard_audit(context, records, arms, baseline["replay"])
     assert set(discard) == set(arms)
-    # Future-data leakage guard: changing a later scan does not alter an earlier
-    # scan record or its funnel (records are built synchronously per date).
-    before = selection.build_scan_records(context)
-    assert before[38]["shortlist"] == records[38]["shortlist"]
+    # Future-data leakage guard: actually mutate the final day's bars and
+    # confirm every earlier scan record is unchanged while the later record moves.
+    context2, names2 = _fixture(days_count=55, names_count=10)
+    last_day = context2.days[-1]
+    for name in names2:
+        series = context2.panel[0][name]
+        idx = series.date_to_idx[last_day]
+        bars = list(series.bars)
+        bars[idx] = replace(bars[idx], close=1.0, open=1.0, high=1.0, low=1.0)
+        context2.panel[0][name] = replace(series, bars=tuple(bars))
+    context2.rankings[54] = []
+    context2.orders[54] = {"breadth": {}}
+    original_records = selection.build_scan_records(context)
+    mutated_records = selection.build_scan_records(context2)
+    assert mutated_records[:-1] == original_records[:-1]
+    assert original_records[-1]["shortlist"]
+    assert mutated_records[-1]["shortlist"] == []
+    assert mutated_records[-1]["counts"] != original_records[-1]["counts"]
+    assert mutated_records[-1]["counts"]["safety_failed"] > 0
 
 
 def test_experimental_replay_matches_baseline_and_monthly_rule_is_isolated() -> None:
@@ -541,3 +557,156 @@ def test_selection_fingerprint_and_reference_validation_fails_closed() -> None:
     streak = selection._load_rotation_streak_reference()
     assert streak["source"] == "selective_rotation_allocations_v1.json"
     assert len(streak["streak_buckets_sha256"]) == 64
+
+
+def test_phase1_and_arm_last_evening_rows_reconcile_as_censored() -> None:
+    context, names = _fixture(days_count=12, names_count=10)
+    records = selection.build_scan_records(context)
+    baseline = selection.baseline_state(context, 25)
+    baseline50 = selection.baseline_state(context, 50)
+    baselines = {"25": baseline, "50": baseline50}
+    phase1 = selection.analyze_phase1_outcomes(context, records, baselines)
+    expected_shortlist_rows = sum(len(record["shortlist"]) for record in records)
+    for cost in ("25", "50"):
+        for horizon in ("5", "10", "20"):
+            stats = phase1["groups"]["final_shortlist"][cost][horizon]
+            assert sum(stats["status_counts"].values()) == expected_shortlist_rows
+            assert stats["status_counts"].get("censored", 0) >= len(
+                records[-1]["shortlist"]
+            )
+            assert stats["missed_reason_counts"].get("end_of_sample", 0) >= len(
+                records[-1]["shortlist"]
+            )
+    arm_outcomes = selection.evaluate_scanner_arm_outcomes(context, records, baselines)
+    for cost in ("25", "50"):
+        for horizon in ("5", "10", "20"):
+            stats = arm_outcomes["outcomes"][cost][horizon]
+            assert sum(stats["status_counts"].values()) == expected_shortlist_rows
+            assert stats["status_counts"].get("censored", 0) >= len(
+                records[-1]["shortlist"]
+            )
+
+
+def test_non_overlapping_retention_includes_trial_without_observations() -> None:
+    acc = selection._GroupAccumulator("final_shortlist", "25", 20)
+
+    def add(day_index: int, status: str, value: float | None = None) -> None:
+        acc.add(
+            day_index=day_index,
+            year=2025,
+            regime="sideways",
+            symbol=f"S{day_index}",
+            issuer=f"I{day_index}",
+            outcome={
+                "status": status,
+                "reason": "end_of_sample" if status == "censored" else None,
+                "net_return_pct": value,
+                "worst_close_return_pct": 0.0,
+                "max_drawdown_during_hold_pct": 0.0,
+                "path_missing": False,
+            },
+            entry={
+                "status": "filled" if status != "censored" else "censored",
+                "partial_fill": False,
+                "reserved_below_close_target": False,
+            },
+        )
+
+    add(0, "observed", 1.0)
+    add(5, "observed", 4.0)
+    add(21, "observed", 2.0)
+    add(42, "censored")
+    stats = acc.finish()
+    non_overlap = stats["non_overlapping"]
+    assert non_overlap["window_trials"] == 3
+    assert non_overlap["observations"] == 2
+    assert non_overlap["evenings"] == 2
+    assert non_overlap["mean_return_pct"] == pytest.approx(1.5)
+    assert non_overlap["status_counts"] == {"observed": 2, "censored": 1}
+
+
+def test_matched_cell_evening_weighting_distinct_counts(monkeypatch) -> None:
+    context, names = _fixture(days_count=2, names_count=10)
+    context.sectors = dict.fromkeys(names, "Industry 0")
+    context.prior_reference = lambda _symbol, _day: 1_000_000.0
+    values = {
+        (0, "S00"): 10.0,
+        (0, "S01"): 0.0,
+        (0, "S02"): 0.0,
+        (0, "S03"): 10.0,
+        (1, "S00"): 4.0,
+        (1, "S01"): 2.0,
+    }
+
+    def fake_entry_state(*_args, **_kwargs):
+        return {"status": "filled"}
+
+    def fake_outcome(_context, entry, *, decision_idx, horizon, stress):
+        _ = horizon, stress
+        return {
+            "status": "observed",
+            "reason": None,
+            "net_return_pct": values[(decision_idx, entry["symbol"])],
+            "worst_close_return_pct": 0.0,
+            "max_drawdown_during_hold_pct": 0.0,
+            "path_missing": False,
+            "partial_fill": False,
+        }
+
+    monkeypatch.setattr(selection, "_entry_state", fake_entry_state)
+    monkeypatch.setattr(selection, "_outcome_for_horizon", fake_outcome)
+    records = [
+        {
+            **_record(0, context.days[0], ["S00", "S02"]),
+            "next_10": ["S01", "S03"],
+            "raw_ranking": list(names),
+        },
+        {
+            **_record(1, context.days[1], ["S00"]),
+            "next_10": ["S01"],
+            "raw_ranking": list(names),
+        },
+    ]
+    baseline = SimpleNamespace(curve=[1.0, 1.0, 1.0])
+    baselines = {
+        "25": {"replay": baseline, "holdings_by_day": [set(), set()]},
+        "50": {"replay": baseline, "holdings_by_day": [set(), set()]},
+    }
+    phase1 = selection.analyze_phase1_outcomes(context, records, baselines)
+    matched = phase1["matched_industry_liquidity"]["25"]["5"]
+    assert matched["matched_distinct_cells"] == 2
+    assert matched["matched_cell_days"] == 3
+    assert matched["matched_evenings"] == 2
+    assert matched["mean_final_minus_next_pp"] == pytest.approx(1.0)
+    assert matched["cell_equal_weight_mean_final_minus_next_pp"] == pytest.approx(-2.0)
+    assert matched["cells_final_ahead"] == 1
+    assert matched["cell_days_final_ahead"] == 2
+    assert matched["final_unmatched"] == 0
+    assert matched["next_unmatched"] == 0
+
+
+def test_attempt_replay_unverified_mark_is_blocked(monkeypatch) -> None:
+    context, _names = _fixture(days_count=5, names_count=10)
+
+    def raise_mark(*_args, **_kwargs):
+        raise selection.delivery_reference_capacity.UnverifiedMark(
+            date(2025, 1, 2), "S00", "UNVERIFIED_GAP_MARK"
+        )
+
+    monkeypatch.setattr(selection, "run_custom_portfolio", raise_mark)
+    result = selection._attempt_replay(context, target_scale=0.9)
+    assert result["status"] == "BLOCKED"
+    assert "UnverifiedMark" in result["reason"]
+    assert "UNVERIFIED_GAP_MARK" in result["reason"]
+
+
+def test_filter_discard_audit_records_cost_basis() -> None:
+    context, _names = _fixture(days_count=20, names_count=10)
+    records = selection.build_scan_records(context)
+    arms = selection.build_experiment_arm_records(context)
+    baseline = selection.baseline_state(context, 25)
+    audit = selection.filter_discard_audit(
+        context, records, arms, baseline["replay"], cost_bps=25
+    )
+    assert audit
+    assert all(block["cost_bps"] == 25 for block in audit.values())

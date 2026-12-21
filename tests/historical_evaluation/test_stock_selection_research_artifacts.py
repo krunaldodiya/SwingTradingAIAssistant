@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import csv
 import hashlib
 import json
@@ -388,3 +389,35 @@ def test_stock_selection_csv_and_markdown_agree_with_json() -> None:
     assert any(
         row["year"] == "2026" and row["partial_2026"] == "True" for row in size_rows
     )
+
+
+def test_retained_evidence_validation_rejects_tampered_accounts_and_panel() -> None:
+    evidence = _load()
+    result = evidence["result"]
+    selection_cli.validate_retained_evidence_links(result)
+    tampered_accounts = copy.deepcopy(result)
+    tampered_accounts["reference_controls"]["accounts"]["rank-first-daily@0"][
+        "nav_sha256"
+    ] = "0" * 64
+    try:
+        selection_cli.validate_retained_evidence_links(tampered_accounts)
+    except ValueError as exc:
+        assert "reference controls" in str(exc)
+    else:
+        raise AssertionError("tampered reference account was accepted")
+    tampered_streak = copy.deepcopy(result)
+    tampered_streak["rotation_qualification_streak_reference"]["panels"] = []
+    try:
+        selection_cli.validate_retained_evidence_links(tampered_streak)
+    except ValueError as exc:
+        assert "streak" in str(exc)
+    else:
+        raise AssertionError("tampered qualification-streak reference was accepted")
+    tampered_panel = copy.deepcopy(result)
+    tampered_panel["context_sha256"] = "0" * 64
+    try:
+        selection_cli.validate_retained_evidence_links(tampered_panel)
+    except ValueError as exc:
+        assert "context_sha256" in str(exc)
+    else:
+        raise AssertionError("tampered panel context hash was accepted")

@@ -75,44 +75,46 @@ Outcomes are next executable open (session i+1) to the open 5/10/20 sessions lat
 
 | Cohort | Cost | H | Obs | Evenings | Mean net % | Median net % | Win % | Worst 5% mean % | Partial % | Reserved < close % | Missed/censored counts |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| final_shortlist | 25 | 5 | 28,837 | 2,954 | 0.0951 | 0.2720 | 48.80 | -7.611 | 0.00 | 86.53 | {'observed': 28837, 'missed': 564, 'censored': 177} |
-| final_shortlist | 25 | 10 | 28,680 | 2,949 | 0.5495 | 0.7145 | 50.18 | -10.182 | 0.00 | 86.53 | {'observed': 28680, 'missed': 564, 'censored': 334} |
-| final_shortlist | 25 | 20 | 28,386 | 2,939 | 1.4287 | 1.5462 | 52.06 | -13.981 | 0.00 | 86.53 | {'observed': 28386, 'missed': 564, 'censored': 628} |
-| final_shortlist | 50 | 5 | 28,809 | 2,954 | -0.1745 | -0.0008 | 46.44 | -7.857 | 0.00 | 85.48 | {'observed': 28809, 'missed': 592, 'censored': 177} |
-| final_shortlist | 50 | 10 | 28,652 | 2,949 | 0.2767 | 0.4426 | 48.55 | -10.420 | 0.00 | 85.48 | {'observed': 28652, 'missed': 592, 'censored': 334} |
-| final_shortlist | 50 | 20 | 28,358 | 2,939 | 1.1552 | 1.2747 | 50.91 | -14.212 | 0.00 | 85.48 | {'observed': 28358, 'missed': 592, 'censored': 628} |
-| next_10_eligible_alternatives | 25 | 5 | 28,076 | 2,935 | -0.0000 | 0.1846 | 48.76 | -6.808 | 0.00 | 87.21 | {'observed': 28076, 'missed': 333, 'censored': 62} |
-| next_10_eligible_alternatives | 25 | 10 | 28,015 | 2,930 | 0.4547 | 0.6330 | 51.13 | -9.210 | 0.00 | 87.21 | {'observed': 28015, 'missed': 333, 'censored': 123} |
-| next_10_eligible_alternatives | 25 | 20 | 27,866 | 2,920 | 1.2956 | 1.6374 | 53.73 | -12.487 | 0.00 | 87.21 | {'observed': 27866, 'missed': 333, 'censored': 272} |
-| next_10_eligible_alternatives | 50 | 5 | 28,064 | 2,935 | -0.2668 | -0.0826 | 46.12 | -7.056 | 0.00 | 86.18 | {'observed': 28064, 'missed': 345, 'censored': 62} |
-| next_10_eligible_alternatives | 50 | 10 | 28,003 | 2,930 | 0.1870 | 0.3635 | 49.40 | -9.452 | 0.00 | 86.18 | {'observed': 28003, 'missed': 345, 'censored': 123} |
-| next_10_eligible_alternatives | 50 | 20 | 27,854 | 2,920 | 1.0253 | 1.3763 | 52.50 | -12.721 | 0.00 | 86.18 | {'observed': 27854, 'missed': 345, 'censored': 272} |
-| raw_rank_1_10 | 25 | 5 | 28,889 | 2,954 | 0.0779 | 0.2546 | 48.59 | -7.754 | 0.00 | 85.44 | {'observed': 28889, 'missed': 529, 'censored': 178} |
-| raw_rank_1_10 | 25 | 10 | 28,726 | 2,949 | 0.5340 | 0.7421 | 50.05 | -10.295 | 0.00 | 85.44 | {'observed': 28726, 'missed': 529, 'censored': 341} |
-| raw_rank_1_10 | 25 | 20 | 28,420 | 2,939 | 1.4549 | 1.6330 | 52.09 | -14.066 | 0.00 | 85.44 | {'observed': 28420, 'missed': 529, 'censored': 647} |
-| raw_rank_1_10 | 50 | 5 | 28,864 | 2,954 | -0.1909 | -0.0241 | 46.30 | -8.000 | 0.00 | 84.50 | {'observed': 28864, 'missed': 554, 'censored': 178} |
-| raw_rank_1_10 | 50 | 10 | 28,701 | 2,949 | 0.2627 | 0.4711 | 48.47 | -10.533 | 0.00 | 84.50 | {'observed': 28701, 'missed': 554, 'censored': 341} |
-| raw_rank_1_10 | 50 | 20 | 28,395 | 2,939 | 1.1823 | 1.3679 | 50.97 | -14.296 | 0.00 | 84.50 | {'observed': 28395, 'missed': 554, 'censored': 647} |
-| raw_rank_11_20 | 25 | 5 | 28,914 | 2,953 | 0.0244 | 0.2668 | 48.88 | -7.212 | 0.00 | 85.41 | {'missed': 443, 'observed': 28914, 'censored': 98} |
-| raw_rank_11_20 | 25 | 10 | 28,826 | 2,948 | 0.4555 | 0.7434 | 51.26 | -9.857 | 0.00 | 85.41 | {'missed': 443, 'observed': 28826, 'censored': 186} |
-| raw_rank_11_20 | 25 | 20 | 28,654 | 2,938 | 1.2129 | 1.6567 | 53.36 | -13.448 | 0.00 | 85.41 | {'missed': 443, 'observed': 28654, 'censored': 358} |
-| raw_rank_11_20 | 50 | 5 | 28,907 | 2,953 | -0.2433 | -0.0029 | 46.53 | -7.458 | 0.00 | 84.26 | {'missed': 450, 'observed': 28907, 'censored': 98} |
-| raw_rank_11_20 | 50 | 10 | 28,819 | 2,948 | 0.1864 | 0.4741 | 49.55 | -10.096 | 0.00 | 84.26 | {'missed': 450, 'observed': 28819, 'censored': 186} |
-| raw_rank_11_20 | 50 | 20 | 28,647 | 2,938 | 0.9410 | 1.3845 | 52.26 | -13.679 | 0.00 | 84.26 | {'missed': 450, 'observed': 28647, 'censored': 358} |
-| raw_rank_21_50 | 25 | 5 | 80,583 | 2,915 | -0.0186 | 0.1836 | 48.62 | -7.972 | 0.00 | 86.20 | {'observed': 80583, 'missed': 1091, 'censored': 267} |
-| raw_rank_21_50 | 25 | 10 | 80,327 | 2,910 | 0.3246 | 0.6498 | 51.00 | -10.852 | 0.00 | 86.20 | {'observed': 80327, 'missed': 1091, 'censored': 523} |
-| raw_rank_21_50 | 25 | 20 | 79,802 | 2,900 | 0.9749 | 1.5091 | 53.02 | -14.834 | 0.00 | 86.20 | {'observed': 79802, 'missed': 1091, 'censored': 1048} |
-| raw_rank_21_50 | 50 | 5 | 80,563 | 2,915 | -0.2856 | -0.0815 | 45.87 | -8.218 | 0.00 | 85.16 | {'observed': 80563, 'missed': 1111, 'censored': 267} |
-| raw_rank_21_50 | 50 | 10 | 80,307 | 2,910 | 0.0568 | 0.3834 | 49.10 | -11.091 | 0.00 | 85.16 | {'observed': 80307, 'missed': 1111, 'censored': 523} |
-| raw_rank_21_50 | 50 | 20 | 79,782 | 2,900 | 0.7056 | 1.2375 | 51.77 | -15.063 | 0.00 | 85.16 | {'observed': 79782, 'missed': 1111, 'censored': 1048} |
-| raw_industry_displaced_top50 | 25 | 5 | 67,537 | 2,954 | -0.0189 | 0.1965 | 48.64 | -7.915 | 0.00 | 84.61 | {'observed': 67537, 'missed': 997, 'censored': 263} |
-| raw_industry_displaced_top50 | 25 | 10 | 67,303 | 2,949 | 0.3372 | 0.6595 | 51.04 | -10.713 | 0.00 | 84.61 | {'observed': 67303, 'missed': 997, 'censored': 497} |
-| raw_industry_displaced_top50 | 25 | 20 | 66,832 | 2,939 | 0.9949 | 1.5895 | 52.99 | -14.660 | 0.00 | 84.61 | {'observed': 66832, 'missed': 997, 'censored': 968} |
-| raw_industry_displaced_top50 | 50 | 5 | 67,527 | 2,954 | -0.2859 | -0.0752 | 46.08 | -8.161 | 0.00 | 83.55 | {'observed': 67527, 'missed': 1007, 'censored': 263} |
-| raw_industry_displaced_top50 | 50 | 10 | 67,293 | 2,949 | 0.0693 | 0.3907 | 49.23 | -10.953 | 0.00 | 83.55 | {'observed': 67293, 'missed': 1007, 'censored': 497} |
-| raw_industry_displaced_top50 | 50 | 20 | 66,822 | 2,939 | 0.7254 | 1.3240 | 51.84 | -14.890 | 0.00 | 83.55 | {'observed': 66822, 'missed': 1007, 'censored': 968} |
+| final_shortlist | 25 | 5 | 28,837 | 2,954 | 0.0951 | 0.2720 | 48.80 | -7.611 | 0.00 | 86.53 | {'observed': 28837, 'missed': 564, 'censored': 187} |
+| final_shortlist | 25 | 10 | 28,680 | 2,949 | 0.5495 | 0.7145 | 50.18 | -10.182 | 0.00 | 86.53 | {'observed': 28680, 'missed': 564, 'censored': 344} |
+| final_shortlist | 25 | 20 | 28,386 | 2,939 | 1.4287 | 1.5462 | 52.06 | -13.981 | 0.00 | 86.53 | {'observed': 28386, 'missed': 564, 'censored': 638} |
+| final_shortlist | 50 | 5 | 28,809 | 2,954 | -0.1745 | -0.0008 | 46.44 | -7.857 | 0.00 | 85.48 | {'observed': 28809, 'missed': 592, 'censored': 187} |
+| final_shortlist | 50 | 10 | 28,652 | 2,949 | 0.2767 | 0.4426 | 48.55 | -10.420 | 0.00 | 85.48 | {'observed': 28652, 'missed': 592, 'censored': 344} |
+| final_shortlist | 50 | 20 | 28,358 | 2,939 | 1.1552 | 1.2747 | 50.91 | -14.212 | 0.00 | 85.48 | {'observed': 28358, 'missed': 592, 'censored': 638} |
+| next_10_eligible_alternatives | 25 | 5 | 28,076 | 2,935 | -0.0000 | 0.1846 | 48.76 | -6.808 | 0.00 | 87.21 | {'observed': 28076, 'missed': 333, 'censored': 72} |
+| next_10_eligible_alternatives | 25 | 10 | 28,015 | 2,930 | 0.4547 | 0.6330 | 51.13 | -9.210 | 0.00 | 87.21 | {'observed': 28015, 'missed': 333, 'censored': 133} |
+| next_10_eligible_alternatives | 25 | 20 | 27,866 | 2,920 | 1.2956 | 1.6374 | 53.73 | -12.487 | 0.00 | 87.21 | {'observed': 27866, 'missed': 333, 'censored': 282} |
+| next_10_eligible_alternatives | 50 | 5 | 28,064 | 2,935 | -0.2668 | -0.0826 | 46.12 | -7.056 | 0.00 | 86.18 | {'observed': 28064, 'missed': 345, 'censored': 72} |
+| next_10_eligible_alternatives | 50 | 10 | 28,003 | 2,930 | 0.1870 | 0.3635 | 49.40 | -9.452 | 0.00 | 86.18 | {'observed': 28003, 'missed': 345, 'censored': 133} |
+| next_10_eligible_alternatives | 50 | 20 | 27,854 | 2,920 | 1.0253 | 1.3763 | 52.50 | -12.721 | 0.00 | 86.18 | {'observed': 27854, 'missed': 345, 'censored': 282} |
+| raw_rank_1_10 | 25 | 5 | 28,889 | 2,954 | 0.0779 | 0.2546 | 48.59 | -7.754 | 0.00 | 85.44 | {'observed': 28889, 'missed': 529, 'censored': 188} |
+| raw_rank_1_10 | 25 | 10 | 28,726 | 2,949 | 0.5340 | 0.7421 | 50.05 | -10.295 | 0.00 | 85.44 | {'observed': 28726, 'missed': 529, 'censored': 351} |
+| raw_rank_1_10 | 25 | 20 | 28,420 | 2,939 | 1.4549 | 1.6330 | 52.09 | -14.066 | 0.00 | 85.44 | {'observed': 28420, 'missed': 529, 'censored': 657} |
+| raw_rank_1_10 | 50 | 5 | 28,864 | 2,954 | -0.1909 | -0.0241 | 46.30 | -8.000 | 0.00 | 84.50 | {'observed': 28864, 'missed': 554, 'censored': 188} |
+| raw_rank_1_10 | 50 | 10 | 28,701 | 2,949 | 0.2627 | 0.4711 | 48.47 | -10.533 | 0.00 | 84.50 | {'observed': 28701, 'missed': 554, 'censored': 351} |
+| raw_rank_1_10 | 50 | 20 | 28,395 | 2,939 | 1.1823 | 1.3679 | 50.97 | -14.296 | 0.00 | 84.50 | {'observed': 28395, 'missed': 554, 'censored': 657} |
+| raw_rank_11_20 | 25 | 5 | 28,914 | 2,953 | 0.0244 | 0.2668 | 48.88 | -7.212 | 0.00 | 85.41 | {'missed': 443, 'observed': 28914, 'censored': 108} |
+| raw_rank_11_20 | 25 | 10 | 28,826 | 2,948 | 0.4555 | 0.7434 | 51.26 | -9.857 | 0.00 | 85.41 | {'missed': 443, 'observed': 28826, 'censored': 196} |
+| raw_rank_11_20 | 25 | 20 | 28,654 | 2,938 | 1.2129 | 1.6567 | 53.36 | -13.448 | 0.00 | 85.41 | {'missed': 443, 'observed': 28654, 'censored': 368} |
+| raw_rank_11_20 | 50 | 5 | 28,907 | 2,953 | -0.2433 | -0.0029 | 46.53 | -7.458 | 0.00 | 84.26 | {'missed': 450, 'observed': 28907, 'censored': 108} |
+| raw_rank_11_20 | 50 | 10 | 28,819 | 2,948 | 0.1864 | 0.4741 | 49.55 | -10.096 | 0.00 | 84.26 | {'missed': 450, 'observed': 28819, 'censored': 196} |
+| raw_rank_11_20 | 50 | 20 | 28,647 | 2,938 | 0.9410 | 1.3845 | 52.26 | -13.679 | 0.00 | 84.26 | {'missed': 450, 'observed': 28647, 'censored': 368} |
+| raw_rank_21_50 | 25 | 5 | 80,583 | 2,915 | -0.0186 | 0.1836 | 48.62 | -7.972 | 0.00 | 86.20 | {'observed': 80583, 'missed': 1091, 'censored': 297} |
+| raw_rank_21_50 | 25 | 10 | 80,327 | 2,910 | 0.3246 | 0.6498 | 51.00 | -10.852 | 0.00 | 86.20 | {'observed': 80327, 'missed': 1091, 'censored': 553} |
+| raw_rank_21_50 | 25 | 20 | 79,802 | 2,900 | 0.9749 | 1.5091 | 53.02 | -14.834 | 0.00 | 86.20 | {'observed': 79802, 'missed': 1091, 'censored': 1078} |
+| raw_rank_21_50 | 50 | 5 | 80,563 | 2,915 | -0.2856 | -0.0815 | 45.87 | -8.218 | 0.00 | 85.16 | {'observed': 80563, 'missed': 1111, 'censored': 297} |
+| raw_rank_21_50 | 50 | 10 | 80,307 | 2,910 | 0.0568 | 0.3834 | 49.10 | -11.091 | 0.00 | 85.16 | {'observed': 80307, 'missed': 1111, 'censored': 553} |
+| raw_rank_21_50 | 50 | 20 | 79,782 | 2,900 | 0.7056 | 1.2375 | 51.77 | -15.063 | 0.00 | 85.16 | {'observed': 79782, 'missed': 1111, 'censored': 1078} |
+| raw_industry_displaced_top50 | 25 | 5 | 67,537 | 2,954 | -0.0189 | 0.1965 | 48.64 | -7.915 | 0.00 | 84.61 | {'observed': 67537, 'missed': 997, 'censored': 288} |
+| raw_industry_displaced_top50 | 25 | 10 | 67,303 | 2,949 | 0.3372 | 0.6595 | 51.04 | -10.713 | 0.00 | 84.61 | {'observed': 67303, 'missed': 997, 'censored': 522} |
+| raw_industry_displaced_top50 | 25 | 20 | 66,832 | 2,939 | 0.9949 | 1.5895 | 52.99 | -14.660 | 0.00 | 84.61 | {'observed': 66832, 'missed': 997, 'censored': 993} |
+| raw_industry_displaced_top50 | 50 | 5 | 67,527 | 2,954 | -0.2859 | -0.0752 | 46.08 | -8.161 | 0.00 | 83.55 | {'observed': 67527, 'missed': 1007, 'censored': 288} |
+| raw_industry_displaced_top50 | 50 | 10 | 67,293 | 2,949 | 0.0693 | 0.3907 | 49.23 | -10.953 | 0.00 | 83.55 | {'observed': 67293, 'missed': 1007, 'censored': 522} |
+| raw_industry_displaced_top50 | 50 | 20 | 66,822 | 2,939 | 0.7254 | 1.3240 | 51.84 | -14.890 | 0.00 | 83.55 | {'observed': 66822, 'missed': 1007, 'censored': 993} |
 
 Matched industry × liquidity quintile comparisons (final shortlist minus next-10 eligible alternatives, same evening and cell). Headline mean is the equal-evening mean of each evening's mean matched cell gap; the cell-equal mean weights distinct cells equally, so both are shown with distinct cells, matched cell-days and matched evenings:
+
+The final decision evening's shortlist rows are included in each cohort as censored/end_of_sample outcomes so status counts reconcile to funnel selected_shortlist; tail-trimmed means use per-evening max(1, ceil(n×5%)) and max(1, ceil(n×1%)); decision-evening appearances are aligned with next-open fills in evening records, with no separate intraday first-appearance latency claim.
 
 | Cost | H | Distinct cells | Cell-days | Evenings | Mean final−next pp (evening-weighted) | Median pp (evening) | Cell-equal mean pp | Cells ahead | Cell-days ahead | Final/Next unmatched obs |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -143,12 +145,14 @@ Monthly FIFO attribution reconciles every month exactly to NAV change: existing-
 | 50 | winners | 600 | 7,813,570 | {'bear': 143, 'sideways': 110, 'rally': 347} | {'warmup': 41, 'elevated': 208, 'calm': 351} | 8.0 | 1.0 | 97.1 | 7.39 |
 | 50 | losers | 742 | -5,182,503 | {'rally': 447, 'sideways': 163, 'bear': 132} | {'warmup': 49, 'calm': 461, 'elevated': 232} | 8.0 | 1.0 | 82.8 | -1.52 |
 
-| Filter arm | Discarded trips | Discarded profitable trips | Discarded losing trips | Discarded net P&L ₹ | Discarded profitable P&L ₹ |
-|---|---:|---:|---:|---:|---:|
-| E1_trend_gate_removed | 203 | 105 | 98 | -13,238 | 485,137 |
-| E2_absolute_rank_only | 331 | 158 | 173 | 297,220 | 1,239,447 |
-| E3_median_block_strength_rank | 831 | 385 | 446 | 1,691,598 | 5,567,170 |
-| E4_volume_confirmation_gate | 636 | 302 | 334 | 2,369,759 | 4,797,353 |
+Filter-discard audit computed against the 25 bps baseline closed-trip replay:
+
+| Filter arm | Cost bps | Discarded trips | Discarded profitable trips | Discarded losing trips | Discarded net P&L ₹ | Discarded profitable P&L ₹ |
+|---|---:|---:|---:|---:|---:|---:|
+| E1_trend_gate_removed | 25 | 203 | 105 | 98 | -13,238 | 485,137 |
+| E2_absolute_rank_only | 25 | 331 | 158 | 173 | 297,220 | 1,239,447 |
+| E3_median_block_strength_rank | 25 | 831 | 385 | 446 | 1,691,598 | 5,567,170 |
+| E4_volume_confirmation_gate | 25 | 636 | 302 | 334 | 2,369,759 | 4,797,353 |
 
 ## Next experiments — frozen single-change arms, sizing and four accounts
 

@@ -64,27 +64,14 @@ def validate_recorded_fingerprints(
 def validate_retained_evidence_links(result: dict[str, Any]) -> None:  # noqa: C901
     controls = result.get("reference_controls")
     expected_controls = research._load_corrected_reference_controls()
-    if not isinstance(controls, dict):
-        raise ValueError("missing retained reference controls in partial result")
-    for field in ("source", "source_sha256", "v3_v4_source_sha256"):
-        if controls.get(field) != expected_controls.get(field):
-            raise ValueError(f"retained reference controls differ on {field}")
-    if set(controls.get("accounts", {})) != set(expected_controls["accounts"]):
-        raise ValueError("retained reference control accounts differ")
+    if not isinstance(controls, dict) or controls != expected_controls:
+        raise ValueError("retained reference controls differ from pinned source")
     streak = result.get("rotation_qualification_streak_reference")
     expected_streak = research._load_rotation_streak_reference()
-    if not isinstance(streak, dict):
-        raise ValueError("missing rotation qualification-streak reference")
-    for field in (
-        "source",
-        "source_sha256",
-        "streak_buckets_sha256",
-        "panels",
-    ):
-        if streak.get(field) != expected_streak.get(field):
-            raise ValueError(
-                f"rotation qualification-streak reference differs on {field}"
-            )
+    if not isinstance(streak, dict) or streak != expected_streak:
+        raise ValueError(
+            "rotation qualification-streak reference differs from pinned source"
+        )
     rotation_path = study.HERE / "selective_rotation_allocations_v1.json"
     if not rotation_path.is_file():
         raise FileNotFoundError("missing retained rotation evidence JSON")
@@ -171,7 +158,8 @@ def render(args: argparse.Namespace) -> int:
             "phase1_entry_exit": "next executable open i+1 to open i+1+H for H=5,10,20; modeled 25/50 bps delivery costs",
             "experimental_arms": "E1 trend gate removed; E2 absolute rank only; E3 median block strength rank; E4 volume confirmation gate; E5 target scale 0.90; all frozen in PRD before replay",
             "provenance": "source_fingerprints hash the recorded 78-module runtime closure; per-panel context metadata and full data-content hashes cover raw/adjusted bars, dated orders/rankings and action/lock/transfer records and match the retained rotation corrected evidence; retained controls and qualification-streak/ V3-V4 references are SHA-256 pinned",
-            "evening_records": "executed_fills are fills at the decision session's open from the prior review; next_open_fills are next-session fills for that decision evening's orders; missed_entries align next_open_fills with those orders; end-of-sample orders are separate censored_entries and monthly_censored_orders",
+            "evening_records": "executed_fills are fills at the decision session's open from the prior review; next_open_fills are next-session fills for that decision evening's orders; missed_entries align next_open_fills with those orders; end-of-sample orders are separate censored_entries and end_of_sample_censored_orders",
+            "phase1_outcomes": "evening-weighted outcomes include each final decision evening's selected rows as censored/end_of_sample; per-evening tail trims use max(1, ceil(n*5%)) and max(1, ceil(n*1%)); matched gaps report distinct cells, cell-days, evenings, evening-weighted and cell-equal means; filter-discard audit is against the 25 bps baseline closed-trip replay; decision-evening appearance is aligned with next-open fills but no separate intraday first-appearance statistic is estimated",
             "partial_fills": "partial fill means actual filled quantity was below reserved order quantity (for example liquidity participation clipping); reservation below the naive close-price target from fee/limit buffers is not labeled a partial fill",
             "isolation": "diagnostics/experiments only; no production strategy, scheduled paper, broker or live behavior change",
         },

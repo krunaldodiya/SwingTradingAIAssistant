@@ -18,6 +18,12 @@ def _fmt(value: Any, digits: int = 2, suffix: str = "") -> str:
     return str(value) + suffix
 
 
+def _csv_value(value: Any) -> Any:
+    if isinstance(value, (dict, list, tuple)):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"))
+    return value
+
+
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if not rows:
@@ -31,7 +37,9 @@ def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     with path.open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(
+            {key: _csv_value(value) for key, value in row.items()} for row in rows
+        )
 
 
 def phase0_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
@@ -280,6 +288,7 @@ def filter_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
         rows.append(
             {
                 "arm": arm,
+                "cost_bps": block.get("cost_bps"),
                 **block["counts"],
                 "discarded_net_pnl_inr": block["discarded_net_pnl_inr"],
                 "discarded_profitable_pnl_inr": block["discarded_profitable_pnl_inr"],
@@ -407,6 +416,8 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
         "",
         "Matched industry × liquidity quintile comparisons (final shortlist minus next-10 eligible alternatives, same evening and cell). Headline mean is the equal-evening mean of each evening's mean matched cell gap; the cell-equal mean weights distinct cells equally, so both are shown with distinct cells, matched cell-days and matched evenings:",
         "",
+        "The final decision evening's shortlist rows are included in each cohort as censored/end_of_sample outcomes so status counts reconcile to funnel selected_shortlist; tail-trimmed means use per-evening max(1, ceil(n×5%)) and max(1, ceil(n×1%)); decision-evening appearances are aligned with next-open fills in evening records, with no separate intraday first-appearance latency claim.",
+        "",
         "| Cost | H | Distinct cells | Cell-days | Evenings | Mean final−next pp (evening-weighted) | Median pp (evening) | Cell-equal mean pp | Cells ahead | Cell-days ahead | Final/Next unmatched obs |",
         "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
@@ -446,13 +457,15 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - report tem
             )
     lines += [
         "",
-        "| Filter arm | Discarded trips | Discarded profitable trips | Discarded losing trips | Discarded net P&L ₹ | Discarded profitable P&L ₹ |",
-        "|---|---:|---:|---:|---:|---:|",
+        "Filter-discard audit computed against the 25 bps baseline closed-trip replay:",
+        "",
+        "| Filter arm | Cost bps | Discarded trips | Discarded profitable trips | Discarded losing trips | Discarded net P&L ₹ | Discarded profitable P&L ₹ |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for arm, block in result["filter_discard_audit"].items():
         c = block["counts"]
         lines.append(
-            f"| {arm} | {c.get('discarded_trips', 0)} | {c.get('discarded_profitable_trips', 0)} | {c.get('discarded_losing_trips', 0)} | {_fmt(block['discarded_net_pnl_inr'], 0)} | {_fmt(block['discarded_profitable_pnl_inr'], 0)} |"
+            f"| {arm} | {block.get('cost_bps')} | {c.get('discarded_trips', 0)} | {c.get('discarded_profitable_trips', 0)} | {c.get('discarded_losing_trips', 0)} | {_fmt(block['discarded_net_pnl_inr'], 0)} | {_fmt(block['discarded_profitable_pnl_inr'], 0)} |"
         )
     lines += [
         "",

@@ -955,7 +955,7 @@ def analyze_phase1_outcomes(  # noqa: C901
         for cost in costs
     }
     for i, record in enumerate(records):
-        if not record["valid"] or i + 1 >= len(records):
+        if not record["valid"]:
             continue
         day = record["day"]
         regime = str(context.regimes[day][0])
@@ -1122,8 +1122,10 @@ def analyze_phase1_outcomes(  # noqa: C901
             "exit": "open of session i+1+H for H=5,10,20",
             "costs": "modeled Angel One delivery tariff at 25/50 bps scenarios; 2.5% of baseline R4 decision-close NAV per stock slot, buy-limit 3% above decision close, 0.5% prior traded value participation cap",
             "fillability": "whole-share budget, limit gap, participation cap, lock and corporate-action windows classified separately; partial fill means filled quantity below reserved quantity across all filled entries regardless of later horizon censoring; reservation below the naive close-price target from fee/limit buffers is reported separately and is not a partial fill",
-            "weighting": "each valid decision evening weighted equally: each evening's mean return, win rate, average winner/loser, 5% worst tail and top-tail-trimmed means are computed first, then averaged across evenings; median and p05 are over evening means; sample sizes still report symbol observations and evenings",
+            "weighting": "each valid decision evening weighted equally: each evening's mean return, win rate, average winner/loser, 5% worst tail and top-tail-trimmed means are computed first, then averaged across evenings; median and p05 are over evening means; sample sizes still report symbol observations and evenings; per-evening tail counts use max(1, ceil(n*0.05)) for worst 5% and max(1, ceil(n*0.01)) for top 1%, so a 10-name evening trims one name and top-1%/top-5% trimmed means coincide; last decision evening emits censored/end_of_sample rows rather than being dropped",
             "matched": "final shortlist minus next ten eligible alternatives within the same decision day and dated industry x prior-traded-value liquidity quintile cell; headline is equal-evening mean of per-evening mean cell gaps, alongside cell-equal mean, distinct cells, matched cell-days, matched evenings, cell-days ahead and unmatched observations",
+            "first_appearance": "decision-evening shortlist/order appearance is recorded in evening_records and aligned with next-session fills/missed entries; this milestone does not estimate a separate intraday first-appearance timing statistic and makes no latency claim",
+            "censor_reconcile": "each phase1 group status_counts includes the final decision evening's selected rows as censored/end_of_sample, reconciling group rows to funnel selected_shortlist counts",
             "partial_2026": "2026 year buckets are partial through 14 December and flagged partial_2026=true",
         },
         "groups": stats,
@@ -1544,8 +1546,6 @@ def evaluate_scanner_arm_outcomes(
         funnel.update(record.get("counts", {}))
         if len(record.get("shortlist", [])) == 10:
             valid_full += 1
-        if i + 1 >= len(arm_records):
-            continue
         day = record["day"]
         regime = str(context.regimes[day][0])
         for cost_key, stress in costs.items():
@@ -1960,6 +1960,8 @@ def filter_discard_audit(  # noqa: C901 - explicit discarded-trip audit
     baseline_records: list[dict[str, Any]],
     arm_records: Mapping[str, list[dict[str, Any]]],
     baseline_replay: allocation.ReplayResult,
+    *,
+    cost_bps: int = 25,
 ) -> dict[str, Any]:
     """How many baseline closed-trip winners/losers each scanner filter discards."""
     index = {day: i for i, day in enumerate(context.days)}
@@ -2000,6 +2002,7 @@ def filter_discard_audit(  # noqa: C901 - explicit discarded-trip audit
                 elif pnl < 0:
                     counts["retained_losing_trips"] += 1
         audit[arm] = {
+            "cost_bps": int(cost_bps),
             "counts": dict(counts),
             "discarded_net_pnl_inr": discarded_pnl,
             "discarded_profitable_pnl_inr": discarded_winners_pnl,
@@ -2387,7 +2390,11 @@ def run_selection_research(  # noqa: C901 - orchestration
             f"scanner outcomes {arm} {time.perf_counter() - started:.1f}s", flush=True
         )
     filter_audit = filter_discard_audit(
-        context, records, arm_records, baselines["25"]["replay"]
+        context,
+        records,
+        arm_records,
+        baselines["25"]["replay"],
+        cost_bps=25,
     )
     # Four comparable accounts: original, sizing only, signal only, both.
     # First verify our custom replay matches the original baseline exactly.
