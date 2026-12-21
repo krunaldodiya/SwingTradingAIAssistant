@@ -10,7 +10,8 @@ This experiment compares 1, 2, 3, 4, 5, 6 and 10 equal rotating capital allocati
 - Starting capital: ₹1,000,000; no holdings; long-only cash equity; no leverage
 - Costs: standard modeled Angel One NSE delivery tariff (`25 bps` scenario, extra=0) and standard + 25 bps round-trip stress (`50 bps` scenario, extra=25). Cost components are recomputed from actual fills using the frozen tariff and reconciled to fill charges.
 - Primary panel: corrected Nifty 500 (recovered quotes, split/abbreviated actions, custody/calendar restoration, 3-notice amendment). Secondary panels: matched reconstructed symmetric Nifty 500 and Nifty 200. Corrected and symmetric results are kept separate.
-- **Data limitations:** historical membership is incomplete and reconstructed (Nifty 200 lacks dated lists on 1,546 of 2,961 sessions, 1,415 derived; longest common any-overlay interval 17 August 2023–14 December 2026, 825 rows; one full official anchor on 19 October 2026 and 2,959 fallback rows). The only retained classification is the static October 2026 Industry field, used as the 25% sector-cap proxy and two-per-industry label for all sessions; there is no independent dated sector map. Corporate-action/identity evidence is partial. All results are exploratory reconstructed history, not point-in-time validated, walk-forward or out-of-sample performance. No universe/profile winner is declared and no promotion occurs.
+- **Data limitations:** historical membership is incomplete and reconstructed (Nifty 200 lacks dated lists on 1,546 of 2,961 sessions, 1,415 derived; longest common any-overlay interval 17 August 2023–14 December 2026, 825 rows; one full official anchor on 19 October 2026 and 2,959 fallback rows). The only retained classification is the static October 2026 Industry field, used for the two-per-industry-per-sleeve label and reported sector-proxy concentration diagnostics for all sessions; the rotating experiment does not apply the pooled planner's 25% portfolio sector cap, and there is no independent dated sector map. Corporate-action/identity evidence is partial. All results are exploratory reconstructed history, not point-in-time validated, walk-forward or out-of-sample performance. No universe/profile winner is declared and no promotion occurs.
+- **Disclosure records:** the global software-engineering handbook index was unavailable in this environment; the repository canonical adapter and local policies were applied. Gross-before-cost arms remove the full modeled tariff and recompute trigger flags from the zero-cost Daily reference rather than merely subtracting fees from net results. Actual loaded simulation module hashes are recorded in metadata.source_fingerprints and match the current worktree; each panel records both a context metadata hash and a content data hash covering raw/adjusted bars and dated orders, rankings, regimes, actions, locks, blocked sets, transfers, bonus restrictions, marks and identities.
 
 ## Baseline parity (Rotation-4 mandatory proof)
 
@@ -57,10 +58,14 @@ Panel | Source | Account | Net CAGR % | Win rate % | Max DD % | Mean invested % 
 | symmetric_nifty500 | selective_sizing_pooled_comparison_v1.json | rank-first-daily@25 | 12.0289 | 45.5894 | 30.5754 | 68.44 | 3,887,461.76 | 1,288,209.70 | 380,957,483.81 |
 | symmetric_nifty500 | selective_sizing_pooled_comparison_v1.json | selective-sizing-pooled@0 | 15.4259 | 46.1260 | 28.1584 | 73.56 | 5,555,719.15 | 1,312,506.10 | 994,305,359.27 |
 | symmetric_nifty500 | selective_sizing_pooled_comparison_v1.json | selective-sizing-pooled@25 | 10.5645 | 43.5142 | 30.9448 | 73.50 | 3,321,693.84 | 1,896,822.68 | 715,590,571.21 |
+| symmetric_nifty500 | selective_sizing_pooled_comparison_v1.json | selective-sizing-rotating@0 | 14.9749 | 46.7159 | 27.0216 | 69.43 | 5,301,710.26 | 897,293.35 | 458,162,533.05 |
+| symmetric_nifty500 | selective_sizing_pooled_comparison_v1.json | selective-sizing-rotating@25 | 12.6665 | 45.9016 | 30.4986 | 69.38 | 4,160,326.04 | 1,301,842.44 | 389,137,273.97 |
 | symmetric_nifty200 | selective_sizing_pooled_comparison_v1.json | rank-first-daily@0 | 9.3272 | 45.2493 | 36.0158 | 69.51 | 2,903,591.23 | 645,783.99 | 267,917,939.00 |
 | symmetric_nifty200 | selective_sizing_pooled_comparison_v1.json | rank-first-daily@25 | 7.2338 | 43.4619 | 38.8814 | 69.37 | 2,304,469.41 | 888,858.19 | 232,451,085.14 |
 | symmetric_nifty200 | selective_sizing_pooled_comparison_v1.json | selective-sizing-pooled@0 | 9.3903 | 45.9054 | 38.7385 | 74.38 | 2,923,701.15 | 730,786.12 | 480,212,280.99 |
 | symmetric_nifty200 | selective_sizing_pooled_comparison_v1.json | selective-sizing-pooled@25 | 5.0013 | 42.4769 | 48.3559 | 74.34 | 1,792,046.23 | 1,058,972.54 | 365,195,899.15 |
+| symmetric_nifty200 | selective_sizing_pooled_comparison_v1.json | selective-sizing-rotating@0 | 9.8949 | 45.3346 | 37.8706 | 70.62 | 3,089,048.83 | 648,216.26 | 271,239,862.93 |
+| symmetric_nifty200 | selective_sizing_pooled_comparison_v1.json | selective-sizing-rotating@25 | 7.3590 | 42.1550 | 41.0745 | 70.52 | 2,336,834.78 | 879,230.16 | 229,286,748.96 |
 
 ## Side-by-side comparison
 
@@ -466,10 +471,10 @@ Period summaries are continuous-account slices (holdings/cash carried through) a
 
 ## Reproduction
 
-Corrected Nifty 500 (frozen delivery-capacity checkout first on PYTHONPATH):
+Corrected Nifty 500 (run from the repository worktree; the runner script directory is first on Python's import path, so recorded result-affecting modules load from this worktree):
 
 ```sh
-PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \
+PYTHONPATH=research/rotation_challenger:src:. \
   .venv/bin/python research/rotation_challenger/run_rotation_allocation_experiment.py \
   corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-allocations-corrected.json"
 ```
@@ -493,10 +498,10 @@ PYTHONPATH=research/rotation_challenger:src:. \
   --output research/rotation_challenger/selective_rotation_allocations_v1.json
 ```
 
-Separate replay-only diagnostics (same corrected/symmetric PYTHONPATH ordering):
+Separate replay-only diagnostics (same uniform worktree PYTHONPATH):
 
 ```sh
-PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \
+PYTHONPATH=research/rotation_challenger:src:. \
   .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py corrected --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-corrected.json"
 PYTHONPATH=research/rotation_challenger:src:. \
   .venv/bin/python research/rotation_challenger/run_rotation_allocation_diagnostics.py symmetric --output "$HOME/.cache/swing-trading-ai-assistant/tmp/rotation-diagnostics-symmetric.json"

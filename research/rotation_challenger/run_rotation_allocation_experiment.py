@@ -1,9 +1,10 @@
 """Run the configurable rotating-allocation Selective Sizing experiment.
 
-Corrected Nifty 500 must run with the frozen delivery-capacity checkout first
-on PYTHONPATH (same as corrected evidence reproduction).  Symmetric Nifty 500 /
-Nifty 200 run with this worktree's research directory first.  Render merges the
-two partial JSON outputs into the tracked evidence, report, CSVs and HTML.
+Corrected Nifty 500 and symmetric Nifty 500 / Nifty 200 run from this worktree
+with `research/rotation_challenger:src:.` on PYTHONPATH; the script directory
+is first on Python's import path, so all result-affecting modules load from
+this recorded worktree.  Render merges the two partial JSON outputs into the
+tracked evidence, report, CSVs and HTML.
 """
 
 from __future__ import annotations
@@ -107,6 +108,14 @@ EXPECTED_SOURCE_FILES = (
 )
 
 
+def is_sha256(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value)
+    )
+
+
 def validate_source_fingerprints(
     mapping: Any, *, label: str, required: tuple[str, ...] = EXPECTED_SOURCE_FILES
 ) -> dict[str, str]:
@@ -119,13 +128,7 @@ def validate_source_fingerprints(
         )
     validated: dict[str, str] = {}
     for name, digest in mapping.items():
-        if (
-            not isinstance(name, str)
-            or not name
-            or not isinstance(digest, str)
-            or len(digest) != 64
-            or any(ch not in "0123456789abcdef" for ch in digest)
-        ):
+        if not isinstance(name, str) or not name or not is_sha256(digest):
             raise ValueError(f"invalid {label} source fingerprint for {name!r}")
         validated[name] = digest
     return validated
@@ -316,6 +319,8 @@ def _existing_controls() -> dict[str, Any]:
                 "rank-first-daily@25",
                 "selective-sizing-pooled@0",
                 "selective-sizing-pooled@25",
+                "selective-sizing-rotating@0",
+                "selective-sizing-rotating@25",
             }
             if not required_symmetric.issubset(accounts):
                 raise ValueError(
@@ -343,7 +348,13 @@ def _existing_controls() -> dict[str, Any]:
                         )
                     }
                     for key in accounts
-                    if key.startswith(("rank-first-daily@", "selective-sizing-pooled@"))
+                    if key.startswith(
+                        (
+                            "rank-first-daily@",
+                            "selective-sizing-pooled@",
+                            "selective-sizing-rotating@",
+                        )
+                    )
                 },
             }
     return controls
@@ -360,6 +371,7 @@ def render(args: argparse.Namespace) -> int:
         or corrected_panel.get("panel_id") != "corrected_nifty500"
         or corrected_panel.get("panel_kind") != "corrected"
         or corrected_panel.get("universe") != "NIFTY_500"
+        or not is_sha256(corrected_panel.get("data_content_sha256"))
     ):
         raise ValueError("invalid corrected partial panel")
     symmetric_panels = symmetric_partial.get("panels")
@@ -380,6 +392,7 @@ def render(args: argparse.Namespace) -> int:
             or panel.get("panel_id") != panel_id
             or panel.get("panel_kind") != "symmetric"
             or panel.get("universe") != universe
+            or not is_sha256(panel.get("data_content_sha256"))
         ):
             raise ValueError(f"invalid symmetric partial panel: {panel_id}")
     final_fingerprints = source_fingerprints()
@@ -422,7 +435,7 @@ def render(args: argparse.Namespace) -> int:
             "sharpe_sortino": "annualized sqrt(252) with risk-free rate 0",
             "annual_resets": "fresh 1,000,000 account and zero holdings each January, not sliced continuous curve",
             "membership": "corrected Nifty 500 uses retained recovered-quote/split/custody/calendar/3-notice panel; symmetric uses matched exploratory reconstructed membership",
-            "classification_proxy": "only retained static October 2026 Industry snapshot is available and is used as the 25% sector-cap proxy and two-per-industry label for all history; no independent dated sector map exists",
+            "classification_proxy": "only retained static October 2026 Industry snapshot is available and is used for the two-per-industry-per-sleeve label and sector-proxy concentration diagnostics for all history; the rotating experiment does not apply the pooled planner's 25% portfolio sector cap and has no independent dated sector map",
             "partial_2026": "window ends 14 December 2026; December 2026 is partial and reported separately/excluded from complete-year counts",
             "corporate_actions": "partial retained corporate-action and identity evidence; unresolved gaps remain an exploratory limitation",
             "handbook_unavailable": "global software-engineering handbook index was not present in this environment; repository canonical adapter and local policies were applied",

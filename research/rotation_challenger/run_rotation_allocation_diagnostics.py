@@ -1,8 +1,9 @@
 """Run/render separate diagnostics for the rotating allocation experiment.
 
-Corrected and symmetric panels are prepared separately because corrected
-evidence requires the frozen delivery-capacity PYTHONPATH ordering used by the
-main experiment.  These diagnostics never change strategy behavior.
+Corrected and symmetric panels are prepared separately from this worktree with
+`research/rotation_challenger:src:.` on PYTHONPATH, matching the main
+experiment's recorded module resolution.  These diagnostics never change
+strategy behavior.
 """
 
 from __future__ import annotations
@@ -136,6 +137,7 @@ def render(args: argparse.Namespace) -> int:
         not isinstance(corrected_panel, dict)
         or corrected_panel.get("panel_id") != "corrected_nifty500"
         or corrected_panel.get("panel_kind") != "corrected"
+        or not main_experiment.is_sha256(corrected_panel.get("data_content_sha256"))
     ):
         raise ValueError("invalid corrected diagnostics panel")
     symmetric_panels = symmetric_partial.get("panels")
@@ -155,6 +157,7 @@ def render(args: argparse.Namespace) -> int:
             or panel.get("panel_id") != panel_id
             or panel.get("panel_kind") != "symmetric"
             or panel.get("universe") != universe
+            or not main_experiment.is_sha256(panel.get("data_content_sha256"))
         ):
             raise ValueError(f"invalid symmetric diagnostics panel: {panel_id}")
     final_fingerprints = source_fingerprints()
@@ -190,7 +193,7 @@ def render(args: argparse.Namespace) -> int:
             "diagnostic_isolation": "separate from original strategy logic; never feeds selection or sizing",
             "symbols_sharing_issuer_field": "number of validated issuer codes mapped to more than one admitted symbol (issuers_with_multiple_symbols alias in CSV)",
             "stale_reason_rule": "each stale position on the maximum day is assigned exactly one reason; counts sum to stale positions",
-            "classification_proxy": "static October 2026 Industry snapshot used as 25% sector-cap proxy for all history",
+            "classification_proxy": "static October 2026 Industry snapshot used for the two-per-industry-per-sleeve label and sector-proxy concentration diagnostics for all history; no portfolio-wide 25% sector cap is applied in this rotating experiment",
             "partial_2026": "December 2026 through 14 December is partial and isolated",
             "corporate_actions": "partial retained corporate-action/identity evidence",
             "handbook_unavailable": "global software-engineering handbook index absent; repository canonical adapter applied",

@@ -6,16 +6,18 @@ Primary evidence: corrected Nifty 500; secondary: matched reconstructed symmetri
 
 ## 1. Validated issuer identities and concentration
 
-Every held symbol is mapped through a checksum-valid ISIN to its validated NSE issuer code (`ISIN[3:7]`). Company counts and concentration below aggregate securities sharing an issuer code, rather than counting ticker symbols alone. Symbols with missing or invalid ISIN would fail closed; all held identities passed.
+Every held symbol is mapped through a checksum-valid ISIN to its validated NSE issuer code (`ISIN[3:7]`). Company counts and concentration below aggregate securities sharing an issuer code, rather than counting ticker symbols alone. Symbols with missing or invalid ISIN would fail closed; all held identities passed. The validated symbol/issuer counts cover the panel context's full validated security-ID map, so a mapped symbol need not be held in every replay.
 
-| Panel | Cost | Validated symbols / issuers | Avg symbols / issuers held | Max symbols / issuers held | Max allocation positions | Max symbol conc % | Max issuer conc % | Max symbol / issuer multi-allocation holdings |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Corrected Nifty 500 | 25 | 1133 / 968 (multi-symbol issuers: 148) | 12.74 / 12.70 | 20 / 20 | 39.05 avg / 59 max | 14.34 | 19.83 | 17 / 17 |
-| Corrected Nifty 500 | 50 | 1133 / 968 (multi-symbol issuers: 148) | 12.72 / 12.69 | 20 / 20 | 39.07 avg / 59 max | 14.33 | 19.85 | 17 / 17 |
-| Symmetric reconstructed Nifty 500 | 25 | 903 / 894 (multi-symbol issuers: 9) | 12.26 / 12.26 | 18 / 18 | 37.98 avg / 43 max | 13.83 | 13.83 | 13 / 13 |
-| Symmetric reconstructed Nifty 500 | 50 | 903 / 894 (multi-symbol issuers: 9) | 12.23 / 12.23 | 18 / 18 | 37.94 avg / 43 max | 13.51 | 13.51 | 13 / 13 |
-| Symmetric reconstructed Nifty 200 | 25 | 356 / 354 (multi-symbol issuers: 2) | 12.17 / 12.17 | 18 / 18 | 38.04 avg / 40 max | 13.43 | 13.43 | 14 / 14 |
-| Symmetric reconstructed Nifty 200 | 50 | 356 / 354 (multi-symbol issuers: 2) | 12.17 / 12.17 | 18 / 18 | 38.07 avg / 40 max | 13.44 | 13.44 | 14 / 14 |
+The rotating experiment applies the two-per-Industry-per-sleeve label on the static October 2026 Industry snapshot and does not apply the pooled planner's 25% portfolio sector cap. The maximum sector/industry proxy concentration column is a descriptive diagnostic on raw daily holdings, not an enforced limit.
+
+| Panel | Cost | Validated symbols / issuers | Avg symbols / issuers held | Max symbols / issuers held | Max allocation positions | Max symbol conc % | Max issuer conc % | Max sector/industry proxy conc % | Max symbol / issuer multi-allocation holdings |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Corrected Nifty 500 | 25 | 1133 / 968 (multi-symbol issuers: 148) | 12.74 / 12.70 | 20 / 20 | 39.05 avg / 59 max | 14.34 | 19.83 | 32.01 | 17 / 17 |
+| Corrected Nifty 500 | 50 | 1133 / 968 (multi-symbol issuers: 148) | 12.72 / 12.69 | 20 / 20 | 39.07 avg / 59 max | 14.33 | 19.85 | 32.93 | 17 / 17 |
+| Symmetric reconstructed Nifty 500 | 25 | 903 / 894 (multi-symbol issuers: 9) | 12.26 / 12.26 | 18 / 18 | 37.98 avg / 43 max | 13.83 | 13.83 | 23.59 | 13 / 13 |
+| Symmetric reconstructed Nifty 500 | 50 | 903 / 894 (multi-symbol issuers: 9) | 12.23 / 12.23 | 18 / 18 | 37.94 avg / 43 max | 13.51 | 13.51 | 23.59 | 13 / 13 |
+| Symmetric reconstructed Nifty 200 | 25 | 356 / 354 (multi-symbol issuers: 2) | 12.17 / 12.17 | 18 / 18 | 38.04 avg / 40 max | 13.43 | 13.43 | 23.40 | 14 / 14 |
+| Symmetric reconstructed Nifty 200 | 50 | 356 / 354 (multi-symbol issuers: 2) | 12.17 / 12.17 | 18 / 18 | 38.07 avg / 40 max | 13.44 | 13.44 | 22.62 | 14 / 14 |
 
 All-variant issuer counts, concentration and multi-allocation counts are in `rotation_allocations_issuer_identity.csv`; symbol-level and issuer-level maxima match wherever one symbol maps to one issuer.
 
@@ -106,7 +108,7 @@ Three complementary lenses avoid confusing event, position and symbol: (a) sleev
 | 3 | 659 | 293 | 44.46 | 60,375 | 1.64 | 0.26 |
 | 4 | 2807 | 1360 | 48.45 | 3,532,047 | 95.74 | 2.14 |
 
-| Concurrent allocations (daily) | Symbol-days | Net contribution ₹ | Share of total NAV change % | Mean symbol exposure ₹ |
+| Concurrent allocations (daily) | Symbol-days | Net contribution ₹ | Share of total NAV change % | Mean aggregate bucket exposure per day ₹ |
 |---:|---:|---:|---:|---:|
 | 1 | 7032 | 51,289 | 1.21 | 76,094 |
 | 2 | 4944 | -59,719 | -1.41 | 119,174 |
@@ -269,4 +271,4 @@ All panel/cost/variant repeated-qualification, accumulation, combination, entry-
 - `rotation_allocations_multi_allocation_profitability.csv` — trip, daily-contribution and symbol-lifetime overlap metrics
 - `rotation_allocations_repeat_qualification.csv` — repeated qualification, accumulation, combination, entry-type and open-position metrics
 
-These are retrospective exploratory diagnostics on reconstructed history, with incomplete point-in-time membership and static October 2026 Industry classification used as the sector cap proxy. Payment/cost, corporate-action, gap-mark and execution assumptions are identical to the main rotation experiment and every replay hash is verified against that evidence. Repeated qualification and accumulation are observational associations, not causal effects or a promoted rule.
+These are retrospective exploratory diagnostics on reconstructed history, with incomplete point-in-time membership and static October 2026 Industry classification used for the two-per-industry-per-sleeve label and reported sector-proxy concentration diagnostics (no portfolio-wide 25% sector cap is applied in the rotating experiment). Payment/cost, corporate-action, gap-mark and execution assumptions are identical to the main rotation experiment and every replay hash is verified against that evidence. Repeated qualification and accumulation are observational associations, not causal effects or a promoted rule.

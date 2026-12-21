@@ -116,6 +116,7 @@ def _fixture(days_count: int = 44, names_count: int = 10):
         cross=panel[1],
         symmetric_data={"symbols": symbols},
         context_sha256="fixture-diagnostics",
+        data_sha256="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     )
     return context, names
 
@@ -280,6 +281,7 @@ def test_diagnostics_artifact_render_and_csv_consistency(tmp_path: Path) -> None
         "universe": "NIFTY_500",
         "sessions": len(context.days),
         "context_sha256": context.context_sha256,
+        "data_content_sha256": context.data_sha256,
         "results": {"25": {"Rotation-4": row}},
     }
     evidence = {
@@ -342,6 +344,7 @@ def test_diagnostics_runner_validates_panels_and_writes_render(
             "universe": universe,
             "sessions": len(context.days),
             "context_sha256": context.context_sha256,
+            "data_content_sha256": context.data_sha256,
             "results": {"25": {"Rotation-4": row}},
         }
 

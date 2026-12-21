@@ -1,4 +1,4 @@
-panel,cost_bps,variant,section,bucket,count,winners,win_rate_pct,net_pnl_inr,net_pnl_share_pct,share_of_total_nav_change_pct,average_pnl_inr,return_on_bought_pct,fees_inr,total_bought_notional_inr,symbol_days,mean_symbol_exposure_inr
+panel,cost_bps,variant,section,bucket,count,winners,win_rate_pct,net_pnl_inr,net_pnl_share_pct,share_of_total_nav_change_pct,average_pnl_inr,return_on_bought_pct,fees_inr,total_bought_notional_inr,symbol_days,mean_aggregate_bucket_exposure_per_day_inr
 corrected_nifty500,25,Rotation-1,closed_sleeve_trips_by_max_concurrent_allocations,1,2086,921,44.15148609779482,2862379.9656421957,100.00000000000001,85.07701451404685,1372.185985446882,0.7845854367606289,1028563.9043578061,364827057.89955753,,
 corrected_nifty500,25,Rotation-1,daily_symbol_contribution_by_concurrent_allocations,1,32100,,,3364457.464794572,100.00000000000051,100.00000000000051,,,,,32100,1467886.0024518718
 corrected_nifty500,25,Rotation-1,symbol_lifetime_contribution_by_max_concurrent_allocations,1,394,185,46.954314720812185,3364457.4647945515,99.99999999999991,99.99999999999991,8539.23214414861,,,,,

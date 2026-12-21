@@ -711,7 +711,7 @@ def analyze_replay(  # noqa: C901 - explicit diagnostic ledger
                 100.0 * bucket["pnl"] / total_nav_change if total_nav_change else None
             ),
             "symbol_days": int(bucket["symbol_days"]),
-            "mean_symbol_exposure_inr": (
+            "mean_aggregate_bucket_exposure_per_day_inr": (
                 bucket["exposure_sum"] / len(days) if days else None
             ),
         }
@@ -939,6 +939,7 @@ def analyze_panel(
         "universe": context.universe,
         "sessions": len(context.days),
         "context_sha256": context.context_sha256,
+        "data_content_sha256": context.data_sha256,
         "results": results,
     }
 
