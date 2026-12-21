@@ -8,6 +8,8 @@
 
 ## Current decisions and revision history
 
+- **Consolidated research stack · 21 December 2026 IST.** The five consolidation pull requests are merged on `main` in dependency order: #565 (`e0fdc3c1`), #566 (`3e1fd541`), #568 (`399d27c0`), #564 (`08dc9293`) and #570 (`6439f450`). The unified seven-profile selector and pooled comparison, rotating allocation-count experiment and diagnostics, stock-selection Phase 0/1 evaluation, pooled first-batch sizing and private on-demand Rotation-4 readiness review are integrated with all research-only and no-promotion boundaries preserved. Issue #561 remains open: verified real-account quantities, full-history pooled replay, corporate-action/payout/GTT/reference-history/quote-status contracts and Q11 real close, following pre-open and closed-day observations remain pending. No profile is promoted and scheduled paper, broker and live behavior remain unchanged.
+
 - **Agent-led account reviews · 21 December 2026 IST.** The [4-session review](2026-12-20-verified-portfolio-quantities.md#4-session-review) records the owner’s opening cash and external holdings decisions. The [usage guide](../agent-usage.md#portfolio-review) describes how to review new candidates alongside existing exposure, report missing evidence and investigate improvements. This is a product requirement. Current promotion gates, scheduled policy and the independent pooled experiment remain unchanged.
 
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.

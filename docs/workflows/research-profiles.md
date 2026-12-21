@@ -126,10 +126,11 @@ PYTHONPATH=research/rotation_challenger:src:. \
   --output /tmp/selective-pooled-report.json
 ```
 
-## Rotating allocation-count experiment (separate research branch)
+## Rotating allocation-count experiment
 
-The configurable rotating-allocation experiment is separate from PR #565 and
-the architecture refactoring. Rotation-4 keeps the frozen original
+The configurable rotating-allocation experiment is merged in PR #566 and
+remains independent of the unified profile selector and the architecture
+refactoring. Rotation-4 keeps the frozen original
 `(0,5,10,15)` phases as the baseline; Rotation-1/2/3/5/6/10 use exact
 1/N capital fractions and cyclic one-book-per-session review. Run the
 corrected Nifty 500 and symmetric Nifty 500/Nifty 200 phases in separate

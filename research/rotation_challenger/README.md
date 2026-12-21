@@ -1,6 +1,6 @@
 # Rotation research reproduction
 
-## Rotating allocation-count experiment (separate branch)
+## Rotating allocation-count experiment
 
 The original Selective Sizing four-allocation baseline is extended to
 configurable allocation counts 1, 2, 3, 4, 5, 6 and 10 in a separate
@@ -14,7 +14,7 @@ No default profile, scheduled paper job, broker path or live behavior
 changes. Rotation-4 matched the frozen baseline full-precision at both cost
 levels on every panel; Rotation-5 regressed on corrected Nifty 500 and no
 variant cleared the strict 25% drawdown ceiling or 15% fallback floor. See
-[the workflow commands](../../docs/workflows/research-profiles.md#rotating-allocation-count-experiment-separate-research-branch)
+[the workflow commands](../../docs/workflows/research-profiles.md#rotating-allocation-count-experiment)
 and `selective_rotation_allocations_v1.{md,json,html}` plus
 `rotation_allocations_*.csv` for evidence and exact reproduction. Separate
 `rotation_allocations_diagnostics_v1.{md,json}` and

@@ -15,6 +15,25 @@ than automatically add another descriptive fact or interpretation version.
 [Plan 34](plans/34-swing-research-feature-map.md) still requires a concrete unmet
 question and the smallest adequate, non-duplicative slice.
 
+### 21 December 2026 research consolidation checkpoint
+
+The long-horizon research stack is consolidated on `main`: the unified
+seven-profile research selector and pooled Selective Sizing comparison (#565),
+the rotating allocation-count experiment and diagnostics (#566), the
+stock-selection Phase 0/1 evaluation and frozen experiments (#568), pooled
+whole-account first-batch sizing with its PRD checklist/basket-integration record
+(#564), and the read-only Rotation-4 portfolio-readiness CLI/Q11 blocked
+observation (#570). All results are exploratory reconstructed history where not
+otherwise verified; no strategy promotion, default switch, scheduled-paper,
+broker or live-trading change occurred, and trading remains disabled.
+
+Remaining open work: #561 verified real-account evidence/Q11 observations and
+verified quantities; full-history pooled replay beyond the first-batch scope
+delivered by #564; #560 swing-growth-v5 evidence, review and PR merge; #473
+desktop Phase 3B–3D launchers/downloads and comparison; #457 later desktop
+phases; #332 G09 external prerequisites; #567 future research backlog. Closed
+issue #469 has Project status **Done**.
+
 ### Finite first-use checklist
 
 Sprint 47 must map each outcome below to delivered contracts, exact evidence and
