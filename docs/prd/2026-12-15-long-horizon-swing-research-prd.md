@@ -8,6 +8,8 @@
 
 ## Current decisions and revision history
 
+- **Agent-led account reviews · 21 December 2026 IST.** The [4-session review](2026-12-20-verified-portfolio-quantities.md#4-session-review) records the owner’s opening cash and external holdings decisions. The [usage guide](../agent-usage.md#portfolio-review) describes how to review new candidates alongside existing exposure, report missing evidence and investigate improvements. This is a product requirement. Current promotion gates, scheduled policy and the independent pooled experiment remain unchanged.
+
 The owner approved the original PRD, then directed these changes during implementation. Historical results and prior proposals below remain as an audit trail.
 
 - **Selective Sizing rotating allocation-count experiment · 20 December 2026 IST.** Authorize a separate, research-only experiment to determine the optimal number of rotating capital allocations for the original Selective Sizing strategy, starting from the latest PR #565 implementation and issue #561 without changing the default profile, scheduled paper, broker or live behavior. Keep Rotation-4 as the frozen baseline and keep the existing pooled Selective Sizing and Rank-First Daily implementations as separate reference/control arms. Requirements, hypotheses, variants, baseline parity, methodology, acceptance criteria and deliverables are recorded in [the rotating allocation-count experiment section](#selective-sizing-rotating-allocation-count-experiment--20-december-2026-ist). No promotion or profile switch is authorized by this experiment alone.

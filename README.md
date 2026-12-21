@@ -1,5 +1,31 @@
 # Swing Trading Research Tool for AI Assistants
 
+## How to use the assistant
+
+Ask for an outcome in plain language. For example, “Review my portfolio and
+today’s candidates. What changed, what can be funded, and what needs my attention?”
+
+The assistant coordinates the research. It checks the latest available evidence,
+compares new opportunities with existing holdings, explains risk and reports
+what the selected policy supports. The software supplies the calculations,
+timestamps and validation. You retain control of every real trade.
+
+| Ask the assistant | What to expect |
+|---|---|
+| “Which stocks qualified and why?” | A dated shortlist, reasons, exclusions and evidence gaps. A public scan needs no broker login. |
+| “I’m fully invested. What changed?” | A review of current exposure and new candidates, with any cash or policy limits explained. |
+| “What quantities does the strategy model?” | A private review where available. If evidence is incomplete, affected quantities stay unknown and the report explains what would resolve them. |
+| “Can we improve this rule?” | A separate research question with a baseline, costs, downside checks and evidence needed for adoption. |
+
+Start with the [portfolio review walkthrough](docs/agent-usage.md#portfolio-review)
+or the [command guide](docs/agent-usage.md). The standard scanner and the
+[Rank-First portfolio study](docs/prd/2026-12-20-verified-portfolio-quantities.md)
+have different universes and evidence requirements. Current reviews are
+snapshots. Scheduled research jobs cover specific steps only. Continuous AI
+monitoring and autonomous strategy changes are outside the delivered workflow.
+
+## Research capabilities
+
 [Checked external interpretation](docs/workflows/causal-setup-interpretation.md) binds caller response claims to the exact admitted continuity, invalidation and age evidence. Caller explanation remains unverified; research-only and no-trade postures establish no eligibility or recommendation.
 
 [Candidate completed-session age](docs/workflows/causal-setup-age.md) reports
