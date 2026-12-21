@@ -94,7 +94,11 @@ jobs:
           requirements_sha="$(jq -r .requirements_sha256 "$receipt")"
           test "$("$runtime" image inspect "$local_tag" --format '{{index .Config.Labels "org.swingtradingaiassistant.wheel.sha256"}}')" = "$wheel_sha"
           test "$("$runtime" image inspect "$local_tag" --format '{{index .Config.Labels "org.swingtradingaiassistant.requirements.sha256"}}')" = "$requirements_sha"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$ADMITTED_SHA"
+          current_main="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if test "$current_main" != "$ADMITTED_SHA"; then
+            echo "Main advanced from admitted $ADMITTED_SHA to $current_main; refusing publication of a superseded commit." >&2
+            exit 1
+          fi
           package_path="users/${GITHUB_REPOSITORY_OWNER}/packages/container/${GITHUB_REPOSITORY#*/}"
           package_path="${package_path,,}"
           require_private_package() {
