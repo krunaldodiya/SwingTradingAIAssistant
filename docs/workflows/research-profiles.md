@@ -109,7 +109,7 @@ corrections, custody/calendar restoration and the 3-notice amendment) is
 replayed separately with the frozen capacity checkout first on `PYTHONPATH`:
 
 ```sh
-PYTHONPATH="$HOME/.codex/worktrees/delivery-capacity/SwingTradingAIAssistant/research/rotation_challenger:research/rotation_challenger:src:." \
+PYTHONPATH="/absolute/path/to/frozen-delivery-capacity/research/rotation_challenger:research/rotation_challenger:src:." \
   .venv/bin/python research/rotation_challenger/selective_corrected_comparison.py \
   --output /tmp/selective-corrected.json
 ```

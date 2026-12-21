@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -339,3 +341,72 @@ def test_packaged_rotation_engine_path_is_resolved(monkeypatch, tmp_path: Path) 
     monkeypatch.setattr(profiles, "__file__", str(fake_module))
     monkeypatch.setattr(sys, "path", list(sys.path))
     assert profiles._ensure_repo_imports() == engine
+
+
+def test_packaged_engine_wins_over_decoy_in_wheel_parent(
+    monkeypatch, tmp_path: Path
+) -> None:
+    site = tmp_path / "site"
+    package = site / "swing_trading_ai_assistant"
+    engine = package / "_rotation_engine"
+    engine.mkdir(parents=True)
+    (engine / "profile_backtest.py").write_text("MARKER = 'engine'\n")
+    decoy = tmp_path / "profile_backtest.py"
+    decoy.write_text("MARKER = 'decoy'\n")
+    fake_module = package / "historical_evaluation" / "research_profiles.py"
+    fake_module.parent.mkdir()
+    fake_module.write_text("")
+    monkeypatch.setattr(profiles, "__file__", str(fake_module))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delitem(sys.modules, "profile_backtest", raising=False)
+    try:
+        assert profiles._ensure_repo_imports() == engine
+        assert sys.path[0] == str(engine)
+        assert str(tmp_path) not in sys.path
+        imported = profiles.importlib.import_module("profile_backtest")
+        assert getattr(imported, "MARKER", None) == "engine"
+        assert (
+            Path(imported.__file__).resolve()
+            == (engine / "profile_backtest.py").resolve()
+        )
+    finally:
+        sys.modules.pop("profile_backtest", None)
+
+
+def test_rotation_engine_rejects_resolved_module_outside_package(
+    monkeypatch, tmp_path: Path
+) -> None:
+    engine = tmp_path / "_rotation_engine"
+    engine.mkdir()
+    (engine / "profile_backtest.py").write_text("")
+    decoy = tmp_path / "decoy_profile_backtest.py"
+    decoy.write_text("")
+    monkeypatch.setattr(profiles, "_ensure_repo_imports", lambda: engine)
+    monkeypatch.setattr(
+        profiles.importlib,
+        "import_module",
+        lambda _name: SimpleNamespace(__file__=str(decoy)),
+    )
+    profile = profiles.resolve_profile("selective-sizing-pooled")
+    with pytest.raises(profiles.ProfileError, match="resolved outside"):
+        profiles._run_rotation(
+            profile,
+            storage_root=tmp_path,
+            universe="NIFTY_500",
+            fixture=True,
+            cost_bps=25,
+            capital_inr=1_000_000,
+        )
+
+
+def test_atomic_write_ignores_predictable_temp_symlink(tmp_path: Path) -> None:
+    target = tmp_path / "report.json"
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep me")
+    predictable = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    predictable.symlink_to(victim)
+    profiles._atomic_write(target, {"ok": True})
+    assert json.loads(target.read_text()) == {"ok": True}
+    assert victim.read_text() == "keep me"
+    assert predictable.is_symlink()
+    assert target.stat().st_mode & 0o777 == 0o600

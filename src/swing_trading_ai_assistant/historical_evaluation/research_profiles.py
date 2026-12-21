@@ -398,16 +398,21 @@ def _atomic_write(path: Path, payload: Mapping[str, Any]) -> None:
     raw = (
         json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     ).encode()
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
+    )
+    tmp = Path(tmp_name)
     try:
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as handle:
+            fd = -1
             handle.write(raw)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp, path)
-        os.chmod(path, 0o600)
     finally:
+        if fd >= 0:
+            os.close(fd)
         with contextlib.suppress(FileNotFoundError):
             tmp.unlink()
 
@@ -529,10 +534,19 @@ def _ensure_repo_imports() -> Path:
     repo = Path(__file__).resolve().parents[3]
     source = repo / "research" / "rotation_challenger"
     packaged = Path(__file__).resolve().parents[1] / "_rotation_engine"
-    research = source if (source / "profile_backtest.py").is_file() else packaged
-    for item in (str(research), str(repo / "src"), str(repo)):
-        if item not in sys.path:
-            sys.path.insert(0, item)
+    if (source / "profile_backtest.py").is_file():
+        research = source
+        extras = (repo / "src", repo)
+    else:
+        research = packaged
+        extras = ()
+    # The engine directory must precede every other import path so generic
+    # top-level module names cannot be shadowed by sibling directories such as
+    # an extraction root. Never add inferred parents[3] paths for a wheel.
+    for item in reversed((str(research), *(str(extra) for extra in extras))):
+        with contextlib.suppress(ValueError):
+            sys.path.remove(item)
+        sys.path.insert(0, item)
     return research
 
 
@@ -684,6 +698,12 @@ def _run_rotation(
         module = importlib.import_module("profile_backtest")
     except Exception as exc:  # noqa: BLE001
         raise ProfileError(f"rotation research engine unavailable: {exc}") from exc
+    module_file = getattr(module, "__file__", None)
+    expected_file = (research / "profile_backtest.py").resolve()
+    if module_file is None or Path(module_file).resolve() != expected_file:
+        raise ProfileError(
+            "rotation research engine resolved outside expected package path"
+        )
     try:
         with contextlib.redirect_stdout(sys.stderr):
             return module.run_profile(

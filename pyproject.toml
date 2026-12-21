@@ -88,6 +88,7 @@ packages = ["src/equity_data_downloader", "src/swing_trading_ai_assistant"]
 "research/rotation_challenger/study.py" = "swing_trading_ai_assistant/_rotation_engine/study.py"
 "scripts/replay_shared.py" = "swing_trading_ai_assistant/_rotation_engine/scripts/replay_shared.py"
 "research/rotation_challenger/historical_membership_notices.csv" = "swing_trading_ai_assistant/_rotation_engine/historical_membership_notices.csv"
+"research/rotation_challenger/nifty500_legacy_timestamp_calendar_audit.json" = "swing_trading_ai_assistant/_rotation_engine/nifty500_legacy_timestamp_calendar_audit.json"
 "research/rotation_challenger/universe_sources.json" = "swing_trading_ai_assistant/_rotation_engine/universe_sources.json"
 "research/comparisons.jsonl" = "swing_trading_ai_assistant/comparisons.jsonl"
 
