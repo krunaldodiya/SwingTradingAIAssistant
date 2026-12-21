@@ -147,9 +147,7 @@ def summary_rows(evidence: dict[str, Any]) -> list[dict[str, Any]]:
                         "additional_stress_inr": _get(
                             costs, "components_inr", "additional_execution_stress"
                         ),
-                        "tariff_components_dp_charges_ipft_inr": _get(
-                            costs, "components_inr", "dp_charges"
-                        ),
+                        "ipft_inr": _get(costs, "components_inr", "ipft"),
                         "total_transaction_costs_inr": costs.get(
                             "total_transaction_costs_inr"
                         ),
@@ -803,29 +801,43 @@ def annual_reset_summary(
         rows = list(years.values())
         returns = [float(r["cumulative_return_pct"]) for r in rows]
         complete = [r for r in rows if not r.get("partial_year")]
+        complete_returns = [float(r["cumulative_return_pct"]) for r in complete]
+        partial = [r for r in rows if r.get("partial_year")]
         out[variant] = {
             "years": len(rows),
             "mean_calendar_return_pct": statistics.mean(returns) if returns else None,
             "median_calendar_return_pct": statistics.median(returns)
             if returns
             else None,
+            "complete_year_mean_return_pct": statistics.mean(complete_returns)
+            if complete_returns
+            else None,
+            "complete_year_median_return_pct": statistics.median(complete_returns)
+            if complete_returns
+            else None,
+            "partial_2026_return_pct": float(partial[-1]["cumulative_return_pct"])
+            if partial
+            else None,
             "positive_years": sum(r > 0 for r in returns),
             "positive_complete_years": sum(
                 float(r["cumulative_return_pct"]) > 0 for r in complete
             ),
             "complete_years": len(complete),
-            "worst_year_return_pct": min(returns) if returns else None,
-            "best_year_return_pct": max(returns) if returns else None,
+            "worst_year_return_pct": min(complete_returns)
+            if complete_returns
+            else None,
+            "best_year_return_pct": max(complete_returns) if complete_returns else None,
             "mean_max_drawdown_pct": statistics.mean(
-                float(r["max_drawdown_pct"]) for r in rows
+                float(r["max_drawdown_pct"]) for r in complete
             )
-            if rows
+            if complete
             else None,
             "total_fees_sum_inr": sum(float(r["fees_inr"]) for r in rows),
+            "complete_year_fees_sum_inr": sum(float(r["fees_inr"]) for r in complete),
             "mean_exposure_pct": statistics.mean(
-                float(r["mean_exposure_pct"]) for r in rows
+                float(r["mean_exposure_pct"]) for r in complete
             )
-            if rows
+            if complete
             else None,
         }
     return out
@@ -1126,13 +1138,15 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
         for label, key, digits in (
             ("Positive complete years", "positive_complete_years", 0),
             ("Complete years", "complete_years", 0),
-            ("Mean calendar-year return %", "mean_calendar_return_pct", 2),
-            ("Median calendar-year return %", "median_calendar_return_pct", 2),
-            ("Worst calendar-year return %", "worst_year_return_pct", 2),
-            ("Best calendar-year return %", "best_year_return_pct", 2),
-            ("Mean annual max drawdown %", "mean_max_drawdown_pct", 2),
-            ("Mean exposure %", "mean_exposure_pct", 2),
-            ("Sum of annual fees ₹", "total_fees_sum_inr", 2),
+            ("Mean complete-year return %", "complete_year_mean_return_pct", 2),
+            ("Median complete-year return %", "complete_year_median_return_pct", 2),
+            ("Worst complete-year return %", "worst_year_return_pct", 2),
+            ("Best complete-year return %", "best_year_return_pct", 2),
+            ("Partial 2026 return %", "partial_2026_return_pct", 2),
+            ("Mean complete-year max drawdown %", "mean_max_drawdown_pct", 2),
+            ("Mean complete-year exposure %", "mean_exposure_pct", 2),
+            ("Complete-year fees sum ₹", "complete_year_fees_sum_inr", 2),
+            ("All-year fees sum incl. partial 2026 ₹", "total_fees_sum_inr", 2),
         ):
             lines.append(
                 f"| {label} | "
@@ -1167,6 +1181,15 @@ def render_markdown(evidence: dict[str, Any]) -> str:  # noqa: C901 - fixed repo
         ("Cancelled/unfilled purchases", "cancelled_unfilled_purchase_orders", 0),
         ("Gross turnover ₹", "gross_turnover_inr", 0),
         ("Annualized turnover × avg NAV", "annualized_turnover_x_average_portfolio", 2),
+        ("Brokerage ₹", "brokerage_inr", 2),
+        ("STT ₹", "stt_inr", 2),
+        ("GST ₹", "gst_inr", 2),
+        ("Exchange charges ₹", "exchange_inr", 2),
+        ("IPFT ₹", "ipft_inr", 2),
+        ("SEBI charges ₹", "sebi_inr", 2),
+        ("Stamp duty ₹", "stamp_duty_inr", 2),
+        ("DP charges ₹", "dp_charges_inr", 2),
+        ("Additional stress ₹", "additional_stress_inr", 2),
         ("Total transaction costs ₹", "total_transaction_costs_inr", 2),
         ("Costs % average equity", "transaction_costs_pct_average_equity", 4),
         ("Average cost per executed order ₹", "average_cost_per_executed_order_inr", 2),
@@ -1431,13 +1454,13 @@ fillSelect(sel('panelSelector'), DATA.panel_order.filter(p=>DATA.panels[p]).map(
 fillSelect(sel('costSelector'), DATA.costs.map(c=>[c, c==='25'?'Standard 25 bps':'Stress 50 bps']));
 fillSelect(sel('variantSelector'), DATA.variants.map(v=>[v,v]));
 function current(){ const panel=DATA.panels[sel('panelSelector').value]; const cost=sel('costSelector').value; const variant=sel('variantSelector').value; const mode=sel('modeSelector').value; const period=sel('periodSelector').value; return {panel,cost,variant,mode,period,acct:panel.results[cost][variant]}; }
-function sliceByPeriod(dates, arrays, period){
-  if(!dates || !arrays) return {dates:[],arrays:[]};
+function periodIndices(dates, period){
+  if(!dates) return [];
   const ranges={'full':[null,null],'2015-2020':['2015-01-01','2020-12-31'],'2021-2025':['2021-01-01','2025-12-31'],'2016-2020':['2016-01-01','2020-12-31'],'2022-2025':['2022-01-01','2025-12-31']};
   let idx = dates.map((_,i)=>i);
   if(ranges[period]){ const [a,b]=ranges[period]; idx=idx.filter(i=> (!a||dates[i]>=a)&&(!b||dates[i]<=b)); }
   if(period==='excluding_2021') idx=idx.filter(i=>!dates[i].startsWith('2021'));
-  return {dates:idx.map(i=>dates[i]), arrays:arrays.map(arr=>idx.map(i=>arr[i]))};
+  return idx;
 }
 function drawLine(canvas, series, opts={}){
   const dpr=window.devicePixelRatio||1; const rect=canvas.getBoundingClientRect(); const W=Math.max(300,rect.width), H=Math.max(160,rect.height);
@@ -1485,16 +1508,17 @@ function renderCharts(c){
     drawLine(sel('utilCanvas'), [{values:labels.map(y=>years[y].mean_exposure_pct),color:'#58a6ff'}], {min:0,max:100,digits:0});
     drawBars(sel('annualCanvas'), labels, vals, {digits:1});
   } else {
-    const all=DATA.variants.map((v,i)=>({values:(panel.results[cost][v].nav||[]).map(x=>x/1e6),color:COLORS[i%COLORS.length],width:v===variant?2.4:1,alpha:v===variant?1:.38,label:v}));
     const dates=panel.dates||[];
     const selected=panel.results[cost][variant];
-    const sliced=sliceByPeriod(dates,[selected.nav,selected.drawdown_pct,selected.exposure_pct],c.period);
-    const series=[{values:sliced.arrays[0].map(x=>x/1e6),color:'#58a6ff',width:2.4}];
-    for(const s of all){ if(s.label===variant) continue; const sl=sliceByPeriod(dates,[panel.results[cost][s.label].nav],c.period); series.push({values:sl.arrays[0].map(x=>x/1e6),color:s.color,width:1.1,alpha:.32}); }
-    drawLine(sel('equityCanvas'), series, {xLabels:sliced.dates.map(d=>d.slice(0,7)),digits:2,zeroLine:undefined});
-    sel('equityLegend').innerHTML=series.map((s,i)=>`<span><i class="dot" style="background:${s.color}"></i>${i===0?variant:'comparison'}</span>`).join('')+'<span>₹ million NAV; selected variant '+variant+' bold; period '+c.period+'</span>';
-    drawLine(sel('ddCanvas'), [{values:sliced.arrays[1],color:'#f85149'}], {max:0,digits:0,xLabels:sliced.dates.map(d=>d.slice(0,7))});
-    drawLine(sel('utilCanvas'), [{values:sliced.arrays[2],color:'#58a6ff'}], {min:0,max:100,digits:0,xLabels:sliced.dates.map(d=>d.slice(0,7))});
+    const idx=periodIndices(dates,c.period);
+    const navOf=acct=>idx.length===0?[]:[acct.nav[idx[0]]/1e6,...idx.map(i=>acct.nav[i+1]/1e6)];
+    const navDates=idx.length===0?[]:[dates[idx[0]],...idx.map(i=>dates[i])];
+    const series=[{values:navOf(selected),color:'#58a6ff',width:2.4,label:variant,selected:true}];
+    for(const [i,v] of DATA.variants.entries()){ if(v===variant) continue; const acct=panel.results[cost][v]; if(!acct) continue; series.push({values:navOf(acct),color:COLORS[i%COLORS.length],width:1.1,alpha:.32,label:v,selected:false}); }
+    drawLine(sel('equityCanvas'), series, {xLabels:navDates.map(d=>d.slice(0,7)),digits:2,zeroLine:undefined});
+    sel('equityLegend').innerHTML=series.map(s=>`<span><i class="dot" style="background:${s.color}"></i>${s.selected?s.label:'comparison '+s.label}</span>`).join('')+'<span>₹ million NAV; selected variant '+variant+' bold; period '+c.period+'</span>';
+    drawLine(sel('ddCanvas'), [{values:idx.map(i=>selected.drawdown_pct[i+1]),color:'#f85149'}], {max:0,digits:0,xLabels:idx.map(i=>dates[i].slice(0,7))});
+    drawLine(sel('utilCanvas'), [{values:idx.map(i=>selected.exposure_pct[i]),color:'#58a6ff'}], {min:0,max:100,digits:0,xLabels:idx.map(i=>dates[i].slice(0,7))});
     const ann=selected.annual_returns||[]; drawBars(sel('annualCanvas'), ann.map(r=>String(r.year)), ann.map(r=>r.net_return_pct), {digits:1});
   }
   // Monthly heatmap
@@ -1602,6 +1626,7 @@ def write_artifacts(evidence: dict[str, Any], output_json: Path) -> dict[str, Pa
         "stt_inr",
         "gst_inr",
         "exchange_inr",
+        "ipft_inr",
         "sebi_inr",
         "stamp_duty_inr",
         "dp_charges_inr",

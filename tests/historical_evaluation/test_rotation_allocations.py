@@ -656,3 +656,65 @@ def test_symmetric_runner_uses_universe_keyed_context_contract(
     assert payload["schema"] == "rotation-allocations-partial@v1"
     assert payload["panels"]["symmetric_nifty500"]["universe"] == "NIFTY_500"
     assert payload["panels"]["symmetric_nifty200"]["universe"] == "NIFTY_200"
+
+
+def test_annual_reset_summary_separates_complete_years_from_partial_2026() -> None:
+    def row(year: int, return_pct: float, partial: bool) -> dict[str, object]:
+        return {
+            "year": year,
+            "cumulative_return_pct": return_pct,
+            "max_drawdown_pct": 10.0,
+            "fees_inr": 100.0,
+            "mean_exposure_pct": 70.0,
+            "partial_year": partial,
+        }
+
+    evidence = {
+        "panels": {
+            "corrected_nifty500": {
+                "annual_resets": {
+                    "25": {
+                        "Rotation-1": {
+                            "2024": row(2024, 20.0, False),
+                            "2025": row(2025, -10.0, False),
+                            "2026": row(2026, 50.0, True),
+                        }
+                    }
+                }
+            }
+        }
+    }
+    summary = report.annual_reset_summary(evidence, "corrected_nifty500", "25")[
+        "Rotation-1"
+    ]
+    assert summary["complete_years"] == 2
+    assert summary["positive_complete_years"] == 1
+    assert summary["complete_year_mean_return_pct"] == 5.0
+    assert summary["complete_year_median_return_pct"] == 5.0
+    assert summary["partial_2026_return_pct"] == 50.0
+    assert summary["worst_year_return_pct"] == -10.0
+    assert summary["best_year_return_pct"] == 20.0
+    assert summary["complete_year_fees_sum_inr"] == 200.0
+    assert summary["total_fees_sum_inr"] == 300.0
+
+
+def test_recovery_details_selects_peak_of_maximum_drawdown_episode() -> None:
+    days = [date(2025, 1, day) for day in range(1, 7)]
+    curve = [100.0, 110.0, 120.0, 105.0, 90.0, 115.0, 125.0]
+    result = exp.recovery_details(curve, days)
+    assert result["max_drawdown_pct"] == 25.0
+    assert result["peak"] == "2025-01-02"
+    assert result["trough"] == "2025-01-04"
+    assert result["recovery"] == "2025-01-06"
+    assert result["peak_to_trough_sessions"] == 2
+    assert result["trough_to_recovery_sessions"] == 2
+    assert result["peak_to_recovery_sessions"] == 4
+    # A later new high must not replace the peak that preceded the maximum
+    # drawdown when the drawdown has not fully recovered before it.
+    curve = [100.0, 120.0, 90.0, 110.0, 100.0]
+    days = [date(2025, 1, day) for day in range(1, 5)]
+    result = exp.recovery_details(curve, days)
+    assert result["peak"] == "2025-01-01"
+    assert result["trough"] == "2025-01-02"
+    assert result["recovery"] is None
+    assert result["peak_to_trough_sessions"] == 1

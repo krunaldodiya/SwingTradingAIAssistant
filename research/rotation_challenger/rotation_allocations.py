@@ -828,30 +828,35 @@ def drawdown_episodes(
 
 
 def recovery_details(curve: list[float], days: list[date]) -> dict[str, Any]:
-    peak = trough = 0
+    if len(curve) != len(days) + 1:
+        raise ValueError("NAV curve and session calendar lengths differ")
+    peak = trough = max_peak = 0
     depth = 0.0
     for i, value in enumerate(curve):
-        if value >= curve[peak]:
+        if value > curve[peak]:
             peak = i
         dd = 1.0 - value / curve[peak]
         if dd > depth:
-            trough, depth = i, dd
+            trough, depth, max_peak = i, dd, peak
     recovery = next(
-        (j for j in range(trough + 1, len(curve)) if curve[j] >= curve[peak]), None
+        (j for j in range(trough + 1, len(curve)) if curve[j] >= curve[max_peak]),
+        None,
     )
     return {
         "max_drawdown_pct": 100.0 * depth,
-        "peak": str(days[peak - 1]) if peak > 0 else "start",
+        "peak": str(days[max_peak - 1]) if max_peak > 0 else "start",
         "trough": str(days[trough - 1]) if trough > 0 else "start",
         "recovery": str(days[recovery - 1])
         if recovery is not None and recovery > 0
         else None,
-        "peak_to_trough_sessions": trough - peak,
+        "peak_to_trough_sessions": trough - max_peak,
         "trough_to_recovery_sessions": recovery - trough
         if recovery is not None
         else None,
-        "peak_to_recovery_sessions": recovery - peak if recovery is not None else None,
-        "peak_index": peak,
+        "peak_to_recovery_sessions": recovery - max_peak
+        if recovery is not None
+        else None,
+        "peak_index": max_peak,
         "trough_index": trough,
         "recovery_index": recovery,
     }
@@ -1124,8 +1129,8 @@ def activity_analysis(  # noqa: C901 - explicit position/cost/activity audit
                     else:
                         category = "addition_at_average"
                     categories["addition_within_allocation"] += 1
-                if company_qty > 1e-9:
-                    categories["repeat_purchase_existing_company"] += 1
+                    if company_qty > 1e-9:
+                        categories["cross_allocation_existing_company_additions"] += 1
                 positions[key] = held_sleeve + qty_f
                 basis[key] += qty_f * price_f + fee_f
                 categories[category] += 1
@@ -1141,18 +1146,15 @@ def activity_analysis(  # noqa: C901 - explicit position/cost/activity audit
                 )
                 positions[key] = max(0.0, before - qty_f)
                 basis[key] = max(0.0, basis[key] - removed_basis)
-                if qty_f >= before - 1e-9:
-                    categories["complete_exits"] += 1
-                    category = "complete_exit"
-                else:
-                    categories["partial_reductions"] += 1
-                    category = "partial_reduction"
+                category = (
+                    "complete_exits" if qty_f >= before - 1e-9 else "partial_reductions"
+                )
+                categories[category] += 1
                 remaining_company = sum(
                     v for (s, sym), v in positions.items() if sym == symbol
                 )
                 if remaining_company <= 1e-9:
                     categories["complete_company_exits"] += 1
-                categories[category] += 1
                 category_notional[category] += qty_f * price_f
                 if positions[key] <= 1e-9:
                     positions.pop(key, None)
@@ -2012,7 +2014,7 @@ def _saved_rotating_reference(
     return row, filename
 
 
-def baseline_parity_check(
+def baseline_parity_check(  # noqa: C901 - explicit baseline parity audit
     context: RotationContext,
     replay: ReplayResult,
     cost_bps: int,

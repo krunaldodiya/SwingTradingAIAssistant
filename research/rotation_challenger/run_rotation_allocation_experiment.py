@@ -222,10 +222,41 @@ def _existing_controls() -> dict[str, Any]:
 def render(args: argparse.Namespace) -> int:
     corrected_partial = json.loads(args.corrected.read_text())
     symmetric_partial = json.loads(args.symmetric.read_text())
-    panels = {
-        "corrected_nifty500": corrected_partial["panel"],
-        **symmetric_partial["panels"],
+    if corrected_partial.get("schema") != "rotation-allocations-partial@v1":
+        raise ValueError("invalid corrected partial schema")
+    corrected_panel = corrected_partial.get("panel")
+    if (
+        not isinstance(corrected_panel, dict)
+        or corrected_panel.get("panel_id") != "corrected_nifty500"
+        or corrected_panel.get("panel_kind") != "corrected"
+        or corrected_panel.get("universe") != "NIFTY_500"
+    ):
+        raise ValueError("invalid corrected partial panel")
+    symmetric_panels = symmetric_partial.get("panels")
+    if (
+        symmetric_partial.get("schema") != "rotation-allocations-partial@v1"
+        or not isinstance(symmetric_panels, dict)
+        or set(symmetric_panels) != {"symmetric_nifty500", "symmetric_nifty200"}
+    ):
+        raise ValueError("invalid symmetric partial panels")
+    expected_symmetric = {
+        "symmetric_nifty500": "NIFTY_500",
+        "symmetric_nifty200": "NIFTY_200",
     }
+    for panel_id, universe in expected_symmetric.items():
+        panel = symmetric_panels[panel_id]
+        if (
+            not isinstance(panel, dict)
+            or panel.get("panel_id") != panel_id
+            or panel.get("panel_kind") != "symmetric"
+            or panel.get("universe") != universe
+        ):
+            raise ValueError(f"invalid symmetric partial panel: {panel_id}")
+    panels = {
+        "corrected_nifty500": corrected_panel,
+        **symmetric_panels,
+    }
+    controls = _existing_controls()
     evidence = {
         "schema": "selective-rotation-allocations@v1",
         "status": "EXPLORATORY_RECONSTRUCTED_HISTORY",
@@ -236,7 +267,7 @@ def render(args: argparse.Namespace) -> int:
         "variants": [spec.as_dict() for spec in exp.variants()],
         "variants_by_label": {spec.label: spec.as_dict() for spec in exp.variants()},
         "panels": panels,
-        "controls": _existing_controls(),
+        "controls": controls,
         "definitions": {
             "rotation_schedule": "allocation N has N books funded equally from exact 1/N fractions; one scheduled book reviews per exchange session in cyclic order",
             "per_stock_target": "10% of the reviewed allocation's marked equity at full exposure, i.e. 1/(10N) of total account equity per stock across N allocations",
@@ -250,11 +281,22 @@ def render(args: argparse.Namespace) -> int:
             "membership": "corrected Nifty 500 uses retained recovered-quote/split/custody/calendar/3-notice panel; symmetric uses matched exploratory reconstructed membership",
         },
         "metadata": {
-            "source_fingerprints": {
-                **corrected_partial.get("source_fingerprints", {}),
-                **symmetric_partial.get("source_fingerprints", {}),
+            "source_fingerprints": source_fingerprints(),
+            "input_partials": {
+                "corrected": {
+                    "file": args.corrected.name,
+                    "sha256": sha256_file(args.corrected),
+                },
+                "symmetric": {
+                    "file": args.symmetric.name,
+                    "sha256": sha256_file(args.symmetric),
+                },
             },
-            "existing_controls": _existing_controls(),
+            "recorded_partial_source_fingerprints": {
+                "corrected": dict(corrected_partial.get("source_fingerprints", {})),
+                "symmetric": dict(symmetric_partial.get("source_fingerprints", {})),
+            },
+            "existing_controls": controls,
         },
     }
     paths = report.write_artifacts(evidence, args.output)
