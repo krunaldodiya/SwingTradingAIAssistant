@@ -208,3 +208,68 @@ The report includes the pooled combined strategy identity
 `selective-sizing-pooled`, the rotating Selective Sizing control, the matched
 Rank-First Daily control, Q01 actual-fill proof, trigger warm-up/application
 audit, utilization causes, annual/monthly returns and reconciliation checks.
+
+## Stock-selection research milestone (Phase 0/1 and frozen arms)
+
+The stock-selection study reuses the corrected Nifty 500 panel and frozen
+Rotation-4 Selective Sizing baseline. It measures Phase 0 empty-shortlist
+windows, Phase 1 scanner cohort after-cost outcomes, monthly attribution,
+winner/loser conditions and frozen single-change E1–E4 scanner arms plus the
+isolated E5 sizing arm and four comparable accounts. No production strategy,
+scheduled paper, broker or live behavior is changed.
+
+```sh
+# Run the corrected Nifty 500 Phase 0/1 and experiment pass (about 15 min)
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_stock_selection_research.py \
+  run --output "$HOME/.cache/swing-trading-ai-assistant/tmp/stock-selection-research-partial.json"
+
+# Render JSON, Markdown and CSV evidence (validates final source fingerprints)
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_stock_selection_research.py \
+  render \
+  --input "$HOME/.cache/swing-trading-ai-assistant/tmp/stock-selection-research-partial.json" \
+  --output research/rotation_challenger/stock_selection_research_v1.json
+```
+
+Artifacts are `stock_selection_research_v1.{json,md}` plus
+`stock_selection_phase0_summary.csv`, `stock_selection_shortlist_sizes.csv`,
+`stock_selection_evening_records.csv`, `stock_selection_phase1_cohorts.csv`,
+`stock_selection_experimental_arms.csv`,
+`stock_selection_experiment_accounts.csv`,
+`stock_selection_monthly_attribution.csv`,
+`stock_selection_winner_loser_conditions.csv` and
+`stock_selection_filter_discard.csv`. The final evidence records 78 current
+runtime source fingerprints (the 75 rotation runtime modules plus the three
+new stock-selection modules), validated partial fingerprints and per-panel
+context/content hashes matching the corrected rotation evidence. Phase 0
+found zero exact 10→0→0→0
+windows in 2,949 eligible complete starts (3 end-of-sample censored, zero
+unknown scans; shortlist size 10 on 2,952/2,961 scans), so the conditional
+all-cash/first-basket replay was not estimated from an empty sample. Phase 1
+uses evening-weighted outcomes, includes the final decision evening's rows as
+censored/end_of_sample so cohort counts reconcile to the funnel, reports funnel
+totals and censored end-of-sample orders separately, aligns next-open
+fills/missed entries with each decision evening, and reports matched-cell
+distinct cells, cell-days and evenings alongside evening-weighted and cell-equal
+means; actual liquidity partial fills are distinguished from reservations below
+the naive close-price target, and filter-discard counts are labeled 25 bps. The
+frozen arms show no qualifying promotion; scanner arms E1–E4 failed
+their predeclared screen and altered-account paths that encounter unverified
+marks are reported `BLOCKED`, not zero. Disclosures: exploratory reconstructed
+history, not point-in-time validated or walk-forward; partial December 2026 is
+isolated/flagged; static October 2026 Industry classification is used for the
+two-per-industry-per-sleeve rule and sector-proxy diagnostics (no
+portfolio-wide 25% sector cap is applied in this rotating experiment); corporate-
+action evidence is partial; V5 is excluded; the global software-engineering
+handbook index was unavailable and the repository canonical adapter was applied;
+no production strategy, scheduled paper, broker or live behavior changed.
+
+Focused checks:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/pytest -q --no-cov \
+  tests/historical_evaluation/test_stock_selection_research.py \
+  tests/historical_evaluation/test_stock_selection_research_artifacts.py
+```

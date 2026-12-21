@@ -1,0 +1,19 @@
+record,numerator,eligible_starts,pct_of_complete_starts,detail
+exact_10_to_0_0_0,0,2949,0.0,"{""dates"": [], ""by_year"": {}}"
+valid_full_shortlist_starts,2952,2949,,"{""censored_end"": 3, ""censored_unknown"": 0, ""unknown_reasons"": {""end_of_sample"": 3}}"
+consecutive_empty_1,0,2949,0.0,
+consecutive_empty_2,0,2949,0.0,
+consecutive_empty_3,0,2949,0.0,
+no_new_vs_first_1,732,2949,24.821973550356052,
+no_new_vs_first_2,267,2949,9.053916581892167,
+no_new_vs_first_3,122,2949,4.136995591726008,
+no_new_vs_holdings_1,453,2949,15.361139369277721,cost=25
+no_new_vs_holdings_2,227,2949,7.697524584604951,cost=25
+no_new_vs_holdings_3,127,2949,4.306544591386911,cost=25
+no_new_vs_holdings_1,457,2949,15.496778569006443,cost=50
+no_new_vs_holdings_2,234,2949,7.934893184130214,cost=50
+no_new_vs_holdings_3,130,2949,4.408273991183452,cost=50
+no_funded_buys,95,2949,3.221430993557138,cost=25
+no_funded_buys,96,2949,3.2553407934893186,cost=50
+no_actual_fills,74,2949,2.5093251949813498,cost=25
+no_actual_fills,78,2949,2.644964394710071,cost=50
