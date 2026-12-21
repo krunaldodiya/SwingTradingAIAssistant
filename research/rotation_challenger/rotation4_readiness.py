@@ -1595,7 +1595,7 @@ def reconcile_manual_strategy_trade(  # noqa: C901
     net_cash_paise: int,
     source_receipt: str,
     snapshot: BrokerSnapshot,
-    request_time: datetime | None = None,
+    request_time: datetime,
     session: str | None = None,
 ) -> dict[str, Any]:
     """Reconcile an explicitly attributed real/manual strategy trade from read-only evidence."""
@@ -1625,6 +1625,19 @@ def reconcile_manual_strategy_trade(  # noqa: C901
         or not source_receipt.strip()
     ):
         raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID")
+    reported = trade.get("reported_at")
+    reported_day: date | None = None
+    if isinstance(reported, str) and len(reported) >= 10:
+        reported_day = _date_parse(reported[:10], "trade reported_at")
+    if session is None:
+        if reported_day is None:
+            raise ReadinessError("MANUAL_TRADE_SESSION_MISSING")
+        session = reported_day.isoformat()
+        session_day = reported_day
+    else:
+        session_day = _date_parse(session, "manual trade session")
+        if reported_day is not None and reported_day != session_day:
+            raise ReadinessError("MANUAL_TRADE_SESSION_MISMATCH")
     if snapshot.account_id != ledger["account_id"]:
         raise ReadinessError("MANUAL_TRADE_ACCOUNT_MISMATCH", snapshot.account_id)
     if any(
@@ -1645,15 +1658,13 @@ def reconcile_manual_strategy_trade(  # noqa: C901
         raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "trades_status")
     if snapshot.trades.limitation or snapshot.trades.limitations:
         raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "trades_limitations")
-    session_day = _date_parse(session, "manual trade session") if session else None
-    if session_day is not None and observed_at.astimezone(IST).date() < session_day:
+    now = _now_aware(request_time, "request_time")
+    if observed_at > now + timedelta(seconds=1):
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_future")
+    if observed_at.astimezone(IST).date() != now.astimezone(IST).date():
+        raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_stale")
+    if observed_at.astimezone(IST).date() < session_day:
         raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_before_trade")
-    if request_time is not None:
-        now = _now_aware(request_time, "request_time")
-        if observed_at > now + timedelta(seconds=1):
-            raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_future")
-        if observed_at.astimezone(IST).date() != now.astimezone(IST).date():
-            raise ReadinessError("MANUAL_TRADE_SNAPSHOT_INVALID", "observed_stale")
     matches = [
         row
         for row in snapshot.trades.rows
@@ -1692,12 +1703,6 @@ def reconcile_manual_strategy_trade(  # noqa: C901
         raise ReadinessError("MANUAL_TRADE_NET_CASH_INVALID")
     if side == "SELL" and net_cash > gross:
         raise ReadinessError("MANUAL_TRADE_NET_CASH_INVALID")
-    if session is None:
-        reported = str(trade.get("reported_at") or "")
-        session = reported[:10] if len(reported) >= 10 else None
-    if session is None:
-        raise ReadinessError("MANUAL_TRADE_SESSION_MISSING")
-    _date_parse(session, "manual trade session")
     fill = {
         "fill_id": trade_id,
         "order_id": order_id,

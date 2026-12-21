@@ -3048,6 +3048,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         net_cash_paise=20_040,
         source_receipt="contract-note-1",
         snapshot=trade_snapshot,
+        request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
         session=OPENING,
     )
     assert applied["status"] == "RECONCILED_FILL_APPLIED"
@@ -3063,6 +3064,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
         net_cash_paise=20_040,
         source_receipt="contract-note-1",
         snapshot=trade_snapshot,
+        request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
         session=OPENING,
     )
     assert duplicate["status"] == "DUPLICATE_FILL_IGNORED"
@@ -3075,6 +3077,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
             net_cash_paise=20_040,
             source_receipt="",
             snapshot=trade_snapshot,
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
             session=OPENING,
         )
     with pytest.raises(
@@ -3088,6 +3091,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
             net_cash_paise=20_040,
             source_receipt="contract-note-1",
             snapshot=_snapshot(trades=readiness.SectionRead(status="OK", rows=())),
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
             session=OPENING,
         )
     # A reconciled manual fill remains a verified holding, never labeled simulated.
@@ -3162,6 +3166,7 @@ def test_manual_strategy_trade_reconciliation_path(tmp_path):
             net_cash_paise=19_960,
             source_receipt="contract-note-2",
             snapshot=bad_snapshot,
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
             session=OPENING,
         )
     assert json.dumps(ledger, sort_keys=True) == before
@@ -3685,6 +3690,7 @@ def test_manual_trade_rejects_bad_snapshots_and_colliding_simulated_order(tmp_pa
                     trades=bad_trades,
                     orders=readiness.SectionRead(status="OK", rows=(order_row,)),
                 ),
+                request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
                 session=OPENING,
             )
     good_snapshot = _snapshot(
@@ -3701,6 +3707,7 @@ def test_manual_trade_rejects_bad_snapshots_and_colliding_simulated_order(tmp_pa
             net_cash_paise=20_040,
             source_receipt="note",
             snapshot=good_snapshot,
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
             session=OPENING,
         )
     readiness.submit_simulated_order(
@@ -3730,6 +3737,7 @@ def test_manual_trade_rejects_bad_snapshots_and_colliding_simulated_order(tmp_pa
                 trades=readiness.SectionRead(status="OK", rows=(trade,)),
                 orders=readiness.SectionRead(status="OK", rows=(order_row,)),
             ),
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
             session=OPENING,
         )
     assert json.dumps(ledger, sort_keys=True) == before
@@ -3779,6 +3787,7 @@ def test_manual_trade_multifill_order_supports_two_executions(tmp_path):
             net_cash_paise=20_040,
             source_receipt="note-1",
             snapshot=snapshot_one,
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
             session=OPENING,
         )["status"]
         == "RECONCILED_FILL_APPLIED"
@@ -3792,6 +3801,7 @@ def test_manual_trade_multifill_order_supports_two_executions(tmp_path):
             net_cash_paise=20_240,
             source_receipt="note-2",
             snapshot=snapshot_two,
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
             session=OPENING,
         )["status"]
         == "RECONCILED_FILL_APPLIED"
@@ -3970,3 +3980,66 @@ def test_saturday_special_session_verifies_and_reviews(tmp_path):
     )
     assert review["assessment_status"] == "VERIFIED_REVIEW"
     assert review["ranking_session"] == saturday
+
+
+def test_manual_trade_rejects_future_reported_session_and_stale_snapshot(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    trade = {
+        "trade_id": "manual-future",
+        "order_id": "manual-future-order",
+        "symbol": "TCS",
+        "side": "BUY",
+        "quantity": 2,
+        "price_paise": 10_000,
+        "exchange": "NSE",
+        "reported_at": "2026-12-25T10:00:00+05:30",
+    }
+    order_row = {
+        "order_id": "manual-future-order",
+        "symbol": "TCS",
+        "side": "BUY",
+        "status": "COMPLETE",
+        "quantity": 2,
+        "filled_quantity": 2,
+        "pending_quantity": 0,
+        "exchange": "NSE",
+    }
+    snapshot = _snapshot(
+        trades=readiness.SectionRead(status="OK", rows=(trade,)),
+        orders=readiness.SectionRead(status="OK", rows=(order_row,)),
+    )
+    with pytest.raises(readiness.ReadinessError, match="MANUAL_TRADE_SNAPSHOT_INVALID"):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=trade,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="note",
+            snapshot=snapshot,
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+            session=None,
+        )
+    same_day_trade = dict(
+        trade,
+        trade_id="manual-stale",
+        order_id="manual-future-order",
+        reported_at="2026-12-18T10:00:00+05:30",
+    )
+    stale_snapshot = _snapshot(
+        observed_at=datetime(2026, 12, 17, 15, 45, tzinfo=IST),
+        trades=readiness.SectionRead(status="OK", rows=(same_day_trade,)),
+        orders=readiness.SectionRead(status="OK", rows=(order_row,)),
+    )
+    with pytest.raises(readiness.ReadinessError, match="MANUAL_TRADE_SNAPSHOT_INVALID"):
+        readiness.reconcile_manual_strategy_trade(
+            ledger,
+            trade=same_day_trade,
+            allocation="0",
+            isin=SECURITIES["TCS"].isin,
+            net_cash_paise=20_040,
+            source_receipt="note",
+            snapshot=stale_snapshot,
+            request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+            session=OPENING,
+        )
