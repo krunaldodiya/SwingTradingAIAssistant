@@ -1,0 +1,5 @@
+arm,cost_bps,baseline_shortlist_trips,discarded_trips,discarded_profitable_trips,retained_trips,retained_profitable_trips,retained_losing_trips,discarded_losing_trips,baseline_trip_not_in_baseline_shortlist,discarded_net_pnl_inr,discarded_profitable_pnl_inr,discarded_losing_pnl_inr
+E1_trend_gate_removed,25,1323,203,105,1120,505,615,98,22,-13238.096495779078,485137.4365021258,-498375.5329979047
+E2_absolute_rank_only,25,1323,331,158,992,452,540,173,22,297220.11697418906,1239446.8483175337,-942226.7313433447
+E3_median_block_strength_rank,25,1323,831,385,492,225,267,446,22,1691597.593931118,5567169.540102004,-3875571.9461708865
+E4_volume_confirmation_gate,25,1323,636,302,687,308,379,334,22,2369758.578055489,4797353.002629507,-2427594.4245740217
