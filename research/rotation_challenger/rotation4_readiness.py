@@ -4997,33 +4997,92 @@ def _replace_cash_check(
 
 
 def _invalidated_cash(
-    cash: Mapping[str, Any], code: str, observed_at: str | None
+    cash: Mapping[str, Any],
+    codes: Sequence[str],
+    observed_at: str | None,
 ) -> dict[str, Any]:
+    code_list = sorted(set(codes)) or ["CASH_REFRESH_INVALIDATED"]
     updated = dict(cash)
     updated["status"] = "BLOCKED"
     updated["usable_paise"] = None
-    updated["blockers"] = sorted(set(cash.get("blockers") or []) | {code})
-    checklist = [
+    updated["headline_buying_power_paise"] = None
+    updated["withdrawable_paise"] = None
+    updated["ceiling_paise"] = None
+    updated["deductions_paise"] = {}
+    updated["headline_deductions_paise"] = {}
+    updated["withdrawable_deductions_paise"] = {}
+    updated["components_paise"] = {}
+    updated["component_dispositions"] = {}
+    updated["blockers"] = sorted(set(cash.get("blockers") or []) | set(code_list))
+    blocked_entries = [
         item
         for item in cash.get("checklist") or []
-        if item.get("check") != "usable_cash_result"
+        if item.get("status") != "PASS" and item.get("check") != "usable_cash_result"
     ]
-    checklist.append(
+    if not any(item.get("check") == "evidence_binding" for item in blocked_entries):
+        blocked_entries.append(
+            _evidence_entry(
+                "evidence_binding",
+                "BLOCKED",
+                source="dated funds evidence account/date/digest/amount binding",
+                observed_at=observed_at,
+                effect="a changed or failed refresh invalidates previously displayed evidence state",
+                resolution="retry with fresh same-account stable evidence",
+                cause=",".join(code_list),
+                minimum_evidence=(
+                    "Fresh complete same-account dated broker statement and broker read "
+                    "with unchanged economics/provenance; retry after the refresh stabilizes"
+                ),
+            )
+        )
+    blocked_entries.append(
         _evidence_entry(
             "usable_cash_result",
             "BLOCKED",
             source="delivery cash reconciliation result",
             observed_at=observed_at,
-            effect="a failed independent refresh invalidates previously displayed cash quantities",
+            effect="a failed or conflicting refresh invalidates previously displayed cash quantities",
             resolution="retry with a complete fresh read and recompute",
-            cause=code,
+            cause=",".join(code_list),
             minimum_evidence=(
-                "Complete fresh same-account broker and dated evidence read; "
-                "do not display prior cash quantities after a failed refresh"
+                "Complete fresh same-account broker and dated evidence read with unchanged "
+                "economics/provenance; do not display prior cash quantities after a failed refresh"
             ),
         )
     )
-    updated["checklist"] = checklist
+    updated["checklist"] = blocked_entries
+    return updated
+
+
+def _with_recheck_entry(
+    snapshot_check: Mapping[str, Any],
+    codes: Sequence[str],
+    observed_at: str | None,
+) -> dict[str, Any]:
+    code_list = sorted(set(codes))
+    if not code_list:
+        return dict(snapshot_check)
+    updated = dict(snapshot_check)
+    updated["checklist"] = [
+        *snapshot_check.get("checklist", []),
+        _evidence_entry(
+            "recheck_validation",
+            "BLOCKED",
+            source="independent second account and evidence read",
+            observed_at=observed_at,
+            effect="recheck must reproduce identical economic state and provenance before release",
+            resolution="retry with fresh stable broker and dated evidence reads",
+            cause=",".join(code_list),
+            minimum_evidence=(
+                "Fresh second same-account broker and dated evidence read reproducing the "
+                "same economics, identity and provenance; retry after the change stabilizes"
+            ),
+        ),
+    ]
+    updated["blockers"] = sorted(
+        set(snapshot_check.get("blockers", [])) | set(code_list)
+    )
+    updated["status"] = "BLOCKED"
     return updated
 
 
@@ -5373,38 +5432,59 @@ def run_review(  # noqa: C901
         except ReadinessError as exc:
             blockers.append(exc.code)
     blockers = sorted(set(blockers))
-    recheck_failed = False
+    initial_reconcile_blockers = set(reconcile["blockers"])
+    initial_snapshot_check = reconcile["snapshot_check"]
+    non_cash_reconcile_blockers = sorted(
+        initial_reconcile_blockers - set(initial_snapshot_check["blockers"])
+    )
     if recheck is not None:
+        recheck_issues: list[str] = []
         try:
             second_snapshot, second_evidence = recheck()
         except ReadinessError as exc:
-            blockers.append("RECHECK_FAILED")
-            blockers.append(f"RECHECK_FAILED_{exc.code}")
-            recheck_failed = True
+            recheck_issues = sorted({"RECHECK_FAILED", f"RECHECK_FAILED_{exc.code}"})
+            blockers.extend(recheck_issues)
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
+            recheck_issues = ["RECHECK_FAILED"]
             blockers.append("RECHECK_FAILED")
-            recheck_failed = True
         else:
-            blockers.extend(
-                _recheck_blockers(
-                    snapshot,
-                    evidence,
-                    second_snapshot,
-                    second_evidence,
-                    required_symbols=required_symbols,
+            recheck_issues = _recheck_blockers(
+                snapshot,
+                evidence,
+                second_snapshot,
+                second_evidence,
+                required_symbols=required_symbols,
+            )
+            blockers.extend(recheck_issues)
+        if recheck_issues:
+            if "RECHECK_FAILED" in recheck_issues or not recheck_issues:
+                refreshed_cash = _invalidated_cash(
+                    initial_snapshot_check["cash"],
+                    recheck_issues,
+                    snapshot.funds.observed_at,
                 )
-            )
+                observed = snapshot.funds.observed_at
+            else:
+                refreshed_cash = _invalidated_cash(
+                    verify_delivery_cash(second_snapshot.funds),
+                    recheck_issues,
+                    second_snapshot.funds.observed_at,
+                )
+                observed = second_snapshot.funds.observed_at
+            new_check = _replace_cash_check(initial_snapshot_check, refreshed_cash)
+            new_check = _with_recheck_entry(new_check, recheck_issues, observed)
+        elif recheck is not None and "RECHECK_FAILED" not in recheck_issues:
             second_cash = verify_delivery_cash(second_snapshot.funds)
-            reconcile["snapshot_check"] = _replace_cash_check(
-                reconcile["snapshot_check"], second_cash
+            new_check = _replace_cash_check(initial_snapshot_check, second_cash)
+        else:
+            new_check = _replace_cash_check(
+                initial_snapshot_check, initial_snapshot_check["cash"]
             )
-            blockers.extend(second_cash["blockers"])
-    if recheck_failed:
-        old_cash = reconcile["snapshot_check"]["cash"]
-        reconcile["snapshot_check"] = _replace_cash_check(
-            reconcile["snapshot_check"],
-            _invalidated_cash(old_cash, "RECHECK_FAILED", snapshot.funds.observed_at),
-        )
+        reconcile["snapshot_check"] = new_check
+        blockers = [code for code in blockers if code not in initial_reconcile_blockers]
+        blockers.extend(non_cash_reconcile_blockers)
+        blockers.extend(new_check["blockers"])
+        blockers.extend(recheck_issues)
     if (
         scan is not None
         and evidence.current_session_open is not None
@@ -7759,41 +7839,50 @@ def run_private_review(  # noqa: C901
             *market["blockers"],
             *_account_observation_blockers(snapshot, evidence, evidence.request_time),
         }
+        initial_check = snapshot_check
+        recheck_issues: list[str] = []
         try:
             second_snapshot, second_evidence = read_pair()
-        except ReadinessError:
-            blockers.add("RECHECK_FAILED")
-            snapshot_check = _replace_cash_check(
-                snapshot_check,
-                _invalidated_cash(
-                    snapshot_check["cash"],
-                    "RECHECK_FAILED",
-                    snapshot.funds.observed_at,
-                ),
-            )
+        except ReadinessError as exc:
+            recheck_issues = sorted({"RECHECK_FAILED", f"RECHECK_FAILED_{exc.code}"})
+            blockers.update(recheck_issues)
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
+            recheck_issues = ["RECHECK_FAILED"]
             blockers.add("RECHECK_FAILED")
-            snapshot_check = _replace_cash_check(
-                snapshot_check,
-                _invalidated_cash(
-                    snapshot_check["cash"],
-                    "RECHECK_FAILED",
-                    snapshot.funds.observed_at,
-                ),
-            )
         else:
-            blockers.update(
-                _recheck_blockers(
-                    snapshot,
-                    evidence,
-                    second_snapshot,
-                    second_evidence,
-                    required_symbols=required,
-                )
+            recheck_issues = _recheck_blockers(
+                snapshot,
+                evidence,
+                second_snapshot,
+                second_evidence,
+                required_symbols=required,
             )
-            second_cash = verify_delivery_cash(second_snapshot.funds)
-            snapshot_check = _replace_cash_check(snapshot_check, second_cash)
-            blockers.update(second_cash["blockers"])
+            blockers.update(recheck_issues)
+        if recheck_issues:
+            if "RECHECK_FAILED" in recheck_issues:
+                refreshed_cash = _invalidated_cash(
+                    initial_check["cash"],
+                    recheck_issues,
+                    snapshot.funds.observed_at,
+                )
+                observed = snapshot.funds.observed_at
+            else:
+                refreshed_cash = _invalidated_cash(
+                    verify_delivery_cash(second_snapshot.funds),
+                    recheck_issues,
+                    second_snapshot.funds.observed_at,
+                )
+                observed = second_snapshot.funds.observed_at
+            new_check = _replace_cash_check(initial_check, refreshed_cash)
+            new_check = _with_recheck_entry(new_check, recheck_issues, observed)
+        else:
+            new_check = _replace_cash_check(
+                initial_check, verify_delivery_cash(second_snapshot.funds)
+            )
+        blockers.difference_update(initial_check["blockers"])
+        blockers.update(new_check["blockers"])
+        blockers.update(recheck_issues)
+        snapshot_check = new_check
         report = _blocked_private_report(
             snapshot=snapshot,
             evidence=evidence,

@@ -7301,12 +7301,57 @@ def test_recheck_different_stale_evidence_detects_change_and_invalidates_failed_
         ),
     )
     assert "RECHECK_FAILED" in failed["blockers"]
-    assert failed["cash"]["verified_cash"]["status"] == "BLOCKED"
-    assert failed["cash"]["verified_cash"]["usable_paise"] is None
+    failed_cash = failed["cash"]["verified_cash"]
+    assert failed_cash["status"] == "BLOCKED"
+    assert failed_cash["usable_paise"] is None
+    assert failed_cash["headline_buying_power_paise"] is None
+    assert failed_cash["withdrawable_paise"] is None
+    assert failed_cash["ceiling_paise"] is None
+    assert not any(item["status"] == "PASS" for item in failed_cash["checklist"])
     usable_entry = next(
         item
         for item in failed["evidence_checklist"]
         if item["check"] == "usable_cash_result"
     )
     assert usable_entry["status"] == "BLOCKED"
-    assert usable_entry["cause"] == "RECHECK_FAILED"
+    assert "RECHECK_FAILED" in usable_entry["cause"]
+
+
+def test_recheck_stale_to_valid_removes_stale_blockers_and_has_blocked_checklist(
+    tmp_path,
+):
+    stale_doc = _v2_document(withdrawable_paise=TOTAL_CASH, statement_date="2026-12-01")
+    valid_doc = _v2_document(withdrawable_paise=TOTAL_CASH)
+    for use_ledger in (False, True):
+        folder = tmp_path / ("ledger" if use_ledger else "no-ledger")
+        folder.mkdir(mode=0o700)
+        os.chmod(folder, 0o700)
+        report = _changing_evidence_review(
+            folder, stale_doc, valid_doc, use_ledger=use_ledger
+        )
+        assert report["assessment_status"] == "BLOCKED"
+        assert "EVIDENCE_CHANGED_DURING_CALCULATION" in report["blockers"]
+        assert "FUNDS_EVIDENCE_STALE" not in report["blockers"]
+        assert "WITHDRAWABLE_EVIDENCE_MISSING" not in report["blockers"]
+        cash = report["cash"]["verified_cash"]
+        assert cash["status"] == "BLOCKED"
+        assert cash["usable_paise"] is None
+        assert cash["headline_buying_power_paise"] is None
+        assert cash["withdrawable_paise"] is None
+        assert cash["ceiling_paise"] is None
+        cash_checks = {item["check"]: item for item in cash["checklist"]}
+        assert cash_checks["evidence_binding"]["status"] == "BLOCKED"
+        assert (
+            "EVIDENCE_CHANGED_DURING_CALCULATION"
+            in cash_checks["evidence_binding"]["cause"]
+        )
+        assert cash_checks["usable_cash_result"]["status"] == "BLOCKED"
+        assert not any(item["status"] == "PASS" for item in cash["checklist"])
+        recheck_entry = next(
+            item
+            for item in report["evidence_checklist"]
+            if item["check"] == "recheck_validation"
+        )
+        assert recheck_entry["status"] == "BLOCKED"
+        assert "EVIDENCE_CHANGED_DURING_CALCULATION" in recheck_entry["cause"]
+        assert report["manual_entry_table"] == []
