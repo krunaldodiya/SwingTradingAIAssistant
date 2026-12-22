@@ -5086,6 +5086,31 @@ def _with_recheck_entry(
     return updated
 
 
+def _refreshed_snapshot_check(
+    initial_check: Mapping[str, Any],
+    recheck_issues: Sequence[str],
+    second_snapshot: BrokerSnapshot | None,
+    first_snapshot: BrokerSnapshot,
+) -> dict[str, Any]:
+    if second_snapshot is None or "RECHECK_FAILED" in recheck_issues:
+        observed = first_snapshot.funds.observed_at
+        refreshed = _invalidated_cash(initial_check["cash"], recheck_issues, observed)
+        new_check = _replace_cash_check(initial_check, refreshed)
+        return _with_recheck_entry(new_check, recheck_issues, observed)
+    second_cash = verify_delivery_cash(second_snapshot.funds)
+    evidence_changed = "EVIDENCE_CHANGED_DURING_CALCULATION" in recheck_issues
+    observed = second_snapshot.funds.observed_at
+    if evidence_changed or second_cash["blockers"]:
+        codes = sorted(set(recheck_issues) | set(second_cash["blockers"]))
+        refreshed = _invalidated_cash(second_cash, codes, observed)
+    else:
+        refreshed = second_cash
+    new_check = _replace_cash_check(initial_check, refreshed)
+    if evidence_changed:
+        new_check = _with_recheck_entry(new_check, recheck_issues, observed)
+    return new_check
+
+
 def _recheck_blockers(  # noqa: C901
     snapshot: BrokerSnapshot,
     evidence: MarketEvidence,
@@ -5439,6 +5464,7 @@ def run_review(  # noqa: C901
     )
     if recheck is not None:
         recheck_issues: list[str] = []
+        second_snapshot: BrokerSnapshot | None = None
         try:
             second_snapshot, second_evidence = recheck()
         except ReadinessError as exc:
@@ -5447,6 +5473,7 @@ def run_review(  # noqa: C901
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
             recheck_issues = ["RECHECK_FAILED"]
             blockers.append("RECHECK_FAILED")
+            second_snapshot = None
         else:
             recheck_issues = _recheck_blockers(
                 snapshot,
@@ -5456,30 +5483,9 @@ def run_review(  # noqa: C901
                 required_symbols=required_symbols,
             )
             blockers.extend(recheck_issues)
-        if recheck_issues:
-            if "RECHECK_FAILED" in recheck_issues or not recheck_issues:
-                refreshed_cash = _invalidated_cash(
-                    initial_snapshot_check["cash"],
-                    recheck_issues,
-                    snapshot.funds.observed_at,
-                )
-                observed = snapshot.funds.observed_at
-            else:
-                refreshed_cash = _invalidated_cash(
-                    verify_delivery_cash(second_snapshot.funds),
-                    recheck_issues,
-                    second_snapshot.funds.observed_at,
-                )
-                observed = second_snapshot.funds.observed_at
-            new_check = _replace_cash_check(initial_snapshot_check, refreshed_cash)
-            new_check = _with_recheck_entry(new_check, recheck_issues, observed)
-        elif recheck is not None and "RECHECK_FAILED" not in recheck_issues:
-            second_cash = verify_delivery_cash(second_snapshot.funds)
-            new_check = _replace_cash_check(initial_snapshot_check, second_cash)
-        else:
-            new_check = _replace_cash_check(
-                initial_snapshot_check, initial_snapshot_check["cash"]
-            )
+        new_check = _refreshed_snapshot_check(
+            initial_snapshot_check, recheck_issues, second_snapshot, snapshot
+        )
         reconcile["snapshot_check"] = new_check
         blockers = [code for code in blockers if code not in initial_reconcile_blockers]
         blockers.extend(non_cash_reconcile_blockers)
@@ -7841,6 +7847,7 @@ def run_private_review(  # noqa: C901
         }
         initial_check = snapshot_check
         recheck_issues: list[str] = []
+        second_snapshot: BrokerSnapshot | None = None
         try:
             second_snapshot, second_evidence = read_pair()
         except ReadinessError as exc:
@@ -7849,6 +7856,7 @@ def run_private_review(  # noqa: C901
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
             recheck_issues = ["RECHECK_FAILED"]
             blockers.add("RECHECK_FAILED")
+            second_snapshot = None
         else:
             recheck_issues = _recheck_blockers(
                 snapshot,
@@ -7858,27 +7866,9 @@ def run_private_review(  # noqa: C901
                 required_symbols=required,
             )
             blockers.update(recheck_issues)
-        if recheck_issues:
-            if "RECHECK_FAILED" in recheck_issues:
-                refreshed_cash = _invalidated_cash(
-                    initial_check["cash"],
-                    recheck_issues,
-                    snapshot.funds.observed_at,
-                )
-                observed = snapshot.funds.observed_at
-            else:
-                refreshed_cash = _invalidated_cash(
-                    verify_delivery_cash(second_snapshot.funds),
-                    recheck_issues,
-                    second_snapshot.funds.observed_at,
-                )
-                observed = second_snapshot.funds.observed_at
-            new_check = _replace_cash_check(initial_check, refreshed_cash)
-            new_check = _with_recheck_entry(new_check, recheck_issues, observed)
-        else:
-            new_check = _replace_cash_check(
-                initial_check, verify_delivery_cash(second_snapshot.funds)
-            )
+        new_check = _refreshed_snapshot_check(
+            initial_check, recheck_issues, second_snapshot, snapshot
+        )
         blockers.difference_update(initial_check["blockers"])
         blockers.update(new_check["blockers"])
         blockers.update(recheck_issues)
