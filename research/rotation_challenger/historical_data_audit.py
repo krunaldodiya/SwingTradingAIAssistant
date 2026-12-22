@@ -830,18 +830,44 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
                 summary_seen = True
             elif "status" in row:
                 status = row.get("status")
-                if not isinstance(status, str) or not status:
+                date_text = row.get("date")
+                if (
+                    status not in {"cached", "failed"}
+                    or not isinstance(date_text, str)
+                    or _parse_iso_date(date_text) is None
+                ):
                     invalid_lines += 1
                     continue
                 statuses[status] += 1
-            if "date" in row or "sha256" in row:
-                date_text = row.get("date")
+                if status == "failed":
+                    http_code = row.get("http")
+                    error_text = row.get("error")
+                    if (
+                        (
+                            "http" in row
+                            and (
+                                not isinstance(http_code, int)
+                                or isinstance(http_code, bool)
+                                or not 100 <= http_code <= 599
+                            )
+                        )
+                        or (
+                            "error" in row
+                            and (
+                                not isinstance(error_text, str)
+                                or not error_text.strip()
+                            )
+                        )
+                        or "sha256" in row
+                        or "bytes" in row
+                    ):
+                        invalid_lines += 1
+                    continue
                 digest_text = row.get("sha256")
                 byte_count = row.get("bytes")
                 if (
-                    not isinstance(date_text, str)
-                    or _parse_iso_date(date_text) is None
-                    or not _is_hex_digest(digest_text)
+                    not isinstance(digest_text, str)
+                    or _HASH.fullmatch(digest_text) is None
                     or (
                         "bytes" in row
                         and (
@@ -853,18 +879,21 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
                 ):
                     invalid_lines += 1
                     continue
-                if not isinstance(date_text, str) or not isinstance(digest_text, str):
-                    invalid_lines += 1
-                    continue
                 if (
                     date_text in fetch_expected
                     and fetch_expected[date_text] != digest_text
                 ):
                     raise AuditError("legacy cache fetch log conflicting hash")
                 fetch_expected[date_text] = digest_text
+            elif "date" in row or "sha256" in row:
+                invalid_lines += 1
         if invalid_lines:
             raise AuditError("legacy cache fetch log invalid")
-        if not summary_seen or reported.get("cached") != statuses.get("cached", 0):
+        if (
+            not summary_seen
+            or reported.get("cached") != statuses.get("cached", 0)
+            or reported.get("failed", 0) != statuses.get("failed", 0)
+        ):
             raise AuditError("legacy cache fetch summary mismatch")
         fetch_summaries[year] = {
             "logged_statuses": dict(sorted(statuses.items())),

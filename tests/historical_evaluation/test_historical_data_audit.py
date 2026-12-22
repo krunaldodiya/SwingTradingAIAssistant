@@ -1363,6 +1363,59 @@ def test_invalid_legacy_fetch_log_fails_closed(tmp_path: Path) -> None:
         audit.run_audit(root2, legacy_cache=cache2, research_dir=research2)
 
 
+def test_failed_legacy_fetch_records_are_reported_gaps(tmp_path: Path) -> None:
+    root, cache, _official, research = _make_fixture(tmp_path / "gaps")
+    fetch = cache / "fetch-2009.jsonl"
+    lines = fetch.read_text().splitlines()
+    summary = json.loads(lines[-1])
+    summary["summary"]["failed"] = 2
+    failed_records = [
+        {"date": "2009-01-05", "http": 503, "status": "failed"},
+        {"date": "2009-01-06", "status": "failed"},
+    ]
+    fetch.write_text(
+        "\n".join(
+            [
+                lines[0],
+                *(json.dumps(record) for record in failed_records),
+                json.dumps(summary),
+            ]
+        )
+        + "\n"
+    )
+    payload = audit.run_audit(root, legacy_cache=cache, research_dir=research)
+    legacy = payload["raw_nse_bhavcopy"]["legacy_cache"]
+    assert legacy["fetch_summaries"]["2009"]["logged_statuses"] == {
+        "cached": 1,
+        "failed": 2,
+    }
+    assert legacy["fetch_summaries"]["2009"]["reported_summary"]["failed"] == 2
+    assert legacy["fetch_log_digest_verification"] == {
+        "checked": 2,
+        "matched": 2,
+        "mismatches": 0,
+    }
+    assert payload["raw_nse_bhavcopy"]["combined"]["sessions"] == 7
+
+    root2, cache2, _official2, research2 = _make_fixture(tmp_path / "malformed")
+    fetch2 = cache2 / "fetch-2009.jsonl"
+    lines2 = fetch2.read_text().splitlines()
+    summary2 = json.loads(lines2[-1])
+    summary2["summary"]["failed"] = 1
+    fetch2.write_text(
+        "\n".join(
+            [
+                lines2[0],
+                json.dumps({"date": "2009-01-05", "http": 99, "status": "failed"}),
+                json.dumps(summary2),
+            ]
+        )
+        + "\n"
+    )
+    with pytest.raises(audit.AuditError, match="legacy cache fetch log invalid"):
+        audit.run_audit(root2, legacy_cache=cache2, research_dir=research2)
+
+
 def test_invalid_adjusted_daily_row_fails_closed(tmp_path: Path) -> None:
     root, _cache, _official, research = _make_fixture(tmp_path)
     parquet = next((root / "adjusted_daily").glob("provider=*/req=*/data.parquet"))
