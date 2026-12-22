@@ -213,14 +213,16 @@
   },
   "calendars": {
     "authoritative_historical_calendar_retained": false,
-    "calendar_session_dates_missing_from_raw": [],
+    "calendar_session_dates_missing_from_raw": [
+      "2026-12-22"
+    ],
     "closure_reason_classes": {
-      "COMPOSED_WEEKEND_POLICY": 209138,
-      "NSE_CM_HOLIDAY": 53469
+      "COMPOSED_WEEKEND_POLICY": 209150,
+      "NSE_CM_HOLIDAY": 53470
     },
     "covered_from_min": "2026-08-01",
-    "covered_to_max": "2026-12-21",
-    "files": 19792,
+    "covered_to_max": "2026-12-22",
+    "files": 19793,
     "holiday_closure_conflicts_with_raw": [
       "2026-11-08"
     ],
@@ -231,16 +233,16 @@
       "2026-11-08"
     ],
     "session_kinds": {
-      "REGULAR": 529019
+      "REGULAR": 529046
     },
-    "session_max": "2026-12-21",
+    "session_max": "2026-12-22",
     "session_min": "2026-08-03",
     "source": "calendar-schedules/sha256",
     "sources": {
-      "nse-upstox-composed-calendar": 19792
+      "nse-upstox-composed-calendar": 19793
     },
-    "unique_session_dates": 96,
-    "valid_files": 19792
+    "unique_session_dates": 97,
+    "valid_files": 19793
   },
   "corporate_actions": {
     "by_year": {

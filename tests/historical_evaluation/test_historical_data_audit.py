@@ -321,19 +321,27 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         )
     )
     (monthly / "2021-03.json").write_text(json.dumps({"status": "invalid_report"}))
-    recovered_csv = (
+    recovered_lines = [
         "Date,Index Name,Symbol,Security Name,Industry,Close Price,"
-        "Index MCap(Rs. Crores),Weightage(%)\n"
-        "18-04-2013,CNX 500,ABC,ABC Ltd,Financial Services,100,1,1\n"
-    )
-    recovered_bytes = recovered_csv.encode()
+        "Index MCap(Rs. Crores),Weightage(%)",
+        *[
+            f"18-04-2013,CNX 500,SYM{index:03d},Company {index},IT,100,1,1"
+            for index in range(500)
+        ],
+    ]
+    recovered_bytes = ("\n".join(recovered_lines) + "\n").encode()
     recovered_digest = hashlib.sha256(recovered_bytes).hexdigest()
     (monthly / f"{recovered_digest}.csv").write_bytes(recovered_bytes)
     captures = root / "universe_snapshots" / "official-nifty500-archive"
     captures.mkdir(parents=True)
-    raw_capture = (
-        b"Company Name,Industry,Symbol,Series,ISIN Code\nABC,IT,ABC,EQ,INE0001A0103\n"
-    )
+    capture_lines = [
+        "Company Name,Industry,Symbol,Series,ISIN Code",
+        *[
+            f"Company {index},IT,SYM{index:03d},EQ,INE{index:04d}A{1000 + index:04d}"
+            for index in range(500)
+        ],
+    ]
+    raw_capture = ("\n".join(capture_lines) + "\n").encode()
     capture_digest = hashlib.sha256(raw_capture).hexdigest()
     (captures / f"{capture_digest}.raw").write_bytes(raw_capture)
     (captures / "capture.json").write_text(
@@ -343,15 +351,13 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
                 "original": "https://archives.nseindia.com/content/indices/ind_nifty500list.csv",
                 "body_sha256": capture_digest,
                 "raw_filename": f"{capture_digest}.raw",
-                "official_constituents": 2,
+                "official_constituents": 500,
             }
         )
     )
     same = root / "universe_snapshots" / "same-session-nifty500"
     same.mkdir(parents=True)
-    csv_bytes = (
-        b"Company Name,Industry,Symbol,Series,ISIN Code\nABC,IT,ABC,EQ,INE0001A0103\n"
-    )
+    csv_bytes = ("\n".join(capture_lines) + "\n").encode()
     (same / "s.json").write_text(
         json.dumps(
             {
@@ -641,10 +647,10 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
     assert monthly["mapped_pdf_digests"] == 2
     assert monthly["unmatched_pdf_digests"] == []
     assert monthly["unreferenced_pdf_files"] == []
-    assert monthly["roster_symbol_counts"] == {1: 1, 2: 2}
+    assert monthly["roster_symbol_counts"] == {2: 2, 500: 1}
     assert universe["nifty500_web_archive_captures"]["captures"] == 1
-    assert universe["nifty500_web_archive_captures"]["parsed_row_counts"] == {1: 1}
-    assert universe["same_session_nifty500"]["member_counts"] == [1]
+    assert universe["nifty500_web_archive_captures"]["parsed_row_counts"] == {500: 1}
+    assert universe["same_session_nifty500"]["member_counts"] == [500]
     assert universe["nifty200_point_in_time"]["evidence_quality"] == {
         "THIRD_PARTY_DERIVED": 1
     }
@@ -866,6 +872,25 @@ def test_invalid_index_identity_or_level_fails_closed(
             official_index_dir=official,
             research_dir=research,
         )
+
+
+def test_duplicate_web_capture_roster_fails_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    capture_dir = root / "universe_snapshots" / "official-nifty500-archive"
+    record_path = capture_dir / "capture.json"
+    record = json.loads(record_path.read_text())
+    header = "Company Name,Industry,Symbol,Series,ISIN Code"
+    row = "Company,IT,SYM000,EQ,INE0000A1000"
+    raw = ("\n".join([header, *([row] * 500)]) + "\n").encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    for old in capture_dir.glob("*.raw"):
+        old.unlink()
+    (capture_dir / f"{digest}.raw").write_bytes(raw)
+    record["body_sha256"] = digest
+    record["raw_filename"] = f"{digest}.raw"
+    record_path.write_text(json.dumps(record))
+    with pytest.raises(audit.AuditError, match="member duplicate"):
+        audit.run_audit(root, research_dir=research)
 
 
 def test_tampered_capture_and_same_session_fail_closed(tmp_path: Path) -> None:

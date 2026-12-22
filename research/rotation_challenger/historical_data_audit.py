@@ -1108,21 +1108,68 @@ def _audit_corporate_actions(  # noqa: C901 - retrospective annual snapshots
     }
 
 
-def _decode_csv_payload(raw: bytes) -> list[dict[str, str]]:
-    return list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+def _validate_roster_payload(  # noqa: C901 - explicit roster schema and identity checks
+    raw: bytes,
+    *,
+    context: str,
+    min_rows: int | None = None,
+    max_rows: int | None = None,
+) -> list[dict[str, str]]:
+    try:
+        rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+    except (UnicodeDecodeError, csv.Error):
+        raise AuditError(f"{context} decode invalid") from None
+    if not {
+        "Company Name",
+        "Industry",
+        "Symbol",
+        "Series",
+        "ISIN Code",
+    }.issubset(rows[0] if rows else {}):
+        raise AuditError(f"{context} schema invalid")
+    if (min_rows is not None and len(rows) < min_rows) or (
+        max_rows is not None and len(rows) > max_rows
+    ):
+        raise AuditError(f"{context} roster size invalid")
+    symbols: set[str] = set()
+    isins: set[str] = set()
+    for row in rows:
+        symbol = str(row.get("Symbol") or "").strip()
+        isin = str(row.get("ISIN Code") or "").strip()
+        series = str(row.get("Series") or "").strip()
+        if (
+            not str(row.get("Company Name") or "").strip()
+            or not str(row.get("Industry") or "").strip()
+            or _SYMBOL.fullmatch(symbol) is None
+            or _ISIN.fullmatch(isin) is None
+            or series not in {"EQ", "BE", "RR"}
+        ):
+            raise AuditError(f"{context} member invalid")
+        if symbol in symbols or isin in isins:
+            raise AuditError(f"{context} member duplicate")
+        symbols.add(symbol)
+        isins.add(isin)
+    return rows
 
 
-def _audit_recovered_roster_csv(path: Path) -> tuple[str, int]:
+def _audit_recovered_roster_csv(  # noqa: C901 - explicit recovered roster checks
+    path: Path,
+) -> tuple[str, int]:
     digest = path.stem
     body = path.read_bytes()
     if hashlib.sha256(body).hexdigest() != digest:
         raise AuditError("recovered roster CSV digest mismatch")
-    rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
+    try:
+        rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
+    except (UnicodeDecodeError, csv.Error):
+        raise AuditError("recovered roster CSV header invalid") from None
     if not rows:
         raise AuditError("recovered roster CSV empty")
     required = {"Date", "Symbol", "Industry"}
     if not required.issubset(rows[0]):
         raise AuditError("recovered roster CSV header invalid")
+    if not 495 <= len(rows) <= 510:
+        raise AuditError("recovered roster CSV roster size invalid")
     months: set[str] = set()
     symbols: set[str] = set()
     for row in rows:
@@ -1130,16 +1177,21 @@ def _audit_recovered_roster_csv(path: Path) -> tuple[str, int]:
             day = datetime.strptime(str(row["Date"]), "%d-%m-%Y").date()
         except ValueError:
             raise AuditError("recovered roster CSV date invalid") from None
-        if not str(row["Symbol"]).strip() or not str(row["Industry"]).strip():
+        symbol = str(row["Symbol"]).strip()
+        if not symbol or not str(row["Industry"]).strip():
             raise AuditError("recovered roster CSV row invalid")
+        if symbol in symbols:
+            raise AuditError("recovered roster CSV member duplicate")
         months.add(f"{day.year:04d}-{day.month:02d}")
-        symbols.add(str(row["Symbol"]).strip())
+        symbols.add(symbol)
     if len(months) != 1:
         raise AuditError("recovered roster CSV month ambiguous")
     return next(iter(months)), len(symbols)
 
 
-def _audit_web_capture(archive_dir: Path, record: dict[str, Any]) -> int:
+def _audit_web_capture(  # noqa: C901 - explicit hash and roster validation
+    archive_dir: Path, record: dict[str, Any]
+) -> int:
     body_digest = str(record.get("body_sha256", ""))
     if re.fullmatch(r"[0-9a-f]{64}", body_digest) is None:
         raise AuditError("web archive capture digest missing")
@@ -1163,13 +1215,13 @@ def _audit_web_capture(archive_dir: Path, record: dict[str, Any]) -> int:
             body = gzip.decompress(raw)
         except OSError:
             raise AuditError("web archive capture gzip invalid") from None
-    try:
-        lines = [line for line in body.decode("utf-8-sig").splitlines() if line.strip()]
-    except UnicodeDecodeError:
-        raise AuditError("web archive capture decode invalid") from None
-    if len(lines) < 2:
-        raise AuditError("web archive capture rows missing")
-    return len(lines) - 1
+    rows = _validate_roster_payload(
+        body,
+        context="web archive capture",
+        min_rows=495,
+        max_rows=510,
+    )
+    return len(rows)
 
 
 def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
@@ -1271,9 +1323,12 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
                 raise AuditError("same-session snapshot unreadable") from None
             if hashlib.sha256(raw).hexdigest() != payload.get("nifty500_source_sha256"):
                 raise AuditError("same-session snapshot digest mismatch")
-            rows = _decode_csv_payload(raw)
-            if not rows:
-                raise AuditError("same-session snapshot empty")
+            rows = _validate_roster_payload(
+                raw,
+                context="same-session snapshot",
+                min_rows=495,
+                max_rows=510,
+            )
             same_sessions.append(str(payload.get("session")))
             same_members.add(len(rows))
     pit_dir = root / "universe_snapshots" / "point-in-time"
@@ -1319,7 +1374,7 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
         digest = hashlib.sha256(raw).hexdigest()
         if digest != payload.get(label + "_source_sha256"):
             raise AuditError("current snapshot digest mismatch")
-        rows = _decode_csv_payload(raw)
+        rows = _validate_roster_payload(raw, context="current snapshot")
         current[f"{name}:{label}"] = {
             "rows": len(rows),
             "unique_symbols": len({r.get("Symbol") for r in rows}),
