@@ -877,6 +877,28 @@ def test_tampered_index_receipt_fails_closed(tmp_path: Path) -> None:
         )
 
 
+def test_duplicate_index_date_fails_closed(tmp_path: Path) -> None:
+    root, cache, official, research = _make_fixture(tmp_path)
+    receipt = official / "official_nifty500_price.json"
+    payload = json.loads(receipt.read_text())
+    raw = json.loads(payload[0]["raw_response"])
+    duplicate = dict(raw["data"][0])
+    duplicate["EOD_CLOSE_INDEX_VAL"] = 7001.0
+    raw["data"].append(duplicate)
+    raw_text = json.dumps(raw)
+    payload[0]["raw_response"] = raw_text
+    payload[0]["sha256"] = hashlib.sha256(raw_text.encode()).hexdigest()
+    payload[0]["row_count"] = 2
+    receipt.write_text(json.dumps(payload))
+    with pytest.raises(audit.AuditError, match="duplicate date"):
+        audit.run_audit(
+            root,
+            legacy_cache=cache,
+            official_index_dir=official,
+            research_dir=research,
+        )
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [("EOD_INDEX_NAME", "NIFTY 50"), ("EOD_CLOSE_INDEX_VAL", -100)],

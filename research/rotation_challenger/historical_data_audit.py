@@ -1708,6 +1708,7 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
         if not isinstance(responses, list) or not responses:
             raise AuditError("verified index receipt responses missing")
         dates: list[date] = []
+        seen_dates: set[date] = set()
         for response in responses:
             if not isinstance(response, dict):
                 raise AuditError("verified index receipt entry invalid")
@@ -1718,8 +1719,12 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
             parsed, _kind = _validated_index_rows(
                 response, "price", "verified index receipt"
             )
+            for day in parsed:
+                if day in seen_dates:
+                    raise AuditError("verified index duplicate date")
+                seen_dates.add(day)
             dates.extend(parsed)
-        unique = sorted(set(dates))
+        unique = sorted(seen_dates)
         verified[label] = {
             "present": True,
             "schema": payload.get("schema"),
@@ -1734,6 +1739,7 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
             "parse_errors": 0,
         }
     official: dict[str, Any] = {}
+    price_dates: set[date] = set()
     if official_index_dir is not None:
         for label, filename, kind in (
             ("price_2015_2026", "official_nifty500_price.json", "price"),
@@ -1777,6 +1783,8 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
                     ).date()
                 except ValueError:
                     raise AuditError("special session date invalid") from None
+                if day in price_dates:
+                    raise AuditError("special session duplicate date")
                 try:
                     closing = float(str(rows[0].get("Closing Index Value")).strip())
                 except (TypeError, ValueError):
@@ -1800,6 +1808,7 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
             if not entries:
                 raise AuditError("official index receipt entries missing")
             dates: list[date] = []
+            seen_dates: set[date] = set()
             rows = 0
             for entry in entries:
                 if not isinstance(entry, dict):
@@ -1816,9 +1825,15 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
                 parsed, _kind = _validated_index_rows(
                     entry, kind, "official index receipt"
                 )
+                for day in parsed:
+                    if day in seen_dates:
+                        raise AuditError("official index duplicate date")
+                    seen_dates.add(day)
                 dates.extend(parsed)
                 rows += len(parsed)
-            unique = sorted(set(dates))
+            unique = sorted(seen_dates)
+            if kind == "price":
+                price_dates = seen_dates
             official[label] = {
                 "present": True,
                 "entries": len(entries),
