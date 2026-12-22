@@ -185,16 +185,30 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
   counts, identifiers or raw error details; `statement-review` without
   `--output` prints its explicit stale-result JSON.
 - Optional `--funds-evidence PRIVATE_JSON` (owner-private mode `0600`, data root
-  and cache rules) accepts documented funds/payout semantics bound to the
-  registered account and a dated statement reference within seven days of the
-  observation: schema `rotation4-funds-evidence@v1` with `account_id`,
-  `statement_reference`, `statement_date`, the five `funds_semantics` booleans,
-  `payout_status`/`payout_resolved`/`payout_reference`, and documented
-  `components_paise` (`unsettled_credit_paise`, `blocked_paise`,
-  `reservation_paise`, `borrowed_paise`, `collateral_paise`). Without this
-  evidence, unresolved payout semantics/components still block
-  (`FUNDS_SEMANTICS_UNVERIFIED`, `PAYOUT_AMBIGUOUS`, `PAYOUT_FIELD_MISSING`);
-  the file cannot override a provider failure or the broker's available/net
+  and cache rules) supplies the same-account dated broker record within seven
+  days of the observation. The adapter now parses every documented SmartAPI
+  `getRMS` field (`net`, `availablecash`, `availableintradaypayin`,
+  `availablelimitmargin`, `collateral`, `m2munrealized`, `m2mrealized`,
+  `utiliseddebits`, `utilisedspan`, `utilisedoptionpremium`,
+  `utilisedholdingsales`, `utilisedexposure`, `utilisedturnover`,
+  `utilisedpayout`) with explicit `PRESENT`/`MISSING`/`NULL`/`BLANK`/`INVALID`
+  states; missing fields are never treated as zero. Headline buying power
+  remains `min(availablecash, net)`; withdrawable balance is not exposed by
+  `getRMS` and comes only from the dated record. Schema
+  `rotation4-funds-evidence@v2` is the minimal current record: `account_id`,
+  `statement_reference`, `statement_date`, `withdrawable_paise`, the four
+  non-RMS `components_paise` (`unsettled_credit_paise`, `blocked_paise`,
+  `reservation_paise`, `borrowed_paise`), `component_inclusion` dispositions
+  (`NEITHER`/`HEADLINE`/`WITHDRAWABLE`/`BOTH`, required for each nonzero
+  component), and `payout_status`/`payout_resolved`/`payout_reference`.
+  Broker-sourced amounts are read automatically from RMS, and duplicate
+  values must agree. Schema `rotation4-funds-evidence@v1` remains readable but
+  fails closed for missing withdrawable evidence and unproven dispositions.
+  Without sufficient evidence, blocked results carry exact field-level causes,
+  `WITHDRAWABLE_EVIDENCE_MISSING`, `RMS_FIELD_*`,
+  `FUNDS_COMPONENT_INCLUSION_UNVERIFIED_*`, `PAYOUT_AMBIGUOUS`,
+  `PAYOUT_EVIDENCE_CONFLICT` and minimum dated-evidence checklist entries; the
+  file cannot override a provider failure or the broker's available/net
   ceiling.
 - Any changed economic/provenance state, stale second observation, clock
   rollback, expiry crossing or changed open quote blocks quantities with

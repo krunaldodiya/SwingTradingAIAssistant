@@ -575,3 +575,121 @@ def test_payout_evidence(payout, expected):
     assert evidence.limitations == expected
     assert evidence.ceiling == 1234
     assert "1234" not in repr(evidence)
+
+
+def test_documented_rms_fields_preserve_values_and_field_states():
+    fields = {
+        "net": "1000.00",
+        "availablecash": "1200.00",
+        "availableintradaypayin": "10.00",
+        "availablelimitmargin": "-5.00",
+        "collateral": "250.00",
+        "m2munrealized": "7.00",
+        "m2mrealized": "-3.00",
+        "utiliseddebits": "50.00",
+        "utilisedspan": "1.00",
+        "utilisedoptionpremium": "2.00",
+        "utilisedholdingsales": "3.00",
+        "utilisedexposure": "4.00",
+        "utilisedturnover": "5.00",
+        "utilisedpayout": "0",
+    }
+
+    class FundsTransport(FakeTransport):
+        def __call__(self, method, url, headers, body):
+            if url.endswith(angel_one.FUNDS_PATH):
+                return 200, {"status": True, "data": fields}
+            return super().__call__(method, url, headers, body)
+
+    client = _client(FundsTransport())
+    client.login()
+    evidence = client.funds_evidence()
+    assert evidence.available == Decimal("1200.00")
+    assert evidence.net == Decimal("1000.00")
+    assert evidence.available_intraday_payin == Decimal("10.00")
+    assert evidence.available_limit_margin == Decimal("-5.00")
+    assert evidence.collateral == Decimal("250.00")
+    assert evidence.m2m_unrealized == Decimal("7.00")
+    assert evidence.m2m_realized == Decimal("-3.00")
+    assert evidence.utilised_debits == Decimal("50.00")
+    assert evidence.utilised_span == Decimal("1.00")
+    assert evidence.utilised_option_premium == Decimal("2.00")
+    assert evidence.utilised_holdingsales == Decimal("3.00")
+    assert evidence.utilised_exposure == Decimal("4.00")
+    assert evidence.utilised_turnover == Decimal("5.00")
+    assert evidence.payout == Decimal("0")
+    assert evidence.field_state("availablelimitmargin") == "PRESENT"
+    assert tuple(name for name, _state in evidence.field_states) == tuple(
+        angel_one.RMS_FIELD_NAMES
+    )
+    assert all(state == "PRESENT" for _name, state in evidence.field_states)
+    assert evidence.limitations == ()
+    assert "1200" not in repr(evidence)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "state"),
+    [
+        ("availableintradaypayin", None, "MISSING"),
+        ("availablelimitmargin", None, "NULL"),
+        ("collateral", "  ", "BLANK"),
+        ("m2munrealized", "NaN", "INVALID"),
+    ],
+)
+def test_optional_rms_fields_distinguish_missing_null_blank_and_invalid(
+    key, value, state
+):
+    data = {
+        "net": "1000.00",
+        "availablecash": "1200.00",
+        "utilisedpayout": "0",
+    }
+    if state != "MISSING":
+        data[key] = value
+
+    class FundsTransport(FakeTransport):
+        def __call__(self, method, url, headers, body):
+            if url.endswith(angel_one.FUNDS_PATH):
+                return 200, {"status": True, "data": data}
+            return super().__call__(method, url, headers, body)
+
+    client = _client(FundsTransport())
+    client.login()
+    evidence = client.funds_evidence()
+    assert evidence.field_state(key) == state
+    assert (
+        getattr(
+            evidence,
+            {
+                "availableintradaypayin": "available_intraday_payin",
+                "availablelimitmargin": "available_limit_margin",
+                "collateral": "collateral",
+                "m2munrealized": "m2m_unrealized",
+            }[key],
+        )
+        is None
+    )
+    assert evidence.ceiling == 1000
+
+
+def test_invalid_payout_rms_field_is_reported_without_value_leak():
+    class FundsTransport(FakeTransport):
+        def __call__(self, method, url, headers, body):
+            if url.endswith(angel_one.FUNDS_PATH):
+                return 200, {
+                    "status": True,
+                    "data": {
+                        "availablecash": "1234",
+                        "net": "1300",
+                        "utilisedpayout": "NaN",
+                    },
+                }
+            return super().__call__(method, url, headers, body)
+
+    client = _client(FundsTransport())
+    client.login()
+    evidence = client.funds_evidence()
+    assert evidence.payout is None
+    assert evidence.field_state("utilisedpayout") == "INVALID"
+    assert evidence.limitations == ("PAYOUT_FIELD_INVALID",)
+    assert "1234" not in repr(evidence)

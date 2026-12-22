@@ -114,7 +114,10 @@ def test_zero_balance_keeps_unsettled_and_sale_history():
     assert row["rank"] is None and not row["close_matches"]
 
 
-@pytest.mark.parametrize("reason", ["PAYOUT_FIELD_MISSING", "PAYOUT_USAGE_UNVERIFIED"])
+@pytest.mark.parametrize(
+    "reason",
+    ["PAYOUT_FIELD_MISSING", "PAYOUT_USAGE_UNVERIFIED", "PAYOUT_FIELD_INVALID"],
+)
 def test_ambiguous_cash_blocks_even_without_orders(reason):
     assert blockers({}, [reason]) == [reason]
 

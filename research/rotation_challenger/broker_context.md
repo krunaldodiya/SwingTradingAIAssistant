@@ -2,7 +2,7 @@
 
 Run broker_context.py manually from the project root with PYTHONPATH=.:src and the registered account environment injected by the private credentials manager. Use a private terminal with no logging. No scheduled login, local snapshot, broker mutation or change to paper custody. The script requires exactly one account and a current IST sealed ranking matching the archived inputs.
 
-[Angel One funds and margins](https://smartapi.angelone.in/docs/MarketData) supplies RMS cash and net. Use the lesser nonnegative amount, never add collateral, borrowing, intraday pay-ins or expected sale proceeds. Read twice and abort on changed cash. This ceiling does not prove settled delivery buying power. The authenticated connection checks the registered credential identity and any returned client code. These sequential reads are not atomic.
+[Angel One funds and margins](https://smartapi.angelone.in/docs/MarketData) supplies RMS cash and net. The read-only client preserves all documented `getRMS` fields and their present/missing/null/blank/invalid states without coercing unknown values to zero. Use the lesser nonnegative headline amount, never add collateral, borrowing, intraday pay-ins or expected sale proceeds. Read twice and abort on changed cash. This ceiling does not prove settled delivery buying power; [Withdrawable Balance](https://www.angelone.in/support/add-and-withdraw-funds/withdrawable-balance) is a separate dated-statement figure. The authenticated connection checks the registered credential identity and any returned client code. These sequential reads are not atomic.
 
 ## Portfolio handoff
 
@@ -158,8 +158,9 @@ account and retained ranking/action evidence, writes reports/proposals only in
 the validated private cache (`0600`, rejecting symlinked cache/output paths)
 and ledger state only to the explicit owner-private ledger path (`0600`,
 outside Git), and reports explicit blockers when funds/payout semantics (which
-may be supplied only through an owner-private dated `--funds-evidence` JSON
-bound to the account), GTT readback, corporate-action coverage, the
+may be supplied only through an owner-private dated `--funds-evidence` v2 JSON
+bound to the account; v1 remains readable but fails closed), GTT readback,
+corporate-action coverage, the
 252-session live reference history, quote trading status, the confirmed opening
 ledger or a clean second account/evidence read are unavailable. Stdout
 summaries omit private counts/values and raw error details. Do not present its
