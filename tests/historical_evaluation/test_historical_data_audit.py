@@ -71,6 +71,14 @@ def _write_raw_session(
     return body
 
 
+def _write_action_snapshot(directory: Path, payload: object) -> Path:
+    raw = json.dumps(payload).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    path = directory / f"{digest}.json"
+    path.write_bytes(raw)
+    return path
+
+
 def _legacy_lines(with_isin: bool, stamp: str, symbols: tuple[str, ...]) -> list[str]:
     if with_isin:
         header = (
@@ -219,21 +227,20 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
             "subject": "Annual General Meeting",
         },
     ]
-    (ca_dir / "a.json").write_text(json.dumps(events))
-    (ca_dir / "b.json").write_text(json.dumps(events[:1]))
+    _write_action_snapshot(ca_dir, events)
+    _write_action_snapshot(ca_dir, events[:1])
     legacy_ca = cache / "corporate-actions" / "source=nse" / "year=2012"
     legacy_ca.mkdir(parents=True)
-    (legacy_ca / "a.json").write_text(
-        json.dumps(
-            [
-                {
-                    "symbol": "OLD",
-                    "isin": "INE0003A0101",
-                    "exDate": "02-Jan-2012",
-                    "subject": "Bonus 1:1",
-                }
-            ]
-        )
+    _write_action_snapshot(
+        legacy_ca,
+        [
+            {
+                "symbol": "OLD",
+                "isin": "INE0003A0101",
+                "exDate": "02-Jan-2012",
+                "subject": "Bonus 1:1",
+            }
+        ],
     )
 
     # Adjusted daily parquet with metadata and both identity-change indicators.
@@ -888,6 +895,27 @@ def test_invalid_index_identity_or_level_fails_closed(
             official_index_dir=official,
             research_dir=research,
         )
+
+
+def test_tampered_corporate_action_snapshot_fails_closed(tmp_path: Path) -> None:
+    root, cache, _official, research = _make_fixture(tmp_path)
+    snapshot = next(
+        (root / "corporate-actions" / "source=nse" / "year=2013").glob("*.json")
+    )
+    payload = json.loads(snapshot.read_text())
+    payload.append(
+        {
+            "symbol": "ABC",
+            "isin": "INE0001A0103",
+            "exDate": "15-Jan-2013",
+            "subject": "Dividend - Rs 1 Per Share",
+        }
+    )
+    snapshot.write_text(json.dumps(payload))
+    with pytest.raises(
+        audit.AuditError, match="corporate action snapshot digest mismatch"
+    ):
+        audit.run_audit(root, legacy_cache=cache, research_dir=research)
 
 
 def test_invalid_calendar_receipts_fail_closed(tmp_path: Path) -> None:

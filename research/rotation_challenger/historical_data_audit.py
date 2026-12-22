@@ -1045,15 +1045,34 @@ def _audit_corporate_actions(  # noqa: C901 - retrospective annual snapshots
         for path in sorted(base.glob("year=*/*.json")):
             files += 1
             year = path.parent.name.split("=", 1)[1]
+            if path.is_symlink() or re.fullmatch(r"[0-9a-f]{64}", path.stem) is None:
+                raise AuditError("corporate action snapshot filename invalid")
             try:
-                payload = json.loads(path.read_text())
-            except (OSError, ValueError):
+                raw = path.read_bytes()
+            except OSError:
+                raise AuditError("corporate action snapshot unreadable") from None
+            if hashlib.sha256(raw).hexdigest() != path.stem:
+                raise AuditError("corporate action snapshot digest mismatch")
+            try:
+                payload = json.loads(raw)
+            except ValueError:
                 raise AuditError("corporate action snapshot unreadable") from None
             if not isinstance(payload, list):
                 raise AuditError("corporate action snapshot invalid")
             for event in payload:
                 if not isinstance(event, dict):
                     raise AuditError("corporate action event invalid")
+                if (
+                    not isinstance(event.get("symbol"), str)
+                    or not event["symbol"].strip()
+                    or not isinstance(event.get("subject"), str)
+                    or not event["subject"].strip()
+                ):
+                    raise AuditError("corporate action event invalid")
+                try:
+                    datetime.strptime(str(event.get("exDate") or ""), "%d-%b-%Y")
+                except ValueError:
+                    raise AuditError("corporate action event invalid") from None
                 total_rows += 1
                 key = (
                     event.get("symbol"),
