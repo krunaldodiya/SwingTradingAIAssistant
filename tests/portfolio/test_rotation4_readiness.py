@@ -23,6 +23,7 @@ import rotation4_readiness as readiness  # noqa: E402
 from swing_trading_ai_assistant.historical_evaluation.bounded_actions import (  # noqa: E402
     request_url,
 )
+from swing_trading_ai_assistant.portfolio.angel_one import FundsEvidence  # noqa: E402
 
 IST = ZoneInfo("Asia/Kolkata")
 OPENING_DAY = date(2026, 12, 18)
@@ -117,11 +118,106 @@ def _funds(**overrides):
             "available_includes_borrowings": False,
             "available_includes_collateral": False,
         },
+        "withdrawable_paise": TOTAL_CASH,
         "observed_at": "2026-12-18T15:45:00+05:30",
         "statement_reference": "statement-1",
     }
     base.update(overrides)
     return readiness.FundsSnapshot(**base)
+
+
+def _rms_fields(available=TOTAL_CASH, net=None, **overrides):
+    net = available if net is None else net
+    fields = dict.fromkeys(readiness._RMS_FIELD_NAMES, ("PRESENT", 0))
+    fields["availablecash"] = ("PRESENT", available)
+    fields["net"] = ("PRESENT", net)
+    fields.update(overrides)
+    return fields
+
+
+def _rms_funds(
+    *,
+    available=TOTAL_CASH,
+    net=None,
+    withdrawable=None,
+    fields=None,
+    **overrides,
+):
+    net = available if net is None else net
+    withdrawable = available if withdrawable is None else withdrawable
+    rms = _rms_fields(available=available, net=net, **(fields or {}))
+    base = {
+        "provider_status": "OK",
+        "available_paise": available,
+        "net_paise": net,
+        "utilised_payout_paise": 0,
+        "payout_status": "NONE",
+        "payout_resolved": False,
+        "payout_reference": None,
+        "unsettled_credit_paise": 0,
+        "blocked_paise": 0,
+        "reservation_paise": 0,
+        "borrowed_paise": 0,
+        "collateral_paise": 0,
+        "semantics": None,
+        "observed_at": "2026-12-18T15:45:00+05:30",
+        "statement_reference": "statement-v2#sha256:" + "a" * 64,
+        "statement_date": "2026-12-18",
+        "evidence_schema": readiness._FUNDS_EVIDENCE_V2,
+        "withdrawable_paise": withdrawable,
+        "component_inclusion": {},
+        "component_attested_paise": {},
+        "rms_fields": rms,
+    }
+    base.update(overrides)
+    if "component_attested_paise" not in overrides and isinstance(
+        base.get("component_inclusion"), dict
+    ):
+        attested = {}
+        rms_amounts = base.get("rms_fields")
+        for component in base["component_inclusion"]:
+            if component in readiness._RMS_COMPONENTS and isinstance(rms_amounts, dict):
+                field = readiness._RMS_FIELD_BY_COMPONENT[component]
+                entry = rms_amounts.get(field)
+                if (
+                    isinstance(entry, tuple)
+                    and entry[0] == "PRESENT"
+                    and type(entry[1]) is int
+                    and entry[1] > 0
+                ):
+                    attested[component] = entry[1]
+        base["component_attested_paise"] = attested
+    return readiness.FundsSnapshot(**base)
+
+
+def _write_private_document(tmp_path, name, document):
+    path = tmp_path / name
+    path.write_text(json.dumps(document))
+    os.chmod(path, 0o600)
+    return path
+
+
+def _v2_document(**overrides):
+    document = {
+        "schema": "rotation4-funds-evidence@v2",
+        "account_id": "synthetic-account",
+        "statement_reference": "broker-statement-2026-12-18",
+        "statement_date": "2026-12-18",
+        "withdrawable_paise": TOTAL_CASH,
+        "components_paise": {
+            "unsettled_credit_paise": 0,
+            "blocked_paise": 0,
+            "reservation_paise": 0,
+            "borrowed_paise": 0,
+        },
+        "component_inclusion": {},
+        "rms_component_amounts_paise": {},
+        "payout_status": "NONE",
+        "payout_resolved": False,
+        "payout_reference": None,
+    }
+    document.update(overrides)
+    return document
 
 
 def _empty(status="CONFIRMED_EMPTY"):
@@ -401,10 +497,11 @@ def test_delivery_cash_verification_blocks_unknown_payout_and_double_deducts_not
     )
     assert deductions["usable_paise"] == TOTAL_CASH - 3500
     assert deductions["deductions_paise"] == {
-        "available_includes_unsettled_credits": 2000,
-        "available_includes_blocked": 1000,
-        "available_includes_reservations": 500,
+        "unsettled_credit": 2000,
+        "blocked": 1000,
+        "reservation": 500,
     }
+    assert deductions["withdrawable_deductions_paise"] == {}
     unsupported = readiness.verify_delivery_cash(_funds(semantics=None))
     assert "FUNDS_SEMANTICS_UNVERIFIED" in unsupported["blockers"]
 
@@ -1360,7 +1457,9 @@ def test_one_paisa_cash_mismatch_and_same_issuer_overlap_block_review(tmp_path):
                 "available_includes_borrowings": False,
                 "available_includes_collateral": False,
             },
+            withdrawable_paise=TOTAL_CASH - 1,
             observed_at="2026-12-18T15:45:00+05:30",
+            statement_reference="statement-one-paisa",
         )
     )
     mismatch = readiness.reconcile_ledger_to_snapshot(ledger, one_paisa_short)
@@ -4360,6 +4459,22 @@ def test_recheck_blocks_stale_data_clock_rollback_and_refresh_failure(tmp_path):
     assert "RECHECK_CLOCK_ROLLBACK" in quote_rolled["blockers"]
     assert "EVIDENCE_CHANGED_DURING_CALCULATION" not in quote_rolled["blockers"]
 
+    for blocked in (stale, rolled, quote_rolled):
+        cash = blocked["cash"]["verified_cash"]
+        assert cash["status"] == "BLOCKED"
+        assert cash["usable_paise"] is None
+        assert cash["headline_buying_power_paise"] is None
+        assert cash["withdrawable_paise"] is None
+        assert cash["ceiling_paise"] is None
+        assert not any(item["status"] == "PASS" for item in cash["checklist"])
+        recheck_entry = next(
+            item
+            for item in blocked["evidence_checklist"]
+            if item["check"] == "recheck_validation"
+        )
+        assert recheck_entry["status"] == "BLOCKED"
+        assert recheck_entry["cause"]
+
     def failed_recheck():
         raise readiness.ReadinessError("BROKER_AUTH_FAILED")
 
@@ -4485,6 +4600,14 @@ def test_snapshot_adapter_preserves_trade_timestamps_and_identity_evidence(
             "available_includes_collateral": False,
         },
     )
+    snapshot = replace(
+        snapshot,
+        funds=replace(
+            snapshot.funds,
+            withdrawable_paise=TOTAL_CASH,
+            statement_reference="statement-timed",
+        ),
+    )
     assert snapshot.orders.rows[0]["reported_at"] == "2026-12-18T15:20:00+05:30"
     assert snapshot.orders.rows[0]["order_id"] == "ord-uuid-1"
     assert snapshot.orders.rows[0]["trade_order_id"] == "raw-1"
@@ -4600,6 +4723,14 @@ def test_snapshot_adapter_preserves_trade_timestamps_and_identity_evidence(
             "available_includes_borrowings": False,
             "available_includes_collateral": False,
         },
+    )
+    future_snapshot = replace(
+        future_snapshot,
+        funds=replace(
+            future_snapshot.funds,
+            withdrawable_paise=TOTAL_CASH,
+            statement_reference="statement-timed",
+        ),
     )
     future_trade_row = {
         **future_snapshot.trades.rows[0],
@@ -5193,24 +5324,25 @@ def test_funds_evidence_resolution_path_and_adapter_statement_reference(tmp_path
 
     def write_document(name, **overrides):
         document = {
-            "schema": "rotation4-funds-evidence@v1",
+            "schema": "rotation4-funds-evidence@v2",
             "account_id": "synthetic-account",
             "statement_reference": "broker-statement-2026-12-18",
             "statement_date": "2026-12-18",
-            "funds_semantics": {
-                **semantics,
-                "available_includes_unsettled_credits": True,
-            },
-            "payout_status": "COMPLETED",
-            "payout_resolved": True,
-            "payout_reference": "payout-doc-1",
+            "withdrawable_paise": TOTAL_CASH,
             "components_paise": {
                 "unsettled_credit_paise": 123,
                 "blocked_paise": 0,
                 "reservation_paise": 0,
                 "borrowed_paise": 0,
-                "collateral_paise": 0,
             },
+            "component_inclusion": {
+                "unsettled_credit": "HEADLINE",
+                "payout": "NEITHER",
+            },
+            "rms_component_amounts_paise": {"payout": 1_000},
+            "payout_status": "COMPLETED",
+            "payout_resolved": True,
+            "payout_reference": "payout-doc-1",
         }
         document.update(overrides)
         path = tmp_path / name
@@ -5221,56 +5353,73 @@ def test_funds_evidence_resolution_path_and_adapter_statement_reference(tmp_path
     funds_path = write_document("funds-evidence.json")
     observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
     fixed_now = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    base_snapshot = _snapshot(
+        observed_at=observed,
+        funds=_rms_funds(
+            available=TOTAL_CASH,
+            net=TOTAL_CASH,
+            withdrawable=TOTAL_CASH,
+            fields={"utilisedpayout": ("PRESENT", 1_000)},
+            utilised_payout_paise=1_000,
+            payout_status="UNKNOWN",
+            observed_at=observed.isoformat(),
+            statement_reference=None,
+        ),
+    )
     result = readiness.run_private_review(
         tmp_path,
         ledger_path=tmp_path / "missing-ledger.json",
         now=fixed_now,
         funds_evidence_path=funds_path,
-        snapshot_reader=lambda _root, _obs, _expected: _snapshot(
-            observed_at=observed,
-            funds=_funds(
-                observed_at=observed.isoformat(),
-                utilised_payout_paise=1_000,
-            ),
-        ),
+        snapshot_reader=lambda _root, _obs, _expected: base_snapshot,
         market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
     )
     report = result["report"]
     assert "FUNDS_SEMANTICS_UNVERIFIED" not in report["blockers"]
     assert "PAYOUT_AMBIGUOUS" not in report["blockers"]
     cash = report["cash"]["verified_cash"]
-    assert cash["deductions_paise"] == {"available_includes_unsettled_credits": 123}
+    assert cash["deductions_paise"] == {"unsettled_credit": 123}
     assert cash["usable_paise"] == TOTAL_CASH - 123
+    assert cash["headline_buying_power_paise"] == TOTAL_CASH
+    assert cash["withdrawable_paise"] == TOTAL_CASH
     wrong_account = write_document(
         "funds-wrong-account.json", account_id="other-account"
     )
-    with pytest.raises(
-        readiness.ReadinessError, match="FUNDS_EVIDENCE_ACCOUNT_MISMATCH"
-    ):
-        readiness.run_private_review(
-            tmp_path,
-            ledger_path=tmp_path / "missing-ledger.json",
-            now=fixed_now,
-            funds_evidence_path=wrong_account,
-            snapshot_reader=lambda _root, _obs, _expected: _snapshot(
-                observed_at=observed,
-                funds=_funds(observed_at=observed.isoformat()),
-            ),
-            market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
-        )
+    wrong = readiness.run_private_review(
+        tmp_path,
+        ledger_path=tmp_path / "missing-ledger.json",
+        now=fixed_now,
+        funds_evidence_path=wrong_account,
+        snapshot_reader=lambda _root, _obs, _expected: base_snapshot,
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    assert "FUNDS_EVIDENCE_ACCOUNT_MISMATCH" in wrong["report"]["blockers"]
+    wrong_binding = next(
+        item
+        for item in wrong["report"]["evidence_checklist"]
+        if item["check"] == "evidence_binding"
+    )
+    assert wrong_binding["status"] == "BLOCKED"
+    assert "FUNDS_EVIDENCE_ACCOUNT_MISMATCH" in wrong_binding["cause"]
+    assert wrong_binding["minimum_evidence"]
     stale_statement = write_document("funds-stale.json", statement_date="2026-12-01")
-    with pytest.raises(readiness.ReadinessError, match="FUNDS_EVIDENCE_STALE"):
-        readiness.run_private_review(
-            tmp_path,
-            ledger_path=tmp_path / "missing-ledger.json",
-            now=fixed_now,
-            funds_evidence_path=stale_statement,
-            snapshot_reader=lambda _root, _obs, _expected: _snapshot(
-                observed_at=observed,
-                funds=_funds(observed_at=observed.isoformat()),
-            ),
-            market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
-        )
+    stale = readiness.run_private_review(
+        tmp_path,
+        ledger_path=tmp_path / "missing-ledger.json",
+        now=fixed_now,
+        funds_evidence_path=stale_statement,
+        snapshot_reader=lambda _root, _obs, _expected: base_snapshot,
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    assert "FUNDS_EVIDENCE_STALE" in stale["report"]["blockers"]
+    stale_binding = next(
+        item
+        for item in stale["report"]["evidence_checklist"]
+        if item["check"] == "evidence_binding"
+    )
+    assert stale_binding["status"] == "BLOCKED"
+    assert "FUNDS_EVIDENCE_STALE" in stale_binding["cause"]
+    assert "within 7 days" in stale_binding["minimum_evidence"]
 
 
 def test_manual_trade_timestamp_identity_order_binding_and_limit_strictness(
@@ -5726,3 +5875,1673 @@ def test_ledger_location_rejects_symlinked_git_worktree_ancestor(tmp_path):
     assert not (private / "ledger.json").exists()
     with pytest.raises(readiness.ReadinessError, match="UNSAFE_LEDGER_PATH"):
         readiness.load_ledger(alias / "private" / "ledger.json")
+
+
+@pytest.mark.parametrize(
+    ("state", "field"),
+    [
+        ("MISSING", "collateral"),
+        ("NULL", "availableintradaypayin"),
+        ("BLANK", "m2munrealized"),
+        ("INVALID", "utiliseddebits"),
+    ],
+)
+def test_rms_documented_field_states_block_with_field_level_evidence(state, field):
+    funds = _rms_funds(fields={field: (state, None)})
+    check = readiness.verify_delivery_cash(funds)
+    code = f"RMS_FIELD_{state}_{field.upper()}"
+    assert check["status"] == "BLOCKED"
+    assert check["usable_paise"] is None
+    assert code in check["blockers"]
+    entry = next(
+        item for item in check["checklist"] if item["check"] == "rms_documented_fields"
+    )
+    assert entry["status"] == "BLOCKED"
+    assert code in entry["cause"]
+    assert field in entry["minimum_evidence"]
+
+
+def test_rms_invalid_state_negative_values_and_present_zero_are_distinct():
+    invalid_state = readiness.verify_delivery_cash(
+        _rms_funds(fields={"collateral": ("BOGUS", 5)})
+    )
+    assert "RMS_FIELD_INVALID_STATE_COLLATERAL" in invalid_state["blockers"]
+    assert invalid_state["usable_paise"] is None
+
+    negative_headline = readiness.verify_delivery_cash(
+        _rms_funds(available=-1, net=0, withdrawable=0)
+    )
+    assert "INVALID_FUNDS_AVAILABLE" in negative_headline["blockers"]
+    assert "RMS_FIELD_NEGATIVE_AVAILABLECASH" in negative_headline["blockers"]
+    assert negative_headline["usable_paise"] is None
+
+    negative_component = readiness.verify_delivery_cash(
+        _rms_funds(fields={"availableintradaypayin": ("PRESENT", -50)})
+    )
+    assert "RMS_FIELD_NEGATIVE_AVAILABLEINTRADAYPAYIN" in negative_component["blockers"]
+    assert negative_component["usable_paise"] is None
+
+    zero_present = readiness.verify_delivery_cash(_rms_funds())
+    assert zero_present["status"] == "VERIFIED"
+    assert zero_present["usable_paise"] == TOTAL_CASH
+    assert all(item["status"] == "PASS" for item in zero_present["checklist"])
+
+
+def test_adapter_snapshot_bridge_maps_all_rms_fields_without_zero_fill():
+    class RmsClient:
+        authenticated_client_code = "CLIENT"
+
+        def funds_evidence(self):
+            return FundsEvidence(
+                Decimal("1000000.00"),
+                Decimal("900000.00"),
+                Decimal("0"),
+                available_intraday_payin=Decimal("10.00"),
+                available_limit_margin=Decimal("-5.00"),
+                collateral=Decimal("250.00"),
+                m2m_unrealized=Decimal("7.00"),
+                m2m_realized=Decimal("3.00"),
+                utilised_debits=Decimal("50.00"),
+                utilised_span=Decimal("1.00"),
+                utilised_option_premium=Decimal("2.00"),
+                utilised_holdingsales=Decimal("3.00"),
+                utilised_exposure=Decimal("4.00"),
+                utilised_turnover=Decimal("5.00"),
+                field_states=tuple(
+                    (name, "PRESENT") for name in readiness._RMS_FIELD_NAMES
+                ),
+            )
+
+        def _snapshot(self):
+            return SimpleNamespace(rows=(), limitations=())
+
+        def holdings(self):
+            return self._snapshot()
+
+        def positions(self):
+            return self._snapshot()
+
+        def orders(self):
+            return self._snapshot()
+
+        def trades(self):
+            return self._snapshot()
+
+        def checked_gtt_rules(self):
+            return self._snapshot()
+
+    snapshot = readiness.snapshot_from_angel_one_client(
+        RmsClient(),
+        account_id="synthetic-account",
+        observed_at=datetime(2026, 12, 18, 15, 45, tzinfo=IST),
+    )
+    fields = snapshot.funds.rms_fields
+    assert fields is not None
+    assert set(fields) == set(readiness._RMS_FIELD_NAMES)
+    assert fields["availablecash"] == ("PRESENT", 100_000_000)
+    assert fields["net"] == ("PRESENT", 90_000_000)
+    assert fields["availableintradaypayin"] == ("PRESENT", 1_000)
+    assert fields["availablelimitmargin"] == ("PRESENT", -500)
+    assert fields["collateral"] == ("PRESENT", 25_000)
+    assert snapshot.funds.collateral_paise == 25_000
+    check = readiness.verify_delivery_cash(snapshot.funds)
+    assert "WITHDRAWABLE_EVIDENCE_MISSING" in check["blockers"]
+    assert "RMS_FIELD_NEGATIVE_AVAILABLELIMITMARGIN" in check["blockers"]
+    assert not any(
+        code.startswith("RMS_FIELD_MISSING") or code.startswith("RMS_FIELD_INVALID")
+        for code in check["blockers"]
+    )
+
+
+def test_three_cash_quantities_and_exact_once_component_deductions():
+    fields = {
+        "availableintradaypayin": ("PRESENT", 15_000),
+        "availablelimitmargin": ("PRESENT", 5_000),
+        "collateral": ("PRESENT", 50_000),
+        "m2munrealized": ("PRESENT", 7_000),
+        "m2mrealized": ("PRESENT", 3_000),
+        "utiliseddebits": ("PRESENT", 2_000),
+        "utilisedspan": ("PRESENT", 1_000),
+        "utilisedoptionpremium": ("PRESENT", 500),
+        "utilisedholdingsales": ("PRESENT", 400),
+        "utilisedexposure": ("PRESENT", 300),
+        "utilisedturnover": ("PRESENT", 200),
+    }
+    funds = _rms_funds(
+        available=1_000_000,
+        net=950_000,
+        withdrawable=900_000,
+        fields=fields,
+        unsettled_credit_paise=10_000,
+        blocked_paise=20_000,
+        reservation_paise=30_000,
+        borrowed_paise=40_000,
+        collateral_paise=50_000,
+        component_inclusion={
+            "unsettled_credit": "HEADLINE",
+            "blocked": "BOTH",
+            "reservation": "WITHDRAWABLE",
+            "borrowed": "NEITHER",
+            "collateral": "HEADLINE",
+            "intraday_payin": "HEADLINE",
+            "limit_margin": "NEITHER",
+            "m2m_unrealized": "WITHDRAWABLE",
+            "m2m_realized": "NEITHER",
+            "utilised_debits": "HEADLINE",
+            "utilised_span": "BOTH",
+            "utilised_option_premium": "NEITHER",
+            "utilised_holdingsales": "HEADLINE",
+            "utilised_exposure": "WITHDRAWABLE",
+            "utilised_turnover": "NEITHER",
+        },
+    )
+    check = readiness.verify_delivery_cash(funds)
+    assert check["status"] == "VERIFIED"
+    assert check["blockers"] == []
+    assert check["headline_buying_power_paise"] == 950_000
+    assert check["withdrawable_paise"] == 900_000
+    assert check["headline_deductions_paise"] == {
+        "unsettled_credit": 10_000,
+        "blocked": 20_000,
+        "collateral": 50_000,
+        "intraday_payin": 15_000,
+        "utilised_debits": 2_000,
+        "utilised_span": 1_000,
+        "utilised_holdingsales": 400,
+    }
+    assert check["withdrawable_deductions_paise"] == {
+        "blocked": 20_000,
+        "reservation": 30_000,
+        "m2m_unrealized": 7_000,
+        "utilised_span": 1_000,
+        "utilised_exposure": 300,
+    }
+    assert check["usable_paise"] == 841_700
+    assert check["components_paise"]["borrowed"] == 40_000
+    assert check["component_dispositions"]["borrowed"] == "NEITHER"
+
+    both = readiness.verify_delivery_cash(
+        _rms_funds(
+            available=1_000,
+            net=1_000,
+            withdrawable=1_000,
+            blocked_paise=100,
+            component_inclusion={"blocked": "BOTH"},
+        )
+    )
+    assert both["status"] == "VERIFIED"
+    assert both["usable_paise"] == 900
+    assert both["headline_deductions_paise"] == {"blocked": 100}
+    assert both["withdrawable_deductions_paise"] == {"blocked": 100}
+
+
+def test_missing_component_disposition_negative_usable_and_ceiling_binding():
+    missing = readiness.verify_delivery_cash(
+        _rms_funds(blocked_paise=100, component_inclusion={})
+    )
+    assert "FUNDS_COMPONENT_INCLUSION_UNVERIFIED_BLOCKED" in missing["blockers"]
+    assert missing["usable_paise"] is None
+    entry = next(
+        item
+        for item in missing["checklist"]
+        if item["check"] == "component_inclusion_blocked"
+    )
+    assert entry["status"] == "BLOCKED"
+    assert "blocked" in entry["minimum_evidence"]
+
+    collateral = readiness.verify_delivery_cash(
+        _rms_funds(
+            fields={"collateral": ("PRESENT", 500)},
+            component_inclusion={},
+        )
+    )
+    assert "FUNDS_COMPONENT_INCLUSION_UNVERIFIED_COLLATERAL" in collateral["blockers"]
+
+    negative = readiness.verify_delivery_cash(
+        _rms_funds(
+            available=1_000,
+            net=1_000,
+            withdrawable=1_000,
+            fields={"collateral": ("PRESENT", 1_200)},
+            collateral_paise=1_200,
+            component_inclusion={"collateral": "HEADLINE"},
+        )
+    )
+    assert "NEGATIVE_USABLE_CASH" in negative["blockers"]
+    assert negative["usable_paise"] is None
+
+    ceiling = readiness.verify_delivery_cash(
+        _rms_funds(available=1_000, net=900, withdrawable=5_000)
+    )
+    assert ceiling["status"] == "VERIFIED"
+    assert ceiling["headline_buying_power_paise"] == 900
+    assert ceiling["withdrawable_paise"] == 5_000
+    assert ceiling["usable_paise"] == 900
+
+
+def _payout_funds(
+    amount,
+    status,
+    resolved,
+    reference,
+    inclusion,
+    *,
+    amount_state="PRESENT",
+    statement_reference="statement-v2#sha256:" + "a" * 64,
+    field_amount=None,
+):
+    fields = {
+        "utilisedpayout": (
+            amount_state,
+            amount if field_amount is None else field_amount,
+        )
+    }
+    return _rms_funds(
+        available=1_000,
+        net=1_000,
+        withdrawable=1_000,
+        fields=fields,
+        utilised_payout_paise=amount if amount_state == "PRESENT" else None,
+        payout_status=status,
+        payout_resolved=resolved,
+        payout_reference=reference,
+        statement_reference=statement_reference,
+        component_inclusion={} if inclusion is None else dict(inclusion),
+    )
+
+
+def test_payout_exact_once_conflict_and_ambiguity_semantics():
+    cases = [
+        (0, "NONE", False, None, {}, True, set(), {}, {}),
+        (
+            0,
+            "COMPLETED",
+            True,
+            "payout-1",
+            {"payout": "NEITHER"},
+            False,
+            {"PAYOUT_EVIDENCE_CONFLICT"},
+            {},
+            {},
+        ),
+        (
+            1_000,
+            "NONE",
+            False,
+            None,
+            {"payout": "NEITHER"},
+            False,
+            {"PAYOUT_EVIDENCE_CONFLICT"},
+            {},
+            {},
+        ),
+        (
+            1_000,
+            "PENDING",
+            True,
+            "payout-1",
+            {"payout": "HEADLINE"},
+            True,
+            set(),
+            {"payout": 1_000},
+            {},
+        ),
+        (
+            1_000,
+            "PENDING",
+            True,
+            "payout-1",
+            {"payout": "BOTH"},
+            True,
+            set(),
+            {"payout": 1_000},
+            {"payout": 1_000},
+        ),
+        (
+            1_000,
+            "PENDING",
+            True,
+            "payout-1",
+            {"payout": "WITHDRAWABLE"},
+            True,
+            set(),
+            {},
+            {"payout": 1_000},
+        ),
+        (
+            1_000,
+            "PENDING",
+            False,
+            None,
+            {"payout": "HEADLINE"},
+            False,
+            {"PAYOUT_AMBIGUOUS"},
+            {"payout": 1_000},
+            {},
+        ),
+        (
+            1_000,
+            "PENDING",
+            True,
+            "payout-1",
+            None,
+            False,
+            {"PAYOUT_AMBIGUOUS", "FUNDS_COMPONENT_INCLUSION_UNVERIFIED_PAYOUT"},
+            {},
+            {},
+        ),
+        (
+            1_000,
+            "COMPLETED",
+            True,
+            "payout-1",
+            {"payout": "NEITHER"},
+            True,
+            set(),
+            {},
+            {},
+        ),
+        (
+            1_000,
+            "CANCELLED",
+            True,
+            "payout-1",
+            {"payout": "NEITHER"},
+            True,
+            set(),
+            {},
+            {},
+        ),
+        (
+            1_000,
+            "CANCELLED",
+            True,
+            "payout-1",
+            {"payout": "WITHDRAWABLE"},
+            False,
+            {"PAYOUT_EVIDENCE_CONFLICT"},
+            {},
+            {},
+        ),
+    ]
+    for (
+        amount,
+        status,
+        resolved,
+        reference,
+        inclusion,
+        verified,
+        expected_blockers,
+        headline_deductions,
+        withdrawable_deductions,
+    ) in cases:
+        check = readiness.verify_delivery_cash(
+            _payout_funds(amount, status, resolved, reference, inclusion)
+        )
+        assert check["status"] == ("VERIFIED" if verified else "BLOCKED")
+        assert expected_blockers.issubset(set(check["blockers"]))
+        if verified:
+            assert check["blockers"] == []
+        assert check["headline_deductions_paise"] == headline_deductions
+        assert check["withdrawable_deductions_paise"] == withdrawable_deductions
+
+    missing_ref = readiness.verify_delivery_cash(
+        _payout_funds(1_000, "COMPLETED", True, None, {"payout": "NEITHER"})
+    )
+    assert "PAYOUT_AMBIGUOUS" in missing_ref["blockers"]
+    missing_statement = readiness.verify_delivery_cash(
+        _payout_funds(
+            1_000,
+            "COMPLETED",
+            True,
+            "payout-1",
+            {"payout": "NEITHER"},
+            statement_reference="",
+        )
+    )
+    assert "PAYOUT_AMBIGUOUS" in missing_statement["blockers"]
+    missing_amount = readiness.verify_delivery_cash(
+        _payout_funds(
+            None,
+            "UNKNOWN",
+            False,
+            None,
+            None,
+            amount_state="MISSING",
+            field_amount=None,
+        )
+    )
+    assert "PAYOUT_FIELD_MISSING" in missing_amount["blockers"]
+    assert "RMS_FIELD_MISSING_UTILISEDPAYOUT" in missing_amount["blockers"]
+    negative_amount = readiness.verify_delivery_cash(
+        _payout_funds(-1, "UNKNOWN", False, None, {"payout": "NEITHER"})
+    )
+    assert "INVALID_PAYOUT_FIELD" in negative_amount["blockers"]
+    assert "RMS_FIELD_NEGATIVE_UTILISEDPAYOUT" in negative_amount["blockers"]
+    mismatch = readiness.verify_delivery_cash(
+        _payout_funds(
+            1_000,
+            "COMPLETED",
+            True,
+            "payout-1",
+            {"payout": "NEITHER"},
+            field_amount=2_000,
+        )
+    )
+    assert "FUNDS_EVIDENCE_PAYOUT_MISMATCH" in mismatch["blockers"]
+
+
+def test_v2_evidence_minimal_record_v1_blocks_and_loader_rejections(tmp_path):
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    fixed_now = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    base_snapshot = _snapshot(
+        observed_at=observed,
+        funds=_rms_funds(
+            available=TOTAL_CASH,
+            net=TOTAL_CASH,
+            fields={
+                "collateral": ("PRESENT", 50_000),
+                "utilisedpayout": ("PRESENT", 1_000),
+            },
+            utilised_payout_paise=1_000,
+            payout_status="UNKNOWN",
+            collateral_paise=50_000,
+        ),
+    )
+    v2 = _v2_document(
+        withdrawable_paise=120_000_000,
+        components_paise={
+            "unsettled_credit_paise": 123,
+            "blocked_paise": 0,
+            "reservation_paise": 0,
+            "borrowed_paise": 0,
+        },
+        component_inclusion={
+            "unsettled_credit": "HEADLINE",
+            "collateral": "HEADLINE",
+            "payout": "NEITHER",
+        },
+        rms_component_amounts_paise={"collateral": 50_000, "payout": 1_000},
+        payout_status="COMPLETED",
+        payout_resolved=True,
+        payout_reference="payout-1",
+    )
+    v2_path = _write_private_document(tmp_path, "v2.json", v2)
+    result = readiness.run_private_review(
+        tmp_path,
+        ledger_path=tmp_path / "missing.json",
+        now=fixed_now,
+        funds_evidence_path=v2_path,
+        snapshot_reader=lambda _root, _obs, _expected: base_snapshot,
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    report = result["report"]
+    assert "WITHDRAWABLE_EVIDENCE_MISSING" not in report["blockers"]
+    assert "PAYOUT_AMBIGUOUS" not in report["blockers"]
+    assert "FUNDS_SEMANTICS_UNVERIFIED" not in report["blockers"]
+    assert "FUNDS_COMPONENT_INCLUSION_UNVERIFIED_PAYOUT" not in report["blockers"]
+    cash = report["cash"]["verified_cash"]
+    assert cash["headline_buying_power_paise"] == TOTAL_CASH
+    assert cash["withdrawable_paise"] == 120_000_000
+    assert cash["usable_paise"] == TOTAL_CASH - 50_123
+    assert cash["headline_deductions_paise"] == {
+        "collateral": 50_000,
+        "unsettled_credit": 123,
+    }
+    assert "OPENING_LEDGER_MISSING" in report["blockers"]
+
+    v1 = {
+        "schema": "rotation4-funds-evidence@v1",
+        "account_id": "synthetic-account",
+        "statement_reference": "broker-statement-2026-12-18",
+        "statement_date": "2026-12-18",
+        "funds_semantics": {
+            "available_includes_unsettled_credits": False,
+            "available_includes_blocked": False,
+            "available_includes_reservations": False,
+            "available_includes_borrowings": False,
+            "available_includes_collateral": True,
+        },
+        "payout_status": "COMPLETED",
+        "payout_resolved": True,
+        "payout_reference": "payout-1",
+        "components_paise": {
+            "unsettled_credit_paise": 123,
+            "blocked_paise": 0,
+            "reservation_paise": 0,
+            "borrowed_paise": 0,
+            "collateral_paise": 50_000,
+        },
+    }
+    v1_path = _write_private_document(tmp_path, "v1.json", v1)
+    v1_result = readiness.run_private_review(
+        tmp_path,
+        ledger_path=tmp_path / "missing.json",
+        now=fixed_now,
+        funds_evidence_path=v1_path,
+        snapshot_reader=lambda _root, _obs, _expected: base_snapshot,
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    assert "WITHDRAWABLE_EVIDENCE_MISSING" in v1_result["report"]["blockers"]
+
+    def expect_invalid(name, code, **overrides):
+        path = _write_private_document(tmp_path, name, _v2_document(**overrides))
+        with pytest.raises(readiness.ReadinessError, match=code):
+            readiness._load_funds_evidence(path)
+
+    expect_invalid("unknown-key.json", "FUNDS_EVIDENCE_INVALID", extra=1)
+    doc = _v2_document()
+    del doc["withdrawable_paise"]
+    unknown_path = _write_private_document(tmp_path, "missing-key.json", doc)
+    with pytest.raises(readiness.ReadinessError, match="FUNDS_EVIDENCE_INVALID"):
+        readiness._load_funds_evidence(unknown_path)
+    expect_invalid(
+        "withdrawable-negative.json",
+        "FUNDS_WITHDRAWABLE_EVIDENCE_INVALID",
+        withdrawable_paise=-1,
+    )
+    expect_invalid(
+        "withdrawable-bool.json",
+        "FUNDS_WITHDRAWABLE_EVIDENCE_INVALID",
+        withdrawable_paise=True,
+    )
+    expect_invalid(
+        "components-missing.json",
+        "FUNDS_COMPONENTS_INVALID",
+        components_paise={"unsettled_credit_paise": 0},
+    )
+    expect_invalid(
+        "components-negative.json",
+        "FUNDS_COMPONENTS_INVALID",
+        components_paise={
+            "unsettled_credit_paise": -1,
+            "blocked_paise": 0,
+            "reservation_paise": 0,
+            "borrowed_paise": 0,
+        },
+    )
+    expect_invalid(
+        "inclusion-list.json",
+        "FUNDS_COMPONENT_INCLUSION_INVALID",
+        component_inclusion=[],
+    )
+    expect_invalid(
+        "inclusion-key.json",
+        "FUNDS_COMPONENT_INCLUSION_INVALID",
+        component_inclusion={"unknown": "HEADLINE"},
+    )
+    expect_invalid(
+        "inclusion-value.json",
+        "FUNDS_COMPONENT_INCLUSION_INVALID",
+        component_inclusion={"blocked": "MAYBE"},
+    )
+    expect_invalid(
+        "payout-pending.json",
+        "FUNDS_PAYOUT_EVIDENCE_INVALID",
+        payout_status="PENDING",
+        payout_resolved=False,
+        payout_reference=None,
+    )
+    expect_invalid(
+        "payout-completed.json",
+        "FUNDS_PAYOUT_EVIDENCE_INVALID",
+        payout_status="COMPLETED",
+        payout_resolved=True,
+        payout_reference=None,
+    )
+    expect_invalid(
+        "payout-none.json",
+        "FUNDS_PAYOUT_EVIDENCE_INVALID",
+        payout_status="NONE",
+        payout_resolved=True,
+        payout_reference="payout-1",
+    )
+    expect_invalid(
+        "schema.json",
+        "FUNDS_EVIDENCE_INVALID",
+        schema="rotation4-funds-evidence@v9",
+    )
+
+    future = _write_private_document(
+        tmp_path,
+        "future.json",
+        _v2_document(statement_date="2026-12-19"),
+    )
+    future_result = readiness.run_private_review(
+        tmp_path,
+        ledger_path=tmp_path / "missing.json",
+        now=fixed_now,
+        funds_evidence_path=future,
+        snapshot_reader=lambda _root, _obs, _expected: base_snapshot,
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    assert "FUNDS_EVIDENCE_FUTURE" in future_result["report"]["blockers"]
+    future_binding = next(
+        item
+        for item in future_result["report"]["evidence_checklist"]
+        if item["check"] == "evidence_binding"
+    )
+    assert future_binding["status"] == "BLOCKED"
+    assert "FUNDS_EVIDENCE_FUTURE" in future_binding["cause"]
+    direct_stale = readiness.verify_delivery_cash(
+        _rms_funds(statement_date="2026-12-01")
+    )
+    assert "FUNDS_EVIDENCE_STALE" in direct_stale["blockers"]
+    stale_binding = next(
+        item
+        for item in direct_stale["checklist"]
+        if item["check"] == "evidence_binding"
+    )
+    assert stale_binding["status"] == "BLOCKED"
+    assert "FUNDS_EVIDENCE_STALE" in stale_binding["cause"]
+    assert stale_binding["minimum_evidence"]
+    direct_future = readiness.verify_delivery_cash(
+        _rms_funds(statement_date="2026-12-19")
+    )
+    assert "FUNDS_EVIDENCE_FUTURE" in direct_future["blockers"]
+    missing_date = readiness.verify_delivery_cash(_rms_funds(statement_date=None))
+    assert "FUNDS_EVIDENCE_DATE_MISSING" in missing_date["blockers"]
+    mismatched_v1 = _write_private_document(
+        tmp_path,
+        "collateral-mismatch.json",
+        {
+            **v1,
+            "components_paise": {
+                **v1["components_paise"],
+                "collateral_paise": 100,
+            },
+        },
+    )
+    mismatched_snapshot = readiness._apply_funds_evidence(
+        base_snapshot, readiness._load_funds_evidence(mismatched_v1)
+    )
+    assert (
+        "FUNDS_EVIDENCE_COMPONENT_MISMATCH" in mismatched_snapshot.funds.evidence_errors
+    )
+
+    direct_mismatch = readiness.verify_delivery_cash(
+        _rms_funds(
+            fields={"collateral": ("PRESENT", 500)},
+            collateral_paise=100,
+            component_inclusion={"collateral": "HEADLINE"},
+        )
+    )
+    assert "FUNDS_EVIDENCE_COMPONENT_MISMATCH_COLLATERAL" in direct_mismatch["blockers"]
+    available_mismatch = readiness.verify_delivery_cash(
+        _rms_funds(
+            available=1_000,
+            net=1_000,
+            withdrawable=1_000,
+        )
+    )
+    # Change only the legacy field while RMS stays at 1_000.
+    available_mismatch = readiness.verify_delivery_cash(
+        replace(
+            _rms_funds(available=1_000, net=1_000, withdrawable=1_000),
+            available_paise=900,
+        )
+    )
+    assert (
+        "FUNDS_EVIDENCE_COMPONENT_MISMATCH_AVAILABLE" in available_mismatch["blockers"]
+    )
+
+
+def test_evidence_reloaded_on_recheck_detects_changed_statement(tmp_path):
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    fixed_now = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    snapshot = _snapshot(
+        observed_at=observed,
+        funds=_rms_funds(
+            available=TOTAL_CASH,
+            net=TOTAL_CASH,
+            fields={"collateral": ("PRESENT", 50_000)},
+            collateral_paise=50_000,
+        ),
+    )
+    path = _write_private_document(
+        tmp_path,
+        "changing.json",
+        _v2_document(
+            withdrawable_paise=TOTAL_CASH,
+            component_inclusion={"collateral": "HEADLINE"},
+            rms_component_amounts_paise={"collateral": 50_000},
+        ),
+    )
+    calls = {"count": 0}
+
+    def reader(_root, _obs, _expected):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            _write_private_document(
+                tmp_path,
+                "changing.json",
+                _v2_document(
+                    withdrawable_paise=TOTAL_CASH - 1,
+                    component_inclusion={"collateral": "HEADLINE"},
+                    rms_component_amounts_paise={"collateral": 50_000},
+                ),
+            )
+        return snapshot
+
+    result = readiness.run_private_review(
+        tmp_path,
+        ledger_path=tmp_path / "missing.json",
+        now=fixed_now,
+        funds_evidence_path=path,
+        snapshot_reader=reader,
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    report = result["report"]
+    assert "EVIDENCE_CHANGED_DURING_CALCULATION" in report["blockers"]
+    assert "WITHDRAWABLE_EVIDENCE_MISSING" not in report["blockers"]
+
+
+def test_automatic_cash_proposal_budget_split_external_lots_gtt_and_blockers(tmp_path):
+    gtt_row = {
+        "rule_id": "gtt-external-1",
+        "symbol": EXTERNAL,
+        "exchange": "NSE",
+        "symbol_token": "token-ext",
+        "side": "SELL",
+        "product_type": "DELIVERY",
+        "gtt_type": "SINGLE",
+        "status": "NEW",
+        "quantity": 7,
+        "disclosed_quantity": 0,
+        "price_paise": 20_000,
+        "trigger_price_paise": 19_000,
+        "reported_at": "2026-12-18T15:20:00+05:30",
+    }
+    fields = {"collateral": ("PRESENT", 2_999_997)}
+    funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        fields=fields,
+        collateral_paise=2_999_997,
+        component_inclusion={"collateral": "HEADLINE"},
+    )
+    snapshot = _snapshot(
+        funds=funds,
+        gtts=readiness.SectionRead(status="OK", rows=(gtt_row,)),
+    )
+    proposal = readiness.propose_opening_inventory(
+        account_id="synthetic-account",
+        opening_session=OPENING,
+        snapshot=snapshot,
+        strategy_assignments=[
+            {
+                "lot_id": "open-1",
+                "symbol": HOLDING,
+                "isin": SECURITIES[HOLDING].isin,
+                "allocation": "0",
+                "shares": 20,
+            },
+            {
+                "lot_id": "open-2",
+                "symbol": OFF_LIST,
+                "isin": SECURITIES[OFF_LIST].isin,
+                "allocation": "0",
+                "shares": 5,
+            },
+        ],
+        external_holdings=[
+            {
+                "lot_id": "ext-1",
+                "symbol": EXTERNAL,
+                "isin": SECURITIES[EXTERNAL].isin,
+                "shares": 7,
+                "source_receipt": "manual-statement-1",
+            }
+        ],
+        source_receipts=["statement-receipt-1"],
+    )
+    assert proposal["status"] == "AWAITING_OWNER_CONFIRMATION"
+    usable = TOTAL_CASH - 2_999_997
+    assert proposal["opening_cash_paise"] == usable
+    assert sum(proposal["allocations_paise"].values()) == usable
+    assert proposal["allocations_paise"] == readiness.split_opening_cash(usable)
+    assert proposal["allocations_paise"]["15"] == usable // 4
+    assert proposal["allocations_paise"]["0"] == usable // 4 + 1
+    assert all(lot["managed_by"] == "EXTERNAL" for lot in proposal["external_holdings"])
+    assert all(gtt["managed_by"] == "EXTERNAL" for gtt in proposal["external_gtts"])
+    assert not proposal.get("orders")
+    assert not proposal.get("trades")
+    assert not any(
+        lot["symbol"] == EXTERNAL for lot in proposal["strategy_assignments"]
+    )
+
+    path = tmp_path / "ledger.json"
+    ledger = readiness.initialize_ledger(
+        proposal,
+        readiness.Confirmation(
+            approved=True,
+            proposal_digest=proposal["proposal_digest"],
+            confirmed_by="synthetic-owner",
+            confirmed_at=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+            reference="confirmation-cash",
+        ),
+        path=path,
+    )
+    review = _run_review(
+        ledger,
+        snapshot,
+        _evidence(),
+        request_time=datetime(2026, 12, 18, 16, 0, tzinfo=IST),
+    )
+    assert review["assessment_status"] == "VERIFIED_REVIEW"
+    assert review["simulation"]["orders"] == []
+    assert not any(
+        lot["symbol"] == EXTERNAL for lot in review["simulation"]["strategy_lots"]
+    )
+    assert all(row["ownership"] == "EXTERNAL" for row in review["external_holdings"])
+    assert review["cash"]["verified_cash"]["usable_paise"] == usable
+    assert review["cash"]["broker_ceiling_paise"] == TOTAL_CASH
+
+    unknown_gtt = dict(gtt_row, rule_id="gtt-unknown", status=None)
+    blocked_snapshot = _snapshot(
+        funds=funds,
+        gtts=readiness.SectionRead(status="OK", rows=(unknown_gtt,)),
+    )
+    checked = readiness.verify_snapshot(blocked_snapshot)
+    assert checked["status"] == "BLOCKED"
+    assert "GTT_STATUS_UNAVAILABLE" in checked["blockers"]
+    assert "GTT_STATUS_UNKNOWN" in checked["blockers"]
+    assert checked["cash"]["status"] == "VERIFIED"
+    assert checked["cash"]["usable_paise"] == usable
+
+
+def test_reconciliation_read_only_and_deposits_counted_once(tmp_path):
+    ledger, path = _ledger(tmp_path)
+    before = path.read_bytes()
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    fixed_now = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    snapshot = _snapshot(observed_at=observed, funds=_rms_funds())
+    result = readiness.run_private_review(
+        tmp_path,
+        ledger_path=path,
+        now=fixed_now,
+        snapshot_reader=lambda _root, _obs, _expected: snapshot,
+        market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+    )
+    assert result["report"]["cash"]["verified_cash"]["status"] == "VERIFIED"
+    assert path.read_bytes() == before
+    assert ledger["orders"] == []
+
+    deposit = 50_000
+    later = datetime(2026, 12, 19, 10, 0, tzinfo=IST)
+    change = {
+        "account_id": "synthetic-account",
+        "reference": "dep-once",
+        "settled_at": "2026-12-19T09:00:00+05:30",
+        "kind": "SETTLED_DEPOSIT",
+        "amount_paise": deposit,
+        "allocations_paise": {"0": 12_500, "5": 12_500, "10": 12_500, "15": 12_500},
+        "balance_after_paise": TOTAL_CASH + deposit,
+    }
+    first = readiness.apply_settled_cash_changes(ledger, [change], request_time=later)
+    assert first["applied"] == ["dep-once"]
+    second = readiness.apply_settled_cash_changes(ledger, [change], request_time=later)
+    assert second["skipped_duplicate"] == ["dep-once"]
+    assert len(ledger["processed_cash_changes"]) == 1
+    assert len(ledger["cash_change_events"]) == 1
+    after_funds = _rms_funds(
+        available=TOTAL_CASH + deposit,
+        net=TOTAL_CASH + deposit,
+        withdrawable=TOTAL_CASH + deposit,
+    )
+    after_snapshot = _snapshot(
+        observed_at=datetime(2026, 12, 19, 15, 45, tzinfo=IST),
+        funds=after_funds,
+    )
+    reconciled = readiness.reconcile_ledger_to_snapshot(ledger, after_snapshot)
+    assert reconciled["cash_difference_paise"] == 0
+    assert reconciled["totals"]["settled_cash_paise"] == TOTAL_CASH + deposit
+    assert (
+        readiness.verify_delivery_cash(after_funds)["usable_paise"]
+        == TOTAL_CASH + deposit
+    )
+
+
+def test_evidence_checklist_gives_field_level_minimum_dated_evidence():
+    missing_withdrawable = readiness.verify_delivery_cash(
+        _rms_funds(withdrawable_paise=None)
+    )
+    entry = next(
+        item
+        for item in missing_withdrawable["checklist"]
+        if item["check"] == "withdrawable_balance"
+    )
+    assert entry["status"] == "BLOCKED"
+    assert entry["cause"] == "WITHDRAWABLE_EVIDENCE_MISSING"
+    assert "withdrawable_paise" in entry["minimum_evidence"]
+    assert "date" in entry["source"]
+
+    missing_rms = readiness.verify_delivery_cash(
+        _rms_funds(fields={"collateral": ("MISSING", None)})
+    )
+    rms_entry = next(
+        item
+        for item in missing_rms["checklist"]
+        if item["check"] == "rms_documented_fields"
+    )
+    assert rms_entry["cause"] == "RMS_FIELD_MISSING_COLLATERAL"
+    assert "collateral" in rms_entry["minimum_evidence"]
+
+    missing_inclusion = readiness.verify_delivery_cash(
+        _rms_funds(blocked_paise=10, component_inclusion={})
+    )
+    inclusion_entry = next(
+        item
+        for item in missing_inclusion["checklist"]
+        if item["check"] == "component_inclusion_blocked"
+    )
+    assert "blocked" in inclusion_entry["minimum_evidence"]
+
+    unresolved_payout = readiness.verify_delivery_cash(
+        _payout_funds(1_000, "PENDING", False, None, None)
+    )
+    payout_entry = next(
+        item
+        for item in unresolved_payout["checklist"]
+        if item["check"] == "payout_semantics"
+    )
+    assert payout_entry["status"] == "BLOCKED"
+    assert "utilisedpayout" in payout_entry["minimum_evidence"]
+
+    provider_failed = readiness.verify_delivery_cash(
+        _rms_funds(provider_status="FAILED", failure_code="PROVIDER_UNAVAILABLE")
+    )
+    assert "FUNDS_PROVIDER_FAILED" in provider_failed["blockers"]
+    assert provider_failed["usable_paise"] is None
+
+    invalid_payout = readiness.verify_delivery_cash(_funds(utilised_payout_paise=-1))
+    invalid_payout_entry = next(
+        item
+        for item in invalid_payout["checklist"]
+        if item["check"] == "payout_semantics"
+    )
+    assert invalid_payout_entry["status"] == "BLOCKED"
+    assert "INVALID_PAYOUT_FIELD" in invalid_payout_entry["cause"]
+
+    missing_rms = readiness.verify_delivery_cash(replace(_rms_funds(), rms_fields=None))
+    missing_payout_entry = next(
+        item for item in missing_rms["checklist"] if item["check"] == "payout_semantics"
+    )
+    assert missing_payout_entry["status"] == "BLOCKED"
+    assert "RMS_FIELDS_MISSING" in missing_payout_entry["cause"]
+
+
+def test_adapter_core_states_map_to_snapshot_and_never_fabricate_zero_cash():
+    class CoreMissingClient:
+        authenticated_client_code = "CLIENT"
+
+        def funds_evidence(self):
+            states = tuple(
+                (name, "MISSING" if name == "availablecash" else "PRESENT")
+                for name in readiness._RMS_FIELD_NAMES
+            )
+            return FundsEvidence(
+                None,
+                Decimal("1000.00"),
+                Decimal("0"),
+                available_intraday_payin=Decimal("0"),
+                available_limit_margin=Decimal("0"),
+                collateral=Decimal("0"),
+                m2m_unrealized=Decimal("0"),
+                m2m_realized=Decimal("0"),
+                utilised_debits=Decimal("0"),
+                utilised_span=Decimal("0"),
+                utilised_option_premium=Decimal("0"),
+                utilised_holdingsales=Decimal("0"),
+                utilised_exposure=Decimal("0"),
+                utilised_turnover=Decimal("0"),
+                field_states=states,
+            )
+
+        def _snapshot(self):
+            return SimpleNamespace(rows=(), limitations=())
+
+        def holdings(self):
+            return self._snapshot()
+
+        def positions(self):
+            return self._snapshot()
+
+        def orders(self):
+            return self._snapshot()
+
+        def trades(self):
+            return self._snapshot()
+
+        def checked_gtt_rules(self):
+            return self._snapshot()
+
+    snapshot = readiness.snapshot_from_angel_one_client(
+        CoreMissingClient(),
+        account_id="synthetic-account",
+        observed_at=datetime(2026, 12, 18, 15, 45, tzinfo=IST),
+    )
+    assert snapshot.funds.provider_status == "OK"
+    assert snapshot.funds.available_paise is None
+    assert snapshot.funds.net_paise == 100_000
+    assert snapshot.funds.rms_fields["availablecash"] == ("MISSING", None)
+    assert snapshot.funds.rms_fields["net"] == ("PRESENT", 100_000)
+    check = readiness.verify_delivery_cash(snapshot.funds)
+    assert "RMS_FIELD_MISSING_AVAILABLECASH" in check["blockers"]
+    assert check["headline_buying_power_paise"] is None
+    assert check["ceiling_paise"] is None
+    assert check["usable_paise"] is None
+    availability = next(
+        item for item in check["checklist"] if item["check"] == "funds_available_vs_net"
+    )
+    assert availability["status"] == "BLOCKED"
+    assert "RMS_FIELD_MISSING_AVAILABLECASH" in availability["cause"]
+
+    class EmptyStatesClient(CoreMissingClient):
+        def funds_evidence(self):
+            return FundsEvidence(
+                Decimal("1000.00"),
+                Decimal("1000.00"),
+                Decimal("0"),
+                field_states=(),
+            )
+
+    empty = readiness.snapshot_from_angel_one_client(
+        EmptyStatesClient(),
+        account_id="synthetic-account",
+        observed_at=datetime(2026, 12, 18, 15, 45, tzinfo=IST),
+    )
+    assert empty.funds.rms_fields is not None
+    assert empty.funds.rms_fields["availablecash"] == ("INVALID", None)
+    empty_check = readiness.verify_delivery_cash(empty.funds)
+    assert "RMS_FIELD_INVALID_AVAILABLECASH" in empty_check["blockers"]
+    assert empty_check["headline_buying_power_paise"] is None
+
+
+def test_failed_reads_and_automatic_evidence_without_rms_fields_block():
+    failed = readiness.verify_delivery_cash(
+        _rms_funds(provider_status="FAILED", failure_code="PROVIDER_UNAVAILABLE")
+    )
+    assert "FUNDS_PROVIDER_FAILED" in failed["blockers"]
+    assert failed["headline_buying_power_paise"] is None
+    assert failed["ceiling_paise"] is None
+    assert failed["usable_paise"] is None
+    provider_entry = next(
+        item for item in failed["checklist"] if item["check"] == "provider_read"
+    )
+    assert provider_entry["status"] == "BLOCKED"
+    assert "FUNDS_PROVIDER_FAILED" in provider_entry["cause"]
+    assert provider_entry["minimum_evidence"]
+    for name in (
+        "funds_available_vs_net",
+        "payout_semantics",
+        "funds_semantics",
+        "rms_documented_fields",
+        "usable_cash_result",
+    ):
+        entry = next(item for item in failed["checklist"] if item["check"] == name)
+        assert entry["status"] == "BLOCKED"
+
+    legacy_failed = readiness.verify_delivery_cash(
+        readiness.FundsSnapshot(
+            provider_status="FAILED",
+            failure_code="PROVIDER_UNAVAILABLE",
+            withdrawable_paise=100,
+            statement_reference="statement-1",
+            semantics={
+                "available_includes_unsettled_credits": False,
+                "available_includes_blocked": False,
+                "available_includes_reservations": False,
+                "available_includes_borrowings": False,
+                "available_includes_collateral": False,
+            },
+            observed_at="2026-12-18T15:45:00+05:30",
+        )
+    )
+    assert legacy_failed["headline_buying_power_paise"] is None
+    assert legacy_failed["ceiling_paise"] is None
+
+    automatic_without_rms = replace(_rms_funds(), rms_fields=None)
+    missing = readiness.verify_delivery_cash(automatic_without_rms)
+    assert "RMS_FIELDS_MISSING" in missing["blockers"]
+    assert missing["headline_buying_power_paise"] is None
+    assert missing["usable_paise"] is None
+    rms_entry = next(
+        item
+        for item in missing["checklist"]
+        if item["check"] == "rms_documented_fields"
+    )
+    assert rms_entry["status"] == "BLOCKED"
+    assert "RMS_FIELDS_MISSING" in rms_entry["cause"]
+
+
+def test_component_inclusion_binding_rejects_zero_unknown_and_mismatched_entries(
+    tmp_path,
+):
+    zero_entries = readiness.verify_delivery_cash(
+        _rms_funds(component_inclusion={"blocked": "HEADLINE", "payout": "HEADLINE"})
+    )
+    assert zero_entries["status"] == "BLOCKED"
+    assert "FUNDS_COMPONENT_INCLUSION_UNEXPECTED_BLOCKED" in zero_entries["blockers"]
+    assert "FUNDS_COMPONENT_INCLUSION_UNEXPECTED_PAYOUT" in zero_entries["blockers"]
+    assert zero_entries["usable_paise"] is None
+
+    zero_collateral_funds = _rms_funds(
+        component_inclusion={"collateral": "HEADLINE"},
+        component_attested_paise={"collateral": 100},
+    )
+    zero_collateral = readiness.verify_delivery_cash(zero_collateral_funds)
+    assert (
+        "FUNDS_COMPONENT_INCLUSION_UNEXPECTED_COLLATERAL" in zero_collateral["blockers"]
+    )
+    later = replace(
+        zero_collateral_funds,
+        rms_fields=_rms_fields(
+            available=TOTAL_CASH,
+            net=TOTAL_CASH,
+            collateral=("PRESENT", 1_000),
+        ),
+        collateral_paise=1_000,
+    )
+    later_check = readiness.verify_delivery_cash(later)
+    assert "FUNDS_COMPONENT_AMOUNT_MISMATCH_COLLATERAL" in later_check["blockers"]
+
+    valid = readiness.verify_delivery_cash(
+        _rms_funds(
+            fields={"collateral": ("PRESENT", 500)},
+            collateral_paise=500,
+            component_inclusion={"collateral": "HEADLINE"},
+            component_attested_paise={"collateral": 500},
+        )
+    )
+    assert valid["status"] == "VERIFIED"
+    assert valid["headline_deductions_paise"] == {"collateral": 500}
+
+    zero_non_rms = _write_private_document(
+        tmp_path,
+        "zero-inclusion.json",
+        _v2_document(
+            components_paise={
+                "unsettled_credit_paise": 0,
+                "blocked_paise": 0,
+                "reservation_paise": 0,
+                "borrowed_paise": 0,
+            },
+            component_inclusion={"blocked": "HEADLINE"},
+        ),
+    )
+    with pytest.raises(
+        readiness.ReadinessError, match="FUNDS_COMPONENT_INCLUSION_INVALID"
+    ):
+        readiness._load_funds_evidence(zero_non_rms)
+    missing_binding = _write_private_document(
+        tmp_path,
+        "missing-binding.json",
+        _v2_document(component_inclusion={"collateral": "HEADLINE"}),
+    )
+    with pytest.raises(
+        readiness.ReadinessError, match="FUNDS_COMPONENT_AMOUNT_BINDING_INVALID"
+    ):
+        readiness._load_funds_evidence(missing_binding)
+    extra_binding = _write_private_document(
+        tmp_path,
+        "extra-binding.json",
+        _v2_document(rms_component_amounts_paise={"collateral": 500}),
+    )
+    with pytest.raises(
+        readiness.ReadinessError, match="FUNDS_COMPONENT_AMOUNT_BINDING_INVALID"
+    ):
+        readiness._load_funds_evidence(extra_binding)
+    payout_none_inclusion = _write_private_document(
+        tmp_path,
+        "payout-none-inclusion.json",
+        _v2_document(
+            component_inclusion={"payout": "NEITHER"},
+            rms_component_amounts_paise={"payout": 1},
+        ),
+    )
+    with pytest.raises(readiness.ReadinessError, match="PAYOUT_EVIDENCE_CONFLICT"):
+        readiness._load_funds_evidence(payout_none_inclusion)
+    cancelled_inclusion = _write_private_document(
+        tmp_path,
+        "cancelled-inclusion.json",
+        _v2_document(
+            component_inclusion={"payout": "WITHDRAWABLE"},
+            rms_component_amounts_paise={"payout": 100},
+            payout_status="CANCELLED",
+            payout_resolved=True,
+            payout_reference="payout-1",
+        ),
+    )
+    with pytest.raises(readiness.ReadinessError, match="PAYOUT_EVIDENCE_CONFLICT"):
+        readiness._load_funds_evidence(cancelled_inclusion)
+
+    malformed_snapshot = _snapshot(
+        observed_at=datetime(2026, 12, 18, 15, 45, tzinfo=IST),
+        funds=replace(
+            _rms_funds(
+                available=TOTAL_CASH,
+                net=TOTAL_CASH,
+                withdrawable=TOTAL_CASH,
+                observed_at="2026-12-18T15:45:00+05:30",
+            ),
+            rms_fields=[],  # type: ignore[arg-type]
+        ),
+    )
+    applied_malformed = readiness._apply_funds_evidence(
+        malformed_snapshot,
+        readiness._load_funds_evidence(
+            _write_private_document(tmp_path, "valid-v2.json", _v2_document())
+        ),
+    )
+    malformed_check = readiness.verify_delivery_cash(applied_malformed.funds)
+    assert "RMS_FIELDS_INVALID" in malformed_check["blockers"]
+    assert malformed_check["headline_buying_power_paise"] is None
+
+
+def test_checklist_blocks_for_stale_mismatch_and_provider_failures_and_redacts_repr():
+    mismatched = readiness.verify_delivery_cash(
+        replace(
+            _rms_funds(available=1_000, net=1_000, withdrawable=1_000),
+            available_paise=900,
+        )
+    )
+    assert "FUNDS_EVIDENCE_COMPONENT_MISMATCH_AVAILABLE" in mismatched["blockers"]
+    assert mismatched["headline_buying_power_paise"] is None
+    rms_entry = next(
+        item
+        for item in mismatched["checklist"]
+        if item["check"] == "rms_documented_fields"
+    )
+    assert rms_entry["status"] == "BLOCKED"
+    assert "FUNDS_EVIDENCE_COMPONENT_MISMATCH_AVAILABLE" in rms_entry["cause"]
+    binding_entry = next(
+        item for item in mismatched["checklist"] if item["check"] == "evidence_binding"
+    )
+    assert binding_entry["status"] == "BLOCKED"
+    assert "FUNDS_EVIDENCE_COMPONENT_MISMATCH_AVAILABLE" in binding_entry["cause"]
+    assert not all(item["status"] == "PASS" for item in mismatched["checklist"])
+
+    attestation_mismatch = readiness.verify_delivery_cash(
+        _rms_funds(
+            fields={"collateral": ("PRESENT", 500)},
+            collateral_paise=500,
+            component_inclusion={"collateral": "HEADLINE"},
+            component_attested_paise={"collateral": 400},
+        )
+    )
+    assert (
+        "FUNDS_COMPONENT_AMOUNT_MISMATCH_COLLATERAL" in attestation_mismatch["blockers"]
+    )
+    attestation_binding = next(
+        item
+        for item in attestation_mismatch["checklist"]
+        if item["check"] == "evidence_binding"
+    )
+    assert attestation_binding["status"] == "BLOCKED"
+    assert "FUNDS_COMPONENT_AMOUNT_MISMATCH_COLLATERAL" in attestation_binding["cause"]
+    assert attestation_binding["minimum_evidence"]
+
+    private = _rms_funds(
+        available=123_456_789,
+        net=123_456_789,
+        withdrawable=123_456_789,
+        statement_reference="SECRET-STATEMENT-123",
+    )
+    rendered = repr(private)
+    assert rendered == "FundsSnapshot(<redacted>)"
+    assert "SECRET" not in rendered
+    assert "123456789" not in rendered
+    snapshot = _snapshot(funds=private)
+    assert "SECRET" not in repr(snapshot)
+    assert "123456789" not in repr(snapshot)
+
+
+def _changing_evidence_review(tmp_path, first_doc, second_doc, *, use_ledger):
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    fixed_now = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    snapshot = _snapshot(
+        observed_at=observed,
+        funds=_rms_funds(
+            available=TOTAL_CASH,
+            net=TOTAL_CASH,
+            withdrawable=TOTAL_CASH,
+            observed_at=observed.isoformat(),
+            statement_reference=None,
+        ),
+    )
+    path = _write_private_document(tmp_path, "changing.json", first_doc)
+    calls = {"count": 0}
+
+    def reader(_root, _obs, _expected):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            _write_private_document(tmp_path, "changing.json", second_doc)
+        return snapshot
+
+    if use_ledger:
+        ledger, ledger_path = _ledger(tmp_path)
+        assert ledger["account_id"] == "synthetic-account"
+        result = readiness.run_private_review(
+            tmp_path,
+            ledger_path=ledger_path,
+            now=fixed_now,
+            funds_evidence_path=path,
+            snapshot_reader=reader,
+            market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+        )
+    else:
+        result = readiness.run_private_review(
+            tmp_path,
+            ledger_path=tmp_path / "missing.json",
+            now=fixed_now,
+            funds_evidence_path=path,
+            snapshot_reader=reader,
+            market_builder=lambda **_kwargs: _evidence(request_time=fixed_now),
+        )
+    return result["report"]
+
+
+def test_recheck_stale_evidence_surfaces_checklist_and_invalidates_cash(tmp_path):
+    valid_doc = _v2_document(withdrawable_paise=TOTAL_CASH)
+    stale_doc = _v2_document(withdrawable_paise=TOTAL_CASH, statement_date="2026-12-01")
+    for use_ledger in (False, True):
+        folder = tmp_path / ("ledger" if use_ledger else "no-ledger")
+        folder.mkdir(mode=0o700)
+        os.chmod(folder, 0o700)
+        report = _changing_evidence_review(
+            folder, valid_doc, stale_doc, use_ledger=use_ledger
+        )
+        assert report["assessment_status"] == "BLOCKED"
+        assert "FUNDS_EVIDENCE_STALE" in report["blockers"]
+        assert "EVIDENCE_CHANGED_DURING_CALCULATION" in report["blockers"]
+        cash = report["cash"]["verified_cash"]
+        assert cash["status"] == "BLOCKED"
+        assert cash["usable_paise"] is None
+        binding_entries = [
+            item
+            for item in report["evidence_checklist"]
+            if item["check"] == "evidence_binding"
+        ]
+        assert binding_entries
+        assert all(item["status"] == "BLOCKED" for item in binding_entries)
+        assert any(
+            "FUNDS_EVIDENCE_STALE" in (item.get("cause") or "")
+            for item in binding_entries
+        )
+        assert not any(
+            item["status"] == "PASS"
+            for item in binding_entries
+            if item["check"] == "evidence_binding"
+        )
+        assert report["manual_entry_table"] == []
+
+
+def test_recheck_different_stale_evidence_detects_change_and_invalidates_failed_refresh(
+    tmp_path,
+):
+    first_stale = _v2_document(
+        withdrawable_paise=TOTAL_CASH, statement_date="2026-12-01"
+    )
+    second_stale = _v2_document(
+        withdrawable_paise=TOTAL_CASH, statement_date="2026-11-30"
+    )
+    report = _changing_evidence_review(
+        tmp_path, first_stale, second_stale, use_ledger=False
+    )
+    assert "EVIDENCE_CHANGED_DURING_CALCULATION" in report["blockers"]
+    assert "FUNDS_EVIDENCE_STALE" in report["blockers"]
+    assert report["cash"]["verified_cash"]["status"] == "BLOCKED"
+    assert report["cash"]["verified_cash"]["usable_paise"] is None
+    binding = next(
+        item
+        for item in report["evidence_checklist"]
+        if item["check"] == "evidence_binding"
+    )
+    assert binding["status"] == "BLOCKED"
+    assert "FUNDS_EVIDENCE_STALE" in binding["cause"]
+
+    # A raised failed refresh must also invalidate displayed cash/checklist.
+    snapshot = _snapshot(observed_at=datetime(2026, 12, 21, 9, 55, tzinfo=IST))
+    ledger, _ = _ledger(tmp_path)
+    first_time = datetime(2026, 12, 21, 10, 0, tzinfo=IST)
+    first = _open_evidence(first_time, quoted=first_time, retrieved=first_time)
+    failed = readiness.run_review(
+        ledger,
+        snapshot,
+        first,
+        request_time=first_time,
+        recheck=lambda: (_ for _ in ()).throw(
+            readiness.ReadinessError("BROKER_AUTH_FAILED")
+        ),
+    )
+    assert "RECHECK_FAILED" in failed["blockers"]
+    failed_cash = failed["cash"]["verified_cash"]
+    assert failed_cash["status"] == "BLOCKED"
+    assert failed_cash["usable_paise"] is None
+    assert failed_cash["headline_buying_power_paise"] is None
+    assert failed_cash["withdrawable_paise"] is None
+    assert failed_cash["ceiling_paise"] is None
+    assert not any(item["status"] == "PASS" for item in failed_cash["checklist"])
+    usable_entry = next(
+        item
+        for item in failed["evidence_checklist"]
+        if item["check"] == "usable_cash_result"
+    )
+    assert usable_entry["status"] == "BLOCKED"
+    assert "RECHECK_FAILED" in usable_entry["cause"]
+
+
+def test_recheck_stale_to_valid_removes_stale_blockers_and_has_blocked_checklist(
+    tmp_path,
+):
+    stale_doc = _v2_document(withdrawable_paise=TOTAL_CASH, statement_date="2026-12-01")
+    valid_doc = _v2_document(withdrawable_paise=TOTAL_CASH)
+    for use_ledger in (False, True):
+        folder = tmp_path / ("ledger" if use_ledger else "no-ledger")
+        folder.mkdir(mode=0o700)
+        os.chmod(folder, 0o700)
+        report = _changing_evidence_review(
+            folder, stale_doc, valid_doc, use_ledger=use_ledger
+        )
+        assert report["assessment_status"] == "BLOCKED"
+        assert "EVIDENCE_CHANGED_DURING_CALCULATION" in report["blockers"]
+        assert "FUNDS_EVIDENCE_STALE" not in report["blockers"]
+        assert "WITHDRAWABLE_EVIDENCE_MISSING" not in report["blockers"]
+        cash = report["cash"]["verified_cash"]
+        assert cash["status"] == "BLOCKED"
+        assert cash["usable_paise"] is None
+        assert cash["headline_buying_power_paise"] is None
+        assert cash["withdrawable_paise"] is None
+        assert cash["ceiling_paise"] is None
+        cash_checks = {item["check"]: item for item in cash["checklist"]}
+        assert cash_checks["evidence_binding"]["status"] == "BLOCKED"
+        assert (
+            "EVIDENCE_CHANGED_DURING_CALCULATION"
+            in cash_checks["evidence_binding"]["cause"]
+        )
+        assert cash_checks["usable_cash_result"]["status"] == "BLOCKED"
+        assert not any(item["status"] == "PASS" for item in cash["checklist"])
+        recheck_entry = next(
+            item
+            for item in report["evidence_checklist"]
+            if item["check"] == "recheck_validation"
+        )
+        assert recheck_entry["status"] == "BLOCKED"
+        assert "EVIDENCE_CHANGED_DURING_CALCULATION" in recheck_entry["cause"]
+        assert report["manual_entry_table"] == []
+
+
+@pytest.mark.parametrize("bad_timestamp", [None, "not-a-timestamp"])
+def test_invalid_initial_funds_timestamp_followed_by_valid_refresh_stays_blocked(
+    tmp_path, bad_timestamp
+):
+    ledger, _ = _ledger(tmp_path)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    request = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    first_funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        observed_at=bad_timestamp,
+    )
+    second_funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        observed_at=observed.isoformat(),
+    )
+    first_snapshot = _snapshot(observed_at=observed, funds=first_funds)
+    second_snapshot = _snapshot(observed_at=observed, funds=second_funds)
+    evidence = _evidence(request_time=request)
+    review = readiness.run_review(
+        ledger,
+        first_snapshot,
+        evidence,
+        request_time=request,
+        recheck=lambda: (second_snapshot, evidence),
+    )
+    assert review["assessment_status"] == "BLOCKED"
+    assert review["allocation_plan"] is None
+    assert review["manual_entry_table"] == []
+    assert "ALLOCATION_PLAN_NOT_COMPUTED" in review["blockers"]
+    plan_entry = next(
+        item
+        for item in review["evidence_checklist"]
+        if item["check"] == "allocation_plan"
+    )
+    assert plan_entry["status"] == "BLOCKED"
+    assert "ALLOCATION_PLAN_NOT_COMPUTED" in plan_entry["cause"]
+
+
+@pytest.mark.parametrize("bad_timestamp", [None, "not-a-timestamp"])
+def test_invalid_initial_funds_timestamp_refresh_surfaces_ledger_cash_mismatch(
+    tmp_path, bad_timestamp
+):
+    ledger, _ = _ledger(tmp_path)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    request = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    mismatched_cash = TOTAL_CASH - 50_000
+    first_funds = _rms_funds(
+        available=mismatched_cash,
+        net=mismatched_cash,
+        withdrawable=mismatched_cash,
+        observed_at=bad_timestamp,
+    )
+    second_funds = _rms_funds(
+        available=mismatched_cash,
+        net=mismatched_cash,
+        withdrawable=mismatched_cash,
+        observed_at=observed.isoformat(),
+    )
+    first_snapshot = _snapshot(observed_at=observed, funds=first_funds)
+    second_snapshot = _snapshot(observed_at=observed, funds=second_funds)
+    evidence = _evidence(request_time=request)
+    review = readiness.run_review(
+        ledger,
+        first_snapshot,
+        evidence,
+        request_time=request,
+        recheck=lambda: (second_snapshot, evidence),
+    )
+    assert review["assessment_status"] == "BLOCKED"
+    assert "LEDGER_CASH_MISMATCH" in review["blockers"]
+    assert review["allocation_plan"] is None
+    assert review["manual_entry_table"] == []
+
+
+@pytest.mark.parametrize("bad_timestamp", [None, "not-a-timestamp"])
+def test_valid_initial_funds_timestamp_followed_by_invalid_refresh_blocks(
+    tmp_path, bad_timestamp
+):
+    ledger, _ = _ledger(tmp_path)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    request = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    first_funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        observed_at=observed.isoformat(),
+    )
+    second_funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        observed_at=bad_timestamp,
+    )
+    first_snapshot = _snapshot(observed_at=observed, funds=first_funds)
+    second_snapshot = _snapshot(observed_at=observed, funds=second_funds)
+    evidence = _evidence(request_time=request)
+    review = readiness.run_review(
+        ledger,
+        first_snapshot,
+        evidence,
+        request_time=request,
+        recheck=lambda: (second_snapshot, evidence),
+    )
+    assert review["assessment_status"] == "BLOCKED"
+    assert review["allocation_plan"] is None
+    assert review["manual_entry_table"] == []
+    cash = review["cash"]["verified_cash"]
+    assert cash["status"] == "BLOCKED"
+    assert cash["usable_paise"] is None
+    assert cash["headline_buying_power_paise"] is None
+    recheck_entry = next(
+        item
+        for item in review["evidence_checklist"]
+        if item["check"] == "recheck_validation"
+    )
+    assert recheck_entry["status"] == "BLOCKED"
+
+
+def test_malformed_recheck_snapshot_timestamp_returns_blocked_report(tmp_path):
+    ledger, ledger_path = _ledger(tmp_path)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    request = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    first_snapshot = _snapshot(observed_at=observed)
+    naive_snapshot = replace(first_snapshot, observed_at=datetime(2026, 12, 18, 15, 45))
+    evidence = _evidence(request_time=request)
+    review = readiness.run_review(
+        ledger,
+        first_snapshot,
+        evidence,
+        request_time=request,
+        recheck=lambda: (naive_snapshot, evidence),
+    )
+    assert review["assessment_status"] == "BLOCKED"
+    assert "RECHECK_OBSERVATION_INVALID" in review["blockers"]
+    assert review["allocation_plan"] is None
+    assert review["manual_entry_table"] == []
+    cash = review["cash"]["verified_cash"]
+    assert cash["status"] == "BLOCKED"
+    assert cash["usable_paise"] is None
+    assert cash["headline_buying_power_paise"] is None
+    recheck_entry = next(
+        item
+        for item in review["evidence_checklist"]
+        if item["check"] == "recheck_validation"
+    )
+    assert recheck_entry["status"] == "BLOCKED"
+    assert "RECHECK_OBSERVATION_INVALID" in recheck_entry["cause"]
+
+    calls = {"count": 0}
+
+    def reader(_root, _obs, _expected):
+        calls["count"] += 1
+        return first_snapshot if calls["count"] == 1 else naive_snapshot
+
+    result = readiness.run_private_review(
+        tmp_path,
+        ledger_path=ledger_path,
+        now=request,
+        snapshot_reader=reader,
+        market_builder=lambda **_kwargs: _evidence(request_time=request),
+    )
+    report = result["report"]
+    assert report["assessment_status"] == "BLOCKED"
+    assert "RECHECK_OBSERVATION_INVALID" in report["blockers"]
+    assert report["cash"]["verified_cash"]["status"] == "BLOCKED"
+    assert report["cash"]["verified_cash"]["usable_paise"] is None
+    assert report["allocation_plan"] is None
+    assert report["manual_entry_table"] == []

@@ -74,6 +74,38 @@ MIN_ABS_DECIMAL = Decimal("1e-18")
 GTT_PAGE_SIZE = 50
 MAX_GTT_PAGES = 20
 RECONCILIATION_TOLERANCE = Decimal("5.00")
+RMS_FIELD_NAMES = (
+    "net",
+    "availablecash",
+    "availableintradaypayin",
+    "availablelimitmargin",
+    "collateral",
+    "m2munrealized",
+    "m2mrealized",
+    "utiliseddebits",
+    "utilisedspan",
+    "utilisedoptionpremium",
+    "utilisedholdingsales",
+    "utilisedexposure",
+    "utilisedturnover",
+    "utilisedpayout",
+)
+_RMS_FIELD_ATTRS = {
+    "availablecash": "available",
+    "net": "net",
+    "availableintradaypayin": "available_intraday_payin",
+    "availablelimitmargin": "available_limit_margin",
+    "collateral": "collateral",
+    "m2munrealized": "m2m_unrealized",
+    "m2mrealized": "m2m_realized",
+    "utiliseddebits": "utilised_debits",
+    "utilisedspan": "utilised_span",
+    "utilisedoptionpremium": "utilised_option_premium",
+    "utilisedholdingsales": "utilised_holdingsales",
+    "utilisedexposure": "utilised_exposure",
+    "utilisedturnover": "utilised_turnover",
+    "utilisedpayout": "payout",
+}
 _SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9&.-]{0,19}$")
 _EXCHANGE = re.compile(r"^[A-Z]{2,8}$")
 _IDENTIFIER = re.compile(r"^[!-~]{1,128}$")
@@ -237,6 +269,22 @@ def _optional_decimal(value: object, field: str) -> Decimal | None:
     return _decimal(value, field)
 
 
+def _optional_rms_field(
+    fields: Mapping[str, object], name: str
+) -> tuple[Decimal | None, str]:
+    if name not in fields:
+        return None, "MISSING"
+    value = fields[name]
+    if value is None:
+        return None, "NULL"
+    if isinstance(value, str) and not value.strip():
+        return None, "BLANK"
+    try:
+        return _decimal(value, name), "PRESENT"
+    except PortfolioError:
+        return None, "INVALID"
+
+
 def _q2(value: Decimal) -> Decimal:
     try:
         return value.quantize(Decimal("0.01"))
@@ -256,21 +304,54 @@ def _percent(value: Decimal | None) -> float | None:
 
 @dataclass(frozen=True, repr=False)
 class FundsEvidence:
-    available: Decimal
-    net: Decimal
+    available: Decimal | None
+    net: Decimal | None
     payout: Decimal | None
+    available_intraday_payin: Decimal | None = None
+    available_limit_margin: Decimal | None = None
+    collateral: Decimal | None = None
+    m2m_unrealized: Decimal | None = None
+    m2m_realized: Decimal | None = None
+    utilised_debits: Decimal | None = None
+    utilised_span: Decimal | None = None
+    utilised_option_premium: Decimal | None = None
+    utilised_holdingsales: Decimal | None = None
+    utilised_exposure: Decimal | None = None
+    utilised_turnover: Decimal | None = None
+    field_states: tuple[tuple[str, str], ...] = ()
+
+    def field_state(self, name: str) -> str:
+        for field, state in self.field_states:
+            if field == name:
+                return state
+        return "MISSING"
 
     @property
     def ceiling(self) -> Decimal:
+        if self.available is None or self.net is None:
+            raise PortfolioError(
+                "MALFORMED_RESPONSE", "Angel One RMS availablecash or net is invalid"
+            )
         return max(Decimal(0), min(self.available, self.net))
 
     @property
     def limitations(self) -> tuple[str, ...]:
-        if self.payout is None:
-            return ("PAYOUT_FIELD_MISSING",)
-        if self.payout != 0:
-            return ("PAYOUT_USAGE_UNVERIFIED",)
-        return ()
+        codes: list[str] = []
+        if (
+            self.available is None
+            or self.net is None
+            or self.available < 0
+            or self.net < 0
+        ):
+            codes.append("AVAILABLE_NET_FIELD_INVALID")
+        state = self.field_state("utilisedpayout")
+        if state == "INVALID":
+            codes.append("PAYOUT_FIELD_INVALID")
+        elif self.payout is None:
+            codes.append("PAYOUT_FIELD_MISSING")
+        elif self.payout != 0:
+            codes.append("PAYOUT_USAGE_UNVERIFIED")
+        return tuple(codes)
 
 
 class AngelOneClient:
@@ -382,10 +463,24 @@ class AngelOneClient:
             raise PortfolioError("MALFORMED_RESPONSE", "missing RMS funds")
         fields = cast("dict[str, object]", data)
         self._verify_returned_account(fields)
-        cash = _decimal(fields.get("availablecash"), "availablecash")
-        net = _decimal(fields.get("net"), "net")
+        parsed = {name: _optional_rms_field(fields, name) for name in RMS_FIELD_NAMES}
+        values = {attr: parsed[name][0] for name, attr in _RMS_FIELD_ATTRS.items()}
         return FundsEvidence(
-            cash, net, _optional_decimal(fields.get("utilisedpayout"), "utilisedpayout")
+            values["available"],
+            values["net"],
+            values["payout"],
+            available_intraday_payin=values["available_intraday_payin"],
+            available_limit_margin=values["available_limit_margin"],
+            collateral=values["collateral"],
+            m2m_unrealized=values["m2m_unrealized"],
+            m2m_realized=values["m2m_realized"],
+            utilised_debits=values["utilised_debits"],
+            utilised_span=values["utilised_span"],
+            utilised_option_premium=values["utilised_option_premium"],
+            utilised_holdingsales=values["utilised_holdingsales"],
+            utilised_exposure=values["utilised_exposure"],
+            utilised_turnover=values["utilised_turnover"],
+            field_states=tuple((name, parsed[name][1]) for name in RMS_FIELD_NAMES),
         )
 
     def holdings(self) -> HoldingsSnapshot:

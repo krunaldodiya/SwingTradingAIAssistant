@@ -99,6 +99,8 @@ def blockers(flags, limitations):
             "GTT_STATUS_UNAVAILABLE",
             "PAYOUT_FIELD_MISSING",
             "PAYOUT_USAGE_UNVERIFIED",
+            "PAYOUT_FIELD_INVALID",
+            "AVAILABLE_NET_FIELD_INVALID",
         }
     )
     return sorted(reasons)
