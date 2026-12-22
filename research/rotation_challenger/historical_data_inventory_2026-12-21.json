@@ -13,6 +13,7 @@
           "EQ": 3003
         },
         "sessions": 21,
+        "stored_rows": 3003,
         "symbol_changed_rows": 273,
         "symbols": 143
       },
@@ -26,6 +27,7 @@
           "EQ": 34814
         },
         "sessions": 244,
+        "stored_rows": 34892,
         "symbol_changed_rows": 3172,
         "symbols": 143
       },
@@ -39,6 +41,7 @@
           "EQ": 35619
         },
         "sessions": 248,
+        "stored_rows": 35639,
         "symbol_changed_rows": 3200,
         "symbols": 146
       },
@@ -52,6 +55,7 @@
           "EQ": 36211
         },
         "sessions": 247,
+        "stored_rows": 36221,
         "symbol_changed_rows": 3260,
         "symbols": 149
       },
@@ -65,6 +69,7 @@
           "EQ": 37921
         },
         "sessions": 248,
+        "stored_rows": 37941,
         "symbol_changed_rows": 3021,
         "symbols": 159
       },
@@ -78,6 +83,7 @@
           "EQ": 39721
         },
         "sessions": 246,
+        "stored_rows": 39758,
         "symbol_changed_rows": 2990,
         "symbols": 164
       },
@@ -91,6 +97,7 @@
           "EQ": 40558
         },
         "sessions": 245,
+        "stored_rows": 40577,
         "symbol_changed_rows": 2951,
         "symbols": 167
       },
@@ -104,6 +111,7 @@
           "EQ": 42596
         },
         "sessions": 251,
+        "stored_rows": 42906,
         "symbol_changed_rows": 3184,
         "symbols": 173
       },
@@ -117,6 +125,7 @@
           "EQ": 43272
         },
         "sessions": 248,
+        "stored_rows": 43961,
         "symbol_changed_rows": 2847,
         "symbols": 181
       },
@@ -130,6 +139,7 @@
           "EQ": 44682
         },
         "sessions": 248,
+        "stored_rows": 45046,
         "symbol_changed_rows": 2504,
         "symbols": 182
       },
@@ -143,6 +153,7 @@
           "EQ": 44890
         },
         "sessions": 246,
+        "stored_rows": 45292,
         "symbol_changed_rows": 1896,
         "symbols": 186
       },
@@ -156,6 +167,7 @@
           "EQ": 46079
         },
         "sessions": 249,
+        "stored_rows": 46529,
         "symbol_changed_rows": 1377,
         "symbols": 191
       },
@@ -169,6 +181,7 @@
           "EQ": 47903
         },
         "sessions": 249,
+        "stored_rows": 47932,
         "symbol_changed_rows": 519,
         "symbols": 199
       },
@@ -182,13 +195,14 @@
           "EQ": 46281
         },
         "sessions": 232,
+        "stored_rows": 46291,
         "symbol_changed_rows": 40,
         "symbols": 200
       }
     },
+    "distinct_isin_session_rows": 545988,
     "distinct_isins": 200,
     "distinct_symbols": 200,
-    "duplicate_isin_session_rows": 0,
     "files": 2225,
     "identity_changed_rows": 60888,
     "invalid_ohlc_rows": 0,
@@ -200,6 +214,9 @@
     "non_unit_factor_rows": 146779,
     "null_adjusted_close": 0,
     "null_factor": 0,
+    "overlap_differing_version_rows": 0,
+    "overlap_extra_rows": 0,
+    "overlapping_isin_session_rows": 0,
     "providers": {
       "nse-bhavcopy": 2225
     },
@@ -209,42 +226,42 @@
       "EQ": 543550
     },
     "source": "adjusted_daily",
-    "symbol_changed_rows": 31234
+    "stored_rows": 545988,
+    "symbol_changed_rows": 31234,
+    "within_request_duplicate_rows": 0
   },
   "calendars": {
     "authoritative_historical_calendar_retained": false,
-    "calendar_session_dates_missing_from_raw": [
-      "2026-12-22"
-    ],
+    "calendar_session_dates_missing_from_raw": [],
     "closure_reason_classes": {
-      "COMPOSED_WEEKEND_POLICY": 209150,
-      "NSE_CM_HOLIDAY": 53470
+      "COMPOSED_WEEKEND_POLICY": 212918,
+      "NSE_CM_HOLIDAY": 53784
     },
     "coverage_continuous": true,
     "covered_from_min": "2026-08-01",
     "covered_to_max": "2026-12-22",
     "cross_schedule_conflicts": 0,
-    "files": 19793,
+    "files": 20107,
     "holiday_closure_conflicts_with_raw": [
       "2026-11-08"
     ],
     "invalid_files": 0,
     "note": "No authoritative historical exchange calendar before 2026-08-03 is retained; observed archive dates are not a validated calendar.",
-    "raw_sessions_in_calendar_range": 97,
+    "raw_sessions_in_calendar_range": 98,
     "raw_sessions_missing_from_calendar": [
       "2026-11-08"
     ],
     "session_kinds": {
-      "REGULAR": 529046
+      "REGULAR": 537524
     },
     "session_max": "2026-12-22",
     "session_min": "2026-08-03",
     "source": "calendar-schedules/sha256",
     "sources": {
-      "nse-upstox-composed-calendar": 19793
+      "nse-upstox-composed-calendar": 20107
     },
     "unique_session_dates": 97,
-    "valid_files": 19793
+    "valid_files": 20107
   },
   "corporate_actions": {
     "by_year": {
@@ -458,12 +475,12 @@
           "dividend_or_agm": 1928,
           "merger_or_scheme": 14,
           "rights": 38,
-          "split_or_bonus_factor": 80
+          "split_or_bonus_factor": 81
         },
         "max_ex_date": "2026-12-24",
         "min_ex_date": "2026-01-02",
         "months_present": 12,
-        "unique_events": 2098
+        "unique_events": 2099
       }
     },
     "categories": {
@@ -473,17 +490,17 @@
       "merger_or_scheme": 175,
       "other_non_price": 61,
       "rights": 327,
-      "split_or_bonus_factor": 1000,
+      "split_or_bonus_factor": 1001,
       "unclassified": 83
     },
-    "files": 68,
+    "files": 70,
     "invalid_files": 0,
     "max_ex_date": "2026-12-24",
     "min_ex_date": "2012-01-03",
     "point_in_time_note": "Snapshot receipts are retrospective annual pulls; no publication or contemporaneous capture history is retained.",
     "source": "corporate-actions/source=nse + optional legacy cache",
-    "total_snapshot_rows": 145239,
-    "unique_events": 32135
+    "total_snapshot_rows": 149431,
+    "unique_events": 32136
   },
   "coverage_matrix": [
     {
@@ -909,17 +926,17 @@
       "adjusted_daily_symbols": 200,
       "breadth_liquidity_status": "exchange_eq_panel_observed",
       "calendar_status": "partial_2026_only",
-      "corporate_action_events": 2098,
-      "corporate_action_split_bonus_factors": 80,
+      "corporate_action_events": 2099,
+      "corporate_action_split_bonus_factors": 81,
       "industry_verified_months": 0,
       "nifty200_pit_snapshots": 2,
       "nifty500_dated_roster_months": 0,
       "nifty500_expected_roster_months": 11,
       "nifty500_index_price_sessions": 235,
       "nifty500_tri_sessions": 235,
-      "raw_ohlcv_eq_rows": 606627,
-      "raw_ohlcv_sessions": 240,
-      "raw_ohlcv_sessions_with_isin": 240,
+      "raw_ohlcv_eq_rows": 609446,
+      "raw_ohlcv_sessions": 241,
+      "raw_ohlcv_sessions_with_isin": 241,
       "raw_ohlcv_status": "observed_with_isin",
       "year": 2026
     }
@@ -1729,14 +1746,14 @@
           "zero_volume_rows": 0
         },
         "2026": {
-          "be_rows": 45674,
-          "compressed_bytes": 46865117,
-          "distinct_eq_isins": 3053,
-          "distinct_eq_symbols": 3043,
+          "be_rows": 45837,
+          "compressed_bytes": 47075316,
+          "distinct_eq_isins": 3054,
+          "distinct_eq_symbols": 3044,
           "duplicate_identity_rows": 0,
-          "eq_rows": 606627,
+          "eq_rows": 609446,
           "formats": {
-            "udiff": 240
+            "udiff": 241
           },
           "invalid_isin_rows": 0,
           "invalid_ohlc_rows": 0,
@@ -1746,31 +1763,31 @@
           "invalid_volume_rows": 0,
           "low_row_sessions": [],
           "missing_isin_rows": 0,
-          "other_rows": 184246,
+          "other_rows": 185031,
           "positive_volume_eq_identities_max": 2821,
           "positive_volume_eq_identities_min": 2370,
-          "positive_volume_eq_identities_sum": 606627,
-          "rows_total": 836547,
+          "positive_volume_eq_identities_sum": 609446,
+          "rows_total": 840314,
           "session_mismatch_rows": 0,
-          "sessions": 240,
+          "sessions": 241,
           "sessions_below_100_eq": 0,
-          "sessions_with_isin": 240,
+          "sessions_with_isin": 241,
           "sessions_without_isin": 0,
           "short_timestamp_rows": 0,
           "zero_turnover_rows": 0,
           "zero_volume_rows": 0
         }
       },
-      "max_date": "2026-12-21",
+      "max_date": "2026-12-22",
       "min_date": "2008-01-01",
-      "sessions": 4701,
-      "unique_session_dates": 4701,
+      "sessions": 4702,
+      "unique_session_dates": 4702,
       "verification": {
         "cache_fetch_log_verified_zips": 1470,
         "cache_manifest_verified_zips": 1470,
         "cache_only_sessions_without_provider_sidecar": 859,
         "overlap_root_sha256_matches": 611,
-        "root_sidecar_digest_verified_sessions": 3842
+        "root_sidecar_digest_verified_sessions": 3843
       },
       "weekend_session_dates": [
         "2009-10-17",
@@ -2283,14 +2300,14 @@
           "zero_volume_rows": 0
         },
         "2026": {
-          "be_rows": 45674,
-          "compressed_bytes": 46865117,
-          "distinct_eq_isins": 3053,
-          "distinct_eq_symbols": 3043,
+          "be_rows": 45837,
+          "compressed_bytes": 47075316,
+          "distinct_eq_isins": 3054,
+          "distinct_eq_symbols": 3044,
           "duplicate_identity_rows": 0,
-          "eq_rows": 606627,
+          "eq_rows": 609446,
           "formats": {
-            "udiff": 240
+            "udiff": 241
           },
           "invalid_isin_rows": 0,
           "invalid_ohlc_rows": 0,
@@ -2300,28 +2317,28 @@
           "invalid_volume_rows": 0,
           "low_row_sessions": [],
           "missing_isin_rows": 0,
-          "other_rows": 184246,
+          "other_rows": 185031,
           "positive_volume_eq_identities_max": 2821,
           "positive_volume_eq_identities_min": 2370,
-          "positive_volume_eq_identities_sum": 606627,
-          "rows_total": 836547,
+          "positive_volume_eq_identities_sum": 609446,
+          "rows_total": 840314,
           "session_mismatch_rows": 0,
-          "sessions": 240,
+          "sessions": 241,
           "sessions_below_100_eq": 0,
-          "sessions_with_isin": 240,
+          "sessions_with_isin": 241,
           "sessions_without_isin": 0,
           "short_timestamp_rows": 0,
           "zero_turnover_rows": 0,
           "zero_volume_rows": 0
         }
       },
-      "compressed_bytes": 336715068,
+      "compressed_bytes": 336925267,
       "formats": {
         "legacy": 3104,
-        "udiff": 738
+        "udiff": 739
       },
       "identity_churn": {
-        "distinct_positive_eq_isins": 4221,
+        "distinct_positive_eq_isins": 4222,
         "first_observed_positive_eq_isin_by_year": {
           "2011": 1560,
           "2012": 79,
@@ -2338,7 +2355,7 @@
           "2023": 207,
           "2024": 282,
           "2025": 317,
-          "2026": 545
+          "2026": 546
         },
         "last_observed_positive_eq_isin_by_year": {
           "2011": 28,
@@ -2356,16 +2373,16 @@
           "2023": 98,
           "2024": 110,
           "2025": 80,
-          "2026": 3053
+          "2026": 3054
         }
       },
       "integrity": {
         "error_codes": {},
         "sidecar_and_digest_errors": 0
       },
-      "max_date": "2026-12-21",
+      "max_date": "2026-12-22",
       "min_date": "2011-06-22",
-      "sessions": 3842,
+      "sessions": 3843,
       "source": "bhavcopy-raw/source=nse-cm",
       "validation_errors": [],
       "weekend_session_dates": [
@@ -2768,9 +2785,9 @@
         "digest_matches": true,
         "distinct_industry_labels": 20,
         "nonempty_industry": 500,
-        "retrieved_at": "2026-12-21T11:15:53.865097+00:00",
+        "retrieved_at": "2026-12-22T11:15:11.714688+00:00",
         "rows": 500,
-        "session": "2026-12-21",
+        "session": "2026-12-22",
         "unique_isins": 500,
         "unique_symbols": 500,
         "window_end": null,
@@ -3220,9 +3237,10 @@
         "2026-12-16",
         "2026-12-17",
         "2026-12-18",
-        "2026-12-21"
+        "2026-12-21",
+        "2026-12-22"
       ],
-      "snapshots": 5
+      "snapshots": 6
     }
   }
 }

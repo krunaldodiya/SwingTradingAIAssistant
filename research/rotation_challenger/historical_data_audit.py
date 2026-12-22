@@ -1021,7 +1021,7 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
     }
     years: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
-            "rows": 0,
+            "stored_rows": 0,
             "sessions": set(),
             "symbols": set(),
             "isins": set(),
@@ -1036,11 +1036,13 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
     all_symbols: set[str] = set()
     all_isins: set[str] = set()
     total_series: Counter[str] = Counter()
-    rows = 0
+    stored_rows = 0
     non_unit_factor = 0
     identity_changed = 0
     symbol_changed = 0
-    seen: set[tuple[str, date]] = set()
+    observed_versions: dict[tuple[str, date], bytes] = {}
+    overlapping_keys: set[tuple[str, date]] = set()
+    overlap_differing_keys: set[tuple[str, date]] = set()
     min_session: date | None = None
     max_session: date | None = None
     non_eq_rows = 0
@@ -1078,6 +1080,7 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
         from_session = date.fromisoformat(meta["from_session"])
         to_session = date.fromisoformat(meta["to_session"])
         file_sessions: list[date] = []
+        file_seen: set[tuple[str, date]] = set()
         providers[str(meta["provider"])] += 1
         bases[str(meta["adjustment_basis"])] += 1
         for row in table.to_pylist():
@@ -1175,17 +1178,49 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
             if abs(adjusted_close - source_close * factor) > tolerance:
                 raise AuditError("adjusted daily row invalid")
             key = (isin, session)
-            if key in seen:
+            if key in file_seen:
                 raise AuditError("adjusted daily duplicate identity/session")
-            seen.add(key)
-            rows += 1
+            file_seen.add(key)
+            version_payload = (
+                str(meta["provider"]),
+                str(meta["adjustment_basis"]),
+                str(meta["corporate_action_sha256"]),
+                row["exchange"],
+                isin,
+                symbol,
+                session.isoformat(),
+                open_,
+                high,
+                low,
+                close,
+                volume,
+                row["source_open"],
+                row["source_high"],
+                row["source_low"],
+                row["source_close"],
+                row["source_adjusted_close"],
+                row["source_adjustment_factor"],
+                row["source_isin"],
+                row["source_symbol"],
+                row["source_series"],
+                row["as_of"].isoformat(),
+            )
+            version_digest = hashlib.sha256(repr(version_payload).encode()).digest()
+            existing_version = observed_versions.get(key)
+            if existing_version is None:
+                observed_versions[key] = version_digest
+            else:
+                overlapping_keys.add(key)
+                if existing_version != version_digest:
+                    overlap_differing_keys.add(key)
+            stored_rows += 1
             file_sessions.append(session)
             if min_session is None or session < min_session:
                 min_session = session
             if max_session is None or session > max_session:
                 max_session = session
             year = years[str(session.year)]
-            year["rows"] += 1
+            year["stored_rows"] += 1
             year["sessions"].add(str(session))
             year["symbols"].add(symbol)
             year["isins"].add(isin)
@@ -1207,10 +1242,15 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
                 year["symbol_changed_rows"] += 1
         if min(file_sessions) != from_session or max(file_sessions) != to_session:
             raise AuditError("adjusted daily metadata row count mismatch")
+    distinct_rows = len(observed_versions)
+    year_distinct_rows: Counter[str] = Counter(
+        str(key[1].year) for key in observed_versions
+    )
     resolved_years: dict[str, Any] = {}
     for year, state in sorted(years.items()):
         resolved_years[year] = {
-            "rows": state["rows"],
+            "rows": year_distinct_rows.get(year, 0),
+            "stored_rows": state["stored_rows"],
             "sessions": len(state["sessions"]),
             "symbols": len(state["symbols"]),
             "isins": len(state["isins"]),
@@ -1222,7 +1262,12 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
     return {
         "source": "adjusted_daily",
         "files": len(files),
-        "rows": rows,
+        "rows": distinct_rows,
+        "stored_rows": stored_rows,
+        "distinct_isin_session_rows": distinct_rows,
+        "overlapping_isin_session_rows": len(overlapping_keys),
+        "overlap_extra_rows": stored_rows - distinct_rows,
+        "overlap_differing_version_rows": len(overlap_differing_keys),
         "min_date": str(min_session) if min_session else None,
         "max_date": str(max_session) if max_session else None,
         "providers": dict(sorted(providers.items())),
@@ -1237,7 +1282,7 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
         "symbol_changed_rows": symbol_changed,
         "invalid_ohlc_rows": 0,
         "non_eq_rows": non_eq_rows,
-        "duplicate_isin_session_rows": 0,
+        "within_request_duplicate_rows": 0,
         "metadata_row_count_mismatches": 0,
         "missing_corporate_action_sha_rows": 0,
         "by_year": resolved_years,

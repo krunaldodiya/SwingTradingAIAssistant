@@ -21,4 +21,4 @@ year,raw_ohlcv_sessions,raw_ohlcv_sessions_with_isin,raw_ohlcv_eq_rows,raw_ohlcv
 2023,246,246,446991,observed_with_isin,0,12,246,246,2,2585,90,246,186,0,unavailable_historical,exchange_eq_panel_observed
 2024,249,249,467396,observed_with_isin,0,12,249,249,2,2692,129,249,191,0,unavailable_historical,exchange_eq_panel_observed
 2025,249,249,531765,observed_with_isin,0,12,249,249,4,1928,108,249,199,0,unavailable_historical,exchange_eq_panel_observed
-2026,240,240,606627,observed_with_isin,0,11,235,235,2,2098,80,232,200,0,partial_2026_only,exchange_eq_panel_observed
+2026,241,241,609446,observed_with_isin,0,11,235,235,2,2099,81,232,200,0,partial_2026_only,exchange_eq_panel_observed

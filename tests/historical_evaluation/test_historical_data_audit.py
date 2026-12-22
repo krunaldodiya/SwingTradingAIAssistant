@@ -100,6 +100,43 @@ def _write_action_snapshot(directory: Path, payload: object) -> Path:
     return path
 
 
+def _write_adjusted_request(
+    root: Path,
+    request_id: str,
+    rows: list[dict[str, Any]],
+    *,
+    provider: str = "nse-bhavcopy",
+    adjustment_basis: str = "SPLIT_AND_BONUS_ADJUSTED",
+    corporate_action_sha256: str = "f" * 64,
+    retrieved_at: str = "2026-12-14T16:59:32+00:00",
+) -> Path:
+    path = (
+        root
+        / "adjusted_daily"
+        / f"provider={provider}"
+        / f"req={request_id}"
+        / "data.parquet"
+    )
+    path.parent.mkdir(parents=True)
+    sessions = [row["session"] for row in rows]
+    table = pa.Table.from_pylist(rows)
+    metadata = {
+        b"schema_version": b"1",
+        b"provider": provider.encode(),
+        b"request_identity_sha256": request_id.encode(),
+        b"adjustment_basis": adjustment_basis.encode(),
+        b"corporate_action_sha256": corporate_action_sha256.encode(),
+        b"retrieved_at": retrieved_at.encode(),
+        b"from_session": min(sessions).isoformat().encode(),
+        b"to_session": max(sessions).isoformat().encode(),
+        b"row_count": str(len(rows)).encode(),
+        b"isin": str(rows[0]["isin"]).encode(),
+        b"symbol": str(rows[0]["symbol"]).encode(),
+    }
+    pq.write_table(table.replace_schema_metadata(metadata), path)
+    return path
+
+
 def _legacy_lines(with_isin: bool, stamp: str, symbols: tuple[str, ...]) -> list[str]:
     if with_isin:
         header = (
@@ -842,6 +879,14 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
     adjusted = payload["adjusted_daily"]
     assert adjusted["files"] == 2
     assert adjusted["rows"] == 2
+    assert adjusted["stored_rows"] == 2
+    assert adjusted["distinct_isin_session_rows"] == 2
+    assert adjusted["overlapping_isin_session_rows"] == 0
+    assert adjusted["overlap_extra_rows"] == 0
+    assert adjusted["overlap_differing_version_rows"] == 0
+    assert adjusted["within_request_duplicate_rows"] == 0
+    assert adjusted["by_year"]["2014"]["rows"] == 2
+    assert adjusted["by_year"]["2014"]["stored_rows"] == 2
     assert adjusted["distinct_symbols"] == 2
     assert adjusted["identity_changed_rows"] == 1
     assert adjusted["symbol_changed_rows"] == 1
@@ -1320,6 +1365,66 @@ def test_invalid_adjusted_daily_row_fails_closed(tmp_path: Path) -> None:
     pq.write_table(updated, parquet)
     with pytest.raises(audit.AuditError, match="adjusted daily row invalid"):
         audit.run_audit(root, research_dir=research)
+
+
+def test_adjusted_daily_duplicate_within_request_fails_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    parquet = next((root / "adjusted_daily").glob("provider=*/req=*/data.parquet"))
+    table = pq.read_table(parquet)
+    rows = table.to_pylist()
+    duplicated = [rows[0], dict(rows[0])]
+    metadata = dict(table.schema.metadata or {})
+    metadata[b"row_count"] = str(len(duplicated)).encode()
+    updated = pa.Table.from_pylist(duplicated).replace_schema_metadata(metadata)
+    pq.write_table(updated, parquet)
+    with pytest.raises(
+        audit.AuditError, match="adjusted daily duplicate identity/session"
+    ):
+        audit.run_audit(root, research_dir=research)
+
+
+def test_adjusted_daily_overlapping_requests_and_versions(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path / "ranges")
+    first = sorted((root / "adjusted_daily").glob("provider=*/req=*/data.parquet"))[0]
+    abc_row = pq.read_table(first).to_pylist()[0]
+    next_row = dict(abc_row)
+    next_row["session"] = date(2014, 1, 3)
+    _write_adjusted_request(root, "3" * 64, [abc_row, next_row])
+    payload = audit.run_audit(root, research_dir=research)
+    adjusted = payload["adjusted_daily"]
+    assert adjusted["files"] == 3
+    assert adjusted["stored_rows"] == 4
+    assert adjusted["rows"] == 3
+    assert adjusted["distinct_isin_session_rows"] == 3
+    assert adjusted["overlapping_isin_session_rows"] == 1
+    assert adjusted["overlap_extra_rows"] == 1
+    assert adjusted["overlap_differing_version_rows"] == 0
+    assert adjusted["by_year"]["2014"]["rows"] == 3
+    assert adjusted["by_year"]["2014"]["stored_rows"] == 4
+    assert adjusted["by_year"]["2014"]["sessions"] == 2
+
+    root2, _cache2, _official2, research2 = _make_fixture(tmp_path / "versions")
+    first2 = sorted((root2 / "adjusted_daily").glob("provider=*/req=*/data.parquet"))[0]
+    abc_row2 = pq.read_table(first2).to_pylist()[0]
+    revised = dict(abc_row2)
+    revised["as_of"] = date(2026, 12, 15)
+    _write_adjusted_request(
+        root2,
+        "4" * 64,
+        [revised],
+        corporate_action_sha256="e" * 64,
+        retrieved_at="2026-12-15T16:59:32+00:00",
+    )
+    payload2 = audit.run_audit(root2, research_dir=research2)
+    adjusted2 = payload2["adjusted_daily"]
+    assert adjusted2["files"] == 3
+    assert adjusted2["stored_rows"] == 3
+    assert adjusted2["rows"] == 2
+    assert adjusted2["overlapping_isin_session_rows"] == 1
+    assert adjusted2["overlap_extra_rows"] == 1
+    assert adjusted2["overlap_differing_version_rows"] == 1
+    assert adjusted2["by_year"]["2014"]["rows"] == 2
+    assert adjusted2["by_year"]["2014"]["stored_rows"] == 3
 
 
 def test_corporate_action_year_and_event_validation_fail_closed(
