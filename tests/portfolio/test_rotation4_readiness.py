@@ -7493,3 +7493,55 @@ def test_valid_initial_funds_timestamp_followed_by_invalid_refresh_blocks(
         if item["check"] == "recheck_validation"
     )
     assert recheck_entry["status"] == "BLOCKED"
+
+
+def test_malformed_recheck_snapshot_timestamp_returns_blocked_report(tmp_path):
+    ledger, ledger_path = _ledger(tmp_path)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    request = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    first_snapshot = _snapshot(observed_at=observed)
+    naive_snapshot = replace(first_snapshot, observed_at=datetime(2026, 12, 18, 15, 45))
+    evidence = _evidence(request_time=request)
+    review = readiness.run_review(
+        ledger,
+        first_snapshot,
+        evidence,
+        request_time=request,
+        recheck=lambda: (naive_snapshot, evidence),
+    )
+    assert review["assessment_status"] == "BLOCKED"
+    assert "RECHECK_OBSERVATION_INVALID" in review["blockers"]
+    assert review["allocation_plan"] is None
+    assert review["manual_entry_table"] == []
+    cash = review["cash"]["verified_cash"]
+    assert cash["status"] == "BLOCKED"
+    assert cash["usable_paise"] is None
+    assert cash["headline_buying_power_paise"] is None
+    recheck_entry = next(
+        item
+        for item in review["evidence_checklist"]
+        if item["check"] == "recheck_validation"
+    )
+    assert recheck_entry["status"] == "BLOCKED"
+    assert "RECHECK_OBSERVATION_INVALID" in recheck_entry["cause"]
+
+    calls = {"count": 0}
+
+    def reader(_root, _obs, _expected):
+        calls["count"] += 1
+        return first_snapshot if calls["count"] == 1 else naive_snapshot
+
+    result = readiness.run_private_review(
+        tmp_path,
+        ledger_path=ledger_path,
+        now=request,
+        snapshot_reader=reader,
+        market_builder=lambda **_kwargs: _evidence(request_time=request),
+    )
+    report = result["report"]
+    assert report["assessment_status"] == "BLOCKED"
+    assert "RECHECK_OBSERVATION_INVALID" in report["blockers"]
+    assert report["cash"]["verified_cash"]["status"] == "BLOCKED"
+    assert report["cash"]["verified_cash"]["usable_paise"] is None
+    assert report["allocation_plan"] is None
+    assert report["manual_entry_table"] == []

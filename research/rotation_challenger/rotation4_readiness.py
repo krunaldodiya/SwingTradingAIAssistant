@@ -5483,28 +5483,45 @@ def run_review(  # noqa: C901
             )
             blockers.extend(recheck_issues)
         if second_snapshot is not None:
-            second_reconcile = reconcile_ledger_to_snapshot(ledger, second_snapshot)
-            second_check = second_reconcile["snapshot_check"]
-            new_check = _refreshed_snapshot_check(
-                second_check, recheck_issues, second_snapshot, snapshot
-            )
-            extra_ledger_blockers = set(second_reconcile["blockers"]) - set(
-                second_check["blockers"]
-            )
-            second_reconcile["snapshot_check"] = new_check
-            reconcile_blockers = sorted(
-                extra_ledger_blockers | set(new_check["blockers"])
-            )
-            second_reconcile["blockers"] = reconcile_blockers
-            second_reconcile["status"] = (
-                "VERIFIED" if not reconcile_blockers else "BLOCKED"
-            )
-            reconcile = second_reconcile
-            blockers = [
-                code for code in blockers if code not in initial_reconcile_blockers
-            ]
-            blockers.extend(reconcile["blockers"])
-            blockers.extend(recheck_issues)
+            try:
+                second_reconcile = reconcile_ledger_to_snapshot(ledger, second_snapshot)
+            except Exception:  # noqa: BLE001 - malformed refresh must block, not crash
+                recheck_issues = sorted(
+                    set(recheck_issues) | {"RECHECK_OBSERVATION_INVALID"}
+                )
+                blockers.extend(recheck_issues)
+                new_check = _refreshed_snapshot_check(
+                    initial_snapshot_check, recheck_issues, None, snapshot
+                )
+                reconcile["snapshot_check"] = new_check
+                blockers = [
+                    code for code in blockers if code not in initial_reconcile_blockers
+                ]
+                blockers.extend(non_cash_reconcile_blockers)
+                blockers.extend(new_check["blockers"])
+                blockers.extend(recheck_issues)
+            else:
+                second_check = second_reconcile["snapshot_check"]
+                new_check = _refreshed_snapshot_check(
+                    second_check, recheck_issues, second_snapshot, snapshot
+                )
+                extra_ledger_blockers = set(second_reconcile["blockers"]) - set(
+                    second_check["blockers"]
+                )
+                second_reconcile["snapshot_check"] = new_check
+                reconcile_blockers = sorted(
+                    extra_ledger_blockers | set(new_check["blockers"])
+                )
+                second_reconcile["blockers"] = reconcile_blockers
+                second_reconcile["status"] = (
+                    "VERIFIED" if not reconcile_blockers else "BLOCKED"
+                )
+                reconcile = second_reconcile
+                blockers = [
+                    code for code in blockers if code not in initial_reconcile_blockers
+                ]
+                blockers.extend(reconcile["blockers"])
+                blockers.extend(recheck_issues)
         else:
             new_check = _refreshed_snapshot_check(
                 initial_snapshot_check, recheck_issues, None, snapshot
