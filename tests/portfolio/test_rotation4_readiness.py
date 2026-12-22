@@ -4459,6 +4459,22 @@ def test_recheck_blocks_stale_data_clock_rollback_and_refresh_failure(tmp_path):
     assert "RECHECK_CLOCK_ROLLBACK" in quote_rolled["blockers"]
     assert "EVIDENCE_CHANGED_DURING_CALCULATION" not in quote_rolled["blockers"]
 
+    for blocked in (stale, rolled, quote_rolled):
+        cash = blocked["cash"]["verified_cash"]
+        assert cash["status"] == "BLOCKED"
+        assert cash["usable_paise"] is None
+        assert cash["headline_buying_power_paise"] is None
+        assert cash["withdrawable_paise"] is None
+        assert cash["ceiling_paise"] is None
+        assert not any(item["status"] == "PASS" for item in cash["checklist"])
+        recheck_entry = next(
+            item
+            for item in blocked["evidence_checklist"]
+            if item["check"] == "recheck_validation"
+        )
+        assert recheck_entry["status"] == "BLOCKED"
+        assert recheck_entry["cause"]
+
     def failed_recheck():
         raise readiness.ReadinessError("BROKER_AUTH_FAILED")
 

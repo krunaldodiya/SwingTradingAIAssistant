@@ -5098,15 +5098,14 @@ def _refreshed_snapshot_check(
         new_check = _replace_cash_check(initial_check, refreshed)
         return _with_recheck_entry(new_check, recheck_issues, observed)
     second_cash = verify_delivery_cash(second_snapshot.funds)
-    evidence_changed = "EVIDENCE_CHANGED_DURING_CALCULATION" in recheck_issues
     observed = second_snapshot.funds.observed_at
-    if evidence_changed or second_cash["blockers"]:
+    if recheck_issues or second_cash["blockers"]:
         codes = sorted(set(recheck_issues) | set(second_cash["blockers"]))
         refreshed = _invalidated_cash(second_cash, codes, observed)
     else:
         refreshed = second_cash
     new_check = _replace_cash_check(initial_check, refreshed)
-    if evidence_changed:
+    if recheck_issues:
         new_check = _with_recheck_entry(new_check, recheck_issues, observed)
     return new_check
 
