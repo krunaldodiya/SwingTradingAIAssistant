@@ -8,7 +8,7 @@ import io
 import json
 import sys
 import zipfile
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +17,12 @@ import pyarrow.parquet as pq
 import pytest
 
 from swing_trading_ai_assistant.historical_evaluation import research_profiles
+from swing_trading_ai_assistant.market_data.schedule_evidence import (
+    ExpectedSessionSchedule,
+    ScheduleClosure,
+    ScheduleSession,
+    canonical_schedule_bytes,
+)
 
 RESEARCH = Path(__file__).resolve().parents[2] / "research" / "rotation_challenger"
 sys.path.insert(0, str(RESEARCH))
@@ -433,22 +439,32 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     # Calendar schedule with a closure that conflicts with a raw session.
     calendar = root / "calendar-schedules" / "sha256"
     calendar.mkdir(parents=True)
-    (calendar / "c.json").write_text(
-        json.dumps(
-            {
-                "source": "nse-upstox-composed-calendar",
-                "covered_from": "2026-08-01",
-                "covered_to": "2026-12-21",
-                "sessions": [{"trade_date": "2026-11-09", "kind": "REGULAR"}],
-                "closures": [
-                    {
-                        "trade_date": "2026-11-08",
-                        "reason": "NSE_CM_HOLIDAY:Diwali Laxmi Pujan*",
-                    }
-                ],
-            }
-        )
+    schedule = ExpectedSessionSchedule(
+        schema_version=3,
+        source="nse-upstox-composed-calendar",
+        source_release="composed-calendar@v1=" + "a" * 64,
+        as_of=datetime(2026, 12, 21, 12, 0, tzinfo=UTC),
+        timezone="Asia/Kolkata",
+        covered_from=date(2026, 8, 1),
+        covered_to=date(2026, 12, 21),
+        sessions=(
+            ScheduleSession(
+                trade_date=date(2026, 11, 9),
+                open_at=datetime(2026, 11, 9, 3, 45, tzinfo=UTC),
+                close_at=datetime(2026, 11, 9, 10, 0, tzinfo=UTC),
+                kind="REGULAR",
+            ),
+        ),
+        closures=(
+            ScheduleClosure(
+                trade_date=date(2026, 11, 8),
+                reason="NSE_CM_HOLIDAY:Diwali Laxmi Pujan*",
+            ),
+        ),
     )
+    schedule_bytes = canonical_schedule_bytes(schedule)
+    schedule_digest = hashlib.sha256(schedule_bytes).hexdigest()
+    (calendar / f"{schedule_digest}.json").write_bytes(schedule_bytes)
 
     # Official index receipt files passed separately.
     price_response = json.dumps(
@@ -872,6 +888,23 @@ def test_invalid_index_identity_or_level_fails_closed(
             official_index_dir=official,
             research_dir=research,
         )
+
+
+def test_invalid_calendar_receipts_fail_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path / "digest")
+    calendar = root / "calendar-schedules" / "sha256"
+    path = next(calendar.glob("*.json"))
+    path.write_bytes(path.read_bytes() + b"\n")
+    with pytest.raises(audit.AuditError, match="calendar schedule digest mismatch"):
+        audit.run_audit(root, research_dir=research)
+    root2, _cache2, _official2, research2 = _make_fixture(tmp_path / "schema")
+    calendar2 = root2 / "calendar-schedules" / "sha256"
+    for old in calendar2.glob("*.json"):
+        old.unlink()
+    invalid = b"{}"
+    (calendar2 / f"{hashlib.sha256(invalid).hexdigest()}.json").write_bytes(invalid)
+    with pytest.raises(audit.AuditError, match="calendar schedule invalid"):
+        audit.run_audit(root2, research_dir=research2)
 
 
 def test_duplicate_web_capture_roster_fails_closed(tmp_path: Path) -> None:

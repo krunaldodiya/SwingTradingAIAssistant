@@ -26,6 +26,12 @@ from typing import Any, Final
 
 import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
 
+from swing_trading_ai_assistant.market_data.schedule_evidence import (
+    MAX_SCHEDULE_BYTES,
+    ScheduleEvidenceValidationError,
+    parse_canonical_schedule_bytes,
+)
+
 SCHEMA: Final = "historical-data-feasibility-audit@v1"
 UDIFF_START: Final = date(2024, 1, 1)
 _ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]\Z")
@@ -1782,33 +1788,37 @@ def _audit_calendars(  # noqa: C901 - composed schedule inventory
     kinds: Counter[str] = Counter()
     closure_reasons: Counter[str] = Counter()
     for path in files:
+        if path.is_symlink() or re.fullmatch(r"[0-9a-f]{64}", path.stem) is None:
+            raise AuditError("calendar schedule filename invalid")
         try:
-            payload = json.loads(path.read_text())
-        except (OSError, ValueError):
+            raw = path.read_bytes()
+        except OSError:
             raise AuditError("calendar schedule unreadable") from None
-        if not isinstance(payload, dict):
-            raise AuditError("calendar schedule invalid")
+        if len(raw) > MAX_SCHEDULE_BYTES:
+            raise AuditError("calendar schedule too large")
+        if hashlib.sha256(raw).hexdigest() != path.stem:
+            raise AuditError("calendar schedule digest mismatch")
+        try:
+            schedule = parse_canonical_schedule_bytes(raw)
+        except ScheduleEvidenceValidationError:
+            raise AuditError("calendar schedule invalid") from None
         valid += 1
-        sources[str(payload.get("source"))] += 1
-        if payload.get("covered_from"):
-            covered_from.add(str(payload["covered_from"]))
-        if payload.get("covered_to"):
-            covered_to.add(str(payload["covered_to"]))
-        for session in payload.get("sessions", []):
-            if isinstance(session, dict) and session.get("trade_date"):
-                session_dates.add(str(session["trade_date"]))
-                kinds[str(session.get("kind"))] += 1
-        for closure in payload.get("closures", []):
-            if isinstance(closure, dict) and closure.get("trade_date"):
-                date_text = str(closure["trade_date"])
-                reason = str(closure.get("reason", ""))
-                if reason.startswith("COMPOSED_WEEKEND_POLICY"):
-                    closure_reasons["COMPOSED_WEEKEND_POLICY"] += 1
-                elif reason.startswith("NSE_CM_HOLIDAY"):
-                    closure_reasons["NSE_CM_HOLIDAY"] += 1
-                    closure_dates.add(date_text)
-                else:
-                    closure_reasons["OTHER"] += 1
+        sources[schedule.source] += 1
+        covered_from.add(schedule.covered_from.isoformat())
+        covered_to.add(schedule.covered_to.isoformat())
+        for session in schedule.sessions:
+            session_dates.add(session.trade_date.isoformat())
+            kinds[session.kind] += 1
+        for closure in schedule.closures:
+            date_text = closure.trade_date.isoformat()
+            reason = closure.reason
+            if reason.startswith("COMPOSED_WEEKEND_POLICY"):
+                closure_reasons["COMPOSED_WEEKEND_POLICY"] += 1
+            elif reason.startswith("NSE_CM_HOLIDAY"):
+                closure_reasons["NSE_CM_HOLIDAY"] += 1
+                closure_dates.add(date_text)
+            else:
+                closure_reasons["OTHER"] += 1
     closure_conflicts = sorted(closure_dates & raw_sessions)
     min_covered = min(covered_from) if covered_from else None
     max_covered = max(covered_to) if covered_to else None
