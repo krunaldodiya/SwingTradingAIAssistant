@@ -1473,7 +1473,9 @@ def _month_ranges(months: list[str]) -> list[list[str]]:
     return ranges
 
 
-def _parse_index_rows(raw_response: str, kind: str) -> tuple[list[date], int]:
+def _parse_index_rows(  # noqa: C901 - explicit benchmark row validation
+    raw_response: str, kind: str
+) -> tuple[list[date], int]:
     try:
         payload = json.loads(raw_response)
     except ValueError:
@@ -1488,11 +1490,37 @@ def _parse_index_rows(raw_response: str, kind: str) -> tuple[list[date], int]:
             bad += 1
             continue
         if kind == "tri":
+            if str(row.get("Index Name", "")).strip().upper() != "NIFTY 500":
+                bad += 1
+                continue
+            try:
+                level = float(str(row.get("TotalReturnsIndex")).strip())
+            except (TypeError, ValueError):
+                bad += 1
+                continue
+            if not math.isfinite(level) or level <= 0:
+                bad += 1
+                continue
             try:
                 dates.append(datetime.strptime(str(row.get("Date")), "%d %b %Y").date())
             except ValueError:
                 bad += 1
         else:
+            if str(row.get("EOD_INDEX_NAME", "")).strip().upper() not in {
+                "NIFTY 500",
+                "CNX 500",
+                "S&P CNX 500",
+            }:
+                bad += 1
+                continue
+            try:
+                level = float(str(row.get("EOD_CLOSE_INDEX_VAL")).strip())
+            except (TypeError, ValueError):
+                bad += 1
+                continue
+            if not math.isfinite(level) or level <= 0:
+                bad += 1
+                continue
             try:
                 dates.append(
                     datetime.strptime(str(row.get("EOD_TIMESTAMP")), "%d-%b-%Y").date()
@@ -1619,6 +1647,12 @@ def _audit_index_benchmarks(  # noqa: C901 - bounded receipt validation
                     ).date()
                 except ValueError:
                     raise AuditError("special session date invalid") from None
+                try:
+                    closing = float(str(rows[0].get("Closing Index Value")).strip())
+                except (TypeError, ValueError):
+                    raise AuditError("special session close invalid") from None
+                if not math.isfinite(closing) or closing <= 0:
+                    raise AuditError("special session close invalid")
                 official[label] = {
                     "present": True,
                     "entries": 1,
@@ -1734,6 +1768,17 @@ def _audit_calendars(  # noqa: C901 - composed schedule inventory
         if min_covered and max_covered
         else set()
     )
+    calendar_in_range = (
+        {
+            day
+            for day in session_dates
+            if min_covered is not None
+            and max_covered is not None
+            and min_covered <= day <= max_covered
+        }
+        if min_covered and max_covered
+        else set()
+    )
     return {
         "source": "calendar-schedules/sha256",
         "files": len(files),
@@ -1749,7 +1794,7 @@ def _audit_calendars(  # noqa: C901 - composed schedule inventory
         "closure_reason_classes": dict(sorted(closure_reasons.items())),
         "raw_sessions_in_calendar_range": len(raw_in_range),
         "calendar_session_dates_missing_from_raw": sorted(
-            session_dates & raw_in_range - raw_sessions
+            calendar_in_range - raw_sessions
         )[:20],
         "raw_sessions_missing_from_calendar": sorted(raw_in_range - session_dates)[:20],
         "holiday_closure_conflicts_with_raw": closure_conflicts[:20],

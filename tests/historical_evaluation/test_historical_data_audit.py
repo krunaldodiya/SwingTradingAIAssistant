@@ -664,6 +664,7 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
 
     calendars = payload["calendars"]
     assert calendars["unique_session_dates"] == 1
+    assert calendars["calendar_session_dates_missing_from_raw"] == ["2026-11-09"]
     assert calendars["raw_sessions_missing_from_calendar"] == ["2026-11-08"]
     assert calendars["holiday_closure_conflicts_with_raw"] == ["2026-11-08"]
     assert calendars["authoritative_historical_calendar_retained"] is False
@@ -834,6 +835,31 @@ def test_tampered_index_receipt_fails_closed(tmp_path: Path) -> None:
     payload[0]["sha256"] = "0" * 64
     receipt.write_text(json.dumps(payload))
     with pytest.raises(audit.AuditError, match="digest mismatch"):
+        audit.run_audit(
+            root,
+            legacy_cache=cache,
+            official_index_dir=official,
+            research_dir=research,
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("EOD_INDEX_NAME", "NIFTY 50"), ("EOD_CLOSE_INDEX_VAL", -100)],
+)
+def test_invalid_index_identity_or_level_fails_closed(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    root, cache, official, research = _make_fixture(tmp_path / "case")
+    receipt = official / "official_nifty500_price.json"
+    payload = json.loads(receipt.read_text())
+    raw = json.loads(payload[0]["raw_response"])
+    raw["data"][0][field] = value
+    raw_text = json.dumps(raw)
+    payload[0]["raw_response"] = raw_text
+    payload[0]["sha256"] = hashlib.sha256(raw_text.encode()).hexdigest()
+    receipt.write_text(json.dumps(payload))
+    with pytest.raises(audit.AuditError, match="parse invalid"):
         audit.run_audit(
             root,
             legacy_cache=cache,
