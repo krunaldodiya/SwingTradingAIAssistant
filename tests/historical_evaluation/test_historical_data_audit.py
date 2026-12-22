@@ -878,6 +878,10 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
 
     adjusted = payload["adjusted_daily"]
     assert adjusted["files"] == 2
+    assert adjusted["discovered_files"] == 2
+    assert adjusted["unsupported_files"] == 0
+    assert adjusted["unsupported_provider_counts"] == {}
+    assert adjusted["unsupported_adjustment_basis_counts"] == {}
     assert adjusted["rows"] == 2
     assert adjusted["stored_rows"] == 2
     assert adjusted["distinct_isin_session_rows"] == 2
@@ -887,6 +891,10 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
     assert adjusted["within_request_duplicate_rows"] == 0
     assert adjusted["by_year"]["2014"]["rows"] == 2
     assert adjusted["by_year"]["2014"]["stored_rows"] == 2
+    assert adjusted["null_adjusted_close"] == 0
+    assert adjusted["null_factor"] == 0
+    assert adjusted["missing_source_series_rows"] == 0
+    assert adjusted["missing_corporate_action_sha_rows"] == 0
     assert adjusted["distinct_symbols"] == 2
     assert adjusted["identity_changed_rows"] == 1
     assert adjusted["symbol_changed_rows"] == 1
@@ -1425,6 +1433,130 @@ def test_adjusted_daily_overlapping_requests_and_versions(tmp_path: Path) -> Non
     assert adjusted2["overlap_differing_version_rows"] == 1
     assert adjusted2["by_year"]["2014"]["rows"] == 2
     assert adjusted2["by_year"]["2014"]["stored_rows"] == 3
+
+
+def test_adjusted_daily_provider_contracts_and_unsupported_datasets(
+    tmp_path: Path,
+) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    first = sorted((root / "adjusted_daily").glob("provider=*/req=*/data.parquet"))[0]
+    abc_row = pq.read_table(first).to_pylist()[0]
+    upstox_row = dict(abc_row)
+    upstox_row.update(
+        {
+            "open": 50.0,
+            "high": 52.5,
+            "low": 47.5,
+            "close": 51.0,
+            "volume": 2000,
+            "source_isin": None,
+            "source_symbol": None,
+            "source_series": None,
+            "as_of": None,
+            "source_adjusted_close": "51",
+            "source_adjustment_factor": "0.5",
+        }
+    )
+    _write_adjusted_request(
+        root,
+        "5" * 64,
+        [upstox_row],
+        provider="upstox",
+        corporate_action_sha256="",
+    )
+    bharat_row = dict(abc_row)
+    bharat_row.update(
+        {
+            "source_isin": None,
+            "source_symbol": None,
+            "source_series": None,
+            "as_of": None,
+            "source_adjusted_close": None,
+            "source_adjustment_factor": None,
+        }
+    )
+    _write_adjusted_request(
+        root,
+        "6" * 64,
+        [bharat_row],
+        provider="bharatstock",
+        adjustment_basis="PROVIDER_REPORTED",
+        corporate_action_sha256="",
+    )
+    _write_adjusted_request(
+        root,
+        "7" * 64,
+        [dict(abc_row)],
+        provider="unknown-provider",
+        adjustment_basis="RAW",
+        corporate_action_sha256="",
+    )
+    _write_adjusted_request(
+        root,
+        "8" * 64,
+        [dict(abc_row)],
+        provider="nse-bhavcopy",
+        adjustment_basis="RAW",
+    )
+    payload = audit.run_audit(root, research_dir=research)
+    adjusted = payload["adjusted_daily"]
+    assert adjusted["files"] == 4
+    assert adjusted["discovered_files"] == 6
+    assert adjusted["unsupported_files"] == 2
+    assert adjusted["unsupported_provider_counts"] == {
+        "nse-bhavcopy": 1,
+        "unknown-provider": 1,
+    }
+    assert adjusted["unsupported_adjustment_basis_counts"] == {"RAW": 2}
+    assert adjusted["providers"] == {
+        "bharatstock": 1,
+        "nse-bhavcopy": 2,
+        "upstox": 1,
+    }
+    assert adjusted["adjustment_basis"] == {
+        "PROVIDER_REPORTED": 1,
+        "SPLIT_AND_BONUS_ADJUSTED": 3,
+    }
+    assert adjusted["rows"] == 2
+    assert adjusted["stored_rows"] == 4
+    assert adjusted["overlapping_isin_session_rows"] == 1
+    assert adjusted["overlap_extra_rows"] == 2
+    assert adjusted["overlap_differing_version_rows"] == 1
+    assert adjusted["missing_source_series_rows"] == 2
+    assert adjusted["null_adjusted_close"] == 1
+    assert adjusted["null_factor"] == 1
+    assert adjusted["missing_corporate_action_sha_rows"] == 2
+    assert adjusted["identity_changed_rows"] == 1
+    assert adjusted["symbol_changed_rows"] == 1
+    assert adjusted["non_eq_rows"] == 1
+    assert adjusted["series"] == {"BE": 1, "EQ": 1}
+
+
+def test_invalid_upstox_adjusted_row_fails_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    first = sorted((root / "adjusted_daily").glob("provider=*/req=*/data.parquet"))[0]
+    abc_row = pq.read_table(first).to_pylist()[0]
+    invalid_upstox = dict(abc_row)
+    invalid_upstox.update(
+        {
+            "open": 100.0,
+            "source_isin": None,
+            "source_symbol": None,
+            "source_series": None,
+            "as_of": None,
+            "source_adjusted_close": "51",
+            "source_adjustment_factor": "0.5",
+        }
+    )
+    _write_adjusted_request(
+        root,
+        "9" * 64,
+        [invalid_upstox],
+        provider="upstox",
+        corporate_action_sha256="",
+    )
+    with pytest.raises(audit.AuditError, match="adjusted daily row invalid"):
+        audit.run_audit(root, research_dir=research)
 
 
 def test_corporate_action_year_and_event_validation_fail_closed(

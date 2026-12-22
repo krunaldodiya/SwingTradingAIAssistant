@@ -200,6 +200,7 @@
         "symbols": 200
       }
     },
+    "discovered_files": 2225,
     "distinct_isin_session_rows": 545988,
     "distinct_isins": 200,
     "distinct_symbols": 200,
@@ -210,6 +211,7 @@
     "metadata_row_count_mismatches": 0,
     "min_date": "2013-12-02",
     "missing_corporate_action_sha_rows": 0,
+    "missing_source_series_rows": 0,
     "non_eq_rows": 2438,
     "non_unit_factor_rows": 146779,
     "null_adjusted_close": 0,
@@ -228,20 +230,23 @@
     "source": "adjusted_daily",
     "stored_rows": 545988,
     "symbol_changed_rows": 31234,
+    "unsupported_adjustment_basis_counts": {},
+    "unsupported_files": 0,
+    "unsupported_provider_counts": {},
     "within_request_duplicate_rows": 0
   },
   "calendars": {
     "authoritative_historical_calendar_retained": false,
     "calendar_session_dates_missing_from_raw": [],
     "closure_reason_classes": {
-      "COMPOSED_WEEKEND_POLICY": 212918,
-      "NSE_CM_HOLIDAY": 53784
+      "COMPOSED_WEEKEND_POLICY": 215126,
+      "NSE_CM_HOLIDAY": 53968
     },
     "coverage_continuous": true,
     "covered_from_min": "2026-08-01",
     "covered_to_max": "2026-12-22",
     "cross_schedule_conflicts": 0,
-    "files": 20107,
+    "files": 20291,
     "holiday_closure_conflicts_with_raw": [
       "2026-11-08"
     ],
@@ -252,16 +257,16 @@
       "2026-11-08"
     ],
     "session_kinds": {
-      "REGULAR": 537524
+      "REGULAR": 542492
     },
     "session_max": "2026-12-22",
     "session_min": "2026-08-03",
     "source": "calendar-schedules/sha256",
     "sources": {
-      "nse-upstox-composed-calendar": 20107
+      "nse-upstox-composed-calendar": 20291
     },
     "unique_session_dates": 97,
-    "valid_files": 20107
+    "valid_files": 20291
   },
   "corporate_actions": {
     "by_year": {

@@ -75,6 +75,11 @@ _ARCHIVED_CONSTITUENT_URLS: Final = frozenset(
     }
 )
 _IST: Final = timezone(timedelta(hours=5, minutes=30))
+_ADJUSTED_PROVIDER_BASES: Final = {
+    "nse-bhavcopy": "SPLIT_AND_BONUS_ADJUSTED",
+    "upstox": "SPLIT_AND_BONUS_ADJUSTED",
+    "bharatstock": "PROVIDER_REPORTED",
+}
 _SPECIAL_SESSION_URL: Final = (
     "https://nsearchives.nseindia.com/content/indices/ind_close_all_02032024.csv"
 )
@@ -995,8 +1000,8 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
 
 def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one parquet scan
     base = root / "adjusted_daily"
-    files = sorted(base.glob("provider=*/req=*/data.parquet"))
-    if not files:
+    candidate_files = sorted(base.glob("provider=*/req=*/data.parquet"))
+    if not candidate_files:
         raise AuditError("adjusted daily parquet missing")
     required_columns = {
         "isin",
@@ -1033,10 +1038,18 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
     )
     providers: Counter[str] = Counter()
     bases: Counter[str] = Counter()
+    unsupported_providers: Counter[str] = Counter()
+    unsupported_bases: Counter[str] = Counter()
+    supported_files = 0
+    unsupported_files = 0
     all_symbols: set[str] = set()
     all_isins: set[str] = set()
     total_series: Counter[str] = Counter()
     stored_rows = 0
+    null_adjusted_close = 0
+    null_factor = 0
+    missing_series_rows = 0
+    missing_ca_sha = 0
     non_unit_factor = 0
     identity_changed = 0
     symbol_changed = 0
@@ -1046,7 +1059,7 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
     min_session: date | None = None
     max_session: date | None = None
     non_eq_rows = 0
-    for path in files:
+    for path in candidate_files:
         try:
             table = pq.read_table(path)
             metadata = pq.ParquetFile(path).metadata.metadata or {}
@@ -1056,12 +1069,40 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
             key.decode("ascii", errors="ignore"): value.decode("utf-8", errors="ignore")
             for key, value in metadata.items()
         }
-        request_identity = path.parent.name.removeprefix("req=")
+        provider_id = meta.get("provider")
+        basis = meta.get("adjustment_basis")
         if (
-            not meta.get("provider")
-            or not meta.get("adjustment_basis")
-            or meta.get("schema_version") != "1"
-            or not _is_hex_digest(meta.get("corporate_action_sha256"))
+            not isinstance(provider_id, str)
+            or not provider_id
+            or not isinstance(basis, str)
+            or not basis
+        ):
+            raise AuditError("adjusted daily metadata invalid")
+        provider_dir = path.parent.parent.name
+        if provider_dir.startswith("provider="):
+            provider_dir = provider_dir.removeprefix("provider=")
+        expected_basis = _ADJUSTED_PROVIDER_BASES.get(provider_id)
+        if (
+            provider_dir != provider_id
+            or expected_basis is None
+            or basis != expected_basis
+        ):
+            unsupported_files += 1
+            unsupported_providers[provider_dir] += 1
+            unsupported_bases[basis] += 1
+            continue
+        supported_files += 1
+        request_identity = path.parent.name.removeprefix("req=")
+        corporate_action_sha = meta.get("corporate_action_sha256")
+        if provider_id == "nse-bhavcopy":
+            corporate_action_valid = _is_hex_digest(corporate_action_sha)
+        else:
+            corporate_action_valid = isinstance(corporate_action_sha, str) and (
+                corporate_action_sha == "" or _is_hex_digest(corporate_action_sha)
+            )
+        if (
+            meta.get("schema_version") != "1"
+            or not corporate_action_valid
             or not _is_hex_digest(meta.get("request_identity_sha256"))
             or meta.get("request_identity_sha256") != request_identity
             or _parse_aware_datetime(meta.get("retrieved_at")) is None
@@ -1077,12 +1118,14 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
             raise AuditError("adjusted daily metadata row count mismatch")
         if not required_columns.issubset(table.column_names):
             raise AuditError("adjusted daily schema missing required columns")
+        if corporate_action_sha == "":
+            missing_ca_sha += table.num_rows
         from_session = date.fromisoformat(meta["from_session"])
         to_session = date.fromisoformat(meta["to_session"])
         file_sessions: list[date] = []
         file_seen: set[tuple[str, date]] = set()
-        providers[str(meta["provider"])] += 1
-        bases[str(meta["adjustment_basis"])] += 1
+        providers[provider_id] += 1
+        bases[basis] += 1
         for row in table.to_pylist():
             session = row.get("session")
             symbol = row.get("symbol")
@@ -1096,16 +1139,7 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
                 or _ISIN.fullmatch(isin) is None
                 or isin != meta["isin"]
                 or symbol != meta["symbol"]
-                or not isinstance(row.get("exchange"), str)
-                or not row["exchange"].strip()
-                or not isinstance(row.get("as_of"), date)
-                or isinstance(row.get("as_of"), datetime)
-                or not isinstance(row.get("source_isin"), str)
-                or _ISIN.fullmatch(row["source_isin"]) is None
-                or not isinstance(row.get("source_symbol"), str)
-                or _SYMBOL.fullmatch(row["source_symbol"]) is None
-                or not isinstance(row.get("source_series"), str)
-                or row.get("source_series") not in {"EQ", "BE"}
+                or row.get("exchange") != "NSE"
             ):
                 raise AuditError("adjusted daily row invalid")
             if not from_session <= session <= to_session:
@@ -1139,8 +1173,6 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
                     "source_high",
                     "source_low",
                     "source_close",
-                    "source_adjusted_close",
-                    "source_adjustment_factor",
                 )
             }
             if any(value is None for value in source_values.values()):
@@ -1149,15 +1181,11 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
             source_high = source_values["source_high"]
             source_low = source_values["source_low"]
             source_close = source_values["source_close"]
-            adjusted_close = source_values["source_adjusted_close"]
-            factor = source_values["source_adjustment_factor"]
             if (
                 source_open is None
                 or source_high is None
                 or source_low is None
                 or source_close is None
-                or adjusted_close is None
-                or factor is None
             ):
                 raise AuditError("adjusted daily row invalid")
             if (
@@ -1166,25 +1194,99 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
                 or source_high < source_low
             ):
                 raise AuditError("adjusted daily row invalid")
-            tolerance = Decimal("0.000001")
-            for raw_value, source_value in (
-                (open_, source_open),
-                (high, source_high),
-                (low, source_low),
-                (close, source_close),
-            ):
-                if abs(Decimal(str(raw_value)) - source_value) > tolerance:
+            source_isin = row.get("source_isin")
+            source_symbol = row.get("source_symbol")
+            source_series = row.get("source_series")
+            as_of = row.get("as_of")
+            if provider_id == "nse-bhavcopy":
+                if (
+                    not isinstance(source_isin, str)
+                    or _ISIN.fullmatch(source_isin) is None
+                    or not isinstance(source_symbol, str)
+                    or _SYMBOL.fullmatch(source_symbol) is None
+                    or not isinstance(source_series, str)
+                    or source_series not in {"EQ", "BE"}
+                    or not isinstance(as_of, date)
+                    or isinstance(as_of, datetime)
+                ):
                     raise AuditError("adjusted daily row invalid")
-            if abs(adjusted_close - source_close * factor) > tolerance:
+            else:
+                if source_isin is not None and (
+                    not isinstance(source_isin, str)
+                    or _ISIN.fullmatch(source_isin) is None
+                ):
+                    raise AuditError("adjusted daily row invalid")
+                if source_symbol is not None and (
+                    not isinstance(source_symbol, str)
+                    or _SYMBOL.fullmatch(source_symbol) is None
+                ):
+                    raise AuditError("adjusted daily row invalid")
+                if source_series is not None and (
+                    not isinstance(source_series, str) or not source_series.strip()
+                ):
+                    raise AuditError("adjusted daily row invalid")
+                if as_of is not None and (
+                    not isinstance(as_of, date) or isinstance(as_of, datetime)
+                ):
+                    raise AuditError("adjusted daily row invalid")
+            adjusted_raw = row.get("source_adjusted_close")
+            factor_raw = row.get("source_adjustment_factor")
+            adjusted_close = (
+                None if adjusted_raw is None else _parse_positive_decimal(adjusted_raw)
+            )
+            factor = None if factor_raw is None else _parse_positive_decimal(factor_raw)
+            if adjusted_raw is not None and adjusted_close is None:
                 raise AuditError("adjusted daily row invalid")
+            if factor_raw is not None and factor is None:
+                raise AuditError("adjusted daily row invalid")
+            tolerance = Decimal("0.000001")
+            if provider_id == "nse-bhavcopy":
+                if adjusted_close is None or factor is None or factor <= 0:
+                    raise AuditError("adjusted daily row invalid")
+                for raw_value, source_value in (
+                    (open_, source_open),
+                    (high, source_high),
+                    (low, source_low),
+                    (close, source_close),
+                ):
+                    if abs(Decimal(str(raw_value)) - source_value) > tolerance:
+                        raise AuditError("adjusted daily row invalid")
+                if abs(adjusted_close - source_close * factor) > tolerance:
+                    raise AuditError("adjusted daily row invalid")
+            elif provider_id == "upstox":
+                if adjusted_close is None or factor is None or factor <= 0:
+                    raise AuditError("adjusted daily row invalid")
+                for raw_value, source_value in (
+                    (open_, source_open),
+                    (high, source_high),
+                    (low, source_low),
+                    (close, source_close),
+                ):
+                    if abs(Decimal(str(raw_value)) - source_value * factor) > tolerance:
+                        raise AuditError("adjusted daily row invalid")
+                if abs(adjusted_close - source_close * factor) > tolerance:
+                    raise AuditError("adjusted daily row invalid")
+            else:
+                if adjusted_raw is None:
+                    null_adjusted_close += 1
+                if factor_raw is None:
+                    null_factor += 1
+                for raw_value, source_value in (
+                    (open_, source_open),
+                    (high, source_high),
+                    (low, source_low),
+                    (close, source_close),
+                ):
+                    if abs(Decimal(str(raw_value)) - source_value) > tolerance:
+                        raise AuditError("adjusted daily row invalid")
             key = (isin, session)
             if key in file_seen:
                 raise AuditError("adjusted daily duplicate identity/session")
             file_seen.add(key)
             version_payload = (
-                str(meta["provider"]),
-                str(meta["adjustment_basis"]),
-                str(meta["corporate_action_sha256"]),
+                provider_id,
+                basis,
+                str(corporate_action_sha),
                 row["exchange"],
                 isin,
                 symbol,
@@ -1198,12 +1300,12 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
                 row["source_high"],
                 row["source_low"],
                 row["source_close"],
-                row["source_adjusted_close"],
-                row["source_adjustment_factor"],
-                row["source_isin"],
-                row["source_symbol"],
-                row["source_series"],
-                row["as_of"].isoformat(),
+                adjusted_raw,
+                factor_raw,
+                source_isin,
+                source_symbol,
+                source_series,
+                None if as_of is None else as_of.isoformat(),
             )
             version_digest = hashlib.sha256(repr(version_payload).encode()).digest()
             existing_version = observed_versions.get(key)
@@ -1226,18 +1328,20 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
             year["isins"].add(isin)
             all_symbols.add(symbol)
             all_isins.add(isin)
-            series = row["source_series"]
-            year["series"][series] += 1
-            total_series[series] += 1
-            if series != "EQ":
-                non_eq_rows += 1
-            if factor != Decimal(1):
+            if source_series is None:
+                missing_series_rows += 1
+            else:
+                year["series"][source_series] += 1
+                total_series[source_series] += 1
+                if source_series != "EQ":
+                    non_eq_rows += 1
+            if factor is not None and factor != Decimal(1):
                 non_unit_factor += 1
                 year["non_unit_factor_rows"] += 1
-            if row["source_isin"] != isin:
+            if source_isin is not None and source_isin != isin:
                 identity_changed += 1
                 year["identity_changed_rows"] += 1
-            if row["source_symbol"] != symbol:
+            if source_symbol is not None and source_symbol != symbol:
                 symbol_changed += 1
                 year["symbol_changed_rows"] += 1
         if min(file_sessions) != from_session or max(file_sessions) != to_session:
@@ -1261,7 +1365,11 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
         }
     return {
         "source": "adjusted_daily",
-        "files": len(files),
+        "files": supported_files,
+        "discovered_files": len(candidate_files),
+        "unsupported_files": unsupported_files,
+        "unsupported_provider_counts": dict(sorted(unsupported_providers.items())),
+        "unsupported_adjustment_basis_counts": dict(sorted(unsupported_bases.items())),
         "rows": distinct_rows,
         "stored_rows": stored_rows,
         "distinct_isin_session_rows": distinct_rows,
@@ -1275,8 +1383,9 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
         "distinct_symbols": len(all_symbols),
         "distinct_isins": len(all_isins),
         "series": dict(sorted(total_series.items())),
-        "null_adjusted_close": 0,
-        "null_factor": 0,
+        "null_adjusted_close": null_adjusted_close,
+        "null_factor": null_factor,
+        "missing_source_series_rows": missing_series_rows,
         "non_unit_factor_rows": non_unit_factor,
         "identity_changed_rows": identity_changed,
         "symbol_changed_rows": symbol_changed,
@@ -1284,7 +1393,7 @@ def _audit_adjusted_daily(root: Path) -> dict[str, Any]:  # noqa: C901 - one par
         "non_eq_rows": non_eq_rows,
         "within_request_duplicate_rows": 0,
         "metadata_row_count_mismatches": 0,
-        "missing_corporate_action_sha_rows": 0,
+        "missing_corporate_action_sha_rows": missing_ca_sha,
         "by_year": resolved_years,
     }
 
