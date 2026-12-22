@@ -29,6 +29,27 @@ sys.path.insert(0, str(RESEARCH))
 import historical_data_audit as audit  # noqa: E402
 
 
+def _checked_isin(base11: str) -> str:
+    if len(base11) != 11:
+        raise ValueError("ISIN base must contain eleven characters")
+    for digit in "0123456789":
+        candidate = base11 + digit
+        digits = "".join(
+            str(ord(character) - 55) if character.isalpha() else character
+            for character in candidate
+        )
+        total = 0
+        for index, character in enumerate(reversed(digits)):
+            value = int(character)
+            if index % 2:
+                value *= 2
+                value = value // 10 + value % 10
+            total += value
+        if total % 10 == 0:
+            return candidate
+    raise ValueError("no ISIN check digit found")
+
+
 def _zip_bytes(member: str, lines: list[str]) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -127,6 +148,15 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         lines=_legacy_lines(True, "22-JUN-2011", ("ABC", "XYZ")),
         url="https://nsearchives.nseindia.com/content/historical/EQUITIES/2011/JUN/cm22JUN2011bhav.csv.zip",
     )
+    raw_2015 = _write_raw_session(
+        root,
+        session="2015-01-30",
+        format_name="legacy",
+        member="cm30JAN2015bhav.csv",
+        lines=_legacy_lines(True, "30-JAN-2015", ("ABC", "XYZ")),
+        url="https://nsearchives.nseindia.com/content/historical/EQUITIES/2015/JAN/cm30JAN2015bhav.csv.zip",
+    )
+    raw_2015_digest = hashlib.sha256(raw_2015).hexdigest()
     _write_raw_session(
         root,
         session="2020-07-13",
@@ -203,6 +233,18 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         + json.dumps({"summary": {"cached": 1, "not_found": 0, "failed": 0}})
         + "\n"
     )
+    (cache / "fetch-2011.jsonl").write_text(
+        json.dumps(
+            {
+                "date": "2011-06-22",
+                "status": "cached",
+                "sha256": overlap_digest,
+            }
+        )
+        + "\n"
+        + json.dumps({"summary": {"cached": 1, "not_found": 0, "failed": 0}})
+        + "\n"
+    )
 
     # Corporate actions: duplicate snapshots and both parseable and non-price events.
     ca_dir = root / "corporate-actions" / "source=nse" / "year=2013"
@@ -210,18 +252,21 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     events = [
         {
             "symbol": "ABC",
+            "series": "EQ",
             "isin": "INE0001A0103",
             "exDate": "03-Jan-2013",
             "subject": "Face Value Split From Rs 10 To Re 1",
         },
         {
             "symbol": "XYZ",
+            "series": "EQ",
             "isin": "INE0002A0102",
             "exDate": "05-Jan-2013",
             "subject": "Dividend - Rs 2 Per Share",
         },
         {
             "symbol": "ABC",
+            "series": "EQ",
             "isin": "INE0001A0103",
             "exDate": "10-Jan-2013",
             "subject": "Annual General Meeting",
@@ -236,6 +281,7 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         [
             {
                 "symbol": "OLD",
+                "series": "EQ",
                 "isin": "INE0003A0101",
                 "exDate": "02-Jan-2012",
                 "subject": "Bonus 1:1",
@@ -243,11 +289,7 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         ],
     )
 
-    # Adjusted daily parquet with metadata and both identity-change indicators.
-    parquet = (
-        root / "adjusted_daily" / "provider=nse-bhavcopy" / "req=r1" / "data.parquet"
-    )
-    parquet.parent.mkdir(parents=True)
+    # Adjusted daily parquet files with metadata and both identity-change indicators.
     rows = [
         {
             "isin": "INE0001A0103",
@@ -259,11 +301,11 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
             "low": 95.0,
             "close": 102.0,
             "volume": 1000,
-            "source_open": "200",
-            "source_high": "210",
-            "source_low": "190",
-            "source_close": "204",
-            "source_adjusted_close": "102",
+            "source_open": "100",
+            "source_high": "105",
+            "source_low": "95",
+            "source_close": "102",
+            "source_adjusted_close": "51",
             "source_adjustment_factor": "0.5",
             "source_isin": "INE0001A0194",
             "source_symbol": "ABC-OLD",
@@ -292,16 +334,33 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
             "as_of": date(2026, 12, 14),
         },
     ]
-    table = pa.Table.from_pylist(rows)
-    table = table.replace_schema_metadata(
-        {
-            b"provider": b"nse-bhavcopy",
-            b"adjustment_basis": b"SPLIT_AND_BONUS_ADJUSTED",
-            b"corporate_action_sha256": b"abc",
-            b"row_count": b"2",
-        }
-    )
-    pq.write_table(table, parquet)
+    for index, row in enumerate(rows, start=1):
+        request_id = f"{index:064x}"
+        parquet = (
+            root
+            / "adjusted_daily"
+            / "provider=nse-bhavcopy"
+            / f"req={request_id}"
+            / "data.parquet"
+        )
+        parquet.parent.mkdir(parents=True)
+        table = pa.Table.from_pylist([row])
+        table = table.replace_schema_metadata(
+            {
+                b"schema_version": b"1",
+                b"provider": b"nse-bhavcopy",
+                b"request_identity_sha256": request_id.encode(),
+                b"adjustment_basis": b"SPLIT_AND_BONUS_ADJUSTED",
+                b"corporate_action_sha256": b"f" * 64,
+                b"retrieved_at": b"2026-12-14T16:59:32+00:00",
+                b"from_session": b"2014-01-02",
+                b"to_session": b"2014-01-02",
+                b"row_count": b"1",
+                b"isin": row["isin"].encode(),
+                b"symbol": row["symbol"].encode(),
+            }
+        )
+        pq.write_table(table, parquet)
 
     # Universe snapshots.
     monthly = root / "universe_snapshots" / "official-nifty500-monthly"
@@ -318,11 +377,22 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
                 "status": "full_dated_report",
                 "symbols": monthly_symbols,
                 "pdf_sha256": pdf_one_digest,
+                "source": "https://www.niftyindices.com/Indices_-_Market_Capitalisation_and_Weightage/indices_dataMay2013.zip",
+                "retrieved_at": "2026-12-16T10:09:25+00:00",
+                "http_status": 200,
             }
         )
     )
     (monthly / "2014-02.json").write_text(
-        json.dumps({"status": "archive_without_nifty500_report"})
+        json.dumps(
+            {
+                "month": "2014-02",
+                "status": "archive_without_nifty500_report",
+                "source": "https://www.niftyindices.com/Indices_-_Market_Capitalisation_and_Weightage/indices_dataFeb2014.zip",
+                "retrieved_at": "2026-12-16T10:09:25+00:00",
+                "http_status": 200,
+            }
+        )
     )
     pdf_two = b"%PDF-1.4\nsecond\n"
     pdf_two_digest = hashlib.sha256(pdf_two).hexdigest()
@@ -335,10 +405,41 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
                 "status": "full_dated_report",
                 "symbols": monthly_symbols,
                 "pdf_sha256": pdf_two_digest,
+                "source": "https://www.niftyindices.com/Indices_-_Market_Capitalisation_and_Weightage/indices_dataFeb2014.zip",
+                "retrieved_at": "2026-12-16T10:09:25+00:00",
+                "http_status": 200,
             }
         )
     )
-    (monthly / "2021-03.json").write_text(json.dumps({"status": "invalid_report"}))
+    pdf_three = b"%PDF-1.4\nthird\n"
+    pdf_three_digest = hashlib.sha256(pdf_three).hexdigest()
+    (monthly / f"{pdf_three_digest}.pdf").write_bytes(pdf_three)
+    (monthly / "2015-01.json").write_text(
+        json.dumps(
+            {
+                "month": "2015-01",
+                "report_as_of": "2015-01-30",
+                "status": "full_dated_report",
+                "symbols": monthly_symbols,
+                "pdf_sha256": pdf_three_digest,
+                "source": "https://www.niftyindices.com/Indices_-_Market_Capitalisation_and_Weightage/indices_dataJan2015.zip",
+                "retrieved_at": "2026-12-16T10:09:25+00:00",
+                "http_status": 200,
+            }
+        )
+    )
+    (monthly / "2021-03.json").write_text(
+        json.dumps(
+            {
+                "month": "2021-03",
+                "status": "invalid_report",
+                "error": "invalid report",
+                "source": "https://www.niftyindices.com/Indices_-_Market_Capitalisation_and_Weightage/indices_dataMar2021.zip",
+                "retrieved_at": "2026-12-16T10:09:25+00:00",
+                "http_status": 200,
+            }
+        )
+    )
     recovered_lines = [
         "Date,Index Name,Symbol,Security Name,Industry,Close Price,"
         "Index MCap(Rs. Crores),Weightage(%)",
@@ -355,18 +456,24 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     capture_lines = [
         "Company Name,Industry,Symbol,Series,ISIN Code",
         *[
-            f"Company {index},IT,SYM{index:03d},EQ,INE{index:04d}A{1000 + index:04d}"
+            f"Company {index},IT,SYM{index:03d},EQ,"
+            f"{_checked_isin(f'INE{index:04d}A{100 + index:03d}')}"
             for index in range(500)
         ],
     ]
     raw_capture = ("\n".join(capture_lines) + "\n").encode()
     capture_digest = hashlib.sha256(raw_capture).hexdigest()
     (captures / f"{capture_digest}.raw").write_bytes(raw_capture)
-    (captures / "capture.json").write_text(
+    capture_cdx = base64.b32encode(
+        hashlib.sha1(raw_capture, usedforsecurity=False).digest()
+    ).decode()
+    (captures / f"20220504103923-{capture_digest}.json").write_text(
         json.dumps(
             {
                 "captured_at": "2022-05-04T10:39:23+00:00",
+                "memento_datetime": "Wed, 04 May 2022 10:39:23 GMT",
                 "original": "https://archives.nseindia.com/content/indices/ind_nifty500list.csv",
+                "cdx_sha1_base32": capture_cdx,
                 "body_sha256": capture_digest,
                 "raw_filename": f"{capture_digest}.raw",
                 "official_constituents": 500,
@@ -376,42 +483,86 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     same = root / "universe_snapshots" / "same-session-nifty500"
     same.mkdir(parents=True)
     csv_bytes = ("\n".join(capture_lines) + "\n").encode()
-    (same / "s.json").write_text(
-        json.dumps(
-            {
-                "session": "2026-12-21",
-                "nifty500_source_csv_base64": base64.b64encode(csv_bytes).decode(),
-                "nifty500_source_sha256": hashlib.sha256(csv_bytes).hexdigest(),
-            }
-        )
+    same_record = {
+        "schema": "same-session-nifty500-source@v1",
+        "session": "2026-12-21",
+        "retrieved_at": "2026-12-21T11:15:53.865097+00:00",
+        "nifty500_source_url": "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
+        "nifty500_source_csv_base64": base64.b64encode(csv_bytes).decode(),
+        "nifty500_source_sha256": hashlib.sha256(csv_bytes).hexdigest(),
+    }
+    same_bytes = json.dumps(same_record, sort_keys=True, separators=(",", ":")).encode()
+    same_digest = hashlib.sha256(same_bytes).hexdigest()
+    (same / f"{same_digest}.json").write_bytes(same_bytes)
+    (root / "universe_snapshots" / "nifty500-current.json").write_text(
+        json.dumps({**same_record, "same_session_record_sha256": same_digest})
     )
     pit = root / "universe_snapshots" / "point-in-time"
     pit.mkdir(parents=True)
     (pit / "2021-03-31.json").write_text(
         json.dumps(
             {
+                "schema": "nifty-point-in-time-universe@v1",
                 "effective_from": "2021-03-31",
                 "effective_to": "2021-09-29",
                 "members": ["ABC", "XYZ"],
                 "evidence_quality": "THIRD_PARTY_DERIVED",
+                "source": "niftyhistory.in",
+                "retrieved_at": "2026-12-18T00:00:00+00:00",
                 "source_url": "https://niftyhistory.in/download?index_type=Nifty%20200",
             }
         )
     )
-    snapshot_csv = (
-        b"Company Name,Industry,Symbol,Series,ISIN Code\n"
-        b"ABC Ltd,IT,ABC,EQ,INE0001A0103\nXYZ Ltd,Energy,XYZ,EQ,INE0002A0102\n"
-    )
+    current_rows = [
+        (
+            f"CUR{index:03d}",
+            _checked_isin(f"INE{2000 + index:04d}A{100 + index:03d}"),
+        )
+        for index in range(200)
+    ]
+
+    def current_csv(indices: list[int]) -> bytes:
+        lines = [
+            "Company Name,Industry,Symbol,Series,ISIN Code",
+            *[
+                f"Company {index},IT,{current_rows[index][0]},EQ,{current_rows[index][1]}"
+                for index in indices
+            ],
+        ]
+        return ("\n".join(lines) + "\n").encode()
+
     universe_payload: dict[str, Any] = {
-        "retrieved_at": "2026-10-19T07:06:31Z",
+        "schema": "retained-nifty-universe@v3",
+        "retrieved_at": "2026-10-19T07:06:31.244559Z",
         "window_start": "2026-09-09",
         "window_end": "2026-10-15",
     }
-    universe_digest = hashlib.sha256(snapshot_csv).hexdigest()
-    universe_b64 = base64.b64encode(snapshot_csv).decode()
-    for label in ("nifty200", "nifty100", "nifty50", "niftynext50"):
-        universe_payload[f"{label}_source_csv_base64"] = universe_b64
-        universe_payload[f"{label}_source_sha256"] = universe_digest
+    for label, indices, url in (
+        (
+            "nifty200",
+            list(range(200)),
+            "https://nsearchives.nseindia.com/content/indices/ind_nifty200list.csv",
+        ),
+        (
+            "nifty100",
+            list(range(100)),
+            "https://nsearchives.nseindia.com/content/indices/ind_nifty100list.csv",
+        ),
+        (
+            "nifty50",
+            list(range(50)),
+            "https://nsearchives.nseindia.com/content/indices/ind_nifty50list.csv",
+        ),
+        (
+            "niftynext50",
+            list(range(50, 100)),
+            "https://nsearchives.nseindia.com/content/indices/ind_niftynext50list.csv",
+        ),
+    ):
+        raw = current_csv(indices)
+        universe_payload[f"{label}_source_csv_base64"] = base64.b64encode(raw).decode()
+        universe_payload[f"{label}_source_sha256"] = hashlib.sha256(raw).hexdigest()
+        universe_payload[f"{label}_source_url"] = url
     (root / "universe_snapshots" / "nifty-universe-v3.json").write_text(
         json.dumps(universe_payload)
     )
@@ -495,6 +646,8 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
             [
                 {
                     "url": "https://www.nseindia.com/api/historicalOr/indicesHistory?indexType=NIFTY+500&from=01-01-2015&to=01-01-2015",
+                    "start": "01-01-2015",
+                    "end": "01-01-2015",
                     "raw_response": price_response,
                     "sha256": hashlib.sha256(price_response.encode()).hexdigest(),
                     "row_count": 1,
@@ -516,6 +669,8 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
             [
                 {
                     "url": "https://www.niftyindices.com/BackPage/getTotalReturnIndexString",
+                    "start": "01-Jan-2015",
+                    "end": "01-Jan-2015",
                     "raw_response": tri_response,
                     "sha256": hashlib.sha256(tri_response.encode()).hexdigest(),
                     "row_count": 1,
@@ -540,31 +695,68 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     )
 
     # Research aggregate inputs.
-    (research / "industry_archive_audit_v1.json").write_text(
+    extractor_text = b"# synthetic extractor identity\n"
+    (research / "industry_archive_audit.py").write_bytes(extractor_text)
+    runner_text = b"# synthetic runner identity\n"
+    (research / "industry_month_end.py").write_bytes(runner_text)
+    industry_months: dict[str, Any] = {}
+    year, month = 2014, 12
+    while (year, month) <= (2026, 11):
+        industry_months[f"{year:04d}-{month:02d}"] = {"gap": "no report"}
+        month += 1
+        if month == 13:
+            year += 1
+            month = 1
+    industry_months["2015-01"] = {
+        "as_of": "2015-01-30",
+        "count": 500,
+        "industries": 2,
+        "largest_industry": "IT",
+        "largest_industry_pct": 50.0,
+        "pdf_sha256": pdf_three_digest,
+        "row_digest": "c" * 64,
+        "top_ten_pct": 100.0,
+    }
+    industry_payload = {
+        "use": "retrospective_only",
+        "publication_dates_verified": False,
+        "extractor_sha256": hashlib.sha256(extractor_text).hexdigest(),
+        "months": industry_months,
+    }
+    industry_path = research / "industry_archive_audit_v1.json"
+    industry_path.write_text(json.dumps(industry_payload))
+    (research / "industry_month_end_v1.json").write_text(
         json.dumps(
             {
-                "use": "retrospective_only",
-                "publication_dates_verified": False,
+                "source": hashlib.sha256(industry_path.read_bytes()).hexdigest(),
+                "runner": hashlib.sha256(runner_text).hexdigest(),
                 "months": {
-                    "2014-12": {"as_of": "2014-12-31"},
-                    "2022-04": {"gap": "no report"},
+                    "2015-01-30": {
+                        "month": "2015-01",
+                        "report_date": "2015-01-30",
+                        "bhavcopy_sha256": raw_2015_digest,
+                        "matched": 500,
+                        "total": 500,
+                        "missing_pct": 0.0,
+                        "binding_digest": "d" * 64,
+                    }
                 },
             }
         )
     )
-    (research / "industry_month_end_v1.json").write_text(
-        json.dumps({"months": {"2015-01-30": {"as_of": "2015-01-30"}}})
-    )
     (research / "historical_membership_notices.csv").write_text(
         "index,published,effective,state_change,symbol,source\n"
-        "nifty200,2015-02-20,2015-03-27,add,ABC,https://example.test/a.pdf\n"
-        "nifty500,2015-02-20,2015-03-27,remove,XYZ,https://example.test/a.pdf\n"
+        "nifty200,2015-02-20,2015-03-27,add,ABC,"
+        "https://www.niftyindices.com/Press_Release/ind_prs20022015.pdf\n"
+        "nifty500,2015-02-20,2015-03-27,remove,XYZ,"
+        "https://www.niftyindices.com/Press_Release/ind_prs20022015.pdf\n"
     )
     (research / "membership_daily_coverage.csv").write_text(
         "universe,session,admitted_members,priced_members,added_to_baseline,"
         "removed_from_baseline,positive_evidence,negative_evidence,"
         "known_member_not_admitted,retained_default_without_evidence,official_snapshot\n"
         "nifty200,2015-01-01,200,100,0,0,1,0,0,199,False\n"
+        "nifty500,2015-01-01,500,400,0,0,1,0,0,499,False\n"
     )
     return root, cache, official_index_dir, research
 
@@ -607,7 +799,7 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
 
     raw = payload["raw_nse_bhavcopy"]
     data_root = raw["data_root"]
-    assert data_root["sessions"] == 5
+    assert data_root["sessions"] == 6
     assert data_root["integrity"]["sidecar_and_digest_errors"] == 0
     assert data_root["by_year"]["2010"]["sessions_without_isin"] == 1
     assert data_root["by_year"]["2010"]["missing_isin_rows"] == 1
@@ -629,26 +821,26 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
         "mismatches": 0,
     }
     assert legacy["fetch_log_digest_verification"] == {
-        "checked": 1,
-        "matched": 1,
+        "checked": 2,
+        "matched": 2,
         "mismatches": 0,
     }
     assert legacy["fetch_summaries"]["2009"]["reported_summary"]["failed"] == 0
     combined = raw["combined"]
-    assert combined["sessions"] == 6
+    assert combined["sessions"] == 7
     assert combined["min_date"] == "2009-01-02"
     assert combined["max_date"] == "2026-11-08"
     assert combined["by_year"]["2009"]["sessions_without_isin"] == 1
     assert combined["verification"] == {
-        "root_sidecar_digest_verified_sessions": 5,
+        "root_sidecar_digest_verified_sessions": 6,
         "cache_manifest_verified_zips": 2,
-        "cache_fetch_log_verified_zips": 1,
+        "cache_fetch_log_verified_zips": 2,
         "overlap_root_sha256_matches": 1,
         "cache_only_sessions_without_provider_sidecar": 1,
     }
 
     adjusted = payload["adjusted_daily"]
-    assert adjusted["files"] == 1
+    assert adjusted["files"] == 2
     assert adjusted["rows"] == 2
     assert adjusted["distinct_symbols"] == 2
     assert adjusted["identity_changed_rows"] == 1
@@ -666,25 +858,32 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
 
     universe = payload["universe_snapshots"]
     monthly = universe["nifty500_monthly_archive"]
-    assert monthly["dated_roster_months_present"] == 3
+    assert monthly["dated_roster_months_present"] == 4
     assert monthly["present_month_ranges"] == [
         ["2013-04", "2013-05"],
         ["2014-02", "2014-02"],
+        ["2015-01", "2015-01"],
     ]
-    assert monthly["pdf_files"] == 2
-    assert monthly["mapped_pdf_digests"] == 2
+    assert monthly["pdf_files"] == 3
+    assert monthly["mapped_pdf_digests"] == 3
     assert monthly["unmatched_pdf_digests"] == []
     assert monthly["unreferenced_pdf_files"] == []
-    assert monthly["roster_symbol_counts"] == {500: 3}
+    assert monthly["roster_symbol_counts"] == {500: 4}
     assert universe["nifty500_web_archive_captures"]["captures"] == 1
     assert universe["nifty500_web_archive_captures"]["parsed_row_counts"] == {500: 1}
     assert universe["same_session_nifty500"]["member_counts"] == [500]
     assert universe["nifty200_point_in_time"]["evidence_quality"] == {
         "THIRD_PARTY_DERIVED": 1
     }
-    assert universe["current_snapshots"]["nifty-universe-v3.json:nifty200"]["rows"] == 2
+    assert (
+        universe["current_snapshots"]["nifty-universe-v3.json:nifty200"]["rows"] == 200
+    )
+    assert (
+        universe["current_snapshots"]["nifty500-current.json:nifty500"]["rows"] == 500
+    )
     assert universe["historical_membership_notices"]["rows"] == 2
     assert universe["membership_daily_coverage"]["nifty200"]["sessions"] == 1
+    assert universe["membership_daily_coverage"]["nifty500"]["sessions"] == 1
 
     index = payload["index_benchmarks"]
     assert index["verified_nifty500_price_warmup"]["2011_h2"]["unique_dates"] == 1
@@ -701,11 +900,17 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
     assert calendars["calendar_session_dates_missing_from_raw"] == ["2026-11-09"]
     assert calendars["raw_sessions_missing_from_calendar"] == ["2026-11-08"]
     assert calendars["holiday_closure_conflicts_with_raw"] == ["2026-11-08"]
+    assert calendars["coverage_continuous"] is True
+    assert calendars["cross_schedule_conflicts"] == 0
     assert calendars["authoritative_historical_calendar_retained"] is False
 
     industry = payload["sector_industry"]
     assert industry["archive_audit"]["verified_months"] == 1
-    assert industry["archive_audit"]["gap_months"] == 1
+    assert industry["archive_audit"]["gap_months"] == 143
+    assert industry["archive_audit"]["months_total"] == 144
+    assert industry["archive_audit"]["extractor_binding_verified"] is True
+    assert industry["month_end_binding"]["months"] == 1
+    assert industry["month_end_binding"]["source_binding_verified"] is True
     assert industry["early_monthly_csv_with_industry"] is True
 
     warmup = payload["profile_warmup"]
@@ -796,7 +1001,7 @@ def test_cli_writes_json_and_csv(
     assert exit_code == 0
     summary = json.loads(capsys.readouterr().out)
     assert summary["schema"] == audit.SCHEMA
-    assert summary["raw_combined_sessions"] == 6
+    assert summary["raw_combined_sessions"] == 7
     assert json.loads(output_json.read_text())["schema"] == audit.SCHEMA
     assert output_csv.read_text().startswith("year,raw_ohlcv_sessions,")
 
@@ -852,6 +1057,21 @@ def test_output_paths_must_stay_outside_inputs(tmp_path: Path) -> None:
             ]
         )
     assert protected.read_text()
+    for protected_name in (
+        "industry_archive_audit.py",
+        "industry_month_end.py",
+        "portfolio_research.py",
+    ):
+        with pytest.raises(ValueError, match="overwrite research input"):
+            audit.main(
+                [
+                    *base_args[:8],
+                    "--output-json",
+                    str(output_json),
+                    "--output-csv",
+                    str(research / protected_name),
+                ]
+            )
 
 
 def test_corrupt_adjusted_parquet_fails_closed(tmp_path: Path) -> None:
@@ -954,6 +1174,7 @@ def test_tampered_corporate_action_snapshot_fails_closed(tmp_path: Path) -> None
     payload.append(
         {
             "symbol": "ABC",
+            "series": "EQ",
             "isin": "INE0001A0103",
             "exDate": "15-Jan-2013",
             "subject": "Dividend - Rs 1 Per Share",
@@ -986,7 +1207,7 @@ def test_invalid_calendar_receipts_fail_closed(tmp_path: Path) -> None:
 def test_duplicate_web_capture_roster_fails_closed(tmp_path: Path) -> None:
     root, _cache, _official, research = _make_fixture(tmp_path)
     capture_dir = root / "universe_snapshots" / "official-nifty500-archive"
-    record_path = capture_dir / "capture.json"
+    record_path = next(capture_dir.glob("2*.json"))
     record = json.loads(record_path.read_text())
     header = "Company Name,Industry,Symbol,Series,ISIN Code"
     row = "Company,IT,SYM000,EQ,INE0000A1000"
@@ -997,7 +1218,11 @@ def test_duplicate_web_capture_roster_fails_closed(tmp_path: Path) -> None:
     (capture_dir / f"{digest}.raw").write_bytes(raw)
     record["body_sha256"] = digest
     record["raw_filename"] = f"{digest}.raw"
-    record_path.write_text(json.dumps(record))
+    record["cdx_sha1_base32"] = base64.b32encode(
+        hashlib.sha1(raw, usedforsecurity=False).digest()
+    ).decode()
+    record_path.unlink()
+    (capture_dir / f"20220504103923-{digest}.json").write_text(json.dumps(record))
     with pytest.raises(audit.AuditError, match="member duplicate"):
         audit.run_audit(root, research_dir=research)
 
@@ -1017,7 +1242,7 @@ def test_tampered_capture_and_same_session_fail_closed(tmp_path: Path) -> None:
     with pytest.raises(audit.AuditError, match="web archive capture digest mismatch"):
         audit.run_audit(root, research_dir=research)
     root2, _cache2, _official2, research2 = _make_fixture(tmp_path / "second")
-    same = root2 / "universe_snapshots" / "same-session-nifty500" / "s.json"
+    same = next((root2 / "universe_snapshots" / "same-session-nifty500").glob("*.json"))
     payload = json.loads(same.read_text())
     payload["nifty500_source_sha256"] = "0" * 64
     same.write_text(json.dumps(payload))
@@ -1045,3 +1270,256 @@ def test_tampered_cache_manifest_and_missing_official_file_fail_closed(
             official_index_dir=official2,
             research_dir=research2,
         )
+
+
+def test_empty_or_invalid_raw_archive_fails_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    folder = (
+        root / "bhavcopy-raw" / "source=nse-cm" / "format=legacy" / "session=2010-01-04"
+    )
+    for child in folder.iterdir():
+        child.unlink()
+    folder.rmdir()
+    _write_raw_session(
+        root,
+        session="2010-01-04",
+        format_name="legacy",
+        member="cm04JAN2010bhav.csv",
+        lines=_legacy_lines(False, "04-JAN-2010", ("ABC",))[:1],
+        url="https://nsearchives.nseindia.com/content/historical/EQUITIES/2010/JAN/cm04JAN2010bhav.csv.zip",
+    )
+    with pytest.raises(audit.AuditError, match="CSV_EMPTY"):
+        audit.run_audit(root, research_dir=research)
+
+
+def test_invalid_legacy_fetch_log_fails_closed(tmp_path: Path) -> None:
+    root, cache, _official, research = _make_fixture(tmp_path / "missing")
+    (cache / "fetch-2011.jsonl").unlink()
+    with pytest.raises(
+        audit.AuditError, match="legacy cache fetch log missing ZIP entry"
+    ):
+        audit.run_audit(root, legacy_cache=cache, research_dir=research)
+    root2, cache2, _official2, research2 = _make_fixture(tmp_path / "summary")
+    fetch = cache2 / "fetch-2009.jsonl"
+    payload = json.loads(fetch.read_text().splitlines()[-1])
+    payload["summary"]["cached"] = 0
+    fetch.write_text(
+        "\n".join(fetch.read_text().splitlines()[:-1] + [json.dumps(payload)]) + "\n"
+    )
+    with pytest.raises(audit.AuditError, match="legacy cache fetch summary mismatch"):
+        audit.run_audit(root2, legacy_cache=cache2, research_dir=research2)
+
+
+def test_invalid_adjusted_daily_row_fails_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    parquet = next((root / "adjusted_daily").glob("provider=*/req=*/data.parquet"))
+    table = pq.read_table(parquet)
+    rows = table.to_pylist()
+    rows[0]["close"] = -1.0
+    updated = pa.Table.from_pylist(rows).replace_schema_metadata(table.schema.metadata)
+    pq.write_table(updated, parquet)
+    with pytest.raises(audit.AuditError, match="adjusted daily row invalid"):
+        audit.run_audit(root, research_dir=research)
+
+
+def test_corporate_action_year_and_event_validation_fail_closed(
+    tmp_path: Path,
+) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path / "year")
+    ca_dir = root / "corporate-actions" / "source=nse" / "year=2014"
+    ca_dir.mkdir(parents=True)
+    _write_action_snapshot(
+        ca_dir,
+        [
+            {
+                "symbol": "ABC",
+                "series": "EQ",
+                "isin": "INE0001A0103",
+                "exDate": "03-Jan-2013",
+                "subject": "Dividend - Rs 1 Per Share",
+            }
+        ],
+    )
+    with pytest.raises(audit.AuditError, match="corporate action year mismatch"):
+        audit.run_audit(root, research_dir=research)
+    root2, _cache2, _official2, research2 = _make_fixture(tmp_path / "event")
+    ca_dir2 = root2 / "corporate-actions" / "source=nse" / "year=2013"
+    for old in ca_dir2.glob("*.json"):
+        old.unlink()
+    _write_action_snapshot(
+        ca_dir2,
+        [
+            {
+                "symbol": "ABC",
+                "isin": "INE0001A0103",
+                "exDate": "03-Jan-2013",
+                "subject": "Dividend - Rs 1 Per Share",
+            }
+        ],
+    )
+    with pytest.raises(audit.AuditError, match="corporate action event invalid"):
+        audit.run_audit(root2, research_dir=research2)
+
+
+def test_point_in_time_snapshot_schema_fails_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    pit = root / "universe_snapshots" / "point-in-time" / "2021-03-31.json"
+    pit.write_text("{}")
+    with pytest.raises(audit.AuditError, match="point-in-time snapshot invalid"):
+        audit.run_audit(root, research_dir=research)
+
+
+def test_invalid_monthly_receipt_envelope_or_wrapped_pdf_fails_closed(
+    tmp_path: Path,
+) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path / "status")
+    receipt = root / "universe_snapshots" / "official-nifty500-monthly" / "2013-05.json"
+    payload = json.loads(receipt.read_text())
+    payload["status"] = "unexpected_status"
+    receipt.write_text(json.dumps(payload))
+    with pytest.raises(audit.AuditError, match="monthly roster receipt status invalid"):
+        audit.run_audit(root, research_dir=research)
+    root2, _cache2, _official2, research2 = _make_fixture(tmp_path / "wrapped")
+    wrapped = (
+        root2 / "universe_snapshots" / "official-nifty500-monthly" / "2021-03.json"
+    )
+    wrapped_payload = json.loads(wrapped.read_text())
+    pdf_digest = json.loads(
+        (
+            root2 / "universe_snapshots" / "official-nifty500-monthly" / "2013-05.json"
+        ).read_text()
+    )["pdf_sha256"]
+    wrapped_payload["pdf_sha256"] = pdf_digest
+    wrapped.write_text(json.dumps(wrapped_payload))
+    with pytest.raises(audit.AuditError, match="wrapped roster PDF"):
+        audit.run_audit(root2, research_dir=research2)
+
+
+def test_web_capture_cdx_and_current_snapshot_fail_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path / "cdx")
+    capture_dir = root / "universe_snapshots" / "official-nifty500-archive"
+    record_path = next(capture_dir.glob("2*.json"))
+    record = json.loads(record_path.read_text())
+    record["cdx_sha1_base32"] = "A" * 32
+    record_path.write_text(json.dumps(record))
+    with pytest.raises(audit.AuditError, match="web archive capture CDX mismatch"):
+        audit.run_audit(root, research_dir=research)
+    root2, _cache2, _official2, research2 = _make_fixture(tmp_path / "current")
+    current = root2 / "universe_snapshots" / "nifty-universe-v3.json"
+    payload = json.loads(current.read_text())
+    payload["nifty100_source_url"] = "https://example.test/bad.csv"
+    current.write_text(json.dumps(payload))
+    with pytest.raises(audit.AuditError, match="current snapshot invalid"):
+        audit.run_audit(root2, research_dir=research2)
+
+
+def test_same_session_schema_fails_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    directory = root / "universe_snapshots" / "same-session-nifty500"
+    old = next(directory.glob("*.json"))
+    payload = json.loads(old.read_text())
+    payload["schema"] = "different-schema"
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    old.unlink()
+    (directory / f"{digest}.json").write_bytes(raw)
+    with pytest.raises(audit.AuditError, match="same-session snapshot invalid"):
+        audit.run_audit(root, research_dir=research)
+
+
+def test_notices_and_daily_membership_fail_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path / "notice")
+    notices = research / "historical_membership_notices.csv"
+    notices.write_text(
+        notices.read_text().replace(
+            "https://www.niftyindices.com/Press_Release/ind_prs20022015.pdf",
+            "https://example.test/a.pdf",
+            1,
+        )
+    )
+    with pytest.raises(audit.AuditError, match="membership notice invalid"):
+        audit.run_audit(root, research_dir=research)
+    root2, _cache2, _official2, research2 = _make_fixture(tmp_path / "daily")
+    daily = research2 / "membership_daily_coverage.csv"
+    daily.write_text(
+        daily.read_text().replace(
+            "nifty200,2015-01-01,200,100", "nifty200,2015-01-01,200,201"
+        )
+    )
+    with pytest.raises(audit.AuditError, match="membership daily coverage row invalid"):
+        audit.run_audit(root2, research_dir=research2)
+
+
+def test_industry_record_and_month_end_binding_fail_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path / "record")
+    industry_path = research / "industry_archive_audit_v1.json"
+    payload = json.loads(industry_path.read_text())
+    payload["months"]["2015-01"] = {}
+    industry_path.write_text(json.dumps(payload))
+    with pytest.raises(audit.AuditError, match="industry archive record invalid"):
+        audit.run_audit(root, research_dir=research)
+    root2, _cache2, _official2, research2 = _make_fixture(tmp_path / "extractor")
+    industry_path2 = research2 / "industry_archive_audit_v1.json"
+    payload2 = json.loads(industry_path2.read_text())
+    payload2["extractor_sha256"] = "0" * 64
+    industry_path2.write_text(json.dumps(payload2))
+    with pytest.raises(
+        audit.AuditError, match="industry archive extractor binding mismatch"
+    ):
+        audit.run_audit(root2, research_dir=research2)
+    root3, _cache3, _official3, research3 = _make_fixture(tmp_path / "month_end")
+    month_end = research3 / "industry_month_end_v1.json"
+    payload3 = json.loads(month_end.read_text())
+    payload3["months"]["2015-01-30"] = {}
+    month_end.write_text(json.dumps(payload3))
+    with pytest.raises(audit.AuditError, match="industry month-end binding mismatch"):
+        audit.run_audit(root3, research_dir=research3)
+
+
+def test_index_window_and_special_session_validation_fail_closed(
+    tmp_path: Path,
+) -> None:
+    root, _cache, official, research = _make_fixture(tmp_path / "warmup")
+    warmup = root / "backfill" / "nifty500-index-price-2011-h2-verified.json"
+    payload = json.loads(warmup.read_text())
+    payload["responses"][0]["url"] = payload["responses"][0]["url"].replace(
+        "to=22-06-2011", "to=23-06-2011"
+    )
+    warmup.write_text(json.dumps(payload))
+    with pytest.raises(audit.AuditError, match="verified index receipt url mismatch"):
+        audit.run_audit(root, official_index_dir=official, research_dir=research)
+    root2, _cache2, official2, research2 = _make_fixture(tmp_path / "special")
+    special_path = official2 / "official_nifty500_special_session.json"
+    special = json.loads(special_path.read_text())
+    raw = special["raw_response"].replace("02-03-2024", "03-03-2024")
+    special["raw_response"] = raw
+    special["sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+    special_path.write_text(json.dumps(special))
+    with pytest.raises(audit.AuditError, match="special session date invalid"):
+        audit.run_audit(root2, official_index_dir=official2, research_dir=research2)
+
+
+def test_cross_schedule_calendar_conflict_fails_closed(tmp_path: Path) -> None:
+    root, _cache, _official, research = _make_fixture(tmp_path)
+    calendar = root / "calendar-schedules" / "sha256"
+    conflict = ExpectedSessionSchedule(
+        schema_version=3,
+        source="nse-upstox-composed-calendar",
+        source_release="composed-calendar@v1=" + "b" * 64,
+        as_of=datetime(2026, 12, 21, 12, 0, tzinfo=UTC),
+        timezone="Asia/Kolkata",
+        covered_from=date(2026, 11, 8),
+        covered_to=date(2026, 11, 9),
+        sessions=(
+            ScheduleSession(
+                trade_date=date(2026, 11, 8),
+                open_at=datetime(2026, 11, 8, 3, 45, tzinfo=UTC),
+                close_at=datetime(2026, 11, 8, 10, 0, tzinfo=UTC),
+                kind="REGULAR",
+            ),
+        ),
+    )
+    raw = canonical_schedule_bytes(conflict)
+    (calendar / f"{hashlib.sha256(raw).hexdigest()}.json").write_bytes(raw)
+    with pytest.raises(audit.AuditError, match="calendar schedule conflict"):
+        audit.run_audit(root, research_dir=research)

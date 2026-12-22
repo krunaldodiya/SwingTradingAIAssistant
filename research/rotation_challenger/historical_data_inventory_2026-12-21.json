@@ -220,8 +220,10 @@
       "COMPOSED_WEEKEND_POLICY": 209150,
       "NSE_CM_HOLIDAY": 53470
     },
+    "coverage_continuous": true,
     "covered_from_min": "2026-08-01",
     "covered_to_max": "2026-12-22",
+    "cross_schedule_conflicts": 0,
     "files": 19793,
     "holiday_closure_conflicts_with_raw": [
       "2026-11-08"
@@ -816,7 +818,7 @@
       "corporate_action_split_bonus_factors": 62,
       "industry_verified_months": 12,
       "nifty200_pit_snapshots": 2,
-      "nifty500_dated_roster_months": 2,
+      "nifty500_dated_roster_months": 12,
       "nifty500_expected_roster_months": 12,
       "nifty500_index_price_sessions": 248,
       "nifty500_tri_sessions": 248,
@@ -835,7 +837,7 @@
       "corporate_action_split_bonus_factors": 110,
       "industry_verified_months": 3,
       "nifty200_pit_snapshots": 2,
-      "nifty500_dated_roster_months": 1,
+      "nifty500_dated_roster_months": 3,
       "nifty500_expected_roster_months": 12,
       "nifty500_index_price_sessions": 248,
       "nifty500_tri_sessions": 248,
@@ -2675,6 +2677,7 @@
   },
   "sector_industry": {
     "archive_audit": {
+      "extractor_binding_verified": true,
       "gap_counts": {
         "no report": 56
       },
@@ -2687,6 +2690,7 @@
           "2026-11"
         ]
       ],
+      "monthly_report_bindings_verified": 88,
       "months_total": 144,
       "publication_dates_verified": false,
       "use": "retrospective_only",
@@ -2705,7 +2709,8 @@
     "month_end_binding": {
       "max_month": "2022-03-31",
       "min_month": "2015-01-30",
-      "months": 87
+      "months": 87,
+      "source_binding_verified": true
     },
     "month_end_binding_present": true
   },
@@ -2986,14 +2991,14 @@
           "missing_months": 0
         },
         "2021": {
-          "dated_roster_months_present": 2,
+          "dated_roster_months_present": 12,
           "expected_months_in_audit_window": 12,
-          "missing_months": 10
+          "missing_months": 0
         },
         "2022": {
-          "dated_roster_months_present": 1,
+          "dated_roster_months_present": 3,
           "expected_months_in_audit_window": 12,
-          "missing_months": 11
+          "missing_months": 9
         },
         "2023": {
           "dated_roster_months_present": 0,
@@ -3016,35 +3021,30 @@
           "missing_months": 11
         }
       },
-      "dated_roster_months_present": 96,
+      "dated_roster_months_present": 108,
       "expected_months": 164,
       "json_files": 172,
       "mapped_pdf_digests": 107,
       "missing_month_ranges": [
         [
-          "2021-03",
-          "2022-02"
-        ],
-        [
           "2022-04",
           "2026-11"
         ]
       ],
-      "missing_months": 68,
+      "missing_months": 56,
       "pdf_files": 107,
       "present_month_ranges": [
         [
           "2013-04",
-          "2021-02"
-        ],
-        [
-          "2022-03",
           "2022-03"
         ]
       ],
+      "recovered_csv_roster_months": [
+        "2013-04"
+      ],
       "roster_symbol_counts": {
         "500": 36,
-        "501": 60
+        "501": 72
       },
       "statuses_by_year": {
         "2008": {
@@ -3112,7 +3112,21 @@
         }
       },
       "unmatched_pdf_digests": [],
-      "unreferenced_pdf_files": []
+      "unreferenced_pdf_files": [],
+      "wrapped_pdf_roster_months": [
+        "2021-03",
+        "2021-04",
+        "2021-05",
+        "2021-06",
+        "2021-07",
+        "2021-08",
+        "2021-09",
+        "2021-10",
+        "2021-11",
+        "2021-12",
+        "2022-01",
+        "2022-02"
+      ]
     },
     "nifty500_web_archive_captures": {
       "captures": 14,
