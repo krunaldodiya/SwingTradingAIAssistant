@@ -63,7 +63,7 @@ Before sizing, compare each shortlisted ISIN against positive holdings. Distingu
 
 ## Returned account identity
 
-Compare any returned clientid or clientcode on account records with the registered login identity. Reject mismatched list rows or funds. A mismatched individual rule cannot clear a missing status. The [broker API examples](https://smartapi.angelone.in/docs/Instruments) describe GTT filters and the [funds response](https://smartapi.angelone.in/docs/ResponseStructure) shows the payout field. Missing filtered rows do not establish a terminal rule status. The example does not establish spendable cash when the payout field is nonzero.
+Compare any returned clientid or clientcode on account records with the registered login identity. Reject mismatched list rows or funds. A mismatched individual rule cannot clear a missing status. The [broker API examples](https://smartapi.angelone.in/docs/Instruments) describe GTT filters and the [funds response](https://smartapi.angelone.in/docs/MarketData) shows the payout field. Missing filtered rows do not establish a terminal rule status. The example does not establish spendable cash when the payout field is nonzero.
 
 ## Reconstructing balances from attributed fills
 

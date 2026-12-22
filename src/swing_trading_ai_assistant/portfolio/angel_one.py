@@ -337,7 +337,12 @@ class FundsEvidence:
     @property
     def limitations(self) -> tuple[str, ...]:
         codes: list[str] = []
-        if self.available is None or self.net is None:
+        if (
+            self.available is None
+            or self.net is None
+            or self.available < 0
+            or self.net < 0
+        ):
             codes.append("AVAILABLE_NET_FIELD_INVALID")
         state = self.field_state("utilisedpayout")
         if state == "INVALID":

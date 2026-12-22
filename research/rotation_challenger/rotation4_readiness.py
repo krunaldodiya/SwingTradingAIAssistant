@@ -936,7 +936,13 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
             code
             for code in blockers
             if code.startswith("PAYOUT_")
-            or code == "FUNDS_EVIDENCE_PAYOUT_MISMATCH"
+            or code
+            in {
+                "INVALID_PAYOUT_FIELD",
+                "FUNDS_EVIDENCE_PAYOUT_MISMATCH",
+                "RMS_FIELDS_MISSING",
+                "RMS_FIELDS_INVALID",
+            }
             or (code.startswith("RMS_FIELD_") and code.endswith("_UTILISEDPAYOUT"))
             or (code.startswith("FUNDS_COMPONENT_") and code.endswith("_PAYOUT"))
         }
@@ -963,6 +969,7 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
             code
             for code in blockers
             if code.startswith("FUNDS_EVIDENCE_")
+            or code.startswith("FUNDS_COMPONENT_AMOUNT_")
             or code
             in {"FUNDS_OBSERVATION_TIME_MISSING", "FUNDS_OBSERVATION_TIME_INVALID"}
         }
@@ -4963,6 +4970,63 @@ def _ledger_settled_strategy_holdings_for(
     return dict(settled)
 
 
+def _replace_cash_check(
+    snapshot_check: Mapping[str, Any], new_cash: Mapping[str, Any]
+) -> dict[str, Any]:
+    old_cash = snapshot_check.get("cash") or {}
+    old_cash_checklist = list(old_cash.get("checklist") or [])
+    old_cash_blockers = set(old_cash.get("blockers") or [])
+    base_checklist = [
+        item
+        for item in snapshot_check.get("checklist", [])
+        if not any(item == old_item for old_item in old_cash_checklist)
+    ]
+    base_blockers = [
+        code
+        for code in snapshot_check.get("blockers", [])
+        if code not in old_cash_blockers
+    ]
+    updated = dict(snapshot_check)
+    updated["cash"] = dict(new_cash)
+    updated["checklist"] = [*base_checklist, *(new_cash.get("checklist") or [])]
+    updated["blockers"] = sorted(
+        set(base_blockers) | set(new_cash.get("blockers") or [])
+    )
+    updated["status"] = "VERIFIED" if not updated["blockers"] else "BLOCKED"
+    return updated
+
+
+def _invalidated_cash(
+    cash: Mapping[str, Any], code: str, observed_at: str | None
+) -> dict[str, Any]:
+    updated = dict(cash)
+    updated["status"] = "BLOCKED"
+    updated["usable_paise"] = None
+    updated["blockers"] = sorted(set(cash.get("blockers") or []) | {code})
+    checklist = [
+        item
+        for item in cash.get("checklist") or []
+        if item.get("check") != "usable_cash_result"
+    ]
+    checklist.append(
+        _evidence_entry(
+            "usable_cash_result",
+            "BLOCKED",
+            source="delivery cash reconciliation result",
+            observed_at=observed_at,
+            effect="a failed independent refresh invalidates previously displayed cash quantities",
+            resolution="retry with a complete fresh read and recompute",
+            cause=code,
+            minimum_evidence=(
+                "Complete fresh same-account broker and dated evidence read; "
+                "do not display prior cash quantities after a failed refresh"
+            ),
+        )
+    )
+    updated["checklist"] = checklist
+    return updated
+
+
 def _recheck_blockers(  # noqa: C901
     snapshot: BrokerSnapshot,
     evidence: MarketEvidence,
@@ -5091,6 +5155,7 @@ def _recheck_blockers(  # noqa: C901
         blockers.append("RECHECK_OBSERVATION_INVALID")
     else:
         blockers.extend(second_market["blockers"])
+    blockers.extend(verify_delivery_cash(second_snapshot.funds)["blockers"])
     return sorted(set(blockers))
 
 
@@ -5308,14 +5373,17 @@ def run_review(  # noqa: C901
         except ReadinessError as exc:
             blockers.append(exc.code)
     blockers = sorted(set(blockers))
+    recheck_failed = False
     if recheck is not None:
         try:
             second_snapshot, second_evidence = recheck()
         except ReadinessError as exc:
             blockers.append("RECHECK_FAILED")
             blockers.append(f"RECHECK_FAILED_{exc.code}")
+            recheck_failed = True
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
             blockers.append("RECHECK_FAILED")
+            recheck_failed = True
         else:
             blockers.extend(
                 _recheck_blockers(
@@ -5326,6 +5394,17 @@ def run_review(  # noqa: C901
                     required_symbols=required_symbols,
                 )
             )
+            second_cash = verify_delivery_cash(second_snapshot.funds)
+            reconcile["snapshot_check"] = _replace_cash_check(
+                reconcile["snapshot_check"], second_cash
+            )
+            blockers.extend(second_cash["blockers"])
+    if recheck_failed:
+        old_cash = reconcile["snapshot_check"]["cash"]
+        reconcile["snapshot_check"] = _replace_cash_check(
+            reconcile["snapshot_check"],
+            _invalidated_cash(old_cash, "RECHECK_FAILED", snapshot.funds.observed_at),
+        )
     if (
         scan is not None
         and evidence.current_session_open is not None
@@ -7406,9 +7485,9 @@ def _validate_evidence_inclusion(
     rms_inclusion_keys = {key for key in inclusion if key in _RMS_COMPONENTS}
     if "payout" in inclusion:
         if payout_status == "NONE":
-            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+            raise ReadinessError("PAYOUT_EVIDENCE_CONFLICT")
         if payout_status == "CANCELLED" and inclusion["payout"] != "NEITHER":
-            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+            raise ReadinessError("PAYOUT_EVIDENCE_CONFLICT")
     if set(rms_amounts) != rms_inclusion_keys:
         raise ReadinessError("FUNDS_COMPONENT_AMOUNT_BINDING_INVALID")
     for component in inclusion:
@@ -7548,7 +7627,7 @@ def _apply_funds_evidence(  # noqa: C901
         )
         doc_collateral = None
     rms_fields = snapshot.funds.rms_fields
-    if rms_fields is not None:
+    if isinstance(rms_fields, Mapping):
         entry = rms_fields.get("collateral")
         if (
             isinstance(entry, tuple)
@@ -7563,7 +7642,16 @@ def _apply_funds_evidence(  # noqa: C901
         elif doc_collateral is not None:
             updated["collateral_paise"] = doc_collateral
     if errors:
-        funds = replace(snapshot.funds, evidence_errors=tuple(sorted(set(errors))))
+        error_update = {
+            "statement_reference": updated["statement_reference"],
+            "statement_date": updated["statement_date"],
+            "evidence_schema": updated["evidence_schema"],
+            "payout_status": updated["payout_status"],
+            "payout_resolved": updated["payout_resolved"],
+            "payout_reference": updated["payout_reference"],
+            "evidence_errors": tuple(sorted(set(errors))),
+        }
+        funds = replace(snapshot.funds, **error_update)
         return replace(snapshot, funds=funds)
     funds = replace(snapshot.funds, **updated)
     return replace(snapshot, funds=funds)
@@ -7675,8 +7763,24 @@ def run_private_review(  # noqa: C901
             second_snapshot, second_evidence = read_pair()
         except ReadinessError:
             blockers.add("RECHECK_FAILED")
+            snapshot_check = _replace_cash_check(
+                snapshot_check,
+                _invalidated_cash(
+                    snapshot_check["cash"],
+                    "RECHECK_FAILED",
+                    snapshot.funds.observed_at,
+                ),
+            )
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
             blockers.add("RECHECK_FAILED")
+            snapshot_check = _replace_cash_check(
+                snapshot_check,
+                _invalidated_cash(
+                    snapshot_check["cash"],
+                    "RECHECK_FAILED",
+                    snapshot.funds.observed_at,
+                ),
+            )
         else:
             blockers.update(
                 _recheck_blockers(
@@ -7687,6 +7791,9 @@ def run_private_review(  # noqa: C901
                     required_symbols=required,
                 )
             )
+            second_cash = verify_delivery_cash(second_snapshot.funds)
+            snapshot_check = _replace_cash_check(snapshot_check, second_cash)
+            blockers.update(second_cash["blockers"])
         report = _blocked_private_report(
             snapshot=snapshot,
             evidence=evidence,
