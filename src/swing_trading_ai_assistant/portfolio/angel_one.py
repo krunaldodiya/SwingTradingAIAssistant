@@ -91,6 +91,8 @@ RMS_FIELD_NAMES = (
     "utilisedpayout",
 )
 _RMS_FIELD_ATTRS = {
+    "availablecash": "available",
+    "net": "net",
     "availableintradaypayin": "available_intraday_payin",
     "availablelimitmargin": "available_limit_margin",
     "collateral": "collateral",
@@ -302,8 +304,8 @@ def _percent(value: Decimal | None) -> float | None:
 
 @dataclass(frozen=True, repr=False)
 class FundsEvidence:
-    available: Decimal
-    net: Decimal
+    available: Decimal | None
+    net: Decimal | None
     payout: Decimal | None
     available_intraday_payin: Decimal | None = None
     available_limit_margin: Decimal | None = None
@@ -326,18 +328,25 @@ class FundsEvidence:
 
     @property
     def ceiling(self) -> Decimal:
+        if self.available is None or self.net is None:
+            raise PortfolioError(
+                "MALFORMED_RESPONSE", "Angel One RMS availablecash or net is invalid"
+            )
         return max(Decimal(0), min(self.available, self.net))
 
     @property
     def limitations(self) -> tuple[str, ...]:
+        codes: list[str] = []
+        if self.available is None or self.net is None:
+            codes.append("AVAILABLE_NET_FIELD_INVALID")
         state = self.field_state("utilisedpayout")
         if state == "INVALID":
-            return ("PAYOUT_FIELD_INVALID",)
-        if self.payout is None:
-            return ("PAYOUT_FIELD_MISSING",)
-        if self.payout != 0:
-            return ("PAYOUT_USAGE_UNVERIFIED",)
-        return ()
+            codes.append("PAYOUT_FIELD_INVALID")
+        elif self.payout is None:
+            codes.append("PAYOUT_FIELD_MISSING")
+        elif self.payout != 0:
+            codes.append("PAYOUT_USAGE_UNVERIFIED")
+        return tuple(codes)
 
 
 class AngelOneClient:
@@ -449,21 +458,11 @@ class AngelOneClient:
             raise PortfolioError("MALFORMED_RESPONSE", "missing RMS funds")
         fields = cast("dict[str, object]", data)
         self._verify_returned_account(fields)
-        cash = _decimal(fields.get("availablecash"), "availablecash")
-        net = _decimal(fields.get("net"), "net")
-        parsed: dict[str, tuple[Decimal | None, str]] = {}
-        for name in RMS_FIELD_NAMES:
-            if name in {"availablecash", "net"}:
-                parsed[name] = (
-                    cash if name == "availablecash" else net,
-                    "PRESENT",
-                )
-                continue
-            parsed[name] = _optional_rms_field(fields, name)
+        parsed = {name: _optional_rms_field(fields, name) for name in RMS_FIELD_NAMES}
         values = {attr: parsed[name][0] for name, attr in _RMS_FIELD_ATTRS.items()}
         return FundsEvidence(
-            cash,
-            net,
+            values["available"],
+            values["net"],
             values["payout"],
             available_intraday_payin=values["available_intraday_payin"],
             available_limit_margin=values["available_limit_margin"],

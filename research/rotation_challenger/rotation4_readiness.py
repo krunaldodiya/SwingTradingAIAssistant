@@ -216,11 +216,11 @@ class SectionRead:
     limitations: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class FundsSnapshot:
     provider_status: str = "OK"  # OK, CONFIRMED_EMPTY, NULL, FAILED, TRUNCATED
-    available_paise: int = 0
-    net_paise: int = 0
+    available_paise: int | None = None
+    net_paise: int | None = None
     utilised_payout_paise: int | None = None
     payout_status: str = (
         "NONE"  # NONE, PENDING, COMPLETED, CANCELLED, CONFLICT, UNKNOWN
@@ -238,9 +238,14 @@ class FundsSnapshot:
     failure_code: str | None = None
     withdrawable_paise: int | None = None
     component_inclusion: Mapping[str, str] | None = None
+    component_attested_paise: Mapping[str, int] | None = None
     rms_fields: Mapping[str, tuple[str, int | None]] | None = None
     statement_date: str | None = None
     evidence_schema: str | None = None
+    evidence_errors: tuple[str, ...] = ()
+
+    def __repr__(self) -> str:
+        return "FundsSnapshot(<redacted>)"
 
     def state_payload(self) -> dict[str, Any]:
         """Economic and provenance state without observation timestamps."""
@@ -249,7 +254,7 @@ class FundsSnapshot:
         return payload
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class BrokerSnapshot:
     account_id: str
     observed_at: datetime
@@ -260,6 +265,9 @@ class BrokerSnapshot:
     trades: SectionRead
     gtts: SectionRead
     returned_account_ids: tuple[str, ...] = ()
+
+    def __repr__(self) -> str:
+        return "BrokerSnapshot(<redacted>)"
 
     def _state_payload(self) -> dict[str, Any]:
         return {
@@ -333,6 +341,22 @@ _RMS_FIELD_NAMES = (
     "utilisedturnover",
     "utilisedpayout",
 )
+_RMS_FIELD_ATTRS = {
+    "net": "net",
+    "availablecash": "available",
+    "availableintradaypayin": "available_intraday_payin",
+    "availablelimitmargin": "available_limit_margin",
+    "collateral": "collateral",
+    "m2munrealized": "m2m_unrealized",
+    "m2mrealized": "m2m_realized",
+    "utiliseddebits": "utilised_debits",
+    "utilisedspan": "utilised_span",
+    "utilisedoptionpremium": "utilised_option_premium",
+    "utilisedholdingsales": "utilised_holdingsales",
+    "utilisedexposure": "utilised_exposure",
+    "utilisedturnover": "utilised_turnover",
+    "utilisedpayout": "payout",
+}
 _RMS_COMPONENT_BY_FIELD = {
     "availableintradaypayin": "intraday_payin",
     "availablelimitmargin": "limit_margin",
@@ -353,7 +377,16 @@ _NON_RMS_COMPONENTS = (
     "reservation",
     "borrowed",
 )
+_NON_RMS_FIELD_BY_COMPONENT = {
+    "unsettled_credit": "unsettled_credit_paise",
+    "blocked": "blocked_paise",
+    "reservation": "reservation_paise",
+    "borrowed": "borrowed_paise",
+}
 _RMS_COMPONENTS = tuple(_RMS_COMPONENT_BY_FIELD.values())
+_RMS_FIELD_BY_COMPONENT = {
+    component: field for field, component in _RMS_COMPONENT_BY_FIELD.items()
+}
 _ALL_COMPONENTS = (*_NON_RMS_COMPONENTS, *_RMS_COMPONENTS)
 _COMPONENT_INCLUSION_VALUES = frozenset({"NEITHER", "HEADLINE", "WITHDRAWABLE", "BOTH"})
 _FUNDS_EVIDENCE_V1 = "rotation4-funds-evidence@v1"
@@ -525,14 +558,88 @@ def _rms_components(  # noqa: C901
     return components, field_blockers
 
 
+def _automatic_evidence(funds: FundsSnapshot) -> bool:
+    return (
+        funds.evidence_schema in {_FUNDS_EVIDENCE_V1, _FUNDS_EVIDENCE_V2}
+        or funds.component_inclusion is not None
+        or bool(funds.evidence_errors)
+    )
+
+
+def _headline_buying_power(funds: FundsSnapshot) -> int | None:
+    if funds.provider_status != "OK":
+        return None
+    raw_fields = funds.rms_fields
+    if raw_fields is None:
+        if _automatic_evidence(funds):
+            return None
+        if (
+            type(funds.available_paise) is int
+            and funds.available_paise >= 0
+            and type(funds.net_paise) is int
+            and funds.net_paise >= 0
+        ):
+            return max(0, min(funds.available_paise, funds.net_paise))
+        return None
+    if not isinstance(raw_fields, Mapping):
+        return None
+    available_field = raw_fields.get("availablecash")
+    net_field = raw_fields.get("net")
+    if not (
+        isinstance(available_field, tuple)
+        and len(available_field) == 2
+        and available_field[0] == "PRESENT"
+        and type(available_field[1]) is int
+        and available_field[1] >= 0
+        and isinstance(net_field, tuple)
+        and len(net_field) == 2
+        and net_field[0] == "PRESENT"
+        and type(net_field[1]) is int
+        and net_field[1] >= 0
+    ):
+        return None
+    if funds.available_paise != available_field[1] or funds.net_paise != net_field[1]:
+        return None
+    return max(0, min(available_field[1], net_field[1]))
+
+
+def _validated_attested(
+    funds: FundsSnapshot,
+) -> tuple[dict[str, int], list[str]]:
+    raw = funds.component_attested_paise
+    if raw is None:
+        return {}, []
+    if not isinstance(raw, Mapping):
+        return {}, ["FUNDS_COMPONENT_AMOUNT_BINDING_INVALID"]
+    parsed: dict[str, int] = {}
+    blockers: list[str] = []
+    for key, value in raw.items():
+        if (
+            not isinstance(key, str)
+            or key not in _RMS_COMPONENTS
+            or type(value) is not int
+            or value <= 0
+        ):
+            blockers.append("FUNDS_COMPONENT_AMOUNT_BINDING_INVALID")
+            continue
+        parsed[key] = value
+    return parsed, blockers
+
+
 def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
     """Verify settled own cash.  Unknown fields, payout or semantics fail closed."""
     blockers: list[str] = []
     notes: list[str] = []
     checklist: list[dict[str, Any]] = []
     observed_at = funds.observed_at
+    provider_codes: list[str] = []
     if funds.provider_status != "OK":
-        blockers.append(f"FUNDS_PROVIDER_{funds.provider_status}")
+        code = f"FUNDS_PROVIDER_{funds.provider_status}"
+        blockers.append(code)
+        provider_codes.append(code)
+    if funds.rms_fields is None and _automatic_evidence(funds):
+        blockers.append("RMS_FIELDS_MISSING")
+    blockers.extend(funds.evidence_errors)
     for label, value in (
         ("available", funds.available_paise),
         ("net", funds.net_paise),
@@ -542,39 +649,26 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
         ("borrowed", funds.borrowed_paise),
         ("collateral", funds.collateral_paise),
     ):
+        if value is None:
+            if (
+                label in {"available", "net"}
+                and funds.rms_fields is None
+                and provider_codes == []
+            ):
+                blockers.append(f"INVALID_FUNDS_{label.upper()}")
+            continue
         if type(value) is not int or value < 0:
             blockers.append(f"INVALID_FUNDS_{label.upper()}")
-    if funds.withdrawable_paise is None:
+    withdrawable_raw = funds.withdrawable_paise
+    withdrawable = (
+        withdrawable_raw
+        if type(withdrawable_raw) is int and withdrawable_raw >= 0
+        else None
+    )
+    if withdrawable_raw is None:
         blockers.append("WITHDRAWABLE_EVIDENCE_MISSING")
-        checklist.append(
-            _evidence_entry(
-                "withdrawable_balance",
-                "BLOCKED",
-                source="dated broker funds/ledger statement for the same account",
-                observed_at=observed_at,
-                effect="withdrawable balance is a required settled-own-cash ceiling",
-                resolution="supply schema rotation4-funds-evidence@v2 with dated withdrawable_paise",
-                cause="WITHDRAWABLE_EVIDENCE_MISSING",
-                minimum_evidence=(
-                    "Same-account dated broker funds statement within 7 days containing "
-                    "withdrawable_paise and statement_reference (getRMS has no withdrawable field)"
-                ),
-            )
-        )
-    elif type(funds.withdrawable_paise) is not int or funds.withdrawable_paise < 0:
+    elif withdrawable is None:
         blockers.append("INVALID_FUNDS_WITHDRAWABLE")
-        checklist.append(
-            _evidence_entry(
-                "withdrawable_balance",
-                "BLOCKED",
-                source="dated broker funds/ledger statement for the same account",
-                observed_at=observed_at,
-                effect="withdrawable balance must be nonnegative integer paise",
-                resolution="correct withdrawable_paise in the dated statement record",
-                cause="INVALID_FUNDS_WITHDRAWABLE",
-                minimum_evidence="Same-account dated statement with nonnegative integer withdrawable_paise",
-            )
-        )
 
     # Payout field and resolution semantics.
     payout_amount = funds.utilised_payout_paise
@@ -617,10 +711,13 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
 
     inclusion, semantics_blockers = _validated_inclusion(funds)
     blockers.extend(semantics_blockers)
+    attested, attested_blockers = _validated_attested(funds)
+    blockers.extend(attested_blockers)
     if funds.component_inclusion is not None:
         payout_inclusion = inclusion.get("payout")
     elif (
         funds.evidence_schema in {None, _FUNDS_EVIDENCE_V1}
+        and funds.component_inclusion is None
         and payout_amount is not None
         and type(payout_amount) is int
         and payout_amount > 0
@@ -665,6 +762,17 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
         components["payout"] = payout_amount
     if payout_inclusion is not None:
         inclusion["payout"] = payout_inclusion
+    if funds.component_inclusion is not None:
+        blockers.extend(
+            f"FUNDS_COMPONENT_INCLUSION_UNEXPECTED_{component.upper()}"
+            for component in inclusion
+            if component not in components or components.get(component, 0) <= 0
+        )
+        blockers.extend(
+            f"FUNDS_COMPONENT_AMOUNT_UNEXPECTED_{component.upper()}"
+            for component in attested
+            if component not in inclusion
+        )
 
     headline_deductions: dict[str, int] = {}
     withdrawable_deductions: dict[str, int] = {}
@@ -673,10 +781,10 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
         amount = components.get(component)
         if amount is None:
             continue
-        if amount == 0:
-            dispositions[component] = inclusion.get(component, "NEITHER")
-            continue
         disposition = inclusion.get(component)
+        if amount == 0:
+            dispositions[component] = disposition or "NEITHER"
+            continue
         if disposition is None:
             blockers.append(f"FUNDS_COMPONENT_INCLUSION_UNVERIFIED_{component.upper()}")
             checklist.append(
@@ -695,12 +803,57 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
                 )
             )
             continue
+        if funds.component_inclusion is not None and component in _RMS_COMPONENTS:
+            attested_amount = attested.get(component)
+            if attested_amount is None:
+                code = f"FUNDS_COMPONENT_AMOUNT_UNVERIFIED_{component.upper()}"
+                blockers.append(code)
+                checklist.append(
+                    _evidence_entry(
+                        f"component_attestation_{component}",
+                        "BLOCKED",
+                        source=f"dated broker statement amount binding for {component}",
+                        observed_at=observed_at,
+                        effect="broker-sourced exclusions require the dated record to bind their exact amount",
+                        resolution="add the matching nonzero amount_paise entry for this component in rotation4-funds-evidence@v2",
+                        cause=code,
+                        minimum_evidence=(
+                            f"Same-account dated broker statement within 7 days stating the "
+                            f"exact attested amount for {component} matching the current RMS field"
+                        ),
+                    )
+                )
+                continue
+            if attested_amount != amount:
+                code = f"FUNDS_COMPONENT_AMOUNT_MISMATCH_{component.upper()}"
+                blockers.append(code)
+                checklist.append(
+                    _evidence_entry(
+                        f"component_attestation_{component}",
+                        "BLOCKED",
+                        source=f"dated broker statement amount binding for {component}",
+                        observed_at=observed_at,
+                        effect="the dated component amount must equal the current documented RMS field",
+                        resolution="refresh the dated record so its attested amount matches the current RMS field",
+                        cause=code,
+                        minimum_evidence=(
+                            f"Fresh same-account dated broker statement binding the current "
+                            f"nonzero RMS amount for {component}"
+                        ),
+                    )
+                )
+                continue
         dispositions[component] = disposition
         if disposition in {"HEADLINE", "BOTH"}:
             headline_deductions[component] = amount
         if disposition in {"WITHDRAWABLE", "BOTH"}:
             withdrawable_deductions[component] = amount
 
+    if funds.evidence_schema == _FUNDS_EVIDENCE_V2:
+        if not funds.statement_date:
+            blockers.append("FUNDS_EVIDENCE_DATE_MISSING")
+        if not isinstance(funds.component_attested_paise, Mapping):
+            blockers.append("FUNDS_COMPONENT_AMOUNT_BINDING_INVALID")
     if (
         funds.withdrawable_paise is not None or funds.component_inclusion is not None
     ) and not (
@@ -708,8 +861,6 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
         and bool(funds.statement_reference.strip())
     ):
         blockers.append("FUNDS_EVIDENCE_REFERENCE_MISSING")
-    if funds.evidence_schema == _FUNDS_EVIDENCE_V2 and not funds.statement_date:
-        blockers.append("FUNDS_EVIDENCE_DATE_MISSING")
     observed_dt: datetime | None = None
     if not funds.observed_at or not isinstance(funds.observed_at, str):
         blockers.append("FUNDS_OBSERVATION_TIME_MISSING")
@@ -731,105 +882,197 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
                 elif (observed_day - statement_day).days > 7:
                     blockers.append("FUNDS_EVIDENCE_STALE")
 
-    headline = (
-        max(0, min(funds.available_paise, funds.net_paise))
-        if type(funds.available_paise) is int and type(funds.net_paise) is int
-        else 0
+    headline = _headline_buying_power(funds)
+    headline_adjusted = (
+        headline - sum(headline_deductions.values()) if headline is not None else None
     )
-    headline_adjusted = headline - sum(headline_deductions.values())
-    withdrawable = funds.withdrawable_paise
     withdrawable_adjusted = (
         withdrawable - sum(withdrawable_deductions.values())
-        if type(withdrawable) is int and withdrawable >= 0
+        if withdrawable is not None
         else None
     )
-    if headline_adjusted < 0 or (
+    if (headline_adjusted is not None and headline_adjusted < 0) or (
         withdrawable_adjusted is not None and withdrawable_adjusted < 0
     ):
         blockers.append("NEGATIVE_USABLE_CASH")
-    usable_values = [
-        value
-        for value in (headline_adjusted, withdrawable_adjusted)
-        if value is not None
-    ]
-    usable = min(usable_values) if usable_values and headline_adjusted >= 0 else None
-    if withdrawable_adjusted is not None and withdrawable_adjusted < 0:
+    if headline_adjusted is not None and withdrawable_adjusted is not None:
+        usable: int | None = min(headline_adjusted, withdrawable_adjusted)
+    else:
         usable = None
     blockers = sorted(set(blockers))
     if blockers:
         usable = None
-    checklist = [
-        *checklist,
-        _evidence_entry(
-            "funds_available_vs_net",
-            "PASS"
-            if "INVALID_FUNDS_AVAILABLE" not in blockers
-            and "INVALID_FUNDS_NET" not in blockers
-            else "BLOCKED",
-            source="registered read-only broker getRMS net and availablecash",
-            observed_at=observed_at,
-            effect="headline buying power is the conservative minimum of net and availablecash",
-            resolution="supply a complete valid RMS response",
-            cause=",".join(
-                code
-                for code in blockers
-                if code in {"INVALID_FUNDS_AVAILABLE", "INVALID_FUNDS_NET"}
-            )
-            or None,
-            minimum_evidence="Successful same-account read-only getRMS with valid availablecash and net",
-        ),
-        _evidence_entry(
-            "payout_semantics",
-            "PASS" if not any("PAYOUT_" in code for code in blockers) else "BLOCKED",
-            source="RMS utilisedpayout and dated broker payout confirmation",
-            observed_at=observed_at,
-            effect="payout inclusion is deducted exactly once only with proven disposition",
-            resolution="provide payout status/reference and an explicit component inclusion disposition",
-            cause=",".join(code for code in blockers if "PAYOUT_" in code) or None,
-            minimum_evidence=(
-                "Same-account dated broker statement/payout confirmation naming the payout "
-                "status, payout_reference and whether utilisedpayout is still included in "
-                "headline buying power and/or withdrawable balance"
-            ),
-        ),
-        _evidence_entry(
-            "funds_semantics",
-            "PASS"
-            if not any(
-                code == "FUNDS_SEMANTICS_UNVERIFIED"
-                or code.startswith("FUNDS_COMPONENT_INCLUSION")
-                for code in blockers
-            )
-            else "BLOCKED",
-            source="dated broker statement component inclusion semantics",
-            observed_at=observed_at,
-            effect="each nonzero component is deducted at most once only from a base that includes it",
-            resolution="supply rotation4-funds-evidence@v2 component_inclusion for each nonzero component",
-            cause=",".join(
-                code
-                for code in blockers
-                if code == "FUNDS_SEMANTICS_UNVERIFIED"
-                or code.startswith("FUNDS_COMPONENT_INCLUSION")
-            )
-            or None,
-            minimum_evidence=(
-                "Same-account dated broker statement within 7 days with component_inclusion "
-                "dispositions for every nonzero component"
-            ),
-        ),
+
+    provider_ok = funds.provider_status == "OK"
+    withdrawable_codes = [
+        code
+        for code in blockers
+        if code in {"WITHDRAWABLE_EVIDENCE_MISSING", "INVALID_FUNDS_WITHDRAWABLE"}
     ]
-    if funds.rms_fields is not None:
-        rms_issues = [
+    core_codes = sorted(
+        {
+            *provider_codes,
+            *[
+                code
+                for code in blockers
+                if code
+                in {
+                    "INVALID_FUNDS_AVAILABLE",
+                    "INVALID_FUNDS_NET",
+                    "RMS_FIELDS_MISSING",
+                    "RMS_FIELDS_INVALID",
+                    "FUNDS_EVIDENCE_COMPONENT_MISMATCH_AVAILABLE",
+                    "FUNDS_EVIDENCE_COMPONENT_MISMATCH_NET",
+                }
+                or (
+                    code.startswith("RMS_FIELD_")
+                    and (code.endswith("_AVAILABLECASH") or code.endswith("_NET"))
+                )
+            ],
+        }
+    )
+    payout_codes = sorted(
+        {
+            code
+            for code in blockers
+            if code.startswith("PAYOUT_")
+            or code == "FUNDS_EVIDENCE_PAYOUT_MISMATCH"
+            or (code.startswith("RMS_FIELD_") and code.endswith("_UTILISEDPAYOUT"))
+            or (code.startswith("FUNDS_COMPONENT_") and code.endswith("_PAYOUT"))
+        }
+    )
+    semantics_codes = sorted(
+        {
+            code
+            for code in blockers
+            if code == "FUNDS_SEMANTICS_UNVERIFIED"
+            or code.startswith("FUNDS_COMPONENT_INCLUSION_")
+            or code.startswith("FUNDS_COMPONENT_AMOUNT_")
+            or code
+            in {
+                "INVALID_FUNDS_UNSETTLED_CREDIT",
+                "INVALID_FUNDS_BLOCKED",
+                "INVALID_FUNDS_RESERVATION",
+                "INVALID_FUNDS_BORROWED",
+                "INVALID_FUNDS_COLLATERAL",
+            }
+        }
+    )
+    binding_codes = sorted(
+        {
+            code
+            for code in blockers
+            if code.startswith("FUNDS_EVIDENCE_")
+            or code
+            in {"FUNDS_OBSERVATION_TIME_MISSING", "FUNDS_OBSERVATION_TIME_INVALID"}
+        }
+    )
+    rms_issues = sorted(
+        {
             code
             for code in blockers
             if code.startswith("RMS_FIELD_")
             or code == "RMS_FIELDS_INVALID"
+            or code == "RMS_FIELDS_MISSING"
             or code
             in {
                 "FUNDS_EVIDENCE_PAYOUT_MISMATCH",
+                "FUNDS_EVIDENCE_COMPONENT_MISMATCH_AVAILABLE",
+                "FUNDS_EVIDENCE_COMPONENT_MISMATCH_NET",
                 "FUNDS_EVIDENCE_COMPONENT_MISMATCH_COLLATERAL",
             }
+        }
+    )
+    checklist.extend(
+        [
+            _evidence_entry(
+                "provider_read",
+                "PASS" if provider_ok and not provider_codes else "BLOCKED",
+                source="registered read-only Angel One getRMS endpoint",
+                observed_at=observed_at,
+                effect="broker funds must be read successfully before cash can be verified",
+                resolution="retry the same-account read-only getRMS request after provider recovery",
+                cause=",".join(provider_codes) or None,
+                minimum_evidence=(
+                    "Successful same-account read-only getRMS response; retry only after "
+                    "authentication/provider/transport recovery"
+                ),
+            ),
+            _evidence_entry(
+                "withdrawable_balance",
+                "PASS"
+                if withdrawable is not None and not withdrawable_codes
+                else "BLOCKED",
+                source="dated broker funds/ledger statement for the same account",
+                observed_at=observed_at,
+                effect="withdrawable balance is a required settled-own-cash ceiling",
+                resolution="supply schema rotation4-funds-evidence@v2 with dated withdrawable_paise",
+                cause=",".join(withdrawable_codes) or None,
+                minimum_evidence=(
+                    "Same-account dated broker funds statement within 7 days containing "
+                    "withdrawable_paise and statement_reference (getRMS has no withdrawable field)"
+                ),
+            ),
+            _evidence_entry(
+                "funds_available_vs_net",
+                "PASS"
+                if provider_ok and headline is not None and not core_codes
+                else "BLOCKED",
+                source="registered read-only broker getRMS net and availablecash",
+                observed_at=observed_at,
+                effect="headline buying power is the conservative minimum of valid net and availablecash fields",
+                resolution="supply a complete valid same-account RMS response",
+                cause=",".join(core_codes) or None,
+                minimum_evidence=(
+                    "Successful same-account getRMS response with valid nonnegative "
+                    "availablecash and net fields"
+                ),
+            ),
+            _evidence_entry(
+                "payout_semantics",
+                "PASS" if provider_ok and not payout_codes else "BLOCKED",
+                source="RMS utilisedpayout and dated broker payout confirmation",
+                observed_at=observed_at,
+                effect="payout inclusion is deducted exactly once only with proven disposition and bound amount",
+                resolution="provide payout status/reference, attested amount and explicit component disposition",
+                cause=",".join(payout_codes) or None,
+                minimum_evidence=(
+                    "Same-account dated broker statement/payout confirmation naming payout "
+                    "status, payout_reference, attested utilisedpayout amount and inclusion disposition"
+                ),
+            ),
+            _evidence_entry(
+                "funds_semantics",
+                "PASS" if provider_ok and not semantics_codes else "BLOCKED",
+                source="dated broker statement component inclusion semantics",
+                observed_at=observed_at,
+                effect="each nonzero component is deducted at most once only from a base that includes it",
+                resolution="supply rotation4-funds-evidence@v2 dispositions only for current nonzero components",
+                cause=",".join(semantics_codes) or None,
+                minimum_evidence=(
+                    "Same-account dated broker statement within 7 days with component_inclusion "
+                    "dispositions for every nonzero component"
+                ),
+            ),
+            _evidence_entry(
+                "evidence_binding",
+                "PASS" if not binding_codes else "BLOCKED",
+                source="dated funds evidence account/date/digest/amount binding",
+                observed_at=observed_at,
+                effect="dated evidence must match the account, observation freshness and attested component amounts",
+                resolution="supply fresh same-account digest-bound rotation4-funds-evidence@v2 evidence",
+                cause=",".join(binding_codes) or None,
+                minimum_evidence=(
+                    "Same-account dated broker statement within 7 days of observation, "
+                    "not future-dated, with matching statement date/reference/account and attested amounts"
+                ),
+            ),
         ]
+    )
+    if funds.rms_fields is not None or any(
+        code.startswith("RMS_FIELD_") or code.startswith("RMS_FIELDS_")
+        for code in blockers
+    ):
         affected_fields = sorted(
             field.lower()
             for field in _RMS_FIELD_NAMES
@@ -844,18 +1087,34 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
             minimum_rms_evidence += (
                 f". Fields needing evidence: {', '.join(affected_fields)}"
             )
+        rms_codes = sorted({*rms_issues, *provider_codes})
         checklist.append(
             _evidence_entry(
                 "rms_documented_fields",
-                "PASS" if not rms_issues else "BLOCKED",
-                source="Angel One SmartAPI getRMS documented response fields",
+                "PASS" if provider_ok and not rms_issues else "BLOCKED",
+                source="Angel One SmartAPI MarketData getRMS documented response fields",
                 observed_at=observed_at,
                 effect="every documented RMS field is present and valid; missing is not zero",
                 resolution="retry the read-only getRMS response with all documented fields present",
-                cause=",".join(rms_issues) or None,
+                cause=",".join(rms_codes) or None,
                 minimum_evidence=minimum_rms_evidence,
             )
         )
+    checklist.append(
+        _evidence_entry(
+            "usable_cash_result",
+            "PASS" if not blockers else "BLOCKED",
+            source="delivery cash reconciliation result",
+            observed_at=observed_at,
+            effect="usable own funds are verified only after every field, component and provenance check passes",
+            resolution="resolve each listed blocker with its minimum dated evidence and recompute",
+            cause=",".join(blockers) or None,
+            minimum_evidence=(
+                "Resolve the blockers with the specific minimum dated evidence listed for each; "
+                "never infer available capital from a balance alone"
+            ),
+        )
+    )
     return {
         "status": "VERIFIED" if not blockers else "BLOCKED",
         "blockers": blockers,
@@ -5800,12 +6059,15 @@ def _decimal_paise(value: Any, label: str, *, allow_negative: bool = False) -> i
     return int(paise)
 
 
-def _adapter_rms_fields(
+def _adapter_rms_fields(  # noqa: C901
     funds_evidence: Any,
 ) -> dict[str, tuple[str, int | None]] | None:
+    if not hasattr(funds_evidence, "field_states"):
+        return None
+    invalid_mapping = dict.fromkeys(_RMS_FIELD_NAMES, ("INVALID", None))
     raw_states = getattr(funds_evidence, "field_states", None)
     if not isinstance(raw_states, (tuple, list)) or not raw_states:
-        return None
+        return invalid_mapping
     states: dict[str, str] = {}
     for item in raw_states:
         if (
@@ -5814,26 +6076,10 @@ def _adapter_rms_fields(
             or not isinstance(item[0], str)
             or not isinstance(item[1], str)
         ):
-            return None
+            return invalid_mapping
         states[item[0]] = item[1]
     if not states:
-        return None
-    attrs = {
-        "net": "net",
-        "availablecash": "available",
-        "availableintradaypayin": "available_intraday_payin",
-        "availablelimitmargin": "available_limit_margin",
-        "collateral": "collateral",
-        "m2munrealized": "m2m_unrealized",
-        "m2mrealized": "m2m_realized",
-        "utiliseddebits": "utilised_debits",
-        "utilisedspan": "utilised_span",
-        "utilisedoptionpremium": "utilised_option_premium",
-        "utilisedholdingsales": "utilised_holdingsales",
-        "utilisedexposure": "utilised_exposure",
-        "utilisedturnover": "utilised_turnover",
-        "utilisedpayout": "payout",
-    }
+        return invalid_mapping
     mapping: dict[str, tuple[str, int | None]] = {}
     for field in _RMS_FIELD_NAMES:
         status = states.get(field, "MISSING")
@@ -5842,7 +6088,7 @@ def _adapter_rms_fields(
         if status != "PRESENT":
             mapping[field] = (status, None)
             continue
-        value = getattr(funds_evidence, attrs[field], None)
+        value = getattr(funds_evidence, _RMS_FIELD_ATTRS[field], None)
         if value is None:
             mapping[field] = ("INVALID", None)
             continue
@@ -5880,20 +6126,33 @@ def snapshot_from_angel_one_client(  # noqa: C901
         keys = [name for name in dir(funds_evidence) if not name.startswith("_")]
         if not {"available", "net", "payout"}.issubset(keys):
             raise ReadinessError("FUNDS_CONTRACT_INVALID")
-        available = _decimal_paise(
-            funds_evidence.available, "available", allow_negative=True
-        )
-        net = _decimal_paise(funds_evidence.net, "net", allow_negative=True)
+        rms_fields = _adapter_rms_fields(funds_evidence)
+
+        def bridge_paise(value: Any, label: str) -> int | None:
+            if value is None:
+                if rms_fields is None:
+                    raise PortfolioError("MALFORMED_RESPONSE", f"{label} is invalid")
+                return None
+            try:
+                return _decimal_paise(value, label, allow_negative=True)
+            except ReadinessError:
+                if rms_fields is None:
+                    raise PortfolioError(
+                        "MALFORMED_RESPONSE", f"{label} is invalid"
+                    ) from None
+                return None
+
+        available = bridge_paise(funds_evidence.available, "available")
+        net = bridge_paise(funds_evidence.net, "net")
         payout_value = funds_evidence.payout
         if payout_value is None:
             utilised = None
             status = payout_status or "UNKNOWN"
         else:
-            utilised = _decimal_paise(payout_value, "payout", allow_negative=True)
-            status = payout_status or ("NONE" if utilised == 0 else "UNKNOWN")
-        rms_fields = _adapter_rms_fields(funds_evidence)
+            utilised = bridge_paise(payout_value, "payout")
+            status = payout_status or ("NONE" if utilised in (0, None) else "UNKNOWN")
     except PortfolioError as exc:
-        available = net = 0
+        available = net = None
         utilised = None
         status = "UNKNOWN"
         rms_fields = None
@@ -7037,6 +7296,7 @@ _V2_EVIDENCE_KEYS = {
     "withdrawable_paise",
     "components_paise",
     "component_inclusion",
+    "rms_component_amounts_paise",
     "payout_status",
     "payout_resolved",
     "payout_reference",
@@ -7121,6 +7381,44 @@ def _evidence_inclusion(raw: Any) -> dict[str, str]:
     return parsed
 
 
+def _evidence_rms_amounts(raw: Any) -> dict[str, int]:
+    if not isinstance(raw, Mapping):
+        raise ReadinessError("FUNDS_COMPONENT_AMOUNT_BINDING_INVALID")
+    parsed: dict[str, int] = {}
+    for key, value in raw.items():
+        if (
+            not isinstance(key, str)
+            or key not in _RMS_COMPONENTS
+            or type(value) is not int
+            or value <= 0
+        ):
+            raise ReadinessError("FUNDS_COMPONENT_AMOUNT_BINDING_INVALID")
+        parsed[key] = value
+    return parsed
+
+
+def _validate_evidence_inclusion(
+    inclusion: Mapping[str, str],
+    components: Mapping[str, int],
+    payout_status: str,
+    rms_amounts: Mapping[str, int],
+) -> None:
+    rms_inclusion_keys = {key for key in inclusion if key in _RMS_COMPONENTS}
+    if "payout" in inclusion:
+        if payout_status == "NONE":
+            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+        if payout_status == "CANCELLED" and inclusion["payout"] != "NEITHER":
+            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+    if set(rms_amounts) != rms_inclusion_keys:
+        raise ReadinessError("FUNDS_COMPONENT_AMOUNT_BINDING_INVALID")
+    for component in inclusion:
+        if (
+            component in _NON_RMS_FIELD_BY_COMPONENT
+            and components[_NON_RMS_FIELD_BY_COMPONENT[component]] == 0
+        ):
+            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+
+
 def _load_funds_evidence(path: Path) -> dict[str, Any]:  # noqa: C901
     """Load owner-documented dated cash/payout semantics bound to one account."""
     document, digest, _raw = _read_private_json_input(path, "funds evidence")
@@ -7169,9 +7467,11 @@ def _load_funds_evidence(path: Path) -> dict[str, Any]:  # noqa: C901
             document.get("components_paise"), _V2_COMPONENT_KEYS
         )
         inclusion = _evidence_inclusion(document.get("component_inclusion"))
+        rms_amounts = _evidence_rms_amounts(document.get("rms_component_amounts_paise"))
         payout_status, payout_resolved, payout_reference = _evidence_payout(
             document, allow_pending=True
         )
+        _validate_evidence_inclusion(inclusion, components, payout_status, rms_amounts)
         return {
             "schema": _FUNDS_EVIDENCE_V2,
             "account_id": account_id,
@@ -7183,6 +7483,7 @@ def _load_funds_evidence(path: Path) -> dict[str, Any]:  # noqa: C901
             "payout_reference": payout_reference,
             "components_paise": components,
             "component_inclusion": inclusion,
+            "rms_component_amounts_paise": rms_amounts,
             "withdrawable_paise": withdrawable,
             "digest": digest,
         }
@@ -7194,14 +7495,16 @@ def _apply_funds_evidence(  # noqa: C901
 ) -> BrokerSnapshot:
     if resolution is None:
         return snapshot
+    errors: list[str] = []
     if snapshot.account_id != resolution["account_id"]:
-        raise ReadinessError("FUNDS_EVIDENCE_ACCOUNT_MISMATCH")
-    observed_day = snapshot.observed_at.astimezone(IST).date()
-    statement_day = resolution["statement_date"]
-    if statement_day > observed_day:
-        raise ReadinessError("FUNDS_EVIDENCE_FUTURE")
-    if (observed_day - statement_day).days > 7:
-        raise ReadinessError("FUNDS_EVIDENCE_STALE")
+        errors.append("FUNDS_EVIDENCE_ACCOUNT_MISMATCH")
+    else:
+        observed_day = snapshot.observed_at.astimezone(IST).date()
+        statement_day = resolution["statement_date"]
+        if statement_day > observed_day:
+            errors.append("FUNDS_EVIDENCE_FUTURE")
+        elif (observed_day - statement_day).days > 7:
+            errors.append("FUNDS_EVIDENCE_STALE")
     updated: dict[str, Any] = {
         "statement_reference": (
             f"{resolution['statement_reference']}#sha256:{resolution['digest']}"
@@ -7222,12 +7525,8 @@ def _apply_funds_evidence(  # noqa: C901
                 "borrowed_paise": components["borrowed_paise"],
                 "collateral_paise": components["collateral_paise"],
                 "semantics": dict(resolution["funds_semantics"]),
-                "component_inclusion": {
-                    component: "HEADLINE"
-                    if resolution["funds_semantics"][key]
-                    else "NEITHER"
-                    for key, component in _LEGACY_COMPONENT_BY_SEMANTICS.items()
-                },
+                "component_inclusion": None,
+                "component_attested_paise": None,
                 "withdrawable_paise": None,
             }
         )
@@ -7241,6 +7540,9 @@ def _apply_funds_evidence(  # noqa: C901
                 "borrowed_paise": components["borrowed_paise"],
                 "semantics": None,
                 "component_inclusion": dict(resolution["component_inclusion"]),
+                "component_attested_paise": dict(
+                    resolution["rms_component_amounts_paise"]
+                ),
                 "withdrawable_paise": resolution["withdrawable_paise"],
             }
         )
@@ -7255,11 +7557,14 @@ def _apply_funds_evidence(  # noqa: C901
             and type(entry[1]) is int
         ):
             if doc_collateral is not None and doc_collateral != entry[1]:
-                raise ReadinessError("FUNDS_EVIDENCE_COMPONENT_MISMATCH")
+                errors.append("FUNDS_EVIDENCE_COMPONENT_MISMATCH")
             if resolution["schema"] == _FUNDS_EVIDENCE_V2 and entry[1] >= 0:
                 updated["collateral_paise"] = entry[1]
         elif doc_collateral is not None:
             updated["collateral_paise"] = doc_collateral
+    if errors:
+        funds = replace(snapshot.funds, evidence_errors=tuple(sorted(set(errors))))
+        return replace(snapshot, funds=funds)
     funds = replace(snapshot.funds, **updated)
     return replace(snapshot, funds=funds)
 

@@ -693,3 +693,41 @@ def test_invalid_payout_rms_field_is_reported_without_value_leak():
     assert evidence.field_state("utilisedpayout") == "INVALID"
     assert evidence.limitations == ("PAYOUT_FIELD_INVALID",)
     assert "1234" not in repr(evidence)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "state"),
+    [
+        ("availablecash", None, "MISSING"),
+        ("availablecash", None, "NULL"),
+        ("availablecash", "  ", "BLANK"),
+        ("availablecash", "NaN", "INVALID"),
+        ("net", None, "MISSING"),
+        ("net", "NaN", "INVALID"),
+    ],
+)
+def test_core_rms_fields_preserve_nonpresent_states_and_block_ceiling(
+    field, value, state
+):
+    data = {"availablecash": "1000", "net": "1000", "utilisedpayout": "0"}
+    if state == "MISSING":
+        del data[field]
+    else:
+        data[field] = value
+
+    class FundsTransport(FakeTransport):
+        def __call__(self, method, url, headers, body):
+            if url.endswith(angel_one.FUNDS_PATH):
+                return 200, {"status": True, "data": data}
+            return super().__call__(method, url, headers, body)
+
+    client = _client(FundsTransport())
+    client.login()
+    evidence = client.funds_evidence()
+    assert evidence.field_state(field) == state
+    assert getattr(evidence, "available" if field == "availablecash" else "net") is None
+    assert evidence.limitations[0] == "AVAILABLE_NET_FIELD_INVALID"
+    with pytest.raises(PortfolioError):
+        _ = evidence.ceiling
+    with pytest.raises(PortfolioError):
+        client.cash_ceiling()

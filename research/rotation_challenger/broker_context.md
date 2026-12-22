@@ -159,7 +159,8 @@ the validated private cache (`0600`, rejecting symlinked cache/output paths)
 and ledger state only to the explicit owner-private ledger path (`0600`,
 outside Git), and reports explicit blockers when funds/payout semantics (which
 may be supplied only through an owner-private dated `--funds-evidence` v2 JSON
-bound to the account; v1 remains readable but fails closed), GTT readback,
+bound to the account with withdrawable balance and attested broker component
+amounts; v1 remains readable but fails closed), GTT readback,
 corporate-action coverage, the
 252-session live reference history, quote trading status, the confirmed opening
 ledger or a clean second account/evidence read are unavailable. Stdout

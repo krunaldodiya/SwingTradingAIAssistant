@@ -199,17 +199,22 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
   `statement_reference`, `statement_date`, `withdrawable_paise`, the four
   non-RMS `components_paise` (`unsettled_credit_paise`, `blocked_paise`,
   `reservation_paise`, `borrowed_paise`), `component_inclusion` dispositions
-  (`NEITHER`/`HEADLINE`/`WITHDRAWABLE`/`BOTH`, required for each nonzero
-  component), and `payout_status`/`payout_resolved`/`payout_reference`.
-  Broker-sourced amounts are read automatically from RMS, and duplicate
-  values must agree. Schema `rotation4-funds-evidence@v1` remains readable but
-  fails closed for missing withdrawable evidence and unproven dispositions.
-  Without sufficient evidence, blocked results carry exact field-level causes,
-  `WITHDRAWABLE_EVIDENCE_MISSING`, `RMS_FIELD_*`,
-  `FUNDS_COMPONENT_INCLUSION_UNVERIFIED_*`, `PAYOUT_AMBIGUOUS`,
-  `PAYOUT_EVIDENCE_CONFLICT` and minimum dated-evidence checklist entries; the
-  file cannot override a provider failure or the broker's available/net
-  ceiling.
+  (`NEITHER`/`HEADLINE`/`WITHDRAWABLE`/`BOTH`, only for current nonzero
+  components), `rms_component_amounts_paise` attesting the exact nonzero
+  integer paise amount for every broker-sourced component given a disposition
+  (including payout), and `payout_status`/`payout_resolved`/`payout_reference`.
+  Broker-sourced amounts are read from RMS and must match the attested amount;
+  entries for zero or unknown components are rejected, and a changed broker
+  amount requires refreshed dated evidence. Schema
+  `rotation4-funds-evidence@v1` remains readable but fails closed for missing
+  withdrawable evidence and unproven dispositions. Without sufficient evidence,
+  blocked results carry exact field-level causes, `WITHDRAWABLE_EVIDENCE_MISSING`,
+  `RMS_FIELD_*`, `FUNDS_COMPONENT_INCLUSION_UNVERIFIED_*`,
+  `FUNDS_COMPONENT_AMOUNT_UNVERIFIED_*`, `PAYOUT_AMBIGUOUS`,
+  `PAYOUT_EVIDENCE_CONFLICT` and minimum dated-evidence checklist entries;
+  provider failures, stale/future/mismatched evidence and usable-cash failures
+  also appear as blocked checklist entries. The file cannot override a provider
+  failure or the broker's available/net ceiling.
 - Any changed economic/provenance state, stale second observation, clock
   rollback, expiry crossing or changed open quote blocks quantities with
   `EVIDENCE_CHANGED_DURING_CALCULATION`, `RECHECK_CLOCK_ROLLBACK`,
