@@ -5482,14 +5482,40 @@ def run_review(  # noqa: C901
                 required_symbols=required_symbols,
             )
             blockers.extend(recheck_issues)
-        new_check = _refreshed_snapshot_check(
-            initial_snapshot_check, recheck_issues, second_snapshot, snapshot
-        )
-        reconcile["snapshot_check"] = new_check
-        blockers = [code for code in blockers if code not in initial_reconcile_blockers]
-        blockers.extend(non_cash_reconcile_blockers)
-        blockers.extend(new_check["blockers"])
-        blockers.extend(recheck_issues)
+        if second_snapshot is not None:
+            second_reconcile = reconcile_ledger_to_snapshot(ledger, second_snapshot)
+            second_check = second_reconcile["snapshot_check"]
+            new_check = _refreshed_snapshot_check(
+                second_check, recheck_issues, second_snapshot, snapshot
+            )
+            extra_ledger_blockers = set(second_reconcile["blockers"]) - set(
+                second_check["blockers"]
+            )
+            second_reconcile["snapshot_check"] = new_check
+            reconcile_blockers = sorted(
+                extra_ledger_blockers | set(new_check["blockers"])
+            )
+            second_reconcile["blockers"] = reconcile_blockers
+            second_reconcile["status"] = (
+                "VERIFIED" if not reconcile_blockers else "BLOCKED"
+            )
+            reconcile = second_reconcile
+            blockers = [
+                code for code in blockers if code not in initial_reconcile_blockers
+            ]
+            blockers.extend(reconcile["blockers"])
+            blockers.extend(recheck_issues)
+        else:
+            new_check = _refreshed_snapshot_check(
+                initial_snapshot_check, recheck_issues, None, snapshot
+            )
+            reconcile["snapshot_check"] = new_check
+            blockers = [
+                code for code in blockers if code not in initial_reconcile_blockers
+            ]
+            blockers.extend(non_cash_reconcile_blockers)
+            blockers.extend(new_check["blockers"])
+            blockers.extend(recheck_issues)
     if (
         scan is not None
         and evidence.current_session_open is not None
@@ -5504,6 +5530,30 @@ def run_review(  # noqa: C901
         and now >= evidence.current_session_close
     ):
         blockers.append("SESSION_BOUNDARY_CHANGED")
+    if not blockers and (
+        allocation_phase is None or target_info is None or plan is None
+    ):
+        blockers.append("ALLOCATION_PLAN_NOT_COMPUTED")
+        reconcile["blockers"] = sorted(
+            set(reconcile["blockers"]) | {"ALLOCATION_PLAN_NOT_COMPUTED"}
+        )
+        reconcile["status"] = "BLOCKED"
+        reconcile["snapshot_check"]["checklist"] = [
+            *reconcile["snapshot_check"].get("checklist", []),
+            _evidence_entry(
+                "allocation_plan",
+                "BLOCKED",
+                source="Rotation-4 review calculation",
+                observed_at=snapshot.funds.observed_at,
+                effect="a verified review requires reconciliation and allocation planning against the final snapshot",
+                resolution="retry from fresh valid account and evidence reads",
+                cause="ALLOCATION_PLAN_NOT_COMPUTED",
+                minimum_evidence=(
+                    "Fresh complete account and evidence reads with valid observation "
+                    "timestamps so reconciliation and allocation planning both run"
+                ),
+            ),
+        ]
     blockers = sorted(set(blockers))
     blocked = bool(blockers)
     allocation_key = str(allocation_phase) if allocation_phase is not None else None

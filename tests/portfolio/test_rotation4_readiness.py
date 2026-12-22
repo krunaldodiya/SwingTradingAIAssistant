@@ -7371,3 +7371,125 @@ def test_recheck_stale_to_valid_removes_stale_blockers_and_has_blocked_checklist
         assert recheck_entry["status"] == "BLOCKED"
         assert "EVIDENCE_CHANGED_DURING_CALCULATION" in recheck_entry["cause"]
         assert report["manual_entry_table"] == []
+
+
+@pytest.mark.parametrize("bad_timestamp", [None, "not-a-timestamp"])
+def test_invalid_initial_funds_timestamp_followed_by_valid_refresh_stays_blocked(
+    tmp_path, bad_timestamp
+):
+    ledger, _ = _ledger(tmp_path)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    request = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    first_funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        observed_at=bad_timestamp,
+    )
+    second_funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        observed_at=observed.isoformat(),
+    )
+    first_snapshot = _snapshot(observed_at=observed, funds=first_funds)
+    second_snapshot = _snapshot(observed_at=observed, funds=second_funds)
+    evidence = _evidence(request_time=request)
+    review = readiness.run_review(
+        ledger,
+        first_snapshot,
+        evidence,
+        request_time=request,
+        recheck=lambda: (second_snapshot, evidence),
+    )
+    assert review["assessment_status"] == "BLOCKED"
+    assert review["allocation_plan"] is None
+    assert review["manual_entry_table"] == []
+    assert "ALLOCATION_PLAN_NOT_COMPUTED" in review["blockers"]
+    plan_entry = next(
+        item
+        for item in review["evidence_checklist"]
+        if item["check"] == "allocation_plan"
+    )
+    assert plan_entry["status"] == "BLOCKED"
+    assert "ALLOCATION_PLAN_NOT_COMPUTED" in plan_entry["cause"]
+
+
+@pytest.mark.parametrize("bad_timestamp", [None, "not-a-timestamp"])
+def test_invalid_initial_funds_timestamp_refresh_surfaces_ledger_cash_mismatch(
+    tmp_path, bad_timestamp
+):
+    ledger, _ = _ledger(tmp_path)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    request = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    mismatched_cash = TOTAL_CASH - 50_000
+    first_funds = _rms_funds(
+        available=mismatched_cash,
+        net=mismatched_cash,
+        withdrawable=mismatched_cash,
+        observed_at=bad_timestamp,
+    )
+    second_funds = _rms_funds(
+        available=mismatched_cash,
+        net=mismatched_cash,
+        withdrawable=mismatched_cash,
+        observed_at=observed.isoformat(),
+    )
+    first_snapshot = _snapshot(observed_at=observed, funds=first_funds)
+    second_snapshot = _snapshot(observed_at=observed, funds=second_funds)
+    evidence = _evidence(request_time=request)
+    review = readiness.run_review(
+        ledger,
+        first_snapshot,
+        evidence,
+        request_time=request,
+        recheck=lambda: (second_snapshot, evidence),
+    )
+    assert review["assessment_status"] == "BLOCKED"
+    assert "LEDGER_CASH_MISMATCH" in review["blockers"]
+    assert review["allocation_plan"] is None
+    assert review["manual_entry_table"] == []
+
+
+@pytest.mark.parametrize("bad_timestamp", [None, "not-a-timestamp"])
+def test_valid_initial_funds_timestamp_followed_by_invalid_refresh_blocks(
+    tmp_path, bad_timestamp
+):
+    ledger, _ = _ledger(tmp_path)
+    observed = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
+    request = datetime(2026, 12, 18, 16, 0, tzinfo=IST)
+    first_funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        observed_at=observed.isoformat(),
+    )
+    second_funds = _rms_funds(
+        available=TOTAL_CASH,
+        net=TOTAL_CASH,
+        withdrawable=TOTAL_CASH,
+        observed_at=bad_timestamp,
+    )
+    first_snapshot = _snapshot(observed_at=observed, funds=first_funds)
+    second_snapshot = _snapshot(observed_at=observed, funds=second_funds)
+    evidence = _evidence(request_time=request)
+    review = readiness.run_review(
+        ledger,
+        first_snapshot,
+        evidence,
+        request_time=request,
+        recheck=lambda: (second_snapshot, evidence),
+    )
+    assert review["assessment_status"] == "BLOCKED"
+    assert review["allocation_plan"] is None
+    assert review["manual_entry_table"] == []
+    cash = review["cash"]["verified_cash"]
+    assert cash["status"] == "BLOCKED"
+    assert cash["usable_paise"] is None
+    assert cash["headline_buying_power_paise"] is None
+    recheck_entry = next(
+        item
+        for item in review["evidence_checklist"]
+        if item["check"] == "recheck_validation"
+    )
+    assert recheck_entry["status"] == "BLOCKED"
