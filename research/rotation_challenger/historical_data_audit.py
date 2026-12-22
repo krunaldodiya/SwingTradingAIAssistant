@@ -691,6 +691,14 @@ def _audit_legacy_cache(  # noqa: C901 - bounded local archive scan
     )
     if not isinstance(manifest, dict) or not manifest:
         raise AuditError("legacy cache inventory manifest invalid")
+    if not all(isinstance(key, str) for key in manifest):
+        raise AuditError("legacy cache inventory manifest invalid")
+    expected_manifest_paths = {path.relative_to(cache).as_posix() for path in raw_paths}
+    manifest_paths = set(manifest)
+    if manifest_paths - expected_manifest_paths:
+        raise AuditError("legacy cache manifest-listed ZIP missing")
+    if expected_manifest_paths - manifest_paths:
+        raise AuditError("legacy cache manifest missing entry")
     fetch_summaries: dict[str, dict[str, Any]] = {}
     fetch_expected: dict[str, str] = {}
     for path in sorted(cache.glob("fetch-*.jsonl")):

@@ -954,6 +954,13 @@ def test_duplicate_web_capture_roster_fails_closed(tmp_path: Path) -> None:
         audit.run_audit(root, research_dir=research)
 
 
+def test_missing_manifest_listed_cache_zip_fails_closed(tmp_path: Path) -> None:
+    root, cache, _official, research = _make_fixture(tmp_path)
+    (cache / "raw-2011" / "2011-06-22.zip").unlink()
+    with pytest.raises(audit.AuditError, match="manifest-listed ZIP missing"):
+        audit.run_audit(root, legacy_cache=cache, research_dir=research)
+
+
 def test_tampered_capture_and_same_session_fail_closed(tmp_path: Path) -> None:
     root, _cache, _official, research = _make_fixture(tmp_path)
     capture = root / "universe_snapshots" / "official-nifty500-archive"
