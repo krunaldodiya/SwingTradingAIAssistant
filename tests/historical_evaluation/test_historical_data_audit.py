@@ -306,14 +306,17 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     # Universe snapshots.
     monthly = root / "universe_snapshots" / "official-nifty500-monthly"
     monthly.mkdir(parents=True)
+    monthly_symbols = [f"SYM{index:03d}" for index in range(500)]
     pdf_one = b"%PDF-1.4\nfirst\n"
     pdf_one_digest = hashlib.sha256(pdf_one).hexdigest()
     (monthly / f"{pdf_one_digest}.pdf").write_bytes(pdf_one)
     (monthly / "2013-05.json").write_text(
         json.dumps(
             {
+                "month": "2013-05",
+                "report_as_of": "2013-05-31",
                 "status": "full_dated_report",
-                "symbols": ["ABC", "XYZ"],
+                "symbols": monthly_symbols,
                 "pdf_sha256": pdf_one_digest,
             }
         )
@@ -327,8 +330,10 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     (monthly / "2014-02.nested-member-v1.json").write_text(
         json.dumps(
             {
+                "month": "2014-02",
+                "report_as_of": "2014-02-28",
                 "status": "full_dated_report",
-                "symbols": ["ABC", "XYZ"],
+                "symbols": monthly_symbols,
                 "pdf_sha256": pdf_two_digest,
             }
         )
@@ -670,7 +675,7 @@ def test_audit_scans_actual_records_and_emits_sanitized_deterministic_output(
     assert monthly["mapped_pdf_digests"] == 2
     assert monthly["unmatched_pdf_digests"] == []
     assert monthly["unreferenced_pdf_files"] == []
-    assert monthly["roster_symbol_counts"] == {2: 2, 500: 1}
+    assert monthly["roster_symbol_counts"] == {500: 3}
     assert universe["nifty500_web_archive_captures"]["captures"] == 1
     assert universe["nifty500_web_archive_captures"]["parsed_row_counts"] == {500: 1}
     assert universe["same_session_nifty500"]["member_counts"] == [500]
@@ -895,6 +900,27 @@ def test_invalid_index_identity_or_level_fails_closed(
             official_index_dir=official,
             research_dir=research,
         )
+
+
+def test_invalid_monthly_roster_receipt_fails_closed(tmp_path: Path) -> None:
+    root, cache, _official, research = _make_fixture(tmp_path / "symbols")
+    receipt = root / "universe_snapshots" / "official-nifty500-monthly" / "2013-05.json"
+    payload = json.loads(receipt.read_text())
+    payload["symbols"] = []
+    receipt.write_text(json.dumps(payload))
+    with pytest.raises(
+        audit.AuditError, match="monthly roster receipt symbols invalid"
+    ):
+        audit.run_audit(root, legacy_cache=cache, research_dir=research)
+    root2, cache2, _official2, research2 = _make_fixture(tmp_path / "pdf")
+    receipt2 = (
+        root2 / "universe_snapshots" / "official-nifty500-monthly" / "2013-05.json"
+    )
+    payload2 = json.loads(receipt2.read_text())
+    payload2["pdf_sha256"] = "0" * 64
+    receipt2.write_text(json.dumps(payload2))
+    with pytest.raises(audit.AuditError, match="monthly roster PDF missing"):
+        audit.run_audit(root2, legacy_cache=cache2, research_dir=research2)
 
 
 def test_tampered_corporate_action_snapshot_fails_closed(tmp_path: Path) -> None:

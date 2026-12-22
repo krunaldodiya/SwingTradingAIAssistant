@@ -1257,12 +1257,38 @@ def _audit_web_capture(  # noqa: C901 - explicit hash and roster validation
     return len(rows)
 
 
+def _validate_monthly_roster_receipt(
+    payload: dict[str, Any], expected_month: str
+) -> tuple[str, int]:
+    if payload.get("month") != expected_month:
+        raise AuditError("monthly roster receipt month mismatch")
+    try:
+        report_date = date.fromisoformat(str(payload.get("report_as_of")))
+    except ValueError:
+        raise AuditError("monthly roster receipt date invalid") from None
+    if report_date.isoformat()[:7] != expected_month:
+        raise AuditError("monthly roster receipt date mismatch")
+    symbols = payload.get("symbols")
+    if not isinstance(symbols, list) or not 495 <= len(symbols) <= 510:
+        raise AuditError("monthly roster receipt symbols invalid")
+    if len(set(symbols)) != len(symbols) or any(
+        not isinstance(symbol, str) or _SYMBOL.fullmatch(symbol) is None
+        for symbol in symbols
+    ):
+        raise AuditError("monthly roster receipt symbols invalid")
+    digest = payload.get("pdf_sha256")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise AuditError("monthly roster receipt PDF invalid")
+    return digest, len(symbols)
+
+
 def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
     root: Path, research_dir: Path
 ) -> dict[str, Any]:
     monthly = root / "universe_snapshots" / "official-nifty500-monthly"
     statuses_by_year: dict[str, Counter[str]] = defaultdict(Counter)
     dated_months: set[str] = set()
+    pending_months: dict[str, int] = {}
     pdf_digests: set[str] = set()
     symbol_counts: dict[str, int] = {}
     if monthly.exists():
@@ -1275,11 +1301,18 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
                 raise AuditError("monthly roster receipt invalid")
             status = str(payload.get("status", "<missing>"))
             statuses_by_year[path.stem[:4]][status] += 1
-            if "pdf_sha256" in payload:
-                pdf_digests.add(str(payload["pdf_sha256"]))
             if status == "full_dated_report":
-                dated_months.add(path.stem)
-                symbol_counts[path.stem] = len(payload.get("symbols", []))
+                digest, count = _validate_monthly_roster_receipt(payload, path.stem)
+                pending_months[path.stem] = count
+                pdf_digests.add(digest)
+            elif "pdf_sha256" in payload:
+                digest = payload["pdf_sha256"]
+                if (
+                    not isinstance(digest, str)
+                    or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+                ):
+                    raise AuditError("monthly roster receipt PDF invalid")
+                pdf_digests.add(digest)
         nested = monthly / "2014-02.nested-member-v1.json"
         if nested.exists():
             try:
@@ -1288,11 +1321,18 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
                 raise AuditError("nested roster receipt unreadable") from None
             if not isinstance(payload, dict):
                 raise AuditError("nested roster receipt invalid")
-            if "pdf_sha256" in payload:
-                pdf_digests.add(str(payload["pdf_sha256"]))
             if payload.get("status") == "full_dated_report":
-                dated_months.add("2014-02")
-                symbol_counts["2014-02"] = len(payload.get("symbols", []))
+                digest, count = _validate_monthly_roster_receipt(payload, "2014-02")
+                pending_months["2014-02"] = count
+                pdf_digests.add(digest)
+            elif "pdf_sha256" in payload:
+                digest = payload["pdf_sha256"]
+                if (
+                    not isinstance(digest, str)
+                    or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+                ):
+                    raise AuditError("nested roster receipt PDF invalid")
+                pdf_digests.add(digest)
         for path in sorted(monthly.glob("*.csv")):
             if re.fullmatch(r"[0-9a-f]{64}\.csv", path.name):
                 month, count = _audit_recovered_roster_csv(path)
@@ -1304,6 +1344,8 @@ def _audit_universe_snapshots(  # noqa: C901 - several snapshot families
                 raise AuditError("monthly roster PDF missing")
             if hashlib.sha256(pdf_path.read_bytes()).hexdigest() != digest:
                 raise AuditError("monthly roster PDF digest mismatch")
+        dated_months.update(pending_months)
+        symbol_counts.update(pending_months)
         pdfs = {p.name[: -len(".pdf")] for p in monthly.glob("*.pdf")}
     else:
         pdfs = set()
