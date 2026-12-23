@@ -14,10 +14,15 @@ from typing import Final, cast
 
 from . import capture_forward_adjusted_ohlcv as private_store
 from . import current_stock_research as legacy
+from . import current_stock_research_v2 as producer
+from . import stock_observations as observations
 from .signal_decisions_scan_v3 import (
     _runtime_identity as _scanner_runtime_identity,  # pyright: ignore[reportPrivateUsage]
 )
-from .stock_observations import read_stock_observation_v1
+from .stock_observations import (
+    StockObservationUnavailableV1,
+    read_stock_observation_v1,
+)
 from .storage_root_lease import LeaseOutcome, StorageRootLease
 
 CONTRACT_VERSION: Final = "scan-decision-evidence@v1"
@@ -498,7 +503,68 @@ def list_scan_decision_evidence_handles_v1(root: Path) -> tuple[str, ...]:
         raise ScanDecisionEvidenceUnavailable("DECISION_EVIDENCE_UNAVAILABLE") from None
 
 
-def _read_scan_decision_evidence(
+def _read_historical_observation_projection(
+    root: Path, handle: str
+) -> producer.CurrentStockResearchResultV2:
+    """Admit a retained observation whose inner producer identity is historical.
+
+    Used only by the completed-session scan projection after the strict current
+    producer read rejects the record. The outer observation-store record and
+    runtime must still match current code, and the full current-code rebuild
+    must reproduce every other retained field exactly.
+    """
+    if type(handle) is not str or _DIGEST.fullmatch(handle) is None:
+        raise ValueError("invalid observation handle")
+    runtime = observations._runtime_identity()  # pyright: ignore[reportPrivateUsage]
+    with (
+        observations._lease(root) as lease,  # pyright: ignore[reportPrivateUsage]
+        ExitStack() as stack,
+    ):
+        operation = stack.enter_context(lease.read_operation(root))
+        directory = stack.enter_context(
+            private_store._open_private_directory(  # pyright: ignore[reportPrivateUsage]
+                operation,
+                operation.descriptor,
+                observations._NAMESPACE,  # pyright: ignore[reportPrivateUsage]
+                create=False,
+            )
+        )
+        raw = private_store.read_exact_capture_file(
+            operation, directory, f"{handle}.json", observations.MAX_RECORD_BYTES_V1
+        )
+        saved = observations._closed_json(raw)  # pyright: ignore[reportPrivateUsage]
+        if (
+            hashlib.sha256(raw).hexdigest() != handle
+            or set(saved)
+            != {"contract_version", "runtime_code_identity_sha256", "result"}
+            or saved["contract_version"] != observations.CONTRACT_VERSION_V1
+        ):
+            raise ValueError("unsupported observation record")
+        outer_runtime = saved["runtime_code_identity_sha256"]
+        if (
+            type(outer_runtime) is not str
+            or _DIGEST.fullmatch(outer_runtime) is None
+            or outer_runtime != runtime
+        ):
+            raise ValueError("unsupported observation record")
+        result = observations._object(  # pyright: ignore[reportPrivateUsage]
+            saved["result"]
+        )
+        inner_runtime = result.get("runtime_code_identity_sha256")
+        if type(inner_runtime) is not str or _DIGEST.fullmatch(inner_runtime) is None:
+            raise ValueError("unsupported observation record")
+        patched = {
+            **result,
+            "runtime_code_identity_sha256": producer._runtime_identity(),  # pyright: ignore[reportPrivateUsage]
+        }
+        rebuilt = observations._rebuild(  # pyright: ignore[reportPrivateUsage]
+            root, lease, patched
+        )
+        directory.ensure_live()
+        return rebuilt
+
+
+def _read_scan_decision_evidence(  # noqa: C901 - closed read boundary
     root: Path,
     handle: str,
     *,
@@ -560,7 +626,12 @@ def _read_scan_decision_evidence(
                 result["completed_session"] = None
             else:
                 symbol, observation_handle = bindings[0]
-                observation = read_stock_observation_v1(root, observation_handle)
+                try:
+                    observation = read_stock_observation_v1(root, observation_handle)
+                except StockObservationUnavailableV1:
+                    observation = _read_historical_observation_projection(
+                        root, observation_handle
+                    )
                 if (
                     observation.question != "CURRENT_STRUCTURE"
                     or observation.status != "READY"
