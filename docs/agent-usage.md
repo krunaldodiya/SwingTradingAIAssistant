@@ -257,12 +257,21 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     broker statement/record plus owner attestation.
   - Incomplete, stale (>7 days), future, wrong-account, client-code-mismatched or
     conflicting inputs return `BLOCKED` reports/proposals with null `usable_paise`
-    and a `statement_binding` checklist entry (`cause` + per-code `minimum_evidence`
-    and `unresolved_inputs`) rendered in both JSON and text reports. Stdout only
-    carries the error-code strings in `blockers` (never balances, statement labels
-    or client codes). If both flags are not supplied together, the missing one is
-    named explicitly. Edits, byte-only changes, deletion, mode changes or symlink
-    replacement of either file between reads invalidate cash at recheck.
+    and one `statement_binding` checklist entry covering every binder error code:
+    JSON includes `cause` and structured `unresolved_inputs` (each item with its
+    own `code` and `minimum_evidence`), while text reports render `cause` plus the
+    combined per-code `minimum_evidence` lines. Cash metadata rows
+    (`withdrawable_balance`, `payout_semantics`, `funds_semantics`,
+    `evidence_binding`) are never `PASS` after failed binding. Value-level errors
+    (bad amounts, payout combinations or `component_inclusion` value grammar in
+    JSON or CSV) go through `evidence_errors` into that report; structural
+    container errors (unsafe mode/symlink/`..` paths, duplicate JSON keys, wrong
+    `schema`, CSV header/row structure errors) exit `2` with a sanitized code
+    before broker read. Stdout only carries the error-code strings in `blockers`
+    (never balances, statement labels or client codes). If both flags are not
+    supplied together, the missing one is named explicitly. Edits, byte-only
+    changes, deletion, mode changes or symlink replacement of either file between
+    reads invalidate cash at recheck.
   - All Phase 1.2 proof is from sanitized synthetic fixtures and public docs.
     Verification against a **real dated account statement**, real GTT/payout status
     and all other #561 external blockers remain open; no real statement was read.

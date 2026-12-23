@@ -698,12 +698,14 @@ def test_csv_completely_blank_lines_tolerated(tmp_path):
     ],
 )
 def test_csv_component_inclusion_grammar_rejected(tmp_path, inclusion_text):
+    # Value-grammar errors are field-value errors: reported via evidence_errors in
+    # a blocked result rather than raised as structural CSV container failures.
     doc = _statement_doc(borrowed="10.00", component_inclusion=inclusion_text)
     path = _write_statement(tmp_path, doc, fmt="csv")
-    with pytest.raises(
-        readiness.ReadinessError, match="FUNDS_COMPONENT_INCLUSION_INVALID"
-    ):
-        readiness._load_funds_statement_extract(path)
+    loaded = readiness._load_funds_statement_extract(path)
+    assert loaded["schema"] == "rotation4-funds-statement@v1"
+    cash, _, _, _ = _cash_for(path, _write_capture(tmp_path))
+    _assert_cash_blocked(cash, "FUNDS_COMPONENT_INCLUSION_INVALID")
 
 
 def test_null_json_component_inclusion_fails_closed(tmp_path):
@@ -987,7 +989,7 @@ def test_100_percent_usable_opening_budget_and_paise_remainder(tmp_path):
             "DISPOSITION_MISSING_PAYOUT",
         ),
         ("500.00", "COMPLETED", False, None, None, False, "PAYOUT"),
-        ("500.00", "NONE", False, None, None, False, "PAYOUT_EVIDENCE_CONFLICT"),
+        ("500.00", "NONE", False, None, None, False, "PAYOUT_AMBIGUOUS"),
         ("0", "NONE", True, "pay-ref-1", None, False, "PAYOUT"),
     ],
 )
@@ -1275,6 +1277,265 @@ def test_extra_edge_cases_batch_before_review(tmp_path, monkeypatch):
             retrieved_at=CAPTURE_TIME,
             output_path=target,
         )
+
+
+def test_symlink_dotdot_ancestor_rejected_for_all_private_inputs(tmp_path, monkeypatch):
+    real_root = tmp_path / "target"
+    sub = real_root / "sub"
+    sub.mkdir(parents=True, mode=0o700)
+    base_dir = tmp_path / "base"
+    base_dir.mkdir(mode=0o700)
+    alias = base_dir / "alias"
+    os.symlink(sub, alias)
+    stmt_real = _write_statement(real_root, name="statement.json")
+    cap_real = _write_capture(real_root, name="capture.json")
+    raw_real = _write_private(
+        real_root,
+        "raw.json",
+        json.dumps({"status": True, "data": _rms_data()}),
+    )
+    with pytest.raises(readiness.ReadinessError, match="UNSAFE_PRIVATE_INPUT"):
+        readiness._load_funds_statement_extract(alias / ".." / stmt_real.name)
+    with pytest.raises(readiness.ReadinessError, match="UNSAFE_PRIVATE_INPUT"):
+        readiness._load_rms_capture(alias / ".." / cap_real.name)
+    xdg = tmp_path / "xdg-sec"
+    xdg.mkdir(mode=0o755)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(xdg))
+    with pytest.raises(readiness.ReadinessError, match="UNSAFE_PRIVATE_INPUT"):
+        readiness.pack_rms_capture(
+            alias / ".." / raw_real.name,
+            account_id=ACCOUNT,
+            retrieved_at=CAPTURE_TIME,
+            output_path=xdg / "swing-trading-ai-assistant" / "tmp" / "c.json",
+        )
+
+
+@pytest.mark.parametrize(
+    "bad_schema",
+    [
+        "rotation4-funds-evidence@v2",
+        "rotation4-funds-statement@v2",
+        "bogus-schema",
+        "",
+    ],
+)
+def test_csv_wrong_or_empty_schema_rejected_before_broker_read(tmp_path, bad_schema):
+    os.chmod(tmp_path, 0o700)
+    bad_csv = _write_statement(
+        tmp_path, _statement_doc(schema=bad_schema), name="bad-schema.csv", fmt="csv"
+    )
+    cap_path = _write_capture(tmp_path, name="schema-cap.json")
+    with pytest.raises(readiness.ReadinessError, match="FUNDS_STATEMENT_KEYS_INVALID"):
+        readiness._load_funds_statement_extract(bad_csv)
+    reader_calls = []
+
+    def fake_reader(*_args):
+        reader_calls.append(1)
+        return _snapshot()
+
+    with pytest.raises(readiness.ReadinessError, match="FUNDS_STATEMENT_KEYS_INVALID"):
+        readiness.run_private_review(
+            tmp_path,
+            funds_statement_path=bad_csv,
+            rms_capture_path=cap_path,
+            snapshot_reader=fake_reader,
+        )
+    assert reader_calls == []
+    with pytest.raises(readiness.ReadinessError, match="FUNDS_STATEMENT_KEYS_INVALID"):
+        readiness.run_opening_proposal(
+            tmp_path,
+            opening_session="2026-12-18",
+            funds_statement_path=bad_csv,
+            rms_capture_path=cap_path,
+            snapshot_reader=fake_reader,
+        )
+    assert reader_calls == []
+
+
+def test_nonfinite_float_and_array_root_get_typed_json_errors(tmp_path, monkeypatch):
+    xdg = tmp_path / "xdg-json"
+    xdg.mkdir(mode=0o755)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(xdg))
+    inf_raw = _write_private(
+        tmp_path, "inf.json", '{"status": true, "data": {"net": 1e999}}'
+    )
+    with pytest.raises(
+        readiness.ReadinessError, match="FUNDS_RMS_CAPTURE_JSON_INVALID"
+    ):
+        readiness.pack_rms_capture(
+            inf_raw,
+            account_id=ACCOUNT,
+            retrieved_at=CAPTURE_TIME,
+            output_path=xdg / "swing-trading-ai-assistant" / "tmp" / "inf-cap.json",
+        )
+    with pytest.raises(readiness.ReadinessError, match="FUNDS_STATEMENT_JSON_INVALID"):
+        readiness._load_funds_statement_extract(
+            _write_private(tmp_path, "arr.json", "[1, 2]")
+        )
+
+
+def test_statement_binding_checklist_covers_canonical_and_mixed_errors(tmp_path):
+    os.chmod(tmp_path, 0o700)
+    evidence = readiness.synthetic_demo_fixture()[2]
+    cases = [
+        (
+            _statement_doc(component_inclusion=None),
+            "FUNDS_COMPONENT_INCLUSION_INVALID",
+        ),
+        (
+            _statement_doc(
+                payout_status="NONE", payout_resolved=True, payout_reference=None
+            ),
+            "FUNDS_PAYOUT_EVIDENCE_INVALID",
+        ),
+        (
+            _statement_doc(
+                payout_status="PENDING", payout_resolved=False, payout_reference=None
+            ),
+            "FUNDS_PAYOUT_EVIDENCE_INVALID",
+        ),
+        (
+            _statement_doc(
+                borrowed=None,
+                component_inclusion={"bogus-component": "NEITHER"},
+            ),
+            "FUNDS_COMPONENT_INCLUSION_INVALID",
+        ),
+    ]
+    for index, (doc, canonical_code) in enumerate(cases):
+        stmt, cap = _write_pair(tmp_path, doc, prefix=f"chk-{index}")
+        base = _snapshot()  # live utilisedpayout is 0 here
+        result = readiness.run_private_review(
+            tmp_path,
+            ledger_path=tmp_path / f"absent-{index}.json",
+            now=evidence.request_time,
+            funds_statement_path=stmt,
+            rms_capture_path=cap,
+            client_code_verifier=lambda _aid, cc: cc == CLIENT_CODE,
+            snapshot_reader=_live_reader_for(base),
+            market_builder=lambda **_kw: evidence,
+        )
+        report = result["report"]
+        assert report["assessment_status"] == "BLOCKED"
+        cash = report["cash"]["verified_cash"]
+        assert cash["usable_paise"] is None
+        rows = [
+            item
+            for item in report["evidence_checklist"]
+            if item.get("check") == "statement_binding"
+        ]
+        assert len(rows) == 1, (
+            index,
+            [r.get("check") for r in report["evidence_checklist"]],
+        )
+        row = rows[0]
+        assert row["status"] == "BLOCKED"
+        assert canonical_code in row["cause"]
+        codes_listed = {item["code"] for item in row["unresolved_inputs"]}
+        assert canonical_code in codes_listed
+        for b in cash["blockers"]:
+            if b.startswith("FUNDS_EVIDENCE_STATEMENT_") or b in {
+                "FUNDS_COMPONENT_INCLUSION_INVALID",
+                "FUNDS_PAYOUT_EVIDENCE_INVALID",
+            }:
+                assert b in codes_listed, (b, codes_listed)
+        for item in row["unresolved_inputs"]:
+            assert item["minimum_evidence"]
+        # No false PASS on cash metadata rows after failed binding.
+        by_check = {item["check"]: item for item in report["evidence_checklist"]}
+        for key in ("payout_semantics", "funds_semantics", "withdrawable_balance"):
+            assert by_check[key]["status"] == "BLOCKED", (index, key, by_check[key])
+        text = readiness.render_report_text(report)
+        assert "statement_binding" in text
+        assert canonical_code in text
+
+    # Opening proposal also carries complete statement_binding checklist.
+    stmt, cap = _write_pair(
+        tmp_path,
+        _statement_doc(
+            payout_status="NONE", payout_resolved=True, payout_reference=None
+        ),
+        prefix="prop-chk",
+    )
+    proposal = readiness.run_opening_proposal(
+        tmp_path,
+        opening_session="2026-12-18",
+        now=OBS,
+        snapshot_reader=lambda *_a: _snapshot(),
+        funds_statement_path=stmt,
+        rms_capture_path=cap,
+        client_code_verifier=lambda _aid, cc: cc == CLIENT_CODE,
+    )
+    assert proposal["status"] == "BLOCKED"
+    prop_rows = [
+        item
+        for item in proposal["cash_verification"]["checklist"]
+        if item.get("check") == "statement_binding"
+    ]
+    assert len(prop_rows) == 1
+    assert "FUNDS_PAYOUT_EVIDENCE_INVALID" in prop_rows[0]["cause"]
+    assert prop_rows[0]["minimum_evidence"]
+    for item in proposal["cash_verification"]["checklist"]:
+        if item["check"] == "payout_semantics":
+            assert item["status"] == "BLOCKED"
+
+
+def test_csv_and_json_inclusion_value_errors_have_identical_blocked_parity(tmp_path):
+    os.chmod(tmp_path, 0o700)
+    evidence = readiness.synthetic_demo_fixture()[2]
+    base = _snapshot()
+    json_stmt, cap = _write_pair(
+        tmp_path,
+        _statement_doc(blocked=None, component_inclusion={"borrowed": "MAYBE"}),
+        prefix="json-parity",
+    )
+    csv_stmt = _write_statement(
+        tmp_path,
+        _statement_doc(blocked="", component_inclusion="borrowed=MAYBE"),
+        name="csv-parity.csv",
+        fmt="csv",
+    )
+    reports = []
+    for index, stmt in enumerate((json_stmt, csv_stmt)):
+        reads = []
+        result = readiness.run_private_review(
+            tmp_path,
+            ledger_path=tmp_path / f"missing-{index}.json",
+            now=evidence.request_time,
+            funds_statement_path=stmt,
+            rms_capture_path=cap,
+            client_code_verifier=lambda _aid, cc: cc == CLIENT_CODE,
+            snapshot_reader=lambda _r, obs, _e, _reads=reads: (
+                _reads.append(1)
+                or replace(
+                    base,
+                    observed_at=obs or base.observed_at,
+                    funds=replace(
+                        base.funds,
+                        observed_at=(obs or base.observed_at).isoformat(),
+                    ),
+                )
+            ),
+            market_builder=lambda **_kw: evidence,
+        )
+        assert len(reads) == 2, (index, len(reads))
+        reports.append(result["report"])
+
+    for report in reports:
+        assert report["assessment_status"] == "BLOCKED"
+        blockers = set(report["blockers"])
+        assert "FUNDS_COMPONENT_INCLUSION_INVALID" in blockers
+        assert any("BLOCKED_MISSING" in b for b in blockers)
+        assert "OPENING_LEDGER_MISSING" in blockers
+        rows = [
+            item
+            for item in report["evidence_checklist"]
+            if item.get("check") == "statement_binding"
+        ]
+        assert len(rows) == 1
+        listed = {item["code"] for item in rows[0]["unresolved_inputs"]}
+        assert "FUNDS_COMPONENT_INCLUSION_INVALID" in listed
+        assert any("BLOCKED_MISSING" in code for code in listed)
 
 
 def test_ledger_one_paisa_mismatch_preserves_verified_cash(tmp_path):

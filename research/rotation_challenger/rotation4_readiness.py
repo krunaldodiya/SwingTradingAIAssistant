@@ -454,6 +454,22 @@ def _field_code(prefix: str, field: str) -> str:
 
 
 def _statement_minimum_evidence(code: str) -> str:
+    full_exact = {
+        "FUNDS_COMPONENT_INCLUSION_INVALID": (
+            "component_inclusion must map valid component names to "
+            "NEITHER/HEADLINE/WITHDRAWABLE/BOTH values"
+        ),
+        "FUNDS_PAYOUT_EVIDENCE_INVALID": (
+            "Payout fields must satisfy v2 rules: resolved=true with non-NONE "
+            "status and reference, or NONE with resolved=false and null reference"
+        ),
+        "PAYOUT_EVIDENCE_CONFLICT": (
+            "Payout disposition must match status: CANCELLED requires NEITHER "
+            "and NONE forbids a payout inclusion entry"
+        ),
+    }
+    if code in full_exact:
+        return full_exact[code]
     prefix = "FUNDS_EVIDENCE_STATEMENT_"
     suffix = code[len(prefix) :] if code.startswith(prefix) else code
     exact = {
@@ -462,15 +478,12 @@ def _statement_minimum_evidence(code: str) -> str:
         "AMOUNT_UNIT_INVALID": "Set amount_unit explicitly to INR (strings) or PAISE (integers)",
         "ACCOUNT_INVALID": "Set account_id to the registered local account alias format",
         "ACCOUNT_MISMATCH": "Use one account_id matching the statement, capture and reviewed account",
-        "CLIENT_CODE_INVALID": "Supply a non-blank trimmed printable client code (max 32 ASCII chars) or omit",
+        "CLIENT_CODE_INVALID": "Supply a non-blank non-space client code ([!-~]{1,32}) or omit",
         "CLIENT_CODE_MISMATCH": "Make all stated client codes agree with the reviewed account",
         "IDENTITY_MISMATCH": "Bind client code matching the registered account HMAC identity",
         "REFERENCE_INVALID": "Supply a non-blank trimmed statement reference label (1..200 ASCII chars)",
         "DATE_INVALID": "Supply statement_date as a real calendar date in YYYY-MM-DD format",
-        "STATEMENT_DATE_INVALID": "Supply statement_date as a real calendar date in YYYY-MM-DD format",
-        "STATEMENT_FUTURE": "Use a statement_date not after the review observation IST date",
         "FUTURE": "Use a statement_date not after the review observation IST date",
-        "STATEMENT_STALE": "Use a statement_date within 7 calendar days of observation IST date",
         "STALE": "Use a statement_date within 7 calendar days of observation IST date",
         "RMS_TIME_INVALID": "Supply timezone-aware ISO-8601 retrieved_at for the dated getRMS capture",
         "RMS_FUTURE": "Capture retrieved_at must not be after the snapshot observation time",
@@ -498,8 +511,6 @@ def _statement_minimum_evidence(code: str) -> str:
         return "Dated getRMS capture must have all 14 documented fields PRESENT and nonnegative"
     if "PAYOUT" in suffix:
         return "Dated Funds Withdrawn record with explicit status, resolution and reference per v2 rules"
-    if code in {"FUNDS_COMPONENT_INCLUSION_INVALID", "FUNDS_PAYOUT_EVIDENCE_INVALID"}:
-        return "Valid component_inclusion and payout fields under unchanged rotation4-funds-evidence@v2 rules"
     return "Same-account dated broker statement and getRMS evidence resolving this code"
 
 
@@ -1185,8 +1196,20 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
                 minimum_evidence=minimum_rms_evidence,
             )
         )
+    evidence_error_codes = set(funds.evidence_errors or ())
+    canonical_binder_codes = {
+        "FUNDS_COMPONENT_INCLUSION_INVALID",
+        "FUNDS_PAYOUT_EVIDENCE_INVALID",
+        "PAYOUT_EVIDENCE_CONFLICT",
+    }
     statement_codes = sorted(
-        {code for code in blockers if code.startswith("FUNDS_EVIDENCE_STATEMENT_")}
+        {
+            code
+            for code in evidence_error_codes
+            if code.startswith("FUNDS_EVIDENCE_STATEMENT_")
+            or code in canonical_binder_codes
+        }
+        | {code for code in blockers if code.startswith("FUNDS_EVIDENCE_STATEMENT_")}
     )
     if statement_codes:
         checklist.append(
@@ -1210,6 +1233,21 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
                 ],
             )
         )
+        domain_checks = {
+            "withdrawable_balance",
+            "payout_semantics",
+            "funds_semantics",
+            "evidence_binding",
+        }
+        for item in checklist:
+            if item.get("check") in domain_checks:
+                item["status"] = "BLOCKED"
+                prior = (
+                    str(item.get("cause") or "").split(",") if item.get("cause") else []
+                )
+                item["cause"] = ",".join(
+                    sorted((set(prior) | set(statement_codes)) - {""})
+                )
     checklist.append(
         _evidence_entry(
             "usable_cash_result",
@@ -7849,15 +7887,14 @@ def _apply_failed_funds_binding(
         else "funds-statement-unverified"
     )
     digest = str(resolution.get("digest") or "")
-    status = resolution.get("payout_status")
     funds = replace(
         snapshot.funds,
         statement_reference=f"{clean_label}#sha256:{digest}",
-        statement_date=statement_day.isoformat()
-        if isinstance(statement_day, date)
-        else None,
+        statement_date=(
+            statement_day.isoformat() if isinstance(statement_day, date) else None
+        ),
         evidence_schema=_FUNDS_EVIDENCE_V2,
-        payout_status=status if isinstance(status, str) else "UNKNOWN",
+        payout_status="UNKNOWN",
         payout_resolved=False,
         payout_reference=None,
         withdrawable_paise=None,
@@ -7980,6 +8017,13 @@ def _reject_json_constant(_value: str) -> Any:
     raise _NonFiniteJson
 
 
+def _json_finite_float(value: str) -> float:
+    result = float(value)
+    if not isfinite(result):
+        raise _NonFiniteJson
+    return result
+
+
 def _parse_json_strict(raw: bytes, duplicate_code: str, invalid_code: str) -> Any:
     try:
         text = raw.decode("utf-8")
@@ -7992,6 +8036,7 @@ def _parse_json_strict(raw: bytes, duplicate_code: str, invalid_code: str) -> An
             text,
             object_pairs_hook=_json_object_no_duplicates,
             parse_constant=_reject_json_constant,
+            parse_float=_json_finite_float,
         )
     except _DuplicateJsonKey:
         raise ReadinessError(duplicate_code) from None
@@ -8035,8 +8080,10 @@ def _private_input_stat_ok(info: os.stat_result) -> bool:
 
 def _read_private_bytes_input(path: Path, label: str) -> tuple[bytes, str]:
     """Read one owner-private 0600 regular file through an O_NOFOLLOW fd."""
-    path = Path(path)
-    _assert_no_symlink_components(path, "UNSAFE_PRIVATE_INPUT")
+    raw_path = Path(path)
+    if ".." in raw_path.parts:
+        raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+    path = _assert_no_symlink_components(raw_path, "UNSAFE_PRIVATE_INPUT")
     try:
         named_before = path.lstat()
     except OSError:
@@ -8115,9 +8162,14 @@ def _csv_statement_values(text: str) -> dict[str, Any]:
         zip(_STATEMENT_EXTRACT_KEYS, nonempty[1], strict=True)
     )
     raw_inc = values["component_inclusion"]
-    values["component_inclusion"] = (
-        {} if raw_inc == "" else _parse_csv_inclusion(str(raw_inc))
-    )
+    if raw_inc == "":
+        values["component_inclusion"] = {}
+    else:
+        try:
+            values["component_inclusion"] = _parse_csv_inclusion(str(raw_inc))
+        except ReadinessError:
+            # Value-grammar failures become binder evidence_errors like JSON.
+            values["component_inclusion"] = raw_inc
     raw_resolved = values["payout_resolved"]
     if raw_resolved == "true":
         values["payout_resolved"] = True
@@ -8135,19 +8187,19 @@ def _load_funds_statement_extract(path: Path) -> dict[str, Any]:
         raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID") from None
     if "\x00" in text:
         raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID")
-    if text.lstrip().startswith("{"):
+    if text.lstrip().startswith(("{", "[")):
         document = _parse_json_strict(
             raw, "FUNDS_STATEMENT_DUPLICATE_KEY", "FUNDS_STATEMENT_JSON_INVALID"
         )
         if not isinstance(document, dict):
             raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID")
-        if document.get("schema") != _STATEMENT_EXTRACT_SCHEMA or set(document) != set(
-            _STATEMENT_EXTRACT_KEYS
-        ):
+        if set(document) != set(_STATEMENT_EXTRACT_KEYS):
             raise ReadinessError("FUNDS_STATEMENT_KEYS_INVALID")
         values: dict[str, Any] = {key: document[key] for key in _STATEMENT_EXTRACT_KEYS}
     else:
         values = _csv_statement_values(text)
+    if values.get("schema") != _STATEMENT_EXTRACT_SCHEMA:
+        raise ReadinessError("FUNDS_STATEMENT_KEYS_INVALID")
     return {**values, "digest": digest}
 
 
