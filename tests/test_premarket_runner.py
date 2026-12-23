@@ -40,7 +40,7 @@ def _run(
     env = os.environ | {
         "SWING_REPO": str(repo),
         "SWING_STORAGE_ROOT": str(tmp_path / "data"),
-        "SWING_DESKTOP_CONFIG_DIR": str(tmp_path / "config"),
+        "SWING_RESEARCH_CONFIG_DIR": str(tmp_path / "config"),
         "SWING_DATE_OVERRIDE": "2026-12-01",
         "SWING_ENSURE_ENVIRONMENT": "1",
         # The synthetic repo has no src tree; existing tests use an explicit
@@ -69,7 +69,7 @@ def test_missing_cli_is_reported_without_a_partial_artifact(tmp_path: Path) -> N
     result = _run(repo, tmp_path)
     assert result.returncode == 78
     assert "premarket_unavailable" in result.stderr
-    assert not (tmp_path / "data" / "daily-scan" / "desktop").exists()
+    assert not (tmp_path / "data" / "daily-scan" / "premarket").exists()
 
 
 def test_closed_day_exit_four_is_a_successful_decision(tmp_path: Path) -> None:
@@ -83,12 +83,12 @@ def test_closed_day_exit_four_is_a_successful_decision(tmp_path: Path) -> None:
     assert "2026-12-01" in args
 
 
-def test_wrapper_creates_an_owner_only_desktop_directory(tmp_path: Path) -> None:
+def test_wrapper_creates_an_owner_only_premarket_directory(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     path = repo / ".venv" / "bin" / "market-data"
     path.write_text(
         "#!/usr/bin/env bash\n"
-        'mode=$(stat -c %a "$SWING_STORAGE_ROOT/daily-scan/desktop")\n'
+        'mode=$(stat -c %a "$SWING_STORAGE_ROOT/daily-scan/premarket")\n'
         'if [ "$mode" != "700" ]; then exit 9; fi\n'
         "exit 0\n"
     )
@@ -96,7 +96,7 @@ def test_wrapper_creates_an_owner_only_desktop_directory(tmp_path: Path) -> None
     result = _run(repo, tmp_path)
     assert result.returncode == 0, result.stderr
     assert (
-        tmp_path / "data" / "daily-scan" / "desktop"
+        tmp_path / "data" / "daily-scan" / "premarket"
     ).stat().st_mode & 0o777 == 0o700
 
 
@@ -105,7 +105,7 @@ def test_blocked_day_propagates_exit_three(tmp_path: Path) -> None:
     _market_data(repo, 3)
     result = _run(repo, tmp_path)
     assert result.returncode == 3
-    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    log = (tmp_path / "data" / "daily-scan" / "premarket" / "premarket.log").read_text()
     assert "premarket-brief" in log
 
 
@@ -170,7 +170,7 @@ def test_lease_busy_waits_until_free(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "data" / "args.txt").exists()
-    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    log = (tmp_path / "data" / "daily-scan" / "premarket" / "premarket.log").read_text()
     assert "storage-root lease busy; waiting up to 5s" in log
     assert "storage-root lease free; invoking brief" in log
 
@@ -189,7 +189,7 @@ def test_lease_busy_past_budget_still_invokes_the_cli(tmp_path: Path) -> None:
 
     assert result.returncode == 3
     assert (tmp_path / "data" / "args.txt").exists()
-    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    log = (tmp_path / "data" / "daily-scan" / "premarket" / "premarket.log").read_text()
     assert "still busy after 0s; invoking brief for an explicit BLOCKED record" in log
     assert "premarket-brief" in log
 
@@ -205,7 +205,7 @@ def test_free_lease_skips_the_wait(tmp_path: Path) -> None:
     )
 
     assert result.returncode == 0, result.stderr
-    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    log = (tmp_path / "data" / "daily-scan" / "premarket" / "premarket.log").read_text()
     assert "storage-root lease busy" not in log
 
 
@@ -224,7 +224,7 @@ def test_default_lease_probe_accepts_an_unlocked_root(tmp_path: Path) -> None:
     )
 
     assert result.returncode == 0, result.stderr
-    log = (tmp_path / "data" / "daily-scan" / "desktop" / "premarket.log").read_text()
+    log = (tmp_path / "data" / "daily-scan" / "premarket" / "premarket.log").read_text()
     assert "storage-root lease busy" not in log
 
 

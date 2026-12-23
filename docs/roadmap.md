@@ -1,6 +1,72 @@
-# Initial Roadmap
+# Swing research product roadmap
 
-## Current priority: first usable stock research release
+## Delivery roadmap
+
+Owner direction · 23 December 2026. Work on **1 milestone at a time**. Start each with a scoped PRD and acceptance evidence. Update this map with the decision, limits and issue link as each milestone closes. Group related fixes, obtain independent review, then verify required hosted checks, merge and any required OCI publication before moving on. GitHub Project owns live status. The dated checkpoints below preserve earlier decisions.
+
+**Current priority** — Phase 1. Next, determine which dated broker funds inputs can be obtained through authorized read-only sources, what still requires a statement and how stale or missing evidence blocks sizing. The web platform decision is recorded now. Building it is a later milestone.
+
+### Phase 1 — Verified daily portfolio review
+
+[Portfolio assessments #561](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/561) · [Readiness PRD](prd/2026-12-21-rotation4-portfolio-readiness.md) · [Quantity acceptance cases](prd/2026-12-20-verified-portfolio-quantities.md)
+
+| Step | Outcome and evidence | State |
+|---|---|---|
+| 1.1 | Reconcile headline, withdrawable and settled own funds. Reject ambiguous payouts and stale rechecks. | Synthetic tests passed, #575 merged |
+| 1.2 | Automate supported statement inputs and show precisely which private evidence remains necessary. Verify against a dated account statement. | Next |
+| 1.3 | Separate manual lots and instructions from strategy fills. Support transition to a dedicated account with a confirmed opening inventory. | Partial |
+| 1.4 | Reconcile GTT status, commitments, pending orders and settlement, including ambiguous fills. | Open |
+| 1.5 | Prove corporate-action coverage including revisions, cancellations and event-free dates. | Open |
+| 1.6 | Recover 253 verified reference closes for 252 returns. Reproduce volatility decisions without future data. | Open |
+| 1.7 | Verify fresh quotes, trading status, limits and participation at decision time. | Open |
+| 1.8 | Initialize the persistent ledger once with 100% of verified delivery cash in 4 equal allocations. Rotate 1 per eligible session from any start day. Reconcile deposits and withdrawals once. | Implementation exists, private initialization pending |
+| 1.9 | Complete Q11 close, next pre-open, open and closed-day observations. The blocked open observation is partial evidence. | Open |
+| 1.10 | Review all holdings and candidates on demand using the latest completed scan. Show buy, add, hold, trim or exit, quantities, resulting positions, expiry and reasons. Keep unverified quantities unavailable. | Blocked on evidence |
+
+### Phase 2 — Historical reliability
+
+[Historical audit](../research/rotation_challenger/HISTORICAL_DATA_FEASIBILITY_AUDIT_2026-12-21.md) · [Long-horizon PRD](prd/2026-12-15-long-horizon-swing-research-prd.md)
+
+- **2.1 Delivered** — #574 inventoried the archives. The frozen 2015–2026 baseline is exploratory. Reliable 2010–2026 evaluation remains blocked.
+- **2.2–2.3** — Prove Nifty 200 and 500 membership for each scored session from 2015, then recover 2010–2014 rosters with announcement and effective dates.
+- **2.4–2.6** — Reconcile corporate actions, terminal proceeds, delistings, security succession, calendars, sector and industry history. Preserve unknowns and dated sources.
+- **2.7–2.8** — Backfill verified prices, breadth, liquidity and total-return benchmarks with warm-up. Reproduce the frozen baseline before extending all supported profiles, rotation variants and the full-history pooled comparison. Show continuous and independent ₹10 lakh annual resets, monthly P&L, both costs and partial years.
+- **2.9** — Require admissible walk-forward evidence with 5 development years, 1 validation year and at least 10 complete scored years, preferably 15. Do not count previously examined history as untouched.
+
+### Phase 3 — Selection, returns and downside
+
+- **3.1–3.2** — Build on #568 scanner findings. Test selection, entry timing and confirmation independently against frozen Rotation-4. Count missed winners and unfilled orders.
+- **3.3–3.5** — Test exits, profit taking, trims, retention, replacements, losing years and recovery time. Include open holdings in losing-month attribution.
+- **3.6–3.8** — Compare risk-aware sizing and pooled deployment under matched exposure and costs. Keep company financial evidence separate from active swing scoring. Revisit [V5 #560](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/560) only after its failed validation is resolved.
+
+Research reference, corrected Nifty 500 at standard costs: 14.83% CAGR, 46.69% win rate and 26.19% maximum drawdown. No promotion. Target ≥15% CAGR, meaningful win-rate improvement, ≤25% drawdown and 95–100% actual investment when justified. Count fills, not reservations. Track positive years and 1%, 2% and 5% thresholds. Do not force trades or loosen the risk ceiling. Report stressed costs, benchmarks and uncertainty.
+
+### Phase 4 — Market awareness
+
+[News and events #571](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/571) · Future research.
+Test company disclosures, news sentiment, global markets, currencies, rates, crude, geopolitical events, institutional flows, market breadth and sector contagion. Distinguish direct exposure from peer effects. Compare overnight, pre-open and intraday evidence at feasible prices. Include existing holdings, contrary evidence, missed rebounds and abstention. No new live signal.
+
+### Phase 5 — Continuous improvement
+
+[Signal monitoring #567](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/567) · Future research.
+Retain dated predictions and abstentions, measure false alarms, missed opportunities and deterioration across regimes. Evaluate challengers independently on frozen inputs. Record negative results. Require review and owner approval for a policy change. No automatic promotion.
+
+### Phase 6 — Assisted execution
+
+Future, separately authorized. Verify broker permissions and registered IP, present the exact basket and require explicit approval. Simulate stale prices, duplicates, rejections, partial fills, cancellation, stop controls and restart recovery. Reconcile broker receipts, ownership and final positions before considering real execution. A research review grants no order authority.
+
+### Phase 7 — Authenticated Docker web app
+
+[Web epic #457](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457) · [Web application PRD](prd/2026-12-23-swing-web-app.md) · Planned.
+Start with Django login and a retained research browser using Inertia, React, Vite and Tailwind in Docker Compose. Then add daily research, watchlists, comparison, data coverage and controlled jobs, private portfolio views, paper and backtest reporting, and qualified intelligence. Use Anthropic’s `frontend-design` skill and screenshot review. Keep shared engine, CLI and MCP contracts intact.
+
+**Independent qualification** — [G09 #332](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/332) remains open pending external evidence. Track its required observations separately from the web project.
+
+## Earlier release checkpoints
+
+## Historical first-release priority
+
+Historical scope follows. The [delivery roadmap](#delivery-roadmap) above governs current sequencing.
 
 Accepted owner direction, October 6, 2026: finish a usable swing-research tool for
 an admitted point-in-time Nifty 100 selection or an explicitly supplied supported
@@ -27,12 +93,7 @@ observation (#570). All results are exploratory reconstructed history where not
 otherwise verified; no strategy promotion, default switch, scheduled-paper,
 broker or live-trading change occurred, and trading remains disabled.
 
-Remaining open work: #561 verified real-account evidence/Q11 observations and
-verified quantities; full-history pooled replay beyond the first-batch scope
-delivered by #564; #560 swing-growth-v5 evidence, review and PR merge; #473
-desktop Phase 3B–3D launchers/downloads and comparison; #457 later desktop
-phases; #332 G09 external prerequisites; #567 future research backlog. Closed
-issue #469 has Project status **Done**.
+For outstanding work see the [delivery roadmap](#delivery-roadmap).
 
 ### Finite first-use checklist
 

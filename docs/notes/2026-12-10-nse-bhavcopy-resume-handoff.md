@@ -96,7 +96,7 @@ Only after the live path is NSE-backed and verified:
 - research target 17:30 IST with capture-receipt readiness;
 - remove/disable the pre-market timer;
 - post-market becomes the primary view;
-- update canonical 20:00 rule, systemd units, installer, desktop time gates, workflow docs, tests.
+- update canonical 20:00 rule, systemd units, installer, workflow docs, tests.
 
 Then measure live NSE scan runtime and update `tool-performance-comparison.md`.
 

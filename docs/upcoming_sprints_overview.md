@@ -1,8 +1,13 @@
 # Upcoming Sprints Overview
 
-## Current priority: first usable stock research release
+[7-phase delivery roadmap](roadmap.md#delivery-roadmap) · [Private web app requirements](prd/2026-12-23-swing-web-app.md)
 
-The [current roadmap](roadmap.md#current-priority-first-usable-stock-research-release)
+The planned browser interface uses Django sessions, Inertia, React and Docker Compose. The CLI and MCP remain available. The web app is not yet shipped.
+
+
+## Historical first-release priority
+
+The [original roadmap](roadmap.md#historical-first-release-priority)
 owns the finite first-use checklist and dependency order under the October 6
 [accepted owner direction](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/274#issuecomment-6018542831)
 and [Issue #276](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/276).

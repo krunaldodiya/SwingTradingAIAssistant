@@ -97,7 +97,7 @@ Ships only after the live path is NSE-backed and verified:
 - bounded retries, then explicit `CAPTURE_INCOMPLETE`;
 - remove or disable the separate pre-market timer;
 - post-market is the primary view of the same after-close run;
-- update the canonical 20:00 rule, systemd units, installer, desktop time gates,
+- update the canonical 20:00 rule, systemd units, installer,
   workflow docs, and tests;
 - keep backup and ledger-sync timers unchanged.
 
