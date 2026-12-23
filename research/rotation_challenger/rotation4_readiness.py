@@ -1510,8 +1510,11 @@ def _proposal_payload(
     external_gtts: Sequence[Mapping[str, Any]],
     ambiguous_holdings: Sequence[Mapping[str, Any]],
     source_receipts: Sequence[str],
+    *,
+    account_mode: str = "SHARED",
+    transition_from: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "schema": "rotation4-opening-proposal@v1",
         "account_id": account_id,
         "opening_session": opening_session,
@@ -1531,6 +1534,46 @@ def _proposal_payload(
         if cash_verification.get("usable_paise") is not None and not ambiguous_holdings
         else "BLOCKED",
     }
+    if account_mode != "SHARED":
+        payload["account_mode"] = account_mode
+    if transition_from is not None:
+        payload["transition_from"] = copy.deepcopy(dict(transition_from))
+    return payload
+
+
+_TRANSITION_PROVENANCE_KEYS = frozenset(
+    {
+        "source_account_id",
+        "source_opening_session",
+        "source_ledger_sha256",
+        "source_proposal_digest",
+    }
+)
+
+
+def _validate_transition_provenance(account_id: str, transition_from: Any) -> None:
+    if not isinstance(transition_from, Mapping) or set(transition_from) != (
+        _TRANSITION_PROVENANCE_KEYS
+    ):
+        raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
+    source_account_id = transition_from.get("source_account_id")
+    if (
+        not isinstance(source_account_id, str)
+        or not source_account_id.strip()
+        or source_account_id != source_account_id.strip()
+    ):
+        raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
+    source_session = transition_from.get("source_opening_session")
+    if not isinstance(source_session, str):
+        raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
+    try:
+        _date_parse(source_session, "source_opening_session")
+    except ReadinessError as exc:
+        raise ReadinessError("TRANSITION_PROVENANCE_INVALID") from exc
+    for field in ("source_ledger_sha256", "source_proposal_digest"):
+        value = transition_from.get(field)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
 
 
 def propose_opening_inventory(  # noqa: C901
@@ -1545,8 +1588,17 @@ def propose_opening_inventory(  # noqa: C901
     ambiguous_fills: Sequence[Mapping[str, Any]] = (),
     source_receipts: Sequence[str] = (),
     policy_version: str = POLICY_VERSION,
+    account_mode: str = "SHARED",
+    transition_from: Mapping[str, Any] | None = None,
+    extra_blockers: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Propose the one-time opening inventory for owner confirmation."""
+    if account_mode not in {"SHARED", "DEDICATED"}:
+        raise ReadinessError("ACCOUNT_MODE_INVALID")
+    if transition_from is not None:
+        _validate_transition_provenance(account_id, transition_from)
+        if account_mode != "DEDICATED":
+            raise ReadinessError("TRANSITION_REQUIRES_DEDICATED_MODE")
     _date_parse(opening_session, "opening_session")
     snapshot_check = verify_snapshot(snapshot, expected_account_id or account_id)
     blockers = list(snapshot_check["blockers"])
@@ -1686,6 +1738,19 @@ def propose_opening_inventory(  # noqa: C901
             blockers.append("GTT_WITHOUT_EXTERNAL_HOLDING")
         elif locked > external_qty:
             blockers.append("GTT_EXCEEDS_EXTERNAL_HOLDING")
+    if account_mode == "DEDICATED":
+        if external:
+            blockers.append("DEDICATED_EXTERNAL_HOLDINGS_PRESENT")
+        if any(
+            row.get("active") is True or row.get("status") not in TERMINAL_GTT_STATUSES
+            for row in snapshot_check["gtt_rows"]
+        ):
+            blockers.append("DEDICATED_ACTIVE_GTT_PRESENT")
+    if (
+        transition_from is not None
+        and transition_from["source_account_id"] == account_id
+    ):
+        blockers.append("TRANSITION_SOURCE_ACCOUNT_SAME")
     cash = snapshot_check["cash"]
     payload = _proposal_payload(
         account_id,
@@ -1698,8 +1763,11 @@ def propose_opening_inventory(  # noqa: C901
         gtts,
         ambiguous,
         source_receipts,
+        account_mode=account_mode,
+        transition_from=transition_from,
     )
-    payload["blockers"] = sorted(set(blockers) | set(cash["blockers"]))
+    extra = {item for item in extra_blockers if isinstance(item, str)}
+    payload["blockers"] = sorted(set(blockers) | extra | set(cash["blockers"]))
     payload["snapshot_digest"] = snapshot.digest()
     payload["status"] = (
         "BLOCKED" if payload["blockers"] else "AWAITING_OWNER_CONFIRMATION"
@@ -1754,6 +1822,7 @@ def _validate_confirmed_proposal(proposal: Mapping[str, Any]) -> None:  # noqa: 
     for field in ("strategy_assignments", "external_holdings", "external_gtts"):
         if not isinstance(proposal.get(field), list):
             raise ReadinessError("PROPOSAL_SECTION_INVALID", field)
+    seen_opening_lot_ids: set[str] = set()
     for item in proposal["strategy_assignments"]:
         if (
             not isinstance(item, Mapping)
@@ -1766,6 +1835,9 @@ def _validate_confirmed_proposal(proposal: Mapping[str, Any]) -> None:  # noqa: 
             or item["shares"] <= 0
         ):
             raise ReadinessError("INVALID_OPENING_ASSIGNMENT")
+        if item["lot_id"] in seen_opening_lot_ids:
+            raise ReadinessError("INVALID_OPENING_ASSIGNMENT")
+        seen_opening_lot_ids.add(item["lot_id"])
     for item in proposal["external_holdings"]:
         if (
             not isinstance(item, Mapping)
@@ -1777,6 +1849,21 @@ def _validate_confirmed_proposal(proposal: Mapping[str, Any]) -> None:  # noqa: 
             or item["shares"] <= 0
         ):
             raise ReadinessError("INVALID_EXTERNAL_HOLDING")
+        if item["lot_id"] in seen_opening_lot_ids:
+            raise ReadinessError("INVALID_OPENING_ASSIGNMENT")
+        seen_opening_lot_ids.add(item["lot_id"])
+    mode = proposal.get("account_mode", "SHARED")
+    if not isinstance(mode, str) or mode not in {"SHARED", "DEDICATED"}:
+        raise ReadinessError("ACCOUNT_MODE_INVALID")
+    transition_from = proposal.get("transition_from")
+    if transition_from is not None:
+        if mode != "DEDICATED":
+            raise ReadinessError("TRANSITION_REQUIRES_DEDICATED_MODE")
+        _validate_transition_provenance(proposal["account_id"], transition_from)
+        if transition_from["source_account_id"] == proposal["account_id"]:
+            raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
+    if mode == "DEDICATED" and proposal["external_holdings"]:
+        raise ReadinessError("DEDICATED_EXTERNAL_HOLDINGS_INVALID")
 
 
 @dataclass(frozen=True)
@@ -1964,6 +2051,10 @@ def initialize_ledger(
             "cash_change_events": [],
             "revision": 0,
         }
+        if proposal.get("account_mode", "SHARED") != "SHARED":
+            ledger["account_mode"] = proposal["account_mode"]
+        if proposal.get("transition_from") is not None:
+            ledger["transition_from"] = copy.deepcopy(proposal["transition_from"])
         _ledger_validate(ledger)
         _write_ledger_unlocked(path, ledger)
         return ledger
@@ -2025,10 +2116,20 @@ def _write_ledger_unlocked(path: Path, ledger: Mapping[str, Any]) -> None:
         raise
 
 
-def save_ledger(path: Path, ledger: Mapping[str, Any]) -> None:
+def save_ledger(
+    path: Path, ledger: Mapping[str, Any], *, expected_digest: str | None = None
+) -> None:
     """Atomic private JSON write (0600, fsync file + directory)."""
     path = Path(path)
+    if expected_digest is not None and path.is_symlink():
+        raise ReadinessError("LEDGER_CONCURRENT_MODIFICATION")
     with _ledger_lock(path):
+        if expected_digest is not None:
+            if path.is_symlink() or not path.is_file():
+                raise ReadinessError("LEDGER_CONCURRENT_MODIFICATION")
+            current = load_ledger(path)
+            if canonical_digest(current) != expected_digest:
+                raise ReadinessError("LEDGER_CONCURRENT_MODIFICATION")
         _write_ledger_unlocked(path, ledger)
 
 
@@ -2105,10 +2206,126 @@ def allocation_totals(ledger: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _trade_reported_day(row: Mapping[str, Any]) -> date | None:
+    value = row.get("reported_at")
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        kind, parsed = _parse_broker_timestamp(value, "trade reported_at")
+    except ReadinessError:
+        return None
+    if kind == "date":
+        return parsed
+    if kind == "datetime":
+        return parsed.astimezone(IST).date()
+    return None
+
+
+def _strategy_trade_ids(ledger: Mapping[str, Any] | None) -> set[str]:
+    processed = (ledger or {}).get("processed_fills", {})
+    if not isinstance(processed, Mapping):
+        return set()
+    ids = {str(key) for key in processed}
+    for value in processed.values():
+        if not isinstance(value, Mapping):
+            continue
+        fill = value.get("fill")
+        if isinstance(fill, Mapping):
+            fill_id = fill.get("fill_id")
+            if fill_id not in (None, ""):
+                ids.add(str(fill_id))
+    return ids
+
+
+def _external_trade_ids(ledger: Mapping[str, Any] | None) -> set[str]:
+    events = (ledger or {}).get("external_events", [])
+    if not isinstance(events, (list, tuple)):
+        return set()
+    return {
+        event["trade_id"]
+        for event in events
+        if isinstance(event, Mapping)
+        and isinstance(event.get("trade_id"), str)
+        and event.get("trade_id")
+    }
+
+
+def _ledger_opening_day(ledger: Mapping[str, Any] | None) -> date | None:
+    raw = (ledger or {}).get("opening_session")
+    if not isinstance(raw, str):
+        return None
+    try:
+        return _date_parse(raw, "opening_session")
+    except ReadinessError:
+        return None
+
+
+def _row_classification(
+    row: Mapping[str, Any],
+    *,
+    strategy_ids: set[str],
+    external_ids: set[str],
+    ownership_conflicts: set[str],
+    opening_day: date | None,
+) -> str:
+    trade_id = str(row.get("trade_id") or "")
+    if trade_id in ownership_conflicts:
+        return "CONFLICT"
+    if trade_id in strategy_ids:
+        return "STRATEGY"
+    if trade_id in external_ids:
+        return "EXTERNAL"
+    day = _trade_reported_day(row)
+    if opening_day is not None and day is not None and day < opening_day:
+        return "PRE_OPENING"
+    return "UNATTRIBUTED"
+
+
+def _classify_broker_trades(
+    ledger: Mapping[str, Any] | None, snapshot: BrokerSnapshot
+) -> dict[str, Any]:
+    strategy_ids = _strategy_trade_ids(ledger)
+    external_ids = _external_trade_ids(ledger)
+    ownership_conflicts = sorted(strategy_ids & external_ids)
+    opening_day = _ledger_opening_day(ledger)
+    rows: list[dict[str, Any]] = []
+    if snapshot.trades.status == "OK" and snapshot.trades.pagination_complete:
+        rows = [
+            {
+                "trade_id": str(row.get("trade_id") or ""),
+                "order_id": row.get("order_id"),
+                "symbol": row.get("symbol"),
+                "side": row.get("side"),
+                "quantity": row.get("quantity"),
+                "classification": _row_classification(
+                    row,
+                    strategy_ids=strategy_ids,
+                    external_ids=external_ids,
+                    ownership_conflicts=set(ownership_conflicts),
+                    opening_day=opening_day,
+                ),
+            }
+            for row in snapshot.trades.rows
+            if isinstance(row, Mapping)
+        ]
+    counts = Counter(row["classification"] for row in rows)
+    return {
+        "trades_status": snapshot.trades.status,
+        "strategy_count": counts.get("STRATEGY", 0),
+        "external_count": counts.get("EXTERNAL", 0),
+        "unattributed_count": counts.get("UNATTRIBUTED", 0),
+        "conflict_count": counts.get("CONFLICT", 0),
+        "ownership_conflict": bool(ownership_conflicts),
+        "unattributed": counts.get("UNATTRIBUTED", 0) > 0,
+        "trades": rows,
+    }
+
+
 def reconcile_ledger_to_snapshot(  # noqa: C901
     ledger: Mapping[str, Any], snapshot: BrokerSnapshot
 ) -> dict[str, Any]:
     snapshot_check = verify_snapshot(snapshot, ledger["account_id"])
+    manual_activity = _classify_broker_trades(ledger, snapshot)
     totals = allocation_totals(ledger)
     broker_holdings = snapshot_check["holdings_by_symbol"]
     differences: list[dict[str, Any]] = []
@@ -2229,6 +2446,10 @@ def reconcile_ledger_to_snapshot(  # noqa: C901
         blockers.append("ISSUER_RECONCILIATION_REQUIRED")
     if unrecorded_gtts:
         blockers.append("UNRECORDED_ACTIVE_GTT")
+    if manual_activity["ownership_conflict"]:
+        blockers.append("TRADE_OWNERSHIP_CONFLICT")
+    if manual_activity["unattributed"]:
+        blockers.append("UNRECONCILED_MANUAL_TRADES_PRESENT")
     return {
         "status": "VERIFIED" if not blockers else "BLOCKED",
         "blockers": sorted(set(blockers)),
@@ -2237,6 +2458,7 @@ def reconcile_ledger_to_snapshot(  # noqa: C901
         "cash_difference_paise": cash_difference,
         "issuer_overlaps": issuer_overlaps,
         "unrecorded_active_gtts": unrecorded_gtts,
+        "manual_activity": manual_activity,
         "totals": totals,
     }
 
@@ -2364,6 +2586,18 @@ def strategy_shares(ledger: Mapping[str, Any], allocation: str, symbol: str) -> 
     )
 
 
+def _lot_id_in_use(ledger: Mapping[str, Any], lot_id: str) -> bool:
+    for field in ("strategy_lots", "external_holdings"):
+        lots = ledger.get(field, [])
+        if not isinstance(lots, (list, tuple)):
+            continue
+        if any(
+            isinstance(lot, Mapping) and lot.get("lot_id") == lot_id for lot in lots
+        ):
+            return True
+    return False
+
+
 def reconcile_fill(  # noqa: C901
     ledger: dict[str, Any],
     fill: Mapping[str, Any],
@@ -2372,6 +2606,14 @@ def reconcile_fill(  # noqa: C901
     fill_id = fill.get("fill_id")
     if not isinstance(fill_id, str) or not fill_id.strip():
         raise ReadinessError("INVALID_FILL_ID")
+    if "lot_id" in fill and fill["lot_id"] is not None:
+        lot_id_value = fill["lot_id"]
+        if (
+            not isinstance(lot_id_value, str)
+            or not lot_id_value.strip()
+            or lot_id_value != lot_id_value.strip()
+        ):
+            raise ReadinessError("INVALID_FILL_LOT_ID")
     processed = ledger["processed_fills"]
     digest = canonical_digest(dict(fill))
     if fill_id in processed:
@@ -2422,6 +2664,12 @@ def reconcile_fill(  # noqa: C901
         else "reconciled_fill"
     )
     if order["side"] == "BUY":
+        resolved_lot_id = (
+            fill["lot_id"] if fill.get("lot_id") is not None else f"fill:{fill_id}"
+        )
+        if _lot_id_in_use(ledger, resolved_lot_id):
+            raise ReadinessError("LOT_ID_CONFLICT")
+    if order["side"] == "BUY":
         reservation_for_order = _order_reservation_paise(order)
         available_cash = (
             int(book["cash_paise"])
@@ -2431,7 +2679,7 @@ def reconcile_fill(  # noqa: C901
         if available_cash < net_cash:
             raise ReadinessError("INSUFFICIENT_SETTLED_CASH", fill_id)
         book["cash_paise"] -= net_cash
-        lot_id = fill.get("lot_id") or f"fill:{fill_id}"
+        lot_id = fill["lot_id"] if fill.get("lot_id") is not None else f"fill:{fill_id}"
         ledger["strategy_lots"].append(
             {
                 "lot_id": lot_id,
@@ -2616,6 +2864,15 @@ def reconcile_manual_strategy_trade(  # noqa: C901
         or not source_receipt.strip()
     ):
         raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID")
+    external_trade_ids = {
+        event["trade_id"]
+        for event in ledger.get("external_events", [])
+        if isinstance(event, Mapping)
+        and isinstance(event.get("trade_id"), str)
+        and event.get("trade_id").strip()
+    }
+    if trade_id in external_trade_ids:
+        raise ReadinessError("TRADE_OWNERSHIP_CONFLICT")
     reported = trade.get("reported_at")
     reported_day: date | None = None
     if reported is not None:
@@ -2966,70 +3223,582 @@ def settle_pending_sale(
     raise ReadinessError("PENDING_SALE_NOT_FOUND", fill_id)
 
 
-def apply_external_activity(
-    ledger: dict[str, Any], activity: Mapping[str, Any]
-) -> dict[str, Any]:
-    """Acknowledge an externally managed manual trade without touching strategy lots."""
+def _external_event_id(activity: Mapping[str, Any]) -> str:
     event_id = activity.get("event_id")
     if not isinstance(event_id, str) or not event_id.strip():
         raise ReadinessError("EXTERNAL_EVENT_ID_MISSING")
-    digest = canonical_digest(dict(activity))
-    processed = ledger.setdefault("processed_external_events", {})
-    if event_id in processed:
-        if processed[event_id].get("digest") != digest:
-            raise ReadinessError("DUPLICATE_EXTERNAL_EVENT_CONFLICT", event_id)
-        return {"status": "DUPLICATE_EXTERNAL_EVENT_IGNORED", "event_id": event_id}
+    return event_id
+
+
+def _validate_external_activity_fields(
+    activity: Mapping[str, Any],
+) -> tuple[str, str, str, int, str]:
     if activity.get("managed_by") != "EXTERNAL":
         raise ReadinessError("EXTERNAL_ACTIVITY_REQUIRES_EXTERNAL_OWNER")
     side = str(activity.get("side", "")).upper()
     symbol = activity.get("symbol")
     isin = activity.get("isin")
     shares = activity.get("shares")
-    if (
-        side not in {"BUY", "SELL"}
-        or not isinstance(symbol, str)
-        or not valid_isin(isin)
-        or type(shares) is not int
-        or shares <= 0
-        or not isinstance(activity.get("source_receipt"), str)
-        or not activity["source_receipt"].strip()
-    ):
+    source_receipt = activity.get("source_receipt")
+    if side not in {"BUY", "SELL"} or not isinstance(symbol, str) or not symbol.strip():
         raise ReadinessError("INVALID_EXTERNAL_ACTIVITY")
-    existing = [
-        lot
-        for lot in ledger["external_holdings"]
-        if lot["symbol"] == symbol and lot["isin"] == isin
-    ]
-    held = sum(int(lot["shares"]) for lot in existing)
-    if side == "SELL":
-        if held < shares:
-            raise ReadinessError("EXTERNAL_SELL_EXCEEDS_EXTERNAL_HOLDINGS")
-        remaining = shares
-        for lot in sorted(existing, key=lambda row: row.get("lot_id", "")):
-            take = min(remaining, int(lot["shares"]))
-            lot["shares"] -= take
-            remaining -= take
-            if remaining == 0:
-                break
-        ledger["external_holdings"] = [
-            lot for lot in ledger["external_holdings"] if int(lot.get("shares", 0)) > 0
-        ]
-    else:
-        ledger["external_holdings"].append(
+    if not valid_isin(isin) or type(shares) is not int or shares <= 0:
+        raise ReadinessError("INVALID_EXTERNAL_ACTIVITY")
+    if not isinstance(source_receipt, str) or not source_receipt.strip():
+        raise ReadinessError("INVALID_EXTERNAL_ACTIVITY")
+    if "lot_id" in activity and activity["lot_id"] is not None:
+        lot_id_value = activity["lot_id"]
+        if not isinstance(lot_id_value, str) or not lot_id_value.strip():
+            raise ReadinessError("INVALID_EXTERNAL_ACTIVITY")
+    return side, symbol, str(isin), shares, source_receipt
+
+
+def _apply_external_lot_delta(
+    external_lots: Sequence[Mapping[str, Any]],
+    activity: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    event_id = _external_event_id(activity)
+    side, symbol, isin, shares, source_receipt = _validate_external_activity_fields(
+        activity
+    )
+    copied = copy.deepcopy([dict(lot) for lot in external_lots])
+    if side == "BUY":
+        lot_id = (
+            activity["lot_id"]
+            if activity.get("lot_id") is not None
+            else f"external:{event_id}"
+        )
+        if any(lot.get("lot_id") == lot_id for lot in copied):
+            raise ReadinessError("EXTERNAL_LOT_ID_CONFLICT")
+        copied.append(
             {
-                "lot_id": activity.get("lot_id") or f"external:{event_id}",
+                "lot_id": lot_id,
                 "symbol": symbol,
                 "isin": isin,
                 "shares": shares,
                 "managed_by": "EXTERNAL",
                 "origin": "reconciled_external_trade",
-                "source_receipt": activity["source_receipt"],
+                "source_receipt": source_receipt,
             }
         )
-    processed[event_id] = {"digest": digest, "side": side, "shares": shares}
-    ledger.setdefault("external_events", []).append(dict(activity))
-    ledger["revision"] = int(ledger.get("revision", 0)) + 1
+        return copied
+    matching_indices = [
+        index
+        for index, lot in enumerate(copied)
+        if lot.get("symbol") == symbol and lot.get("isin") == isin
+    ]
+    held = sum(int(copied[index]["shares"]) for index in matching_indices)
+    if held < shares:
+        raise ReadinessError("EXTERNAL_SELL_EXCEEDS_EXTERNAL_HOLDINGS")
+    remaining = shares
+    for index in sorted(
+        matching_indices, key=lambda idx: str(copied[idx].get("lot_id", ""))
+    ):
+        take = min(remaining, int(copied[index]["shares"]))
+        copied[index]["shares"] = int(copied[index]["shares"]) - take
+        remaining -= take
+        if remaining == 0:
+            break
+    return [lot for lot in copied if int(lot.get("shares", 0)) > 0]
+
+
+def apply_external_activity(
+    ledger: dict[str, Any], activity: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Acknowledge an externally managed manual trade without touching strategy lots."""
+    event_id = _external_event_id(activity)
+    candidate = copy.deepcopy(ledger)
+    digest = canonical_digest(dict(activity))
+    processed = candidate.setdefault("processed_external_events", {})
+    if event_id in processed:
+        if processed[event_id].get("digest") != digest:
+            raise ReadinessError("DUPLICATE_EXTERNAL_EVENT_CONFLICT")
+        return {"status": "DUPLICATE_EXTERNAL_EVENT_IGNORED", "event_id": event_id}
+    side = str(activity.get("side", "")).upper()
+    new_external = _apply_external_lot_delta(
+        candidate.get("external_holdings", []), activity
+    )
+    if side == "BUY":
+        lot_id = (
+            activity["lot_id"]
+            if activity.get("lot_id") is not None
+            else f"external:{event_id}"
+        )
+        if any(
+            isinstance(lot, Mapping) and lot.get("lot_id") == lot_id
+            for lot in candidate.get("strategy_lots", [])
+        ):
+            raise ReadinessError("EXTERNAL_LOT_ID_CONFLICT")
+    candidate["external_holdings"] = new_external
+    candidate.setdefault("external_events", []).append(dict(activity))
+    processed[event_id] = {
+        "digest": digest,
+        "side": side,
+        "shares": activity.get("shares"),
+    }
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    ledger.clear()
+    ledger.update(candidate)
     return {"status": "EXTERNAL_ACTIVITY_APPLIED", "event_id": event_id}
+
+
+def _external_trade_request(
+    ledger: Mapping[str, Any],
+    trade_id: Any,
+    source_receipt: Any,
+    request_time: datetime,
+) -> datetime:
+    if ledger.get("account_mode", "SHARED") == "DEDICATED":
+        raise ReadinessError("EXTERNAL_TRADE_ON_DEDICATED_ACCOUNT")
+    if (
+        not isinstance(trade_id, str)
+        or not trade_id.strip()
+        or trade_id != trade_id.strip()
+        or not isinstance(source_receipt, str)
+        or not source_receipt.strip()
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_EVIDENCE_INVALID")
+    return _now_aware(request_time, "request_time")
+
+
+def _external_trade_rows_are_mappings(section: SectionRead) -> bool:
+    return all(isinstance(row, Mapping) for row in section.rows)
+
+
+def _external_trade_sections_valid(snapshot: BrokerSnapshot) -> bool:
+    trades = snapshot.trades
+    orders = snapshot.orders
+    if trades.status != "OK" or not trades.pagination_complete:
+        return False
+    if trades.limitation or trades.limitations:
+        return False
+    if orders.status != "OK" or not orders.pagination_complete:
+        return False
+    if orders.limitation or orders.limitations:
+        return False
+    return (
+        _external_trade_rows_are_mappings(trades)
+        and _external_trade_rows_are_mappings(orders)
+        and _external_trade_rows_are_mappings(snapshot.holdings)
+    )
+
+
+def _external_trade_snapshot_scope(
+    ledger: Mapping[str, Any],
+    snapshot: BrokerSnapshot,
+    now: datetime,
+) -> datetime:
+    if snapshot.account_id != ledger.get("account_id") or any(
+        returned != snapshot.account_id for returned in snapshot.returned_account_ids
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_ACCOUNT_MISMATCH")
+    if not _external_trade_sections_valid(snapshot):
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_INVALID")
+    try:
+        observed_at = _now_aware(snapshot.observed_at, "observed_at")
+    except ReadinessError as exc:
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_INVALID") from exc
+    if (
+        observed_at > now + timedelta(seconds=1)
+        or observed_at.astimezone(IST).date() != now.astimezone(IST).date()
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_INVALID")
+    return observed_at
+
+
+def _external_trade_evidence(
+    snapshot: BrokerSnapshot, trade_id: str
+) -> tuple[Mapping[str, Any], str, str, int, int, str]:
+    matches = [
+        row for row in snapshot.trades.rows if str(row.get("trade_id")) == trade_id
+    ]
+    if len(matches) != 1:
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_MISMATCH")
+    row = matches[0]
+    symbol = row.get("symbol")
+    side = str(row.get("side") or "").upper()
+    shares = row.get("quantity")
+    price = row.get("price_paise")
+    order_id = row.get("order_id")
+    if (
+        not isinstance(symbol, str)
+        or not symbol.strip()
+        or side not in {"BUY", "SELL"}
+        or type(shares) is not int
+        or shares <= 0
+        or type(price) is not int
+        or price <= 0
+        or row.get("exchange") != "NSE"
+        or not isinstance(order_id, str)
+        or not order_id.strip()
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_EVIDENCE_INVALID")
+    return row, symbol, side, shares, price, order_id
+
+
+def _external_trade_session(
+    trade_evidence: Mapping[str, Any],
+    session: str | None,
+    observed_at: datetime,
+) -> tuple[str, date]:
+    reported = trade_evidence.get("reported_at")
+    if not isinstance(reported, str) or not reported.strip():
+        raise ReadinessError("EXTERNAL_TRADE_TIMESTAMP_MISSING")
+    kind, value = _parse_broker_timestamp(reported, "trade reported_at")
+    if kind == "date":
+        trade_day = value
+    elif kind == "datetime":
+        trade_day = value.astimezone(IST).date()
+    else:
+        raise ReadinessError("EXTERNAL_TRADE_TIMESTAMP_MISSING")
+    if session is None:
+        session_str = trade_day.isoformat()
+        session_day = trade_day
+    else:
+        session_day = _date_parse(session, "session")
+        if session_day != trade_day:
+            raise ReadinessError("EXTERNAL_TRADE_SESSION_MISMATCH")
+        session_str = session
+    _validate_broker_timestamp_not_future(
+        (kind, value),
+        session_day=session_day,
+        observed_at=observed_at,
+        code="EXTERNAL_TRADE_SNAPSHOT_MISMATCH",
+        label="reported_at_future",
+    )
+    return session_str, session_day
+
+
+def _external_trade_order_evidence(
+    snapshot: BrokerSnapshot,
+    *,
+    order_id: str,
+    symbol: str,
+    side: str,
+    observed_at: datetime,
+    session_day: date,
+) -> Mapping[str, Any]:
+    matching_orders = [
+        row
+        for row in snapshot.orders.rows
+        if (
+            str(row.get("order_id")) == order_id
+            or str(row.get("trade_order_id") or "") == order_id
+        )
+        and str(row.get("symbol")) == symbol
+        and str(row.get("side") or "").upper() == side
+        and str(row.get("exchange") or "").upper() == "NSE"
+    ]
+    if len(matching_orders) != 1:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    order_evidence = matching_orders[0]
+    order_reported = order_evidence.get("reported_at")
+    if not isinstance(order_reported, str) or not order_reported.strip():
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    try:
+        order_parsed = _parse_broker_timestamp(order_reported, "order reported_at")
+    except ReadinessError as exc:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH") from exc
+    order_kind, order_value = order_parsed
+    if order_kind not in {"datetime", "date"}:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    order_day = (
+        order_value if order_kind == "date" else order_value.astimezone(IST).date()
+    )
+    if order_day > session_day:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    _validate_broker_timestamp_not_future(
+        order_parsed,
+        session_day=session_day,
+        observed_at=observed_at,
+        code="EXTERNAL_TRADE_ORDER_MISMATCH",
+        label="order_reported_at_future",
+    )
+    return order_evidence
+
+
+def _external_trade_identity_tokens(
+    trade_evidence: Mapping[str, Any], order_evidence: Mapping[str, Any]
+) -> None:
+    for field in ("symbol_token", "product_type"):
+        trade_value = trade_evidence.get(field)
+        order_value = order_evidence.get(field)
+        if (
+            not isinstance(trade_value, str)
+            or not trade_value.strip()
+            or not isinstance(order_value, str)
+            or not order_value.strip()
+            or trade_value != order_value
+        ):
+            raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_MISMATCH")
+
+
+def _external_trade_prior_shares(
+    ledger: Mapping[str, Any], related_order_ids: set[str], trade_id: str
+) -> int:
+    prior = 0
+    processed_fills = ledger.get("processed_fills", {})
+    if isinstance(processed_fills, Mapping):
+        for processed in processed_fills.values():
+            if not isinstance(processed, Mapping):
+                continue
+            fill = processed.get("fill")
+            if (
+                isinstance(fill, Mapping)
+                and str(fill.get("order_id")) in related_order_ids
+            ):
+                prior += int(fill.get("shares", 0))
+    external_events = ledger.get("external_events", [])
+    if isinstance(external_events, (list, tuple)):
+        for event in external_events:
+            if (
+                isinstance(event, Mapping)
+                and str(event.get("order_id") or "") in related_order_ids
+                and event.get("trade_id") != trade_id
+            ):
+                prior += int(event.get("shares", 0))
+    return prior
+
+
+def _external_trade_order_quantity_check(
+    ledger: Mapping[str, Any],
+    order_evidence: Mapping[str, Any],
+    *,
+    order_id: str,
+    trade_id: str,
+    shares: int,
+) -> None:
+    if str(order_evidence.get("status") or "").upper() not in TERMINAL_ORDER_STATES:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    related_order_ids = {
+        str(order_id),
+        str(order_evidence.get("order_id") or ""),
+        str(order_evidence.get("trade_order_id") or ""),
+    } - {""}
+    prior = _external_trade_prior_shares(ledger, related_order_ids, trade_id)
+    quantity = order_evidence.get("quantity")
+    filled_quantity = order_evidence.get("filled_quantity")
+    if (
+        type(quantity) is not int
+        or type(filled_quantity) is not int
+        or quantity < 0
+        or filled_quantity < 0
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    if prior + shares > quantity or prior + shares > filled_quantity:
+        raise ReadinessError("EXTERNAL_TRADE_EXCEEDS_ORDER")
+
+
+def _external_trade_isin(
+    snapshot: BrokerSnapshot, symbol: str, isin: str | None
+) -> str:
+    holding_isins = {
+        row.get("isin")
+        for row in snapshot.holdings.rows
+        if str(row.get("symbol")) == symbol and row.get("isin")
+    }
+    if isin is None:
+        if len(holding_isins) != 1:
+            raise ReadinessError("EXTERNAL_TRADE_ISIN_REQUIRED")
+        return str(next(iter(holding_isins)))
+    if not valid_isin(isin):
+        raise ReadinessError("EXTERNAL_TRADE_EVIDENCE_INVALID")
+    if holding_isins and (len(holding_isins) != 1 or isin not in holding_isins):
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_MISMATCH")
+    return isin
+
+
+def _external_trade_record(
+    *,
+    trade_id: str,
+    order_id: str,
+    side: str,
+    symbol: str,
+    isin: str,
+    shares: int,
+    session: str,
+    price_paise: int,
+    source_receipt: str,
+    trade_evidence: Mapping[str, Any],
+    order_evidence: Mapping[str, Any],
+) -> dict[str, Any]:
+    return {
+        "event_id": f"external:{trade_id}",
+        "lot_id": f"external:{trade_id}",
+        "trade_id": trade_id,
+        "order_id": order_id,
+        "managed_by": "EXTERNAL",
+        "side": side,
+        "symbol": symbol,
+        "isin": isin,
+        "shares": shares,
+        "session": session,
+        "price_paise": price_paise,
+        "source_receipt": source_receipt.strip(),
+        "reported_at": trade_evidence.get("reported_at"),
+        "order_reported_at": order_evidence.get("reported_at"),
+        "symbol_token": trade_evidence.get("symbol_token")
+        or order_evidence.get("symbol_token"),
+        "product_type": trade_evidence.get("product_type")
+        or order_evidence.get("product_type"),
+        "origin_kind": "BROKER_TRADE_SNAPSHOT",
+    }
+
+
+def _existing_external_trade_result(
+    ledger: Mapping[str, Any], record: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    events = ledger.get("external_events", [])
+    if not isinstance(events, (list, tuple)):
+        events = []
+    trade_id = record["trade_id"]
+    matching_trade = [
+        event
+        for event in events
+        if isinstance(event, Mapping) and event.get("trade_id") == trade_id
+    ]
+    if not matching_trade:
+        return None
+    processed_events = ledger.get("processed_external_events", {})
+    processed = (
+        processed_events.get(record["event_id"])
+        if isinstance(processed_events, Mapping)
+        else None
+    )
+    record_digest = canonical_digest(dict(record))
+    event_matches = any(
+        event.get("event_id") == record["event_id"]
+        and canonical_digest(dict(event)) == record_digest
+        for event in matching_trade
+    )
+    if (
+        isinstance(processed, Mapping)
+        and processed.get("digest") == record_digest
+        and event_matches
+    ):
+        return {
+            "status": "DUPLICATE_EXTERNAL_EVENT_IGNORED",
+            "event_id": record["event_id"],
+        }
+    raise ReadinessError("DUPLICATE_EXTERNAL_EVENT_CONFLICT")
+
+
+def _commit_external_trade_record(
+    ledger: dict[str, Any], record: Mapping[str, Any]
+) -> dict[str, Any]:
+    candidate = copy.deepcopy(ledger)
+    new_external = _apply_external_lot_delta(
+        candidate.get("external_holdings", []), record
+    )
+    if any(
+        isinstance(lot, Mapping) and lot.get("lot_id") == record["lot_id"]
+        for lot in candidate.get("strategy_lots", [])
+    ):
+        raise ReadinessError("EXTERNAL_LOT_ID_CONFLICT")
+    candidate["external_holdings"] = new_external
+    candidate.setdefault("external_events", []).append(copy.deepcopy(dict(record)))
+    processed = candidate.setdefault("processed_external_events", {})
+    processed[record["event_id"]] = {
+        "digest": canonical_digest(dict(record)),
+        "side": record["side"],
+        "shares": record["shares"],
+    }
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "EXTERNAL_ACTIVITY_APPLIED",
+        "event_id": record["event_id"],
+        "trade_id": record["trade_id"],
+    }
+
+
+def reconcile_external_manual_trade(
+    ledger: dict[str, Any],
+    *,
+    trade_id: str,
+    source_receipt: str,
+    snapshot: BrokerSnapshot,
+    request_time: datetime,
+    isin: str | None = None,
+    session: str | None = None,
+) -> dict[str, Any]:
+    """Reconcile a broker-evidenced manual trade into external lots only."""
+    now = _external_trade_request(ledger, trade_id, source_receipt, request_time)
+    observed_at = _external_trade_snapshot_scope(ledger, snapshot, now)
+    if trade_id in _strategy_trade_ids(ledger):
+        raise ReadinessError("TRADE_OWNERSHIP_CONFLICT")
+    (
+        trade_evidence,
+        symbol,
+        side,
+        shares,
+        price_paise,
+        order_id,
+    ) = _external_trade_evidence(snapshot, trade_id)
+    session_str, session_day = _external_trade_session(
+        trade_evidence, session, observed_at
+    )
+    order_evidence = _external_trade_order_evidence(
+        snapshot,
+        order_id=order_id,
+        symbol=symbol,
+        side=side,
+        observed_at=observed_at,
+        session_day=session_day,
+    )
+    _external_trade_identity_tokens(trade_evidence, order_evidence)
+    _external_trade_order_quantity_check(
+        ledger,
+        order_evidence,
+        order_id=order_id,
+        trade_id=trade_id,
+        shares=shares,
+    )
+    resolved_isin = _external_trade_isin(snapshot, symbol, isin)
+    record = _external_trade_record(
+        trade_id=trade_id,
+        order_id=order_id,
+        side=side,
+        symbol=symbol,
+        isin=resolved_isin,
+        shares=shares,
+        session=session_str,
+        price_paise=price_paise,
+        source_receipt=source_receipt,
+        trade_evidence=trade_evidence,
+        order_evidence=order_evidence,
+    )
+    duplicate = _existing_external_trade_result(ledger, record)
+    if duplicate is not None:
+        return duplicate
+    return _commit_external_trade_record(ledger, record)
+
+
+def _lot_ids(lots: Sequence[Any]) -> list[str]:
+    result: list[str] = []
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        lot_id = lot.get("lot_id")
+        if isinstance(lot_id, str) and lot_id:
+            result.append(lot_id)
+    return result
+
+
+def _lot_ids_conflict(
+    strategy_lots: Sequence[Any], external_lots: Sequence[Any]
+) -> bool:
+    strategy_ids = _lot_ids(strategy_lots)
+    external_ids = _lot_ids(external_lots)
+    if len(strategy_ids) != len(set(strategy_ids)):
+        return True
+    if len(external_ids) != len(set(external_ids)):
+        return True
+    return bool(set(strategy_ids) & set(external_ids))
 
 
 def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
@@ -3048,6 +3817,17 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         differences.append("confirmed_proposal_invalid")
     if proposal.get("proposal_digest") != _proposal_digest(proposal):
         differences.append("confirmed_proposal_digest")
+    proposal_mode = proposal.get("account_mode", "SHARED")
+    if (
+        not isinstance(proposal_mode, str)
+        or proposal_mode not in {"SHARED", "DEDICATED"}
+        or ledger.get("account_mode", "SHARED") != proposal_mode
+    ):
+        differences.append("account_mode")
+    if ledger.get("transition_from") != proposal.get("transition_from"):
+        differences.append("transition_from")
+    if ledger.get("pending_external_markers") != proposal.get("ambiguous_holdings", []):
+        differences.append("pending_external_markers")
     confirmation = ledger.get("confirmation")
     if not isinstance(confirmation, Mapping) or confirmation.get(
         "proposal_digest"
@@ -3236,10 +4016,16 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         external_events = []
         processed_external = {}
     external_ids: set[str] = set()
+    external_trade_ids: set[str] = set()
     for activity in external_events:
         if not isinstance(activity, Mapping):
             differences.append("external_event_invalid")
             continue
+        raw_trade_id = activity.get("trade_id")
+        if isinstance(raw_trade_id, str) and raw_trade_id.strip():
+            if raw_trade_id in external_trade_ids:
+                differences.append("external_trade_duplicate")
+            external_trade_ids.add(raw_trade_id)
         event_id = activity.get("event_id")
         if (
             not isinstance(event_id, str)
@@ -3257,48 +4043,11 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             or processed.get("shares") != activity.get("shares")
         ):
             differences.append(f"external_event_digest:{event_id}")
-        side = str(activity.get("side", "")).upper()
-        symbol = activity.get("symbol")
-        isin = activity.get("isin")
-        shares = activity.get("shares")
-        if (
-            activity.get("managed_by") != "EXTERNAL"
-            or side not in {"BUY", "SELL"}
-            or not isinstance(symbol, str)
-            or not valid_isin(isin)
-            or type(shares) is not int
-            or shares <= 0
-        ):
+        try:
+            external = _apply_external_lot_delta(external, activity)
+        except ReadinessError:
             differences.append(f"external_event_fields:{event_id}")
             continue
-        if side == "SELL":
-            remaining = shares
-            for lot in sorted(
-                external,
-                key=lambda row: (str(row.get("symbol")), str(row.get("lot_id"))),
-            ):
-                if lot.get("symbol") != symbol or lot.get("isin") != isin:
-                    continue
-                take = min(remaining, int(lot.get("shares", 0)))
-                lot["shares"] = int(lot.get("shares", 0)) - take
-                remaining -= take
-                if remaining == 0:
-                    break
-            if remaining:
-                differences.append(f"external_event_sell_exceeds:{event_id}")
-            external = [lot for lot in external if int(lot.get("shares", 0)) > 0]
-        else:
-            external.append(
-                {
-                    "lot_id": activity.get("lot_id") or f"external:{event_id}",
-                    "symbol": symbol,
-                    "isin": isin,
-                    "shares": shares,
-                    "managed_by": "EXTERNAL",
-                    "origin": "reconciled_external_trade",
-                    "source_receipt": activity.get("source_receipt"),
-                }
-            )
     if set(processed_external) != external_ids:
         differences.append("processed_external_events_keys")
     # Reconciled fills, purchase settlements and order state in chronological order.
@@ -3341,6 +4090,15 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             differences.append(f"fill_digest:{fill_id}")
         if fill.get("reconciled") is not True:
             differences.append(f"fill_not_reconciled:{fill_id}")
+        resolved_lot_id = (
+            fill["lot_id"] if fill.get("lot_id") is not None else f"fill:{fill_id}"
+        )
+        if (
+            not isinstance(resolved_lot_id, str)
+            or not resolved_lot_id.strip()
+            or resolved_lot_id != resolved_lot_id.strip()
+        ):
+            differences.append(f"fill_event_field:{fill_id}:lot_id")
         differences.extend(
             f"fill_event_field:{fill_id}:{field}"
             for field in (
@@ -3414,6 +4172,9 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         order_filled[order_id] += shares
         fills_by_order[order_id].append(fill_id)
         operations.append((fill_day, 1, index, "fill", (event, fill, order, shares)))
+    strategy_fill_ids = _strategy_trade_ids(ledger) | set(fill_ids)
+    if external_trade_ids & strategy_fill_ids:
+        differences.append("trade_ownership_conflict")
     purchase_refs: set[str] = set()
     for index, event in enumerate(purchase_events):
         if not isinstance(event, Mapping):
@@ -3704,6 +4465,8 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         differences.append("strategy_lots")
     if external != ledger.get("external_holdings"):
         differences.append("external_holdings")
+    if _lot_ids_conflict(lots, external):
+        differences.append("lot_id_conflict")
     reviews = ledger.get("reviews")
     if not isinstance(reviews, list):
         differences.append("reviews")
@@ -5882,6 +6645,7 @@ def run_review(  # noqa: C901
         "manual_execution_only": True,
         "orders_submitted": 0,
         "account_id": ledger["account_id"],
+        "account_mode": ledger.get("account_mode", "SHARED"),
         "assessment_status": "BLOCKED" if blocked else "VERIFIED_REVIEW",
         "blockers": blockers,
         "ranking_session": scan.session if scan else None,
@@ -5932,6 +6696,7 @@ def run_review(  # noqa: C901
         "holdings": strategy_rows,
         "external_holdings": external_rows,
         "external_gtts": [dict(row) for row in ledger.get("external_gtts", [])],
+        "manual_activity": reconcile["manual_activity"],
         "shortlist_candidates": candidate_rows,
         "off_list_strategy_actions": off_list_actions,
         "manual_entry_table": manual_rows,
@@ -6252,6 +7017,36 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
         )
     sections.append(_table(headers, rows) if rows else "No holdings.")
     sections.append("")
+    manual_activity = report.get("manual_activity")
+    if isinstance(manual_activity, Mapping):
+        trade_rows = manual_activity.get("trades") or []
+        if trade_rows:
+            sections.append("## Manual vs strategy trade classification")
+            sections.append(
+                _table(
+                    [
+                        "Trade ID",
+                        "Order ID",
+                        "Symbol",
+                        "Side",
+                        "Qty",
+                        "Classification",
+                    ],
+                    [
+                        [
+                            _cell(row.get("trade_id")),
+                            _cell(row.get("order_id")),
+                            _cell(row.get("symbol")),
+                            _cell(row.get("side")),
+                            _cell(row.get("quantity")),
+                            str(row.get("classification")),
+                        ]
+                        for row in trade_rows
+                        if isinstance(row, Mapping)
+                    ],
+                )
+            )
+            sections.append("")
     sections.append("## Shortlist candidates (up to 10)")
     headers = [
         "Rank",
@@ -7570,6 +8365,7 @@ def _blocked_private_report(  # noqa: C901
         "manual_execution_only": True,
         "orders_submitted": 0,
         "account_id": snapshot.account_id,
+        "account_mode": "UNKNOWN",
         "assessment_status": "BLOCKED",
         "blockers": sorted(set(blockers)),
         "ranking_session": scan.session
@@ -7607,6 +8403,7 @@ def _blocked_private_report(  # noqa: C901
         "holdings": [],
         "external_holdings": [],
         "external_gtts": [],
+        "manual_activity": _classify_broker_trades(None, snapshot),
         "shortlist_candidates": candidate_rows,
         "off_list_strategy_actions": [],
         "manual_entry_table": [],
@@ -8952,6 +9749,112 @@ def run_private_review(  # noqa: C901
     }
 
 
+_SOURCE_TRANSITION_TERMINAL_ORDER_STATES = frozenset(
+    {"REJECTED", "CANCELLED", "EXPIRED", "FILLED"}
+)
+
+
+def _validate_transition_source_ledger(source_ledger: Mapping[str, Any]) -> None:
+    try:
+        _ledger_validate(source_ledger)
+        replay = replay_ledger(source_ledger)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise ReadinessError("TRANSITION_SOURCE_LEDGER_INVALID") from exc
+    if replay.get("status") != "REPLAY_MATCH":
+        raise ReadinessError("TRANSITION_SOURCE_LEDGER_INVALID")
+
+
+def _source_transition_allocation_blockers(
+    allocations: Mapping[str, Any],
+) -> set[str]:
+    codes: set[str] = set()
+    for key in PHASE_KEYS:
+        part = allocations.get(key, {})
+        if not isinstance(part, Mapping):
+            continue
+        if part.get("reservations_paise", 0) != 0:
+            codes.add("TRANSITION_SOURCE_RESERVATIONS_OPEN")
+        if part.get("pending_sales") or part.get("unsettled_cash_paise", 0) != 0:
+            codes.add("TRANSITION_SOURCE_UNSETTLED_STATE")
+    return codes
+
+
+def _source_transition_state_blockers(source_ledger: Mapping[str, Any]) -> set[str]:
+    codes: set[str] = set()
+    orders = source_ledger.get("orders", [])
+    if isinstance(orders, (list, tuple)) and any(
+        not isinstance(order, Mapping)
+        or order.get("status") not in _SOURCE_TRANSITION_TERMINAL_ORDER_STATES
+        for order in orders
+    ):
+        codes.add("TRANSITION_SOURCE_OPEN_ORDERS")
+    allocations = source_ledger.get("allocations", {})
+    if isinstance(allocations, Mapping):
+        codes |= _source_transition_allocation_blockers(allocations)
+    strategy_lots = source_ledger.get("strategy_lots", [])
+    if isinstance(strategy_lots, (list, tuple)) and any(
+        isinstance(lot, Mapping) and int(lot.get("unsettled_shares", 0)) > 0
+        for lot in strategy_lots
+    ):
+        codes.add("TRANSITION_SOURCE_UNSETTLED_STATE")
+    if source_ledger.get("pending_external_markers"):
+        codes.add("TRANSITION_SOURCE_UNRESOLVED_MARKERS")
+    return codes
+
+
+def source_transition_blockers(
+    source_ledger: Mapping[str, Any], *, target_account_id: str | None = None
+) -> list[str]:
+    """Return clean-source gates for transitioning away from a settled ledger."""
+    if not isinstance(source_ledger, Mapping):
+        raise ReadinessError("TRANSITION_SOURCE_LEDGER_INVALID")
+    _validate_transition_source_ledger(source_ledger)
+    codes = _source_transition_state_blockers(source_ledger)
+    if (
+        target_account_id is not None
+        and source_ledger.get("account_id") == target_account_id
+    ):
+        codes.add("TRANSITION_SOURCE_ACCOUNT_SAME")
+    return sorted(codes)
+
+
+def reconcile_and_save_external_trade(
+    root: Path,
+    *,
+    ledger_path: Path,
+    trade_id: str,
+    source_receipt: str,
+    isin: str | None = None,
+    session: str | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    """Reconcile one broker-evidenced external trade and save only on apply."""
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = reconcile_external_manual_trade(
+        ledger,
+        trade_id=trade_id,
+        source_receipt=source_receipt,
+        snapshot=snapshot,
+        request_time=obs,
+        isin=isin,
+        session=session,
+    )
+    if result["status"] == "EXTERNAL_ACTIVITY_APPLIED":
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
 def run_opening_proposal(  # noqa: C901
     root: Path,
     *,
@@ -8967,8 +9870,37 @@ def run_opening_proposal(  # noqa: C901
     rms_capture_path: Path | None = None,
     client_code_verifier: Callable[[str, str], bool] | None = None,
     expected_client_code: str | None = None,
+    account_mode: str = "SHARED",
+    transition_from_ledger_path: Path | None = None,
 ) -> dict[str, Any]:
     """Read the registered account once and show a proposed opening inventory."""
+    if account_mode not in {"SHARED", "DEDICATED"}:
+        raise ReadinessError("ACCOUNT_MODE_INVALID")
+    if transition_from_ledger_path is not None and account_mode != "DEDICATED":
+        raise ReadinessError("TRANSITION_REQUIRES_DEDICATED_MODE")
+    if account_mode == "DEDICATED" and all_holdings_external:
+        raise ReadinessError("DEDICATED_ALL_HOLDINGS_EXTERNAL_FORBIDDEN")
+    source_ledger: dict[str, Any] | None = None
+    transition_from: dict[str, Any] | None = None
+    if transition_from_ledger_path is not None:
+        source_path = Path(transition_from_ledger_path)
+        source_ledger = load_ledger(source_path)
+        raw_source = source_path.read_bytes()
+        source_sha = hashlib.sha256(raw_source).hexdigest()
+        try:
+            parsed_source = json.loads(raw_source.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise ReadinessError("TRANSITION_SOURCE_LEDGER_INVALID") from exc
+        if parsed_source != source_ledger:
+            raise ReadinessError("LEDGER_CONCURRENT_MODIFICATION")
+        transition_from = {
+            "source_account_id": str(source_ledger["account_id"]),
+            "source_opening_session": str(source_ledger["opening_session"]),
+            "source_ledger_sha256": source_sha,
+            "source_proposal_digest": str(
+                source_ledger["confirmation"]["proposal_digest"]
+            ),
+        }
     stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
     cap_path = Path(rms_capture_path) if rms_capture_path is not None else None
     if funds_evidence_path is not None and (
@@ -9027,6 +9959,11 @@ def run_opening_proposal(  # noqa: C901
     snapshot = _apply_funds_evidence(snapshot, funds_evidence)
     if expected is not None and snapshot.account_id != expected:
         raise ReadinessError("ACCOUNT_MISMATCH")
+    transition_blockers = (
+        source_transition_blockers(source_ledger, target_account_id=snapshot.account_id)
+        if source_ledger is not None
+        else []
+    )
     assignments: dict[str, Any] = {}
     input_digest: str | None = None
     if assignments_path is not None:
@@ -9077,6 +10014,9 @@ def run_opening_proposal(  # noqa: C901
     ]
     if input_digest is not None:
         receipts.append(f"opening-assignments:{input_digest}")
+    extra_blockers = list(transition_blockers)
+    if account_mode == "DEDICATED" and assignments.get("external_gtts"):
+        extra_blockers.append("DEDICATED_EXTERNAL_GTT_PRESENT")
     proposal = propose_opening_inventory(
         account_id=snapshot.account_id,
         opening_session=opening_session,
@@ -9087,6 +10027,9 @@ def run_opening_proposal(  # noqa: C901
         external_gtts=assignments.get("external_gtts", []),
         ambiguous_fills=assignments.get("ambiguous_fills", []),
         source_receipts=receipts,
+        account_mode=account_mode,
+        transition_from=transition_from,
+        extra_blockers=extra_blockers,
     )
     if output_path is not None:
         _write_private_file(
@@ -9532,6 +10475,18 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     opening.add_argument("--rms-capture", type=Path)
     opening.add_argument("--requested-at")
     opening.add_argument("--output", type=Path)
+    opening.add_argument("--account-mode", default="SHARED")
+    opening.add_argument("--transition-from-ledger", type=Path)
+    external = commands.add_parser("reconcile-external-trade")
+    external.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    external.add_argument("--ledger", type=Path)
+    external.add_argument("--trade-id", required=True)
+    external.add_argument("--source-receipt", required=True)
+    external.add_argument("--isin")
+    external.add_argument("--session")
+    external.add_argument("--requested-at")
     initialize = commands.add_parser("initialize-ledger")
     initialize.add_argument(
         "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
@@ -9567,6 +10522,25 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 output_path=args.output,
             )
             print(json.dumps({"status": "PACKED", "output": str(target)}))
+            return 0
+        if args.command == "reconcile-external-trade":
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            result = reconcile_and_save_external_trade(
+                args.data_root,
+                ledger_path=ledger_path,
+                trade_id=args.trade_id,
+                source_receipt=args.source_receipt,
+                isin=args.isin,
+                session=args.session,
+                request_time=_iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None,
+            )
+            print(json.dumps({"status": result["status"]}))
             return 0
         if args.command == "demo":
             ledger, snapshot, evidence = synthetic_demo_fixture()
@@ -9610,6 +10584,8 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 now=_iso_parse(args.requested_at, "requested_at")
                 if args.requested_at
                 else None,
+                account_mode=args.account_mode,
+                transition_from_ledger_path=args.transition_from_ledger,
             )
             print(
                 json.dumps(
