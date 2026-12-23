@@ -447,7 +447,9 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
       `GTT_MISSING_FROM_BROKER_LIST` (absence from a complete `FORALL` list still
       blocks rather than clearing), `GTT_TRIGGER_CHILD_ORDER_UNRESOLVED` (a
       `TRIGGERED` GTT must link to exactly one child order in a complete broker
-      order book by `parent_order_id` or `variety="GTT"` + symbol/side with
+      order book by `parent_order_id` (orders carrying a different non-blank
+      `parent_order_id` are never matched by `variety` fallback) or, only when
+      `parent_order_id` is blank/absent, by `variety="GTT"` + symbol/side, with
       matching `quantity` or positive `disclosed_quantity`), and
       `GTT_COMMITMENT_EXCEEDS_EXTERNAL_SHARES` (single-leg active SELL GTT lock
       exceeds external shares). Active BUY GTTs still keep `CONTINGENT_CASH` and
@@ -473,10 +475,11 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     - `unresolved_activity`: `ambiguous_fills` (every `UNATTRIBUTED` and `CONFLICT`
       trade row with fixed `resolution_paths` naming `reconcile-external-trade`,
       `reconcile-strategy-trade` and dated broker confirmation) plus unresolved
-      order/GTT/pending-sale/unsettled-share counts. Text renders `## GTT
-      reconciliation`, `## Pending real strategy order reconciliation` and
-      `## Unresolved activity and ambiguous fills` only when relevant non-empty
-      data exists.
+      order/GTT/pending-sale/unsettled-share counts. Text renders the GTT
+    reconciliation (`## GTT reconciliation`), pending order reconciliation
+    (`## Pending real strategy order reconciliation`) and unresolved/ambiguous
+    fill sections (`## Unresolved activity and ambiguous fills`) only when
+    relevant non-empty data exists.
   - Explicit CLI sync and reconcile commands (`--ledger` defaults to
     `DATA_ROOT/rotation4-readiness/ledger.json` and `--data-root` defaults to
     `~/SwingTradingAIAssistantData`):
@@ -524,11 +527,15 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     (`EXTERNAL_GTT_ON_DEDICATED_ACCOUNT`). Synced state replays from opening
     `proposal["external_gtts"]` via optional `external_gtt_events` (exact 8-key
     events with 6-key `gtt`, canonical SHA-256 digest, deterministic unique
-    `event_id`, non-decreasing `observed_at`) shared by live apply and
-    `replay_ledger` — legacy ledgers without `external_gtt_events` have unchanged
-    keys and replay. Stdout status: `EXTERNAL_GTT_SYNC_APPLIED` or
-    `DUPLICATE_EXTERNAL_GTT_SYNC_IGNORED` (the latter never rewrites file or bumps
-    `revision`). `sync-external-gtts` records GTT state only: a `TRIGGERED` GTT
+    `event_id`, non-decreasing `observed_at`; event `digest` is canonical
+    SHA-256 over all non-digest fields including `event_id`) shared by live apply
+    and `replay_ledger` — legacy ledgers without `external_gtt_events` have
+    unchanged keys and replay. Stdout status: `EXTERNAL_GTT_SYNC_APPLIED` or
+    `GTT_SYNC_NO_CHANGES`. `GTT_SYNC_NO_CHANGES` is returned whenever nothing new
+    was applied (exact retry after already-synced state, or a requested rule that
+    is not eligible such as `COMMITMENT_MISMATCH` or OCO) and never rewrites the
+    file or bumps `revision`; check private review `gtt_reconciliation` for the
+    exact per-rule classification/reason. `sync-external-gtts` records GTT state only: a `TRIGGERED` GTT
     still blocks via `GTT_TRIGGER_CHILD_ORDER_UNRESOLVED` until its child order
     is uniquely linked and any child fills are reconciled by `trade_id`.
   - `reconcile-order-status` syncs order status only when a unique broker order
@@ -551,7 +558,10 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     strategy-attribution inputs (BUY `net_cash_paise >= price*quantity`, SELL
     `<=`, both positive integer paise); attribution is never guessed. Backdated
     non-replayable sequences fail `LEDGER_REPLAY_MISMATCH` without touching the
-    ledger. Stdout status `RECONCILED_FILL_APPLIED` or `DUPLICATE_FILL_IGNORED`.
+    ledger. When `--session` is omitted (and no caller `reported_at`), session is
+    derived from the unique matching snapshot trade row's parseable `reported_at`
+    IST date and cross-checked by `reconcile_manual_strategy_trade`. Stdout status
+    `RECONCILED_FILL_APPLIED` or `DUPLICATE_FILL_IGNORED`.
   - `reconcile-settlement` modes (mutually exclusive required flags;
     `--symbol` only valid with `--from-snapshot` — otherwise exits `2` with
     `SETTLEMENT_OPTIONS_CONFLICT` before reading evidence or broker):
