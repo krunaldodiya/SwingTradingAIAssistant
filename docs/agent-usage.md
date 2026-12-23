@@ -275,6 +275,137 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
   - All Phase 1.2 proof is from sanitized synthetic fixtures and public docs.
     Verification against a **real dated account statement**, real GTT/payout status
     and all other #561 external blockers remain open; no real statement was read.
+- **Ownership separation and dedicated transition (Phase 1.3):**
+  - `reconcile-external-trade` attributes one external manual fill from fresh
+    read-only broker snapshot evidence into **external lots only** (never
+    strategy lots, allocation cash, reservations or strategy `orders`):
+
+    ```bash
+    PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+      reconcile-external-trade --ledger LEDGER_JSON \
+      --trade-id BROKER_TRADE_ID --source-receipt PRIVATE_RECEIPT \
+      [--isin INE...] [--session YYYY-MM-DD] [--requested-at ISO_OFFSET]
+    ```
+
+    `--ledger` defaults to `DATA_ROOT/rotation4-readiness/ledger.json` and
+    `--data-root` to `~/SwingTradingAIAssistantData`. It loads a replay-verified
+    (`load_ledger` `REPLAY_MATCH`) owner-private `0600` ledger outside Git, reads
+    one fresh read-only snapshot through the registered adapter (matching the
+    ledger's `account_id`), and saves atomically `0600` **only** when a new event
+    is applied. Success prints only `{"status": "EXTERNAL_ACTIVITY_APPLIED"}` or
+    `{"status": "DUPLICATE_EXTERNAL_EVENT_IGNORED"}` (exit `0`); failures exit `2`
+    with `{"status": "BLOCKED", "error": "CODE"}` and never print trade/order IDs,
+    symbols, quantities, amounts, receipts or paths on stdout. Private ledger
+    writes never occur on failure or on an ignored duplicate (file bytes are
+    unchanged on duplicate).
+  - Evidence rules: the snapshot must be same-account (`returned_account_ids`
+    all equal), `observed_at` on the request's IST date and not in the future,
+    `trades` and `orders` sections `OK` with complete pagination, no limitations
+    and mapping rows. The matched trade row must be unique, NSE, `BUY`/`SELL`,
+    positive integer `quantity`/`price_paise`, non-blank `order_id`, with a
+    non-future broker `reported_at` (`session` defaults to its IST day and must
+    match `--session` when given). Exactly one order row must match by
+    `order_id`/`trade_order_id` plus `symbol`/`side`/`NSE`, be in a terminal order
+    state, have non-future `reported_at` with calendar day <= trade session day
+    (prior-evening AMO orders pass; orders dated after the trade day fail), and
+    match `symbol_token` and `product_type` exactly. ISIN comes from the unique
+    holding ISIN for that symbol when `--isin` is omitted (`EXTERNAL_TRADE_ISIN_REQUIRED`
+    otherwise) or must match the unique holding ISIN when holdings exist.
+    Cumulative shares already recorded for the related order IDs across both
+    strategy `processed_fills` and `external_events` plus this fill must not
+    exceed either order `quantity` or `filled_quantity`
+    (`EXTERNAL_TRADE_EXCEEDS_ORDER`). Representative error codes:
+    `EXTERNAL_TRADE_ACCOUNT_MISMATCH`, `EXTERNAL_TRADE_SNAPSHOT_INVALID`,
+    `EXTERNAL_TRADE_SNAPSHOT_MISMATCH`, `EXTERNAL_TRADE_EVIDENCE_INVALID`,
+    `EXTERNAL_TRADE_TIMESTAMP_MISSING`, `EXTERNAL_TRADE_SESSION_MISMATCH`,
+    `EXTERNAL_TRADE_ORDER_MISMATCH`, `EXTERNAL_TRADE_EXCEEDS_ORDER`.
+  - Lot/ownership boundaries and atomicity: one shared pure lot helper serves
+    live apply, external reconcile and `replay_ledger`. External `BUY` appends a
+    new `external:<trade_id>` lot and external `SELL` consumes **only** external
+    lots of the same `(symbol, isin)` in ascending `lot_id` order
+    (`EXTERNAL_SELL_EXCEEDS_EXTERNAL_HOLDINGS` otherwise). `lot_id`s must be
+    non-blank strings and unique across both strategy and external lots
+    (`EXTERNAL_LOT_ID_CONFLICT`, `LOT_ID_CONFLICT`); `reconcile_fill` likewise
+    rejects blank/non-string `lot_id` (`INVALID_FILL_LOT_ID`) and duplicate
+    `lot_id` before mutating. A broker `trade_id` belongs exclusively to either
+    strategy or external: external reconcile checks strategy `processed_fills`
+    and `reconcile_manual_strategy_trade` checks external `trade_id`s, both
+    raising `TRADE_OWNERSHIP_CONFLICT`. `replay_ledger` rejects duplicate
+    external trade IDs, strategy/external trade ownership overlap, lot-ID
+    conflicts, `account_mode`/`transition_from` mismatch and tampered
+    `pending_external_markers` (`LEDGER_REPLAY_MISMATCH` on load). Candidate
+    state passes `_ledger_validate` and `replay_ledger` before commit, and
+    `reconcile_and_save_external_trade` saves with compare-and-swap under the
+    ledger lock: if another writer changed the ledger during the broker read it
+    raises `LEDGER_CONCURRENT_MODIFICATION` without touching the newer file
+    (retry the command against fresh state). Exact idempotent retries return
+    `DUPLICATE_EXTERNAL_EVENT_IGNORED` without rewriting; reusing a `trade_id`
+    with different receipt/session inputs raises `DUPLICATE_EXTERNAL_EVENT_CONFLICT`.
+  - Review trade classification and shared-account cash honesty: review JSON
+    `manual_activity` and the private text report section
+    `## Manual vs strategy trade classification` (rendered when classified
+    rows exist) label every row in `snapshot.trades` as `STRATEGY`, `EXTERNAL`,
+    `PRE_OPENING` (trade day before `opening_session`), `UNATTRIBUTED` or
+    `CONFLICT`, alongside `account_mode` (`SHARED` default, `DEDICATED` on a
+    dedicated ledger). Any `UNATTRIBUTED` row adds fixed blocker
+    `UNRECONCILED_MANUAL_TRADES_PRESENT` and any strategy/external trade-ID
+    overlap adds `TRADE_OWNERSHIP_CONFLICT`; both block quantities and leave
+    `manual_entry_table` empty while appearing only as code names on stdout.
+    Reconciling an unattributed external trade removes
+    `UNRECONCILED_MANUAL_TRADES_PRESENT` for that trade ID without clearing
+    independent blockers. On a `SHARED` account, external manual cash flows
+    that make whole-account usable cash differ from strategy book cash still
+    produce `LEDGER_CASH_MISMATCH` — Rotation-4 never spends or guesses owner's
+    external cash, and dedicated-account transition is the clean separation
+    path. External-only symbols never receive strategy quantities or enter
+    `manual_entry_table`; external GTTs stay `managed_by: "EXTERNAL"`. Because
+    `reconcile-external-trade` reads current-day trade book evidence, run it on
+    the trade's session day, and initialize opening inventory before starting
+    session manual trades: fills already baked into confirmed opening holdings
+    must not be re-added as incremental external lots (that double-counts
+    shares and blocks on `LEDGER_BROKER_MISMATCH`).
+  - Dedicated account mode (`opening-proposal --account-mode DEDICATED`, default
+    `SHARED` omits the field and produces byte-identical legacy proposals):
+    `--all-holdings-external` with `DEDICATED` exits `2` before data-root or
+    broker access with `{"status": "BLOCKED", "error": "DEDICATED_ALL_HOLDINGS_EXTERNAL_FORBIDDEN"}`.
+    Every settled target holding must be explicitly in `--assignments`
+    `strategy_assignments` (`AMBIGUOUS_OPENING_HOLDINGS` on mismatch);
+    non-empty `external_holdings` (`DEDICATED_EXTERNAL_HOLDINGS_PRESENT` in
+    proposal, `DEDICATED_EXTERNAL_HOLDINGS_INVALID` on confirmation),
+    non-empty `external_gtts` assignments (`DEDICATED_EXTERNAL_GTT_PRESENT`)
+    and active/unknown-status target GTTs (`DEDICATED_ACTIVE_GTT_PRESENT`)
+    block the proposal. Opening budget still uses 100% verified usable target
+    cash split by unchanged `split_opening_cash` across `(0, 5, 10, 15)` and
+    still requires explicit owner confirmation. On a `DEDICATED` ledger,
+    `reconcile-external-trade` fails with `EXTERNAL_TRADE_ON_DEDICATED_ACCOUNT`.
+  - Transition from an existing ledger:
+    `opening-proposal --account-mode DEDICATED --transition-from-ledger SOURCE_LEDGER_JSON`
+    (note `opening-proposal` exits `0` even for a `BLOCKED` proposal — always
+    check stdout `status` and `blockers` and inspect the `0600` JSON file).
+    The source ledger must pass `load_ledger` (`REPLAY_MATCH`) and clean-source
+    gates before target broker I/O: no non-terminal simulated orders
+    (`TRANSITION_SOURCE_OPEN_ORDERS`), no open reservations
+    (`TRANSITION_SOURCE_RESERVATIONS_OPEN`), no unsettled allocation cash,
+    `pending_sales` or unsettled strategy shares
+    (`TRANSITION_SOURCE_UNSETTLED_STATE`), no `pending_external_markers`
+    (tamper-evident in replay; gate `TRANSITION_SOURCE_UNRESOLVED_MARKERS` is
+    defense-in-depth) and distinct target account
+    (`TRANSITION_SOURCE_ACCOUNT_SAME`). `transition_from` records
+    `source_account_id`, `source_opening_session`, exact source file SHA-256
+    (`source_ledger_sha256`) and `source_proposal_digest` inside
+    `proposal_digest`, `Confirmation` digest and target replay equality.
+    `run_opening_proposal` never modifies the source file. Confirm into a
+    **new** target ledger path with `initialize-ledger --proposal TARGET_PROPOSAL_JSON
+    --proposal-digest TARGET_DIGEST --ledger NEW_TARGET_LEDGER_JSON --confirmed-by OWNER
+    --reference REF --confirm` (existing target path fails `LEDGER_ALREADY_EXISTS`;
+    never pass the source path as target), then pass `--ledger NEW_TARGET_LEDGER_JSON`
+    to `review`. Source positions not transferred to the target account are
+    outside target ledger scope and are never auto-copied. Full GTT status,
+    cancellation, commitment cash, pending order and settlement lifecycle
+    reconciliation remain **Phase 1.4** scope. All Phase 1.3 proof is from
+    sanitized synthetic fixtures; real ledger initialization, real account
+    reads and any real transition are external owner actions under #561 and
+    Phase 1.8, not performed by this milestone.
 - Any changed economic/provenance state, stale second observation, clock
   rollback, expiry crossing or changed open quote blocks quantities with
   `EVIDENCE_CHANGED_DURING_CALCULATION`, `RECHECK_CLOCK_ROLLBACK`,
