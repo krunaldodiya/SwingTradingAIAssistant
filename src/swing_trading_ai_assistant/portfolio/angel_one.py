@@ -354,6 +354,31 @@ class FundsEvidence:
         return tuple(codes)
 
 
+def parse_rms_funds_evidence(data: Mapping[str, object]) -> FundsEvidence:
+    """Parse the documented getRMS data fields without coercing unknowns to zero."""
+    if not isinstance(data, Mapping):
+        raise PortfolioError("MALFORMED_RESPONSE", "missing RMS funds")
+    parsed = {name: _optional_rms_field(data, name) for name in RMS_FIELD_NAMES}
+    values = {attr: parsed[name][0] for name, attr in _RMS_FIELD_ATTRS.items()}
+    return FundsEvidence(
+        values["available"],
+        values["net"],
+        values["payout"],
+        available_intraday_payin=values["available_intraday_payin"],
+        available_limit_margin=values["available_limit_margin"],
+        collateral=values["collateral"],
+        m2m_unrealized=values["m2m_unrealized"],
+        m2m_realized=values["m2m_realized"],
+        utilised_debits=values["utilised_debits"],
+        utilised_span=values["utilised_span"],
+        utilised_option_premium=values["utilised_option_premium"],
+        utilised_holdingsales=values["utilised_holdingsales"],
+        utilised_exposure=values["utilised_exposure"],
+        utilised_turnover=values["utilised_turnover"],
+        field_states=tuple((name, parsed[name][1]) for name in RMS_FIELD_NAMES),
+    )
+
+
 class AngelOneClient:
     """One short-lived, read-only Angel One session."""
 
@@ -461,27 +486,8 @@ class AngelOneClient:
         data = payload.get("data")
         if not isinstance(data, dict):
             raise PortfolioError("MALFORMED_RESPONSE", "missing RMS funds")
-        fields = cast("dict[str, object]", data)
-        self._verify_returned_account(fields)
-        parsed = {name: _optional_rms_field(fields, name) for name in RMS_FIELD_NAMES}
-        values = {attr: parsed[name][0] for name, attr in _RMS_FIELD_ATTRS.items()}
-        return FundsEvidence(
-            values["available"],
-            values["net"],
-            values["payout"],
-            available_intraday_payin=values["available_intraday_payin"],
-            available_limit_margin=values["available_limit_margin"],
-            collateral=values["collateral"],
-            m2m_unrealized=values["m2m_unrealized"],
-            m2m_realized=values["m2m_realized"],
-            utilised_debits=values["utilised_debits"],
-            utilised_span=values["utilised_span"],
-            utilised_option_premium=values["utilised_option_premium"],
-            utilised_holdingsales=values["utilised_holdingsales"],
-            utilised_exposure=values["utilised_exposure"],
-            utilised_turnover=values["utilised_turnover"],
-            field_states=tuple((name, parsed[name][1]) for name in RMS_FIELD_NAMES),
-        )
+        self._verify_returned_account(data)
+        return parse_rms_funds_evidence(data)
 
     def holdings(self) -> HoldingsSnapshot:
         if self._token is None:
@@ -1315,5 +1321,6 @@ __all__ = [
     "TradesSnapshot",
     "generate_totp",
     "load_credentials",
+    "parse_rms_funds_evidence",
     "review_payload",
 ]

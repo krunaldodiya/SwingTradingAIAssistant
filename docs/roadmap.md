@@ -4,7 +4,7 @@
 
 Owner direction · 23 December 2026. Work on **1 milestone at a time**. Start each with a scoped PRD and acceptance evidence. Update this map with the decision, limits and issue link as each milestone closes. Group related fixes, obtain independent review, then verify required hosted checks, merge and any required OCI publication before moving on. GitHub Project owns live status. The dated checkpoints below preserve earlier decisions.
 
-**Current priority** — Phase 1. Next, determine which dated broker funds inputs can be obtained through authorized read-only sources, what still requires a statement and how stale or missing evidence blocks sizing. The web platform decision is recorded now. Building it is a later milestone.
+**Current priority** — Phase 1. Phase 1.2 statement/`getRMS` binding automates verified dated RMS amounts and reports exact unresolved statement inputs without guessing blanks, payouts or dispositions. Its proof is synthetic; verification against a real dated account statement and the other #561 external evidence remain pending. Next roadmap candidate is Phase 1.3 (not started by Phase 1.2). The web platform decision is recorded now; building the web app is a later milestone.
 
 ### Phase 1 — Verified daily portfolio review
 
@@ -13,7 +13,7 @@ Owner direction · 23 December 2026. Work on **1 milestone at a time**. Start ea
 | Step | Outcome and evidence | State |
 |---|---|---|
 | 1.1 | Reconcile headline, withdrawable and settled own funds. Reject ambiguous payouts and stale rechecks. | Synthetic tests passed, #575 merged |
-| 1.2 | Automate supported statement inputs and show precisely which private evidence remains necessary. Verify against a dated account statement. | Next |
+| 1.2 | Automate supported statement inputs and show precisely which private evidence remains necessary. Verify against a dated account statement. | Statement/RMS binding implemented (synthetic proof, [readiness PRD](prd/2026-12-21-rotation4-portfolio-readiness.md#phase-12-statement-input-automation-and-unresolved-funds-evidence--23-december-2026-ist)); real dated statement verification pending external owner statement |
 | 1.3 | Separate manual lots and instructions from strategy fills. Support transition to a dedicated account with a confirmed opening inventory. | Partial |
 | 1.4 | Reconcile GTT status, commitments, pending orders and settlement, including ambiguous fills. | Open |
 | 1.5 | Prove corporate-action coverage including revisions, cancellations and event-free dates. | Open |
