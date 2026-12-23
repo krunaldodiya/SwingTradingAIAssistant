@@ -5,7 +5,7 @@ from typing import Final
 AGENT_RESEARCH_RUN_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/agent_loss_context.py": "2c90515d853cfcdb86d5ab24f29121e2ee7431937009ae4e445d5678c4ffbabe",
     "src/swing_trading_ai_assistant/market_data/loss_scenario.py": "0b4629570406b662b68df543264383b01dd75ff76a4d1bc1894f0161b16d46a1",
-    "src/swing_trading_ai_assistant/market_data/loss_scenario_runtime_identity_manifest.py": "6347a3ad7e882ee145da232433a7bc27ea6f2579f205504e5e8458b307b123ec",
+    "src/swing_trading_ai_assistant/market_data/loss_scenario_runtime_identity_manifest.py": "109aa3527ecf298557d7b60b2d0034d659c22fdc80b328d5ef7382cb0842685c",
     "src/swing_trading_ai_assistant/market_data/agent_analysis_context.py": "630ce056ae043bafb711bd5305d0db2312f265b5c3d9dcea7e2c333b9b3c8726",
     "src/swing_trading_ai_assistant/market_data/agent_cohort_context.py": "4eb98ec71058e45b68f540322b6c62d5d2cf43ecb08cdf166c64dfa4a30d4454",
     "src/swing_trading_ai_assistant/market_data/agent_cohort_industry.py": "4fdce59d5e3536a54111b681bcd16f1fa9e545cf4f76f961505bd7aea4ed9adb",
@@ -19,5 +19,5 @@ AGENT_RESEARCH_RUN_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/volume_analysis/request.py": "241fa165aa3e684037499a187d18779f835997ce9c064a6a32a2c542dc6ecc97",
     "src/swing_trading_ai_assistant/volume_analysis/service.py": "3c23777c5825f2b4c46c6b5ff9de184826c25910688ef2ec432dfc86da096893",
     "src/swing_trading_ai_assistant/market_data/setup_screen.py": "23dad05aae687deff03e1bbd0670cef93332c1d19d5e1abd92968181df84fa60",
-    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "e6c8d0c5472852573d28e6acefd0b98989eca0beb75781a8143e15470b027002",
+    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "904e790374ca7da9fedee02b87a77a8da5efc9f80c84e6d402e81007a666b436",
 }

@@ -12,6 +12,7 @@ venv/
 node_modules/
 dist/
 build/
+target/
 
 # Environment and secrets
 .env

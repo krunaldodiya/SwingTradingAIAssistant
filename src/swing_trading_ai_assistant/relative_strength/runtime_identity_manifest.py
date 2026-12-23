@@ -90,5 +90,5 @@ RELATIVE_STRENGTH_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/relative_strength/request.py": "46e85ad41c788186eb380bedc2bd58fe65755ccbbc2bf2fddb060e267cd7aa06",
     "src/swing_trading_ai_assistant/relative_strength/service.py": "4f40eefbed5b0412e5bf0b6892ff84a1f1ef37906b394c3071eb9062789b084a",
     "src/swing_trading_ai_assistant/market_data/setup_screen.py": "23dad05aae687deff03e1bbd0670cef93332c1d19d5e1abd92968181df84fa60",
-    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "e6c8d0c5472852573d28e6acefd0b98989eca0beb75781a8143e15470b027002",
+    "src/swing_trading_ai_assistant/market_data/setup_screen_runtime_identity_manifest.py": "904e790374ca7da9fedee02b87a77a8da5efc9f80c84e6d402e81007a666b436",
 }

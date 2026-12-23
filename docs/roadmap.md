@@ -64,7 +64,9 @@ Start with Django login and a retained research browser using Inertia, React, Vi
 
 ## Earlier release checkpoints
 
-## Current priority: first usable stock research release
+## Historical first-release priority
+
+Historical scope follows. The [delivery roadmap](#delivery-roadmap) above governs current sequencing.
 
 Accepted owner direction, October 6, 2026: finish a usable swing-research tool for
 an admitted point-in-time Nifty 100 selection or an explicitly supplied supported

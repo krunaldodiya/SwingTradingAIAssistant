@@ -5,9 +5,9 @@
 The planned browser interface uses Django sessions, Inertia, React and Docker Compose. The CLI and MCP remain available. The web app is not yet shipped.
 
 
-## Current priority: first usable stock research release
+## Historical first-release priority
 
-The [current roadmap](roadmap.md#current-priority-first-usable-stock-research-release)
+The [original roadmap](roadmap.md#historical-first-release-priority)
 owns the finite first-use checklist and dependency order under the October 6
 [accepted owner direction](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/274#issuecomment-6018542831)
 and [Issue #276](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/276).
