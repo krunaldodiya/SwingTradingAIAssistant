@@ -340,7 +340,9 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     raises `LEDGER_CONCURRENT_MODIFICATION` without touching the newer file
     (retry the command against fresh state). Exact idempotent retries return
     `DUPLICATE_EXTERNAL_EVENT_IGNORED` without rewriting; reusing a `trade_id`
-    with different receipt/session inputs raises `DUPLICATE_EXTERNAL_EVENT_CONFLICT`.
+    with a different `source_receipt` (or other derived-record change such as `isin`)
+    raises `DUPLICATE_EXTERNAL_EVENT_CONFLICT` (`--session` differing from the
+    trade day fails earlier with `EXTERNAL_TRADE_SESSION_MISMATCH`).
   - Review trade classification and shared-account cash honesty: review JSON
     `manual_activity` and the private text report section
     `## Manual vs strategy trade classification` (rendered when classified
@@ -379,14 +381,18 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     still requires explicit owner confirmation. On a `DEDICATED` ledger,
     `reconcile-external-trade` fails with `EXTERNAL_TRADE_ON_DEDICATED_ACCOUNT`.
   - Transition from an existing ledger:
-    `opening-proposal --account-mode DEDICATED --transition-from-ledger SOURCE_LEDGER_JSON`
+    `opening-proposal --account-mode DEDICATED --transition-from-ledger SOURCE_LEDGER_JSON --output TARGET_PROPOSAL_JSON`
     (note `opening-proposal` exits `0` even for a `BLOCKED` proposal — always
-    check stdout `status` and `blockers` and inspect the `0600` JSON file).
-    The source ledger must pass `load_ledger` (`REPLAY_MATCH`) and clean-source
-    gates before target broker I/O: no non-terminal simulated orders
-    (`TRANSITION_SOURCE_OPEN_ORDERS`), no open reservations
-    (`TRANSITION_SOURCE_RESERVATIONS_OPEN`), no unsettled allocation cash,
-    `pending_sales` or unsettled strategy shares
+    check stdout `status` and `blockers`; a proposal file is written only
+    when `--output` is passed (`output` in stdout is `null` otherwise), so
+    pass `--output TARGET_PROPOSAL_JSON` to save the `0600` JSON file needed
+    by `initialize-ledger`). The source ledger must first pass `load_ledger`
+    (`REPLAY_MATCH`) and source byte/provenance verification before target
+    broker I/O; clean-source gates are then evaluated into the proposal
+    after reading the target account (needed for target account ID): no
+    non-terminal simulated orders (`TRANSITION_SOURCE_OPEN_ORDERS`), no open
+    reservations (`TRANSITION_SOURCE_RESERVATIONS_OPEN`), no unsettled allocation
+    cash, `pending_sales` or unsettled strategy shares
     (`TRANSITION_SOURCE_UNSETTLED_STATE`), no `pending_external_markers`
     (tamper-evident in replay; gate `TRANSITION_SOURCE_UNRESOLVED_MARKERS` is
     defense-in-depth) and distinct target account
