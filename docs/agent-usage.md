@@ -435,13 +435,15 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     - `gtt_reconciliation`: per-rule classification (`MATCHED`, `STATUS_CHANGE`,
       `UNRECORDED_ACTIVE`, `UNRECORDED_TERMINAL`, `MISSING_FROM_BROKER`,
       `BROKER_SECTION_UNVERIFIED`, `UNVERIFIED_STATUS`, `COMMITMENT_MISMATCH`,
-      `OCO_OR_LINKED_UNRESOLVED`, `TERMINAL_RESURRECTION`, `STATUS_TRANSITION_UNVERIFIED`),
+      `OCO_OR_LINKED_UNRESOLVED`, `TERMINAL_RESURRECTION`, `STATUS_TRANSITION_UNVERIFIED`,
+      `DUPLICATE_RULE_ID`),
       `locked_sell_shares_by_symbol` (single-leg active SELL GTT quantities only),
       `external_shares_by_symbol` and `buy_gtt_commitments` (`price_paise` and
       `gross_paise` are `null` when price is missing — never `0`). Blockers:
       `GTT_SYNC_REQUIRED`, `GTT_COMMITMENT_MISMATCH`, `GTT_TERMINAL_RESURRECTION`,
       `GTT_STATUS_UNVERIFIED` (alongside existing `GTT_STATUS_UNAVAILABLE`/
-      `GTT_STATUS_UNKNOWN`), `GTT_OCO_COMMITMENT_UNRESOLVED` (active `gtt_type`
+      `GTT_STATUS_UNKNOWN`), `GTT_STATUS_TRANSITION_UNVERIFIED`,
+      `DUPLICATE_GTT_RULE_ID`, `GTT_OCO_COMMITMENT_UNRESOLVED` (active `gtt_type`
       other than `SINGLE`, e.g. `OCO` linked legs — legs are never summed as if
       independent and never auto-synced until linked legs are resolved),
       `GTT_MISSING_FROM_BROKER_LIST` (absence from a complete `FORALL` list still
@@ -522,7 +524,14 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     (`managed_by: "EXTERNAL"`). Never applies OCO/unknown types, commitment
     mismatches, blank/unknown statuses, terminal resurrection or unreadable
     sections (`GTT_SYNC_SNAPSHOT_INVALID`, `GTT_SYNC_ACCOUNT_MISMATCH`,
-    `GTT_SYNC_TIME_REGRESSION`, `GTT_RULE_NOT_FOUND`). On `DEDICATED`, new active
+    `GTT_SYNC_TIME_REGRESSION`, `GTT_RULE_NOT_FOUND`). Duplicate broker GTT
+    `rule_id`s in the snapshot fail closed everywhere: `verify_snapshot` adds
+    `DUPLICATE_GTT_RULE_ID` (`BLOCKED` and `open_orders_and_gtt` checklist
+    `BLOCKED`), review `gtt_reconciliation` classifies those rules
+    `DUPLICATE_RULE_ID` (`sync_eligible=False`, excluded from SELL lock and buy
+    commitment sums, `DUPLICATE_GTT_RULE_ID` blocker) and `sync-external-gtts`
+    refuses with exit `2` error code `DUPLICATE_GTT_RULE_ID` without touching the
+    ledger — never picking first/last duplicate or applying status changes. On `DEDICATED`, new active
     GTT registration is skipped unless explicitly requested in `--rule-id`
     (`EXTERNAL_GTT_ON_DEDICATED_ACCOUNT`). Synced state replays from opening
     `proposal["external_gtts"]` via optional `external_gtt_events` (exact 8-key
@@ -613,6 +622,7 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     real settlement evidence and real persistent ledger syncs are external owner
     actions under #561 / Phase 1.8.
 
+- Any changed economic/provenance state, stale second observation, clock
   rollback, expiry crossing or changed open quote blocks quantities with
   `EVIDENCE_CHANGED_DURING_CALCULATION`, `RECHECK_CLOCK_ROLLBACK`,
   `ACCOUNT_SNAPSHOT_STALE`/`ACCOUNT_FUNDS_STALE`, `PREOPEN_EXPIRED_AT_OPEN`,
