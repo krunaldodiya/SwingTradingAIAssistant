@@ -73,6 +73,57 @@ QUOTE_MAX_AGE = timedelta(minutes=15)
 TERMINAL_ORDER_STATES = {"REJECTED", "CANCELLED", "COMPLETE", "FILLED", "EXPIRED"}
 ACTIVE_GTT_STATUSES = frozenset({"NEW"})
 TERMINAL_GTT_STATUSES = frozenset({"CANCELLED", "CANCELED", "TRIGGERED", "EXPIRED"})
+_LEDGER_OPEN_ORDER_STATES = frozenset({"ACKNOWLEDGED", "UNKNOWN", "PARTIALLY_FILLED"})
+_SYNCABLE_GTT_STATUSES = frozenset({"NEW"}) | TERMINAL_GTT_STATUSES
+_BROKER_OPEN_ORDER_STATUSES = frozenset(
+    {
+        "ACKNOWLEDGED",
+        "OPEN",
+        "PENDING",
+        "MODIFY_PENDING",
+        "CANCEL_PENDING",
+        "MODIFY_REQ_RECEIVED",
+        "CANCEL_REQ_RECEIVED",
+        "AMO_REQ_RECEIVED",
+    }
+)
+_GTT_EVENT_KEYS = frozenset(
+    {
+        "event_id",
+        "rule_id",
+        "kind",
+        "observed_at",
+        "snapshot_digest",
+        "source_receipt",
+        "gtt",
+        "digest",
+    }
+)
+_GTT_KEYS = frozenset({"rule_id", "symbol", "side", "quantity", "status", "managed_by"})
+_GTT_EVENT_DIFF_CODES = {
+    "EXTERNAL_GTT_EVENT_DIGEST_MISMATCH": "external_gtt_event_digest",
+    "EXTERNAL_GTT_UNKNOWN_RULE": "external_gtt_unknown_rule",
+    "EXTERNAL_GTT_TERMINAL_RESURRECTION": "external_gtt_terminal_resurrection",
+    "EXTERNAL_GTT_COMMITMENT_MISMATCH": "external_gtt_commitment_mismatch",
+    "EXTERNAL_GTT_ALREADY_REGISTERED": "external_gtt_already_registered",
+}
+_SETTLEMENT_EVIDENCE_SCHEMA = "rotation4-settlement-evidence@v1"
+_SETTLEMENT_EVIDENCE_KEYS = frozenset(
+    {
+        "schema",
+        "account_id",
+        "statement_reference",
+        "statement_date",
+        "settled_at",
+        "purchase_settlements",
+        "sale_settlements",
+    }
+)
+_AMBIGUOUS_FILL_RESOLUTION_PATHS = (
+    "reconcile-external-trade (explicit external attribution with fresh trade/order snapshot and receipt)",
+    "reconcile-strategy-trade (explicit strategy attribution with allocation, isin, net_cash_paise and trade/order snapshot)",
+    "dated broker statement/contract confirmation reviewed by owner (never auto-assigned)",
+)
 FILL_EVIDENCE_FIELDS = (
     "reported_at",
     "exchange",
@@ -1386,7 +1437,10 @@ def verify_snapshot(  # noqa: C901
                 trade_order_ids.add(trade_order_id)
         status = str(row.get("status") or "").upper()
         pending = row.get("pending_quantity", 0)
-        if status not in TERMINAL_ORDER_STATES or pending > 0:
+        pending_flag = type(pending) is int and pending > 0
+        if status not in TERMINAL_ORDER_STATES or (
+            status in {"COMPLETE", "FILLED"} and pending_flag
+        ):
             flag = str(row.get("symbol", ""))
             flags[flag].add("open_order")
             if str(row.get("side", "")).upper() == "BUY":
@@ -1407,10 +1461,16 @@ def verify_snapshot(  # noqa: C901
         flags[str(row.get("symbol", ""))].add("recent_fill")
     active_gtts = 0
     gtt_rows: list[dict[str, Any]] = []
+    gtt_rule_ids: set[str] = set()
     for row in snapshot.gtts.rows:
         rule_id = str(row.get("rule_id", ""))
         if not rule_id:
             blockers.append("INVALID_GTT_ID")
+        if rule_id:
+            if rule_id in gtt_rule_ids:
+                blockers.append("DUPLICATE_GTT_RULE_ID")
+            else:
+                gtt_rule_ids.add(rule_id)
         status = str(row.get("status") or "").strip().upper()
         if not status:
             blockers.append("GTT_STATUS_UNAVAILABLE")
@@ -1900,6 +1960,10 @@ def _ledger_validate(ledger: Mapping[str, Any]) -> None:  # noqa: C901
         raise ReadinessError("LEDGER_EXTERNAL_HOLDINGS_INVALID")
     if not isinstance(ledger.get("external_gtts", []), list):
         raise ReadinessError("LEDGER_EXTERNAL_GTTS_INVALID")
+    if "external_gtt_events" in ledger and not isinstance(
+        ledger["external_gtt_events"], list
+    ):
+        raise ReadinessError("LEDGER_EXTERNAL_GTT_EVENTS_INVALID")
     if not isinstance(ledger.get("processed_sessions", []), list):
         raise ReadinessError("LEDGER_PROCESSED_SESSIONS_INVALID")
     if not isinstance(ledger.get("processed_fills", {}), dict):
@@ -2321,6 +2385,1041 @@ def _classify_broker_trades(
     }
 
 
+def _safe_int(value: Any) -> int | None:
+    return value if type(value) is int else None
+
+
+def _map_broker_order_status(
+    broker_status: str, filled_shares: int, quantity: int
+) -> str | None:
+    if broker_status in {"COMPLETE", "FILLED"}:
+        return "FILLED" if filled_shares == quantity else None
+    if broker_status in {"CANCELLED", "CANCELED"}:
+        return "CANCELLED"
+    if broker_status == "REJECTED":
+        return "REJECTED" if filled_shares == 0 else None
+    if broker_status == "EXPIRED":
+        return "EXPIRED"
+    if broker_status in _BROKER_OPEN_ORDER_STATUSES:
+        return "PARTIALLY_FILLED" if filled_shares > 0 else "ACKNOWLEDGED"
+    return None
+
+
+def _valid_gtt_event_gtt(gtt: Any, rule_id: str) -> bool:
+    if not isinstance(gtt, Mapping) or set(gtt) != _GTT_KEYS:
+        return False
+    symbol = gtt.get("symbol")
+    side = gtt.get("side")
+    quantity = gtt.get("quantity")
+    status = gtt.get("status")
+    return (
+        gtt.get("rule_id") == rule_id
+        and gtt.get("managed_by") == "EXTERNAL"
+        and isinstance(symbol, str)
+        and bool(symbol.strip())
+        and isinstance(side, str)
+        and side in {"BUY", "SELL"}
+        and type(quantity) is int
+        and quantity > 0
+        and isinstance(status, str)
+        and status in _SYNCABLE_GTT_STATUSES
+    )
+
+
+def _valid_gtt_event_identity(event: Mapping[str, Any]) -> bool:
+    event_id = event.get("event_id")
+    rule_id = event.get("rule_id")
+    kind = event.get("kind")
+    return (
+        isinstance(event_id, str)
+        and bool(event_id.strip())
+        and event_id == event_id.strip()
+        and isinstance(rule_id, str)
+        and bool(rule_id.strip())
+        and rule_id == rule_id.strip()
+        and isinstance(kind, str)
+        and kind in {"STATUS_SYNC", "REGISTER_EXTERNAL"}
+    )
+
+
+def _valid_gtt_event_header(event: Mapping[str, Any]) -> bool:
+    observed = event.get("observed_at")
+    snapshot_digest = event.get("snapshot_digest")
+    source_receipt = event.get("source_receipt")
+    if not isinstance(observed, str):
+        return False
+    try:
+        _iso_parse(observed, "observed_at")
+    except ReadinessError:
+        return False
+    return (
+        isinstance(snapshot_digest, str)
+        and re.fullmatch(r"[0-9a-f]{64}", snapshot_digest) is not None
+        and isinstance(source_receipt, str)
+        and bool(source_receipt.strip())
+    )
+
+
+def _validate_external_gtt_event(event: Any) -> None:
+    if not isinstance(event, Mapping) or set(event) != _GTT_EVENT_KEYS:
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    if not _valid_gtt_event_identity(event) or not _valid_gtt_event_header(event):
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    if not _valid_gtt_event_gtt(event.get("gtt"), event["rule_id"]):
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    digest = event.get("digest")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    without_digest = {key: value for key, value in event.items() if key != "digest"}
+    if digest != canonical_digest(without_digest):
+        raise ReadinessError("EXTERNAL_GTT_EVENT_DIGEST_MISMATCH")
+
+
+def _apply_external_gtt_event(
+    gtts: Sequence[Mapping[str, Any]], event: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Pure GTT event application shared by live sync and ledger replay."""
+    _validate_external_gtt_event(event)
+    if isinstance(gtts, (str, bytes)) or not isinstance(gtts, Sequence):
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    out: list[dict[str, Any]] = []
+    for row in gtts:
+        if not isinstance(row, Mapping):
+            raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+        rule_id = row.get("rule_id")
+        if not isinstance(rule_id, str) or not rule_id:
+            raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+        out.append(copy.deepcopy(dict(row)))
+    rule_id = str(event.get("rule_id"))
+    gtt = event["gtt"]
+    index = next(
+        (i for i, row in enumerate(out) if row.get("rule_id") == rule_id), None
+    )
+    if event.get("kind") == "REGISTER_EXTERNAL":
+        if index is not None:
+            raise ReadinessError("EXTERNAL_GTT_ALREADY_REGISTERED")
+        out.append(copy.deepcopy(dict(gtt)))
+        return out
+    if index is None:
+        raise ReadinessError("EXTERNAL_GTT_UNKNOWN_RULE")
+    prior = out[index]
+    prior_status = str(prior.get("status") or "").upper()
+    if (
+        prior_status in TERMINAL_GTT_STATUSES
+        and gtt["status"] not in TERMINAL_GTT_STATUSES
+    ):
+        raise ReadinessError("EXTERNAL_GTT_TERMINAL_RESURRECTION")
+    if (
+        prior.get("symbol") != gtt["symbol"]
+        or str(prior.get("side") or "").upper() != gtt["side"]
+        or prior.get("quantity") != gtt["quantity"]
+    ):
+        raise ReadinessError("EXTERNAL_GTT_COMMITMENT_MISMATCH")
+    prior["status"] = gtt["status"]
+    return out
+
+
+def _reconstruct_external_gtts(
+    proposal: Mapping[str, Any],
+    ledger: Mapping[str, Any],
+    differences: list[str],
+) -> list[dict[str, Any]]:
+    proposal_gtts = proposal.get("external_gtts")
+    if isinstance(proposal_gtts, list):
+        gtt_acc: list[dict[str, Any]] = copy.deepcopy(proposal_gtts)
+    else:
+        differences.append("external_gtts")
+        gtt_acc = []
+    raw_events = ledger.get("external_gtt_events", [])
+    if not isinstance(raw_events, list):
+        differences.append("external_gtt_events_invalid")
+        raw_events = []
+    seen_ids: set[str] = set()
+    last_obs: datetime | None = None
+    for ev in raw_events:
+        if not isinstance(ev, Mapping):
+            differences.append("external_gtt_event_invalid")
+            continue
+        eid = ev.get("event_id")
+        if isinstance(eid, str) and eid.strip() and eid in seen_ids:
+            differences.append("external_gtt_event_duplicate")
+            continue
+        if isinstance(eid, str):
+            seen_ids.add(eid)
+        try:
+            stamp = _iso_parse(str(ev.get("observed_at")), "observed_at")
+        except ReadinessError:
+            differences.append("external_gtt_event_invalid")
+            continue
+        if last_obs is not None and stamp < last_obs:
+            differences.append("external_gtt_event_order")
+            continue
+        last_obs = stamp
+        try:
+            gtt_acc = _apply_external_gtt_event(gtt_acc, ev)
+        except ReadinessError as exc:
+            differences.append(
+                _GTT_EVENT_DIFF_CODES.get(exc.code, "external_gtt_event_invalid")
+            )
+    return gtt_acc
+
+
+def _gtt_row_active(
+    row: Mapping[str, Any],
+    active_by_rule: Mapping[str, bool],
+    rule_id: str,
+) -> bool:
+    if rule_id in active_by_rule:
+        return active_by_rule[rule_id]
+    status = str(row.get("status") or "").strip().upper()
+    return (
+        status in ACTIVE_GTT_STATUSES
+        or (bool(status) and status not in TERMINAL_GTT_STATUSES)
+        or row.get("active") is True
+    )
+
+
+def _gtt_commitment_differs(
+    ledger_gtt: Mapping[str, Any], broker_row: Mapping[str, Any]
+) -> bool:
+    return (
+        str(ledger_gtt.get("symbol")) != str(broker_row.get("symbol"))
+        or str(ledger_gtt.get("side") or "").upper()
+        != str(broker_row.get("side") or "").upper()
+        or ledger_gtt.get("quantity") != broker_row.get("quantity")
+    )
+
+
+def _classify_gtt_transition(
+    ledger_status: str | None, broker_status: str | None
+) -> tuple[str, bool, str | None]:
+    if ledger_status in TERMINAL_GTT_STATUSES and broker_status in ACTIVE_GTT_STATUSES:
+        return "TERMINAL_RESURRECTION", False, "GTT_TERMINAL_RESURRECTION"
+    if ledger_status == broker_status:
+        return "MATCHED", False, None
+    if ledger_status == "NEW" and broker_status in TERMINAL_GTT_STATUSES:
+        return "STATUS_CHANGE", True, "GTT_SYNC_REQUIRED"
+    return (
+        "STATUS_TRANSITION_UNVERIFIED",
+        False,
+        "GTT_STATUS_TRANSITION_UNVERIFIED",
+    )
+
+
+def _classify_gtt_rule(
+    *,
+    section_readable: bool,
+    ledger_gtt: Mapping[str, Any] | None,
+    broker_row: Mapping[str, Any] | None,
+    active: bool,
+    ledger_status: str | None,
+    broker_status: str | None,
+    gtt_type: Any,
+) -> tuple[str, bool, str | None]:
+    if not section_readable:
+        return "BROKER_SECTION_UNVERIFIED", False, None
+    if broker_row is None:
+        return "MISSING_FROM_BROKER", False, "GTT_MISSING_FROM_BROKER_LIST"
+    if broker_status not in _SYNCABLE_GTT_STATUSES or (
+        ledger_gtt is not None and ledger_status not in _SYNCABLE_GTT_STATUSES
+    ):
+        return "UNVERIFIED_STATUS", False, "GTT_STATUS_UNVERIFIED"
+    if ledger_gtt is not None and _gtt_commitment_differs(ledger_gtt, broker_row):
+        return "COMMITMENT_MISMATCH", False, "GTT_COMMITMENT_MISMATCH"
+    if active and gtt_type is not None and str(gtt_type).upper() != "SINGLE":
+        return "OCO_OR_LINKED_UNRESOLVED", False, "GTT_OCO_COMMITMENT_UNRESOLVED"
+    if ledger_gtt is None:
+        classification = "UNRECORDED_ACTIVE" if active else "UNRECORDED_TERMINAL"
+        return classification, False, None
+    return _classify_gtt_transition(ledger_status, broker_status)
+
+
+def _build_gtt_rule_entry(
+    rule_id: str,
+    ledger_gtt: Mapping[str, Any] | None,
+    broker_row: Mapping[str, Any] | None,
+    active_by_rule: Mapping[str, bool],
+    section_readable: bool,
+) -> tuple[dict[str, Any], str | None]:
+    ledger_status = (
+        str(ledger_gtt.get("status") or "").strip().upper()
+        if ledger_gtt is not None
+        else None
+    )
+    broker_status = (
+        str(broker_row.get("status") or "").strip().upper()
+        if broker_row is not None
+        else None
+    )
+    active = (
+        _gtt_row_active(broker_row, active_by_rule, rule_id)
+        if broker_row is not None
+        else False
+    )
+    ledger_source = ledger_gtt if ledger_gtt is not None else {}
+    broker_source = broker_row if broker_row is not None else {}
+    symbol = str(
+        broker_source.get("symbol")
+        if broker_row is not None
+        else ledger_source.get("symbol")
+    )
+    side = str(
+        (broker_source if broker_row is not None else ledger_source).get("side") or ""
+    ).upper()
+    quantity = (
+        broker_source.get("quantity")
+        if broker_row is not None
+        else ledger_source.get("quantity")
+    )
+    gtt_type = (
+        broker_source.get("gtt_type")
+        if broker_row is not None
+        else ledger_source.get("gtt_type")
+    )
+    classification, sync_eligible, blocker = _classify_gtt_rule(
+        section_readable=section_readable,
+        ledger_gtt=ledger_gtt,
+        broker_row=broker_row,
+        active=active,
+        ledger_status=ledger_status,
+        broker_status=broker_status,
+        gtt_type=gtt_type,
+    )
+    entry = {
+        "rule_id": rule_id,
+        "symbol": symbol,
+        "side": side,
+        "ledger_status": ledger_status,
+        "broker_status": broker_status,
+        "quantity": quantity,
+        "gtt_type": gtt_type,
+        "classification": classification,
+        "child_order_id": None,
+        "sync_eligible": sync_eligible,
+    }
+    return entry, blocker
+
+
+def _gtt_section_readable(section: SectionRead) -> bool:
+    return (
+        isinstance(section.status, str)
+        and section.status in {"OK", "CONFIRMED_EMPTY"}
+        and bool(section.pagination_complete)
+        and not section.limitation
+        and not section.limitations
+        and not (section.status == "CONFIRMED_EMPTY" and section.rows)
+    )
+
+
+def _broker_gtt_rows(snapshot: BrokerSnapshot) -> dict[str, Mapping[str, Any]]:
+    rows: dict[str, Mapping[str, Any]] = {}
+    for row in snapshot.gtts.rows:
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = str(row.get("rule_id") or "")
+        if not rule_id:
+            continue
+        rows.setdefault(rule_id, row)
+    return rows
+
+
+def _ledger_gtt_rows(ledger: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
+    rows: dict[str, Mapping[str, Any]] = {}
+    if not isinstance(ledger, Mapping):
+        return rows
+    raw = ledger.get("external_gtts", [])
+    if not isinstance(raw, list):
+        return rows
+    for row in raw:
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = row.get("rule_id")
+        if not isinstance(rule_id, str) or not rule_id:
+            continue
+        rows.setdefault(rule_id, row)
+    return rows
+
+
+def _gtt_ledger_count(ledger: Mapping[str, Any] | None) -> int:
+    if not isinstance(ledger, Mapping):
+        return 0
+    raw = ledger.get("external_gtts", [])
+    return len(raw) if isinstance(raw, list) else 0
+
+
+def _gtt_child_candidates(
+    snapshot: BrokerSnapshot, rule_id: str, broker_row: Mapping[str, Any]
+) -> list[Mapping[str, Any]]:
+    symbol = str(broker_row.get("symbol") or "").upper()
+    side = str(broker_row.get("side") or "").upper()
+    candidates: list[Mapping[str, Any]] = []
+    for order in snapshot.orders.rows:
+        if not isinstance(order, Mapping):
+            continue
+        if str(order.get("exchange") or "NSE").upper() != "NSE":
+            continue
+        parent = order.get("parent_order_id")
+        parent_str = "" if parent is None else str(parent)
+        different_parent = bool(parent_str.strip()) and parent_str != rule_id
+        parent_match = parent is not None and parent_str != "" and parent_str == rule_id
+        variety_match = (
+            not different_parent
+            and str(order.get("variety") or "").upper() == "GTT"
+            and str(order.get("symbol") or "").upper() == symbol
+            and str(order.get("side") or "").upper() == side
+        )
+        if parent_match or variety_match:
+            candidates.append(order)
+    return candidates
+
+
+def _match_gtt_child(
+    orders_ok: bool,
+    candidates: Sequence[Mapping[str, Any]],
+    broker_row: Mapping[str, Any],
+) -> str | None:
+    if not orders_ok or len(candidates) != 1:
+        return None
+    candidate = candidates[0]
+    child_id = candidate.get("order_id")
+    candidate_quantity = candidate.get("quantity")
+    broker_quantity = broker_row.get("quantity")
+    disclosed_quantity = broker_row.get("disclosed_quantity")
+    if not isinstance(child_id, str) or not child_id.strip():
+        return None
+    if type(candidate_quantity) is not int:
+        return None
+    if candidate_quantity == broker_quantity or (
+        type(disclosed_quantity) is int
+        and disclosed_quantity > 0
+        and candidate_quantity == disclosed_quantity
+    ):
+        return child_id
+    return None
+
+
+def _gtt_duplicate_rule_ids(snapshot: BrokerSnapshot) -> set[str]:
+    broker_counts = Counter(
+        str(row.get("rule_id", ""))
+        for row in snapshot.gtts.rows
+        if isinstance(row, Mapping) and str(row.get("rule_id", ""))
+    )
+    return {rule_id for rule_id, count in broker_counts.items() if count > 1}
+
+
+def _apply_gtt_duplicate_override(
+    entry: dict[str, Any],
+    rule_id: str,
+    duplicate_ids: set[str],
+    section_readable: bool,
+) -> str | None:
+    if not section_readable or rule_id not in duplicate_ids:
+        return None
+    entry["classification"] = "DUPLICATE_RULE_ID"
+    entry["sync_eligible"] = False
+    entry["child_order_id"] = None
+    return "DUPLICATE_GTT_RULE_ID"
+
+
+def _gtt_trigger_children(
+    snapshot: BrokerSnapshot,
+    broker_rows: Mapping[str, Mapping[str, Any]],
+    entries_by_id: dict[str, dict[str, Any]],
+    blockers: set[str],
+    *,
+    excluded_ids: set[str] | None = None,
+) -> None:
+    excluded = excluded_ids or set()
+    orders_ok = (
+        snapshot.orders.status == "OK"
+        and snapshot.orders.pagination_complete
+        and not snapshot.orders.limitation
+        and not snapshot.orders.limitations
+    )
+    for rule_id, broker_row in broker_rows.items():
+        if rule_id in excluded:
+            continue
+        status = str(broker_row.get("status") or "").strip().upper()
+        if status != "TRIGGERED":
+            continue
+        candidates = _gtt_child_candidates(snapshot, rule_id, broker_row)
+        child_id = _match_gtt_child(orders_ok, candidates, broker_row)
+        if child_id is None:
+            blockers.add("GTT_TRIGGER_CHILD_ORDER_UNRESOLVED")
+            continue
+        entry = entries_by_id.get(rule_id)
+        if entry is not None:
+            entry["child_order_id"] = child_id
+
+
+def _gtt_external_shares(
+    ledger: Mapping[str, Any] | None,
+) -> dict[str, int]:
+    counter: Counter[str] = Counter()
+    if isinstance(ledger, Mapping):
+        raw = ledger.get("external_holdings", [])
+        if isinstance(raw, list):
+            for lot in raw:
+                if isinstance(lot, Mapping):
+                    counter[str(lot.get("symbol"))] += int(lot.get("shares", 0))
+    return {symbol: counter[symbol] for symbol in sorted(counter)}
+
+
+def _gtt_commitments(
+    snapshot: BrokerSnapshot,
+    active_by_rule: Mapping[str, bool],
+    ledger: Mapping[str, Any] | None,
+    *,
+    excluded_ids: set[str] | None = None,
+) -> tuple[dict[str, int], dict[str, int], list[dict[str, Any]]]:
+    excluded = excluded_ids or set()
+    locked: Counter[str] = Counter()
+    buy_rows: list[dict[str, Any]] = []
+    for row in snapshot.gtts.rows:
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = str(row.get("rule_id") or "")
+        if rule_id in excluded:
+            continue
+        if not _gtt_row_active(row, active_by_rule, rule_id):
+            continue
+        side = str(row.get("side") or "").upper()
+        if side == "SELL":
+            symbol = row.get("symbol")
+            gtt_type = row.get("gtt_type")
+            quantity = row.get("quantity")
+            if (
+                isinstance(symbol, str)
+                and symbol.strip()
+                and (gtt_type is None or str(gtt_type).upper() == "SINGLE")
+                and type(quantity) is int
+                and quantity > 0
+            ):
+                locked[symbol] += quantity
+        elif side == "BUY":
+            price = row.get("price_paise")
+            price_value = price if type(price) is int and price > 0 else None
+            quantity = row.get("quantity")
+            gross = (
+                price_value * quantity
+                if price_value is not None and type(quantity) is int and quantity > 0
+                else None
+            )
+            buy_rows.append(
+                {
+                    "rule_id": rule_id,
+                    "symbol": str(row.get("symbol")),
+                    "quantity": quantity,
+                    "price_paise": price_value,
+                    "gross_paise": gross,
+                }
+            )
+    locked_result = {symbol: locked[symbol] for symbol in sorted(locked)}
+    external_result = _gtt_external_shares(ledger)
+    buy_rows.sort(key=lambda item: item["rule_id"])
+    return locked_result, external_result, buy_rows
+
+
+def _reconcile_gtts(
+    ledger: Mapping[str, Any] | None,
+    snapshot: BrokerSnapshot,
+    snapshot_check: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Pure GTT reconciliation used by review and by safe sync eligibility."""
+    if snapshot_check is None:
+        snapshot_check = verify_snapshot(
+            snapshot,
+            ledger["account_id"] if isinstance(ledger, Mapping) else None,
+        )
+    active_by_rule = {
+        str(row.get("rule_id")): bool(row.get("active"))
+        for row in snapshot_check.get("gtt_rows", [])
+        if isinstance(row, Mapping)
+    }
+    broker_rows = _broker_gtt_rows(snapshot)
+    ledger_rows = _ledger_gtt_rows(ledger)
+    section_readable = _gtt_section_readable(snapshot.gtts)
+    dup_broker_ids = _gtt_duplicate_rule_ids(snapshot)
+    rule_ids = sorted(set(broker_rows) | set(ledger_rows))
+    rules: list[dict[str, Any]] = []
+    entries_by_id: dict[str, dict[str, Any]] = {}
+    blockers: set[str] = set()
+    for rule_id in rule_ids:
+        entry, blocker = _build_gtt_rule_entry(
+            rule_id,
+            ledger_rows.get(rule_id),
+            broker_rows.get(rule_id),
+            active_by_rule,
+            section_readable,
+        )
+        duplicate_blocker = _apply_gtt_duplicate_override(
+            entry, rule_id, dup_broker_ids, section_readable
+        )
+        if duplicate_blocker is not None:
+            blocker = duplicate_blocker
+        rules.append(entry)
+        entries_by_id[rule_id] = entry
+        if ledger is not None and blocker is not None:
+            blockers.add(blocker)
+    if ledger is not None:
+        _gtt_trigger_children(
+            snapshot,
+            broker_rows,
+            entries_by_id,
+            blockers,
+            excluded_ids=dup_broker_ids,
+        )
+    locked, external, buy_commitments = _gtt_commitments(
+        snapshot, active_by_rule, ledger, excluded_ids=dup_broker_ids
+    )
+    if ledger is not None and any(
+        locked[symbol] > external.get(symbol, 0) for symbol in locked
+    ):
+        blockers.add("GTT_COMMITMENT_EXCEEDS_EXTERNAL_SHARES")
+    return {
+        "gtts_status": snapshot.gtts.status,
+        "pagination_complete": bool(snapshot.gtts.pagination_complete),
+        "section_readable": section_readable,
+        "broker_active_count": snapshot_check.get("active_gtt_count"),
+        "ledger_gtt_count": _gtt_ledger_count(ledger),
+        "rules": rules,
+        "locked_sell_shares_by_symbol": locked,
+        "external_shares_by_symbol": external,
+        "buy_gtt_commitments": buy_commitments,
+        "blockers": sorted(blockers),
+    }
+
+
+def _pending_base_entry(lo: Mapping[str, Any]) -> dict[str, Any]:
+    raw_order_id = lo.get("order_id")
+    if isinstance(raw_order_id, str):
+        order_id: Any = raw_order_id
+    elif raw_order_id is None:
+        order_id = ""
+    else:
+        order_id = str(raw_order_id)
+    return {
+        "order_id": order_id,
+        "allocation": lo.get("allocation"),
+        "symbol": lo.get("symbol"),
+        "side": lo.get("side"),
+        "ledger_status": lo.get("status"),
+        "broker_status": None,
+        "ledger_filled_shares": _safe_int(lo.get("filled_shares", 0)),
+        "broker_filled_quantity": None,
+        "unreconciled_fills": None,
+        "classification": "IDENTITY_MISMATCH",
+        "target_status": None,
+        "sync_eligible": False,
+        "reason_code": "PENDING_ORDER_MISMATCH",
+    }
+
+
+def _pending_single_match(
+    entry: dict[str, Any],
+    ledger_order: Mapping[str, Any],
+    broker_row: Mapping[str, Any],
+) -> tuple[dict[str, Any], str | None]:
+    broker_status_raw = str(broker_row.get("status") or "").strip().upper()
+    entry["broker_status"] = broker_status_raw or None
+    filled_quantity = broker_row.get("filled_quantity")
+    if type(filled_quantity) is int:
+        entry["broker_filled_quantity"] = filled_quantity
+    broker_quantity = broker_row.get("quantity")
+    identity_bad = (
+        str(broker_row.get("symbol")) != str(ledger_order.get("symbol"))
+        or str(broker_row.get("side") or "").upper()
+        != str(ledger_order.get("side") or "").upper()
+        or type(broker_quantity) is not int
+        or broker_quantity != ledger_order.get("quantity")
+    )
+    if identity_bad:
+        return entry, "PENDING_ORDER_MISMATCH"
+    if type(filled_quantity) is not int or filled_quantity < 0:
+        entry["classification"] = "EVIDENCE_INVALID"
+        entry["reason_code"] = "PENDING_ORDER_EVIDENCE_INVALID"
+        return entry, "PENDING_ORDER_EVIDENCE_INVALID"
+    ledger_filled = entry["ledger_filled_shares"]
+    ledger_quantity = ledger_order.get("quantity")
+    if ledger_filled is None or type(ledger_quantity) is not int:
+        entry["classification"] = "EVIDENCE_INVALID"
+        entry["reason_code"] = "PENDING_ORDER_EVIDENCE_INVALID"
+        return entry, "PENDING_ORDER_EVIDENCE_INVALID"
+    unreconciled = filled_quantity - ledger_filled
+    entry["unreconciled_fills"] = unreconciled
+    if unreconciled != 0:
+        entry["classification"] = "UNRECONCILED_FILLS"
+        entry["reason_code"] = "PENDING_ORDER_UNRECONCILED_FILLS"
+        return entry, "PENDING_ORDER_UNRECONCILED_FILLS"
+    target = _map_broker_order_status(broker_status_raw, ledger_filled, ledger_quantity)
+    if target is None:
+        entry["classification"] = "STATUS_UNVERIFIED"
+        entry["reason_code"] = "PENDING_ORDER_STATUS_UNVERIFIED"
+        return entry, "PENDING_ORDER_STATUS_UNVERIFIED"
+    if target != ledger_order.get("status"):
+        entry["classification"] = "STATUS_CHANGE"
+        entry["target_status"] = target
+        entry["sync_eligible"] = True
+        entry["reason_code"] = "PENDING_ORDER_SYNC_REQUIRED"
+        return entry, "PENDING_ORDER_SYNC_REQUIRED"
+    entry["classification"] = "MATCHED_OPEN"
+    entry["target_status"] = target
+    entry["reason_code"] = None
+    return entry, None
+
+
+def _pending_order_entry(
+    ledger_order: Mapping[str, Any],
+    order_rows: Sequence[Any],
+) -> tuple[dict[str, Any], str | None]:
+    entry = _pending_base_entry(ledger_order)
+    raw_order_id = ledger_order.get("order_id")
+    if not isinstance(raw_order_id, str) or not raw_order_id.strip():
+        return entry, "PENDING_ORDER_MISMATCH"
+    matches = [
+        row
+        for row in order_rows
+        if isinstance(row, Mapping)
+        and (
+            str(row.get("order_id")) == raw_order_id
+            or str(row.get("trade_order_id") or "") == raw_order_id
+        )
+    ]
+    if len(matches) == 0:
+        entry["classification"] = "BROKER_ORDER_MISSING"
+        entry["reason_code"] = "PENDING_ORDER_NOT_IN_BROKER_BOOK"
+        return entry, "PENDING_ORDER_NOT_IN_BROKER_BOOK"
+    if len(matches) > 1:
+        entry["classification"] = "AMBIGUOUS_ORDER_MATCH"
+        entry["reason_code"] = "AMBIGUOUS_PENDING_ORDER"
+        return entry, "AMBIGUOUS_PENDING_ORDER"
+    return _pending_single_match(entry, ledger_order, matches[0])
+
+
+def _untracked_open_broker_orders(
+    snapshot: BrokerSnapshot,
+    ledger_orders: Sequence[Mapping[str, Any]],
+    section_readable: bool,
+) -> list[dict[str, Any]]:
+    if not section_readable:
+        return []
+    ledger_ids = {str(row.get("order_id")) for row in ledger_orders}
+    untracked: list[dict[str, Any]] = []
+    for row in snapshot.orders.rows:
+        if not isinstance(row, Mapping):
+            continue
+        status = str(row.get("status") or "").upper()
+        if status in TERMINAL_ORDER_STATES:
+            continue
+        raw_id = str(row.get("order_id"))
+        trade_order_id = row.get("trade_order_id")
+        tracked = raw_id in ledger_ids or (
+            trade_order_id is not None
+            and str(trade_order_id) != ""
+            and str(trade_order_id) in ledger_ids
+        )
+        if tracked:
+            continue
+        untracked.append(
+            {
+                "order_id": row.get("order_id"),
+                "symbol": str(row.get("symbol") or ""),
+                "side": str(row.get("side") or "").upper(),
+                "status": status,
+                "quantity": row.get("quantity"),
+                "filled_quantity": row.get("filled_quantity"),
+            }
+        )
+    untracked.sort(key=lambda item: str(item.get("order_id")))
+    return untracked
+
+
+def _is_ledger_open_status(status: Any) -> bool:
+    return isinstance(status, str) and status in _LEDGER_OPEN_ORDER_STATES
+
+
+def _reconcile_pending_orders(
+    ledger: Mapping[str, Any] | None,
+    snapshot: BrokerSnapshot,
+) -> dict[str, Any]:
+    ledger_orders: list[Mapping[str, Any]] = []
+    if isinstance(ledger, Mapping) and isinstance(ledger.get("orders"), list):
+        ledger_orders = [row for row in ledger["orders"] if isinstance(row, Mapping)]
+    real_open = sorted(
+        [
+            row
+            for row in ledger_orders
+            if row.get("origin") == "manual_strategy_trade"
+            and _is_ledger_open_status(row.get("status"))
+        ],
+        key=lambda row: str(row.get("order_id")),
+    )
+    sim_open = [
+        row
+        for row in ledger_orders
+        if row.get("origin") != "manual_strategy_trade"
+        and _is_ledger_open_status(row.get("status"))
+    ]
+    section_readable = (
+        isinstance(snapshot.orders.status, str)
+        and snapshot.orders.status in {"OK", "CONFIRMED_EMPTY"}
+        and bool(snapshot.orders.pagination_complete)
+        and not snapshot.orders.limitation
+        and not snapshot.orders.limitations
+        and not (snapshot.orders.status == "CONFIRMED_EMPTY" and snapshot.orders.rows)
+    )
+    untracked = (
+        _untracked_open_broker_orders(snapshot, ledger_orders, section_readable)
+        if isinstance(ledger, Mapping)
+        else []
+    )
+    result: dict[str, Any] = {
+        "orders_status": snapshot.orders.status,
+        "pagination_complete": bool(snapshot.orders.pagination_complete),
+        "section_readable": section_readable,
+        "real_open_ledger_count": len(real_open),
+        "skipped_simulated_open_count": len(sim_open),
+        "pending_orders": [],
+        "untracked_open_broker_orders": untracked,
+        "blockers": [],
+    }
+    if ledger is None or not real_open:
+        return result
+    if not section_readable:
+        pending_orders = []
+        for ledger_order in real_open:
+            entry = _pending_base_entry(ledger_order)
+            entry["classification"] = "SNAPSHOT_UNVERIFIED"
+            entry["reason_code"] = "PENDING_ORDER_SNAPSHOT_INVALID"
+            pending_orders.append(entry)
+        result["pending_orders"] = pending_orders
+        result["blockers"] = ["PENDING_ORDER_SNAPSHOT_INVALID"]
+        return result
+    pending_orders = []
+    blockers: set[str] = set()
+    for ledger_order in real_open:
+        entry, blocker = _pending_order_entry(ledger_order, snapshot.orders.rows)
+        pending_orders.append(entry)
+        if blocker is not None:
+            blockers.add(blocker)
+    result["pending_orders"] = pending_orders
+    result["blockers"] = sorted(blockers)
+    return result
+
+
+def _pending_sale_items(ledger: Mapping[str, Any]) -> list[dict[str, Any]]:
+    allocations = ledger.get("allocations", {})
+    if not isinstance(allocations, Mapping):
+        return []
+    items: list[dict[str, Any]] = []
+    for key in PHASE_KEYS:
+        part = allocations.get(key, {})
+        if not isinstance(part, Mapping):
+            continue
+        raw = part.get("pending_sales", [])
+        if not isinstance(raw, list):
+            continue
+        for item in raw:
+            if not isinstance(item, Mapping):
+                continue
+            items.append(
+                {
+                    "fill_id": item.get("fill_id"),
+                    "allocation": key,
+                    "symbol": item.get("symbol"),
+                    "shares": item.get("shares"),
+                    "net_cash_paise": item.get("net_cash_paise"),
+                    "session": item.get("session"),
+                }
+            )
+    return items
+
+
+def _reconcile_settlement_state(
+    ledger: Mapping[str, Any] | None,
+    snapshot: BrokerSnapshot,
+    snapshot_check: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    holdings_status = snapshot.holdings.status
+    if not isinstance(ledger, Mapping):
+        return {
+            "holdings_status": holdings_status,
+            "symbols": [],
+            "pending_sale_items": [],
+            "pending_sale_count": 0,
+            "blockers": [],
+        }
+    if snapshot_check is None:
+        snapshot_check = verify_snapshot(snapshot, ledger.get("account_id"))
+    strategy_shares: Counter[str] = Counter()
+    strategy_unsettled: Counter[str] = Counter()
+    external_shares: Counter[str] = Counter()
+    for lot in ledger.get("strategy_lots", []) or []:
+        if isinstance(lot, Mapping):
+            symbol = str(lot.get("symbol"))
+            strategy_shares[symbol] += int(lot.get("shares", 0))
+            strategy_unsettled[symbol] += int(lot.get("unsettled_shares", 0))
+    for lot in ledger.get("external_holdings", []) or []:
+        if isinstance(lot, Mapping):
+            external_shares[str(lot.get("symbol"))] += int(lot.get("shares", 0))
+    broker_map = (
+        snapshot_check.get("holdings_by_symbol", {})
+        if isinstance(snapshot_check, Mapping)
+        else {}
+    )
+    symbols = sorted(set(strategy_shares) | set(external_shares) | set(broker_map))
+    entries: list[dict[str, Any]] = []
+    blockers: set[str] = set()
+    for symbol in symbols:
+        shares = strategy_shares[symbol]
+        unsettled = strategy_unsettled[symbol]
+        settled = shares - unsettled
+        external = external_shares[symbol]
+        holding_row = broker_map.get(symbol)
+        broker_present = holding_row is not None
+        broker_settled = int(holding_row["settled_shares"]) if broker_present else 0
+        broker_unsettled = (
+            int(holding_row.get("unsettled_shares", 0)) if broker_present else 0
+        )
+        headroom = max(0, broker_settled - (settled + external))
+        if settled + external > broker_settled:
+            blockers.add("LEDGER_SETTLED_SHARES_EXCEED_BROKER")
+        entries.append(
+            {
+                "symbol": symbol,
+                "ledger_strategy_shares": shares,
+                "ledger_strategy_settled_shares": settled,
+                "ledger_strategy_unsettled_shares": unsettled,
+                "ledger_external_shares": external,
+                "broker_settled_shares": broker_settled,
+                "broker_unsettled_shares": broker_unsettled,
+                "settled_headroom_shares": headroom,
+                "broker_present": broker_present,
+            }
+        )
+    pending_items = _pending_sale_items(ledger)
+    return {
+        "holdings_status": holdings_status,
+        "symbols": entries,
+        "pending_sale_items": pending_items,
+        "pending_sale_count": len(pending_items),
+        "blockers": sorted(blockers),
+    }
+
+
+def _gtt_rule_unresolved(row: Mapping[str, Any], overdrawn_symbols: set[str]) -> bool:
+    return (
+        row.get("classification") not in {"MATCHED", "UNRECORDED_TERMINAL"}
+        or (
+            row.get("broker_status") == "TRIGGERED"
+            and row.get("child_order_id") is None
+        )
+        or (row.get("side") == "SELL" and row.get("symbol") in overdrawn_symbols)
+    )
+
+
+def _build_unresolved_activity(
+    ledger: Mapping[str, Any] | None,
+    manual_activity: Mapping[str, Any],
+    gtt_reconciliation: Mapping[str, Any],
+    order_reconciliation: Mapping[str, Any],
+    settlement_reconciliation: Mapping[str, Any],
+) -> dict[str, Any]:
+    trades = (
+        manual_activity.get("trades", [])
+        if isinstance(manual_activity, Mapping)
+        else []
+    )
+    ambiguous = (
+        [
+            {
+                "trade_id": row.get("trade_id"),
+                "order_id": row.get("order_id"),
+                "symbol": row.get("symbol"),
+                "side": row.get("side"),
+                "quantity": row.get("quantity"),
+                "classification": row.get("classification"),
+                "resolution_paths": list(_AMBIGUOUS_FILL_RESOLUTION_PATHS),
+            }
+            for row in trades
+            if isinstance(row, Mapping)
+            and row.get("classification") in {"UNATTRIBUTED", "CONFLICT"}
+        ]
+        if isinstance(trades, list)
+        else []
+    )
+    pending_orders = (
+        order_reconciliation.get("pending_orders", [])
+        if isinstance(order_reconciliation, Mapping)
+        else []
+    )
+    unresolved_order_count = (
+        sum(
+            1
+            for row in pending_orders
+            if isinstance(row, Mapping) and row.get("classification") != "MATCHED_OPEN"
+        )
+        if isinstance(pending_orders, list)
+        else 0
+    )
+    gtt_mapping = gtt_reconciliation if isinstance(gtt_reconciliation, Mapping) else {}
+    rules = gtt_mapping.get("rules", [])
+    locked_shares = gtt_mapping.get("locked_sell_shares_by_symbol") or {}
+    external_shares = gtt_mapping.get("external_shares_by_symbol") or {}
+    overdrawn_symbols = (
+        {
+            symbol
+            for symbol, locked in locked_shares.items()
+            if type(locked) is int and locked > external_shares.get(symbol, 0)
+        }
+        if isinstance(locked_shares, Mapping) and isinstance(external_shares, Mapping)
+        else set()
+    )
+    unresolved_gtt_count = (
+        sum(
+            1
+            for row in rules
+            if isinstance(row, Mapping) and _gtt_rule_unresolved(row, overdrawn_symbols)
+        )
+        if isinstance(rules, list)
+        else 0
+    )
+    pending_sale_count = (
+        settlement_reconciliation.get("pending_sale_count", 0)
+        if isinstance(settlement_reconciliation, Mapping)
+        else 0
+    )
+    settlement_symbols = (
+        settlement_reconciliation.get("symbols", [])
+        if isinstance(settlement_reconciliation, Mapping)
+        else []
+    )
+    unsettled_total = (
+        sum(
+            int(row.get("ledger_strategy_unsettled_shares", 0))
+            for row in settlement_symbols
+            if isinstance(row, Mapping)
+        )
+        if isinstance(settlement_symbols, list)
+        else 0
+    )
+    return {
+        "ambiguous_fills": ambiguous,
+        "unresolved_order_count": unresolved_order_count,
+        "unresolved_gtt_count": unresolved_gtt_count,
+        "pending_sale_count": pending_sale_count,
+        "unsettled_strategy_shares_total": unsettled_total,
+        "has_unresolved": bool(
+            ambiguous
+            or unresolved_order_count > 0
+            or unresolved_gtt_count > 0
+            or pending_sale_count > 0
+            or unsettled_total > 0
+            or bool(gtt_mapping.get("blockers"))
+        ),
+    }
+
+
 def reconcile_ledger_to_snapshot(  # noqa: C901
     ledger: Mapping[str, Any], snapshot: BrokerSnapshot
 ) -> dict[str, Any]:
@@ -2450,6 +3549,14 @@ def reconcile_ledger_to_snapshot(  # noqa: C901
         blockers.append("TRADE_OWNERSHIP_CONFLICT")
     if manual_activity["unattributed"]:
         blockers.append("UNRECONCILED_MANUAL_TRADES_PRESENT")
+    gtt_reconciliation = _reconcile_gtts(ledger, snapshot, snapshot_check)
+    order_reconciliation = _reconcile_pending_orders(ledger, snapshot)
+    settlement_reconciliation = _reconcile_settlement_state(
+        ledger, snapshot, snapshot_check
+    )
+    blockers.extend(gtt_reconciliation["blockers"])
+    blockers.extend(order_reconciliation["blockers"])
+    blockers.extend(settlement_reconciliation["blockers"])
     return {
         "status": "VERIFIED" if not blockers else "BLOCKED",
         "blockers": sorted(set(blockers)),
@@ -2459,6 +3566,9 @@ def reconcile_ledger_to_snapshot(  # noqa: C901
         "issuer_overlaps": issuer_overlaps,
         "unrecorded_active_gtts": unrecorded_gtts,
         "manual_activity": manual_activity,
+        "gtt_reconciliation": gtt_reconciliation,
+        "order_reconciliation": order_reconciliation,
+        "settlement_reconciliation": settlement_reconciliation,
         "totals": totals,
     }
 
@@ -3846,8 +4956,7 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             differences.append(ledger_field)
     if ledger.get("source_receipts") != proposal.get("source_receipts"):
         differences.append("source_receipts")
-    if ledger.get("external_gtts") != proposal.get("external_gtts"):
-        differences.append("external_gtts")
+    gtt_acc = _reconstruct_external_gtts(proposal, ledger, differences)
     opening_cash = proposal.get("opening_cash_paise")
     if type(opening_cash) is not int or opening_cash <= 0:
         return {
@@ -4465,6 +5574,8 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         differences.append("strategy_lots")
     if external != ledger.get("external_holdings"):
         differences.append("external_holdings")
+    if gtt_acc != ledger.get("external_gtts"):
+        differences.append("external_gtts")
     if _lot_ids_conflict(lots, external):
         differences.append("lot_id_conflict")
     reviews = ledger.get("reviews")
@@ -6697,6 +7808,16 @@ def run_review(  # noqa: C901
         "external_holdings": external_rows,
         "external_gtts": [dict(row) for row in ledger.get("external_gtts", [])],
         "manual_activity": reconcile["manual_activity"],
+        "gtt_reconciliation": reconcile["gtt_reconciliation"],
+        "order_reconciliation": reconcile["order_reconciliation"],
+        "settlement_reconciliation": reconcile["settlement_reconciliation"],
+        "unresolved_activity": _build_unresolved_activity(
+            ledger,
+            reconcile["manual_activity"],
+            reconcile["gtt_reconciliation"],
+            reconcile["order_reconciliation"],
+            reconcile["settlement_reconciliation"],
+        ),
         "shortlist_candidates": candidate_rows,
         "off_list_strategy_actions": off_list_actions,
         "manual_entry_table": manual_rows,
@@ -6852,7 +7973,164 @@ def dated_statement_review(
 
 
 def _cell(value: Any) -> str:
-    return "-" if value is None else str(value)
+    return "-" if value is None else str(value).replace("|", "\\|")
+
+
+def _gtt_reconciliation_text(report: Mapping[str, Any]) -> list[str]:
+    gtt = report.get("gtt_reconciliation")
+    if not isinstance(gtt, Mapping):
+        return []
+    rules = gtt.get("rules")
+    if not isinstance(rules, list) or not rules:
+        return []
+    rows = [
+        [
+            _cell(row.get("rule_id")),
+            _cell(row.get("symbol")),
+            _cell(row.get("side")),
+            _cell(row.get("ledger_status")),
+            _cell(row.get("broker_status")),
+            _cell(row.get("quantity")),
+            _cell(row.get("classification")),
+            _cell(row.get("child_order_id")),
+        ]
+        for row in rules
+        if isinstance(row, Mapping)
+    ]
+    return [
+        "## GTT reconciliation",
+        _table(
+            [
+                "Rule",
+                "Symbol",
+                "Side",
+                "Ledger status",
+                "Broker status",
+                "Qty",
+                "Classification",
+                "Child order",
+            ],
+            rows,
+        ),
+        "",
+    ]
+
+
+def _pending_order_text(report: Mapping[str, Any]) -> list[str]:
+    order_reconciliation = report.get("order_reconciliation")
+    if not isinstance(order_reconciliation, Mapping):
+        return []
+    pending_orders = order_reconciliation.get("pending_orders")
+    if not isinstance(pending_orders, list) or not pending_orders:
+        return []
+    rows = [
+        [
+            _cell(row.get("order_id")),
+            _cell(row.get("allocation")),
+            _cell(row.get("symbol")),
+            _cell(row.get("side")),
+            _cell(row.get("ledger_status")),
+            _cell(row.get("broker_status")),
+            _cell(row.get("ledger_filled_shares")),
+            _cell(row.get("broker_filled_quantity")),
+            _cell(row.get("classification")),
+        ]
+        for row in pending_orders
+        if isinstance(row, Mapping)
+    ]
+    return [
+        "## Pending real strategy order reconciliation",
+        _table(
+            [
+                "Order ID",
+                "Allocation",
+                "Symbol",
+                "Side",
+                "Ledger status",
+                "Broker status",
+                "Ledger filled",
+                "Broker filled",
+                "Classification",
+            ],
+            rows,
+        ),
+        "",
+    ]
+
+
+def _resolution_paths_text(row: Mapping[str, Any]) -> str:
+    paths = row.get("resolution_paths", [])
+    if not isinstance(paths, list):
+        return "-"
+    text = "; ".join(str(path) for path in paths if isinstance(path, str))
+    return _cell(text) if text else "-"
+
+
+def _unresolved_activity_text(report: Mapping[str, Any]) -> list[str]:
+    unresolved = report.get("unresolved_activity")
+    if not isinstance(unresolved, Mapping):
+        return []
+    if unresolved.get("has_unresolved") is not True:
+        return []
+    ambiguous = unresolved.get("ambiguous_fills")
+    ambiguous_list = ambiguous if isinstance(ambiguous, list) else []
+    lines = ["## Unresolved activity and ambiguous fills"]
+    lines.append(
+        _table(
+            ["Metric", "Count"],
+            [
+                ["ambiguous_fills", str(len(ambiguous_list))],
+                [
+                    "unresolved_order_count",
+                    _cell(unresolved.get("unresolved_order_count")),
+                ],
+                ["unresolved_gtt_count", _cell(unresolved.get("unresolved_gtt_count"))],
+                ["pending_sale_count", _cell(unresolved.get("pending_sale_count"))],
+                [
+                    "unsettled_strategy_shares_total",
+                    _cell(unresolved.get("unsettled_strategy_shares_total")),
+                ],
+            ],
+        )
+    )
+    if ambiguous_list:
+        rows = [
+            [
+                _cell(row.get("trade_id")),
+                _cell(row.get("order_id")),
+                _cell(row.get("symbol")),
+                _cell(row.get("side")),
+                _cell(row.get("quantity")),
+                _cell(row.get("classification")),
+                _resolution_paths_text(row),
+            ]
+            for row in ambiguous_list
+            if isinstance(row, Mapping)
+        ]
+        lines.append(
+            _table(
+                [
+                    "Trade ID",
+                    "Order ID",
+                    "Symbol",
+                    "Side",
+                    "Qty",
+                    "Class",
+                    "Resolution",
+                ],
+                rows,
+            )
+        )
+    lines.append("")
+    return lines
+
+
+def _phase14_text_sections(report: Mapping[str, Any]) -> list[str]:
+    lines: list[str] = []
+    lines.extend(_gtt_reconciliation_text(report))
+    lines.extend(_pending_order_text(report))
+    lines.extend(_unresolved_activity_text(report))
+    return lines
 
 
 def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
@@ -7047,6 +8325,7 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
                 )
             )
             sections.append("")
+    sections.extend(_phase14_text_sections(report))
     sections.append("## Shortlist candidates (up to 10)")
     headers = [
         "Rank",
@@ -8349,6 +9628,17 @@ def _blocked_private_report(  # noqa: C901
                 }
             )
     cash = snapshot_check["cash"]
+    manual_activity = _classify_broker_trades(None, snapshot)
+    gtt_reconciliation = _reconcile_gtts(None, snapshot)
+    order_reconciliation = _reconcile_pending_orders(None, snapshot)
+    settlement_reconciliation = _reconcile_settlement_state(None, snapshot)
+    unresolved_activity = _build_unresolved_activity(
+        None,
+        manual_activity,
+        gtt_reconciliation,
+        order_reconciliation,
+        settlement_reconciliation,
+    )
     report: dict[str, Any] = {
         "schema": REPORT_SCHEMA,
         "policy_version": POLICY_VERSION,
@@ -8403,7 +9693,11 @@ def _blocked_private_report(  # noqa: C901
         "holdings": [],
         "external_holdings": [],
         "external_gtts": [],
-        "manual_activity": _classify_broker_trades(None, snapshot),
+        "manual_activity": manual_activity,
+        "gtt_reconciliation": gtt_reconciliation,
+        "order_reconciliation": order_reconciliation,
+        "settlement_reconciliation": settlement_reconciliation,
+        "unresolved_activity": unresolved_activity,
         "shortlist_candidates": candidate_rows,
         "off_list_strategy_actions": [],
         "manual_entry_table": [],
@@ -9855,6 +11149,967 @@ def reconcile_and_save_external_trade(
     return result
 
 
+def _verify_sync_snapshot_scope(
+    ledger: Mapping[str, Any],
+    snapshot: BrokerSnapshot,
+    request_time: datetime,
+    section: str,
+    code_account: str,
+    code_invalid: str,
+    allowed_statuses: set[str],
+) -> tuple[datetime, datetime]:
+    if snapshot.account_id != ledger.get("account_id") or any(
+        returned != snapshot.account_id for returned in snapshot.returned_account_ids
+    ):
+        raise ReadinessError(code_account)
+    try:
+        observed_at = _now_aware(snapshot.observed_at, "observed_at")
+    except ReadinessError as exc:
+        raise ReadinessError(code_invalid) from exc
+    now = _now_aware(request_time, "request_time")
+    if (
+        observed_at > now + timedelta(seconds=1)
+        or observed_at.astimezone(IST).date() != now.astimezone(IST).date()
+    ):
+        raise ReadinessError(code_invalid)
+    section_read: Any = getattr(snapshot, section)
+    if (
+        not isinstance(section_read.status, str)
+        or section_read.status not in allowed_statuses
+        or not section_read.pagination_complete
+        or section_read.limitation
+        or section_read.limitations
+        or (section_read.status == "CONFIRMED_EMPTY" and section_read.rows)
+        or not all(isinstance(row, Mapping) for row in section_read.rows)
+    ):
+        raise ReadinessError(code_invalid)
+    return observed_at, now
+
+
+def _validate_sync_rule_ids(
+    rule_ids: Sequence[str] | None,
+    ledger_ids: set[str],
+    broker_ids: set[str],
+) -> set[str] | None:
+    if rule_ids is None:
+        return None
+    if isinstance(rule_ids, (str, bytes)) or not isinstance(rule_ids, Sequence):
+        raise ReadinessError("GTT_SYNC_RULE_INVALID")
+    requested: set[str] = set()
+    for raw in rule_ids:
+        if not isinstance(raw, str) or not raw.strip() or raw != raw.strip():
+            raise ReadinessError("GTT_SYNC_RULE_INVALID")
+        if raw not in ledger_ids and raw not in broker_ids:
+            raise ReadinessError("GTT_RULE_NOT_FOUND")
+        requested.add(raw)
+    return requested
+
+
+def _validate_sync_order_ids(
+    order_ids: Sequence[str] | None,
+    ledger_order_ids: set[str],
+) -> set[str] | None:
+    if order_ids is None:
+        return None
+    if isinstance(order_ids, (str, bytes)) or not isinstance(order_ids, Sequence):
+        raise ReadinessError("ORDER_SYNC_ORDER_INVALID")
+    requested: set[str] = set()
+    for raw in order_ids:
+        if not isinstance(raw, str) or not raw.strip() or raw != raw.strip():
+            raise ReadinessError("ORDER_SYNC_ORDER_INVALID")
+        if raw not in ledger_order_ids:
+            raise ReadinessError("ORDER_NOT_FOUND")
+        requested.add(raw)
+    return requested
+
+
+def _ledger_order_ids(ledger: Mapping[str, Any]) -> set[str]:
+    orders = ledger.get("orders", [])
+    if not isinstance(orders, list):
+        return set()
+    return {str(row.get("order_id")) for row in orders if isinstance(row, Mapping)}
+
+
+def _gtt_broker_ids(snapshot: BrokerSnapshot) -> set[str]:
+    return {
+        str(row.get("rule_id"))
+        for row in snapshot.gtts.rows
+        if isinstance(row, Mapping) and str(row.get("rule_id") or "")
+    }
+
+
+def _parse_last_gtt_event_observed(event: Any) -> datetime:
+    if not isinstance(event, Mapping):
+        raise ReadinessError("GTT_SYNC_TIME_REGRESSION")
+    try:
+        return _iso_parse(str(event.get("observed_at")), "observed_at")
+    except ReadinessError as exc:
+        raise ReadinessError("GTT_SYNC_TIME_REGRESSION") from exc
+
+
+def _gtt_6key_from_broker(
+    rule_id: str,
+    broker_row: Mapping[str, Any],
+    *,
+    force_status: str | None = None,
+) -> dict[str, Any]:
+    status = (
+        force_status
+        if force_status is not None
+        else str(broker_row.get("status") or "").strip().upper()
+    )
+    return {
+        "rule_id": rule_id,
+        "symbol": str(broker_row.get("symbol")),
+        "side": str(broker_row.get("side") or "").upper(),
+        "quantity": broker_row.get("quantity"),
+        "status": status,
+        "managed_by": "EXTERNAL",
+    }
+
+
+def _gtt_status_sync_ops(
+    rules: Sequence[Mapping[str, Any]],
+    snapshot: BrokerSnapshot,
+    requested: set[str] | None,
+) -> list[tuple[str, str, dict[str, Any]]]:
+    broker_rows = _broker_gtt_rows(snapshot)
+    ops: list[tuple[str, str, dict[str, Any]]] = []
+    for rule in sorted(rules, key=lambda item: str(item.get("rule_id"))):
+        rule_id = str(rule.get("rule_id"))
+        if requested is not None and rule_id not in requested:
+            continue
+        if rule.get("classification") != "STATUS_CHANGE" or (
+            rule.get("sync_eligible") is not True
+        ):
+            continue
+        broker_row = broker_rows.get(rule_id)
+        if broker_row is None:
+            continue
+        ops.append(
+            (
+                "STATUS_SYNC",
+                rule_id,
+                _gtt_6key_from_broker(rule_id, broker_row),
+            )
+        )
+    return ops
+
+
+def _gtt_register_ops(
+    ledger: Mapping[str, Any],
+    snapshot: BrokerSnapshot,
+    requested: set[str] | None,
+) -> list[tuple[str, str, dict[str, Any]]]:
+    account_mode = ledger.get("account_mode", "SHARED")
+    ledger_ids = set(_ledger_gtt_rows(ledger))
+    ops: list[tuple[str, str, dict[str, Any]]] = []
+    for row in snapshot.gtts.rows:
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = row.get("rule_id")
+        if not isinstance(rule_id, str) or not rule_id.strip():
+            continue
+        if rule_id in ledger_ids:
+            continue
+        status = str(row.get("status") or "").strip().upper()
+        quantity = row.get("quantity")
+        symbol = row.get("symbol")
+        side = str(row.get("side") or "").upper()
+        gtt_type = row.get("gtt_type")
+        eligible = (
+            status == "NEW"
+            and type(quantity) is int
+            and quantity > 0
+            and isinstance(symbol, str)
+            and bool(symbol.strip())
+            and side in {"BUY", "SELL"}
+            and (gtt_type is None or str(gtt_type).upper() == "SINGLE")
+        )
+        if not eligible:
+            continue
+        if requested is not None and rule_id not in requested:
+            continue
+        if account_mode == "DEDICATED":
+            if requested is not None:
+                raise ReadinessError("EXTERNAL_GTT_ON_DEDICATED_ACCOUNT")
+            continue
+        ops.append(
+            (
+                "REGISTER_EXTERNAL",
+                rule_id,
+                _gtt_6key_from_broker(rule_id, row, force_status="NEW"),
+            )
+        )
+    ops.sort(key=lambda item: item[1])
+    return ops
+
+
+def sync_external_gtts(
+    ledger: dict[str, Any],
+    snapshot: BrokerSnapshot,
+    *,
+    source_receipt: str,
+    request_time: datetime,
+    rule_ids: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Apply verified GTT status changes or external registrations to the ledger."""
+    if not isinstance(source_receipt, str) or not source_receipt.strip():
+        raise ReadinessError("GTT_SYNC_EVIDENCE_INVALID")
+    observed_at, _now = _verify_sync_snapshot_scope(
+        ledger,
+        snapshot,
+        request_time,
+        "gtts",
+        "GTT_SYNC_ACCOUNT_MISMATCH",
+        "GTT_SYNC_SNAPSHOT_INVALID",
+        {"OK"},
+    )
+    if _gtt_duplicate_rule_ids(snapshot):
+        raise ReadinessError("DUPLICATE_GTT_RULE_ID")
+    prior_events = ledger.get("external_gtt_events", [])
+    if isinstance(prior_events, list) and prior_events:
+        last_observed = _parse_last_gtt_event_observed(prior_events[-1])
+        if observed_at < last_observed:
+            raise ReadinessError("GTT_SYNC_TIME_REGRESSION")
+    ledger_ids = set(_ledger_gtt_rows(ledger))
+    broker_ids = _gtt_broker_ids(snapshot)
+    requested = _validate_sync_rule_ids(rule_ids, ledger_ids, broker_ids)
+    reconciliation = _reconcile_gtts(ledger, snapshot)
+    operations = _gtt_status_sync_ops(reconciliation["rules"], snapshot, requested)
+    operations.extend(_gtt_register_ops(ledger, snapshot, requested))
+    candidate = copy.deepcopy(ledger)
+    existing_raw = candidate.get("external_gtt_events", [])
+    if not isinstance(existing_raw, list):
+        raise ReadinessError("LEDGER_EXTERNAL_GTT_EVENTS_INVALID")
+    existing_ids = {
+        event["event_id"]
+        for event in existing_raw
+        if isinstance(event, Mapping) and isinstance(event.get("event_id"), str)
+    }
+    gtt_acc = copy.deepcopy(candidate.get("external_gtts", []))
+    snapshot_digest = snapshot.digest()
+    new_events: list[dict[str, Any]] = []
+    for kind, rule_id, gtt in operations:
+        core = {
+            "rule_id": rule_id,
+            "kind": kind,
+            "observed_at": observed_at.isoformat(),
+            "snapshot_digest": snapshot_digest,
+            "source_receipt": source_receipt.strip(),
+            "gtt": gtt,
+        }
+        core_digest = canonical_digest(core)
+        event_id = f"gtt-evt:{core_digest}"
+        without_digest = {**core, "event_id": event_id}
+        event = {
+            **without_digest,
+            "digest": canonical_digest(without_digest),
+        }
+        if event["event_id"] in existing_ids:
+            continue
+        gtt_acc = _apply_external_gtt_event(gtt_acc, event)
+        new_events.append(event)
+        existing_ids.add(event["event_id"])
+    if not new_events:
+        return {
+            "status": "GTT_SYNC_NO_CHANGES",
+            "applied_count": 0,
+        }
+    candidate["external_gtts"] = gtt_acc
+    candidate["external_gtt_events"] = [*existing_raw, *new_events]
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "EXTERNAL_GTT_SYNC_APPLIED",
+        "applied_count": len(new_events),
+    }
+
+
+def reconcile_and_save_gtt_sync(
+    root: Path,
+    *,
+    ledger_path: Path,
+    source_receipt: str,
+    rule_ids: Sequence[str] | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = sync_external_gtts(
+        ledger,
+        snapshot,
+        source_receipt=source_receipt,
+        request_time=obs,
+        rule_ids=rule_ids,
+    )
+    if result["applied_count"] > 0:
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def reconcile_order_statuses(
+    ledger: dict[str, Any],
+    snapshot: BrokerSnapshot,
+    *,
+    source_receipt: str,
+    request_time: datetime,
+    order_ids: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Apply verified status-only transitions for real manual strategy orders."""
+    if not isinstance(source_receipt, str) or not source_receipt.strip():
+        raise ReadinessError("ORDER_SYNC_EVIDENCE_INVALID")
+    _verify_sync_snapshot_scope(
+        ledger,
+        snapshot,
+        request_time,
+        "orders",
+        "ORDER_SYNC_ACCOUNT_MISMATCH",
+        "ORDER_SYNC_SNAPSHOT_INVALID",
+        {"OK", "CONFIRMED_EMPTY"},
+    )
+    requested = _validate_sync_order_ids(order_ids, _ledger_order_ids(ledger))
+    pending_orders = _reconcile_pending_orders(ledger, snapshot)["pending_orders"]
+    considered = [
+        entry
+        for entry in pending_orders
+        if requested is None or entry.get("order_id") in requested
+    ]
+    candidate = copy.deepcopy(ledger)
+    applied_count = 0
+    applied_ids: set[str] = set()
+    for entry in considered:
+        if entry.get("sync_eligible") is not True:
+            continue
+        target_status = entry.get("target_status")
+        order_id = entry.get("order_id")
+        if target_status is None:
+            continue
+        for order in candidate["orders"]:
+            if isinstance(order, dict) and order.get("order_id") == order_id:
+                order["status"] = target_status
+                order["broker_status_updated"] = True
+                order["broker_status_reference"] = source_receipt.strip()
+                applied_count += 1
+                applied_ids.add(str(order_id))
+                break
+    skipped = [
+        {
+            "order_id": entry.get("order_id"),
+            "reason_code": entry.get("reason_code") or "NOT_ELIGIBLE",
+        }
+        for entry in considered
+        if str(entry.get("order_id")) not in applied_ids
+    ]
+    if applied_count == 0:
+        return {
+            "status": "ORDER_SYNC_NO_CHANGES",
+            "applied_count": 0,
+            "skipped": skipped,
+        }
+    _recompute_reservations(candidate)
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "ORDER_SYNC_APPLIED",
+        "applied_count": applied_count,
+        "skipped": skipped,
+    }
+
+
+def reconcile_and_save_order_statuses(
+    root: Path,
+    *,
+    ledger_path: Path,
+    source_receipt: str,
+    order_ids: Sequence[str] | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = reconcile_order_statuses(
+        ledger,
+        snapshot,
+        source_receipt=source_receipt,
+        request_time=obs,
+        order_ids=order_ids,
+    )
+    if result["applied_count"] > 0:
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def _strategy_session_from_snapshot(
+    trade: Mapping[str, Any], snapshot: BrokerSnapshot
+) -> str | None:
+    trade_id = trade.get("trade_id")
+    if not isinstance(trade_id, str) or not trade_id.strip():
+        return None
+    matches = [
+        row
+        for row in snapshot.trades.rows
+        if isinstance(row, Mapping) and str(row.get("trade_id")) == trade_id
+    ]
+    if len(matches) != 1:
+        return None
+    reported = matches[0].get("reported_at")
+    if not isinstance(reported, str) or not reported.strip():
+        return None
+    try:
+        kind, value = _parse_broker_timestamp(reported, "trade reported_at")
+    except ReadinessError:
+        return None
+    if kind == "date":
+        return value.isoformat()
+    if kind == "datetime":
+        return value.astimezone(IST).date().isoformat()
+    return None
+
+
+def reconcile_strategy_trade_checked(
+    ledger: dict[str, Any],
+    *,
+    trade: Mapping[str, Any],
+    allocation: str,
+    isin: str,
+    net_cash_paise: int,
+    source_receipt: str,
+    snapshot: BrokerSnapshot,
+    request_time: datetime,
+    session: str | None = None,
+) -> dict[str, Any]:
+    candidate = copy.deepcopy(ledger)
+    effective_session = session
+    if (
+        effective_session is None
+        and isinstance(trade, Mapping)
+        and trade.get("reported_at") is None
+    ):
+        effective_session = _strategy_session_from_snapshot(trade, snapshot)
+    result = reconcile_manual_strategy_trade(
+        candidate,
+        trade=trade,
+        allocation=allocation,
+        isin=isin,
+        net_cash_paise=net_cash_paise,
+        source_receipt=source_receipt,
+        snapshot=snapshot,
+        request_time=request_time,
+        session=effective_session,
+    )
+    if result["status"] == "DUPLICATE_FILL_IGNORED":
+        return result
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return result
+
+
+def reconcile_and_save_strategy_trade(
+    root: Path,
+    *,
+    ledger_path: Path,
+    trade: Mapping[str, Any],
+    allocation: str,
+    isin: str,
+    net_cash_paise: int,
+    source_receipt: str,
+    session: str | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = reconcile_strategy_trade_checked(
+        ledger,
+        trade=trade,
+        allocation=allocation,
+        isin=isin,
+        net_cash_paise=net_cash_paise,
+        source_receipt=source_receipt,
+        snapshot=snapshot,
+        request_time=obs,
+        session=session,
+    )
+    if result["status"] == "RECONCILED_FILL_APPLIED":
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def _validate_settlement_purchase_items(items: Sequence[Any]) -> None:
+    seen: set[tuple[str, str]] = set()
+    for item in items:
+        if not isinstance(item, Mapping) or set(item) != {
+            "allocation",
+            "symbol",
+            "shares",
+        }:
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        allocation = item.get("allocation")
+        symbol = item.get("symbol")
+        shares = item.get("shares")
+        if (
+            allocation not in PHASE_KEYS
+            or not isinstance(symbol, str)
+            or not symbol.strip()
+            or type(shares) is not int
+            or shares <= 0
+        ):
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        key = (str(allocation), symbol)
+        if key in seen:
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        seen.add(key)
+
+
+def _validate_settlement_sale_items(items: Sequence[Any]) -> None:
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, Mapping) or set(item) != {"fill_id"}:
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        fill_id = item.get("fill_id")
+        if not isinstance(fill_id, str) or not fill_id.strip():
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        if fill_id in seen:
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        seen.add(fill_id)
+
+
+def _validate_settlement_evidence(
+    ledger: Mapping[str, Any],
+    evidence: Mapping[str, Any],
+    request_time: datetime,
+) -> tuple[datetime, str]:
+    request_time = _now_aware(request_time, "request_time")
+    if (
+        not isinstance(evidence, Mapping)
+        or set(evidence) != _SETTLEMENT_EVIDENCE_KEYS
+        or evidence.get("schema") != _SETTLEMENT_EVIDENCE_SCHEMA
+    ):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_SCHEMA_INVALID")
+    account_id = evidence.get("account_id")
+    if (
+        not isinstance(account_id, str)
+        or not account_id.strip()
+        or account_id != ledger.get("account_id")
+    ):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_ACCOUNT_MISMATCH")
+    statement_reference = evidence.get("statement_reference")
+    if not isinstance(statement_reference, str) or not statement_reference.strip():
+        raise ReadinessError("SETTLEMENT_EVIDENCE_INVALID")
+    try:
+        statement_date = _date_parse(evidence.get("statement_date"), "statement_date")
+    except ReadinessError as exc:
+        raise ReadinessError("SETTLEMENT_EVIDENCE_INVALID") from exc
+    try:
+        settled_at = _iso_parse(evidence.get("settled_at"), "settled_at")
+    except ReadinessError as exc:
+        raise ReadinessError("SETTLEMENT_EVIDENCE_INVALID") from exc
+    settled_day = settled_at.astimezone(IST).date()
+    request_day = request_time.astimezone(IST).date()
+    if (
+        settled_at > request_time + timedelta(seconds=1)
+        or settled_day > request_day
+        or statement_date > request_day
+        or statement_date < settled_day
+        or (request_day - statement_date).days > 7
+    ):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_DATE_INVALID")
+    purchases = evidence.get("purchase_settlements")
+    sales = evidence.get("sale_settlements")
+    if not isinstance(purchases, list) or not isinstance(sales, list):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_SCHEMA_INVALID")
+    if len(purchases) + len(sales) == 0:
+        raise ReadinessError("SETTLEMENT_EVIDENCE_EMPTY")
+    _validate_settlement_purchase_items(purchases)
+    _validate_settlement_sale_items(sales)
+    return settled_at, canonical_digest(dict(evidence))
+
+
+def reconcile_settlement_evidence(
+    ledger: dict[str, Any],
+    *,
+    evidence: Mapping[str, Any],
+    request_time: datetime,
+) -> dict[str, Any]:
+    request_time = _now_aware(request_time, "request_time")
+    _ledger_validate(ledger)
+    settled_at, document_digest = _validate_settlement_evidence(
+        ledger, evidence, request_time
+    )
+    candidate = copy.deepcopy(ledger)
+    applied = 0
+    skipped_duplicate = 0
+    for index, item in enumerate(evidence["purchase_settlements"]):
+        result = settle_strategy_purchase(
+            candidate,
+            allocation=item["allocation"],
+            symbol=item["symbol"],
+            shares=item["shares"],
+            settlement_reference=f"docset:{document_digest}:p:{index}",
+            settled_at=settled_at,
+        )
+        if result["status"] == "PURCHASE_SETTLEMENT_APPLIED":
+            applied += 1
+        else:
+            skipped_duplicate += 1
+    for index, item in enumerate(evidence["sale_settlements"]):
+        result = settle_pending_sale(
+            candidate,
+            fill_id=item["fill_id"],
+            settlement_reference=f"docset:{document_digest}:s:{index}",
+            settled_at=settled_at,
+        )
+        if result["status"] == "SETTLEMENT_APPLIED":
+            applied += 1
+        else:
+            skipped_duplicate += 1
+    if applied == 0:
+        return {
+            "status": "DUPLICATE_SETTLEMENT_IGNORED",
+            "applied_count": 0,
+            "skipped_duplicate_count": skipped_duplicate,
+        }
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "SETTLEMENT_APPLIED",
+        "applied_count": applied,
+        "skipped_duplicate_count": skipped_duplicate,
+    }
+
+
+def apply_and_save_settlement_evidence(
+    ledger_path: Path,
+    *,
+    evidence_path: Path,
+    request_time: datetime | None = None,
+) -> dict[str, Any]:
+    evidence, _file_sha, _raw = _read_private_json_input(
+        Path(evidence_path), "settlement evidence"
+    )
+    if not isinstance(evidence, Mapping):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_SCHEMA_INVALID")
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    result = reconcile_settlement_evidence(ledger, evidence=evidence, request_time=obs)
+    if result["applied_count"] > 0:
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def _settlement_snapshot_targets(
+    state: Mapping[str, Any], symbol: str | None
+) -> list[dict[str, Any]]:
+    entries = state.get("symbols", [])
+    if not isinstance(entries, list):
+        return []
+    return [
+        entry
+        for entry in entries
+        if isinstance(entry, Mapping)
+        and int(entry.get("ledger_strategy_unsettled_shares", 0)) > 0
+        and (symbol is None or entry.get("symbol") == symbol)
+    ]
+
+
+def _settlement_symbol_skip_reason(
+    symbol: str,
+    ledger: Mapping[str, Any],
+    snapshot: BrokerSnapshot,
+) -> tuple[str | None, Mapping[str, Any] | None]:
+    rows = [
+        row
+        for row in snapshot.holdings.rows
+        if isinstance(row, Mapping) and row.get("symbol") == symbol
+    ]
+    if len(rows) == 0:
+        return "SETTLEMENT_HOLDING_MISSING", None
+    if len(rows) > 1:
+        return "SETTLEMENT_HOLDING_AMBIGUOUS", None
+    holding_row = rows[0]
+    lots = ledger.get("strategy_lots", [])
+    isins = {
+        lot.get("isin")
+        for lot in lots
+        if isinstance(lot, Mapping) and lot.get("symbol") == symbol
+    }
+    if len(isins) != 1:
+        return "SETTLEMENT_ISIN_MISMATCH", holding_row
+    isin = next(iter(isins))
+    if not valid_isin(isin) or holding_row.get("isin") != isin:
+        return "SETTLEMENT_ISIN_MISMATCH", holding_row
+    return None, holding_row
+
+
+def _settlement_group_lots(
+    candidate: Mapping[str, Any], symbol: str, allocation: str
+) -> list[Mapping[str, Any]]:
+    lots = candidate.get("strategy_lots", [])
+    if not isinstance(lots, list):
+        return []
+    return [
+        lot
+        for lot in lots
+        if isinstance(lot, Mapping)
+        and lot.get("allocation") == allocation
+        and lot.get("symbol") == symbol
+        and (_safe_int(lot.get("unsettled_shares", 0)) or 0) > 0
+    ]
+
+
+def _settlement_group_eligible(
+    group_lots: Sequence[Mapping[str, Any]], observed_day: date
+) -> tuple[int | None, str | None]:
+    eligible = 0
+    for lot in group_lots:
+        try:
+            opened = _date_parse(str(lot.get("opened_session")), "opened_session")
+        except ReadinessError:
+            return None, "SETTLEMENT_LOT_DATE_INVALID"
+        if opened < observed_day:
+            eligible += int(lot.get("unsettled_shares", 0))
+    return eligible, None
+
+
+def _skip_settlement_symbol(
+    candidate: Mapping[str, Any],
+    symbol: str,
+    skipped_items: list[dict[str, Any]],
+    reason_code: str,
+) -> None:
+    skipped_items.extend(
+        {
+            "symbol": symbol,
+            "allocation": allocation,
+            "reason_code": reason_code,
+        }
+        for allocation in PHASE_KEYS
+        if _settlement_group_lots(candidate, symbol, allocation)
+    )
+
+
+def _settlement_release_symbol(
+    candidate: dict[str, Any],
+    snapshot_digest: str,
+    observed_at: datetime,
+    observed_day: date,
+    symbol: str,
+    row_entry: Mapping[str, Any],
+    skipped_items: list[dict[str, Any]],
+) -> tuple[int, int]:
+    headroom = int(row_entry.get("settled_headroom_shares", 0))
+    applied = 0
+    skipped_duplicate = 0
+    for allocation in PHASE_KEYS:
+        group_lots = _settlement_group_lots(candidate, symbol, allocation)
+        if not group_lots:
+            continue
+        eligible, error = _settlement_group_eligible(group_lots, observed_day)
+        if error is not None:
+            skipped_items.append(
+                {
+                    "symbol": symbol,
+                    "allocation": allocation,
+                    "reason_code": error,
+                }
+            )
+            continue
+        eligible_count = eligible or 0
+        shares_to_release = min(eligible_count, headroom)
+        if shares_to_release <= 0:
+            reason = (
+                "PURCHASE_SETTLEMENT_BEFORE_T1"
+                if eligible_count == 0
+                else "PURCHASE_SETTLEMENT_NOT_IN_BROKER_SETTLED"
+            )
+            skipped_items.append(
+                {
+                    "symbol": symbol,
+                    "allocation": allocation,
+                    "reason_code": reason,
+                }
+            )
+            continue
+        reference = (
+            f"snapset:{snapshot_digest}:{allocation}:{symbol}:{shares_to_release}"
+        )
+        result = settle_strategy_purchase(
+            candidate,
+            allocation=allocation,
+            symbol=symbol,
+            shares=shares_to_release,
+            settlement_reference=reference,
+            settled_at=observed_at,
+        )
+        if result["status"] == "PURCHASE_SETTLEMENT_APPLIED":
+            applied += 1
+            headroom -= shares_to_release
+        elif result["status"] == "DUPLICATE_PURCHASE_SETTLEMENT_IGNORED":
+            skipped_duplicate += 1
+    return applied, skipped_duplicate
+
+
+def reconcile_settlement_from_snapshot(
+    ledger: dict[str, Any],
+    snapshot: BrokerSnapshot,
+    *,
+    request_time: datetime,
+    symbol: str | None = None,
+) -> dict[str, Any]:
+    """Release only evidenced settled buy shares from fresh holdings; never sale cash."""
+    if symbol is not None and (
+        not isinstance(symbol, str) or not symbol.strip() or symbol != symbol.strip()
+    ):
+        raise ReadinessError("SETTLEMENT_SYMBOL_INVALID")
+    observed_at, _now = _verify_sync_snapshot_scope(
+        ledger,
+        snapshot,
+        request_time,
+        "holdings",
+        "SETTLEMENT_ACCOUNT_MISMATCH",
+        "SETTLEMENT_SNAPSHOT_INVALID",
+        {"OK"},
+    )
+    for row in snapshot.holdings.rows:
+        if not isinstance(row, Mapping):
+            raise ReadinessError("SETTLEMENT_SNAPSHOT_INVALID")
+        settled = row.get("settled_shares")
+        unsettled = row.get("unsettled_shares", 0)
+        if (
+            type(settled) is not int
+            or settled < 0
+            or type(unsettled) is not int
+            or unsettled < 0
+        ):
+            raise ReadinessError("SETTLEMENT_SNAPSHOT_INVALID")
+    observed_day = observed_at.astimezone(IST).date()
+    snapshot_check = verify_snapshot(snapshot, ledger["account_id"])
+    state = _reconcile_settlement_state(ledger, snapshot, snapshot_check)
+    targets = _settlement_snapshot_targets(state, symbol)
+    candidate = copy.deepcopy(ledger)
+    applied = 0
+    skipped_duplicate = 0
+    skipped_items: list[dict[str, Any]] = []
+    snapshot_digest = snapshot.digest()
+    for row_entry in targets:
+        symbol_name = str(row_entry.get("symbol"))
+        reason, _holding_row = _settlement_symbol_skip_reason(
+            symbol_name, ledger, snapshot
+        )
+        if reason is not None:
+            _skip_settlement_symbol(candidate, symbol_name, skipped_items, reason)
+            continue
+        symbol_applied, symbol_duplicate = _settlement_release_symbol(
+            candidate,
+            snapshot_digest,
+            observed_at,
+            observed_day,
+            symbol_name,
+            row_entry,
+            skipped_items,
+        )
+        applied += symbol_applied
+        skipped_duplicate += symbol_duplicate
+    if applied == 0:
+        status = (
+            "DUPLICATE_SETTLEMENT_IGNORED"
+            if skipped_duplicate > 0
+            else "SETTLEMENT_NO_CHANGES"
+        )
+        return {
+            "status": status,
+            "applied_count": 0,
+            "skipped_duplicate_count": skipped_duplicate,
+            "skipped": skipped_items,
+        }
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "SETTLEMENT_APPLIED",
+        "applied_count": applied,
+        "skipped_duplicate_count": skipped_duplicate,
+        "skipped": skipped_items,
+    }
+
+
+def reconcile_and_save_snapshot_settlement(
+    root: Path,
+    *,
+    ledger_path: Path,
+    symbol: str | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = reconcile_settlement_from_snapshot(
+        ledger, snapshot, request_time=obs, symbol=symbol
+    )
+    if result["applied_count"] > 0:
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
 def run_opening_proposal(  # noqa: C901
     root: Path,
     *,
@@ -10511,6 +12766,52 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     review_command.add_argument("--rms-capture", type=Path)
     review_command.add_argument("--output", type=Path)
     review_command.add_argument("--record", action="store_true")
+    sync_gtts = commands.add_parser("sync-external-gtts")
+    sync_gtts.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    sync_gtts.add_argument("--ledger", type=Path)
+    sync_gtts.add_argument("--source-receipt", required=True)
+    sync_gtts.add_argument("--rule-id", action="append", dest="rule_ids", default=None)
+    sync_gtts.add_argument("--requested-at")
+    sync_orders = commands.add_parser("reconcile-order-status")
+    sync_orders.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    sync_orders.add_argument("--ledger", type=Path)
+    sync_orders.add_argument("--source-receipt", required=True)
+    sync_orders.add_argument(
+        "--order-id", action="append", dest="order_ids", default=None
+    )
+    sync_orders.add_argument("--requested-at")
+    strategy_trade = commands.add_parser("reconcile-strategy-trade")
+    strategy_trade.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    strategy_trade.add_argument("--ledger", type=Path)
+    strategy_trade.add_argument("--trade-id", required=True)
+    strategy_trade.add_argument("--order-id", required=True)
+    strategy_trade.add_argument("--symbol", required=True)
+    strategy_trade.add_argument("--side", required=True)
+    strategy_trade.add_argument("--quantity", type=int, required=True)
+    strategy_trade.add_argument("--price-paise", type=int, required=True)
+    strategy_trade.add_argument("--exchange", default="NSE")
+    strategy_trade.add_argument("--allocation", required=True)
+    strategy_trade.add_argument("--isin", required=True)
+    strategy_trade.add_argument("--net-cash-paise", type=int, required=True)
+    strategy_trade.add_argument("--source-receipt", required=True)
+    strategy_trade.add_argument("--session", default=None)
+    strategy_trade.add_argument("--requested-at")
+    settlement_command = commands.add_parser("reconcile-settlement")
+    settlement_command.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    settlement_command.add_argument("--ledger", type=Path)
+    settlement_modes = settlement_command.add_mutually_exclusive_group(required=True)
+    settlement_modes.add_argument("--settlement-evidence", type=Path)
+    settlement_modes.add_argument("--from-snapshot", action="store_true")
+    settlement_command.add_argument("--symbol", default=None)
+    settlement_command.add_argument("--requested-at")
     args = parser.parse_args(argv)
     try:
         if args.command == "pack-rms-capture":
@@ -10540,6 +12841,98 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 if args.requested_at
                 else None,
             )
+            print(json.dumps({"status": result["status"]}))
+            return 0
+        if args.command == "sync-external-gtts":
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            result = reconcile_and_save_gtt_sync(
+                args.data_root,
+                ledger_path=ledger_path,
+                source_receipt=args.source_receipt,
+                rule_ids=args.rule_ids,
+                request_time=_iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None,
+            )
+            print(json.dumps({"status": result["status"]}))
+            return 0
+        if args.command == "reconcile-order-status":
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            result = reconcile_and_save_order_statuses(
+                args.data_root,
+                ledger_path=ledger_path,
+                source_receipt=args.source_receipt,
+                order_ids=args.order_ids,
+                request_time=_iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None,
+            )
+            print(json.dumps({"status": result["status"]}))
+            return 0
+        if args.command == "reconcile-strategy-trade":
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            trade = {
+                "trade_id": args.trade_id,
+                "order_id": args.order_id,
+                "symbol": args.symbol,
+                "side": args.side,
+                "quantity": args.quantity,
+                "price_paise": args.price_paise,
+                "exchange": args.exchange,
+            }
+            result = reconcile_and_save_strategy_trade(
+                args.data_root,
+                ledger_path=ledger_path,
+                trade=trade,
+                allocation=args.allocation,
+                isin=args.isin,
+                net_cash_paise=args.net_cash_paise,
+                source_receipt=args.source_receipt,
+                session=args.session,
+                request_time=_iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None,
+            )
+            print(json.dumps({"status": result["status"]}))
+            return 0
+        if args.command == "reconcile-settlement":
+            if args.symbol is not None and not args.from_snapshot:
+                raise ReadinessError("SETTLEMENT_OPTIONS_CONFLICT")
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            requested = (
+                _iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None
+            )
+            if args.settlement_evidence is not None:
+                result = apply_and_save_settlement_evidence(
+                    ledger_path,
+                    evidence_path=args.settlement_evidence,
+                    request_time=requested,
+                )
+            else:
+                result = reconcile_and_save_snapshot_settlement(
+                    args.data_root,
+                    ledger_path=ledger_path,
+                    symbol=args.symbol,
+                    request_time=requested,
+                )
             print(json.dumps({"status": result["status"]}))
             return 0
         if args.command == "demo":

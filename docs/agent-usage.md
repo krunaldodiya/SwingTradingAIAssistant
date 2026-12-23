@@ -412,6 +412,216 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     sanitized synthetic fixtures; real ledger initialization, real account
     reads and any real transition are external owner actions under #561 and
     Phase 1.8, not performed by this milestone.
+- **GTT, pending-order, settlement and ambiguous-fill reconciliation (Phase 1.4):**
+  - All Phase 1.4 commands are strictly read-only at the broker (`ALLOWED_URLS` and
+    adapter unchanged; no order/GTT placement, modification or cancellation).
+    Standing boundaries: blank status or absence from a list/filter never proves
+    GTT cancellation; order status or `filled_quantity` never creates fills;
+    settlement is never assumed from a calendar day passing alone and default `0`
+    `unsettled_credit_paise` never proves unsettled sale cash cleared. Persistent
+    ledger updates happen only through explicit commands below (never inside
+    `review` or `reconcile_ledger_to_snapshot`, which never mutate the ledger).
+    Every persistent write validates candidate state with `_ledger_validate` and
+    `replay_ledger` (`REPLAY_MATCH`) before commit and saves via compare-and-swap
+    (`save_ledger(..., expected_digest=...)`) under the ledger lock. If another
+    writer updated the ledger during the read it fails `LEDGER_CONCURRENT_MODIFICATION`
+    without touching the newer file (retry the command). Failures and no-op/duplicate
+    runs never mutate the ledger or rewrite the file. Success stdout is only
+    `{"status": "..."}` (exit `0`); failures exit `2` with
+    `{"status": "BLOCKED", "error": "CODE"}` and never print trade/order/GTT IDs,
+    symbols, ISINs, amounts, quantities, receipts or paths.
+  - Private review additions (only in `0600` JSON/TXT report files inside `0700`
+    private cache directories; `review` stdout summary unchanged):
+    - `gtt_reconciliation`: per-rule classification (`MATCHED`, `STATUS_CHANGE`,
+      `UNRECORDED_ACTIVE`, `UNRECORDED_TERMINAL`, `MISSING_FROM_BROKER`,
+      `BROKER_SECTION_UNVERIFIED`, `UNVERIFIED_STATUS`, `COMMITMENT_MISMATCH`,
+      `OCO_OR_LINKED_UNRESOLVED`, `TERMINAL_RESURRECTION`, `STATUS_TRANSITION_UNVERIFIED`,
+      `DUPLICATE_RULE_ID`),
+      `locked_sell_shares_by_symbol` (single-leg active SELL GTT quantities only),
+      `external_shares_by_symbol` and `buy_gtt_commitments` (`price_paise` and
+      `gross_paise` are `null` when price is missing — never `0`). Blockers:
+      `GTT_SYNC_REQUIRED`, `GTT_COMMITMENT_MISMATCH`, `GTT_TERMINAL_RESURRECTION`,
+      `GTT_STATUS_UNVERIFIED` (alongside existing `GTT_STATUS_UNAVAILABLE`/
+      `GTT_STATUS_UNKNOWN`), `GTT_STATUS_TRANSITION_UNVERIFIED`,
+      `DUPLICATE_GTT_RULE_ID`, `GTT_OCO_COMMITMENT_UNRESOLVED` (active `gtt_type`
+      other than `SINGLE`, e.g. `OCO` linked legs — legs are never summed as if
+      independent and never auto-synced until linked legs are resolved),
+      `GTT_MISSING_FROM_BROKER_LIST` (absence from a complete `FORALL` list still
+      blocks rather than clearing), `GTT_TRIGGER_CHILD_ORDER_UNRESOLVED` (a
+      `TRIGGERED` GTT must link to exactly one child order in a complete broker
+      order book by `parent_order_id` (orders carrying a different non-blank
+      `parent_order_id` are never matched by `variety` fallback) or, only when
+      `parent_order_id` is blank/absent, by `variety="GTT"` + symbol/side, with
+      matching `quantity` or positive `disclosed_quantity`), and
+      `GTT_COMMITMENT_EXCEEDS_EXTERNAL_SHARES` (single-leg active SELL GTT lock
+      exceeds external shares). Active BUY GTTs still keep `CONTINGENT_CASH` and
+      never reduce verified cash.
+    - `order_reconciliation`: applies **only** to real manual strategy orders
+      (`origin == "manual_strategy_trade"`, statuses `ACKNOWLEDGED`/`UNKNOWN`/
+      `PARTIALLY_FILLED`). Internal paper-simulation orders (`origin == "simulated"`)
+      are counted only in `skipped_simulated_open_count` and never matched to the
+      broker book. Blockers: `PENDING_ORDER_SNAPSHOT_INVALID`,
+      `PENDING_ORDER_NOT_IN_BROKER_BOOK`, `AMBIGUOUS_PENDING_ORDER`,
+      `PENDING_ORDER_MISMATCH`, `PENDING_ORDER_EVIDENCE_INVALID`,
+      `PENDING_ORDER_UNRECONCILED_FILLS` (broker `filled_quantity` differs from
+      ledger reconciled `filled_shares`), `PENDING_ORDER_STATUS_UNVERIFIED` and
+      `PENDING_ORDER_SYNC_REQUIRED`. Terminal `CANCELLED`/`REJECTED`/`EXPIRED`
+      broker rows with residual unfilled `pending_quantity > 0` no longer trip
+      `OPEN_ORDER`; genuinely open (`OPEN`/`ACKNOWLEDGED` etc.) and contradictory
+      `COMPLETE`/`FILLED` rows with `pending_quantity > 0` still do.
+    - `settlement_reconciliation`: per-symbol ledger strategy/external/settled/
+      unsettled shares vs broker `settled_shares`/`unsettled_shares`,
+      `settled_headroom_shares`, `pending_sale_items`, and blocker
+      `LEDGER_SETTLED_SHARES_EXCEED_BROKER` when ledger settled shares exceed
+      broker settled shares for a symbol.
+    - `unresolved_activity`: `ambiguous_fills` (every `UNATTRIBUTED` and `CONFLICT`
+      trade row with fixed `resolution_paths` naming `reconcile-external-trade`,
+      `reconcile-strategy-trade` and dated broker confirmation) plus unresolved
+      order/GTT/pending-sale/unsettled-share counts. Text renders the GTT
+    reconciliation (`## GTT reconciliation`), pending order reconciliation
+    (`## Pending real strategy order reconciliation`) and unresolved/ambiguous
+    fill sections (`## Unresolved activity and ambiguous fills`) only when
+    relevant non-empty data exists.
+  - Explicit CLI sync and reconcile commands (`--ledger` defaults to
+    `DATA_ROOT/rotation4-readiness/ledger.json` and `--data-root` defaults to
+    `~/SwingTradingAIAssistantData`):
+
+```bash
+# 1. Sync safe external GTT statuses and register new active external GTTs (SHARED)
+PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+  sync-external-gtts --ledger LEDGER_JSON --source-receipt PRIVATE_RECEIPT \
+  [--rule-id GTT_RULE_ID] [--requested-at ISO_OFFSET]
+
+# 2. Sync real strategy order status after all fills are reconciled
+PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+  reconcile-order-status --ledger LEDGER_JSON --source-receipt PRIVATE_RECEIPT \
+  [--order-id ORDER_ID] [--requested-at ISO_OFFSET]
+
+# 3. Attribute a strategy trade explicitly from snapshot evidence
+PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+  reconcile-strategy-trade --ledger LEDGER_JSON --trade-id TRADE_ID \
+  --order-id ORDER_ID --symbol SYMBOL --side BUY --quantity 5 \
+  --price-paise 20000 --allocation 0 --isin INE... \
+  --net-cash-paise 100200 --source-receipt PRIVATE_RECEIPT \
+  [--session YYYY-MM-DD] [--exchange NSE] [--requested-at ISO_OFFSET]
+
+# 4a. Apply dated T+1 settlement evidence (offline — no broker read)
+PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+  reconcile-settlement --ledger LEDGER_JSON \
+  --settlement-evidence PRIVATE_0600_SETTLEMENT_JSON [--requested-at ISO_OFFSET]
+
+# 4b. Release buy shares only from fresh broker holdings snapshot (never sale cash)
+PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rotation_challenger.rotation4_readiness \
+  reconcile-settlement --ledger LEDGER_JSON \
+  --from-snapshot [--symbol SYMBOL] [--requested-at ISO_OFFSET]
+```
+
+  - `sync-external-gtts` applies only `NEW` → terminal (`CANCELLED`/`CANCELED`/
+    `TRIGGERED`/`EXPIRED`) status changes where `symbol`/`side`/`quantity` match
+    between ledger and a clean `OK` complete GTT section (`limitation`/
+    `limitations` empty, same IST day `observed_at`, non-decreasing vs prior sync
+    events), plus registration of newly observed `NEW` external GTTs on `SHARED`
+    (`managed_by: "EXTERNAL"`). Never applies OCO/unknown types, commitment
+    mismatches, blank/unknown statuses, terminal resurrection or unreadable
+    sections (`GTT_SYNC_SNAPSHOT_INVALID`, `GTT_SYNC_ACCOUNT_MISMATCH`,
+    `GTT_SYNC_TIME_REGRESSION`, `GTT_RULE_NOT_FOUND`). Duplicate broker GTT
+    `rule_id`s in the snapshot fail closed everywhere: `verify_snapshot` adds
+    `DUPLICATE_GTT_RULE_ID` (`BLOCKED` and `open_orders_and_gtt` checklist
+    `BLOCKED`), review `gtt_reconciliation` classifies those rules
+    `DUPLICATE_RULE_ID` (`sync_eligible=False`, excluded from SELL lock and buy
+    commitment sums, `DUPLICATE_GTT_RULE_ID` blocker) and `sync-external-gtts`
+    refuses with exit `2` error code `DUPLICATE_GTT_RULE_ID` without touching the
+    ledger — never picking first/last duplicate or applying status changes. On `DEDICATED`, new active
+    GTT registration is skipped unless explicitly requested in `--rule-id`
+    (`EXTERNAL_GTT_ON_DEDICATED_ACCOUNT`). Synced state replays from opening
+    `proposal["external_gtts"]` via optional `external_gtt_events` (exact 8-key
+    events with 6-key `gtt`, canonical SHA-256 digest, deterministic unique
+    `event_id`, non-decreasing `observed_at`; event `digest` is canonical
+    SHA-256 over all non-digest fields including `event_id`) shared by live apply
+    and `replay_ledger` — legacy ledgers without `external_gtt_events` have
+    unchanged keys and replay. Stdout status: `EXTERNAL_GTT_SYNC_APPLIED` or
+    `GTT_SYNC_NO_CHANGES`. `GTT_SYNC_NO_CHANGES` is returned whenever nothing new
+    was applied (exact retry after already-synced state, or a requested rule that
+    is not eligible such as `COMMITMENT_MISMATCH` or OCO) and never rewrites the
+    file or bumps `revision`; check private review `gtt_reconciliation` for the
+    exact per-rule classification/reason. `sync-external-gtts` records GTT state only: a `TRIGGERED` GTT
+    still blocks via `GTT_TRIGGER_CHILD_ORDER_UNRESOLVED` until its child order
+    is uniquely linked and any child fills are reconciled by `trade_id`.
+  - `reconcile-order-status` syncs order status only when a unique broker order
+    row (`order_id`/`trade_order_id`) matches `symbol`/`side`/`quantity` and
+    `filled_quantity == ledger filled_shares` (zero unreconciled fills). Targets:
+    `FILLED` only when reconciled fills equal `quantity`, `CANCELLED`/`EXPIRED`
+    (release open order cash reservations via `_recompute_reservations` — never
+    change `cash_paise`, `filled_shares` or lots), `REJECTED` only with 0 filled,
+    and open broker states → `ACKNOWLEDGED` (0 filled) or `PARTIALLY_FILLED`
+    (`0 < filled < quantity`). An order with `PENDING_ORDER_UNRECONCILED_FILLS` is
+    skipped (`reason_code` in Python result `skipped` list) — reconcile its
+    trades by `trade_id` first with `reconcile-strategy-trade` (strategy) or
+    `reconcile-external-trade` (external). Stdout status `ORDER_SYNC_APPLIED` or
+    `ORDER_SYNC_NO_CHANGES` (no file rewrite on `ORDER_SYNC_NO_CHANGES`).
+  - `reconcile-strategy-trade` wraps existing `reconcile_manual_strategy_trade`
+    (read-only snapshot trade/order/token/product/timestamp/ISIN binding,
+    exclusive `TRADE_OWNERSHIP_CONFLICT` against external `trade_id`s) on a
+    candidate and requires `replay_ledger` `REPLAY_MATCH` before commit, then CAS
+    save. `--allocation`, `--isin` and `--net-cash-paise` are explicit owner
+    strategy-attribution inputs (BUY `net_cash_paise >= price*quantity`, SELL
+    `<=`, both positive integer paise); attribution is never guessed. Backdated
+    non-replayable sequences fail `LEDGER_REPLAY_MISMATCH` without touching the
+    ledger. When `--session` is omitted (and no caller `reported_at`), session is
+    derived from the unique matching snapshot trade row's parseable `reported_at`
+    IST date and cross-checked by `reconcile_manual_strategy_trade`. Stdout status
+    `RECONCILED_FILL_APPLIED` or `DUPLICATE_FILL_IGNORED`.
+  - `reconcile-settlement` modes (mutually exclusive required flags;
+    `--symbol` only valid with `--from-snapshot` — otherwise exits `2` with
+    `SETTLEMENT_OPTIONS_CONFLICT` before reading evidence or broker):
+    - `--settlement-evidence FILE` (offline — performs **no** broker read):
+      `FILE` is `rotation4-settlement-evidence@v1` owner-private `0600` regular
+      single-link JSON without symlinks (`_read_private_json_input`). Exact 7
+      top-level keys: `schema`, `account_id`, `statement_reference`,
+      `statement_date`, `settled_at` (timezone-aware ISO), `purchase_settlements`
+      and `sale_settlements`. `purchase_settlements` items have exact keys
+      `{allocation, symbol, shares}` (positive integer shares); `sale_settlements`
+      items have exact key `{fill_id}`; no duplicate `fill_id` or duplicate
+      `(allocation, symbol)` within one document and not both lists empty.
+      `account_id` must match ledger; `settled_day` (`settled_at` IST date) must be
+      `<=` request IST day and `settled_at <= request_time + 1s`;
+      `statement_date` must satisfy `settled_day <= statement_date <=` request
+      IST day and be at most 7 days old. Each buy item applies via unchanged FIFO
+      `settle_strategy_purchase` (T+1 calendar-day minimum and unsettled bounds
+      enforced: `PURCHASE_SETTLEMENT_BEFORE_T1`/`PURCHASE_SETTLEMENT_EXCEEDS_UNSETTLED`)
+      and each sale item via `settle_pending_sale`
+      (`SETTLEMENT_BEFORE_T1`/`PENDING_SALE_NOT_FOUND`); a dated broker settlement
+      record is the authoritative proof that delivery/cash settled (never weekday
+      inference). The whole batch is atomic on candidate — any failing item
+      discards the batch and returns that exact typed code with ledger file/dict
+      unchanged. Event `settlement_reference` is `docset:<doc_digest>:p:<i>` /
+      `docset:<doc_digest>:s:<i>` (`doc_digest` = canonical digest of the
+      evidence JSON), so exact retry returns `DUPLICATE_SETTLEMENT_IGNORED` with
+      zero write and unchanged `revision`, while a *different* document trying
+      to re-settle an already-settled `fill_id` raises `SETTLEMENT_CONFLICT`
+      atomically. Applied run prints `SETTLEMENT_APPLIED`.
+    - `--from-snapshot` (fresh read-only snapshot — **buy share settlement only,
+      never sale cash**): requires clean `OK` holdings section and same-account,
+      same-IST-day `observed_at` (`SETTLEMENT_SNAPSHOT_INVALID` /
+      `SETTLEMENT_ACCOUNT_MISMATCH`). For each symbol (optional `--symbol` filter),
+      releases buy shares only up to `settled_headroom_shares` (`max(0,
+      broker_settled_shares - pre_release_total_ledger_settled_shares)`) and only
+      from lots with `opened_session` `<` snapshot IST day, requiring a unique
+      holding row and matching ISIN. It never calls `settle_pending_sale` and
+      never changes `pending_sales`, `unsettled_cash_paise` or `cash_paise` —
+      sale cash requires `--settlement-evidence`. Prints `SETTLEMENT_APPLIED` or
+      `SETTLEMENT_NO_CHANGES` / `DUPLICATE_SETTLEMENT_IGNORED` when `applied_count`
+      is `0` (no file rewrite).
+  - Explicit Phase 1.4 non-goals and external dependencies: real Q11 GTT rows
+    whose status is missing in both list and detail still block
+    (`GTT_STATUS_UNAVAILABLE`/`GTT_STATUS_UNKNOWN`/`GTT_STATUS_UNVERIFIED`) until
+    broker supplies authoritative status or owner supplies dated broker
+    confirmation — we never bypass or guess it. Open-order and BUY GTT cash is
+    not subtracted from verified delivery cash (`CONTINGENT_CASH` and Phase 1.2
+    rules unchanged). All Phase 1.4 proof is synthetic; real GTT resolution,
+    real settlement evidence and real persistent ledger syncs are external owner
+    actions under #561 / Phase 1.8.
+
 - Any changed economic/provenance state, stale second observation, clock
   rollback, expiry crossing or changed open quote blocks quantities with
   `EVIDENCE_CHANGED_DURING_CALCULATION`, `RECHECK_CLOCK_ROLLBACK`,
