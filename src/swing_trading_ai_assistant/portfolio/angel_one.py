@@ -354,11 +354,12 @@ class FundsEvidence:
         return tuple(codes)
 
 
-def parse_rms_funds_evidence(data: Mapping[str, object]) -> FundsEvidence:
+def parse_rms_funds_evidence(data: object) -> FundsEvidence:
     """Parse the documented getRMS data fields without coercing unknowns to zero."""
-    if not isinstance(data, Mapping):
+    if not isinstance(data, dict):
         raise PortfolioError("MALFORMED_RESPONSE", "missing RMS funds")
-    parsed = {name: _optional_rms_field(data, name) for name in RMS_FIELD_NAMES}
+    fields = cast("dict[str, object]", data)
+    parsed = {name: _optional_rms_field(fields, name) for name in RMS_FIELD_NAMES}
     values = {attr: parsed[name][0] for name, attr in _RMS_FIELD_ATTRS.items()}
     return FundsEvidence(
         values["available"],
@@ -486,8 +487,9 @@ class AngelOneClient:
         data = payload.get("data")
         if not isinstance(data, dict):
             raise PortfolioError("MALFORMED_RESPONSE", "missing RMS funds")
-        self._verify_returned_account(data)
-        return parse_rms_funds_evidence(data)
+        fields = cast("dict[str, object]", data)
+        self._verify_returned_account(fields)
+        return parse_rms_funds_evidence(fields)
 
     def holdings(self) -> HoldingsSnapshot:
         if self._token is None:
