@@ -78,6 +78,10 @@ surface exists.
 
 ### Portfolio review
 
+Resuming [#561](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/561)
+without the original chat? Start with the [decision handoff](prd/2026-12-15-long-horizon-swing-research-prd.md#decision-handoff-for-issue-561)
+and [rotation examples](prd/2026-12-21-rotation4-portfolio-readiness.md#rotation-examples).
+
 For “review my portfolio today”, do the following in order. Use the
 [project responsibilities](mandatory-agent-instructions.md#research-and-portfolio-review-responsibilities)
 and [portfolio evidence contract](prd/2026-12-20-verified-portfolio-quantities.md).

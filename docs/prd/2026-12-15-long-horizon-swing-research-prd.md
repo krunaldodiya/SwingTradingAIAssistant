@@ -1,10 +1,29 @@
 # Long-horizon swing research and consistent daily decisions
 
-**Product requirements document · 15 December 2026 · Revised 21 December 2026**
+**Product requirements document · 15 December 2026 · Revised 23 December 2026**
 
 **Current status** — Selective sizing is the default offline research comparison. Rank-First Daily with weak-market retention remains the control and scheduled paper sizing policy. Both installed reports enable the Rank-First Daily research watchlist alongside the V3 control. The pre-open calendar timer is installed. Successful prospective handoff and purchase eligibility remain unverified. No candidate has met the full promotion requirements. The current decisions below supersede conflicting earlier proposals and historical labels in this document.
 
 [Mandate](#mandate) · [Evidence](#evidence) · [Data](#data) · [Execution](#execution) · [Research](#research) · [Validation](#validation) · [Decision rules](#decision-rules) · [Daily experience](#daily-experience) · [Acceptance](#acceptance) · [Delivery](#delivery)
+
+## Decision handoff for issue #561
+
+**Accepted scope · 23 December 2026 IST.** The product owner clarified these choices in the portfolio and continuity discussions. This summary explains how to read the dated decisions below. It changes no defaults, trading permissions or validation gates.
+
+| When the owner asks for… | Use | Reason |
+|---|---|---|
+| The current private 4-session review | [Rotation-4 readiness](2026-12-21-rotation4-portfolio-readiness.md#rotation-examples) with Nifty 500 Selective Sizing (also called Dynamic Sizing) | 100% describes the opening budget across 4 allocations. An individual review can invest much less. |
+| The scheduled paper comparison | Rank-First Daily with weak-market retention | This separate control cannot establish real buying power or substitute for the requested private strategy. |
+| The 95–100% first-batch test | [Whole-account pooled research](2026-12-20-verified-portfolio-quantities.md) | Measure actual fills after costs and subsequent exposure. Explain shortfalls. Keep the 10-name cap for the matched test and vary breadth separately. |
+| A different rotation or a new selection rule | Compare against the frozen control, including costs, missed winners, turnover and drawdown | Rotation-5 underperformed Rotation-4 at both costs. An empty scan, a losing day or an attractive example from an article does not establish a better rule. |
+
+**Research boundaries.** The earlier conditional 30% drawdown scenario remains a sensitivity study. The strict 25% ceiling still applies. Positive years and 1%, 2% and 5% thresholds are evaluation goals, never guaranteed returns. Keep a continuous account separate from independent January starts with ₹10 lakh cash and no holdings. Report partial years separately. Do not present reconstructed membership as verified walk-forward history.
+
+**Deferred and excluded work.** [Market awareness #571](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/571) and [signal monitoring #567](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/567) are research proposals. Test information available at decision time before changing any signal. Monitoring may propose a challenger but cannot promote it automatically. The owner excluded long-term 2×–20× multibagger discovery from this swing project. Those figures describe return multiples. The [earlier fundamentals draft](2026-12-11-long-term-investment-segment-prd.md) supplies no mandate for that feature.
+
+**Resuming without chat history.** Follow the [project instructions](../mandatory-agent-instructions.md) and [delivery workflow](../agent-workflow.md). Check the [roadmap](../roadmap.md), [issue #561](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/561), Project, active PRs and actual worktrees before selecting 1 milestone. Check whether [the 7-phase roadmap change](https://github.com/krunaldodiya/SwingTradingAIAssistant/pull/576) reached the checkout. The web direction is tracked in [#457](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457). An older checkout is no reason to restart retired UI work.
+
+At the #575 checkpoint, the next portfolio question was which dated funds inputs can be obtained read-only and which still require a statement. Start with the [remaining evidence](2026-12-21-rotation4-portfolio-readiness.md#remaining-gaps-external-evidence-and-owner-actions) and verify current status before repeating work. Record each material decision in its scoped PRD before implementation. Leave a dated pointer here with rationale, superseded scope, evidence, blockers and the next verifiable step. Preserve failed trials. Use the existing tracker for live status. Continuity must work after a model or subscription change without copying private chat, installing a messaging bridge or relying on periodic AI polling.
 
 ## Current decisions and revision history
 
