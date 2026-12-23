@@ -1461,10 +1461,16 @@ def verify_snapshot(  # noqa: C901
         flags[str(row.get("symbol", ""))].add("recent_fill")
     active_gtts = 0
     gtt_rows: list[dict[str, Any]] = []
+    gtt_rule_ids: set[str] = set()
     for row in snapshot.gtts.rows:
         rule_id = str(row.get("rule_id", ""))
         if not rule_id:
             blockers.append("INVALID_GTT_ID")
+        if rule_id:
+            if rule_id in gtt_rule_ids:
+                blockers.append("DUPLICATE_GTT_RULE_ID")
+            else:
+                gtt_rule_ids.add(rule_id)
         status = str(row.get("status") or "").strip().upper()
         if not status:
             blockers.append("GTT_STATUS_UNAVAILABLE")
@@ -2403,22 +2409,27 @@ def _valid_gtt_event_gtt(gtt: Any, rule_id: str) -> bool:
     if not isinstance(gtt, Mapping) or set(gtt) != _GTT_KEYS:
         return False
     symbol = gtt.get("symbol")
+    side = gtt.get("side")
     quantity = gtt.get("quantity")
+    status = gtt.get("status")
     return (
         gtt.get("rule_id") == rule_id
         and gtt.get("managed_by") == "EXTERNAL"
         and isinstance(symbol, str)
         and bool(symbol.strip())
-        and gtt.get("side") in {"BUY", "SELL"}
+        and isinstance(side, str)
+        and side in {"BUY", "SELL"}
         and type(quantity) is int
         and quantity > 0
-        and gtt.get("status") in _SYNCABLE_GTT_STATUSES
+        and isinstance(status, str)
+        and status in _SYNCABLE_GTT_STATUSES
     )
 
 
 def _valid_gtt_event_identity(event: Mapping[str, Any]) -> bool:
     event_id = event.get("event_id")
     rule_id = event.get("rule_id")
+    kind = event.get("kind")
     return (
         isinstance(event_id, str)
         and bool(event_id.strip())
@@ -2426,7 +2437,8 @@ def _valid_gtt_event_identity(event: Mapping[str, Any]) -> bool:
         and isinstance(rule_id, str)
         and bool(rule_id.strip())
         and rule_id == rule_id.strip()
-        and event.get("kind") in {"STATUS_SYNC", "REGISTER_EXTERNAL"}
+        and isinstance(kind, str)
+        and kind in {"STATUS_SYNC", "REGISTER_EXTERNAL"}
     )
 
 
@@ -2690,7 +2702,8 @@ def _build_gtt_rule_entry(
 
 def _gtt_section_readable(section: SectionRead) -> bool:
     return (
-        section.status in {"OK", "CONFIRMED_EMPTY"}
+        isinstance(section.status, str)
+        and section.status in {"OK", "CONFIRMED_EMPTY"}
         and bool(section.pagination_complete)
         and not section.limitation
         and not section.limitations
@@ -2785,12 +2798,38 @@ def _match_gtt_child(
     return None
 
 
+def _gtt_duplicate_rule_ids(snapshot: BrokerSnapshot) -> set[str]:
+    broker_counts = Counter(
+        str(row.get("rule_id", ""))
+        for row in snapshot.gtts.rows
+        if isinstance(row, Mapping) and str(row.get("rule_id", ""))
+    )
+    return {rule_id for rule_id, count in broker_counts.items() if count > 1}
+
+
+def _apply_gtt_duplicate_override(
+    entry: dict[str, Any],
+    rule_id: str,
+    duplicate_ids: set[str],
+    section_readable: bool,
+) -> str | None:
+    if not section_readable or rule_id not in duplicate_ids:
+        return None
+    entry["classification"] = "DUPLICATE_RULE_ID"
+    entry["sync_eligible"] = False
+    entry["child_order_id"] = None
+    return "DUPLICATE_GTT_RULE_ID"
+
+
 def _gtt_trigger_children(
     snapshot: BrokerSnapshot,
     broker_rows: Mapping[str, Mapping[str, Any]],
     entries_by_id: dict[str, dict[str, Any]],
     blockers: set[str],
+    *,
+    excluded_ids: set[str] | None = None,
 ) -> None:
+    excluded = excluded_ids or set()
     orders_ok = (
         snapshot.orders.status == "OK"
         and snapshot.orders.pagination_complete
@@ -2798,6 +2837,8 @@ def _gtt_trigger_children(
         and not snapshot.orders.limitations
     )
     for rule_id, broker_row in broker_rows.items():
+        if rule_id in excluded:
+            continue
         status = str(broker_row.get("status") or "").strip().upper()
         if status != "TRIGGERED":
             continue
@@ -2828,13 +2869,18 @@ def _gtt_commitments(
     snapshot: BrokerSnapshot,
     active_by_rule: Mapping[str, bool],
     ledger: Mapping[str, Any] | None,
+    *,
+    excluded_ids: set[str] | None = None,
 ) -> tuple[dict[str, int], dict[str, int], list[dict[str, Any]]]:
+    excluded = excluded_ids or set()
     locked: Counter[str] = Counter()
     buy_rows: list[dict[str, Any]] = []
     for row in snapshot.gtts.rows:
         if not isinstance(row, Mapping):
             continue
         rule_id = str(row.get("rule_id") or "")
+        if rule_id in excluded:
+            continue
         if not _gtt_row_active(row, active_by_rule, rule_id):
             continue
         side = str(row.get("side") or "").upper()
@@ -2893,6 +2939,7 @@ def _reconcile_gtts(
     broker_rows = _broker_gtt_rows(snapshot)
     ledger_rows = _ledger_gtt_rows(ledger)
     section_readable = _gtt_section_readable(snapshot.gtts)
+    dup_broker_ids = _gtt_duplicate_rule_ids(snapshot)
     rule_ids = sorted(set(broker_rows) | set(ledger_rows))
     rules: list[dict[str, Any]] = []
     entries_by_id: dict[str, dict[str, Any]] = {}
@@ -2905,14 +2952,25 @@ def _reconcile_gtts(
             active_by_rule,
             section_readable,
         )
+        duplicate_blocker = _apply_gtt_duplicate_override(
+            entry, rule_id, dup_broker_ids, section_readable
+        )
+        if duplicate_blocker is not None:
+            blocker = duplicate_blocker
         rules.append(entry)
         entries_by_id[rule_id] = entry
         if ledger is not None and blocker is not None:
             blockers.add(blocker)
     if ledger is not None:
-        _gtt_trigger_children(snapshot, broker_rows, entries_by_id, blockers)
+        _gtt_trigger_children(
+            snapshot,
+            broker_rows,
+            entries_by_id,
+            blockers,
+            excluded_ids=dup_broker_ids,
+        )
     locked, external, buy_commitments = _gtt_commitments(
-        snapshot, active_by_rule, ledger
+        snapshot, active_by_rule, ledger, excluded_ids=dup_broker_ids
     )
     if ledger is not None and any(
         locked[symbol] > external.get(symbol, 0) for symbol in locked
@@ -3076,6 +3134,10 @@ def _untracked_open_broker_orders(
     return untracked
 
 
+def _is_ledger_open_status(status: Any) -> bool:
+    return isinstance(status, str) and status in _LEDGER_OPEN_ORDER_STATES
+
+
 def _reconcile_pending_orders(
     ledger: Mapping[str, Any] | None,
     snapshot: BrokerSnapshot,
@@ -3088,7 +3150,7 @@ def _reconcile_pending_orders(
             row
             for row in ledger_orders
             if row.get("origin") == "manual_strategy_trade"
-            and row.get("status") in _LEDGER_OPEN_ORDER_STATES
+            and _is_ledger_open_status(row.get("status"))
         ],
         key=lambda row: str(row.get("order_id")),
     )
@@ -3096,10 +3158,11 @@ def _reconcile_pending_orders(
         row
         for row in ledger_orders
         if row.get("origin") != "manual_strategy_trade"
-        and row.get("status") in _LEDGER_OPEN_ORDER_STATES
+        and _is_ledger_open_status(row.get("status"))
     ]
     section_readable = (
-        snapshot.orders.status in {"OK", "CONFIRMED_EMPTY"}
+        isinstance(snapshot.orders.status, str)
+        and snapshot.orders.status in {"OK", "CONFIRMED_EMPTY"}
         and bool(snapshot.orders.pagination_complete)
         and not snapshot.orders.limitation
         and not snapshot.orders.limitations
@@ -11111,7 +11174,8 @@ def _verify_sync_snapshot_scope(
         raise ReadinessError(code_invalid)
     section_read: Any = getattr(snapshot, section)
     if (
-        section_read.status not in allowed_statuses
+        not isinstance(section_read.status, str)
+        or section_read.status not in allowed_statuses
         or not section_read.pagination_complete
         or section_read.limitation
         or section_read.limitations
@@ -11301,6 +11365,8 @@ def sync_external_gtts(
         "GTT_SYNC_SNAPSHOT_INVALID",
         {"OK"},
     )
+    if _gtt_duplicate_rule_ids(snapshot):
+        raise ReadinessError("DUPLICATE_GTT_RULE_ID")
     prior_events = ledger.get("external_gtt_events", [])
     if isinstance(prior_events, list) and prior_events:
         last_observed = _parse_last_gtt_event_observed(prior_events[-1])
@@ -11317,7 +11383,9 @@ def sync_external_gtts(
     if not isinstance(existing_raw, list):
         raise ReadinessError("LEDGER_EXTERNAL_GTT_EVENTS_INVALID")
     existing_ids = {
-        event.get("event_id") for event in existing_raw if isinstance(event, Mapping)
+        event["event_id"]
+        for event in existing_raw
+        if isinstance(event, Mapping) and isinstance(event.get("event_id"), str)
     }
     gtt_acc = copy.deepcopy(candidate.get("external_gtts", []))
     snapshot_digest = snapshot.digest()

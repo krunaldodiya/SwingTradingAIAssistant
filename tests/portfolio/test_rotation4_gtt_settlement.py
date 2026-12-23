@@ -7372,3 +7372,472 @@ def test_unresolved_gtt_count_matches_blockers_and_has_unresolved(tmp_path, case
     else:
         assert activity["unresolved_gtt_count"] == 0
         assert activity["has_unresolved"] is False
+
+
+# ---------------------------------------------------------------------------
+# Phase 1.4 second review blockers: total GTT event validation + duplicate
+# broker GTT rule IDs
+# ---------------------------------------------------------------------------
+
+JSON_FUZZ_VALUES = (
+    None,
+    True,
+    False,
+    0,
+    -1,
+    1.5,
+    "",
+    "NEW",
+    "STATUS_SYNC",
+    [],
+    ["NEW"],
+    {},
+    {"x": 1},
+)
+GTT_EVENT_FUZZ_POSITIONS = (
+    ("event", "event_id"),
+    ("event", "rule_id"),
+    ("event", "kind"),
+    ("event", "observed_at"),
+    ("event", "snapshot_digest"),
+    ("event", "source_receipt"),
+    ("event", "gtt"),
+    ("event", "digest"),
+    ("gtt", "rule_id"),
+    ("gtt", "symbol"),
+    ("gtt", "side"),
+    ("gtt", "quantity"),
+    ("gtt", "status"),
+    ("gtt", "managed_by"),
+)
+
+
+@pytest.mark.parametrize("digest_mode", ["untouched", "recomputed"])
+@pytest.mark.parametrize(
+    ("scope", "field"),
+    GTT_EVENT_FUZZ_POSITIONS,
+    ids=[f"{scope}.{field}" for scope, field in GTT_EVENT_FUZZ_POSITIONS],
+)
+def test_gtt_event_json_type_matrix_total_booleans(tmp_path, scope, field, digest_mode):
+    base_ledger, _, base_event = _ledger_with_cancelled_event(tmp_path)
+    base_gtts = [
+        {
+            "rule_id": "g1",
+            "symbol": EXTERNAL,
+            "side": "SELL",
+            "quantity": 7,
+            "status": "NEW",
+            "managed_by": "EXTERNAL",
+        }
+    ]
+    for value in JSON_FUZZ_VALUES:
+        event = copy.deepcopy(base_event)
+        if scope == "event":
+            event[field] = copy.deepcopy(value)
+        else:
+            event["gtt"][field] = copy.deepcopy(value)
+        if digest_mode == "recomputed":
+            event["digest"] = readiness.canonical_digest(
+                {key: item for key, item in event.items() if key != "digest"}
+            )
+        context = f"{scope}.{field}={value!r} digest_mode={digest_mode}"
+        try:
+            applied = readiness._apply_external_gtt_event(
+                copy.deepcopy(base_gtts), copy.deepcopy(event)
+            )
+        except readiness.ReadinessError:
+            applied = None
+        assert applied is None or isinstance(applied, list), context
+        ledger_copy = copy.deepcopy(base_ledger)
+        ledger_copy["external_gtt_events"] = [copy.deepcopy(event)]
+        replay = readiness.replay_ledger(ledger_copy)
+        assert isinstance(replay, dict), context
+        assert replay["status"] in {"REPLAY_MATCH", "REPLAY_MISMATCH"}, context
+        differences = replay["differences"]
+        assert isinstance(differences, list) and all(
+            isinstance(item, str) for item in differences
+        ), context
+        if digest_mode == "untouched" and event != base_event:
+            assert replay["status"] == "REPLAY_MISMATCH", context
+
+
+def _tampered_gtt_tamper_case(tmp_path, case):
+    ledger, _, event = _ledger_with_cancelled_event(tmp_path)
+    if case == "kind_list":
+        event["kind"] = ["STATUS_SYNC"]
+    elif case == "side_dict":
+        event["gtt"]["side"] = {}
+    else:
+        event["gtt"]["status"] = ["NEW"]
+    ledger["external_gtt_events"] = [event]
+    raw_path = tmp_path / "tampered-ledger.json"
+    raw_path.write_text(json.dumps(ledger))
+    os.chmod(raw_path, 0o600)
+    return ledger, raw_path
+
+
+@pytest.mark.parametrize("case", ["kind_list", "side_dict", "status_list"])
+def test_tampered_gtt_event_disk_load_and_replay_reject(tmp_path, case):
+    ledger, raw_path = _tampered_gtt_tamper_case(tmp_path, case)
+    with pytest.raises(readiness.ReadinessError) as excinfo:
+        readiness.load_ledger(raw_path)
+    assert excinfo.value.code == "LEDGER_REPLAY_MISMATCH"
+    replay = readiness.replay_ledger(ledger)
+    assert replay["status"] == "REPLAY_MISMATCH"
+    assert "external_gtt_event_invalid" in replay["differences"]
+
+
+@pytest.mark.parametrize("case", ["kind_list", "side_dict", "status_list"])
+def test_cli_subprocess_tampered_gtt_event_returns_ledger_replay_mismatch(
+    tmp_path, case
+):
+    _, raw_path = _tampered_gtt_tamper_case(tmp_path, case)
+    raw_bytes = raw_path.read_bytes()
+    missing_root = tmp_path / "missing-data-root"
+    result = _run_cli_subprocess(
+        [
+            "sync-external-gtts",
+            "--data-root",
+            str(missing_root),
+            "--ledger",
+            str(raw_path),
+            "--source-receipt",
+            "receipt-1",
+        ]
+    )
+    assert result.returncode == 2
+    assert result.stderr == ""
+    assert json.loads(result.stdout) == {
+        "status": "BLOCKED",
+        "error": "LEDGER_REPLAY_MISMATCH",
+    }
+    assert raw_path.read_bytes() == raw_bytes
+    assert not missing_root.exists()
+
+
+def _pending_order_non_string_status_guard(tmp_path):
+    ledger = {
+        "orders": [
+            {
+                "order_id": "bad-list",
+                "origin": "manual_strategy_trade",
+                "status": [],
+            },
+            {"order_id": "bad-dict", "origin": "simulated", "status": {}},
+            {
+                "order_id": "open-manual",
+                "origin": "manual_strategy_trade",
+                "status": "ACKNOWLEDGED",
+            },
+        ]
+    }
+    return readiness._reconcile_pending_orders(ledger, _snapshot())
+
+
+def test_pending_orders_non_string_status_guard_never_type_errors(tmp_path):
+    result = _pending_order_non_string_status_guard(tmp_path)
+    assert result["real_open_ledger_count"] == 1
+    assert result["skipped_simulated_open_count"] == 0
+    assert len(result["pending_orders"]) == 1
+    assert result["pending_orders"][0]["order_id"] == "open-manual"
+    assert result["pending_orders"][0]["classification"] == "BROKER_ORDER_MISSING"
+
+
+def test_sync_scope_non_string_section_status_is_snapshot_invalid(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    snapshot = _snapshot_for_ledger(
+        ledger,
+        gtts=readiness.SectionRead(status=[], rows=()),
+    )
+    code = _has_blocked_error(
+        readiness.sync_external_gtts,
+        ledger,
+        snapshot,
+        source_receipt="receipt-1",
+        request_time=REQUEST_TIME,
+    )
+    assert code == "GTT_SYNC_SNAPSHOT_INVALID"
+
+
+def test_sync_external_gtts_existing_non_string_event_id_guard(tmp_path):
+    ledger, _ = _gtt_ledger(tmp_path)
+    ledger["external_gtt_events"] = [
+        {"event_id": [], "observed_at": "2026-12-18T15:00:00+05:30"}
+    ]
+    snapshot = _snapshot_for_ledger(
+        ledger, gtts=_gtts_section((_gtt_row("g1", status="CANCELLED"),))
+    )
+    before = copy.deepcopy(ledger)
+    code = _has_blocked_error(
+        readiness.sync_external_gtts,
+        ledger,
+        snapshot,
+        source_receipt="receipt-1",
+        request_time=REQUEST_TIME,
+    )
+    assert code == "LEDGER_REPLAY_MISMATCH"
+    assert ledger == before
+
+
+def _duplicate_gtt_case_data():
+    def row(
+        status="NEW",
+        rule_id="g1",
+        quantity=7,
+        symbol=EXTERNAL,
+        side="SELL",
+        gtt_type=None,
+    ):
+        extra = {} if gtt_type is None else {"gtt_type": gtt_type}
+        return _gtt_row(
+            rule_id,
+            symbol=symbol,
+            side=side,
+            status=status,
+            quantity=quantity,
+            **extra,
+        )
+
+    return {
+        "new_triggered": ("recorded", (row("NEW"), row("TRIGGERED"))),
+        "triggered_new": ("recorded", (row("TRIGGERED"), row("NEW"))),
+        "new_cancelled": ("recorded", (row("NEW"), row("CANCELLED"))),
+        "cancelled_new": ("recorded", (row("CANCELLED"), row("NEW"))),
+        "qty_7_99": (
+            "recorded",
+            (row("NEW", quantity=7), row("NEW", quantity=99)),
+        ),
+        "qty_99_7": (
+            "recorded",
+            (row("NEW", quantity=99), row("NEW", quantity=7)),
+        ),
+        "qty_7_7": (
+            "recorded",
+            (row("NEW", quantity=7), row("NEW", quantity=7)),
+        ),
+        "unrecorded_single_oco": (
+            "unrecorded",
+            (
+                row("NEW", rule_id="dup-1", quantity=1, gtt_type="SINGLE"),
+                row("NEW", rule_id="dup-1", quantity=1, gtt_type="OCO"),
+            ),
+        ),
+        "unrecorded_oco_single": (
+            "unrecorded",
+            (
+                row("NEW", rule_id="dup-1", quantity=1, gtt_type="OCO"),
+                row("NEW", rule_id="dup-1", quantity=1, gtt_type="SINGLE"),
+            ),
+        ),
+    }
+
+
+DUPLICATE_GTT_CASE_DATA = _duplicate_gtt_case_data()
+
+
+def _duplicate_case_ledger(tmp_path, kind):
+    if kind == "recorded":
+        return _gtt_ledger(tmp_path)[0]
+    return _ledger(tmp_path)[0]
+
+
+@pytest.mark.parametrize("case", list(DUPLICATE_GTT_CASE_DATA))
+def test_duplicate_gtt_rule_id_scenarios_block_review_and_reconcile(tmp_path, case):
+    kind, rows = DUPLICATE_GTT_CASE_DATA[case]
+    ledger = _duplicate_case_ledger(tmp_path, kind)
+    snapshot = _snapshot_for_ledger(ledger, gtts=_gtts_section(rows))
+    checked = readiness.verify_snapshot(snapshot, ledger["account_id"])
+    assert checked["status"] == "BLOCKED"
+    assert "DUPLICATE_GTT_RULE_ID" in checked["blockers"]
+    checklist = next(
+        item
+        for item in checked["checklist"]
+        if item.get("check") == "open_orders_and_gtt"
+    )
+    assert checklist["status"] == "BLOCKED"
+    reconcile = readiness.reconcile_ledger_to_snapshot(ledger, snapshot)
+    assert reconcile["status"] == "BLOCKED"
+    assert "DUPLICATE_GTT_RULE_ID" in reconcile["blockers"]
+    gtt_rec = reconcile["gtt_reconciliation"]
+    rule_id = "g1" if kind == "recorded" else "dup-1"
+    assert len(gtt_rec["rules"]) == 1
+    rule = gtt_rec["rules"][0]
+    assert rule["rule_id"] == rule_id
+    assert rule["classification"] == "DUPLICATE_RULE_ID"
+    assert rule["sync_eligible"] is False
+    assert rule["child_order_id"] is None
+    assert gtt_rec["blockers"] == ["DUPLICATE_GTT_RULE_ID"]
+    assert "GTT_SYNC_REQUIRED" not in gtt_rec["blockers"]
+    assert "GTT_OCO_COMMITMENT_UNRESOLVED" not in gtt_rec["blockers"]
+    assert gtt_rec["locked_sell_shares_by_symbol"] == {}
+    assert gtt_rec["buy_gtt_commitments"] == []
+    review = _review_for(ledger, snapshot)
+    assert review["assessment_status"] == "BLOCKED"
+    assert review["manual_entry_table"] == []
+    unresolved = review["unresolved_activity"]
+    assert unresolved["unresolved_gtt_count"] >= 1
+    assert unresolved["has_unresolved"] is True
+
+
+@pytest.mark.parametrize("case", list(DUPLICATE_GTT_CASE_DATA))
+@pytest.mark.parametrize("explicit_rule", [False, True])
+def test_duplicate_gtt_rule_ids_sync_external_gtts_raises_atomic(
+    tmp_path, case, explicit_rule
+):
+    kind, rows = DUPLICATE_GTT_CASE_DATA[case]
+    ledger = _duplicate_case_ledger(tmp_path, kind)
+    snapshot = _snapshot_for_ledger(ledger, gtts=_gtts_section(rows))
+    before = copy.deepcopy(ledger)
+    rule_id = "g1" if kind == "recorded" else "dup-1"
+    rule_ids = [rule_id] if explicit_rule else None
+    try:
+        result = readiness.sync_external_gtts(
+            ledger,
+            snapshot,
+            source_receipt="receipt-1",
+            request_time=REQUEST_TIME,
+            rule_ids=rule_ids,
+        )
+    except readiness.ReadinessError as exc:
+        code = exc.code
+    else:
+        pytest.fail(
+            f"expected DUPLICATE_GTT_RULE_ID, got {result} with rule_ids={rule_ids}"
+        )
+    assert code == "DUPLICATE_GTT_RULE_ID"
+    assert ledger == before
+    assert "external_gtt_events" not in ledger
+
+
+def test_duplicate_gtt_buy_rule_excluded_from_commitments(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    rows = (
+        _gtt_row(
+            "dup-buy",
+            symbol=HOLDING,
+            side="BUY",
+            status="NEW",
+            quantity=2,
+            price_paise=10_000,
+        ),
+        _gtt_row(
+            "dup-buy",
+            symbol=HOLDING,
+            side="BUY",
+            status="NEW",
+            quantity=2,
+            price_paise=10_000,
+        ),
+    )
+    snapshot = _snapshot_for_ledger(ledger, gtts=_gtts_section(rows))
+    gtt_rec = readiness._reconcile_gtts(ledger, snapshot)
+    assert gtt_rec["buy_gtt_commitments"] == []
+    assert gtt_rec["locked_sell_shares_by_symbol"] == {}
+    assert gtt_rec["rules"][0]["classification"] == "DUPLICATE_RULE_ID"
+    assert "DUPLICATE_GTT_RULE_ID" in gtt_rec["blockers"]
+
+
+def test_cli_sync_external_gtts_duplicate_gtt_rule_id_blocked_atomic(
+    tmp_path, capsys, monkeypatch
+):
+    ledger, path = _ledger(tmp_path)
+    rows = (
+        _gtt_row(
+            "dup-1",
+            symbol=EXTERNAL,
+            side="SELL",
+            status="NEW",
+            quantity=1,
+            gtt_type="SINGLE",
+        ),
+        _gtt_row(
+            "dup-1",
+            symbol=EXTERNAL,
+            side="SELL",
+            status="NEW",
+            quantity=1,
+            gtt_type="OCO",
+        ),
+    )
+    snapshot = _snapshot_for_ledger(ledger, gtts=_gtts_section(rows))
+    monkeypatch.setattr(
+        readiness,
+        "_default_private_snapshot_reader",
+        lambda root, observed_at, account_id: snapshot,
+    )
+    raw_bytes = path.read_bytes()
+    code = readiness.main(
+        [
+            "sync-external-gtts",
+            "--data-root",
+            str(tmp_path),
+            "--ledger",
+            str(path),
+            "--source-receipt",
+            "receipt-1",
+            "--requested-at",
+            "2026-12-18T16:00:00+05:30",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.err == ""
+    assert json.loads(captured.out) == {
+        "status": "BLOCKED",
+        "error": "DUPLICATE_GTT_RULE_ID",
+    }
+    assert path.read_bytes() == raw_bytes
+
+
+def test_unique_clean_gtt_review_stays_verified_and_checklist_pass(tmp_path):
+    ledger, _ = _gtt_ledger(tmp_path)
+    snapshot = _snapshot_for_ledger(ledger, gtts=_gtts_section((_gtt_row(),)))
+    checked = readiness.verify_snapshot(snapshot, ledger["account_id"])
+    assert checked["status"] == "VERIFIED"
+    checklist = next(
+        item
+        for item in checked["checklist"]
+        if item.get("check") == "open_orders_and_gtt"
+    )
+    assert checklist["status"] == "PASS"
+    review = _review_for(ledger, snapshot)
+    assert review["assessment_status"] == "VERIFIED_REVIEW"
+    assert review["gtt_reconciliation"]["blockers"] == []
+    assert review["gtt_reconciliation"]["rules"][0]["classification"] == "MATCHED"
+    review_checklist = next(
+        item
+        for item in review["evidence_checklist"]
+        if item.get("check") == "open_orders_and_gtt"
+    )
+    assert review_checklist["status"] == "PASS"
+
+
+def test_distinct_gtt_rule_ids_order_shuffle_same_classifications_and_blockers(
+    tmp_path,
+):
+    opening_rows = (
+        _gtt_row("g1", symbol=EXTERNAL, side="SELL", quantity=3),
+        _gtt_row("g2", symbol=EXTERNAL, side="SELL", quantity=4),
+    )
+    ledger, _ = _initialize_from_snapshot(
+        tmp_path, _snapshot(gtts=_gtts_section(opening_rows))
+    )
+    row_g1 = _gtt_row("g1", symbol=EXTERNAL, side="SELL", status="NEW", quantity=3)
+    row_g2 = _gtt_row(
+        "g2", symbol=EXTERNAL, side="SELL", status="CANCELLED", quantity=4
+    )
+    snapshot_ab = _snapshot_for_ledger(ledger, gtts=_gtts_section((row_g1, row_g2)))
+    snapshot_ba = _snapshot_for_ledger(ledger, gtts=_gtts_section((row_g2, row_g1)))
+    rec_ab = readiness._reconcile_gtts(ledger, snapshot_ab)
+    rec_ba = readiness._reconcile_gtts(ledger, snapshot_ba)
+    assert rec_ab["rules"] == rec_ba["rules"]
+    assert rec_ab["blockers"] == rec_ba["blockers"]
+    assert (
+        rec_ab["locked_sell_shares_by_symbol"]
+        == (rec_ba["locked_sell_shares_by_symbol"])
+    )
+    classifications = {
+        rule["rule_id"]: rule["classification"] for rule in rec_ab["rules"]
+    }
+    assert classifications == {"g1": "MATCHED", "g2": "STATUS_CHANGE"}
+    assert rec_ab["blockers"] == ["GTT_SYNC_REQUIRED"]
