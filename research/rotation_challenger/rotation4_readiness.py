@@ -3244,6 +3244,17 @@ def _reconcile_settlement_state(
     }
 
 
+def _gtt_rule_unresolved(row: Mapping[str, Any], overdrawn_symbols: set[str]) -> bool:
+    return (
+        row.get("classification") not in {"MATCHED", "UNRECORDED_TERMINAL"}
+        or (
+            row.get("broker_status") == "TRIGGERED"
+            and row.get("child_order_id") is None
+        )
+        or (row.get("side") == "SELL" and row.get("symbol") in overdrawn_symbols)
+    )
+
+
 def _build_unresolved_activity(
     ledger: Mapping[str, Any] | None,
     manual_activity: Mapping[str, Any],
@@ -3288,17 +3299,24 @@ def _build_unresolved_activity(
         if isinstance(pending_orders, list)
         else 0
     )
-    rules = (
-        gtt_reconciliation.get("rules", [])
-        if isinstance(gtt_reconciliation, Mapping)
-        else []
+    gtt_mapping = gtt_reconciliation if isinstance(gtt_reconciliation, Mapping) else {}
+    rules = gtt_mapping.get("rules", [])
+    locked_shares = gtt_mapping.get("locked_sell_shares_by_symbol") or {}
+    external_shares = gtt_mapping.get("external_shares_by_symbol") or {}
+    overdrawn_symbols = (
+        {
+            symbol
+            for symbol, locked in locked_shares.items()
+            if type(locked) is int and locked > external_shares.get(symbol, 0)
+        }
+        if isinstance(locked_shares, Mapping) and isinstance(external_shares, Mapping)
+        else set()
     )
     unresolved_gtt_count = (
         sum(
             1
             for row in rules
-            if isinstance(row, Mapping)
-            and row.get("classification") not in {"MATCHED", "UNRECORDED_TERMINAL"}
+            if isinstance(row, Mapping) and _gtt_rule_unresolved(row, overdrawn_symbols)
         )
         if isinstance(rules, list)
         else 0
@@ -3334,6 +3352,7 @@ def _build_unresolved_activity(
             or unresolved_gtt_count > 0
             or pending_sale_count > 0
             or unsettled_total > 0
+            or bool(gtt_mapping.get("blockers"))
         ),
     }
 

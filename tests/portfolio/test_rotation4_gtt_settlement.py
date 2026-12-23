@@ -7136,3 +7136,239 @@ def test_sync_external_gtts_requested_mismatched_rule_returns_no_changes(tmp_pat
     assert review["gtt_reconciliation"]["rules"][0]["classification"] == (
         "COMMITMENT_MISMATCH"
     )
+
+
+# ---------------------------------------------------------------------------
+# Phase 1.4 unresolved GTT count/visibility invariant
+# ---------------------------------------------------------------------------
+
+
+def _clean_manual_activity():
+    return {"trades": []}
+
+
+def _clean_order_reconciliation():
+    return {"pending_orders": []}
+
+
+def _clean_settlement_reconciliation():
+    return {"pending_sale_count": 0, "symbols": []}
+
+
+def _triggered_synced_case(tmp_path):
+    g1 = _gtt_row(rule_id="g-trig", status="NEW", quantity=5)
+    ledger, _ = _gtt_ledger(tmp_path, gtt_row=g1)
+    base_snapshot = _snapshot_for_ledger(ledger)
+    assert base_snapshot.orders.status == "CONFIRMED_EMPTY"
+    broker_gtt = dict(g1, status="TRIGGERED")
+    child = _order_row(
+        "child-ord-1",
+        symbol=EXTERNAL,
+        side="SELL",
+        quantity=5,
+        filled_quantity=5,
+        parent_order_id="g-trig",
+        variety="GTT",
+    )
+    sync_snapshot = _snapshot_for_ledger(
+        ledger,
+        gtts=_gtts_section((broker_gtt,)),
+        orders=_orders_section((child,)),
+    )
+    result = readiness.sync_external_gtts(
+        ledger,
+        sync_snapshot,
+        source_receipt="receipt-trig",
+        request_time=REQUEST_TIME,
+    )
+    assert result == {"status": "EXTERNAL_GTT_SYNC_APPLIED", "applied_count": 1}
+    missing_snapshot = _snapshot_for_ledger(
+        ledger,
+        gtts=_gtts_section((broker_gtt,)),
+        orders=_orders_section(()),
+    )
+    return ledger, sync_snapshot, missing_snapshot
+
+
+def test_unresolved_activity_gtt_triggered_synced_matched_missing_child(tmp_path):
+    ledger, _, missing_snapshot = _triggered_synced_case(tmp_path)
+    gtt_rec = readiness._reconcile_gtts(ledger, missing_snapshot)
+    rule = gtt_rec["rules"][0]
+    assert rule["classification"] == "MATCHED"
+    assert rule["child_order_id"] is None
+    assert "GTT_TRIGGER_CHILD_ORDER_UNRESOLVED" in gtt_rec["blockers"]
+    activity = readiness._build_unresolved_activity(
+        ledger,
+        _clean_manual_activity(),
+        gtt_rec,
+        _clean_order_reconciliation(),
+        _clean_settlement_reconciliation(),
+    )
+    assert activity["unresolved_gtt_count"] >= 1
+    assert activity["has_unresolved"] is True
+    report = {"unresolved_activity": activity}
+    lines = readiness._unresolved_activity_text(report)
+    assert lines[0] == "## Unresolved activity and ambiguous fills"
+    assert "## Unresolved activity and ambiguous fills" in readiness.render_report_text(
+        report
+    )
+
+
+def test_unresolved_gtt_count_matched_sell_lock_overdraw(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    ledger["external_gtts"] = [
+        {
+            "rule_id": "g-lock",
+            "symbol": EXTERNAL,
+            "side": "SELL",
+            "quantity": 9,
+            "status": "NEW",
+            "managed_by": "EXTERNAL",
+        }
+    ]
+    snapshot = _snapshot_for_ledger(
+        ledger,
+        gtts=_gtts_section(
+            (
+                _gtt_row(
+                    "g-lock",
+                    symbol=EXTERNAL,
+                    side="SELL",
+                    status="NEW",
+                    quantity=9,
+                ),
+            )
+        ),
+    )
+    gtt_rec = readiness._reconcile_gtts(ledger, snapshot)
+    rule = gtt_rec["rules"][0]
+    assert rule["classification"] == "MATCHED"
+    assert gtt_rec["locked_sell_shares_by_symbol"] == {EXTERNAL: 9}
+    assert gtt_rec["external_shares_by_symbol"] == {EXTERNAL: 7}
+    assert "GTT_COMMITMENT_EXCEEDS_EXTERNAL_SHARES" in gtt_rec["blockers"]
+    activity = readiness._build_unresolved_activity(
+        ledger,
+        _clean_manual_activity(),
+        gtt_rec,
+        _clean_order_reconciliation(),
+        _clean_settlement_reconciliation(),
+    )
+    assert activity["unresolved_gtt_count"] >= 1
+    assert activity["has_unresolved"] is True
+
+
+def _scenario_clean_matched_new(tmp_path):
+    ledger, _ = _gtt_ledger(tmp_path)
+    snapshot = _snapshot_for_ledger(ledger, gtts=_gtts_section((_gtt_row(),)))
+    return ledger, readiness._reconcile_gtts(ledger, snapshot)
+
+
+def _scenario_triggered_resolved_child(tmp_path):
+    ledger, sync_snapshot, _ = _triggered_synced_case(tmp_path)
+    return ledger, readiness._reconcile_gtts(ledger, sync_snapshot)
+
+
+def _scenario_status_change(tmp_path):
+    ledger, _ = _gtt_ledger(tmp_path)
+    snapshot = _snapshot_for_ledger(
+        ledger, gtts=_gtts_section((_gtt_row("g1", status="CANCELLED"),))
+    )
+    return ledger, readiness._reconcile_gtts(ledger, snapshot)
+
+
+def _scenario_missing_from_broker(tmp_path):
+    ledger, _ = _gtt_ledger(tmp_path)
+    snapshot = _snapshot_for_ledger(
+        ledger, gtts=_gtts_section((), status="CONFIRMED_EMPTY")
+    )
+    return ledger, readiness._reconcile_gtts(ledger, snapshot)
+
+
+def _scenario_oco_unresolved(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    row = _gtt_row(
+        "oco-1",
+        symbol=EXTERNAL,
+        side="SELL",
+        status="NEW",
+        quantity=1,
+        gtt_type="OCO",
+    )
+    snapshot = _snapshot_for_ledger(ledger, gtts=_gtts_section((row,)))
+    return ledger, readiness._reconcile_gtts(ledger, snapshot)
+
+
+def _scenario_triggered_missing_child(tmp_path):
+    ledger, _, missing_snapshot = _triggered_synced_case(tmp_path)
+    return ledger, readiness._reconcile_gtts(ledger, missing_snapshot)
+
+
+def _scenario_lock_overdraw(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    ledger["external_gtts"] = [
+        {
+            "rule_id": "g-lock",
+            "symbol": EXTERNAL,
+            "side": "SELL",
+            "quantity": 9,
+            "status": "NEW",
+            "managed_by": "EXTERNAL",
+        }
+    ]
+    snapshot = _snapshot_for_ledger(
+        ledger,
+        gtts=_gtts_section(
+            (
+                _gtt_row(
+                    "g-lock",
+                    symbol=EXTERNAL,
+                    side="SELL",
+                    status="NEW",
+                    quantity=9,
+                ),
+            )
+        ),
+    )
+    return ledger, readiness._reconcile_gtts(ledger, snapshot)
+
+
+def _scenario_commitment_mismatch(tmp_path):
+    ledger, _ = _gtt_ledger(tmp_path)
+    snapshot = _snapshot_for_ledger(
+        ledger,
+        gtts=_gtts_section((_gtt_row("g1", status="NEW", quantity=6),)),
+    )
+    return ledger, readiness._reconcile_gtts(ledger, snapshot)
+
+
+GTT_UNRESOLVED_SCENARIOS = {
+    "clean_matched_new": _scenario_clean_matched_new,
+    "triggered_resolved_child": _scenario_triggered_resolved_child,
+    "status_change": _scenario_status_change,
+    "missing_from_broker": _scenario_missing_from_broker,
+    "oco_unresolved": _scenario_oco_unresolved,
+    "triggered_missing_child": _scenario_triggered_missing_child,
+    "lock_overdraw": _scenario_lock_overdraw,
+    "commitment_mismatch": _scenario_commitment_mismatch,
+}
+
+
+@pytest.mark.parametrize("case", list(GTT_UNRESOLVED_SCENARIOS))
+def test_unresolved_gtt_count_matches_blockers_and_has_unresolved(tmp_path, case):
+    os.chmod(tmp_path, 0o700)
+    ledger, gtt_rec = GTT_UNRESOLVED_SCENARIOS[case](tmp_path)
+    activity = readiness._build_unresolved_activity(
+        ledger,
+        _clean_manual_activity(),
+        gtt_rec,
+        _clean_order_reconciliation(),
+        _clean_settlement_reconciliation(),
+    )
+    has_blockers = bool(gtt_rec["blockers"])
+    assert (activity["unresolved_gtt_count"] > 0) == has_blockers
+    if has_blockers:
+        assert activity["unresolved_gtt_count"] > 0
+        assert activity["has_unresolved"] is True
+    else:
+        assert activity["unresolved_gtt_count"] == 0
+        assert activity["has_unresolved"] is False
