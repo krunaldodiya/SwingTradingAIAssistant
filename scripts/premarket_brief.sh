@@ -6,7 +6,7 @@
 # SKIPPED_NON_TRADING_DAY or BLOCKED record when it cannot project.
 #
 # Environment overrides:
-#   SWING_REPO, SWING_STORAGE_ROOT, SWING_DESKTOP_CONFIG_DIR,
+#   SWING_REPO, SWING_STORAGE_ROOT, SWING_RESEARCH_CONFIG_DIR,
 #   SWING_DATE_OVERRIDE (YYYY-MM-DD, for tests/dry runs), SWING_DRY_RUN=1,
 #   SWING_ENSURE_ENVIRONMENT=0 (skip the local environment/source preflight)
 #   SWING_PREMARKET_LEASE_WAIT_SECONDS, SWING_PREMARKET_LEASE_POLL_SECONDS
@@ -19,13 +19,13 @@ export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
-CONFIG=${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}
+CONFIG=${SWING_RESEARCH_CONFIG_DIR:-${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}}
 STAMP=${SWING_DATE_OVERRIDE:-$(TZ=Asia/Kolkata date +%F)}
 ENSURE_ENVIRONMENT=${SWING_ENSURE_ENVIRONMENT:-1}
 umask 077
 WATCHLIST="$CONFIG/watchlist.json"
 MARKET_DATA="$REPO/.venv/bin/market-data"
-LOG="$STORE/daily-scan/desktop/premarket.log"
+LOG="$STORE/daily-scan/premarket/premarket.log"
 LEASE_WAIT_SECONDS=${SWING_PREMARKET_LEASE_WAIT_SECONDS:-1800}
 LEASE_POLL_SECONDS=${SWING_PREMARKET_LEASE_POLL_SECONDS:-30}
 case "$LEASE_WAIT_SECONDS" in
@@ -79,12 +79,12 @@ if [ ! -x "$MARKET_DATA" ]; then
   exit 78
 fi
 
-mkdir -p "$STORE/daily-scan/desktop"
-if [ -L "$STORE/daily-scan/desktop" ]; then
-  echo "premarket_unavailable: desktop directory is a symlink" >&2
+mkdir -p "$STORE/daily-scan/premarket"
+if [ -L "$STORE/daily-scan/premarket" ]; then
+  echo "premarket_unavailable: premarket directory is a symlink" >&2
   exit 75
 fi
-chmod 700 "$STORE/daily-scan/desktop"
+chmod 700 "$STORE/daily-scan/premarket"
 
 # A manual or scheduled scan can hold the storage-root lease at 08:30. The
 # projection is read-only, so wait for the lease instead of losing the brief to

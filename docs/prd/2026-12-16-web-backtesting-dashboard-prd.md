@@ -1,6 +1,6 @@
 # Swing research web backtester
 
-**Phase 7E requirements · planned.** The [web app PRD](2026-12-22-swing-web-app.md) governs authentication, deployment, navigation and design. The original simulation requirements follow.
+**Phase 7E requirements · planned.** The [web app PRD](2026-12-23-swing-web-app.md) governs authentication, deployment, navigation and design. The original simulation requirements follow.
 
 ## User outcome
 

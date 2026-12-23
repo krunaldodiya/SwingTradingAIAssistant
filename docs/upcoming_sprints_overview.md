@@ -1,5 +1,10 @@
 # Upcoming Sprints Overview
 
+[7-phase delivery roadmap](roadmap.md#delivery-roadmap) · [Private web app requirements](prd/2026-12-23-swing-web-app.md)
+
+The planned browser interface uses Django sessions, Inertia, React and Docker Compose. The CLI and MCP remain available. The web app is not yet shipped.
+
+
 ## Current priority: first usable stock research release
 
 The [current roadmap](roadmap.md#current-priority-first-usable-stock-research-release)

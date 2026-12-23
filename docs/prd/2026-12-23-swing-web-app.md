@@ -1,6 +1,6 @@
 # Phase 7 — Private swing research web app
 
-**Owner decision · 22 December 2026 · planned, no running web service yet.**
+**Owner decision · 23 December 2026 · planned, no running web service yet.**
 [Roadmap](../roadmap.md#delivery-roadmap) · [Web epic](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457).
 This is the sole interactive product UI direction and supersedes plans 89 and 90. CLI, MCP and scheduled research remain supported. Retiring the previous client does not complete any web slice.
 

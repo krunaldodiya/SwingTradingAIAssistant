@@ -694,7 +694,7 @@ def build_parser() -> argparse.ArgumentParser:
     premarket.add_argument(
         "--watchlist-file",
         type=Path,
-        metavar="ABSOLUTE_DESKTOP_WATCHLIST_JSON",
+        metavar="ABSOLUTE_RESEARCH_WATCHLIST_JSON",
     )
     premarket.add_argument(
         "--portfolio-heat-json",

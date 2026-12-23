@@ -4,7 +4,7 @@ from typing import Final
 
 CURRENT_PRICE_CONTEXT_RUNTIME_SOURCE_SHA256_V2: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/catalog.py": "beeaef5bf4458710c43491cfb1187e77d000d625328891de4f990b388f0b4f03",
-    "src/swing_trading_ai_assistant/market_data/cli.py": "858c6b99d0d656e4be7db2017188a7d09bdfb3e102a948c22b86fe6d2226dbdc",
+    "src/swing_trading_ai_assistant/market_data/cli.py": "aed2fe8d67feaba496900772ddecf493da1caa451fcf67e965f88d686e5b8f11",
     "src/swing_trading_ai_assistant/market_data/current_raw_acquisition.py": "f1a277c0ea35bc57c3eb41c62763c9f5df33de0062dfa758697b301cb2ff980c",
     "src/swing_trading_ai_assistant/market_data/current_raw_acquisition_transport.py": "79ae5ec7826ca987eba103d34e2665f8457f4f602593d3ef736597ce69219651",
     "src/swing_trading_ai_assistant/market_data/current_raw_price_context.py": "388a8e96353ec46295b3e328f120020b70409a47caf4910da9b4116bd97bf8ad",

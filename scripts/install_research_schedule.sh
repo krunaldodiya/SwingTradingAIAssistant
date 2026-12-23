@@ -19,7 +19,7 @@
 #   scripts/install_research_schedule.sh --check    # required units installed
 #
 # Environment overrides:
-#   SWING_STORAGE_ROOT, SWING_DESKTOP_CONFIG_DIR, SWING_DOPPLER_PROJECT,
+#   SWING_STORAGE_ROOT, SWING_RESEARCH_CONFIG_DIR, SWING_DOPPLER_PROJECT,
 #   SWING_DOPPLER_CONFIG, SWING_BACKUP_DOPPLER_CONFIG, SWING_LEDGER_ROOT,
 #   SWING_SYNC_LOG_DIR, SWING_RCLONE_BIN
 set -eu
@@ -28,7 +28,7 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 UNIT_SRC="$REPO/scripts/systemd"
 UNIT_DST="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
-DESKTOP_CONFIG=${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}
+RESEARCH_CONFIG=${SWING_RESEARCH_CONFIG_DIR:-${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}}
 LEDGER=${SWING_LEDGER_ROOT:-$HOME/SwingTradingAIAgentLedgerVault}
 LOGDIR=${SWING_SYNC_LOG_DIR:-$HOME/.local/state/rclone}
 RCLONE=${SWING_RCLONE_BIN:-$(command -v rclone || true)}
@@ -77,7 +77,7 @@ require_rclone() {
 render() {
   sed -e "s|@REPO@|$REPO|g" \
       -e "s|@STORE@|$STORE|g" \
-      -e "s|@DESKTOP_CONFIG@|$DESKTOP_CONFIG|g" \
+      -e "s|@RESEARCH_CONFIG@|$RESEARCH_CONFIG|g" \
       -e "s|@PROJECT@|$PROJECT|g" \
       -e "s|@CONFIG@|$CONFIG|g" \
       -e "s|@BACKUP_CONFIG@|$BACKUP_CONFIG|g" \

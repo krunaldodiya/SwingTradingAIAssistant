@@ -1,5 +1,10 @@
 # Swing Trading Research Tool for AI Assistants
 
+[7-phase delivery roadmap](docs/roadmap.md#delivery-roadmap) · [Private web app requirements](docs/prd/2026-12-23-swing-web-app.md)
+
+The planned browser interface uses Django sessions, Inertia, React and Docker Compose. The CLI and MCP remain available. The web app is not yet shipped.
+
+
 ## How to use the assistant
 
 Ask for an outcome in plain language. For example, “Review my portfolio and

@@ -1,6 +1,6 @@
 [Unit]
 Description=Daily pre-market projection at 08:30 IST
-Documentation=file://@REPO@/docs/workflows/desktop-app.md
+Documentation=file://@REPO@/docs/workflows/premarket-report.md
 
 [Timer]
 # Projects the latest completed after-close pass before the next session. The

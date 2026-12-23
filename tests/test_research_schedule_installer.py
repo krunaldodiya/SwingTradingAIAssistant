@@ -32,7 +32,7 @@ def _render(template: Path, tmp_path: Path) -> str:
         "@LOGDIR@": str(tmp_path / "rclone"),
         "@PROJECT@": "swing-trading",
         "@CONFIG@": "dev",
-        "@DESKTOP_CONFIG@": str(tmp_path / "config" / "swing-research"),
+        "@RESEARCH_CONFIG@": str(tmp_path / "config" / "swing-research"),
         "@BACKUP_CONFIG@": "dev_backup",
         "@RCLONE@": "/usr/bin/true",
     }
@@ -81,7 +81,7 @@ def _env(
     return os.environ | {
         "XDG_CONFIG_HOME": str(tmp_path / "config"),
         "SWING_STORAGE_ROOT": str(tmp_path / "data"),
-        "SWING_DESKTOP_CONFIG_DIR": str(tmp_path / "config" / "swing-research"),
+        "SWING_RESEARCH_CONFIG_DIR": str(tmp_path / "config" / "swing-research"),
         "SWING_LEDGER_ROOT": str(tmp_path / "ledger"),
         "SWING_SYNC_LOG_DIR": str(tmp_path / "rclone"),
         "SWING_DOPPLER_PROJECT": "swing-trading",

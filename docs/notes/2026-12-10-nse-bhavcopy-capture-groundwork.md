@@ -43,7 +43,6 @@ The live 16:45/17:30 cutover remains on
 review findings are fixed:
 
 - exact expected-session coverage in the adjusted store and readers;
-- desktop Rust timings and provider forwarding;
 - G09 grading provider/profile filtering.
 
 The full review record is retained in

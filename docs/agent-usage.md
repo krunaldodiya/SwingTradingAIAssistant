@@ -378,13 +378,9 @@ the authoritative contract; §4 adds exits, boundaries and prerequisites.
 | Forward paper test books (staged lifecycle + dynamic scaling) | `market-data staged-paper-update --storage-root ROOT [--artifacts-dir DIR] [--date YYYY-MM-DD] [--provider P] --output json`; the daily scan runs it before pass_report and the report renders the scoreboard | [Plan 94](plans/94-paper-staged-dynamic-test.md) |
 | Unified research profile discovery, fixture execution, config/report persistence (7 core profiles) | `research-profiles list [--legacy] [--output json]`; `research-profiles run PROFILE --fixture --universe NIFTY_500 --output json`; `research-profiles save-config FILE --profile PROFILE --universe NIFTY_200`; `research-profiles show-config FILE`; `research-profiles show-report FILE` | [Research profiles](workflows/research-profiles.md) |
 | Multi-year walk-forward evaluation (fixed vs dynamic scaling, funnel, metrics, Monte Carlo) | `python -m swing_trading_ai_assistant.historical_evaluation.walkforward_eval --storage-root ROOT --provider nse-bhavcopy --start-date YYYY-MM-DD --end-date YYYY-MM-DD --risk-per-trade 1 --max-slots 10 [--risk-scaling dynamic] [--dd-throttle-1 5] [--dd-throttle-2 10] [--monte-carlo-runs N] [--mc-seed 42] [--rf-annual-pct 6.5] --output json` | [Plan 92](plans/92-dynamic-exposure-metrics.md) |
-| View past retained research in a desktop window | `desktop/crates/swing-desktop` (read-only; no CLI invocation in Phase 1) | [desktop-app.md](workflows/desktop-app.md), [Plan 89](plans/89-desktop-research-browser.md) |
+| Inspect retained premarket reports | Read the dated report in `daily-scan/premarket/` | [Operator workflow](workflows/premarket-report.md) |
 
-**Desktop app.** The Rust + GPUI desktop app is a read-only presentation layer
-over the same retained artifacts. It does not run research, recompute facts, or
-replace the CLI. Fundamentals, FII/DII, global macro, and news sentiment are not
-implemented there and are shown as explicit gaps. See
-[desktop-app.md](workflows/desktop-app.md).
+**Web application.** [Phase 7](prd/2026-12-23-swing-web-app.md) specifies a Dockerized Django + Inertia + React interface with mandatory login. Use the CLI or MCP until release. For any web UI task, use Anthropic’s `frontend-design` skill, review design tokens and wireframes first, then verify responsive screenshots, accessibility and authenticated access.
 
 **Staged paper test.** `staged-paper-update` maintains baseline/staged/dynamic paper books over retained bars (fake money, no orders), lease-guarded and idempotent per session. The pass bar (Plan 94 §3.5) is frozen before forward data accumulates; status stays `IN_PROGRESS` until its minimums are met.
 

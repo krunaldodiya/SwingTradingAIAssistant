@@ -3,8 +3,8 @@
 This is an implementation map of the checked-in repository. It follows a
 research run from the operator or timer, through data capture and validation,
 to retained facts, user-facing views, and later evaluation. It also describes
-the separate long-term filings path and the read-only broker and desktop
-surfaces. It is not a promise that every available module runs in every pass:
+the separate long-term filings path and the read-only broker
+surface. It is not a promise that every available module runs in every pass:
 each output has its own evidence requirements. For command syntax and agent
 use, see the [AI agent tool usage guide](agent-usage.md); for the scheduled
 swing pass, see the [automated scan workflow](workflows/automated-nifty100-scan.md).
@@ -46,7 +46,7 @@ flowchart TD
     G --> H[Ranked research candidates + explicit other outcomes]
     H --> I[Analysis, current-research facts and lifecycle projection]
     I --> J[Paper tracking, report and private research ledger]
-    J --> K[CLI, MCP, desktop and external AI consume facts]
+    J --> K[CLI, MCP and external AI consume facts]
     J --> L[Later scans grade forward observations]
     L --> B
 ```
@@ -212,28 +212,21 @@ when configured, and checks the ledger for that exact evidence handle. The
 pre-market brief is a projection of previously retained results, not a new
 market decision. Schedule installation and recovery instructions are in
 [`scripts/install_research_schedule.sh`](../scripts/install_research_schedule.sh)
-and the [desktop/operator workflow](workflows/desktop-app.md).
+and the [premarket workflow](workflows/premarket-report.md).
 
-### 8. Human, AI, MCP, and desktop consumption
+### 8. Human, AI and MCP consumption
 
 - **CLI:** the primary operator surface. `docs/agent-usage.md` maps questions
   to commands and explains each version's claim limits.
 - **MCP server:** `mcp-server` accepts JSON-RPC on stdio and exposes a fixed
   allowlist. The tools validate arguments and invoke the existing CLI; they do
   not contain a second copy of the research calculations.
-- **Desktop:** the Rust workspace has `swing-core` for artifact admission,
-  view models, history, watchlist, and export, and `swing-desktop` for the GPUI
-  screens and bounded CLI runner. The browser renders retained pages and does
-  not calculate market facts. Its current Actions tabs cover retained-data
-  coverage and query; its Daily workspace invokes the repository's pre-market,
-  after-close, and custom research commands after an explicit user action.
-  Macro, news, FII/DII, and fundamentals panels remain explicitly unavailable
-  in the desktop view.
+- **Planned web app:** [Phase 7](prd/2026-12-23-swing-web-app.md) will expose authenticated views of these same results.
 - **External AI:** receives structured facts and provides contextual
   explanation. It is not the source of calculations, completeness, or
   provenance.
 
-The desktop's watchlist is a local convenience list; it does not change the
+The premarket watchlist is a local convenience list; it does not change the
 universe selected for a scan. Portfolio records are separate again: account
 setup stores a credential reference, then `portfolio` commands perform live
 read-only broker access and can report holdings, positions, orders, trades,
@@ -289,13 +282,11 @@ The independent horizon must not flow back into swing gates or decisions.
 | `portfolio/` | Credentials by environment reference, read-only broker adapters, records, and heat. |
 | `fundamentals/` | The separate raw NSE financial-results fetch path described above. |
 | `mcp_server/` | Read-only tool protocol adapter over existing commands. |
-| `desktop/` | Rust/GPUI artifact browser and controlled command runner. |
 | `scripts/`, `scripts/systemd/` | Capture, scheduled orchestration, reports, backup, and operational checks. |
 | `docs/plans/`, `docs/workflows/`, `docs/prd/` | Scoped contracts, operator workflows, and product direction. The current executable code and live tracker determine delivered status. |
 
 Python is packaged from `src/`, requires Python 3.11+, and is locked with
-`uv.lock`. The desktop is a separate Cargo workspace. Tests live under
-`tests/` and `desktop/crates/*/tests`; GitHub Actions owns the repository's
+`uv.lock`. Tests live under `tests/`. GitHub Actions owns the repository’s
 hosted build and release gates. A normal code change moves through its
 governed Issue, focused implementation and checks, independent review where
 required, a pull request, hosted CI, and merge. Documentation-only edits use
@@ -307,6 +298,6 @@ claims.
 - [Architecture freeze](architecture-freeze-v1.md): product and module boundaries.
 - [AI agent usage](agent-usage.md): which command to use for a research question.
 - [Scheduled scan workflow](workflows/automated-nifty100-scan.md): scan policy, evidence retention, and missed-session recovery.
-- [Desktop workflow](workflows/desktop-app.md): artifact browser and CLI runner behavior.
+- [Premarket workflow](workflows/premarket-report.md): scheduled brief and watchlist compatibility.
 - [NSE bhavcopy PRD](prd/2026-12-09-provider-neutral-nse-bhavcopy-market-data-prd.md): live source and capture boundary.
 - [Plan 95](plans/95-swing-fundamentals-decoupling.md), [Plan 97](plans/97-permanent-fundamentals-fetch-command.md), and [Plan 98](plans/98-pit-fundamentals-store-v1.md): long-term research separation and current staged work.
