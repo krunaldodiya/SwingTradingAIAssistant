@@ -215,6 +215,66 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
   provider failures, stale/future/mismatched evidence and usable-cash failures
   also appear as blocked checklist entries. The file cannot override a provider
   failure or the broker's available/net ceiling.
+- **Statement-binding mode (Phase 1.2):** `review` and `opening-proposal` also
+  accept `--funds-statement FILE` (dated statement extract) and/or `--rms-capture
+  FILE` (dated `getRMS` capture) instead of `--funds-evidence` (combining them is
+  rejected with `FUNDS_EVIDENCE_SOURCE_CONFLICT`). Both files must be owner-private
+  `0600` regular files with no symlinks/hardlinks and size <= 2 MB. The binder reads
+  them on every initial review read and every independent recheck, binds verified
+  fields into the **same unchanged `rotation4-funds-evidence@v2` validation**, and
+  never writes partial values to the ledger or bypasses `verify_delivery_cash`.
+  - `--funds-statement` is `rotation4-funds-statement@v1`, a **project-versioned
+    extract format** (not a parser for undocumented Angel One CSV/PDF layouts) in
+    either JSON or strict one-row CSV with exact headers in this order:
+    `schema,account_id,client_code,statement_reference,statement_date,amount_unit,withdrawable,unsettled_credit,blocked,reservation,borrowed,component_inclusion,payout_status,payout_resolved,payout_reference`.
+    `amount_unit` is `INR` (decimal strings like `"1000.50"` with up to 2 decimals,
+    no signs/commas/exponents) or `PAISE` (nonnegative integers/integer strings).
+    **Blank/`""`/`null` in an amount field means unknown (missing evidence), never
+    zero; zero requires an explicit `0` or `"0.00"`.** `component_inclusion` is a
+    JSON object or CSV `name=VALUE;name=VALUE` list of `NEITHER`/`HEADLINE`/
+    `WITHDRAWABLE`/`BOTH` only for positive components. `payout_status` must be
+    explicitly `NONE`/`PENDING`/`COMPLETED`/`CANCELLED` (never assumed from
+    `utilisedpayout`), `payout_resolved` JSON `true`/`false` or CSV `"true"`/`"false"`,
+    and `payout_reference` is a string or `null`/`""` under existing v2 rules.
+  - `--rms-capture` is `rotation4-rms-capture@v1` JSON with exact keys `schema`,
+    `account_id`, `client_code` (nullable), `retrieved_at` (timezone-aware ISO),
+    and `response` (the saved SmartAPI `getRMS` response body with `status: true`
+    and `data` containing all 14 documented fields). To wrap a saved raw `getRMS`
+    JSON response offline (no broker call), run:
+    `... rotation4_readiness pack-rms-capture --input RAW_0600_JSON --account-id LOCAL_ID --retrieved-at ISO_OFFSET --output CACHE_DIR/capture.json`
+    (`--client-code` optional). It writes the capture atomically `0600` inside the
+    validated private cache and prints only `{"status": "PACKED", "output": ...}`.
+  - What is automated vs still required: documented `getRMS` supplies all 14 field
+    amounts/states (the binder takes `rms_component_amounts_paise` from the **dated
+    capture**, never from the live review snapshot, and existing v2 still checks
+    live RMS equality on each read/recheck). `getProfile` and holdings/positions/
+    orders/trades/GTT endpoints supply identity/activity facts only — they do not
+    prove settled cash, non-RMS rupee amounts, withdrawable balance or payout
+    semantics, and no live `getProfile` allowlist entry was added. `withdrawable`,
+    the four non-RMS cash amounts (when nonzero/unproven, and explicit zero when
+    proven absent), `payout_status`/`payout_resolved`/`payout_reference` and
+    inclusion dispositions for every positive component still come from a dated
+    broker statement/record plus owner attestation.
+  - Incomplete, stale (>7 days), future, wrong-account, client-code-mismatched or
+    conflicting inputs return `BLOCKED` reports/proposals with null `usable_paise`
+    and one `statement_binding` checklist entry covering every binder error code:
+    JSON includes `cause` and structured `unresolved_inputs` (each item with its
+    own `code` and `minimum_evidence`), while text reports render `cause` plus the
+    combined per-code `minimum_evidence` lines. Cash metadata rows
+    (`withdrawable_balance`, `payout_semantics`, `funds_semantics`,
+    `evidence_binding`) are never `PASS` after failed binding. Value-level errors
+    (bad amounts, payout combinations or `component_inclusion` value grammar in
+    JSON or CSV) go through `evidence_errors` into that report; structural
+    container errors (unsafe mode/symlink/`..` paths, duplicate JSON keys, wrong
+    `schema`, CSV header/row structure errors) exit `2` with a sanitized code
+    before broker read. Stdout only carries the error-code strings in `blockers`
+    (never balances, statement labels or client codes). If both flags are not
+    supplied together, the missing one is named explicitly. Edits, byte-only
+    changes, deletion, mode changes or symlink replacement of either file between
+    reads invalidate cash at recheck.
+  - All Phase 1.2 proof is from sanitized synthetic fixtures and public docs.
+    Verification against a **real dated account statement**, real GTT/payout status
+    and all other #561 external blockers remain open; no real statement was read.
 - Any changed economic/provenance state, stale second observation, clock
   rollback, expiry crossing or changed open quote blocks quantities with
   `EVIDENCE_CHANGED_DURING_CALCULATION`, `RECHECK_CLOCK_ROLLBACK`,

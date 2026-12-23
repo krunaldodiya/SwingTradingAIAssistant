@@ -10,8 +10,10 @@ from __future__ import annotations
 import argparse
 import base64
 import copy
+import csv
 import fcntl
 import hashlib
+import io
 import json
 import os
 import re
@@ -42,6 +44,7 @@ from swing_trading_ai_assistant.portfolio.accounts import (
     identity_matches,
     list_accounts,
 )
+from swing_trading_ai_assistant.portfolio.angel_one import parse_rms_funds_evidence
 from swing_trading_ai_assistant.portfolio.brokers import open_connector
 from swing_trading_ai_assistant.portfolio.errors import PortfolioError
 
@@ -391,6 +394,31 @@ _ALL_COMPONENTS = (*_NON_RMS_COMPONENTS, *_RMS_COMPONENTS)
 _COMPONENT_INCLUSION_VALUES = frozenset({"NEITHER", "HEADLINE", "WITHDRAWABLE", "BOTH"})
 _FUNDS_EVIDENCE_V1 = "rotation4-funds-evidence@v1"
 _FUNDS_EVIDENCE_V2 = "rotation4-funds-evidence@v2"
+_STATEMENT_EXTRACT_SCHEMA = "rotation4-funds-statement@v1"
+_STATEMENT_EXTRACT_KEYS = (
+    "schema",
+    "account_id",
+    "client_code",
+    "statement_reference",
+    "statement_date",
+    "amount_unit",
+    "withdrawable",
+    "unsettled_credit",
+    "blocked",
+    "reservation",
+    "borrowed",
+    "component_inclusion",
+    "payout_status",
+    "payout_resolved",
+    "payout_reference",
+)
+_RMS_CAPTURE_SCHEMA = "rotation4-rms-capture@v1"
+_RMS_CAPTURE_KEYS = frozenset(
+    {"schema", "account_id", "client_code", "retrieved_at", "response"}
+)
+_MAX_STATEMENT_AMOUNT_PAISE = 10**14
+_STATEMENT_AMOUNT_FIELDS = ("withdrawable", *_NON_RMS_COMPONENTS)
+_STATEMENT_PAYOUT_STATUSES = frozenset({"NONE", "PENDING", "COMPLETED", "CANCELLED"})
 
 
 def _evidence_entry(
@@ -423,6 +451,67 @@ def _evidence_entry(
 
 def _field_code(prefix: str, field: str) -> str:
     return f"{prefix}_{field.upper()}"
+
+
+def _statement_minimum_evidence(code: str) -> str:
+    full_exact = {
+        "FUNDS_COMPONENT_INCLUSION_INVALID": (
+            "component_inclusion must map valid component names to "
+            "NEITHER/HEADLINE/WITHDRAWABLE/BOTH values"
+        ),
+        "FUNDS_PAYOUT_EVIDENCE_INVALID": (
+            "Payout fields must satisfy v2 rules: resolved=true with non-NONE "
+            "status and reference, or NONE with resolved=false and null reference"
+        ),
+        "PAYOUT_EVIDENCE_CONFLICT": (
+            "Payout disposition must match status: CANCELLED requires NEITHER "
+            "and NONE forbids a payout inclusion entry"
+        ),
+    }
+    if code in full_exact:
+        return full_exact[code]
+    prefix = "FUNDS_EVIDENCE_STATEMENT_"
+    suffix = code[len(prefix) :] if code.startswith(prefix) else code
+    exact = {
+        "SOURCE_MISSING": "Supply owner-private 0600 rotation4-funds-statement@v1 via --funds-statement",
+        "RMS_CAPTURE_MISSING": "Supply owner-private 0600 rotation4-rms-capture@v1 via --rms-capture",
+        "AMOUNT_UNIT_INVALID": "Set amount_unit explicitly to INR (strings) or PAISE (integers)",
+        "ACCOUNT_INVALID": "Set account_id to the registered local account alias format",
+        "ACCOUNT_MISMATCH": "Use one account_id matching the statement, capture and reviewed account",
+        "CLIENT_CODE_INVALID": "Supply a non-blank non-space client code ([!-~]{1,32}) or omit",
+        "CLIENT_CODE_MISMATCH": "Make all stated client codes agree with the reviewed account",
+        "IDENTITY_MISMATCH": "Bind client code matching the registered account HMAC identity",
+        "REFERENCE_INVALID": "Supply a non-blank trimmed statement reference label (1..200 ASCII chars)",
+        "DATE_INVALID": "Supply statement_date as a real calendar date in YYYY-MM-DD format",
+        "FUTURE": "Use a statement_date not after the review observation IST date",
+        "STALE": "Use a statement_date within 7 calendar days of observation IST date",
+        "RMS_TIME_INVALID": "Supply timezone-aware ISO-8601 retrieved_at for the dated getRMS capture",
+        "RMS_FUTURE": "Capture retrieved_at must not be after the snapshot observation time",
+        "RMS_STALE": "Capture retrieved_at IST date must be within 7 days of observation",
+        "RMS_RESPONSE_INVALID": "Capture response must be a SmartAPI getRMS body with status true and dict data",
+    }
+    if suffix in exact:
+        return exact[suffix]
+    if suffix.startswith("AMOUNT_") and suffix.endswith("_MISSING"):
+        field = suffix[len("AMOUNT_") : -len("_MISSING")].lower()
+        return f"Explicit dated statement value for {field} (blank/null is unknown, never zero)"
+    if suffix.startswith("AMOUNT_") and suffix.endswith("_INVALID"):
+        field = suffix[len("AMOUNT_") : -len("_INVALID")].lower()
+        return f"Valid nonnegative {field} in declared amount_unit (no signs, commas or exponents)"
+    if suffix.startswith("DISPOSITION_MISSING_"):
+        comp = suffix[len("DISPOSITION_MISSING_") :].lower()
+        return f"Explicit inclusion disposition for current positive component {comp}"
+    if suffix.startswith("DISPOSITION_ZERO_"):
+        comp = suffix[len("DISPOSITION_ZERO_") :].lower()
+        return f"Remove disposition for proven-zero component {comp} (omit entry)"
+    if suffix.startswith("DISPOSITION_AMOUNT_UNKNOWN_"):
+        comp = suffix[len("DISPOSITION_AMOUNT_UNKNOWN_") :].lower()
+        return f"Resolve dated {comp} amount before stating its disposition"
+    if suffix.startswith("RMS_FIELD_"):
+        return "Dated getRMS capture must have all 14 documented fields PRESENT and nonnegative"
+    if "PAYOUT" in suffix:
+        return "Dated Funds Withdrawn record with explicit status, resolution and reference per v2 rules"
+    return "Same-account dated broker statement and getRMS evidence resolving this code"
 
 
 def _legacy_inclusion(semantics: Any) -> tuple[dict[str, str], bool]:
@@ -1107,6 +1196,58 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
                 minimum_evidence=minimum_rms_evidence,
             )
         )
+    evidence_error_codes = set(funds.evidence_errors or ())
+    canonical_binder_codes = {
+        "FUNDS_COMPONENT_INCLUSION_INVALID",
+        "FUNDS_PAYOUT_EVIDENCE_INVALID",
+        "PAYOUT_EVIDENCE_CONFLICT",
+    }
+    statement_codes = sorted(
+        {
+            code
+            for code in evidence_error_codes
+            if code.startswith("FUNDS_EVIDENCE_STATEMENT_")
+            or code in canonical_binder_codes
+        }
+        | {code for code in blockers if code.startswith("FUNDS_EVIDENCE_STATEMENT_")}
+    )
+    if statement_codes:
+        checklist.append(
+            _evidence_entry(
+                "statement_binding",
+                "BLOCKED",
+                source="dated funds statement extract and dated getRMS capture binding",
+                observed_at=observed_at,
+                effect="statement-bound funds evidence is incomplete, conflicting or unverified",
+                resolution="resolve every listed statement-binding code with its minimum dated source evidence and re-run",
+                cause=",".join(statement_codes),
+                minimum_evidence="; ".join(
+                    _statement_minimum_evidence(code) for code in statement_codes
+                ),
+                unresolved_inputs=[
+                    {
+                        "code": code,
+                        "minimum_evidence": _statement_minimum_evidence(code),
+                    }
+                    for code in statement_codes
+                ],
+            )
+        )
+        domain_checks = {
+            "withdrawable_balance",
+            "payout_semantics",
+            "funds_semantics",
+            "evidence_binding",
+        }
+        for item in checklist:
+            if item.get("check") in domain_checks:
+                item["status"] = "BLOCKED"
+                prior = (
+                    str(item.get("cause") or "").split(",") if item.get("cause") else []
+                )
+                item["cause"] = ",".join(
+                    sorted((set(prior) | set(statement_codes)) - {""})
+                )
     checklist.append(
         _evidence_entry(
             "usable_cash_result",
@@ -7650,9 +7791,14 @@ def _validate_evidence_inclusion(
             raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
 
 
-def _load_funds_evidence(path: Path) -> dict[str, Any]:  # noqa: C901
+def _load_funds_evidence(path: Path) -> dict[str, Any]:
     """Load owner-documented dated cash/payout semantics bound to one account."""
     document, digest, _raw = _read_private_json_input(path, "funds evidence")
+    return _parse_funds_evidence_document(document, digest)
+
+
+def _parse_funds_evidence_document(document: Any, digest: str) -> dict[str, Any]:  # noqa: C901
+    """Validate one funds-evidence v1/v2 mapping with the unchanged loader rules."""
     if not isinstance(document, dict):
         raise ReadinessError("FUNDS_EVIDENCE_INVALID")
     schema = document.get("schema")
@@ -7721,11 +7867,52 @@ def _load_funds_evidence(path: Path) -> dict[str, Any]:  # noqa: C901
     raise ReadinessError("FUNDS_EVIDENCE_INVALID")
 
 
+def _apply_failed_funds_binding(
+    snapshot: BrokerSnapshot, resolution: Mapping[str, Any]
+) -> BrokerSnapshot:
+    """Attach pre-binding evidence errors without copying partial cash inputs."""
+    errors = {str(code) for code in resolution.get("evidence_errors") or ()}
+    resolution_account = resolution.get("account_id")
+    if (
+        isinstance(resolution_account, str)
+        and bool(resolution_account)
+        and snapshot.account_id != resolution_account
+    ):
+        errors.add("FUNDS_EVIDENCE_ACCOUNT_MISMATCH")
+    statement_day = resolution.get("statement_date")
+    ref_label = resolution.get("statement_reference")
+    clean_label = (
+        ref_label
+        if isinstance(ref_label, str) and ref_label.strip()
+        else "funds-statement-unverified"
+    )
+    digest = str(resolution.get("digest") or "")
+    funds = replace(
+        snapshot.funds,
+        statement_reference=f"{clean_label}#sha256:{digest}",
+        statement_date=(
+            statement_day.isoformat() if isinstance(statement_day, date) else None
+        ),
+        evidence_schema=_FUNDS_EVIDENCE_V2,
+        payout_status="UNKNOWN",
+        payout_resolved=False,
+        payout_reference=None,
+        withdrawable_paise=None,
+        component_inclusion=None,
+        component_attested_paise=None,
+        semantics=None,
+        evidence_errors=tuple(sorted(errors)),
+    )
+    return replace(snapshot, funds=funds)
+
+
 def _apply_funds_evidence(  # noqa: C901
     snapshot: BrokerSnapshot, resolution: Mapping[str, Any] | None
 ) -> BrokerSnapshot:
     if resolution is None:
         return snapshot
+    if resolution.get("evidence_errors"):
+        return _apply_failed_funds_binding(snapshot, resolution)
     errors: list[str] = []
     if snapshot.account_id != resolution["account_id"]:
         errors.append("FUNDS_EVIDENCE_ACCOUNT_MISMATCH")
@@ -7809,6 +7996,753 @@ def _apply_funds_evidence(  # noqa: C901
     return replace(snapshot, funds=funds)
 
 
+class _DuplicateJsonKey(Exception):
+    """Internal signal for duplicate JSON keys in private inputs."""
+
+
+class _NonFiniteJson(Exception):
+    """Internal signal for non-finite JSON constants in private inputs."""
+
+
+def _json_object_no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJsonKey
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(_value: str) -> Any:
+    raise _NonFiniteJson
+
+
+def _json_finite_float(value: str) -> float:
+    result = float(value)
+    if not isfinite(result):
+        raise _NonFiniteJson
+    return result
+
+
+def _parse_json_strict(raw: bytes, duplicate_code: str, invalid_code: str) -> Any:
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ReadinessError(invalid_code) from None
+    if "\x00" in text:
+        raise ReadinessError(invalid_code)
+    try:
+        return json.loads(
+            text,
+            object_pairs_hook=_json_object_no_duplicates,
+            parse_constant=_reject_json_constant,
+            parse_float=_json_finite_float,
+        )
+    except _DuplicateJsonKey:
+        raise ReadinessError(duplicate_code) from None
+    except (_NonFiniteJson, ValueError, RecursionError):
+        raise ReadinessError(invalid_code) from None
+
+
+def _same_private_stat(first: os.stat_result, second: os.stat_result) -> bool:
+    left = (
+        first.st_dev,
+        first.st_ino,
+        first.st_size,
+        first.st_mode,
+        first.st_uid,
+        first.st_nlink,
+        first.st_mtime_ns,
+        first.st_ctime_ns,
+    )
+    right = (
+        second.st_dev,
+        second.st_ino,
+        second.st_size,
+        second.st_mode,
+        second.st_uid,
+        second.st_nlink,
+        second.st_mtime_ns,
+        second.st_ctime_ns,
+    )
+    return left == right
+
+
+def _private_input_stat_ok(info: os.stat_result) -> bool:
+    return (
+        stat.S_ISREG(info.st_mode)
+        and info.st_uid == os.getuid()
+        and stat.S_IMODE(info.st_mode) == 0o600
+        and info.st_nlink == 1
+        and 0 < info.st_size <= 2_000_000
+    )
+
+
+def _read_private_bytes_input(path: Path, label: str) -> tuple[bytes, str]:
+    """Read one owner-private 0600 regular file through an O_NOFOLLOW fd."""
+    raw_path = Path(path)
+    if ".." in raw_path.parts:
+        raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+    path = _assert_no_symlink_components(raw_path, "UNSAFE_PRIVATE_INPUT")
+    try:
+        named_before = path.lstat()
+    except OSError:
+        raise ReadinessError("PRIVATE_INPUT_MISSING", label) from None
+    fd: int | None = None
+    try:
+        fd = os.open(
+            path,
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_CLOEXEC", 0),
+        )
+        opened_before = os.fstat(fd)
+        if not _private_input_stat_ok(opened_before) or not _same_private_stat(
+            named_before, opened_before
+        ):
+            raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+        chunks: list[bytes] = []
+        remaining = opened_before.st_size
+        while remaining > 0:
+            chunk = os.read(fd, min(remaining, 65_536))
+            if not chunk:
+                raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        raw = b"".join(chunks)
+        opened_after = os.fstat(fd)
+        named_after = path.lstat()
+        if not _same_private_stat(
+            opened_before, opened_after
+        ) or not _same_private_stat(opened_after, named_after):
+            raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+        return raw, hashlib.sha256(raw).hexdigest()
+    except ReadinessError:
+        raise
+    except OSError:
+        raise ReadinessError("UNSAFE_PRIVATE_INPUT", label) from None
+    finally:
+        if fd is not None:
+            with suppress(OSError):
+                os.close(fd)
+
+
+def _parse_csv_inclusion(text: str) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for part in text.split(";"):
+        if not part or part != part.strip() or part.count("=") != 1:
+            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+        name, value = part.split("=", 1)
+        if (
+            not name
+            or not value
+            or name != name.strip()
+            or value != value.strip()
+            or name in result
+        ):
+            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+        result[name] = value
+    return _evidence_inclusion(result)
+
+
+def _csv_statement_values(text: str) -> dict[str, Any]:
+    try:
+        rows = list(csv.reader(io.StringIO(text, newline=""), strict=True))
+    except csv.Error:
+        raise ReadinessError("FUNDS_STATEMENT_CSV_INVALID") from None
+    nonempty = [row for row in rows if row]
+    if (
+        len(nonempty) != 2
+        or tuple(nonempty[0]) != _STATEMENT_EXTRACT_KEYS
+        or len(nonempty[1]) != len(_STATEMENT_EXTRACT_KEYS)
+    ):
+        raise ReadinessError("FUNDS_STATEMENT_CSV_INVALID")
+    values: dict[str, Any] = dict(
+        zip(_STATEMENT_EXTRACT_KEYS, nonempty[1], strict=True)
+    )
+    raw_inc = values["component_inclusion"]
+    if raw_inc == "":
+        values["component_inclusion"] = {}
+    else:
+        try:
+            values["component_inclusion"] = _parse_csv_inclusion(str(raw_inc))
+        except ReadinessError:
+            # Value-grammar failures become binder evidence_errors like JSON.
+            values["component_inclusion"] = raw_inc
+    raw_resolved = values["payout_resolved"]
+    if raw_resolved == "true":
+        values["payout_resolved"] = True
+    elif raw_resolved == "false":
+        values["payout_resolved"] = False
+    return values
+
+
+def _load_funds_statement_extract(path: Path) -> dict[str, Any]:
+    """Load a strict rotation4-funds-statement@v1 JSON or single-row CSV file."""
+    raw, digest = _read_private_bytes_input(Path(path), "funds statement")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID") from None
+    if "\x00" in text:
+        raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID")
+    if text.lstrip().startswith(("{", "[")):
+        document = _parse_json_strict(
+            raw, "FUNDS_STATEMENT_DUPLICATE_KEY", "FUNDS_STATEMENT_JSON_INVALID"
+        )
+        if not isinstance(document, dict):
+            raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID")
+        if set(document) != set(_STATEMENT_EXTRACT_KEYS):
+            raise ReadinessError("FUNDS_STATEMENT_KEYS_INVALID")
+        values: dict[str, Any] = {key: document[key] for key in _STATEMENT_EXTRACT_KEYS}
+    else:
+        values = _csv_statement_values(text)
+    if values.get("schema") != _STATEMENT_EXTRACT_SCHEMA:
+        raise ReadinessError("FUNDS_STATEMENT_KEYS_INVALID")
+    return {**values, "digest": digest}
+
+
+def _load_rms_capture(path: Path) -> dict[str, Any]:
+    """Load a strict rotation4-rms-capture@v1 dated getRMS capture envelope."""
+    raw, digest = _read_private_bytes_input(Path(path), "rms capture")
+    document = _parse_json_strict(
+        raw, "FUNDS_RMS_CAPTURE_DUPLICATE_KEY", "FUNDS_RMS_CAPTURE_JSON_INVALID"
+    )
+    if not isinstance(document, dict):
+        raise ReadinessError("FUNDS_RMS_CAPTURE_JSON_INVALID")
+    if (
+        document.get("schema") != _RMS_CAPTURE_SCHEMA
+        or set(document) != _RMS_CAPTURE_KEYS
+    ):
+        raise ReadinessError("FUNDS_RMS_CAPTURE_KEYS_INVALID")
+    return {**document, "digest": digest}
+
+
+def _valid_local_account_id(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", value) is not None
+    )
+
+
+def _valid_ref_text(value: Any, max_len: int) -> bool:
+    return (
+        isinstance(value, str)
+        and value == value.strip()
+        and 1 <= len(value) <= max_len
+        and all(32 <= ord(char) < 127 for char in value)
+    )
+
+
+def _normalized_client_code(value: Any) -> tuple[str | None, bool]:
+    if value is None or (isinstance(value, str) and value == ""):
+        return None, True
+    if isinstance(value, str) and re.fullmatch(r"[!-~]{1,32}", value) is not None:
+        return value.upper(), True
+    return None, False
+
+
+def build_rms_capture_document(
+    raw_response: Any,
+    *,
+    account_id: str,
+    retrieved_at: str,
+    client_code: str | None = None,
+) -> dict[str, Any]:
+    """Build a dated getRMS capture envelope from a saved raw response offline."""
+    if (
+        not isinstance(raw_response, dict)
+        or raw_response.get("status") is not True
+        or not isinstance(raw_response.get("data"), dict)
+    ):
+        raise ReadinessError("FUNDS_RMS_CAPTURE_RESPONSE_INVALID")
+    if not _valid_local_account_id(account_id):
+        raise ReadinessError("FUNDS_RMS_CAPTURE_ACCOUNT_INVALID")
+    try:
+        _iso_parse(retrieved_at, "retrieved_at")
+    except ReadinessError:
+        raise ReadinessError("FUNDS_RMS_CAPTURE_TIME_INVALID") from None
+    _normalized_cc, cc_ok = _normalized_client_code(client_code)
+    if not cc_ok:
+        raise ReadinessError("FUNDS_RMS_CAPTURE_CLIENT_INVALID")
+    normalized_value = (
+        client_code if isinstance(client_code, str) and client_code != "" else None
+    )
+    return {
+        "schema": _RMS_CAPTURE_SCHEMA,
+        "account_id": account_id,
+        "client_code": normalized_value,
+        "retrieved_at": retrieved_at,
+        "response": copy.deepcopy(raw_response),
+    }
+
+
+def pack_rms_capture(
+    raw_path: Path,
+    *,
+    account_id: str,
+    retrieved_at: str,
+    client_code: str | None = None,
+    output_path: Path,
+) -> Path:
+    """Wrap a saved raw getRMS JSON file into a private cache capture file."""
+    raw, _digest = _read_private_bytes_input(Path(raw_path), "raw rms response")
+    response = _parse_json_strict(
+        raw, "FUNDS_RMS_CAPTURE_DUPLICATE_KEY", "FUNDS_RMS_CAPTURE_JSON_INVALID"
+    )
+    document = build_rms_capture_document(
+        response,
+        account_id=account_id,
+        retrieved_at=retrieved_at,
+        client_code=client_code,
+    )
+    target = Path(output_path)
+    _write_private_file(
+        target, json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
+    return _validate_private_output_path(target)
+
+
+def _statement_amount_paise(value: Any, unit: str) -> tuple[int | None, str]:
+    if value is None or (isinstance(value, str) and value == ""):
+        return None, "MISSING"
+    if unit == "INR":
+        if (
+            not isinstance(value, str)
+            or re.fullmatch(r"(0|[1-9][0-9]{0,12})(\.[0-9]{1,2})?", value) is None
+        ):
+            return None, "INVALID"
+        whole, _sep, frac = value.partition(".")
+        paise = int(whole) * 100 + int(frac.ljust(2, "0"))
+        return (
+            (paise, "OK") if paise <= _MAX_STATEMENT_AMOUNT_PAISE else (None, "INVALID")
+        )
+    if type(value) is int:
+        paise = value
+    elif isinstance(value, str) and re.fullmatch(r"(0|[1-9][0-9]{0,17})", value):
+        paise = int(value)
+    else:
+        return None, "INVALID"
+    if paise < 0 or paise > _MAX_STATEMENT_AMOUNT_PAISE:
+        return None, "INVALID"
+    return paise, "OK"
+
+
+def _statement_amount_values(
+    stmt: Mapping[str, Any] | None, fail: Callable[[str], None]
+) -> dict[str, int | None]:
+    if stmt is None:
+        return dict.fromkeys(_STATEMENT_AMOUNT_FIELDS, None)
+    unit = stmt.get("amount_unit")
+    if not isinstance(unit, str) or unit not in {"INR", "PAISE"}:
+        fail("FUNDS_EVIDENCE_STATEMENT_AMOUNT_UNIT_INVALID")
+        return dict.fromkeys(_STATEMENT_AMOUNT_FIELDS, None)
+    values: dict[str, int | None] = {}
+    for field in _STATEMENT_AMOUNT_FIELDS:
+        amount, state = _statement_amount_paise(stmt.get(field), unit)
+        if state == "MISSING":
+            fail(f"FUNDS_EVIDENCE_STATEMENT_AMOUNT_{field.upper()}_MISSING")
+        elif state == "INVALID":
+            fail(f"FUNDS_EVIDENCE_STATEMENT_AMOUNT_{field.upper()}_INVALID")
+        values[field] = amount
+    return values
+
+
+def _statement_payout_values(
+    stmt: Mapping[str, Any] | None, fail: Callable[[str], None]
+) -> tuple[str, bool, str | None]:
+    if stmt is None:
+        return "UNKNOWN", False, None
+    raw_status = stmt.get("payout_status")
+    status_valid = True
+    if raw_status is None or (isinstance(raw_status, str) and raw_status == ""):
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_STATUS_MISSING")
+        status_valid = False
+        status = "UNKNOWN"
+    elif (
+        not isinstance(raw_status, str) or raw_status not in _STATEMENT_PAYOUT_STATUSES
+    ):
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_STATUS_INVALID")
+        status_valid = False
+        status = "UNKNOWN"
+    else:
+        status = raw_status
+    raw_resolved = stmt.get("payout_resolved")
+    resolved_valid = True
+    if raw_resolved is None or (isinstance(raw_resolved, str) and raw_resolved == ""):
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_RESOLVED_MISSING")
+        resolved_valid = False
+    elif type(raw_resolved) is not bool:
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_RESOLVED_INVALID")
+        resolved_valid = False
+    resolved = raw_resolved if type(raw_resolved) is bool else False
+    raw_ref = stmt.get("payout_reference")
+    if raw_ref is None or (isinstance(raw_ref, str) and raw_ref == ""):
+        reference = None
+        ref_valid = True
+    elif _valid_ref_text(raw_ref, 200):
+        reference = str(raw_ref)
+        ref_valid = True
+    else:
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_REFERENCE_INVALID")
+        reference = None
+        ref_valid = False
+    if status_valid and resolved_valid and ref_valid:
+        try:
+            _evidence_payout(
+                {
+                    "payout_status": status,
+                    "payout_resolved": resolved,
+                    "payout_reference": reference,
+                },
+                allow_pending=True,
+            )
+        except ReadinessError as exc:
+            fail(exc.code)
+    return status, resolved, reference
+
+
+def _statement_client_candidates(
+    stmt: Mapping[str, Any] | None,
+    cap: Mapping[str, Any] | None,
+    expected_client_code: str | None,
+) -> list[Any]:
+    candidates: list[Any] = [stmt.get("client_code")] if stmt is not None else []
+    if cap is not None:
+        candidates.append(cap.get("client_code"))
+        response = cap.get("response")
+        data = response.get("data") if isinstance(response, Mapping) else None
+        if isinstance(data, Mapping):
+            candidates.extend(
+                [data[key] for key in ("clientcode", "clientid") if key in data]
+            )
+    if expected_client_code is not None:
+        candidates.append(expected_client_code)
+    return candidates
+
+
+def _statement_declared_codes(
+    stmt: Mapping[str, Any] | None,
+    cap: Mapping[str, Any] | None,
+    expected_client_code: str | None,
+    fail: Callable[[str], None],
+) -> str | None:
+    parsed = [
+        _normalized_client_code(value)
+        for value in _statement_client_candidates(stmt, cap, expected_client_code)
+    ]
+    codes = {code for code, ok in parsed if ok and code is not None}
+    if any(not ok for _code, ok in parsed):
+        fail("FUNDS_EVIDENCE_STATEMENT_CLIENT_CODE_INVALID")
+    if len(codes) > 1:
+        fail("FUNDS_EVIDENCE_STATEMENT_CLIENT_CODE_MISMATCH")
+        return None
+    return next(iter(codes), None)
+
+
+def _verify_statement_identity(
+    single_code: str | None,
+    account_id: str | None,
+    verifier: Callable[[str, str], bool] | None,
+    fail: Callable[[str], None],
+) -> None:
+    if verifier is None or single_code is None or not account_id:
+        return
+    try:
+        matched = bool(verifier(account_id, single_code))
+    except Exception:  # noqa: BLE001 - identity verifier failures fail closed
+        matched = False
+    if not matched:
+        fail("FUNDS_EVIDENCE_STATEMENT_IDENTITY_MISMATCH")
+
+
+def _capture_rms_component_values(
+    cap: Mapping[str, Any] | None, fail: Callable[[str], None]
+) -> dict[str, int | None]:
+    values: dict[str, int | None] = {}
+    if cap is None:
+        return values
+    response = cap.get("response")
+    data = response.get("data") if isinstance(response, Mapping) else None
+    if (
+        not isinstance(response, Mapping)
+        or response.get("status") is not True
+        or not isinstance(data, dict)
+    ):
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_RESPONSE_INVALID")
+        return values
+    mapped = _adapter_rms_fields(parse_rms_funds_evidence(data)) or {}
+    for field in _RMS_FIELD_NAMES:
+        entry = mapped.get(field)
+        state = entry[0] if isinstance(entry, tuple) and len(entry) == 2 else "INVALID"
+        val = entry[1] if isinstance(entry, tuple) and len(entry) == 2 else None
+        component = _RMS_COMPONENT_BY_FIELD.get(field)
+        if state != "PRESENT":
+            fail(f"FUNDS_EVIDENCE_STATEMENT_RMS_FIELD_{state}_{field.upper()}")
+        elif type(val) is not int:
+            fail(f"FUNDS_EVIDENCE_STATEMENT_RMS_FIELD_INVALID_{field.upper()}")
+        elif val < 0:
+            fail(f"FUNDS_EVIDENCE_STATEMENT_RMS_FIELD_NEGATIVE_{field.upper()}")
+        if component is not None:
+            values[component] = val if type(val) is int and val >= 0 else None
+    return values
+
+
+def _check_statement_dispositions(
+    inclusion: Mapping[str, str],
+    dated_amounts: Mapping[str, int | None],
+    fail: Callable[[str], None],
+) -> None:
+    for component in inclusion:
+        amount = dated_amounts.get(component)
+        if type(amount) is int and amount == 0:
+            fail(f"FUNDS_EVIDENCE_STATEMENT_DISPOSITION_ZERO_{component.upper()}")
+        elif not (type(amount) is int and amount > 0):
+            fail(
+                f"FUNDS_EVIDENCE_STATEMENT_DISPOSITION_AMOUNT_UNKNOWN_{component.upper()}"
+            )
+    for component in _ALL_COMPONENTS:
+        amount = dated_amounts.get(component)
+        if type(amount) is int and amount > 0 and component not in inclusion:
+            fail(f"FUNDS_EVIDENCE_STATEMENT_DISPOSITION_MISSING_{component.upper()}")
+
+
+def _statement_date_value(
+    stmt: Mapping[str, Any] | None, observation: datetime, fail: Callable[[str], None]
+) -> date | None:
+    if stmt is None:
+        return None
+    raw = stmt.get("statement_date")
+    if not isinstance(raw, str) or re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw) is None:
+        fail("FUNDS_EVIDENCE_STATEMENT_DATE_INVALID")
+        return None
+    try:
+        day = _date_parse(raw, "statement_date")
+    except ReadinessError:
+        fail("FUNDS_EVIDENCE_STATEMENT_DATE_INVALID")
+        return None
+    observed_day = observation.astimezone(IST).date()
+    if day > observed_day:
+        fail("FUNDS_EVIDENCE_STATEMENT_FUTURE")
+    elif (observed_day - day).days > 7:
+        fail("FUNDS_EVIDENCE_STATEMENT_STALE")
+    return day
+
+
+def _capture_time_check(
+    cap: Mapping[str, Any] | None, observation: datetime, fail: Callable[[str], None]
+) -> None:
+    if cap is None:
+        return
+    raw = cap.get("retrieved_at")
+    if not isinstance(raw, str):
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_TIME_INVALID")
+        return
+    try:
+        retrieved = _iso_parse(raw, "retrieved_at")
+    except ReadinessError:
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_TIME_INVALID")
+        return
+    if retrieved > observation:
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_FUTURE")
+    retrieved_day = retrieved.astimezone(IST).date()
+    observed_day = observation.astimezone(IST).date()
+    if (observed_day - retrieved_day).days > 7:
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_STALE")
+
+
+def _binder_account_ids(
+    stmt: Mapping[str, Any] | None,
+    cap: Mapping[str, Any] | None,
+    expected_account_id: str | None,
+    fail: Callable[[str], None],
+) -> tuple[str | None, str | None]:
+    stmt_aid: str | None = None
+    cap_aid: str | None = None
+    if stmt is not None:
+        if _valid_local_account_id(stmt.get("account_id")):
+            stmt_aid = str(stmt["account_id"])
+        else:
+            fail("FUNDS_EVIDENCE_STATEMENT_ACCOUNT_INVALID")
+    if cap is not None:
+        if _valid_local_account_id(cap.get("account_id")):
+            cap_aid = str(cap["account_id"])
+        else:
+            fail("FUNDS_EVIDENCE_STATEMENT_ACCOUNT_INVALID")
+    if stmt_aid is not None and cap_aid is not None and stmt_aid != cap_aid:
+        fail("FUNDS_EVIDENCE_STATEMENT_ACCOUNT_MISMATCH")
+    for aid in (stmt_aid, cap_aid):
+        if (
+            aid is not None
+            and expected_account_id is not None
+            and aid != expected_account_id
+        ):
+            fail("FUNDS_EVIDENCE_STATEMENT_ACCOUNT_MISMATCH")
+    return stmt_aid, cap_aid
+
+
+def _try_complete_funds_binding(
+    *,
+    stmt_aid: str | None,
+    clean_ref: str,
+    statement_day: date | None,
+    amounts: Mapping[str, int | None],
+    inclusion: Mapping[str, str],
+    rms_amounts: Mapping[str, int],
+    payout_status: str,
+    payout_resolved: bool,
+    payout_reference: str | None,
+    stmt_sha: str | None,
+    cap_sha: str | None,
+    fail: Callable[[str], None],
+) -> dict[str, Any] | None:
+    if stmt_aid is None or statement_day is None:
+        return None
+    v2_doc = {
+        "schema": _FUNDS_EVIDENCE_V2,
+        "account_id": stmt_aid,
+        "statement_reference": clean_ref,
+        "statement_date": statement_day.isoformat(),
+        "withdrawable_paise": amounts["withdrawable"],
+        "components_paise": {
+            f"{field}_paise": amounts[field] for field in _NON_RMS_COMPONENTS
+        },
+        "component_inclusion": dict(inclusion),
+        "rms_component_amounts_paise": dict(rms_amounts),
+        "payout_status": payout_status,
+        "payout_resolved": payout_resolved,
+        "payout_reference": payout_reference,
+    }
+    binding_digest = canonical_digest(
+        {"statement_sha256": stmt_sha, "rms_capture_sha256": cap_sha, "v2": v2_doc}
+    )
+    try:
+        return _parse_funds_evidence_document(v2_doc, binding_digest)
+    except ReadinessError as exc:
+        fail(exc.code)
+        return None
+
+
+def bind_funds_statement_sources(
+    statement_path: Path | None,
+    rms_capture_path: Path | None,
+    *,
+    observation_time: datetime,
+    expected_account_id: str | None = None,
+    expected_client_code: str | None = None,
+    client_code_verifier: Callable[[str, str], bool] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Bind dated statement and getRMS capture inputs into unchanged v2 rules."""
+    observation = _now_aware(observation_time, "observation_time")
+    stmt = _load_funds_statement_extract(statement_path) if statement_path else None
+    cap = _load_rms_capture(rms_capture_path) if rms_capture_path else None
+    errors: list[str] = []
+
+    def fail(code: str) -> None:
+        errors.append(code)
+
+    if stmt is None:
+        fail("FUNDS_EVIDENCE_STATEMENT_SOURCE_MISSING")
+    if cap is None:
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_CAPTURE_MISSING")
+
+    stmt_aid, cap_aid = _binder_account_ids(stmt, cap, expected_account_id, fail)
+    raw_ref = stmt.get("statement_reference") if stmt is not None else None
+    ref_label = raw_ref if _valid_ref_text(raw_ref, 200) else None
+    if ref_label is None and stmt is not None:
+        fail("FUNDS_EVIDENCE_STATEMENT_REFERENCE_INVALID")
+    clean_ref = ref_label if ref_label is not None else "funds-statement-unverified"
+    statement_day = _statement_date_value(stmt, observation, fail)
+    _capture_time_check(cap, observation, fail)
+
+    single_code = _statement_declared_codes(stmt, cap, expected_client_code, fail)
+    check_aid = expected_account_id or stmt_aid or cap_aid
+    _verify_statement_identity(single_code, check_aid, client_code_verifier, fail)
+
+    amounts = _statement_amount_values(stmt, fail)
+    payout_status, payout_resolved, payout_reference = _statement_payout_values(
+        stmt, fail
+    )
+    rms_values = _capture_rms_component_values(cap, fail)
+    dated_amounts: dict[str, int | None] = {
+        field: amounts[field] for field in _NON_RMS_COMPONENTS
+    }
+    dated_amounts.update(rms_values)
+
+    inclusion: dict[str, str] = {}
+    raw_inclusion = stmt.get("component_inclusion") if stmt is not None else {}
+    try:
+        inclusion = _evidence_inclusion(raw_inclusion)
+    except ReadinessError as exc:
+        fail(exc.code)
+    _check_statement_dispositions(inclusion, dated_amounts, fail)
+    rms_amounts = {
+        component: int(dated_amounts[component])
+        for component in inclusion
+        if component in _RMS_COMPONENTS
+        and type(dated_amounts.get(component)) is int
+        and int(dated_amounts[component]) > 0
+    }
+    non_rms_paise = {
+        f"{field}_paise": int(amounts[field])
+        for field in _NON_RMS_COMPONENTS
+        if type(amounts.get(field)) is int
+    }
+    if not errors:
+        try:
+            _validate_evidence_inclusion(
+                inclusion, non_rms_paise, payout_status, rms_amounts
+            )
+        except ReadinessError as exc:
+            fail(exc.code)
+
+    stmt_sha = stmt["digest"] if stmt is not None else None
+    cap_sha = cap["digest"] if cap is not None else None
+    resolution = None
+    if not errors:
+        resolution = _try_complete_funds_binding(
+            stmt_aid=stmt_aid,
+            clean_ref=clean_ref,
+            statement_day=statement_day,
+            amounts=amounts,
+            inclusion=inclusion,
+            rms_amounts=rms_amounts,
+            payout_status=payout_status,
+            payout_resolved=payout_resolved,
+            payout_reference=payout_reference,
+            stmt_sha=stmt_sha,
+            cap_sha=cap_sha,
+            fail=fail,
+        )
+
+    if resolution is None:
+        binding_digest = canonical_digest(
+            {"statement_sha256": stmt_sha, "rms_capture_sha256": cap_sha}
+        )
+        resolution = {
+            "schema": _FUNDS_EVIDENCE_V2,
+            "account_id": stmt_aid or cap_aid or expected_account_id,
+            "statement_reference": clean_ref,
+            "statement_date": statement_day,
+            "payout_status": payout_status,
+            "payout_resolved": False,
+            "payout_reference": None,
+            "digest": binding_digest,
+            "evidence_errors": tuple(sorted(set(errors))),
+        }
+    code_list = sorted(set(resolution.get("evidence_errors") or ()))
+    info = {
+        "status": "BOUND" if not code_list else "BLOCKED",
+        "evidence_errors": code_list,
+        "unresolved_inputs": [
+            {"code": code, "minimum_evidence": _statement_minimum_evidence(code)}
+            for code in code_list
+        ],
+    }
+    return resolution, info
+
+
 def run_private_review(  # noqa: C901
     root: Path,
     *,
@@ -7821,8 +8755,19 @@ def run_private_review(  # noqa: C901
     market_builder: Callable[..., MarketEvidence] | None = None,
     funds_evidence_path: Path | None = None,
     record: bool = False,
+    funds_statement_path: Path | None = None,
+    rms_capture_path: Path | None = None,
+    client_code_verifier: Callable[[str, str], bool] | None = None,
+    expected_client_code: str | None = None,
 ) -> dict[str, Any]:
     """Run the real on-demand private review against registered read-only evidence."""
+    stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
+    cap_path = Path(rms_capture_path) if rms_capture_path is not None else None
+    if funds_evidence_path is not None and (
+        stmt_path is not None or cap_path is not None
+    ):
+        raise ReadinessError("FUNDS_EVIDENCE_SOURCE_CONFLICT")
+    statement_mode = stmt_path is not None or cap_path is not None
     if cost_bps not in STRESS_BPS_BY_COST:
         raise ReadinessError("UNSUPPORTED_COST_SCENARIO")
     root = _validate_private_data_root(root)
@@ -7831,6 +8776,10 @@ def run_private_review(  # noqa: C901
     funds_path = Path(funds_evidence_path) if funds_evidence_path is not None else None
     if funds_path is not None:
         _load_funds_evidence(funds_path)
+    if stmt_path is not None:
+        _load_funds_statement_extract(stmt_path)
+    if cap_path is not None:
+        _load_rms_capture(cap_path)
     using_default_io = snapshot_reader is None and market_builder is None
     account_id: str | None = None
     if using_default_io:
@@ -7886,12 +8835,34 @@ def run_private_review(  # noqa: C901
 
     def read_pair() -> tuple[BrokerSnapshot, MarketEvidence]:
         observed_at = now if now is not None else datetime.now(UTC)
-        resolution = (
-            _load_funds_evidence(funds_path) if funds_path is not None else None
+        if not statement_mode:
+            resolution = (
+                _load_funds_evidence(funds_path) if funds_path is not None else None
+            )
+            snapshot = _apply_funds_evidence(
+                reader(root, observed_at, account_id), resolution
+            )
+            evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
+            return snapshot, evidence
+        raw_snapshot = reader(root, observed_at, account_id)
+        verifier = client_code_verifier
+        if verifier is None and using_default_io:
+
+            def _registry_verifier(aid: str, cc: str) -> bool:
+                return identity_matches(root, account_id=aid, client_code=cc)
+
+            verifier = _registry_verifier
+        resolution, _binding = bind_funds_statement_sources(
+            stmt_path,
+            cap_path,
+            observation_time=raw_snapshot.observed_at,
+            expected_account_id=account_id
+            or expected_account_id
+            or raw_snapshot.account_id,
+            expected_client_code=expected_client_code,
+            client_code_verifier=verifier,
         )
-        snapshot = _apply_funds_evidence(
-            reader(root, observed_at, account_id), resolution
-        )
+        snapshot = _apply_funds_evidence(raw_snapshot, resolution)
         evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
         return snapshot, evidence
 
@@ -7992,16 +8963,31 @@ def run_opening_proposal(  # noqa: C901
     snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
     | None = None,
     funds_evidence_path: Path | None = None,
+    funds_statement_path: Path | None = None,
+    rms_capture_path: Path | None = None,
+    client_code_verifier: Callable[[str, str], bool] | None = None,
+    expected_client_code: str | None = None,
 ) -> dict[str, Any]:
     """Read the registered account once and show a proposed opening inventory."""
+    stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
+    cap_path = Path(rms_capture_path) if rms_capture_path is not None else None
+    if funds_evidence_path is not None and (
+        stmt_path is not None or cap_path is not None
+    ):
+        raise ReadinessError("FUNDS_EVIDENCE_SOURCE_CONFLICT")
+    statement_mode = stmt_path is not None or cap_path is not None
     root = _validate_private_data_root(root)
     clock = now if now is not None else datetime.now(UTC)
     _now_aware(clock, "request_time")
     funds_evidence = (
         _load_funds_evidence(Path(funds_evidence_path))
-        if funds_evidence_path is not None
+        if funds_evidence_path is not None and not statement_mode
         else None
     )
+    if stmt_path is not None:
+        _load_funds_statement_extract(stmt_path)
+    if cap_path is not None:
+        _load_rms_capture(cap_path)
     reader = snapshot_reader or _default_private_snapshot_reader
     expected: str | None = None
     if snapshot_reader is None:
@@ -8021,7 +9007,24 @@ def run_opening_proposal(  # noqa: C901
         if opening_session is None:
             raise ReadinessError("OPENING_SESSION_UNVERIFIED")
     _date_parse(opening_session, "opening_session")
-    snapshot = _apply_funds_evidence(reader(root, clock, expected), funds_evidence)
+    snapshot = reader(root, clock, expected)
+    if statement_mode:
+        verifier = client_code_verifier
+        if verifier is None and snapshot_reader is None:
+
+            def _proposal_registry_verifier(aid: str, cc: str) -> bool:
+                return identity_matches(root, account_id=aid, client_code=cc)
+
+            verifier = _proposal_registry_verifier
+        funds_evidence, _binding = bind_funds_statement_sources(
+            stmt_path,
+            cap_path,
+            observation_time=snapshot.observed_at,
+            expected_account_id=expected or snapshot.account_id,
+            expected_client_code=expected_client_code,
+            client_code_verifier=verifier,
+        )
+    snapshot = _apply_funds_evidence(snapshot, funds_evidence)
     if expected is not None and snapshot.account_id != expected:
         raise ReadinessError("ACCOUNT_MISMATCH")
     assignments: dict[str, Any] = {}
@@ -8511,6 +9514,12 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     statement.add_argument("--statement-receipt", required=True)
     statement.add_argument("--reason", required=True)
     statement.add_argument("--output", type=Path)
+    pack = commands.add_parser("pack-rms-capture")
+    pack.add_argument("--input", type=Path, required=True)
+    pack.add_argument("--account-id", required=True)
+    pack.add_argument("--retrieved-at", required=True)
+    pack.add_argument("--client-code")
+    pack.add_argument("--output", type=Path, required=True)
     opening = commands.add_parser("opening-proposal")
     opening.add_argument(
         "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
@@ -8519,6 +9528,8 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     opening.add_argument("--assignments", type=Path)
     opening.add_argument("--all-holdings-external", action="store_true")
     opening.add_argument("--funds-evidence", type=Path)
+    opening.add_argument("--funds-statement", type=Path)
+    opening.add_argument("--rms-capture", type=Path)
     opening.add_argument("--requested-at")
     opening.add_argument("--output", type=Path)
     initialize = commands.add_parser("initialize-ledger")
@@ -8541,10 +9552,22 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     review_command.add_argument("--requested-at")
     review_command.add_argument("--cost-bps", type=int, default=25)
     review_command.add_argument("--funds-evidence", type=Path)
+    review_command.add_argument("--funds-statement", type=Path)
+    review_command.add_argument("--rms-capture", type=Path)
     review_command.add_argument("--output", type=Path)
     review_command.add_argument("--record", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.command == "pack-rms-capture":
+            target = pack_rms_capture(
+                args.input,
+                account_id=args.account_id,
+                retrieved_at=args.retrieved_at,
+                client_code=args.client_code,
+                output_path=args.output,
+            )
+            print(json.dumps({"status": "PACKED", "output": str(target)}))
+            return 0
         if args.command == "demo":
             ledger, snapshot, evidence = synthetic_demo_fixture()
             review = run_review(
@@ -8581,6 +9604,8 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 assignments_path=args.assignments,
                 all_holdings_external=args.all_holdings_external,
                 funds_evidence_path=args.funds_evidence,
+                funds_statement_path=args.funds_statement,
+                rms_capture_path=args.rms_capture,
                 output_path=args.output,
                 now=_iso_parse(args.requested_at, "requested_at")
                 if args.requested_at
@@ -8643,6 +9668,8 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 cost_bps=args.cost_bps,
                 now=requested if args.requested_at else None,
                 funds_evidence_path=args.funds_evidence,
+                funds_statement_path=args.funds_statement,
+                rms_capture_path=args.rms_capture,
                 record=args.record,
             )
             report = result["report"]

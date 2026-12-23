@@ -158,9 +158,12 @@ account and retained ranking/action evidence, writes reports/proposals only in
 the validated private cache (`0600`, rejecting symlinked cache/output paths)
 and ledger state only to the explicit owner-private ledger path (`0600`,
 outside Git), and reports explicit blockers when funds/payout semantics (which
-may be supplied only through an owner-private dated `--funds-evidence` v2 JSON
+may be supplied either through an owner-private dated `--funds-evidence` v2 JSON
 bound to the account with withdrawable balance and attested broker component
-amounts; v1 remains readable but fails closed), GTT readback,
+amounts (v1 remains readable but fails closed) **or** bound automatically from
+dated `--funds-statement` (`rotation4-funds-statement@v1` JSON/one-row CSV) plus
+`--rms-capture` (`rotation4-rms-capture@v1`, offline-packed via `pack-rms-capture`)
+with unchanged v2 validation; see `docs/agent-usage.md`), GTT readback,
 corporate-action coverage, the
 252-session live reference history, quote trading status, the confirmed opening
 ledger or a clean second account/evidence read are unavailable. Stdout
