@@ -241,6 +241,9 @@ def _raw_snapshot(
     rms_fields=None,
     funds_overrides=None,
     holdings_rows=None,
+    gtts_rows=(),
+    gtts_section=None,
+    orders_rows=(),
 ):
     funds = _raw_funds(
         available=available,
@@ -254,6 +257,18 @@ def _raw_snapshot(
         if not positions_rows
         else readiness.SectionRead(status="OK", rows=tuple(positions_rows))
     )
+    gtts = (
+        gtts_section
+        if gtts_section is not None
+        else _empty()
+        if not gtts_rows
+        else readiness.SectionRead(status="OK", rows=tuple(gtts_rows))
+    )
+    orders = (
+        _empty()
+        if not orders_rows
+        else readiness.SectionRead(status="OK", rows=tuple(orders_rows))
+    )
     return readiness.BrokerSnapshot(
         account_id=account_id,
         observed_at=observed,
@@ -263,10 +278,30 @@ def _raw_snapshot(
             rows=tuple(_holdings_rows() if holdings_rows is None else holdings_rows),
         ),
         positions=positions,
-        orders=_empty(),
+        orders=orders,
         trades=_empty(),
-        gtts=_empty(),
+        gtts=gtts,
     )
+
+
+def _gtt_row(rule_id="gtt-rule-1", status="", **overrides):
+    row = {
+        "rule_id": rule_id,
+        "symbol": EXTERNAL,
+        "exchange": "NSE",
+        "symbol_token": "token-ext",
+        "side": "SELL",
+        "product_type": "DELIVERY",
+        "gtt_type": "SINGLE",
+        "status": status,
+        "quantity": 7,
+        "disclosed_quantity": 0,
+        "price_paise": 20_000,
+        "trigger_price_paise": 19_000,
+        "reported_at": "2026-12-24T15:20:00+05:30",
+    }
+    row.update(overrides)
+    return row
 
 
 def _transform(raw, document):
@@ -485,6 +520,7 @@ def _owner_setup(
     available=TOTAL_CASH,
     net=None,
     payout=0,
+    gtts_rows=(),
 ):
     root = tmp_path / "data"
     root.mkdir(mode=0o700, exist_ok=True)
@@ -492,7 +528,7 @@ def _owner_setup(
         tmp_path, _attestation_doc(**(doc_overrides or {}))
     )
     reader = lambda _root, _obs, _expected: _raw_snapshot(  # noqa: E731
-        available=available, net=net, payout=payout
+        available=available, net=net, payout=payout, gtts_rows=gtts_rows
     )
     proposal = readiness.run_opening_proposal(
         root,
@@ -1142,6 +1178,8 @@ def test_strict_default_payload_and_digests_unchanged(tmp_path):
         "owner_attestation_digest",
         "owner_attestation_reserve_bps",
         "owner_attestation_attested_at",
+        "owner_attestation_gtt_confirmations",
+        "owner_attestation_gtt_confirmations_digest",
     ):
         assert field not in payload
     assert readiness.canonical_digest(payload) == LEGACY_FUNDS_STATE_DIGEST
@@ -2082,3 +2120,615 @@ def test_cli_invalid_owner_attestation_is_sanitized_before_broker(tmp_path, caps
     for sentinel in ("SECRET-BAD-REFERENCE", "SECRET-BAD-FILE", str(tmp_path)):
         assert sentinel not in serialized
     assert list(root.rglob("*")) == []
+
+
+# ---------------------------------------------------------------------------
+# Phase 1.2c GTT blank-status confirmation addendum
+# ---------------------------------------------------------------------------
+
+
+def test_owner_attestation_gtt_confirmations_valid_and_backward_compatible(
+    tmp_path,
+):
+    backward_path = _write_owner_private(tmp_path, _attestation_doc())
+    backward = readiness._load_owner_attestation(backward_path, now=NOW)
+    assert backward["gtt_status_confirmations"] == {}
+    assert backward["digest"] == hashlib.sha256(backward_path.read_bytes()).hexdigest()
+
+    empty = _owner_doc(tmp_path, gtt_status_confirmations=[])
+    assert empty["gtt_status_confirmations"] == {}
+
+    items = [
+        {"rule_id": "gtt-b", "status": "TRIGGERED"},
+        {"rule_id": "gtt-a", "status": "CANCELED"},
+        {"rule_id": "gtt-d", "status": "CANCELLED"},
+        {"rule_id": "gtt-c", "status": "EXPIRED"},
+    ]
+    path = _write_owner_private(
+        tmp_path,
+        _attestation_doc(gtt_status_confirmations=items),
+        name="gtt-valid.json",
+    )
+    raw = path.read_bytes()
+    loaded = readiness._load_owner_attestation(path, now=NOW)
+    assert loaded["digest"] == hashlib.sha256(raw).hexdigest()
+    assert loaded["gtt_status_confirmations"] == {
+        "gtt-a": "CANCELED",
+        "gtt-b": "TRIGGERED",
+        "gtt-c": "EXPIRED",
+        "gtt-d": "CANCELLED",
+    }
+    assert isinstance(loaded["gtt_status_confirmations_digest"], str)
+    assert len(loaded["gtt_status_confirmations_digest"]) == 64
+
+    reordered_path = _write_owner_private(
+        tmp_path,
+        _attestation_doc(gtt_status_confirmations=list(reversed(items))),
+        name="gtt-reordered.json",
+    )
+    reordered = readiness._load_owner_attestation(reordered_path, now=NOW)
+    assert reordered["gtt_status_confirmations"] == loaded["gtt_status_confirmations"]
+    assert (
+        reordered["gtt_status_confirmations_digest"]
+        == loaded["gtt_status_confirmations_digest"]
+    )
+    assert reordered["digest"] != loaded["digest"]
+
+    hundred = [
+        {
+            "rule_id": f"gtt-{index:03d}",
+            "status": ("TRIGGERED", "CANCELLED", "CANCELED", "EXPIRED")[index % 4],
+        }
+        for index in range(100)
+    ]
+    maximum = _owner_doc(tmp_path, gtt_status_confirmations=hundred)
+    assert len(maximum["gtt_status_confirmations"]) == 100
+
+
+@pytest.mark.parametrize(
+    "value_marker",
+    [
+        "none",
+        "dict",
+        "string",
+        "int",
+        "bool",
+        "item_none",
+        "item_string",
+        "item_empty_dict",
+        "extra_key",
+        "missing_status",
+        "missing_rule_id",
+        "blank_rule",
+        "space_rule",
+        "leading_space_rule",
+        "trailing_space_rule",
+        "long_rule",
+        "control_rule",
+        "non_ascii_rule",
+        "non_string_rule",
+        "bad_status_lower",
+        "bad_status_complete",
+        "bad_status_executed",
+        "bad_status_new",
+        "bad_status_none",
+        "bad_status_int",
+        "duplicate",
+        "oversize",
+        "extra_duplicate_json_key",
+    ],
+)
+def test_owner_attestation_gtt_confirmation_invalid_values_sanitized(
+    tmp_path, value_marker
+):
+    sentinel = "SECRET-GTT-RULE-ID-VALUE"
+    long_rule = "x" * 201
+    hundred_one = [
+        {"rule_id": f"gtt-over-{index:03d}", "status": "CANCELLED"}
+        for index in range(101)
+    ]
+    values = {
+        "none": None,
+        "dict": {"rule_id": "a", "status": "TRIGGERED"},
+        "string": "[]",
+        "int": 1,
+        "bool": True,
+        "item_none": [None],
+        "item_string": ["not-an-object"],
+        "item_empty_dict": [{}],
+        "extra_key": [{"rule_id": sentinel, "status": "TRIGGERED", "extra": "value"}],
+        "missing_status": [{"rule_id": sentinel}],
+        "missing_rule_id": [{"status": "TRIGGERED"}],
+        "blank_rule": [{"rule_id": "", "status": "TRIGGERED"}],
+        "space_rule": [{"rule_id": "   ", "status": "TRIGGERED"}],
+        "leading_space_rule": [{"rule_id": " leading", "status": "TRIGGERED"}],
+        "trailing_space_rule": [{"rule_id": f"{sentinel} ", "status": "TRIGGERED"}],
+        "long_rule": [{"rule_id": long_rule, "status": "TRIGGERED"}],
+        "control_rule": [{"rule_id": "bad\x01id", "status": "TRIGGERED"}],
+        "non_ascii_rule": [{"rule_id": "gtt-é", "status": "TRIGGERED"}],
+        "non_string_rule": [{"rule_id": 123, "status": "TRIGGERED"}],
+        "bad_status_lower": [{"rule_id": sentinel, "status": "triggered"}],
+        "bad_status_complete": [{"rule_id": sentinel, "status": "COMPLETE"}],
+        "bad_status_executed": [
+            {"rule_id": sentinel, "status": "TRIGGERED & EXECUTED"}
+        ],
+        "bad_status_new": [{"rule_id": sentinel, "status": "NEW"}],
+        "bad_status_none": [{"rule_id": sentinel, "status": None}],
+        "bad_status_int": [{"rule_id": sentinel, "status": 1}],
+        "duplicate": [
+            {"rule_id": sentinel, "status": "TRIGGERED"},
+            {"rule_id": sentinel, "status": "CANCELLED"},
+        ],
+        "oversize": hundred_one,
+        "extra_duplicate_json_key": None,
+    }
+    if value_marker == "extra_duplicate_json_key":
+        path = _write_owner_private(
+            tmp_path,
+            raw=(
+                '{"schema":"rotation4-owner-attestation@v1",'
+                '"account_id":"synthetic-account",'
+                '"confirmed_by":"synthetic-owner",'
+                f'"attested_at":"{ATTESTED_AT}",'
+                '"reference":"synthetic-owner-attestation-1",'
+                '"cash_reserve_bps":500,'
+                '"attested_utilised_payout_paise":0,'
+                '"accept_null_utilised_as_zero":true,'
+                '"accept_warning_only_action_coverage":true,'
+                '"gtt_status_confirmations":['
+                f'{{"rule_id":"{sentinel}","status":"TRIGGERED",'
+                f'"rule_id":"{sentinel}"}}]}}'
+            ).encode(),
+            name="gtt-bad-dup-json.json",
+        )
+    else:
+        path = _write_owner_private(
+            tmp_path,
+            _attestation_doc(gtt_status_confirmations=values[value_marker]),
+            name=f"gtt-bad-{value_marker}.json",
+        )
+    with pytest.raises(readiness.ReadinessError) as excinfo:
+        readiness._load_owner_attestation(path, now=NOW)
+    assert excinfo.value.code == "OWNER_ATTESTATION_INVALID"
+    assert str(excinfo.value) == "OWNER_ATTESTATION_INVALID"
+    text = str(excinfo.value) + repr(excinfo.value)
+    assert sentinel not in text
+    assert long_rule not in text
+
+
+def test_transform_gtt_confirmation_maps_blank_rows_and_preserves_metadata(
+    tmp_path,
+):
+    raw_rows = (
+        _gtt_row("gtt-1", ""),
+        _gtt_row("gtt-2", "NEW"),
+        _gtt_row("gtt-3", None, symbol=HOLDING),
+        _gtt_row("gtt-4", "   ", symbol=OFF_LIST),
+    )
+    section = readiness.SectionRead(
+        status="OK",
+        rows=raw_rows,
+        limitation="SYNTHETIC_GTT_LIMITATION",
+        pagination_complete=True,
+        limitations=("SYNTHETIC_GTT_META_2",),
+    )
+    raw = _raw_snapshot(gtts_section=section)
+    document = _owner_doc(
+        tmp_path,
+        gtt_status_confirmations=[
+            {"rule_id": "gtt-1", "status": "TRIGGERED"},
+            {"rule_id": "gtt-3", "status": "CANCELED"},
+            {"rule_id": "gtt-4", "status": "EXPIRED"},
+        ],
+    )
+    transformed = _transform(raw, document)
+    assert raw.gtts.rows[0]["status"] == ""
+    assert raw.gtts.rows[2]["status"] is None
+    assert transformed.gtts.status == "OK"
+    assert transformed.gtts.limitation == "SYNTHETIC_GTT_LIMITATION"
+    assert transformed.gtts.pagination_complete is True
+    assert transformed.gtts.limitations == ("SYNTHETIC_GTT_META_2",)
+    assert len(transformed.gtts.rows) == 4
+    assert transformed.gtts.rows[0] == {**raw_rows[0], "status": "TRIGGERED"}
+    assert transformed.gtts.rows[1] == raw_rows[1]
+    assert transformed.gtts.rows[2] == {**raw_rows[2], "status": "CANCELED"}
+    assert transformed.gtts.rows[3] == {**raw_rows[3], "status": "EXPIRED"}
+    assert transformed.funds.owner_attestation is True
+    assert transformed.funds.owner_attestation_gtt_confirmations == (
+        ("gtt-1", "TRIGGERED"),
+        ("gtt-3", "CANCELED"),
+        ("gtt-4", "EXPIRED"),
+    )
+    assert (
+        transformed.funds.owner_attestation_gtt_confirmations_digest
+        == document["gtt_status_confirmations_digest"]
+    )
+    assert transformed.state_digest() != raw.state_digest()
+    assert readiness.verify_delivery_cash(transformed.funds)["blockers"] == []
+
+
+def test_transform_gtt_confirmation_maps_ui_triggered_executed_blank_row(tmp_path):
+    rule_id = "gtt-triggered-ui-1"
+    raw = _raw_snapshot(gtts_rows=(_gtt_row(rule_id, ""),))
+    document = _owner_doc(
+        tmp_path,
+        gtt_status_confirmations=[{"rule_id": rule_id, "status": "TRIGGERED"}],
+    )
+    transformed = _transform(raw, document)
+    assert raw.gtts.rows[0]["status"] == ""
+    assert transformed.gtts.rows[0]["status"] == "TRIGGERED"
+    assert transformed.gtts.rows[0]["rule_id"] == rule_id
+    assert transformed.gtts.rows[0]["symbol"] == EXTERNAL
+    assert readiness.verify_snapshot(transformed)["blockers"] == []
+    assert readiness.verify_delivery_cash(transformed.funds)["blockers"] == []
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "unknown_rule",
+        "nonblank_active_status",
+        "duplicate_rows",
+        "mixed_atomic",
+        "non_mapping_row",
+    ],
+)
+def test_transform_gtt_confirmation_failures_leave_raw_untouched(tmp_path, case):
+    if case == "unknown_rule":
+        rows = (_gtt_row("known-rule", ""),)
+        confirmations = [{"rule_id": "SECRET-UNKNOWN-RULE-ID", "status": "TRIGGERED"}]
+    elif case == "nonblank_active_status":
+        rows = (_gtt_row("active-rule", "NEW"),)
+        confirmations = [{"rule_id": "active-rule", "status": "TRIGGERED"}]
+    elif case == "duplicate_rows":
+        rows = (
+            _gtt_row("duplicate-rule", ""),
+            _gtt_row("duplicate-rule", ""),
+        )
+        confirmations = [{"rule_id": "duplicate-rule", "status": "TRIGGERED"}]
+    elif case == "mixed_atomic":
+        rows = (
+            _gtt_row("atomic-ok", ""),
+            _gtt_row("atomic-bad", "NEW"),
+        )
+        confirmations = [
+            {"rule_id": "atomic-ok", "status": "CANCELLED"},
+            {"rule_id": "atomic-bad", "status": "CANCELLED"},
+        ]
+    else:
+        rows = ()
+        confirmations = [{"rule_id": "SECRET-MISSING-MAPPING", "status": "TRIGGERED"}]
+    if case == "non_mapping_row":
+        raw = _raw_snapshot(
+            gtts_section=readiness.SectionRead(status="OK", rows=("not-a-mapping",))
+        )
+    else:
+        raw = _raw_snapshot(gtts_rows=rows)
+    document = _owner_doc(tmp_path, gtt_status_confirmations=confirmations)
+    transformed = _transform(raw, document)
+    assert transformed.gtts == raw.gtts
+    assert transformed.funds.owner_attestation is False
+    blockers = readiness.verify_delivery_cash(transformed.funds)["blockers"]
+    assert "OWNER_ATTESTATION_GTT_CONFIRMATION_INVALID" in blockers
+    assert all("SECRET" not in blocker for blocker in blockers)
+    if case != "non_mapping_row":
+        snapshot_blockers = readiness.verify_snapshot(transformed)["blockers"]
+        assert "OWNER_ATTESTATION_GTT_CONFIRMATION_INVALID" in snapshot_blockers
+        if case == "nonblank_active_status":
+            assert transformed.gtts.rows[0]["status"] == "NEW"
+        if case in {"unknown_rule", "duplicate_rows", "mixed_atomic"}:
+            assert "GTT_STATUS_UNAVAILABLE" in snapshot_blockers
+
+
+def test_owner_gtt_confirmation_digest_and_recheck_swap_blocks(tmp_path):
+    raw = _raw_snapshot(gtts_rows=(_gtt_row("gtt-state-1", ""),))
+    first_doc = _owner_doc(
+        tmp_path,
+        gtt_status_confirmations=[{"rule_id": "gtt-state-1", "status": "CANCELLED"}],
+    )
+    second_doc = _owner_doc(
+        tmp_path,
+        gtt_status_confirmations=[{"rule_id": "gtt-state-1", "status": "EXPIRED"}],
+    )
+    first = _transform(raw, first_doc)
+    second = _transform(raw, second_doc)
+    assert first.state_digest() != raw.state_digest()
+    assert second.state_digest() != raw.state_digest()
+    assert first.state_digest() != second.state_digest()
+    assert (
+        first.funds.owner_attestation_gtt_confirmations_digest
+        != second.funds.owner_attestation_gtt_confirmations_digest
+    )
+    evidence = _evidence()
+    blockers = readiness._recheck_blockers(
+        first,
+        evidence,
+        second,
+        evidence,
+        required_symbols=set(SHORTLIST),
+    )
+    assert "EVIDENCE_CHANGED_DURING_CALCULATION" in blockers
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["status_change", "delete_confirmations", "delete_file", "swap_reference"],
+)
+def test_owner_gtt_confirmation_changes_between_reads_block(tmp_path, mutation):
+    case = tmp_path / mutation
+    case.mkdir(mode=0o700)
+    rule_id = "gtt-mutation-rule-1"
+    setup = _owner_setup(
+        case,
+        doc_overrides={
+            "gtt_status_confirmations": [{"rule_id": rule_id, "status": "CANCELLED"}]
+        },
+        gtts_rows=(_gtt_row(rule_id, ""),),
+    )
+    evidence = _evidence()
+    calls = {"count": 0}
+
+    def reader(root_arg, observed, expected):
+        calls["count"] += 1
+        if calls["count"] == 2:
+            path = setup["owner_path"]
+            if mutation == "delete_file":
+                path.unlink()
+            elif mutation == "status_change":
+                _write_owner_private(
+                    case,
+                    _attestation_doc(
+                        gtt_status_confirmations=[
+                            {"rule_id": rule_id, "status": "EXPIRED"}
+                        ]
+                    ),
+                )
+            elif mutation == "delete_confirmations":
+                _write_owner_private(case, _attestation_doc())
+            else:
+                _write_owner_private(
+                    case,
+                    _attestation_doc(
+                        reference="swapped-owner-attestation",
+                        gtt_status_confirmations=[
+                            {"rule_id": rule_id, "status": "CANCELED"}
+                        ],
+                    ),
+                )
+        return setup["reader"](root_arg, observed, expected)
+
+    result = readiness.run_private_review(
+        setup["root"],
+        ledger_path=setup["ledger_path"],
+        now=NOW,
+        owner_attestation_path=setup["owner_path"],
+        snapshot_reader=reader,
+        market_builder=lambda **_kwargs: evidence,
+    )
+    report = result["report"]
+    assert report["assessment_status"] == "BLOCKED"
+    assert "OWNER_ATTESTATION_CHANGED" in report["blockers"]
+    assert report["manual_entry_table"] == []
+    assert all(rule_id not in blocker for blocker in report["blockers"])
+
+
+def test_opening_proposal_gtt_confirmation_triggered_blank_row_and_ledger(tmp_path):
+    root = tmp_path / "data"
+    root.mkdir(mode=0o700)
+    rule_id = "gtt-ui-triggered-rule"
+    owner_path = _write_owner_private(
+        tmp_path,
+        _attestation_doc(
+            gtt_status_confirmations=[{"rule_id": rule_id, "status": "TRIGGERED"}]
+        ),
+    )
+    raw = _raw_snapshot(gtts_rows=(_gtt_row(rule_id, ""),))
+    proposal = readiness.run_opening_proposal(
+        root,
+        opening_session=OPENING,
+        all_holdings_external=True,
+        now=NOW,
+        owner_attestation_path=owner_path,
+        snapshot_reader=lambda _root, _obs, _expected: raw,
+    )
+    assert proposal["status"] == "AWAITING_OWNER_CONFIRMATION"
+    assert proposal["blockers"] == []
+    assert not any("GTT" in blocker for blocker in proposal["blockers"])
+    assert len(proposal["external_gtts"]) == 1
+    assert proposal["external_gtts"][0]["status"] == "TRIGGERED"
+    proposal_path = _proposal_file(tmp_path, proposal)
+    ledger_path = root / "rotation4-readiness" / "ledger.json"
+    initialized = readiness.initialize_private_ledger(
+        proposal_path=proposal_path,
+        proposal_digest=proposal["proposal_digest"],
+        confirmed_by="synthetic-owner",
+        reference="owner-confirmation-gtt-1",
+        ledger_path=ledger_path,
+        confirmed_at=datetime(2026, 12, 24, 16, 5, tzinfo=IST),
+    )
+    assert initialized["status"] == "LEDGER_INITIALIZED"
+    ledger = readiness.load_ledger(ledger_path)
+    assert ledger["external_gtts"][0]["status"] == "TRIGGERED"
+    assert readiness.replay_ledger(ledger)["status"] == "REPLAY_MATCH"
+
+
+def test_review_owner_gtt_confirmation_terminal_blank_row_not_blocked(tmp_path):
+    rule_id = "gtt-review-cancelled-rule"
+    setup = _owner_setup(
+        tmp_path,
+        doc_overrides={
+            "gtt_status_confirmations": [{"rule_id": rule_id, "status": "CANCELLED"}]
+        },
+        gtts_rows=(_gtt_row(rule_id, ""),),
+    )
+    evidence = _evidence()
+    result = readiness.run_private_review(
+        setup["root"],
+        ledger_path=setup["ledger_path"],
+        now=NOW,
+        owner_attestation_path=setup["owner_path"],
+        snapshot_reader=setup["reader"],
+        market_builder=lambda **_kwargs: evidence,
+    )
+    report = result["report"]
+    assert result["ledger_loaded"] is True
+    assert report["assessment_status"] == "OWNER_ATTESTED_REVIEW"
+    assert report["blockers"] == []
+    assert "OWNER_ATTESTED_GTT_CONFIRMATIONS:1" in report["warnings"]
+    assert not any(blocker.startswith("GTT_") for blocker in report["blockers"])
+    assert "GTT_STATUS_UNAVAILABLE" not in report["blockers"]
+    assert "GTT_STATUS_UNKNOWN" not in report["blockers"]
+    assert report["external_gtts"][0]["status"] == "CANCELLED"
+    assert report["gtt_reconciliation"]["blockers"] == []
+
+    no_ledger = readiness.run_private_review(
+        setup["root"],
+        ledger_path=setup["root"] / "missing-ledger.json",
+        now=NOW,
+        owner_attestation_path=setup["owner_path"],
+        snapshot_reader=setup["reader"],
+        market_builder=lambda **_kwargs: evidence,
+    )
+    no_ledger_report = no_ledger["report"]
+    assert no_ledger["ledger_loaded"] is False
+    assert no_ledger_report["assessment_status"] == "BLOCKED"
+    assert "OPENING_LEDGER_MISSING" in no_ledger_report["blockers"]
+    assert not any(
+        blocker.startswith("GTT_") for blocker in no_ledger_report["blockers"]
+    )
+    assert "OWNER_ATTESTED_GTT_CONFIRMATIONS:1" in no_ledger_report["warnings"]
+    assert no_ledger_report["manual_entry_table"] == []
+
+
+def test_owner_gtt_confirmation_warning_count_multiple(tmp_path):
+    case = tmp_path / "multiple"
+    case.mkdir(mode=0o700)
+    rows = (
+        _gtt_row("gtt-multi-a", ""),
+        _gtt_row("gtt-multi-b", "", symbol=HOLDING),
+    )
+    setup = _owner_setup(
+        case,
+        doc_overrides={
+            "gtt_status_confirmations": [
+                {"rule_id": "gtt-multi-a", "status": "CANCELLED"},
+                {"rule_id": "gtt-multi-b", "status": "EXPIRED"},
+            ]
+        },
+        gtts_rows=rows,
+    )
+    result = readiness.run_private_review(
+        setup["root"],
+        ledger_path=setup["ledger_path"],
+        now=NOW,
+        owner_attestation_path=setup["owner_path"],
+        snapshot_reader=setup["reader"],
+        market_builder=lambda **_kwargs: _evidence(),
+    )
+    report = result["report"]
+    assert report["assessment_status"] == "OWNER_ATTESTED_REVIEW"
+    assert report["blockers"] == []
+    assert "OWNER_ATTESTED_GTT_CONFIRMATIONS:2" in report["warnings"]
+    warning_text = " ".join(report["warnings"])
+    assert "gtt-multi-a" not in warning_text
+    assert "gtt-multi-b" not in warning_text
+
+
+def test_owner_gtt_confirmation_unknown_rule_report_and_cli_sanitized(
+    tmp_path, capsys, monkeypatch
+):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    root = tmp_path / "data"
+    root.mkdir(mode=0o700)
+    row_rule = "SECRET-ROW-RULE-ID-9"
+    unknown_rule = "SECRET-UNKNOWN-RULE-ID-8"
+    owner_path = _write_owner_private(
+        tmp_path,
+        _attestation_doc(
+            gtt_status_confirmations=[{"rule_id": unknown_rule, "status": "TRIGGERED"}]
+        ),
+    )
+    raw = _raw_snapshot(gtts_rows=(_gtt_row(row_rule, ""),))
+    result = readiness.run_private_review(
+        root,
+        ledger_path=root / "missing-ledger.json",
+        now=NOW,
+        owner_attestation_path=owner_path,
+        snapshot_reader=lambda _root, _obs, _expected: raw,
+        market_builder=lambda **_kwargs: _evidence(),
+    )
+    report = result["report"]
+    assert report["assessment_status"] == "BLOCKED"
+    assert "OWNER_ATTESTATION_GTT_CONFIRMATION_INVALID" in report["blockers"]
+    assert unknown_rule not in " ".join(report["warnings"])
+    assert unknown_rule not in " ".join(report["blockers"])
+    assert row_rule not in " ".join(report["warnings"])
+    assert row_rule not in " ".join(report["blockers"])
+    monkeypatch.setattr(
+        readiness,
+        "run_private_review",
+        lambda *_args, **_kwargs: result,
+    )
+    output = tmp_path / "cache" / "swing-trading-ai-assistant" / "tmp" / "gtt-fail"
+    code = readiness.main(
+        [
+            "review",
+            "--data-root",
+            str(root),
+            "--owner-attestation",
+            str(owner_path),
+            "--output",
+            str(output),
+        ]
+    )
+    assert code == 0
+    stdout = capsys.readouterr().out
+    assert unknown_rule not in stdout
+    assert row_rule not in stdout
+    assert json.loads(stdout)["status"] == "BLOCKED"
+
+
+def test_cli_invalid_gtt_confirmation_rule_id_sanitized(tmp_path, capsys):
+    root = tmp_path / "data"
+    root.mkdir(mode=0o700)
+    sentinel = "SECRET-GTT-RULE-ID-CLI"
+    bad = _write_owner_private(
+        tmp_path,
+        _attestation_doc(
+            gtt_status_confirmations=[
+                {"rule_id": sentinel, "status": "TRIGGERED"},
+                {"rule_id": sentinel, "status": "CANCELLED"},
+            ]
+        ),
+        name="secret-gtt-owner.json",
+    )
+    code = readiness.main(
+        [
+            "review",
+            "--data-root",
+            str(root),
+            "--owner-attestation",
+            str(bad),
+        ]
+    )
+    assert code == 2
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {"status": "BLOCKED", "error": "OWNER_ATTESTATION_INVALID"}
+    assert sentinel not in json.dumps(payload)
+    assert list(root.rglob("*")) == []
+
+
+def test_strict_default_blank_gtt_row_is_not_bypassed(tmp_path):
+    raw = _raw_snapshot(gtts_rows=(_gtt_row("gtt-strict-default", ""),))
+    assert "GTT_STATUS_UNAVAILABLE" in readiness.verify_snapshot(raw)["blockers"]
+    root = tmp_path / "data"
+    root.mkdir(mode=0o700)
+    proposal = readiness.run_opening_proposal(
+        root,
+        opening_session=OPENING,
+        all_holdings_external=True,
+        now=NOW,
+        snapshot_reader=lambda _root, _obs, _expected: raw,
+    )
+    assert proposal["status"] == "BLOCKED"
+    assert "GTT_STATUS_UNAVAILABLE" in proposal["blockers"]
