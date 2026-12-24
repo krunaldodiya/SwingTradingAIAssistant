@@ -1066,6 +1066,7 @@ def test_market_evidence_blocks_missing_scan_calendar_preopen_open_quotes_and_ac
         upper_circuit_paise=11000,
         quoted_at=open_time - timedelta(minutes=1),
         retrieved_at=open_time - timedelta(minutes=1),
+        last_traded_at=open_time - timedelta(minutes=1),
     )
     open_scan = _scan(
         action_checks={
@@ -1699,6 +1700,7 @@ def test_render_report_contains_quotes_expiry_allocations_and_simulation_disclos
             upper_circuit_paise=11_000,
             quoted_at=request - timedelta(minutes=2),
             retrieved_at=request - timedelta(minutes=2),
+            last_traded_at=request - timedelta(minutes=2),
         )
         for symbol in SYMBOLS
     }
@@ -2234,6 +2236,7 @@ def test_quote_identity_status_circuit_limit_and_rollback_fail_closed():
         upper_circuit_paise=11_000,
         quoted_at=open_time - timedelta(minutes=1),
         retrieved_at=open_time - timedelta(minutes=1),
+        last_traded_at=open_time - timedelta(minutes=1),
     )
 
     baseline_quotes = {
@@ -3675,6 +3678,7 @@ def test_open_non_session_naive_boundary_and_reference_weekend_calendar(tmp_path
             upper_circuit_paise=11_000,
             quoted_at=saturday - timedelta(minutes=1),
             retrieved_at=saturday - timedelta(minutes=1),
+            last_traded_at=saturday - timedelta(minutes=1),
         )
         for symbol in SYMBOLS
     }
@@ -4221,6 +4225,7 @@ def _open_quote(
         upper_circuit_paise=11_000,
         quoted_at=quoted,
         retrieved_at=retrieved,
+        last_traded_at=quoted,
     )
 
 

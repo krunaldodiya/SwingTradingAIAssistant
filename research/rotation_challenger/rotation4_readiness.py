@@ -5968,6 +5968,7 @@ class Quote:
     upper_circuit_paise: int
     quoted_at: datetime
     retrieved_at: datetime
+    last_traded_at: datetime
 
     def state_payload(self) -> dict[str, Any]:
         return {
@@ -6268,10 +6269,13 @@ def _validate_quote(  # noqa: C901
     if quote is None:
         return ["QUOTE_UNAVAILABLE"], {"status": "UNAVAILABLE"}
     try:
-        _now_aware(quote.quoted_at, "quote_time")
-        retrieved = _now_aware(quote.retrieved_at, "retrieved_at")
-        _now_aware(request_time, "request_time")
-    except ReadinessError:
+        quoted = _now_aware(getattr(quote, "quoted_at", None), "quote_time")
+        retrieved = _now_aware(getattr(quote, "retrieved_at", None), "retrieved_at")
+        last_traded = _now_aware(
+            getattr(quote, "last_traded_at", None), "last_traded_at"
+        )
+        request = _now_aware(request_time, "request_time")
+    except (ReadinessError, AttributeError):
         return ["QUOTE_TIMESTAMP_INVALID"], {"status": "INVALID_TIMESTAMP"}
     if (
         quote.symbol != security.symbol
@@ -6280,35 +6284,56 @@ def _validate_quote(  # noqa: C901
         or quote.series != security.series
     ):
         issues.append("QUOTE_IDENTITY_MISMATCH")
-    if quote.trading_status.upper() not in {"ACTIVE", "TRADING", "OPEN"}:
+    trading_status = getattr(quote, "trading_status", None)
+    if type(trading_status) is not str or trading_status.upper() not in {
+        "ACTIVE",
+        "TRADING",
+        "OPEN",
+    }:
         issues.append("QUOTE_TRADING_STATUS_BLOCKED")
-    if not (
-        quote.lower_circuit_paise
-        < quote.bid_paise
-        <= quote.ask_paise
-        < quote.upper_circuit_paise
-    ):
+    lower = quote.lower_circuit_paise
+    upper = quote.upper_circuit_paise
+    bid = quote.bid_paise
+    ask = quote.ask_paise
+    last = quote.last_paise
+    circuit_fields_valid = all(type(value) is int for value in (lower, upper, bid, ask))
+    if not (circuit_fields_valid and 0 < lower < upper and lower < bid <= ask < upper):
         issues.append("QUOTE_CIRCUIT_OR_CROSSED")
-    if quote.last_paise <= 0 or not (
-        quote.lower_circuit_paise < quote.last_paise < quote.upper_circuit_paise
+    if (
+        type(last) is not int
+        or type(lower) is not int
+        or type(upper) is not int
+        or last <= 0
+        or not (lower < last < upper)
     ):
         issues.append("QUOTE_LAST_OUTSIDE_CIRCUIT")
     if (
-        request_time - quote.quoted_at > QUOTE_MAX_AGE
-        or request_time - quote.retrieved_at > QUOTE_MAX_AGE
-    ):
-        issues.append("QUOTE_STALE")
-    if quote.quoted_at > quote.retrieved_at or retrieved > request_time + timedelta(
-        seconds=1
+        last_traded > quoted
+        or quoted > retrieved
+        or retrieved > request + timedelta(seconds=1)
     ):
         issues.append("QUOTE_TIME_ROLLBACK")
     if (
         session_open is not None
-        and getattr(session_open, "utcoffset", lambda: None)() is not None
-        and request_time < session_open
+        and isinstance(session_open, datetime)
+        and session_open.utcoffset() is not None
+        and (
+            request < session_open
+            or quoted < session_open
+            or retrieved < session_open
+            or last_traded < session_open
+        )
     ):
         issues.append("QUOTE_BEFORE_OPEN")
-    if original_limit_paise is not None and quote.ask_paise > original_limit_paise:
+    if request - quoted > QUOTE_MAX_AGE or request - retrieved > QUOTE_MAX_AGE:
+        issues.append("QUOTE_STALE")
+    if request - last_traded > QUOTE_MAX_AGE:
+        issues.append("QUOTE_LAST_TRADE_STALE")
+    if (
+        original_limit_paise is not None
+        and type(ask) is int
+        and ask > original_limit_paise
+    ):
         issues.append("QUOTE_ABOVE_ORIGINAL_LIMIT")
     row = {
         "status": "VERIFIED" if not issues else "BLOCKED",
@@ -7395,18 +7420,34 @@ def _recheck_blockers(  # noqa: C901
         if first_quote is None:
             continue
         try:
-            first_quoted = _now_aware(first_quote.quoted_at, "quote quoted_at")
-            first_retrieved = _now_aware(first_quote.retrieved_at, "quote retrieved_at")
+            first_quoted = _now_aware(
+                getattr(first_quote, "quoted_at", None), "quote quoted_at"
+            )
+            first_retrieved = _now_aware(
+                getattr(first_quote, "retrieved_at", None), "quote retrieved_at"
+            )
+            first_last = _now_aware(
+                getattr(first_quote, "last_traded_at", None), "quote last_traded_at"
+            )
             second_quoted = _now_aware(
-                second_quote.quoted_at, "recheck quote quoted_at"
+                getattr(second_quote, "quoted_at", None), "recheck quote quoted_at"
             )
             second_retrieved = _now_aware(
-                second_quote.retrieved_at, "recheck quote retrieved_at"
+                getattr(second_quote, "retrieved_at", None),
+                "recheck quote retrieved_at",
+            )
+            second_last = _now_aware(
+                getattr(second_quote, "last_traded_at", None),
+                "recheck quote last_traded_at",
             )
         except ReadinessError:
             blockers.append("RECHECK_OBSERVATION_INVALID")
             continue
-        if second_quoted < first_quoted or second_retrieved < first_retrieved:
+        if (
+            second_quoted < first_quoted
+            or second_retrieved < first_retrieved
+            or second_last < first_last
+        ):
             blockers.append("RECHECK_CLOCK_ROLLBACK")
     if second_obs is not None and second_time is not None:
         if second_obs > second_time + timedelta(seconds=1):
@@ -9591,6 +9632,13 @@ def _read_public_open_quotes(
             warnings.add("QUOTE_PROVIDER_SYMBOL_UNAVAILABLE")
             continue
         try:
+            last_trade_ms = row.last_trade_time_millis
+            if type(last_trade_ms) is not int or last_trade_ms < 0:
+                raise ValueError("invalid last trade timestamp")
+            seconds, millis = divmod(last_trade_ms, 1000)
+            last_traded_at = datetime.fromtimestamp(seconds, UTC).replace(
+                microsecond=millis * 1000
+            )
             quotes[symbol] = Quote(
                 symbol=symbol,
                 isin=security.isin,
@@ -9608,8 +9656,9 @@ def _read_public_open_quotes(
                 ),
                 quoted_at=row.quote_timestamp,
                 retrieved_at=row.retrieved_at,
+                last_traded_at=last_traded_at,
             )
-        except ReadinessError:
+        except (OverflowError, OSError, ValueError, TypeError):
             warnings.add("QUOTE_PROVIDER_SYMBOL_INVALID")
     if quotes:
         warnings.add("QUOTE_TRADING_STATUS_NOT_PROVIDED_BY_UPSTOX_FULL_QUOTE_V3")
