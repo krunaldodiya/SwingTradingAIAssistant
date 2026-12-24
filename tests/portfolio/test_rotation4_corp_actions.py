@@ -5728,6 +5728,92 @@ def test_invalid_request_time_returns_safe_blocked_summary(request_time):
 
 
 @pytest.mark.parametrize(
+    "request_time",
+    [
+        pytest.param(datetime(2026, 12, 18, 16, 0), id="naive"),
+        pytest.param(None, id="none"),
+        pytest.param("2026-12-18T16:00:00+05:30", id="string"),
+    ],
+)
+def test_invalid_request_time_preserves_supplied_security_identity(request_time):
+    bundle = readiness.build_action_coverage_bundle(_two_release_draft())
+    be_holding = replace(SECURITIES[HOLDING], series="BE")
+    securities = {**SECURITIES, HOLDING: be_holding}
+    summary = _verify(
+        bundle,
+        securities=securities,
+        required_symbols=(HOLDING, SHORT2),
+        request_time=request_time,
+    )
+    _assert_summary_invariants(summary)
+    assert json.dumps(summary, allow_nan=False)
+    assert summary["chain_status"] == "BLOCKED"
+    assert sorted(summary["errors"]) == [
+        "ACTION_COVERAGE_UNVERIFIED",
+        "ACTION_REQUIRED_INPUT_INVALID",
+    ]
+    assert summary["blockers"] == [
+        "ACTION_COVERAGE_UNVERIFIED",
+        "ACTION_REQUIRED_INPUT_INVALID",
+    ]
+    for sym in (HOLDING, SHORT2):
+        row = summary["per_symbol"][sym]
+        assert row["isin"] == securities[sym].isin
+        assert row["series"] == securities[sym].series
+        assert row["coverage_outcome"] == "FAILED_LOOKUP"
+        assert row["coverage_outcome_detail"] == "ACTION_REQUIRED_INPUT_INVALID"
+        assert row["verified_absence"] is False
+        assert row["action_check"] is None
+
+
+@pytest.mark.parametrize(
+    "securities",
+    [
+        pytest.param({}, id="missing_symbol"),
+        pytest.param([], id="non_mapping_securities"),
+        pytest.param(
+            {
+                HOLDING: {
+                    "symbol": HOLDING,
+                    "isin": SECURITIES[HOLDING].isin,
+                    "industry": "Energy",
+                    "exchange": "NSE",
+                    "series": "EQ",
+                }
+            },
+            id="mapping_not_security",
+        ),
+        pytest.param(
+            {HOLDING: replace(SECURITIES[HOLDING], isin=123, series=["EQ"])},
+            id="non_string_isin_and_series",
+        ),
+        pytest.param(
+            {HOLDING: replace(SECURITIES[HOLDING], isin=None, series=123)},
+            id="none_isin_int_series",
+        ),
+    ],
+)
+def test_invalid_request_time_invalid_security_identity_is_none(securities):
+    bundle = readiness.build_action_coverage_bundle(_zero_event_draft())
+    summary = _verify(
+        bundle,
+        securities=securities,
+        required_symbols=(HOLDING,),
+        request_time=datetime(2026, 12, 18, 16, 0),
+    )
+    _assert_summary_invariants(summary)
+    assert json.dumps(summary, allow_nan=False)
+    assert summary["chain_status"] == "BLOCKED"
+    row = summary["per_symbol"][HOLDING]
+    assert row["isin"] is None
+    assert row["series"] is None
+    assert row["coverage_outcome"] == "FAILED_LOOKUP"
+    assert row["coverage_outcome_detail"] == "ACTION_REQUIRED_INPUT_INVALID"
+    assert row["verified_absence"] is False
+    assert row["action_check"] is None
+
+
+@pytest.mark.parametrize(
     ("bundle_arg", "expected_total"),
     [
         (None, 0),
