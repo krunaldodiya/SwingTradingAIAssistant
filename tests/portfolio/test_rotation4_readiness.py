@@ -5100,7 +5100,7 @@ def test_real_market_evidence_builder_reads_ranking_and_withholds_private_quotes
 
     quote_symbols = []
 
-    def fake_quotes(securities, symbols):
+    def fake_quotes(securities, symbols, **_kwargs):
         quote_symbols.extend(sorted(symbols))
         quotes = {
             symbol: _open_quote(
