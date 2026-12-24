@@ -6015,6 +6015,7 @@ class ReferenceHistory:
     sessions: tuple[str, ...]
     returns: tuple[float, ...]
     account_receipt: str
+    provenance: str = "LIVE"
 
     def digest(self) -> str:
         return canonical_digest(
@@ -6023,6 +6024,7 @@ class ReferenceHistory:
                 "sessions": self.sessions,
                 "returns": self.returns,
                 "account_receipt": self.account_receipt,
+                "provenance": self.provenance,
             }
         )
 
@@ -6070,6 +6072,7 @@ class SessionScan:
                         "sessions": history.sessions,
                         "returns": history.returns,
                         "account_receipt": history.account_receipt,
+                        "provenance": history.provenance,
                     }
                     for key, history in self.reference_history.items()
                 },
@@ -6139,11 +6142,66 @@ def _reference_history_state(  # noqa: C901
     *,
     exchange_sessions: Sequence[str] | None = None,
     strict_calendar: bool = False,
+    admit_recovered_reference: bool = False,
 ) -> tuple[str | None, ReferenceHistory]:
     key = str(cost_bps)
     history = scan.reference_history.get(key)
     if history is None:
         raise ReadinessError("REFERENCE_HISTORY_INSUFFICIENT", key)
+    provenance = getattr(history, "provenance", None)
+    if provenance not in {"LIVE", "RECOVERED_HISTORICAL"}:
+        raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+    if provenance == "RECOVERED_HISTORICAL":
+        if admit_recovered_reference is not True:
+            raise ReadinessError("REFERENCE_HISTORY_RECOVERED_NOT_ADMITTED", key)
+        raw_returns = history.returns
+        if isinstance(raw_returns, (str, bytes, bytearray)):
+            raise ReadinessError("REFERENCE_RETURNS_INVALID", key)
+        try:
+            returns = tuple(raw_returns)
+            sessions = tuple(history.sessions)
+        except TypeError:
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key) from None
+        parsed: list[date] = []
+        try:
+            for day in sessions:
+                parsed_date = _date_parse(day, "reference session")
+                if parsed_date.isoformat() != day:
+                    raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+                parsed.append(parsed_date)
+            scan_date = _date_parse(scan.session, "reference session")
+        except ReadinessError:
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key) from None
+        if (
+            not sessions
+            or any(
+                later <= earlier
+                for earlier, later in zip(parsed, parsed[1:], strict=False)
+            )
+            or parsed[-1] > scan_date
+        ):
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+        if history.extra_bps != STRESS_BPS_BY_COST.get(cost_bps):
+            raise ReadinessError("REFERENCE_PROFILE_MISMATCH", key)
+        if (
+            not isinstance(history.account_receipt, str)
+            or len(history.account_receipt.strip()) < 16
+        ):
+            raise ReadinessError("REFERENCE_RECEIPT_MISSING", key)
+        if len(returns) != 252 or len(sessions) != 252:
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+        validated_returns: list[float] = []
+        for value in returns:
+            if type(value) not in (int, float):
+                raise ReadinessError("REFERENCE_RETURNS_INVALID", key)
+            try:
+                number = float(value)
+            except (OverflowError, TypeError, ValueError):
+                raise ReadinessError("REFERENCE_RETURNS_INVALID", key) from None
+            if not isfinite(number) or number <= -1:
+                raise ReadinessError("REFERENCE_RETURNS_INVALID", key)
+            validated_returns.append(number)
+        return reference_volatility_state(validated_returns), history
     if history.extra_bps != STRESS_BPS_BY_COST.get(cost_bps):
         raise ReadinessError("REFERENCE_PROFILE_MISMATCH", key)
     if (
@@ -6361,7 +6419,10 @@ def _validate_quote(  # noqa: C901
 
 
 def verify_market_evidence(  # noqa: C901
-    evidence: MarketEvidence, *, required_symbols: set[str] | None = None
+    evidence: MarketEvidence,
+    *,
+    required_symbols: set[str] | None = None,
+    admit_recovered_reference: bool = False,
 ) -> dict[str, Any]:
     request_time = _now_aware(evidence.request_time, "request_time")
     blockers: list[str] = list(evidence.evidence_blockers)
@@ -6546,6 +6607,7 @@ def verify_market_evidence(  # noqa: C901
                     reference_cost,
                     exchange_sessions=evidence.exchange_sessions,
                     strict_calendar=True,
+                    admit_recovered_reference=admit_recovered_reference,
                 )
             except ReadinessError as exc:
                 blockers.append(exc.code)
@@ -6635,6 +6697,7 @@ def selective_targets(
     cost_bps: int = 25,
     exchange_sessions: Sequence[str] | None = None,
     strict_calendar: bool = False,
+    admit_recovered_reference: bool = False,
 ) -> dict[str, Any]:
     """Reuse the exact reference rules for four-session Selective Sizing."""
     if cost_bps not in STRESS_BPS_BY_COST:
@@ -6644,6 +6707,7 @@ def selective_targets(
         cost_bps,
         exchange_sessions=exchange_sessions,
         strict_calendar=strict_calendar,
+        admit_recovered_reference=admit_recovered_reference,
     )
     if state is None:
         raise ReadinessError("REFERENCE_HISTORY_INSUFFICIENT")
@@ -7364,6 +7428,7 @@ def _recheck_blockers(  # noqa: C901
     second_evidence: MarketEvidence,
     *,
     required_symbols: set[str],
+    admit_recovered_reference: bool = False,
 ) -> list[str]:
     """Separate economic/identity state equality from observation timestamps.
 
@@ -7495,7 +7560,9 @@ def _recheck_blockers(  # noqa: C901
             blockers.append("SESSION_BOUNDARY_CHANGED")
     try:
         second_market = verify_market_evidence(
-            second_evidence, required_symbols=required_symbols
+            second_evidence,
+            required_symbols=required_symbols,
+            admit_recovered_reference=admit_recovered_reference,
         )
     except ReadinessError:
         blockers.append("RECHECK_OBSERVATION_INVALID")
@@ -7514,6 +7581,7 @@ def run_review(  # noqa: C901
     cost_bps: int = 25,
     recheck: Callable[[], tuple[BrokerSnapshot, MarketEvidence]] | None = None,
     action_coverage: Mapping[str, Any] | None = None,
+    admit_recovered_reference: bool = False,
 ) -> dict[str, Any]:
     """Produce a timestamped read-only review.  No state changes are performed here."""
     now = _now_aware(request_time, "request_time")
@@ -7584,7 +7652,11 @@ def run_review(  # noqa: C901
                 )
 
             recheck = wrapped_recheck
-    market = verify_market_evidence(evidence, required_symbols=required_symbols)
+    market = verify_market_evidence(
+        evidence,
+        required_symbols=required_symbols,
+        admit_recovered_reference=admit_recovered_reference,
+    )
     blockers = sorted(
         set(request_blockers) | set(reconcile["blockers"]) | set(market["blockers"])
     )
@@ -7710,6 +7782,7 @@ def run_review(  # noqa: C901
                 cost_bps=cost_bps,
                 exchange_sessions=evidence.exchange_sessions,
                 strict_calendar=True,
+                admit_recovered_reference=admit_recovered_reference,
             )
             plan = plan_active_allocation(
                 allocation=active_key,
@@ -7768,6 +7841,7 @@ def run_review(  # noqa: C901
                 second_snapshot,
                 second_evidence,
                 required_symbols=required_symbols,
+                admit_recovered_reference=admit_recovered_reference,
             )
             blockers.extend(recheck_issues)
         if second_snapshot is not None:
@@ -9516,13 +9590,143 @@ def _build_real_action_checks(  # noqa: C901
     return checks
 
 
-def _retained_reference_histories(  # noqa: C901
-    root: Path, day: str, exchange_sessions: Sequence[str] | None, now: datetime
+def _validate_recovered_reference_sessions(
+    value: object, end_session: str
+) -> tuple[str, ...]:
+    if (
+        isinstance(value, (str, bytes, bytearray))
+        or not isinstance(value, Sequence)
+        or len(value) != 252
+    ):
+        raise ValueError("invalid recovered sessions")
+    parsed: list[str] = []
+    previous: date | None = None
+    for item in value:
+        if type(item) is not str:
+            raise ValueError("invalid recovered session")
+        parsed_date = date.fromisoformat(item)
+        if parsed_date.isoformat() != item:
+            raise ValueError("invalid recovered session")
+        if previous is not None and parsed_date <= previous:
+            raise ValueError("invalid recovered session order")
+        parsed.append(item)
+        previous = parsed_date
+    if not parsed or parsed[-1] != end_session:
+        raise ValueError("invalid recovered session end")
+    return tuple(parsed)
+
+
+def _validate_recovered_reference_returns(value: object) -> tuple[float, ...]:
+    if (
+        isinstance(value, (str, bytes, bytearray))
+        or not isinstance(value, Sequence)
+        or len(value) != 252
+    ):
+        raise ValueError("invalid recovered returns")
+    parsed: list[float] = []
+    for item in value:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise ValueError("invalid recovered return")
+        try:
+            number = float(item)
+        except (OverflowError, ValueError):
+            raise ValueError("invalid recovered return") from None
+        if not isfinite(number) or number <= -1:
+            raise ValueError("invalid recovered return")
+        parsed.append(number)
+    return tuple(parsed)
+
+
+def _recovered_reference_histories(  # noqa: C901
+    root: Path, day: str
 ) -> tuple[dict[str, ReferenceHistory], list[str]]:
+    try:
+        day_date = _date_parse(day, "reference session")
+        private_root = _validate_private_data_root(root)
+        from rotation4_reference_recovery import (  # noqa: PLC0415
+            recover_reference_history,
+        )
+
+        result = recover_reference_history(private_root)
+        if type(result) is not dict:
+            raise ValueError("invalid recovered result")
+        if result.get("schema") != "rotation4-reference-recovery@v1":
+            raise ValueError("invalid recovered schema")
+        end_session = result.get("end_session")
+        if type(end_session) is not str:
+            raise ValueError("invalid recovered end")
+        end_date = date.fromisoformat(end_session)
+        if end_date.isoformat() != end_session or end_date > day_date:
+            raise ValueError("invalid recovered end")
+        profiles = result.get("profiles")
+        if not isinstance(profiles, Mapping) or set(profiles) != {"0", "25"}:
+            raise ValueError("invalid recovered profiles")
+        histories: dict[str, ReferenceHistory] = {}
+        for source_key, cost_key, extra in (
+            ("0", "25", 0),
+            ("25", "50", 25),
+        ):
+            profile = profiles[source_key]
+            if not isinstance(profile, Mapping):
+                raise ValueError("invalid recovered profile")
+            extra_bps = profile.get("extra_bps")
+            if type(extra_bps) is not int or extra_bps != extra:
+                raise ValueError("invalid recovered extra")
+            sessions = _validate_recovered_reference_sessions(
+                profile.get("return_sessions"), end_session
+            )
+            returns = _validate_recovered_reference_returns(profile.get("returns"))
+            digest = profile.get("recovered_digest")
+            if (
+                type(digest) is not str
+                or len(digest) != 64
+                or any(character not in "0123456789abcdef" for character in digest)
+            ):
+                raise ValueError("invalid recovered digest")
+            histories[cost_key] = ReferenceHistory(
+                extra_bps=extra,
+                sessions=sessions,
+                returns=returns,
+                account_receipt=f"recovered:{digest}",
+                provenance="RECOVERED_HISTORICAL",
+            )
+    except Exception:  # noqa: BLE001 - recovery admission boundary fails closed
+        return {}, ["REFERENCE_HISTORY_RECOVERED_UNAVAILABLE"]
+    return histories, [f"REFERENCE_HISTORY_RECOVERED_ADMITTED:{end_session}"]
+
+
+def _retained_reference_histories(  # noqa: C901
+    root: Path,
+    day: str,
+    exchange_sessions: Sequence[str] | None,
+    now: datetime,
+    *,
+    admit_recovered_reference: bool = False,
+) -> tuple[dict[str, ReferenceHistory], list[str]]:
+    def admit_recovered(
+        live_histories: dict[str, ReferenceHistory],
+        live_warnings: list[str],
+    ) -> tuple[dict[str, ReferenceHistory], list[str]]:
+        try:
+            recovered, recovered_warnings = _recovered_reference_histories(root, day)
+            if not isinstance(recovered, dict) or set(recovered) != {"25", "50"}:
+                raise ValueError("incomplete recovered histories")
+            if not isinstance(recovered_warnings, Sequence) or isinstance(
+                recovered_warnings, (str, bytes, bytearray)
+            ):
+                raise ValueError("invalid recovered warnings")
+            return recovered, sorted(set(live_warnings) | set(recovered_warnings))
+        except Exception:  # noqa: BLE001 - admission boundary fails closed
+            return live_histories, sorted(
+                set(live_warnings) | {"REFERENCE_HISTORY_RECOVERED_UNAVAILABLE"}
+            )
+
     warnings: list[str] = []
     prefix = tuple(session for session in (exchange_sessions or ()) if session <= day)
     if len(prefix) < 253:
         warnings.append(f"REFERENCE_HISTORY_EXCHANGE_SESSIONS:{len(prefix)}:NEEDS_253")
+        if admit_recovered_reference:
+            return admit_recovered({}, warnings)
         return {}, warnings
     needed = prefix[-253:]
     sessions = needed[1:]
@@ -9531,6 +9735,8 @@ def _retained_reference_histories(  # noqa: C901
         import delivery_selective_reference as reference  # noqa: PLC0415
     except Exception:  # noqa: BLE001 - optional import boundary
         warnings.append("REFERENCE_HISTORY_ADAPTER_UNAVAILABLE")
+        if admit_recovered_reference:
+            return admit_recovered({}, warnings)
         return {}, warnings
     provider = research.NseBhavcopyProvider(storage_root=root)
     for cost_bps, extra in ((25, 0), (50, 25)):
@@ -9604,6 +9810,8 @@ def _retained_reference_histories(  # noqa: C901
             returns=tuple(returns),
             account_receipt=verified["account_receipt"],
         )
+    if admit_recovered_reference and set(histories) != {"25", "50"}:
+        return admit_recovered(histories, warnings)
     return histories, sorted(set(warnings))
 
 
@@ -9952,6 +10160,7 @@ def build_real_market_evidence(  # noqa: C901
     *,
     ledger_symbols: Sequence[str] = (),
     now: datetime | None = None,
+    admit_recovered_reference: bool = False,
 ) -> MarketEvidence:
     """Assemble the dated ranking, closing marks, liquidity, actions and quotes."""
     root = _validate_private_data_root(root)
@@ -10059,7 +10268,11 @@ def build_real_market_evidence(  # noqa: C901
                     root, securities, required_for_evidence, read_clock, day_str
                 )
                 reference_history, reference_warnings = _retained_reference_histories(
-                    root, day_str, initial_info["exchange_sessions"], read_clock
+                    root,
+                    day_str,
+                    initial_info["exchange_sessions"],
+                    read_clock,
+                    admit_recovered_reference=admit_recovered_reference,
                 )
                 warnings.extend(reference_warnings)
                 breadth = watch["sources"].get("breadth_pct")
@@ -11468,6 +11681,7 @@ def run_private_review(  # noqa: C901
     client_code_verifier: Callable[[str, str], bool] | None = None,
     expected_client_code: str | None = None,
     action_coverage_path: Path | None = None,
+    admit_recovered_reference: bool = False,
 ) -> dict[str, Any]:
     """Run the real on-demand private review against registered read-only evidence."""
     stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
@@ -11553,7 +11767,12 @@ def run_private_review(  # noqa: C901
             snapshot = _apply_funds_evidence(
                 reader(root, observed_at, account_id), resolution
             )
-            evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
+            evidence = builder(
+                root=root,
+                ledger_symbols=ledger_symbols,
+                now=now,
+                admit_recovered_reference=admit_recovered_reference,
+            )
         else:
             raw_snapshot = reader(root, observed_at, account_id)
             verifier = client_code_verifier
@@ -11574,7 +11793,12 @@ def run_private_review(  # noqa: C901
                 client_code_verifier=verifier,
             )
             snapshot = _apply_funds_evidence(raw_snapshot, resolution)
-            evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
+            evidence = builder(
+                root=root,
+                ledger_symbols=ledger_symbols,
+                now=now,
+                admit_recovered_reference=admit_recovered_reference,
+            )
         if action_coverage_path is not None:
             bundle_doc, bundle_sha = _load_action_coverage_file(
                 Path(action_coverage_path)
@@ -11607,7 +11831,11 @@ def run_private_review(  # noqa: C901
             else None
         )
         required = set(scan.shortlist) if scan is not None else set()
-        market = verify_market_evidence(evidence, required_symbols=required)
+        market = verify_market_evidence(
+            evidence,
+            required_symbols=required,
+            admit_recovered_reference=admit_recovered_reference,
+        )
         blockers: set[str] = {
             "OPENING_LEDGER_MISSING",
             *snapshot_check["blockers"],
@@ -11633,6 +11861,7 @@ def run_private_review(  # noqa: C901
                 second_snapshot,
                 second_evidence,
                 required_symbols=required,
+                admit_recovered_reference=admit_recovered_reference,
             )
             blockers.update(recheck_issues)
         new_check = _refreshed_snapshot_check(
@@ -11669,6 +11898,7 @@ def run_private_review(  # noqa: C901
         request_time=evidence.request_time,
         cost_bps=cost_bps,
         recheck=recheck,
+        admit_recovered_reference=admit_recovered_reference,
     )
     record_status = None
     if record:
@@ -15272,6 +15502,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     review_command.add_argument("--output", type=Path)
     review_command.add_argument("--record", action="store_true")
     review_command.add_argument("--action-coverage", type=Path, default=None)
+    review_command.add_argument("--admit-recovered-reference", action="store_true")
     pack_ca = commands.add_parser("pack-action-coverage")
     pack_ca.add_argument("--input", type=Path, required=True)
     pack_ca.add_argument("--output", type=Path, required=True)
@@ -15640,6 +15871,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 rms_capture_path=args.rms_capture,
                 record=args.record,
                 action_coverage_path=args.action_coverage,
+                admit_recovered_reference=args.admit_recovered_reference,
             )
             report = result["report"]
             if args.output is not None:
