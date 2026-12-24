@@ -20,7 +20,7 @@ import re
 import stat
 import tempfile
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -118,6 +118,201 @@ _SETTLEMENT_EVIDENCE_KEYS = frozenset(
         "purchase_settlements",
         "sale_settlements",
     }
+)
+_ACTION_COVERAGE_SCHEMA = "rotation4-action-coverage@v1"
+_ACTION_COVERAGE_DRAFT_SCHEMA = "rotation4-action-coverage-draft@v1"
+_ACTION_CONTRACT_SCHEMA = "rotation4-action-source-contract@v1"
+_ACTION_COVERAGE_REPORT_SCHEMA = "rotation4-action-coverage-report@v1"
+_ACTION_COVERAGE_EVENT_TYPES = frozenset(
+    {
+        "DIVIDEND",
+        "SPLIT",
+        "BONUS",
+        "RIGHTS",
+        "MERGER",
+        "DEMERGER",
+        "SUSPENSION",
+        "DELISTING",
+        "SYMBOL_CHANGE",
+    }
+)
+_ACTION_COVERAGE_SOURCE_KINDS = frozenset(
+    {"NSE_CLEARING_COMPLETE_REPORT", "NSE_CM_ORDERED_ACTION_FEED"}
+)
+_ACTION_COVERAGE_OUTCOMES = (
+    "CONFLICT",
+    "FAILED_LOOKUP",
+    "KNOWN_ACTION",
+    "NO_MATCHING_EVENT",
+    "RECONCILED_EVENT",
+    "UNSUPPORTED_IDENTITY",
+    "VERIFIED_ABSENCE",
+)
+_ACTION_CONTRACT_KEYS = frozenset(
+    {
+        "schema",
+        "contract_id",
+        "provider",
+        "source_kind",
+        "product_code",
+        "contract_version",
+        "publisher",
+        "authentication_method",
+        "provenance_note",
+        "issued_at",
+        "valid_from",
+        "valid_through",
+        "exchange",
+        "segment",
+        "covered_series",
+        "covered_instruments",
+        "member_exposure_limited",
+        "event_types_covered",
+        "release_chain_model",
+        "record_model",
+        "effective_date_basis",
+        "identity_binding",
+        "pagination_model",
+        "zero_event_semantics",
+        "empty_release_certifies_absence",
+        "amendments_covered",
+        "cancellations_covered",
+        "cancellation_policy",
+        "ambiguous_cancellation_fails_closed",
+        "watermark_semantics",
+        "watermark_max_age_seconds",
+        "max_publication_lag_seconds",
+        "terms_support_policy",
+        "license",
+    }
+)
+_ACTION_LICENSE_KEYS = frozenset(
+    {
+        "license_id",
+        "license_ref",
+        "terms_sha256",
+        "valid_from",
+        "valid_through",
+        "local_personal_use_permitted",
+    }
+)
+_ACTION_RELEASE_KEYS = frozenset(
+    {
+        "release_seq",
+        "release_kind",
+        "previous_release_sha256",
+        "since_watermark",
+        "watermark",
+        "issued_at",
+        "published_at",
+        "retrieved_at",
+        "effective_from",
+        "effective_through",
+        "contract_sha256",
+        "page_count",
+        "pages",
+        "declared_row_count",
+        "control_total",
+        "payload_sha256",
+        "source_artifact_sha256",
+        "provenance_receipt",
+    }
+)
+_ACTION_DRAFT_RELEASE_KEYS = _ACTION_RELEASE_KEYS - {
+    "previous_release_sha256",
+    "contract_sha256",
+    "payload_sha256",
+}
+_ACTION_PAGE_KEYS = frozenset({"page_index", "row_count", "events", "page_sha256"})
+_ACTION_DRAFT_PAGE_KEYS = frozenset({"page_index", "row_count", "events"})
+_ACTION_EVENT_KEYS = frozenset(
+    {
+        "record_id",
+        "record_kind",
+        "event_id",
+        "isin",
+        "symbol",
+        "series",
+        "action_type",
+        "ex_date",
+        "announced_at",
+        "terms",
+        "terms_sha256",
+        "unsupported_terms",
+        "terms_complete",
+    }
+)
+_ACTION_SUMMARY_KEYS = frozenset(
+    {
+        "schema",
+        "chain_status",
+        "all_required_absence",
+        "window_from",
+        "window_through",
+        "checked_through",
+        "cutoff",
+        "bundle_sha256",
+        "contract_digest",
+        "contract_id",
+        "provider",
+        "source_kind",
+        "license_id",
+        "license_terms_sha256",
+        "effective_from",
+        "effective_through",
+        "release_count_total",
+        "releases_applied",
+        "excluded_after_cutoff",
+        "last_applied_release_seq",
+        "last_watermark",
+        "last_release_sha256",
+        "errors",
+        "blockers",
+        "counts",
+        "per_symbol",
+    }
+)
+_ACTION_PER_SYMBOL_REPORT_KEYS = frozenset(
+    {
+        "symbol",
+        "isin",
+        "series",
+        "coverage_outcome",
+        "coverage_outcome_detail",
+        "verified_absence",
+        "active_event_ids",
+        "active_events",
+        "cancelled_event_ids",
+        "cancelled_events",
+        "revision_history",
+        "prior_warnings",
+        "prior_observations",
+        "warnings",
+        "unsupported_terms",
+        "action_check",
+    }
+)
+_ACTION_CHECK_DICT_KEYS = frozenset(
+    {
+        "symbol",
+        "isin",
+        "coverage",
+        "checked_through",
+        "events",
+        "warnings",
+        "revision",
+        "cancelled_revision",
+        "unsupported_terms",
+    }
+)
+_ACTION_SECRET_MARKERS = (
+    "password",
+    "api_key",
+    "apikey",
+    "authorization:",
+    "bearer ",
+    "client_secret",
+    "token=",
 )
 _AMBIGUOUS_FILL_RESOLUTION_PATHS = (
     "reconcile-external-trade (explicit external attribution with fresh trade/order snapshot and receipt)",
@@ -5888,6 +6083,7 @@ class MarketEvidence:
     exchange_sessions: tuple[str, ...] | None = None
     evidence_blockers: tuple[str, ...] = ()
     evidence_warnings: tuple[str, ...] = ()
+    action_coverage: Mapping[str, Any] | None = None
 
     def _state_payload(self) -> dict[str, Any]:
         quotes = self.quotes or {}
@@ -7265,6 +7461,7 @@ def run_review(  # noqa: C901
     request_time: datetime,
     cost_bps: int = 25,
     recheck: Callable[[], tuple[BrokerSnapshot, MarketEvidence]] | None = None,
+    action_coverage: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Produce a timestamped read-only review.  No state changes are performed here."""
     now = _now_aware(request_time, "request_time")
@@ -7311,6 +7508,30 @@ def run_review(  # noqa: C901
     )
     if pre_scan is not None:
         required_symbols |= set(pre_scan.shortlist)
+    base_required = frozenset(required_symbols)
+    if action_coverage is not None:
+        evidence = apply_action_coverage(
+            evidence,
+            action_coverage,
+            required_symbols=required_symbols
+            | _coverage_required_symbols(ledger, snapshot, reconcile),
+            ledger_symbols=required_symbols,
+        )
+        if recheck is not None:
+            original_recheck = recheck
+
+            def wrapped_recheck() -> tuple[BrokerSnapshot, MarketEvidence]:
+                snap2, ev2 = original_recheck()
+                rec2 = reconcile_ledger_to_snapshot(ledger, snap2)
+                return snap2, apply_action_coverage(
+                    ev2,
+                    action_coverage,
+                    required_symbols=base_required
+                    | _coverage_required_symbols(ledger, snap2, rec2),
+                    ledger_symbols=base_required,
+                )
+
+            recheck = wrapped_recheck
     market = verify_market_evidence(evidence, required_symbols=required_symbols)
     blockers = sorted(
         set(request_blockers) | set(reconcile["blockers"]) | set(market["blockers"])
@@ -7866,6 +8087,8 @@ def run_review(  # noqa: C901
             ],
         },
     }
+    if evidence.action_coverage is not None:
+        report["action_coverage"] = evidence.action_coverage
     report["report_digest"] = canonical_digest(report)
     report["review_id"] = report["report_digest"][:16]
     report["status"] = report["assessment_status"]
@@ -8464,6 +8687,67 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
             if item.get("minimum_evidence"):
                 line += f" Minimum dated evidence: {item['minimum_evidence']}."
             sections.append(line)
+    if isinstance(report.get("action_coverage"), Mapping):
+        action_coverage = report["action_coverage"]
+        per_symbol = action_coverage.get("per_symbol")
+        coverage_rows: list[list[str]] = []
+        if isinstance(per_symbol, Mapping):
+            for symbol, row in sorted(per_symbol.items()):
+                if not isinstance(row, Mapping):
+                    continue
+                active_count = row.get("active_events")
+                cancelled_count = row.get("cancelled_events")
+                coverage_rows.append(
+                    [
+                        _cell(symbol),
+                        _cell(row.get("coverage_outcome")),
+                        _cell(row.get("coverage_outcome_detail")),
+                        _cell(
+                            len(active_count) if isinstance(active_count, list) else 0
+                        ),
+                        _cell(
+                            len(cancelled_count)
+                            if isinstance(cancelled_count, list)
+                            else 0
+                        ),
+                        _cell(row.get("verified_absence")),
+                    ]
+                )
+        sections.append("## Corporate action coverage")
+        sections.append(
+            f"Window: {action_coverage.get('window_from')}.."
+            f"{action_coverage.get('window_through')}"
+        )
+        sections.append(f"Checked through: {action_coverage.get('checked_through')}")
+        sections.append(f"Chain status: {action_coverage.get('chain_status')}")
+        sections.append(
+            f"All required absence: {action_coverage.get('all_required_absence')}"
+        )
+        sections.append(
+            f"Releases applied: {action_coverage.get('releases_applied')}/"
+            f"{action_coverage.get('release_count_total')} "
+            f"(excluded after cutoff: {action_coverage.get('excluded_after_cutoff')})"
+        )
+        sections.append(f"Last watermark: {action_coverage.get('last_watermark')}")
+        sections.append(f"Bundle SHA-256: {action_coverage.get('bundle_sha256')}")
+        sections.append(f"Contract digest: {action_coverage.get('contract_digest')}")
+        sections.append(
+            "Counts: " + json.dumps(action_coverage.get("counts", {}), sort_keys=True)
+        )
+        sections.append(
+            _table(
+                [
+                    "Symbol",
+                    "Outcome",
+                    "Detail",
+                    "Active events",
+                    "Cancelled events",
+                    "Verified absence",
+                ],
+                coverage_rows,
+            )
+        )
+        sections.append("")
     sections.append("")
     sections.append(
         "Research only. No order was placed, modified or cancelled. Manual Angel One entry only. "
@@ -9721,6 +10005,8 @@ def _blocked_private_report(  # noqa: C901
             "strategy_lots": [],
         },
     }
+    if evidence.action_coverage is not None:
+        report["action_coverage"] = evidence.action_coverage
     report["report_digest"] = canonical_digest(report)
     report["review_id"] = report["report_digest"][:16]
     report["status"] = "BLOCKED"
@@ -10850,6 +11136,7 @@ def run_private_review(  # noqa: C901
     rms_capture_path: Path | None = None,
     client_code_verifier: Callable[[str, str], bool] | None = None,
     expected_client_code: str | None = None,
+    action_coverage_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run the real on-demand private review against registered read-only evidence."""
     stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
@@ -10871,6 +11158,8 @@ def run_private_review(  # noqa: C901
         _load_funds_statement_extract(stmt_path)
     if cap_path is not None:
         _load_rms_capture(cap_path)
+    if action_coverage_path is not None:
+        load_action_coverage_evidence(Path(action_coverage_path))
     using_default_io = snapshot_reader is None and market_builder is None
     account_id: str | None = None
     if using_default_io:
@@ -10934,27 +11223,48 @@ def run_private_review(  # noqa: C901
                 reader(root, observed_at, account_id), resolution
             )
             evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
-            return snapshot, evidence
-        raw_snapshot = reader(root, observed_at, account_id)
-        verifier = client_code_verifier
-        if verifier is None and using_default_io:
+        else:
+            raw_snapshot = reader(root, observed_at, account_id)
+            verifier = client_code_verifier
+            if verifier is None and using_default_io:
 
-            def _registry_verifier(aid: str, cc: str) -> bool:
-                return identity_matches(root, account_id=aid, client_code=cc)
+                def _registry_verifier(aid: str, cc: str) -> bool:
+                    return identity_matches(root, account_id=aid, client_code=cc)
 
-            verifier = _registry_verifier
-        resolution, _binding = bind_funds_statement_sources(
-            stmt_path,
-            cap_path,
-            observation_time=raw_snapshot.observed_at,
-            expected_account_id=account_id
-            or expected_account_id
-            or raw_snapshot.account_id,
-            expected_client_code=expected_client_code,
-            client_code_verifier=verifier,
-        )
-        snapshot = _apply_funds_evidence(raw_snapshot, resolution)
-        evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
+                verifier = _registry_verifier
+            resolution, _binding = bind_funds_statement_sources(
+                stmt_path,
+                cap_path,
+                observation_time=raw_snapshot.observed_at,
+                expected_account_id=account_id
+                or expected_account_id
+                or raw_snapshot.account_id,
+                expected_client_code=expected_client_code,
+                client_code_verifier=verifier,
+            )
+            snapshot = _apply_funds_evidence(raw_snapshot, resolution)
+            evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
+        if action_coverage_path is not None:
+            bundle_doc, bundle_sha = _load_action_coverage_file(
+                Path(action_coverage_path)
+            )
+            reconcile_for_coverage: Mapping[str, Any] | None = None
+            if ledger is not None:
+                try:
+                    reconcile_for_coverage = reconcile_ledger_to_snapshot(
+                        ledger, snapshot
+                    )
+                except Exception:  # noqa: BLE001 - best-effort coverage symbol set
+                    reconcile_for_coverage = None
+            evidence = apply_action_coverage(
+                evidence,
+                bundle_doc,
+                required_symbols=_coverage_required_symbols(
+                    ledger, snapshot, reconcile_for_coverage
+                ),
+                ledger_symbols=ledger_symbols,
+                source_bundle_sha256=bundle_sha,
+            )
         return snapshot, evidence
 
     snapshot, evidence = read_pair()
@@ -12688,6 +12998,1870 @@ def _write_private_file(path: Path, text: str) -> None:
         raise
 
 
+# ---------------------------------------------------------------------------
+# Phase 1.5 corporate-action coverage (source contract, revisions, cancellations)
+# ---------------------------------------------------------------------------
+
+
+def _action_iso(value: Any, code: str) -> datetime:
+    if type(value) is not str or not value or "T" not in value:
+        raise ReadinessError(code)
+    try:
+        parsed = _iso_parse(value, "action timestamp")
+    except ReadinessError:
+        raise ReadinessError(code) from None
+    if parsed.utcoffset() is None:
+        raise ReadinessError(code)
+    return parsed
+
+
+def _action_date(value: Any, code: str) -> date:
+    if type(value) is not str:
+        raise ReadinessError(code)
+    try:
+        return _date_parse(value, "action date")
+    except ReadinessError:
+        raise ReadinessError(code) from None
+
+
+def _is_hex64(value: Any) -> bool:
+    return type(value) is str and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+def _strict_int(value: Any) -> bool:
+    return type(value) is int
+
+
+def _canon(value: Any) -> str:
+    try:
+        return canonical_digest(value)
+    except (TypeError, ValueError, RecursionError):
+        raise ReadinessError("ACTION_RELEASE_HASH_INVALID") from None
+
+
+def _action_token(value: Any, max_len: int) -> bool:
+    return type(value) is str and 1 <= len(value) <= max_len and value == value.strip()
+
+
+def _assert_no_secret(value: Any) -> None:
+    if type(value) is not str:
+        return
+    lowered = value.lower()
+    for marker in _ACTION_SECRET_MARKERS:
+        if marker in lowered:
+            raise ReadinessError("ACTION_SECRET_MATERIAL_REJECTED")
+
+
+def _validate_action_source_contract(contract: Any) -> str:  # noqa: C901
+    if not isinstance(contract, Mapping):
+        raise ReadinessError("ACTION_CONTRACT_SCHEMA_INVALID")
+    document = dict(contract)
+    if set(document) != _ACTION_CONTRACT_KEYS:
+        raise ReadinessError("ACTION_CONTRACT_KEYS_INVALID")
+    if document["schema"] != _ACTION_CONTRACT_SCHEMA:
+        raise ReadinessError("ACTION_CONTRACT_SCHEMA_INVALID")
+    source_kind = document["source_kind"]
+    if type(source_kind) is not str or source_kind not in _ACTION_COVERAGE_SOURCE_KINDS:
+        raise ReadinessError("ACTION_CONTRACT_SOURCE_KIND_INVALID")
+    auth_method = document["authentication_method"]
+    if (
+        type(auth_method) is not str
+        or auth_method
+        not in {
+            "EXCHANGE_SIGNED_MANIFEST",
+            "EXCHANGE_SIGNED_FILE",
+            "EXCHANGE_TLS_PINNED_MANIFEST",
+        }
+        or document["exchange"] != "NSE"
+        or document["segment"] != "EQUITIES"
+        or document["covered_instruments"] != "ALL_LISTED_NSE_ISINS_IN_COVERED_SERIES"
+        or type(document["member_exposure_limited"]) is not bool
+        or document["member_exposure_limited"] is not False
+        or document["release_chain_model"] != "GENESIS_SNAPSHOT_THEN_HASH_LINKED_DELTAS"
+        or document["record_model"] != "EVENT_SOURCED_NEW_AMENDMENT_CANCELLATION"
+        or document["effective_date_basis"] != "EX_DATE_INCLUSIVE"
+        or document["identity_binding"] != "ISIN_AND_SYMBOL_AND_SERIES"
+        or document["pagination_model"] != "CONTIGUOUS_1_BASED_PAGES_AND_CONTROL_TOTAL"
+        or document["cancellation_policy"] != "EXPLICIT_CANCELLATION_OF_ACTIVE_EVENT"
+        or type(document["ambiguous_cancellation_fails_closed"]) is not bool
+        or document["ambiguous_cancellation_fails_closed"] is not True
+        or document["watermark_semantics"]
+        != "ALL_PUBLICATIONS_THROUGH_WATERMARK_INCLUDED"
+        or document["terms_support_policy"]
+        != "PER_EVENT_UNSUPPORTED_TERMS_LIST_COMPLETE"
+    ):
+        raise ReadinessError("ACTION_CONTRACT_SCOPE_INVALID")
+    if (
+        document["zero_event_semantics"] != "AUTHORITATIVE_COMPLETE_EMPTY_INTERVAL"
+        or type(document["empty_release_certifies_absence"]) is not bool
+        or document["empty_release_certifies_absence"] is not True
+    ):
+        raise ReadinessError("ACTION_ZERO_EVENT_SEMANTICS_UNVERIFIED")
+    if (
+        type(document["amendments_covered"]) is not bool
+        or document["amendments_covered"] is not True
+        or type(document["cancellations_covered"]) is not bool
+        or document["cancellations_covered"] is not True
+    ):
+        raise ReadinessError("ACTION_CORRECTIONS_COVERAGE_UNVERIFIED")
+    event_types = document["event_types_covered"]
+    if (
+        type(event_types) is not list
+        or len(event_types) != 9
+        or any(type(item) is not str for item in event_types)
+        or len(set(event_types)) != 9
+        or set(event_types) != set(_ACTION_COVERAGE_EVENT_TYPES)
+    ):
+        raise ReadinessError("ACTION_CONTRACT_EVENT_TYPES_INCOMPLETE")
+
+    for field_name, max_len in (
+        ("contract_id", 128),
+        ("provider", 128),
+        ("product_code", 128),
+        ("contract_version", 128),
+        ("publisher", 128),
+        ("provenance_note", 512),
+    ):
+        if not _action_token(document[field_name], max_len):
+            raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    _action_iso(document["issued_at"], "ACTION_RELEASE_TIME_INVALID")
+    valid_from = _action_date(document["valid_from"], "ACTION_CONTRACT_FIELD_INVALID")
+    valid_through = _action_date(
+        document["valid_through"], "ACTION_CONTRACT_FIELD_INVALID"
+    )
+    if valid_from > valid_through:
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    covered_series = document["covered_series"]
+    if type(covered_series) is not list or not (1 <= len(covered_series) <= 20):
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    for series in covered_series:
+        if (
+            type(series) is not str
+            or not (1 <= len(series) <= 10)
+            or series != series.strip().upper()
+        ):
+            raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    if len(set(covered_series)) != len(covered_series):
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    max_age = document["watermark_max_age_seconds"]
+    if not _strict_int(max_age) or not (1 <= max_age <= 86_400):
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    max_lag = document["max_publication_lag_seconds"]
+    if not _strict_int(max_lag) or not (0 <= max_lag <= 86_400):
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+
+    license_document = document["license"]
+    if (
+        type(license_document) is not dict
+        or set(license_document) != _ACTION_LICENSE_KEYS
+    ):
+        raise ReadinessError("ACTION_CONTRACT_KEYS_INVALID")
+    if not _action_token(license_document["license_id"], 128) or not _action_token(
+        license_document["license_ref"], 128
+    ):
+        raise ReadinessError("ACTION_LICENSE_INVALID")
+    if not _is_hex64(license_document["terms_sha256"]):
+        raise ReadinessError("ACTION_LICENSE_INVALID")
+    license_from = _action_date(
+        license_document["valid_from"], "ACTION_LICENSE_INVALID"
+    )
+    license_through = _action_date(
+        license_document["valid_through"], "ACTION_LICENSE_INVALID"
+    )
+    if license_from > license_through:
+        raise ReadinessError("ACTION_LICENSE_INVALID")
+    if (
+        type(license_document["local_personal_use_permitted"]) is not bool
+        or license_document["local_personal_use_permitted"] is not True
+    ):
+        raise ReadinessError("ACTION_LICENSE_INVALID")
+
+    for field_name in (
+        "contract_id",
+        "provider",
+        "product_code",
+        "publisher",
+        "provenance_note",
+    ):
+        _assert_no_secret(document[field_name])
+    _assert_no_secret(license_document["license_id"])
+    _assert_no_secret(license_document["license_ref"])
+    return canonical_digest(document)
+
+
+def _action_release_prefix(releases: Sequence[Any], cutoff: datetime | None) -> int:
+    if cutoff is None:
+        return len(releases)
+    count = 0
+    for release in releases:
+        if type(release) is not dict:
+            break
+        parsed: list[datetime] = []
+        observable = True
+        for key in ("watermark", "issued_at", "published_at", "retrieved_at"):
+            try:
+                parsed.append(
+                    _action_iso(release.get(key), "ACTION_RELEASE_TIME_INVALID")
+                )
+            except ReadinessError:
+                observable = False
+                break
+        if not observable or any(value > cutoff for value in parsed):
+            break
+        count += 1
+    return count
+
+
+def _validate_and_fold_chain(  # noqa: C901
+    contract: Mapping[str, Any],
+    releases: Any,
+    *,
+    cutoff: datetime | None,
+) -> dict[str, Any]:
+    if type(releases) is not list or not (1 <= len(releases) <= 64):
+        raise ReadinessError("ACTION_RELEASE_SEQUENCE_INVALID")
+    contract_digest = canonical_digest(contract)
+    release_count = len(releases)
+    applied_count = (
+        release_count if cutoff is None else _action_release_prefix(releases, cutoff)
+    )
+    if applied_count == 0:
+        raise ReadinessError("ACTION_COVERAGE_RELEASE_MISSING")
+    previous_watermark: datetime | None = None
+    previous_published: datetime | None = None
+    previous_retrieved: datetime | None = None
+    previous_effective_from: date | None = None
+    previous_effective_through: date | None = None
+    release_meta: list[dict[str, Any]] = []
+    for index in range(applied_count):
+        seq = index + 1
+        release = releases[index]
+        if type(release) is not dict or set(release) != _ACTION_RELEASE_KEYS:
+            raise ReadinessError("ACTION_RELEASE_KEYS_INVALID")
+        if not _strict_int(release["release_seq"]) or release["release_seq"] != seq:
+            raise ReadinessError("ACTION_RELEASE_SEQUENCE_INVALID")
+        expected_kind = "SNAPSHOT" if seq == 1 else "DELTA"
+        if (
+            type(release["release_kind"]) is not str
+            or release["release_kind"] != expected_kind
+        ):
+            raise ReadinessError("ACTION_RELEASE_KIND_INVALID")
+        if seq == 1:
+            if (
+                release["previous_release_sha256"] is not None
+                or release["since_watermark"] is not None
+            ):
+                raise ReadinessError("ACTION_RELEASE_CHAIN_MISMATCH")
+        else:
+            try:
+                expected_previous = _canon(releases[index - 1])
+            except ReadinessError:
+                raise ReadinessError("ACTION_RELEASE_HASH_INVALID") from None
+            previous_hash = release["previous_release_sha256"]
+            if not _is_hex64(previous_hash) or previous_hash != expected_previous:
+                raise ReadinessError("ACTION_RELEASE_CHAIN_MISMATCH")
+            since_watermark = _action_iso(
+                release["since_watermark"], "ACTION_RELEASE_TIME_INVALID"
+            )
+            if since_watermark != previous_watermark:
+                raise ReadinessError("ACTION_WATERMARK_GAP")
+        watermark_dt = _action_iso(release["watermark"], "ACTION_RELEASE_TIME_INVALID")
+        issued_dt = _action_iso(release["issued_at"], "ACTION_RELEASE_TIME_INVALID")
+        published_dt = _action_iso(
+            release["published_at"], "ACTION_RELEASE_TIME_INVALID"
+        )
+        retrieved_dt = _action_iso(
+            release["retrieved_at"], "ACTION_RELEASE_TIME_INVALID"
+        )
+        if not (watermark_dt <= issued_dt <= published_dt <= retrieved_dt):
+            raise ReadinessError("ACTION_RELEASE_TIME_ORDER_INVALID")
+        if seq > 1:
+            if not (watermark_dt > previous_watermark):
+                raise ReadinessError("ACTION_WATERMARK_REGRESSION")
+            if published_dt < previous_published or retrieved_dt < previous_retrieved:
+                raise ReadinessError("ACTION_RELEASE_ORDER_INVALID")
+        if (published_dt - watermark_dt).total_seconds() > contract[
+            "max_publication_lag_seconds"
+        ]:
+            raise ReadinessError("ACTION_RELEASE_DELAYED")
+        effective_from = _action_date(
+            release["effective_from"], "ACTION_RELEASE_DATE_INVALID"
+        )
+        effective_through = _action_date(
+            release["effective_through"], "ACTION_RELEASE_DATE_INVALID"
+        )
+        if effective_from > effective_through:
+            raise ReadinessError("ACTION_EFFECTIVE_INTERVAL_INVALID")
+        if seq > 1 and (
+            effective_from != previous_effective_from
+            or effective_through != previous_effective_through
+        ):
+            raise ReadinessError("ACTION_EFFECTIVE_INTERVAL_CHANGED")
+        contract_hash = release["contract_sha256"]
+        if not _is_hex64(contract_hash) or contract_hash != contract_digest:
+            raise ReadinessError("ACTION_RELEASE_CONTRACT_MISMATCH")
+        pages = release["pages"]
+        page_count = release["page_count"]
+        if (
+            not _strict_int(page_count)
+            or not (1 <= page_count <= 1000)
+            or type(pages) is not list
+            or len(pages) != page_count
+        ):
+            raise ReadinessError("ACTION_PAGE_COUNT_INVALID")
+        declared_rows = 0
+        for pidx in range(page_count):
+            page = pages[pidx]
+            if type(page) is not dict or set(page) != _ACTION_PAGE_KEYS:
+                raise ReadinessError("ACTION_PAGE_KEYS_INVALID")
+            page_index = page["page_index"]
+            row_count = page["row_count"]
+            events = page["events"]
+            if not _strict_int(page_index) or page_index != pidx + 1:
+                raise ReadinessError("ACTION_PAGE_ORDER_INVALID")
+            if (
+                not _strict_int(row_count)
+                or row_count < 0
+                or type(events) is not list
+                or len(events) != row_count
+            ):
+                raise ReadinessError("ACTION_PAGE_ROW_COUNT_INVALID")
+            try:
+                page_digest = canonical_digest(
+                    {
+                        "page_index": page_index,
+                        "row_count": row_count,
+                        "events": events,
+                    }
+                )
+            except (TypeError, ValueError, RecursionError):
+                raise ReadinessError("ACTION_PAGE_DIGEST_INVALID") from None
+            page_hash = page["page_sha256"]
+            if not _is_hex64(page_hash) or page_hash != page_digest:
+                raise ReadinessError("ACTION_PAGE_DIGEST_INVALID")
+            declared_rows += row_count
+        declared_row_count = release["declared_row_count"]
+        if (
+            not _strict_int(declared_row_count)
+            or declared_row_count < 0
+            or declared_row_count != declared_rows
+        ):
+            raise ReadinessError("ACTION_DECLARED_ROW_COUNT_INVALID")
+        control_total = release["control_total"]
+        if (
+            not _strict_int(control_total)
+            or control_total < 0
+            or control_total != declared_row_count
+        ):
+            raise ReadinessError("ACTION_CONTROL_TOTAL_MISMATCH")
+        try:
+            payload_digest = canonical_digest(pages)
+        except (TypeError, ValueError, RecursionError):
+            raise ReadinessError("ACTION_PAYLOAD_DIGEST_INVALID") from None
+        payload_hash = release["payload_sha256"]
+        if not _is_hex64(payload_hash) or payload_hash != payload_digest:
+            raise ReadinessError("ACTION_PAYLOAD_DIGEST_INVALID")
+        if not _is_hex64(release["source_artifact_sha256"]):
+            raise ReadinessError("ACTION_SOURCE_HASH_INVALID")
+        provenance_receipt = release["provenance_receipt"]
+        if not _action_token(provenance_receipt, 512):
+            raise ReadinessError("ACTION_PROVENANCE_INVALID")
+        _assert_no_secret(provenance_receipt)
+        release_meta.append(
+            {
+                "release": release,
+                "watermark_str": release["watermark"],
+                "watermark_dt": watermark_dt,
+                "retrieved_dt": retrieved_dt,
+                "effective_from_str": release["effective_from"],
+                "effective_through_str": release["effective_through"],
+                "effective_from": effective_from,
+                "effective_through": effective_through,
+            }
+        )
+        previous_watermark = watermark_dt
+        previous_published = published_dt
+        previous_retrieved = retrieved_dt
+        previous_effective_from = effective_from
+        previous_effective_through = effective_through
+
+    active: dict[str, dict[str, Any]] = {}
+    cancelled: dict[str, dict[str, Any]] = {}
+    history: dict[str, list[dict[str, Any]]] = {}
+    all_history_ex_dates_by_isin: dict[str, set[date]] = {}
+    seen_event_ids: set[str] = set()
+    seen_record_ids: set[str] = set()
+    folded_rows = 0
+    covered_series = contract["covered_series"]
+    for meta in release_meta:
+        release = meta["release"]
+        effective_from = meta["effective_from"]
+        effective_through = meta["effective_through"]
+        watermark_dt = meta["watermark_dt"]
+        for page in release["pages"]:
+            for row in page["events"]:
+                folded_rows += 1
+                if folded_rows > 50_000:
+                    raise ReadinessError("ACTION_RELEASE_SIZE_LIMIT")
+                if type(row) is not dict or set(row) != _ACTION_EVENT_KEYS:
+                    raise ReadinessError("ACTION_EVENT_KEYS_INVALID")
+                record_kind = row["record_kind"]
+                if type(record_kind) is not str or record_kind not in {
+                    "NEW",
+                    "AMENDMENT",
+                    "CANCELLATION",
+                }:
+                    raise ReadinessError("ACTION_RECORD_KIND_INVALID")
+                record_id = row["record_id"]
+                event_id = row["event_id"]
+                if not _action_token(record_id, 128) or not _action_token(
+                    event_id, 128
+                ):
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                isin = row["isin"]
+                if type(isin) is not str or not valid_isin(isin):
+                    raise ReadinessError("ACTION_INVALID_ISIN")
+                symbol = row["symbol"]
+                if (
+                    type(symbol) is not str
+                    or not (1 <= len(symbol) <= 32)
+                    or symbol != symbol.strip().upper()
+                ):
+                    raise ReadinessError("ACTION_SYMBOL_INVALID")
+                series = row["series"]
+                if type(series) is not str:
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                if series not in covered_series:
+                    raise ReadinessError("ACTION_UNKNOWN_SERIES")
+                ex_date_value = row["ex_date"]
+                ex_date_obj = _action_date(ex_date_value, "ACTION_RELEASE_DATE_INVALID")
+                if not (effective_from <= ex_date_obj <= effective_through):
+                    raise ReadinessError("ACTION_EVENT_OUTSIDE_INTERVAL")
+                announced_dt = _action_iso(
+                    row["announced_at"], "ACTION_RELEASE_TIME_INVALID"
+                )
+                if announced_dt > watermark_dt:
+                    raise ReadinessError("ACTION_ANNOUNCEMENT_AFTER_WATERMARK")
+                terms = row["terms"]
+                if type(terms) is not dict or not (1 <= len(terms) <= 64):
+                    raise ReadinessError("ACTION_TERMS_INVALID")
+                for key, value in terms.items():
+                    if type(key) is not str or not (1 <= len(key) <= 64):
+                        raise ReadinessError("ACTION_TERMS_INVALID")
+                    if type(value) is str:
+                        if len(value) > 512:
+                            raise ReadinessError("ACTION_TERMS_INVALID")
+                    elif value is None or type(value) is bool or type(value) is int:
+                        pass
+                    elif type(value) is float:
+                        if not isfinite(value):
+                            raise ReadinessError("ACTION_TERMS_INVALID")
+                    else:
+                        raise ReadinessError("ACTION_TERMS_INVALID")
+                try:
+                    encoded_terms = json.dumps(
+                        terms,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        allow_nan=False,
+                    ).encode()
+                except (TypeError, ValueError, RecursionError):
+                    raise ReadinessError("ACTION_TERMS_INVALID") from None
+                if len(encoded_terms) > 8192:
+                    raise ReadinessError("ACTION_TERMS_INVALID")
+                try:
+                    terms_digest = canonical_digest(terms)
+                except (TypeError, ValueError, RecursionError):
+                    raise ReadinessError("ACTION_TERMS_DIGEST_MISMATCH") from None
+                if (
+                    not _is_hex64(row["terms_sha256"])
+                    or row["terms_sha256"] != terms_digest
+                ):
+                    raise ReadinessError("ACTION_TERMS_DIGEST_MISMATCH")
+                unsupported_terms = row["unsupported_terms"]
+                if type(unsupported_terms) is not list or len(unsupported_terms) > 32:
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                for term in unsupported_terms:
+                    if not _action_token(term, 128):
+                        raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                if len(set(unsupported_terms)) != len(unsupported_terms):
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                if type(row["terms_complete"]) is not bool:
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                action_type = row["action_type"]
+                if type(action_type) is not str or not (1 <= len(action_type) <= 64):
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+
+                if record_id in seen_record_ids:
+                    raise ReadinessError("ACTION_DUPLICATE_RECORD_ID")
+                seen_record_ids.add(record_id)
+                if record_kind == "NEW":
+                    if event_id in seen_event_ids:
+                        raise ReadinessError("ACTION_DUPLICATE_EVENT")
+                    entry = dict(row)
+                    entry["version"] = 1
+                    entry["last_announced_dt"] = announced_dt
+                    active[event_id] = entry
+                    seen_event_ids.add(event_id)
+                    history.setdefault(event_id, []).append(dict(row))
+                    all_history_ex_dates_by_isin.setdefault(isin, set()).add(
+                        ex_date_obj
+                    )
+                elif record_kind == "AMENDMENT":
+                    if event_id not in active:
+                        raise ReadinessError("ACTION_AMBIGUOUS_AMENDMENT")
+                    current = active[event_id]
+                    if row["action_type"] != current["action_type"]:
+                        raise ReadinessError("ACTION_AMENDMENT_TYPE_CHANGE")
+                    if (
+                        row["isin"] != current["isin"]
+                        or row["series"] != current["series"]
+                    ):
+                        raise ReadinessError("ACTION_IDENTITY_CHANGE_IN_AMENDMENT")
+                    if (
+                        row["symbol"] != current["symbol"]
+                        and row["action_type"] != "SYMBOL_CHANGE"
+                    ):
+                        raise ReadinessError("ACTION_IDENTITY_CHANGE_IN_AMENDMENT")
+                    if announced_dt < current["last_announced_dt"]:
+                        raise ReadinessError("ACTION_BACKDATED_AMENDMENT")
+                    prior_ex_date = _action_date(
+                        current["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                    )
+                    history_dates = all_history_ex_dates_by_isin.setdefault(
+                        row["isin"], set()
+                    )
+                    history_dates.add(prior_ex_date)
+                    history_dates.add(ex_date_obj)
+                    updated = dict(row)
+                    updated["version"] = current["version"] + 1
+                    updated["last_announced_dt"] = announced_dt
+                    active[event_id] = updated
+                    history.setdefault(event_id, []).append(dict(row))
+                    cancelled.pop(event_id, None)
+                else:
+                    if event_id not in active:
+                        raise ReadinessError("ACTION_AMBIGUOUS_CANCELLATION")
+                    current = active[event_id]
+                    if (
+                        row["action_type"] != current["action_type"]
+                        or row["isin"] != current["isin"]
+                        or row["series"] != current["series"]
+                        or row["symbol"] != current["symbol"]
+                    ):
+                        raise ReadinessError("ACTION_AMBIGUOUS_CANCELLATION")
+                    if announced_dt < current["last_announced_dt"]:
+                        raise ReadinessError("ACTION_BACKDATED_AMENDMENT")
+                    cancelled[event_id] = {
+                        "isin": current["isin"],
+                        "ex_date": current["ex_date"],
+                        "cancellation_record_id": row["record_id"],
+                        "cancelled_watermark": meta["watermark_str"],
+                        "final_version": current["version"],
+                        "history_len": len(history[event_id]) + 1,
+                    }
+                    del active[event_id]
+                    history.setdefault(event_id, []).append(dict(row))
+
+    last_meta = release_meta[-1]
+    last_release = last_meta["release"]
+    last_release_sha256 = canonical_digest(last_release)
+    return {
+        "active": active,
+        "cancelled": cancelled,
+        "history": history,
+        "all_history_ex_dates_by_isin": all_history_ex_dates_by_isin,
+        "releases_applied": applied_count,
+        "release_count_total": release_count,
+        "excluded_after_cutoff": release_count - applied_count,
+        "last_applied_release_seq": applied_count,
+        "last_watermark": last_meta["watermark_str"],
+        "last_release_sha256": last_release_sha256,
+        "effective_from": last_meta["effective_from_str"],
+        "effective_through": last_meta["effective_through_str"],
+        "effective_from_date": last_meta["effective_from"],
+        "effective_through_date": last_meta["effective_through"],
+        "last_watermark_dt": last_meta["watermark_dt"],
+        "retrieved_dates": [
+            meta["retrieved_dt"].astimezone(IST).date() for meta in release_meta
+        ],
+    }
+
+
+def _action_bundle_total(bundle: Any) -> int:
+    if isinstance(bundle, Mapping):
+        releases = bundle.get("releases")
+        if isinstance(releases, list):
+            return len(releases)
+    return 0
+
+
+def _action_bundle_sha256(bundle: Any, source_bundle_sha256: Any) -> str | None:
+    if source_bundle_sha256 is not None:
+        return source_bundle_sha256 if type(source_bundle_sha256) is str else None
+    if bundle is None:
+        return None
+    try:
+        return canonical_digest(bundle)
+    except (TypeError, ValueError, RecursionError, OverflowError):
+        return None
+
+
+def _action_sorted_prior_terms(prior: ActionCheck | None) -> list[str]:
+    if prior is None:
+        return []
+    result: set[str] = set()
+    try:
+        values = list(prior.unsupported_terms)
+    except TypeError:
+        return []
+    for value in values:
+        if isinstance(value, str):
+            result.add(value)
+    return sorted(result)
+
+
+def _action_report_row(
+    *,
+    symbol: str,
+    isin: str | None,
+    series: str | None,
+    outcome: str,
+    detail: str | None,
+    verified_absence: bool,
+    active_event_ids: Sequence[str] = (),
+    active_events: Sequence[str] = (),
+    cancelled_event_ids: Sequence[str] = (),
+    cancelled_events: Sequence[Mapping[str, Any]] = (),
+    revision_history: Sequence[Mapping[str, Any]] = (),
+    prior_warnings: Sequence[Any] = (),
+    prior_observations: Sequence[Any] = (),
+    warnings: Sequence[Any] | None = None,
+    unsupported_terms: Sequence[Any] = (),
+    action_check: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    warnings_list = list(prior_warnings if warnings is None else warnings)
+    return {
+        "symbol": symbol,
+        "isin": isin,
+        "series": series,
+        "coverage_outcome": outcome,
+        "coverage_outcome_detail": detail,
+        "verified_absence": verified_absence,
+        "active_event_ids": list(active_event_ids),
+        "active_events": list(active_events),
+        "cancelled_event_ids": list(cancelled_event_ids),
+        "cancelled_events": [dict(entry) for entry in cancelled_events],
+        "revision_history": [dict(entry) for entry in revision_history],
+        "prior_warnings": list(prior_warnings),
+        "prior_observations": list(prior_observations),
+        "warnings": warnings_list,
+        "unsupported_terms": list(unsupported_terms),
+        "action_check": dict(action_check) if action_check is not None else None,
+    }
+
+
+def _action_check_dict(
+    *,
+    symbol: str,
+    isin: str,
+    checked_through: str,
+    events: Sequence[str],
+    warnings: Sequence[str],
+    revision: str | None,
+    cancelled_revision: str | None,
+    unsupported_terms: Sequence[str],
+) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "isin": isin,
+        "coverage": "VERIFIED",
+        "checked_through": checked_through,
+        "events": list(events),
+        "warnings": list(warnings),
+        "revision": revision,
+        "cancelled_revision": cancelled_revision,
+        "unsupported_terms": list(unsupported_terms),
+    }
+
+
+def _action_counts(per_symbol: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
+    counts = dict.fromkeys(_ACTION_COVERAGE_OUTCOMES, 0)
+    for row in per_symbol.values():
+        outcome = row.get("coverage_outcome")
+        if outcome in counts:
+            counts[outcome] += 1
+    return counts
+
+
+def _action_summary(
+    *,
+    chain_status: str,
+    all_required_absence: bool,
+    window_from: str | None,
+    window_through: str | None,
+    checked_through: str | None,
+    cutoff: str | None,
+    bundle_sha256: str | None,
+    contract_digest: str | None,
+    contract_id: str | None,
+    provider: str | None,
+    source_kind: str | None,
+    license_id: str | None,
+    license_terms_sha256: str | None,
+    effective_from: str | None,
+    effective_through: str | None,
+    release_count_total: int,
+    releases_applied: int,
+    excluded_after_cutoff: int,
+    last_applied_release_seq: int | None,
+    last_watermark: str | None,
+    last_release_sha256: str | None,
+    errors: Sequence[str],
+    blockers: Sequence[str],
+    per_symbol: Mapping[str, dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        "schema": _ACTION_COVERAGE_REPORT_SCHEMA,
+        "chain_status": chain_status,
+        "all_required_absence": all_required_absence,
+        "window_from": window_from,
+        "window_through": window_through,
+        "checked_through": checked_through,
+        "cutoff": cutoff,
+        "bundle_sha256": bundle_sha256,
+        "contract_digest": contract_digest,
+        "contract_id": contract_id,
+        "provider": provider,
+        "source_kind": source_kind,
+        "license_id": license_id,
+        "license_terms_sha256": license_terms_sha256,
+        "effective_from": effective_from,
+        "effective_through": effective_through,
+        "release_count_total": release_count_total,
+        "releases_applied": releases_applied,
+        "excluded_after_cutoff": excluded_after_cutoff,
+        "last_applied_release_seq": last_applied_release_seq,
+        "last_watermark": last_watermark,
+        "last_release_sha256": last_release_sha256,
+        "errors": list(errors),
+        "blockers": list(blockers),
+        "counts": _action_counts(per_symbol),
+        "per_symbol": per_symbol,
+    }
+
+
+def _action_prior_for_symbol(
+    prior_checks: Mapping[str, Any] | None, sym: str
+) -> ActionCheck | None:
+    if not isinstance(prior_checks, Mapping):
+        return None
+    value = prior_checks.get(sym)
+    return value if isinstance(value, ActionCheck) else None
+
+
+def _action_prior_explained(
+    observation: Any,
+    *,
+    active_desc_set: set[str],
+    hist_dates: set[date],
+    win_from: date,
+    target: date,
+) -> bool:
+    if not isinstance(observation, str):
+        return False
+    if observation in active_desc_set:
+        return True
+    match = re.fullmatch(r"NSE_NOTICE:(\d{4}-\d{2}-\d{2})", observation)
+    if match is None:
+        match = re.fullmatch(r"UPSTOX_ACTION:(\d{4}-\d{2}-\d{2}):.+", observation)
+    if match is None:
+        return False
+    try:
+        parsed = date.fromisoformat(match.group(1))
+    except ValueError:
+        return False
+    if parsed.isoformat() != match.group(1):
+        return False
+    return win_from <= parsed <= target and parsed in hist_dates
+
+
+def _action_fallback_summary(
+    bundle: Any,
+    required_symbols: Any,
+    source_bundle_sha256: Any,
+) -> dict[str, Any]:
+    try:
+        raw_symbols = list(required_symbols)
+    except Exception:  # noqa: BLE001 - fallback must never raise
+        raw_symbols = []
+    keys = sorted({s for s in raw_symbols if type(s) is str and s})
+    try:
+        total = _action_bundle_total(bundle)
+    except Exception:  # noqa: BLE001 - fallback must never raise
+        total = 0
+    try:
+        bundle_sha = _action_bundle_sha256(bundle, source_bundle_sha256)
+    except Exception:  # noqa: BLE001 - fallback must never raise
+        bundle_sha = None
+    errors = ["ACTION_COVERAGE_INVALID", "ACTION_COVERAGE_UNVERIFIED"]
+    per_symbol = {
+        sym: _action_report_row(
+            symbol=sym,
+            isin=None,
+            series=None,
+            outcome="FAILED_LOOKUP",
+            detail="ACTION_COVERAGE_INVALID",
+            verified_absence=False,
+            action_check=None,
+        )
+        for sym in keys
+    }
+    return _action_summary(
+        chain_status="BLOCKED",
+        all_required_absence=False,
+        window_from=None,
+        window_through=None,
+        checked_through=None,
+        cutoff=None,
+        bundle_sha256=bundle_sha,
+        contract_digest=None,
+        contract_id=None,
+        provider=None,
+        source_kind=None,
+        license_id=None,
+        license_terms_sha256=None,
+        effective_from=None,
+        effective_through=None,
+        release_count_total=total,
+        releases_applied=0,
+        excluded_after_cutoff=total,
+        last_applied_release_seq=None,
+        last_watermark=None,
+        last_release_sha256=None,
+        errors=errors,
+        blockers=errors,
+        per_symbol=per_symbol,
+    )
+
+
+def verify_action_coverage(  # noqa: C901
+    bundle: Mapping[str, Any] | None,
+    *,
+    securities: Mapping[str, Security],
+    required_symbols: Iterable[str],
+    request_time: datetime,
+    coverage_from: str | None = None,
+    prior_checks: Mapping[str, ActionCheck] | None = None,
+    source_bundle_sha256: str | None = None,
+) -> dict[str, Any]:
+    try:
+        return _verify_action_coverage_impl(
+            bundle,
+            securities=securities,
+            required_symbols=required_symbols,
+            request_time=request_time,
+            coverage_from=coverage_from,
+            prior_checks=prior_checks,
+            source_bundle_sha256=source_bundle_sha256,
+        )
+    except Exception:  # noqa: BLE001 - public verifier must never raise
+        return _action_fallback_summary(bundle, required_symbols, source_bundle_sha256)
+
+
+def _verify_action_coverage_impl(  # noqa: C901
+    bundle: Mapping[str, Any] | None,
+    *,
+    securities: Mapping[str, Security],
+    required_symbols: Iterable[str],
+    request_time: datetime,
+    coverage_from: str | None,
+    prior_checks: Mapping[str, ActionCheck] | None,
+    source_bundle_sha256: str | None,
+) -> dict[str, Any]:
+    input_valid = True
+    try:
+        raw_symbols = list(required_symbols)
+    except Exception:  # noqa: BLE001 - non-iterable input is invalid
+        raw_symbols = []
+        input_valid = False
+    for symbol in raw_symbols:
+        if type(symbol) is not str or not symbol or symbol != symbol.strip():
+            input_valid = False
+    per_symbols_keys = sorted({s for s in raw_symbols if type(s) is str and s})
+    securities_is_mapping = isinstance(securities, Mapping)
+    if not securities_is_mapping:
+        input_valid = False
+    prior_is_mapping = isinstance(prior_checks, Mapping)
+    if prior_checks is not None and not prior_is_mapping:
+        input_valid = False
+    if prior_is_mapping:
+        try:
+            prior_values = list(prior_checks.values())
+        except Exception:  # noqa: BLE001 - malformed mapping
+            prior_values = []
+            input_valid = False
+        for value in prior_values:
+            if value is not None and not isinstance(value, ActionCheck):
+                input_valid = False
+                break
+
+    bundle_sha = _action_bundle_sha256(bundle, source_bundle_sha256)
+    try:
+        cutoff = _now_aware(request_time, "request_time")
+    except ReadinessError:
+        cutoff = None
+    if cutoff is None:
+        total = _action_bundle_total(bundle)
+        per_symbol: dict[str, dict[str, Any]] = {}
+        for sym in per_symbols_keys:
+            sec = securities.get(sym) if securities_is_mapping else None
+            row_isin = (
+                sec.isin
+                if isinstance(sec, Security) and type(sec.isin) is str
+                else None
+            )
+            row_series = (
+                sec.series
+                if isinstance(sec, Security) and type(sec.series) is str
+                else None
+            )
+            prior = _action_prior_for_symbol(prior_checks, sym)
+            prior_warnings = list(prior.warnings) if prior is not None else []
+            prior_observations = list(prior.events) if prior is not None else []
+            unsupported = _action_sorted_prior_terms(prior)
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome="FAILED_LOOKUP",
+                detail="ACTION_REQUIRED_INPUT_INVALID",
+                verified_absence=False,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=unsupported,
+                action_check=None,
+            )
+        errors = ["ACTION_COVERAGE_UNVERIFIED", "ACTION_REQUIRED_INPUT_INVALID"]
+        return _action_summary(
+            chain_status="BLOCKED",
+            all_required_absence=False,
+            window_from=None,
+            window_through=None,
+            checked_through=None,
+            cutoff=None,
+            bundle_sha256=bundle_sha,
+            contract_digest=None,
+            contract_id=None,
+            provider=None,
+            source_kind=None,
+            license_id=None,
+            license_terms_sha256=None,
+            effective_from=None,
+            effective_through=None,
+            release_count_total=total,
+            releases_applied=0,
+            excluded_after_cutoff=total,
+            last_applied_release_seq=None,
+            last_watermark=None,
+            last_release_sha256=None,
+            errors=errors,
+            blockers=errors,
+            per_symbol=per_symbol,
+        )
+
+    target = cutoff.astimezone(IST).date()
+    window_through = target.isoformat()
+    checked_through = target.isoformat()
+    cutoff_str = cutoff.isoformat()
+    input_errors: set[str] = set()
+    if not input_valid:
+        input_errors.add("ACTION_REQUIRED_INPUT_INVALID")
+    win_from: date | None = None
+    window_from: str | None = None
+    if coverage_from is None:
+        win_from = target
+        window_from = target.isoformat()
+    else:
+        parsed_coverage_from: date | None = None
+        if type(coverage_from) is str:
+            try:
+                parsed_coverage_from = _date_parse(coverage_from, "coverage_from")
+            except ReadinessError:
+                parsed_coverage_from = None
+        if parsed_coverage_from is not None and parsed_coverage_from <= target:
+            win_from = parsed_coverage_from
+            window_from = parsed_coverage_from.isoformat()
+        else:
+            input_errors.add("ACTION_REQUIRED_INPUT_INVALID")
+
+    release_count_total = _action_bundle_total(bundle)
+    contract_meta: dict[str, str] | None = None
+    contract_clean: dict[str, Any] | None = None
+    chain_result: dict[str, Any] | None = None
+    structural_error: str | None = None
+    prefix_k = 0
+    if bundle is None:
+        structural_error = "ACTION_COVERAGE_BUNDLE_MISSING"
+    elif not isinstance(bundle, Mapping):
+        structural_error = "ACTION_COVERAGE_SCHEMA_INVALID"
+    else:
+        try:
+            bundle_doc = dict(bundle)
+            if (
+                set(bundle_doc) != {"schema", "contract", "releases"}
+                or bundle_doc.get("schema") != _ACTION_COVERAGE_SCHEMA
+            ):
+                raise ReadinessError("ACTION_COVERAGE_SCHEMA_INVALID")
+            contract_document = bundle_doc["contract"]
+            if isinstance(contract_document, Mapping):
+                contract_clean = dict(contract_document)
+            else:
+                contract_clean = contract_document
+            contract_digest = _validate_action_source_contract(contract_clean)
+            contract_meta = {
+                "contract_digest": contract_digest,
+                "contract_id": contract_clean["contract_id"],
+                "provider": contract_clean["provider"],
+                "source_kind": contract_clean["source_kind"],
+                "license_id": contract_clean["license"]["license_id"],
+                "license_terms_sha256": contract_clean["license"]["terms_sha256"],
+            }
+            releases_document = bundle_doc["releases"]
+            if (
+                isinstance(releases_document, list)
+                and 1 <= len(releases_document) <= 64
+            ):
+                prefix_k = _action_release_prefix(releases_document, cutoff)
+            chain_result = _validate_and_fold_chain(
+                contract_clean, releases_document, cutoff=cutoff
+            )
+        except ReadinessError as exc:
+            structural_error = exc.code
+
+    chain_errors = set(input_errors)
+    releases_applied = 0
+    excluded_after_cutoff = release_count_total - prefix_k
+    last_applied_release_seq: int | None = None
+    last_watermark: str | None = None
+    last_release_sha256: str | None = None
+    effective_from: str | None = None
+    effective_through: str | None = None
+    if structural_error is not None:
+        chain_errors.add(structural_error)
+        if contract_meta is None:
+            excluded_after_cutoff = release_count_total
+        else:
+            excluded_after_cutoff = release_count_total - prefix_k
+    elif chain_result is not None:
+        if contract_clean is None or contract_meta is None:
+            raise ReadinessError("ACTION_COVERAGE_INVALID")
+        releases_applied = chain_result["releases_applied"]
+        excluded_after_cutoff = chain_result["excluded_after_cutoff"]
+        last_applied_release_seq = chain_result["last_applied_release_seq"]
+        last_watermark = chain_result["last_watermark"]
+        last_release_sha256 = chain_result["last_release_sha256"]
+        effective_from = chain_result["effective_from"]
+        effective_through = chain_result["effective_through"]
+        license_document = contract_clean["license"]
+        license_from = _action_date(
+            license_document["valid_from"], "ACTION_LICENSE_INVALID"
+        )
+        license_through = _action_date(
+            license_document["valid_through"], "ACTION_LICENSE_INVALID"
+        )
+        if target < license_from:
+            chain_errors.add("ACTION_LICENSE_NOT_YET_VALID")
+        if target > license_through:
+            chain_errors.add("ACTION_LICENSE_EXPIRED")
+        for retrieved_date in chain_result["retrieved_dates"]:
+            if not (license_from <= retrieved_date <= license_through):
+                chain_errors.add("ACTION_LICENSE_INVALID_AT_RETRIEVAL")
+                break
+        contract_from = _action_date(
+            contract_clean["valid_from"], "ACTION_CONTRACT_FIELD_INVALID"
+        )
+        contract_through = _action_date(
+            contract_clean["valid_through"], "ACTION_CONTRACT_FIELD_INVALID"
+        )
+        if target < contract_from:
+            chain_errors.add("ACTION_CONTRACT_NOT_YET_VALID")
+        if target > contract_through:
+            chain_errors.add("ACTION_CONTRACT_EXPIRED")
+        contract_issued_dt = _action_iso(
+            contract_clean["issued_at"], "ACTION_RELEASE_TIME_INVALID"
+        )
+        if contract_issued_dt > cutoff:
+            chain_errors.add("ACTION_CONTRACT_ISSUED_AFTER_CUTOFF")
+        if win_from is not None and not (
+            chain_result["effective_from_date"] <= win_from
+            and chain_result["effective_through_date"] >= target
+        ):
+            chain_errors.add("ACTION_COVERAGE_INTERVAL_INCOMPLETE")
+        watermark_dt = chain_result["last_watermark_dt"]
+        watermark_age = cutoff - watermark_dt
+        max_age = timedelta(seconds=contract_clean["watermark_max_age_seconds"])
+        if watermark_dt.astimezone(IST).date() != target or not (
+            timedelta(0) <= watermark_age <= max_age
+        ):
+            chain_errors.add("ACTION_COVERAGE_STALE")
+
+    if chain_errors:
+        chain_errors.add("ACTION_COVERAGE_UNVERIFIED")
+    errors = sorted(chain_errors)
+    chain_status = "VERIFIED" if not errors else "BLOCKED"
+
+    per_symbol: dict[str, dict[str, Any]] = {}
+    symbol_blockers_list: list[set[str]] = []
+    for sym in per_symbols_keys:
+        sec = securities.get(sym) if securities_is_mapping else None
+        prior = _action_prior_for_symbol(prior_checks, sym)
+        prior_warnings = list(prior.warnings) if prior is not None else []
+        prior_observations = list(prior.events) if prior is not None else []
+        prior_unsupported = _action_sorted_prior_terms(prior)
+        row_isin = (
+            sec.isin if isinstance(sec, Security) and type(sec.isin) is str else None
+        )
+        row_series = (
+            sec.series
+            if isinstance(sec, Security) and type(sec.series) is str
+            else None
+        )
+        identity_valid = (
+            isinstance(sec, Security)
+            and sec.symbol == sym
+            and sec.exchange == "NSE"
+            and type(sec.isin) is str
+            and valid_isin(sec.isin)
+        )
+        if not identity_valid:
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome="UNSUPPORTED_IDENTITY",
+                detail="IDENTITY_UNVERIFIED",
+                verified_absence=False,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=prior_unsupported,
+                action_check=None,
+            )
+            symbol_blockers_list.append(
+                {"ACTION_IDENTITY_UNVERIFIED", "ACTION_COVERAGE_UNVERIFIED"}
+            )
+            continue
+        if chain_status != "VERIFIED":
+            if bundle is None and prior is not None and not prior_observations:
+                outcome = "NO_MATCHING_EVENT"
+                detail: str | None = "POSITIVE_ONLY_LOOKUP_NO_MATCH"
+            else:
+                outcome = "FAILED_LOOKUP"
+                detail = next(
+                    (code for code in errors if code != "ACTION_COVERAGE_UNVERIFIED"),
+                    None,
+                )
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome=outcome,
+                detail=detail,
+                verified_absence=False,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=prior_unsupported,
+                action_check=None,
+            )
+            symbol_blockers_list.append({"ACTION_COVERAGE_UNVERIFIED"})
+            continue
+        if (
+            contract_clean is None
+            or contract_meta is None
+            or chain_result is None
+            or win_from is None
+        ):
+            raise ReadinessError("ACTION_COVERAGE_INVALID")
+        if sec.series not in contract_clean["covered_series"]:
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome="UNSUPPORTED_IDENTITY",
+                detail="SERIES_UNCOVERED",
+                verified_absence=False,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=prior_unsupported,
+                action_check=None,
+            )
+            symbol_blockers_list.append(
+                {"ACTION_SERIES_UNCOVERED", "ACTION_COVERAGE_UNVERIFIED"}
+            )
+            continue
+
+        active: dict[str, dict[str, Any]] = chain_result["active"]
+        cancelled: dict[str, dict[str, Any]] = chain_result["cancelled"]
+        history: dict[str, list[dict[str, Any]]] = chain_result["history"]
+        hist_dates_map: dict[str, set[date]] = chain_result[
+            "all_history_ex_dates_by_isin"
+        ]
+        act_in_win: list[dict[str, Any]] = []
+        for entry in active.values():
+            if entry["isin"] != sec.isin:
+                continue
+            try:
+                entry_ex_date = _action_date(
+                    entry["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                )
+            except ReadinessError:
+                continue
+            if win_from <= entry_ex_date <= target:
+                act_in_win.append(entry)
+        act_in_win.sort(key=lambda entry: (entry["ex_date"], entry["event_id"]))
+        unsupported_set: set[str] = set()
+        for entry in act_in_win:
+            unsupported_set.update(entry["unsupported_terms"])
+            if entry["action_type"] not in _ACTION_COVERAGE_EVENT_TYPES:
+                unsupported_set.add(f"UNSUPPORTED_ACTION_TYPE:{entry['action_type']}")
+            if not entry["terms_complete"]:
+                unsupported_set.add("TERMS_INCOMPLETE")
+        all_unsupported = sorted(unsupported_set)
+        act_descs = sorted(
+            {
+                f"{entry['event_id']}:{entry['action_type']}:"
+                f"{entry['ex_date']}:{entry['terms_sha256'][:16]}"
+                for entry in act_in_win
+            }
+        )
+        active_event_ids = sorted({entry["event_id"] for entry in act_in_win})
+        hist_dates = hist_dates_map.get(sec.isin, set())
+        active_desc_set = set(act_descs)
+        unexplained_list = [
+            observation
+            for observation in prior_observations
+            if not _action_prior_explained(
+                observation,
+                active_desc_set=active_desc_set,
+                hist_dates=hist_dates,
+                win_from=win_from,
+                target=target,
+            )
+        ]
+        try:
+            unexplained = sorted(set(unexplained_list))
+        except TypeError:
+            unexplained = sorted({str(item) for item in unexplained_list})
+
+        cancelled_event_ids: list[str] = []
+        cancelled_events: list[dict[str, Any]] = []
+        for cid in sorted(cancelled):
+            entry = cancelled[cid]
+            if entry.get("isin") != sec.isin:
+                continue
+            try:
+                cancelled_ex_date = _action_date(
+                    entry["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                )
+            except ReadinessError:
+                continue
+            if win_from <= cancelled_ex_date <= target:
+                cancelled_event_ids.append(cid)
+                cancelled_events.append(
+                    {
+                        "event_id": cid,
+                        "ex_date": entry["ex_date"],
+                        "cancellation_record_id": entry["cancellation_record_id"],
+                        "cancelled_watermark": entry["cancelled_watermark"],
+                    }
+                )
+        revision_history: list[dict[str, Any]] = []
+        for event_id in sorted(history):
+            records = history[event_id]
+            if not records or records[0].get("isin") != sec.isin or len(records) <= 1:
+                continue
+            touches_window = False
+            for record in records:
+                try:
+                    record_ex_date = _action_date(
+                        record["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                    )
+                except ReadinessError:
+                    continue
+                if win_from <= record_ex_date <= target:
+                    touches_window = True
+                    break
+            if not touches_window:
+                continue
+            if event_id in active:
+                final_version = active[event_id]["version"]
+            elif event_id in cancelled:
+                final_version = cancelled[event_id]["final_version"]
+            else:
+                final_version = 1
+            revision_history.append(
+                {
+                    "event_id": event_id,
+                    "record_count": len(records),
+                    "final_version": final_version,
+                }
+            )
+        provenance_tag = (
+            f"ACTION_SOURCE_VERIFIED:"
+            f"{contract_meta['contract_digest'][:16]}:{chain_result['releases_applied']}"
+        )
+        prior_flags_unresolved = bool(
+            prior is not None
+            and (
+                prior.revision is not None
+                or prior.cancelled_revision is not None
+                or bool(prior.unsupported_terms)
+            )
+        )
+        if unexplained or prior_flags_unresolved:
+            if unexplained:
+                outcome = "CONFLICT"
+                detail = "PRIOR_OBSERVATION_UNEXPLAINED"
+                blockers = {
+                    "ACTION_PRIOR_OBSERVATION_UNEXPLAINED",
+                    "ACTION_COVERAGE_UNVERIFIED",
+                }
+            else:
+                outcome = "CONFLICT"
+                detail = "PRIOR_FLAGS_UNRESOLVED"
+                blockers = {
+                    "ACTION_PRIOR_FLAGS_UNRESOLVED",
+                    "ACTION_COVERAGE_UNVERIFIED",
+                }
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome=outcome,
+                detail=detail,
+                verified_absence=False,
+                active_event_ids=active_event_ids,
+                active_events=act_descs,
+                cancelled_event_ids=cancelled_event_ids,
+                cancelled_events=cancelled_events,
+                revision_history=revision_history,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=prior_unsupported,
+                action_check=None,
+            )
+            symbol_blockers_list.append(blockers)
+            continue
+        if act_in_win:
+            conflict_map: dict[tuple[str, str], set[str]] = {}
+            for entry in act_in_win:
+                key = (entry["ex_date"], entry["action_type"])
+                conflict_map.setdefault(key, set()).add(entry["event_id"])
+            has_conflict = any(len(ids) > 1 for ids in conflict_map.values())
+            amended_first = next(
+                (entry for entry in act_in_win if entry.get("version", 1) > 1), None
+            )
+            if prior is not None and prior.revision is not None:
+                revision_value = prior.revision
+            elif amended_first is not None:
+                revision_value = (
+                    f"{amended_first['event_id']}:v{amended_first['version']}"
+                )
+            else:
+                revision_value = None
+            check = _action_check_dict(
+                symbol=sym,
+                isin=sec.isin,
+                checked_through=checked_through,
+                events=sorted(
+                    set(act_descs)
+                    | {
+                        observation
+                        for observation in prior_observations
+                        if isinstance(observation, str)
+                    }
+                ),
+                warnings=sorted(
+                    set(prior_warnings)
+                    | {
+                        f"PRIOR_OBSERVATION:{observation}"
+                        for observation in prior_observations
+                        if isinstance(observation, str)
+                    }
+                    | {provenance_tag}
+                ),
+                revision=revision_value,
+                cancelled_revision=(
+                    prior.cancelled_revision if prior is not None else None
+                ),
+                unsupported_terms=all_unsupported,
+            )
+            blockers = {"KNOWN_CORPORATE_ACTION"}
+            if all_unsupported:
+                blockers.add("ACTION_UNSUPPORTED_TERMS")
+            if has_conflict:
+                blockers.add("ACTION_CONFLICTING_EVENTS")
+            detail = (
+                "UNSUPPORTED_TERMS"
+                if all_unsupported
+                else ("CONFLICTING_EVENTS" if has_conflict else "ACTIVE_EVENTS")
+            )
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome="KNOWN_ACTION",
+                detail=detail,
+                verified_absence=False,
+                active_event_ids=active_event_ids,
+                active_events=act_descs,
+                cancelled_event_ids=cancelled_event_ids,
+                cancelled_events=cancelled_events,
+                revision_history=revision_history,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=check["warnings"],
+                unsupported_terms=all_unsupported,
+                action_check=check,
+            )
+            symbol_blockers_list.append(blockers)
+            continue
+
+        cancel_in_win_ids: list[str] = []
+        for cid in sorted(cancelled):
+            entry = cancelled[cid]
+            if entry.get("isin") != sec.isin:
+                continue
+            try:
+                cancelled_ex_date = _action_date(
+                    entry["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                )
+            except ReadinessError:
+                continue
+            if win_from <= cancelled_ex_date <= target:
+                cancel_in_win_ids.append(cid)
+        has_reconciled = bool(cancel_in_win_ids) or bool(prior_observations)
+        outcome = "RECONCILED_EVENT" if has_reconciled else "VERIFIED_ABSENCE"
+        detail = "RESOLVED_CANCELLATION" if has_reconciled else None
+        warnings_list = sorted(
+            set(prior_warnings)
+            | {
+                f"PRIOR_OBSERVATION:{observation}"
+                for observation in prior_observations
+                if isinstance(observation, str)
+            }
+            | {
+                f"ACTION_CANCELLED_RESOLVED:{cid}:"
+                f"{cancelled[cid]['ex_date']}:"
+                f"{cancelled[cid]['cancellation_record_id']}"
+                for cid in cancel_in_win_ids
+            }
+            | {provenance_tag}
+        )
+        check = _action_check_dict(
+            symbol=sym,
+            isin=sec.isin,
+            checked_through=checked_through,
+            events=[],
+            warnings=warnings_list,
+            revision=None,
+            cancelled_revision=None,
+            unsupported_terms=[],
+        )
+        per_symbol[sym] = _action_report_row(
+            symbol=sym,
+            isin=row_isin,
+            series=row_series,
+            outcome=outcome,
+            detail=detail,
+            verified_absence=True,
+            active_event_ids=active_event_ids,
+            active_events=act_descs,
+            cancelled_event_ids=cancelled_event_ids,
+            cancelled_events=cancelled_events,
+            revision_history=revision_history,
+            prior_warnings=prior_warnings,
+            prior_observations=prior_observations,
+            warnings=warnings_list,
+            unsupported_terms=[],
+            action_check=check,
+        )
+        symbol_blockers_list.append(set())
+
+    blockers_set = set(errors)
+    for item in symbol_blockers_list:
+        blockers_set |= item
+    blockers = sorted(blockers_set)
+    all_required_absence = chain_status == "VERIFIED" and all(
+        row["verified_absence"] for row in per_symbol.values()
+    )
+    return _action_summary(
+        chain_status=chain_status,
+        all_required_absence=all_required_absence,
+        window_from=window_from,
+        window_through=window_through,
+        checked_through=checked_through,
+        cutoff=cutoff_str,
+        bundle_sha256=bundle_sha,
+        contract_digest=contract_meta["contract_digest"] if contract_meta else None,
+        contract_id=contract_meta["contract_id"] if contract_meta else None,
+        provider=contract_meta["provider"] if contract_meta else None,
+        source_kind=contract_meta["source_kind"] if contract_meta else None,
+        license_id=contract_meta["license_id"] if contract_meta else None,
+        license_terms_sha256=(
+            contract_meta["license_terms_sha256"] if contract_meta else None
+        ),
+        effective_from=effective_from,
+        effective_through=effective_through,
+        release_count_total=release_count_total,
+        releases_applied=releases_applied,
+        excluded_after_cutoff=excluded_after_cutoff,
+        last_applied_release_seq=last_applied_release_seq,
+        last_watermark=last_watermark,
+        last_release_sha256=last_release_sha256,
+        errors=errors,
+        blockers=blockers,
+        per_symbol=per_symbol,
+    )
+
+
+def _coverage_required_symbols(  # noqa: C901
+    ledger: Any,
+    snapshot: Any,
+    reconcile: Any,
+) -> set[str]:
+    symbols: set[str] = set()
+
+    def add_symbol(row: Any) -> None:
+        if isinstance(row, Mapping):
+            symbol = row.get("symbol")
+            if type(symbol) is str and symbol:
+                symbols.add(symbol)
+
+    def rows_from(container: Any, key: str) -> list[Any]:
+        if not isinstance(container, Mapping):
+            return []
+        rows = container.get(key)
+        if isinstance(rows, (list, tuple)):
+            return list(rows)
+        return []
+
+    if isinstance(ledger, Mapping):
+        for row in rows_from(ledger, "strategy_lots"):
+            add_symbol(row)
+        for row in rows_from(ledger, "external_holdings"):
+            add_symbol(row)
+        for row in rows_from(ledger, "orders"):
+            if not isinstance(row, Mapping):
+                continue
+            status = row.get("status")
+            if type(status) is str and status in {
+                "ACKNOWLEDGED",
+                "UNKNOWN",
+                "PARTIALLY_FILLED",
+            }:
+                add_symbol(row)
+    if snapshot is not None:
+        try:
+            holdings = snapshot.holdings
+            rows = holdings.rows
+        except AttributeError:
+            rows = None
+        if isinstance(rows, (tuple, list)):
+            for row in rows:
+                add_symbol(row)
+    if isinstance(reconcile, Mapping):
+        manual = reconcile.get("manual_activity")
+        if isinstance(manual, Mapping):
+            for row in rows_from(manual, "trades"):
+                if not isinstance(row, Mapping):
+                    continue
+                classification = row.get("classification")
+                if type(classification) is str and classification in {
+                    "UNATTRIBUTED",
+                    "CONFLICT",
+                }:
+                    add_symbol(row)
+        orders = reconcile.get("order_reconciliation")
+        if isinstance(orders, Mapping):
+            for row in rows_from(orders, "pending_orders"):
+                if not isinstance(row, Mapping):
+                    continue
+                classification = row.get("classification")
+                if classification != "MATCHED_OPEN":
+                    add_symbol(row)
+    return symbols
+
+
+def apply_action_coverage(  # noqa: C901
+    evidence: MarketEvidence,
+    bundle: Mapping[str, Any] | None,
+    *,
+    required_symbols: Iterable[str] = (),
+    ledger_symbols: Iterable[str] = (),
+    source_bundle_sha256: str | None = None,
+) -> MarketEvidence:
+    try:
+        extra_req = {s for s in required_symbols if type(s) is str and s}
+    except Exception:  # noqa: BLE001 - defensive input collection
+        extra_req = set()
+    try:
+        ledger_set = {s for s in ledger_symbols if type(s) is str and s}
+    except Exception:  # noqa: BLE001 - defensive input collection
+        ledger_set = set()
+    scan = None
+    if isinstance(evidence.scans, Mapping) and evidence.latest_completed_session:
+        scan = evidence.scans.get(evidence.latest_completed_session)
+    coverage_symbols = extra_req | ledger_set
+    if scan is not None:
+        with suppress(TypeError):
+            coverage_symbols |= set(scan.shortlist)
+    securities = (
+        scan.securities
+        if scan is not None and isinstance(scan.securities, Mapping)
+        else {}
+    )
+    prior_checks = (
+        scan.action_checks
+        if scan is not None and isinstance(scan.action_checks, Mapping)
+        else {}
+    )
+    coverage_from: str | None = None
+    if scan is not None:
+        try:
+            request_date = (
+                _now_aware(evidence.request_time, "request_time").astimezone(IST).date()
+            )
+            scan_day = _date_parse(scan.session, "scan day")
+            coverage_from = min(scan_day, request_date).isoformat()
+        except ReadinessError:
+            coverage_from = None
+    summary = verify_action_coverage(
+        bundle,
+        securities=securities,
+        required_symbols=set(coverage_symbols),
+        request_time=evidence.request_time,
+        coverage_from=coverage_from,
+        prior_checks=prior_checks,
+        source_bundle_sha256=source_bundle_sha256,
+    )
+    new_checks: dict[str, ActionCheck] = (
+        dict(scan.action_checks) if scan is not None else {}
+    )
+    per_symbol = summary.get("per_symbol", {})
+    if isinstance(per_symbol, Mapping):
+        for sym in sorted(coverage_symbols):
+            row = per_symbol.get(sym)
+            action_check = row.get("action_check") if isinstance(row, Mapping) else None
+            if action_check is None:
+                continue
+            new_checks[sym] = ActionCheck(
+                symbol=action_check["symbol"],
+                isin=action_check["isin"],
+                coverage=action_check["coverage"],
+                checked_through=action_check["checked_through"],
+                events=tuple(action_check["events"]),
+                warnings=tuple(action_check["warnings"]),
+                revision=action_check["revision"],
+                cancelled_revision=action_check["cancelled_revision"],
+                unsupported_terms=tuple(action_check["unsupported_terms"]),
+            )
+    merged_blockers = set(evidence.evidence_blockers) | set(summary["blockers"])
+    request_time_valid = False
+    request_date_ist: date | None = None
+    try:
+        aware_request_time = _now_aware(evidence.request_time, "request_time")
+        request_date_ist = aware_request_time.astimezone(IST).date()
+        request_time_valid = True
+    except ReadinessError:
+        request_time_valid = False
+    if (
+        scan is not None
+        and request_time_valid
+        and request_date_ist is not None
+        and coverage_symbols
+    ):
+        try:
+            tmp_scan = replace(scan, action_checks=new_checks)
+            validator_blockers, _ = _validate_action_checks(
+                tmp_scan, set(coverage_symbols), request_date_ist
+            )
+            merged_blockers |= set(validator_blockers)
+        except ReadinessError:
+            merged_blockers.add("ACTION_COVERAGE_UNVERIFIED")
+    merged_warnings = set(evidence.evidence_warnings)
+    merged_warnings.add(f"ACTION_COVERAGE_BUNDLE:{summary['bundle_sha256']}")
+    merged_warnings.add(
+        f"ACTION_COVERAGE_CHAIN:{summary['chain_status']}:"
+        f"{summary['releases_applied']}:{summary['last_watermark']}"
+    )
+    if isinstance(per_symbol, Mapping):
+        for sym, row in per_symbol.items():
+            if not isinstance(row, Mapping):
+                continue
+            action_check = row.get("action_check")
+            if not isinstance(action_check, Mapping) or action_check.get("events"):
+                continue
+            prior = prior_checks.get(sym) if isinstance(prior_checks, Mapping) else None
+            if isinstance(prior, ActionCheck):
+                for warning in prior.warnings:
+                    if isinstance(warning, str):
+                        merged_warnings.add(f"{sym}:{warning}")
+            for warning in action_check.get("warnings", []):
+                if isinstance(warning, str) and (
+                    warning.startswith("PRIOR_OBSERVATION:")
+                    or warning.startswith("ACTION_CANCELLED_RESOLVED:")
+                ):
+                    merged_warnings.add(f"{sym}:{warning}")
+    if scan is not None:
+        new_scans = dict(evidence.scans)
+        new_scans[evidence.latest_completed_session] = replace(
+            scan, action_checks=new_checks
+        )
+    else:
+        new_scans = evidence.scans
+    return replace(
+        evidence,
+        scans=new_scans,
+        evidence_blockers=tuple(sorted(merged_blockers)),
+        evidence_warnings=tuple(sorted(merged_warnings)),
+        action_coverage=summary,
+    )
+
+
+def _load_action_coverage_file(path: Path) -> tuple[dict[str, Any], str]:
+    raw, file_sha256 = _read_private_bytes_input(Path(path), "action_coverage")
+    document = _parse_json_strict(
+        raw, "ACTION_COVERAGE_DUPLICATE_KEY", "ACTION_COVERAGE_JSON_INVALID"
+    )
+    if (
+        not isinstance(document, dict)
+        or set(document) != {"schema", "contract", "releases"}
+        or document.get("schema") != _ACTION_COVERAGE_SCHEMA
+    ):
+        raise ReadinessError("ACTION_COVERAGE_SCHEMA_INVALID")
+    return document, file_sha256
+
+
+def load_action_coverage_evidence(path: Path) -> dict[str, Any]:
+    document, _ = _load_action_coverage_file(Path(path))
+    return document
+
+
+def build_action_coverage_bundle(  # noqa: C901
+    draft: Mapping[str, Any],
+) -> dict[str, Any]:
+    try:
+        normalized = json.loads(json.dumps(draft, allow_nan=False))
+    except (TypeError, ValueError, RecursionError, OverflowError):
+        raise ReadinessError("ACTION_COVERAGE_JSON_INVALID") from None
+    if (
+        type(normalized) is not dict
+        or set(normalized) != {"schema", "contract", "releases"}
+        or normalized.get("schema") != _ACTION_COVERAGE_DRAFT_SCHEMA
+    ):
+        raise ReadinessError("ACTION_COVERAGE_SCHEMA_INVALID")
+    try:
+        contract = normalized["contract"]
+        contract_digest = _validate_action_source_contract(contract)
+        releases = normalized["releases"]
+        if type(releases) is not list or not (1 <= len(releases) <= 64):
+            raise ReadinessError("ACTION_RELEASE_SEQUENCE_INVALID")
+        built_releases: list[dict[str, Any]] = []
+        for index, draft_release in enumerate(releases):
+            if (
+                type(draft_release) is not dict
+                or set(draft_release) != _ACTION_DRAFT_RELEASE_KEYS
+            ):
+                raise ReadinessError("ACTION_RELEASE_KEYS_INVALID")
+            pages_in = draft_release["pages"]
+            page_count = draft_release["page_count"]
+            if (
+                not _strict_int(page_count)
+                or not (1 <= page_count <= 1000)
+                or type(pages_in) is not list
+                or len(pages_in) != page_count
+            ):
+                raise ReadinessError("ACTION_PAGE_COUNT_INVALID")
+            pages_out: list[dict[str, Any]] = []
+            for pidx, page in enumerate(pages_in):
+                if type(page) is not dict or set(page) != _ACTION_DRAFT_PAGE_KEYS:
+                    raise ReadinessError("ACTION_PAGE_KEYS_INVALID")
+                page_index = page["page_index"]
+                row_count = page["row_count"]
+                events = page["events"]
+                if not _strict_int(page_index) or page_index != pidx + 1:
+                    raise ReadinessError("ACTION_PAGE_ORDER_INVALID")
+                if (
+                    not _strict_int(row_count)
+                    or row_count < 0
+                    or type(events) is not list
+                    or len(events) != row_count
+                ):
+                    raise ReadinessError("ACTION_PAGE_ROW_COUNT_INVALID")
+                try:
+                    page_digest = canonical_digest(
+                        {
+                            "page_index": page_index,
+                            "row_count": row_count,
+                            "events": events,
+                        }
+                    )
+                except (TypeError, ValueError, RecursionError):
+                    raise ReadinessError("ACTION_PAGE_DIGEST_INVALID") from None
+                pages_out.append(
+                    {
+                        "page_index": page_index,
+                        "row_count": row_count,
+                        "events": events,
+                        "page_sha256": page_digest,
+                    }
+                )
+            release_out = dict(draft_release)
+            release_out["pages"] = pages_out
+            try:
+                release_out["payload_sha256"] = canonical_digest(pages_out)
+            except (TypeError, ValueError, RecursionError):
+                raise ReadinessError("ACTION_PAYLOAD_DIGEST_INVALID") from None
+            release_out["contract_sha256"] = contract_digest
+            release_out["previous_release_sha256"] = (
+                None if index == 0 else canonical_digest(built_releases[index - 1])
+            )
+            built_releases.append(release_out)
+        bundle = {
+            "schema": _ACTION_COVERAGE_SCHEMA,
+            "contract": contract,
+            "releases": built_releases,
+        }
+        _validate_and_fold_chain(contract, built_releases, cutoff=None)
+        return bundle
+    except ReadinessError:
+        raise
+    except Exception:  # noqa: BLE001 - packer raises only ReadinessError
+        raise ReadinessError("ACTION_COVERAGE_INVALID") from None
+
+
+def pack_action_coverage(input_path: Path, output_path: Path) -> dict[str, Any]:
+    raw, _ = _read_private_bytes_input(Path(input_path), "action_coverage_draft")
+    draft = _parse_json_strict(
+        raw, "ACTION_COVERAGE_DUPLICATE_KEY", "ACTION_COVERAGE_JSON_INVALID"
+    )
+    bundle = build_action_coverage_bundle(draft)
+    text = json.dumps(bundle, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    _write_private_file(Path(output_path), text)
+    return {
+        "status": "PACKED",
+        "output": str(_validate_private_output_path(Path(output_path))),
+        "bundle_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "release_count": len(bundle["releases"]),
+    }
+
+
 def _private_review_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "status": report.get("assessment_status"),
@@ -12766,6 +14940,15 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     review_command.add_argument("--rms-capture", type=Path)
     review_command.add_argument("--output", type=Path)
     review_command.add_argument("--record", action="store_true")
+    review_command.add_argument("--action-coverage", type=Path, default=None)
+    pack_ca = commands.add_parser("pack-action-coverage")
+    pack_ca.add_argument("--input", type=Path, required=True)
+    pack_ca.add_argument("--output", type=Path, required=True)
+    verify_ca = commands.add_parser("verify-action-coverage")
+    verify_ca.add_argument("--input", type=Path, required=True)
+    verify_ca.add_argument("--requested-at", default=None)
+    verify_ca.add_argument("--security", action="append", default=[])
+    verify_ca.add_argument("--window-from", default=None)
     sync_gtts = commands.add_parser("sync-external-gtts")
     sync_gtts.add_argument(
         "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
@@ -12824,6 +15007,91 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
             )
             print(json.dumps({"status": "PACKED", "output": str(target)}))
             return 0
+        if args.command == "pack-action-coverage":
+            result = pack_action_coverage(args.input, args.output)
+            print(
+                json.dumps(
+                    {
+                        "status": result["status"],
+                        "output": result["output"],
+                        "bundle_sha256": result["bundle_sha256"],
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 0
+        if args.command == "verify-action-coverage":
+            doc, file_sha = _load_action_coverage_file(args.input)
+            cutoff = (
+                _iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else datetime.now(UTC)
+            )
+            security_list: list[Security] = []
+            seen_symbols: set[str] = set()
+            for raw_security in args.security:
+                if type(raw_security) is not str:
+                    raise ReadinessError("ACTION_SECURITY_ARG_INVALID")
+                parts = raw_security.split(":")
+                if len(parts) != 3 or any(
+                    not part or part != part.strip() for part in parts
+                ):
+                    raise ReadinessError("ACTION_SECURITY_ARG_INVALID")
+                symbol, isin, series = parts
+                if symbol in seen_symbols:
+                    raise ReadinessError("ACTION_SECURITY_ARG_INVALID")
+                seen_symbols.add(symbol)
+                security_list.append(
+                    Security(
+                        symbol=symbol,
+                        isin=isin,
+                        industry="SYNTHETIC",
+                        series=series,
+                    )
+                )
+            security_map = {sec.symbol: sec for sec in security_list}
+            summary = verify_action_coverage(
+                doc,
+                securities=security_map,
+                required_symbols=sorted(security_map),
+                request_time=cutoff,
+                coverage_from=args.window_from,
+                source_bundle_sha256=file_sha,
+            )
+            if summary["chain_status"] == "VERIFIED" and not summary["blockers"]:
+                print(
+                    json.dumps(
+                        {
+                            "status": "VERIFIED",
+                            "chain_status": summary["chain_status"],
+                            "all_required_absence": summary["all_required_absence"],
+                            "releases_applied": summary["releases_applied"],
+                            "release_count_total": summary["release_count_total"],
+                            "excluded_after_cutoff": summary["excluded_after_cutoff"],
+                            "bundle_sha256": summary["bundle_sha256"],
+                            "contract_digest": summary["contract_digest"],
+                            "counts": summary["counts"],
+                        },
+                        sort_keys=True,
+                    )
+                )
+                return 0
+            print(
+                json.dumps(
+                    {
+                        "status": "BLOCKED",
+                        "error": summary["blockers"][0]
+                        if summary["blockers"]
+                        else "ACTION_COVERAGE_UNVERIFIED",
+                        "blockers": summary["blockers"],
+                        "chain_status": summary["chain_status"],
+                        "all_required_absence": summary["all_required_absence"],
+                        "counts": summary["counts"],
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 2
         if args.command == "reconcile-external-trade":
             ledger_path = (
                 args.ledger
@@ -13040,6 +15308,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 funds_statement_path=args.funds_statement,
                 rms_capture_path=args.rms_capture,
                 record=args.record,
+                action_coverage_path=args.action_coverage,
             )
             report = result["report"]
             if args.output is not None:

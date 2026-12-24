@@ -621,6 +621,46 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
     rules unchanged). All Phase 1.4 proof is synthetic; real GTT resolution,
     real settlement evidence and real persistent ledger syncs are external owner
     actions under #561 / Phase 1.8.
+- Phase 1.5 corporate-action coverage:
+  `review --action-coverage PATH`, `pack-action-coverage --input DRAFT
+  --output BUNDLE`, and `verify-action-coverage --input BUNDLE
+  [--requested-at ISO] [--security SYMBOL:ISIN:SERIES ...]
+  [--window-from DATE]` consume an owner-only `0600` JSON bundle
+  (`rotation4-action-coverage@v1`) carrying a full dated authoritative
+  `rotation4-action-source-contract@v1` (provider/scope, all 9 event types,
+  amendment/cancellation coverage, license dates/terms, watermark age and
+  publication lag) plus hash-linked snapshot/delta releases, contiguous
+  1-based pages and event-sourced `NEW`/`AMENDMENT`/`CANCELLATION` history.
+  `pack-action-coverage` deterministically builds a `0600` bundle from a
+  `rotation4-action-coverage-draft@v1` JSON draft (`PACKED`); it rejects
+  invalid contracts, keys, pagination, totals, digests, non-finite JSON,
+  secret markers or drafts that do not fold to the same chain. Per-symbol
+  outcomes are `VERIFIED_ABSENCE` (verified chain, no in-window active
+  event), `KNOWN_ACTION` (active event vetoes quantities; unsupported terms
+  or conflicting events add blockers), `RECONCILED_EVENT` (cancellation or
+  prior observation resolved with dated warnings preserved), `CONFLICT`
+  (unexplained prior observations or unresolved prior flags veto),
+  `FAILED_LOOKUP` (missing/invalid/stale/unverified chain or input),
+  `NO_MATCHING_EVENT` (prior positive-only lookup with no matching verified
+  event) and `UNSUPPORTED_IDENTITY` (identity/series not admitted).
+  `verify-action-coverage` prints `VERIFIED` and exits 0 only for a verified
+  chain with no blockers, otherwise prints `BLOCKED` with sorted blockers and
+  exits 2. Empty deltas cannot erase active events, garbage releases after
+  the cutoff are excluded from the observable prefix, prior cross-source
+  observations must be explained by chain history or remain `CONFLICT`
+  vetoes, and dated prior warnings are preserved on resolution.
+  `review --action-coverage` is read-only and fail-closed: loader-level
+  missing/unsafe/non-`0600`/schema/JSON input errors block
+  (`PRIVATE_INPUT_MISSING`/`UNSAFE_PRIVATE_INPUT`/`ACTION_COVERAGE_*`)
+  before broker/ledger access, and contract/chain errors block the review
+  through `action_coverage` blockers; `KNOWN_CORPORATE_ACTION`,
+  `ACTION_UNSUPPORTED_TERMS` or `ACTION_CONFLICTING_EVENTS` withhold plan
+  quantities. Recheck detects bundle swap/deletion during calculation. No corporate-action
+  subscription, credentials, network download, ledger mutation,
+  adjusted-price/lot/cash entitlement booking, order/GTT change or real-account
+  admission is added; public warning-only feeds remain vetoes only and real
+  admission still requires an owner-supplied dated authoritative source
+  contract and verified real releases (external #561 dependency).
 
 - Any changed economic/provenance state, stale second observation, clock
   rollback, expiry crossing or changed open quote blocks quantities with
