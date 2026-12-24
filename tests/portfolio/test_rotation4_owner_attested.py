@@ -2177,12 +2177,19 @@ def test_owner_attestation_gtt_confirmations_valid_and_backward_compatible(
     hundred = [
         {
             "rule_id": f"gtt-{index:03d}",
-            "status": ("TRIGGERED", "CANCELLED", "CANCELED", "EXPIRED")[index % 4],
+            "status": (
+                "TRIGGERED",
+                "TRIGGERED_EXECUTED",
+                "CANCELLED",
+                "CANCELED",
+                "EXPIRED",
+            )[index % 5],
         }
         for index in range(100)
     ]
     maximum = _owner_doc(tmp_path, gtt_status_confirmations=hundred)
     assert len(maximum["gtt_status_confirmations"]) == 100
+    assert maximum["gtt_status_confirmations"]["gtt-001"] == "TRIGGERED_EXECUTED"
 
 
 @pytest.mark.parametrize(
@@ -2352,15 +2359,18 @@ def test_transform_gtt_confirmation_maps_ui_triggered_executed_blank_row(tmp_pat
     raw = _raw_snapshot(gtts_rows=(_gtt_row(rule_id, ""),))
     document = _owner_doc(
         tmp_path,
-        gtt_status_confirmations=[{"rule_id": rule_id, "status": "TRIGGERED"}],
+        gtt_status_confirmations=[{"rule_id": rule_id, "status": "TRIGGERED_EXECUTED"}],
     )
     transformed = _transform(raw, document)
     assert raw.gtts.rows[0]["status"] == ""
-    assert transformed.gtts.rows[0]["status"] == "TRIGGERED"
+    assert transformed.gtts.rows[0]["status"] == "TRIGGERED_EXECUTED"
     assert transformed.gtts.rows[0]["rule_id"] == rule_id
     assert transformed.gtts.rows[0]["symbol"] == EXTERNAL
     assert readiness.verify_snapshot(transformed)["blockers"] == []
     assert readiness.verify_delivery_cash(transformed.funds)["blockers"] == []
+    assert transformed.funds.owner_attestation_gtt_confirmations == (
+        (rule_id, "TRIGGERED_EXECUTED"),
+    )
 
 
 @pytest.mark.parametrize(
@@ -2368,6 +2378,7 @@ def test_transform_gtt_confirmation_maps_ui_triggered_executed_blank_row(tmp_pat
     [
         "unknown_rule",
         "nonblank_active_status",
+        "nonblank_active_status_executed",
         "duplicate_rows",
         "mixed_atomic",
         "non_mapping_row",
@@ -2380,6 +2391,9 @@ def test_transform_gtt_confirmation_failures_leave_raw_untouched(tmp_path, case)
     elif case == "nonblank_active_status":
         rows = (_gtt_row("active-rule", "NEW"),)
         confirmations = [{"rule_id": "active-rule", "status": "TRIGGERED"}]
+    elif case == "nonblank_active_status_executed":
+        rows = (_gtt_row("active-rule", "NEW"),)
+        confirmations = [{"rule_id": "active-rule", "status": "TRIGGERED_EXECUTED"}]
     elif case == "duplicate_rows":
         rows = (
             _gtt_row("duplicate-rule", ""),
@@ -2414,7 +2428,10 @@ def test_transform_gtt_confirmation_failures_leave_raw_untouched(tmp_path, case)
     if case != "non_mapping_row":
         snapshot_blockers = readiness.verify_snapshot(transformed)["blockers"]
         assert "OWNER_ATTESTATION_GTT_CONFIRMATION_INVALID" in snapshot_blockers
-        if case == "nonblank_active_status":
+        if case in {
+            "nonblank_active_status",
+            "nonblank_active_status_executed",
+        }:
             assert transformed.gtts.rows[0]["status"] == "NEW"
         if case in {"unknown_rule", "duplicate_rows", "mixed_atomic"}:
             assert "GTT_STATUS_UNAVAILABLE" in snapshot_blockers
@@ -2732,3 +2749,165 @@ def test_strict_default_blank_gtt_row_is_not_bypassed(tmp_path):
     )
     assert proposal["status"] == "BLOCKED"
     assert "GTT_STATUS_UNAVAILABLE" in proposal["blockers"]
+
+
+def test_terminal_gtt_statuses_include_triggered_executed_and_keep_plain_triggered_child_rule():
+    expected = frozenset(
+        {
+            "TRIGGERED",
+            "TRIGGERED_EXECUTED",
+            "CANCELLED",
+            "CANCELED",
+            "EXPIRED",
+        }
+    )
+    assert expected == readiness.TERMINAL_GTT_STATUSES
+    executed = _gtt_row("gtt-executed", "TRIGGERED_EXECUTED")
+    assert readiness._gtt_row_active(executed, {}, "gtt-executed") is False
+    assert readiness._classify_gtt_transition("NEW", "TRIGGERED_EXECUTED") == (
+        "STATUS_CHANGE",
+        True,
+        "GTT_SYNC_REQUIRED",
+    )
+    plain = _gtt_row("gtt-plain", "TRIGGERED")
+    snapshot = replace(
+        _strict_snapshot(),
+        gtts=readiness.SectionRead(status="OK", rows=(executed, plain)),
+    )
+    assert readiness.verify_snapshot(snapshot)["blockers"] == []
+    reconcile = readiness._reconcile_gtts(
+        {"account_id": ACCOUNT, "external_gtts": []}, snapshot
+    )
+    assert reconcile["blockers"] == ["GTT_TRIGGER_CHILD_ORDER_UNRESOLVED"]
+
+
+def test_owner_gtt_triggered_executed_proposal_and_review_no_child_order(tmp_path):
+    case = tmp_path / "executed"
+    case.mkdir(mode=0o700)
+    rule_id = "gtt-ui-triggered-executed-rule"
+    setup = _owner_setup(
+        case,
+        doc_overrides={
+            "gtt_status_confirmations": [
+                {"rule_id": rule_id, "status": "TRIGGERED_EXECUTED"}
+            ]
+        },
+        gtts_rows=(_gtt_row(rule_id, ""),),
+    )
+    assert setup["proposal"]["status"] == "AWAITING_OWNER_CONFIRMATION"
+    assert setup["proposal"]["blockers"] == []
+    assert setup["proposal"]["external_gtts"][0]["status"] == "TRIGGERED_EXECUTED"
+    assert setup["ledger"]["external_gtts"][0]["status"] == "TRIGGERED_EXECUTED"
+    assert setup["ledger"]["orders"] == []
+    assert setup["ledger"].get("trades", []) == []
+    evidence = _evidence()
+    result = readiness.run_private_review(
+        setup["root"],
+        ledger_path=setup["ledger_path"],
+        now=NOW,
+        owner_attestation_path=setup["owner_path"],
+        snapshot_reader=setup["reader"],
+        market_builder=lambda **_kwargs: evidence,
+    )
+    report = result["report"]
+    assert report["assessment_status"] == "OWNER_ATTESTED_REVIEW"
+    assert report["blockers"] == []
+    assert "GTT_TRIGGER_CHILD_ORDER_UNRESOLVED" not in report["blockers"]
+    assert "GTT_STATUS_UNAVAILABLE" not in report["blockers"]
+    assert "GTT_STATUS_UNKNOWN" not in report["blockers"]
+    assert "OWNER_ATTESTED_GTT_CONFIRMATIONS:1" in report["warnings"]
+    assert report["external_gtts"][0]["status"] == "TRIGGERED_EXECUTED"
+    assert report["gtt_reconciliation"]["blockers"] == []
+    rule = report["gtt_reconciliation"]["rules"][0]
+    assert rule["broker_status"] == "TRIGGERED_EXECUTED"
+    assert rule["classification"] == "MATCHED"
+    assert rule["child_order_id"] is None
+
+    no_ledger = readiness.run_private_review(
+        setup["root"],
+        ledger_path=setup["root"] / "missing-ledger.json",
+        now=NOW,
+        owner_attestation_path=setup["owner_path"],
+        snapshot_reader=setup["reader"],
+        market_builder=lambda **_kwargs: evidence,
+    )
+    no_ledger_report = no_ledger["report"]
+    assert no_ledger["ledger_loaded"] is False
+    assert no_ledger_report["assessment_status"] == "BLOCKED"
+    assert "OPENING_LEDGER_MISSING" in no_ledger_report["blockers"]
+    assert not any(
+        blocker.startswith("GTT_") for blocker in no_ledger_report["blockers"]
+    )
+    assert "OWNER_ATTESTED_GTT_CONFIRMATIONS:1" in no_ledger_report["warnings"]
+    assert no_ledger_report["manual_entry_table"] == []
+
+
+def test_owner_gtt_plain_triggered_still_requires_child_order_when_empty(tmp_path):
+    case = tmp_path / "plain-triggered"
+    case.mkdir(mode=0o700)
+    rule_id = "gtt-plain-triggered-rule"
+    setup = _owner_setup(
+        case,
+        doc_overrides={
+            "gtt_status_confirmations": [{"rule_id": rule_id, "status": "TRIGGERED"}]
+        },
+        gtts_rows=(_gtt_row(rule_id, ""),),
+    )
+    assert setup["proposal"]["status"] == "AWAITING_OWNER_CONFIRMATION"
+    assert setup["ledger"]["external_gtts"][0]["status"] == "TRIGGERED"
+    result = readiness.run_private_review(
+        setup["root"],
+        ledger_path=setup["ledger_path"],
+        now=NOW,
+        owner_attestation_path=setup["owner_path"],
+        snapshot_reader=setup["reader"],
+        market_builder=lambda **_kwargs: _evidence(),
+    )
+    report = result["report"]
+    assert report["assessment_status"] == "BLOCKED"
+    assert "GTT_TRIGGER_CHILD_ORDER_UNRESOLVED" in report["blockers"]
+    assert report["manual_entry_table"] == []
+    rule = report["gtt_reconciliation"]["rules"][0]
+    assert rule["broker_status"] == "TRIGGERED"
+    assert rule["child_order_id"] is None
+
+    strict_snapshot = replace(
+        _strict_snapshot(),
+        gtts=readiness.SectionRead(
+            status="OK", rows=(_gtt_row("strict-gtt", "TRIGGERED"),)
+        ),
+    )
+    ledger, _path = _strict_ledger(tmp_path)
+    strict_reconcile = readiness.reconcile_ledger_to_snapshot(ledger, strict_snapshot)
+    assert "GTT_TRIGGER_CHILD_ORDER_UNRESOLVED" in strict_reconcile["blockers"]
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        "TRIGGERED & EXECUTED",
+        "TRIGGERED EXECUTED",
+        "triggered_executed",
+        "TRIGGERED_EXECUTED ",
+        "TRIGGERED_EXECUTED_EXTRA",
+        "TRIGGERED&EXECUTED",
+        "TRIGGERED_EXECUTED@",
+    ],
+)
+def test_owner_attestation_rejects_ui_literal_and_unknown_executed_statuses(
+    tmp_path, status
+):
+    sentinel = "SECRET-TRIGGERED-RULE-ID"
+    path = _write_owner_private(
+        tmp_path,
+        _attestation_doc(
+            gtt_status_confirmations=[{"rule_id": sentinel, "status": status}]
+        ),
+        name="bad-triggered-status.json",
+    )
+    with pytest.raises(readiness.ReadinessError) as excinfo:
+        readiness._load_owner_attestation(path, now=NOW)
+    assert excinfo.value.code == "OWNER_ATTESTATION_INVALID"
+    assert str(excinfo.value) == "OWNER_ATTESTATION_INVALID"
+    assert sentinel not in str(excinfo.value)
+    assert "TRIGGERED" not in str(excinfo.value)
