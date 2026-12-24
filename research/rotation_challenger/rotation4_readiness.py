@@ -83,7 +83,9 @@ QUOTE_STATUS_MAX_COMPRESSED_BYTES = 4_000_000
 QUOTE_STATUS_MAX_DECOMPRESSED_BYTES = 50_000_000
 TERMINAL_ORDER_STATES = {"REJECTED", "CANCELLED", "COMPLETE", "FILLED", "EXPIRED"}
 ACTIVE_GTT_STATUSES = frozenset({"NEW"})
-TERMINAL_GTT_STATUSES = frozenset({"CANCELLED", "CANCELED", "TRIGGERED", "EXPIRED"})
+TERMINAL_GTT_STATUSES = frozenset(
+    {"CANCELLED", "CANCELED", "TRIGGERED", "TRIGGERED_EXECUTED", "EXPIRED"}
+)
 _LEDGER_OPEN_ORDER_STATES = frozenset({"ACKNOWLEDGED", "UNKNOWN", "PARTIALLY_FILLED"})
 _SYNCABLE_GTT_STATUSES = frozenset({"NEW"}) | TERMINAL_GTT_STATUSES
 _BROKER_OPEN_ORDER_STATUSES = frozenset(
@@ -503,6 +505,13 @@ class FundsSnapshot:
     statement_date: str | None = None
     evidence_schema: str | None = None
     evidence_errors: tuple[str, ...] = ()
+    owner_attestation: bool = False
+    owner_attestation_reference: str | None = None
+    owner_attestation_digest: str | None = None
+    owner_attestation_reserve_bps: int | None = None
+    owner_attestation_attested_at: str | None = None
+    owner_attestation_gtt_confirmations: tuple[tuple[str, str], ...] = ()
+    owner_attestation_gtt_confirmations_digest: str | None = None
 
     def __repr__(self) -> str:
         return "FundsSnapshot(<redacted>)"
@@ -511,7 +520,41 @@ class FundsSnapshot:
         """Economic and provenance state without observation timestamps."""
         payload = dict(self.__dict__)
         payload.pop("observed_at", None)
+        if not _owner_attestation_provenance_active(self):
+            for field in _OWNER_ATTESTATION_PROVENANCE_FIELDS:
+                payload.pop(field, None)
         return payload
+
+
+_OWNER_ATTESTATION_PROVENANCE_FIELDS = (
+    "owner_attestation",
+    "owner_attestation_reference",
+    "owner_attestation_digest",
+    "owner_attestation_reserve_bps",
+    "owner_attestation_attested_at",
+    "owner_attestation_gtt_confirmations",
+    "owner_attestation_gtt_confirmations_digest",
+)
+
+
+def _owner_attestation_provenance_active(funds: FundsSnapshot) -> bool:
+    return bool(
+        funds.owner_attestation
+        or funds.owner_attestation_reference is not None
+        or funds.owner_attestation_digest is not None
+        or funds.owner_attestation_reserve_bps is not None
+        or funds.owner_attestation_attested_at is not None
+        or funds.owner_attestation_gtt_confirmations
+        or funds.owner_attestation_gtt_confirmations_digest is not None
+    )
+
+
+def _funds_digest_payload(funds: FundsSnapshot) -> dict[str, Any]:
+    payload = dict(funds.__dict__)
+    if not _owner_attestation_provenance_active(funds):
+        for field in _OWNER_ATTESTATION_PROVENANCE_FIELDS:
+            payload.pop(field, None)
+    return payload
 
 
 @dataclass(frozen=True, repr=False)
@@ -551,7 +594,7 @@ class BrokerSnapshot:
             {
                 "account_id": self.account_id,
                 "observed_at": self.observed_at.isoformat(),
-                "funds": self.funds.__dict__,
+                "funds": _funds_digest_payload(self.funds),
                 "sections": self._state_payload()["sections"],
             }
         )
@@ -673,6 +716,39 @@ _RMS_CAPTURE_SCHEMA = "rotation4-rms-capture@v1"
 _RMS_CAPTURE_KEYS = frozenset(
     {"schema", "account_id", "client_code", "retrieved_at", "response"}
 )
+_OWNER_ATTESTATION_SCHEMA = "rotation4-owner-attestation@v1"
+_OWNER_ATTESTATION_REQUIRED_KEYS = frozenset(
+    {
+        "schema",
+        "account_id",
+        "confirmed_by",
+        "attested_at",
+        "reference",
+        "cash_reserve_bps",
+        "attested_utilised_payout_paise",
+        "accept_null_utilised_as_zero",
+        "accept_warning_only_action_coverage",
+    }
+)
+_OWNER_ATTESTATION_KEYS = _OWNER_ATTESTATION_REQUIRED_KEYS | {
+    "gtt_status_confirmations"
+}
+_OWNER_BASE_GUARD_FIELDS = (
+    "availableintradaypayin",
+    "availablelimitmargin",
+    "collateral",
+    "m2mrealized",
+    "m2munrealized",
+    "utiliseddebits",
+)
+_OWNER_NULLABLE_GUARD_FIELDS = (
+    "utilisedspan",
+    "utilisedoptionpremium",
+    "utilisedholdingsales",
+    "utilisedexposure",
+    "utilisedturnover",
+)
+_OWNER_RMS_STATUSES = frozenset({"PRESENT", "MISSING", "NULL", "BLANK", "INVALID"})
 _MAX_STATEMENT_AMOUNT_PAISE = 10**14
 _STATEMENT_AMOUNT_FIELDS = ("withdrawable", *_NON_RMS_COMPONENTS)
 _STATEMENT_PAYOUT_STATUSES = frozenset({"NONE", "PENDING", "COMPLETED", "CANCELLED"})
@@ -1061,6 +1137,17 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
     blockers.extend(attested_blockers)
     if funds.component_inclusion is not None:
         payout_inclusion = inclusion.get("payout")
+        if (
+            funds.owner_attestation is True
+            and payout_amount is not None
+            and type(payout_amount) is int
+            and payout_amount > 0
+            and payout_inclusion is None
+        ):
+            payout_inclusion = "NEITHER"
+            payout_resolved_note = (
+                "payout_resolved_already_reflected_in_reported_fields"
+            )
     elif (
         funds.evidence_schema in {None, _FUNDS_EVIDENCE_V1}
         and funds.component_inclusion is None
@@ -6254,8 +6341,63 @@ def reference_volatility_state(returns: Sequence[float]) -> str | None:
     return "elevated" if stdev(window[-20:]) > stdev(window) else "calm"
 
 
+def _action_warning_basis(warnings: Sequence[Any]) -> bool:
+    return any(
+        isinstance(warning, str) and bool(warning.strip()) for warning in warnings
+    )
+
+
+def _accepted_action_status(
+    check: ActionCheck, action_current: bool, known_action: bool
+) -> tuple[str | None, str]:
+    if known_action:
+        return "KNOWN_CORPORATE_ACTION", "KNOWN_ACTION"
+    if not action_current:
+        return "ACTION_CHECK_STALE", "STALE"
+    if check.coverage in {"WARNINGS_ONLY", "MISSING"} and _action_warning_basis(
+        check.warnings
+    ):
+        return None, "WARNINGS_ONLY_ACCEPTED"
+    if check.coverage != "VERIFIED":
+        return "ACTION_COVERAGE_UNVERIFIED", "COVERAGE_UNVERIFIED"
+    return None, "VERIFIED_ABSENCE"
+
+
+def _action_check_status(
+    check: ActionCheck,
+    security: Security,
+    checked_date: date,
+    request_date: date,
+    accept_warning_only_action_coverage: bool,
+) -> tuple[str | None, str]:
+    if check.isin != security.isin:
+        return "ACTION_IDENTITY_UNVERIFIED", "IDENTITY_UNVERIFIED"
+    action_current = checked_date >= request_date
+    if action_current and checked_date > request_date:
+        return "ACTION_CHECK_FUTURE_DATED", "FUTURE_DATED"
+    known_action = bool(
+        check.events
+        or check.unsupported_terms
+        or check.revision
+        or check.cancelled_revision
+    )
+    if accept_warning_only_action_coverage:
+        return _accepted_action_status(check, action_current, known_action)
+    if check.coverage != "VERIFIED":
+        return "ACTION_COVERAGE_UNVERIFIED", "COVERAGE_UNVERIFIED"
+    if known_action:
+        return "KNOWN_CORPORATE_ACTION", "KNOWN_ACTION"
+    if not action_current:
+        return "ACTION_CHECK_STALE", "STALE"
+    return None, "VERIFIED_ABSENCE"
+
+
 def _validate_action_checks(
-    scan: SessionScan, required_symbols: set[str], request_date: date
+    scan: SessionScan,
+    required_symbols: set[str],
+    request_date: date,
+    *,
+    accept_warning_only_action_coverage: bool = False,
 ) -> tuple[list[str], dict[str, Any]]:
     blockers: list[str] = []
     rows: dict[str, Any] = {}
@@ -6288,41 +6430,22 @@ def _validate_action_checks(
             "unsupported_terms": list(check.unsupported_terms),
         }
         try:
-            action_current = (
-                _date_parse(check.checked_through, "action checked_through")
-                >= request_date
-            )
+            checked_date = _date_parse(check.checked_through, "action checked_through")
         except ReadinessError:
             blockers.append("ACTION_CHECK_DATE_INVALID")
             row["status"] = "INVALID_DATE"
             rows[symbol] = row
             continue
-        if check.isin != security.isin:
-            blockers.append("ACTION_IDENTITY_UNVERIFIED")
-            row["status"] = "IDENTITY_UNVERIFIED"
-        elif (
-            action_current
-            and _date_parse(check.checked_through, "action checked_through")
-            > request_date
-        ):
-            blockers.append("ACTION_CHECK_FUTURE_DATED")
-            row["status"] = "FUTURE_DATED"
-        elif check.coverage != "VERIFIED":
-            blockers.append("ACTION_COVERAGE_UNVERIFIED")
-            row["status"] = "COVERAGE_UNVERIFIED"
-        elif (
-            check.events
-            or check.unsupported_terms
-            or check.revision
-            or check.cancelled_revision
-        ):
-            blockers.append("KNOWN_CORPORATE_ACTION")
-            row["status"] = "KNOWN_ACTION"
-        elif not action_current:
-            blockers.append("ACTION_CHECK_STALE")
-            row["status"] = "STALE"
-        else:
-            row["status"] = "VERIFIED_ABSENCE"
+        blocker, status = _action_check_status(
+            check,
+            security,
+            checked_date,
+            request_date,
+            accept_warning_only_action_coverage,
+        )
+        if blocker is not None:
+            blockers.append(blocker)
+        row["status"] = status
         rows[symbol] = row
     return sorted(set(blockers)), rows
 
@@ -6423,6 +6546,7 @@ def verify_market_evidence(  # noqa: C901
     *,
     required_symbols: set[str] | None = None,
     admit_recovered_reference: bool = False,
+    accept_warning_only_action_coverage: bool = False,
 ) -> dict[str, Any]:
     request_time = _now_aware(evidence.request_time, "request_time")
     blockers: list[str] = list(evidence.evidence_blockers)
@@ -6615,7 +6739,10 @@ def verify_market_evidence(  # noqa: C901
                 if volatility_state is None:
                     blockers.append("REFERENCE_HISTORY_INSUFFICIENT")
         action_blockers, action_rows = _validate_action_checks(
-            scan, required, request_time.astimezone(IST).date()
+            scan,
+            required,
+            request_time.astimezone(IST).date(),
+            accept_warning_only_action_coverage=accept_warning_only_action_coverage,
         )
         blockers.extend(action_blockers)
         quote_rows: dict[str, Any] = {}
@@ -6643,6 +6770,20 @@ def verify_market_evidence(  # noqa: C901
             for symbol, row in action_rows.items()
             if row.get("status") != "VERIFIED_ABSENCE"
         )
+        accepted_action_rows = {
+            symbol: row
+            for symbol, row in action_rows.items()
+            if row.get("status") == "WARNINGS_ONLY_ACCEPTED"
+        }
+        if accept_warning_only_action_coverage and accepted_action_rows:
+            warnings.append("OWNER_ATTESTED_ACTION_COVERAGE")
+            for symbol, row in sorted(accepted_action_rows.items()):
+                warnings.append(f"WARNINGS_ONLY_ACCEPTED:{symbol}")
+                warnings.extend(
+                    f"WARNINGS_ONLY_ACCEPTED:{symbol}:{warning}"
+                    for warning in row.get("warnings", [])
+                    if isinstance(warning, str) and warning.strip()
+                )
     else:
         action_rows = {}
         quote_rows = {}
@@ -7429,6 +7570,7 @@ def _recheck_blockers(  # noqa: C901
     *,
     required_symbols: set[str],
     admit_recovered_reference: bool = False,
+    accept_warning_only_action_coverage: bool = False,
 ) -> list[str]:
     """Separate economic/identity state equality from observation timestamps.
 
@@ -7563,6 +7705,7 @@ def _recheck_blockers(  # noqa: C901
             second_evidence,
             required_symbols=required_symbols,
             admit_recovered_reference=admit_recovered_reference,
+            accept_warning_only_action_coverage=accept_warning_only_action_coverage,
         )
     except ReadinessError:
         blockers.append("RECHECK_OBSERVATION_INVALID")
@@ -7582,6 +7725,7 @@ def run_review(  # noqa: C901
     recheck: Callable[[], tuple[BrokerSnapshot, MarketEvidence]] | None = None,
     action_coverage: Mapping[str, Any] | None = None,
     admit_recovered_reference: bool = False,
+    accept_warning_only_action_coverage: bool = False,
 ) -> dict[str, Any]:
     """Produce a timestamped read-only review.  No state changes are performed here."""
     now = _now_aware(request_time, "request_time")
@@ -7656,6 +7800,7 @@ def run_review(  # noqa: C901
         evidence,
         required_symbols=required_symbols,
         admit_recovered_reference=admit_recovered_reference,
+        accept_warning_only_action_coverage=accept_warning_only_action_coverage,
     )
     blockers = sorted(
         set(request_blockers) | set(reconcile["blockers"]) | set(market["blockers"])
@@ -7691,10 +7836,13 @@ def run_review(  # noqa: C901
         active_key = str(allocation_phase)
         active_book = ledger["allocations"][active_key]
         holdings = _ledger_strategy_holdings_for(ledger, active_key)
+        accepted_statuses = {"VERIFIED_ABSENCE"}
+        if accept_warning_only_action_coverage:
+            accepted_statuses.add("WARNINGS_ONLY_ACCEPTED")
         veto = {
             symbol
             for symbol in set(holdings) | set(scan.shortlist)
-            if (action_rows.get(symbol) or {}).get("status") != "VERIFIED_ABSENCE"
+            if (action_rows.get(symbol) or {}).get("status") not in accepted_statuses
         }
         pending_buys: Counter[str] = Counter()
         pending_sells: Counter[str] = Counter()
@@ -7829,6 +7977,8 @@ def run_review(  # noqa: C901
             second_snapshot, second_evidence = recheck()
         except ReadinessError as exc:
             recheck_issues = sorted({"RECHECK_FAILED", f"RECHECK_FAILED_{exc.code}"})
+            if exc.code == "OWNER_ATTESTATION_CHANGED":
+                recheck_issues = sorted({*recheck_issues, "OWNER_ATTESTATION_CHANGED"})
             blockers.extend(recheck_issues)
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
             recheck_issues = ["RECHECK_FAILED"]
@@ -7842,6 +7992,9 @@ def run_review(  # noqa: C901
                 second_evidence,
                 required_symbols=required_symbols,
                 admit_recovered_reference=admit_recovered_reference,
+                accept_warning_only_action_coverage=(
+                    accept_warning_only_action_coverage
+                ),
             )
             blockers.extend(recheck_issues)
         if second_snapshot is not None:
@@ -7935,6 +8088,17 @@ def run_review(  # noqa: C901
         ]
     blockers = sorted(set(blockers))
     blocked = bool(blockers)
+    owner_attestation_active = _owner_attestation_provenance_active(snapshot.funds)
+    owner_attestation_summary = _owner_attestation_report_summary(snapshot.funds)
+    owner_attestation_warnings = _owner_attestation_warnings(
+        snapshot.funds, action_rows
+    )
+    if blocked:
+        assessment_status = "BLOCKED"
+    elif owner_attestation_active:
+        assessment_status = "OWNER_ATTESTED_REVIEW"
+    else:
+        assessment_status = "VERIFIED_REVIEW"
     allocation_key = str(allocation_phase) if allocation_phase is not None else None
     strategy_rows: list[dict[str, Any]] = []
     external_rows: list[dict[str, Any]] = []
@@ -8104,7 +8268,7 @@ def run_review(  # noqa: C901
         "orders_submitted": 0,
         "account_id": ledger["account_id"],
         "account_mode": ledger.get("account_mode", "SHARED"),
-        "assessment_status": "BLOCKED" if blocked else "VERIFIED_REVIEW",
+        "assessment_status": assessment_status,
         "blockers": blockers,
         "ranking_session": scan.session if scan else None,
         "ranking_receipt": scan.receipt if scan else None,
@@ -8173,6 +8337,7 @@ def run_review(  # noqa: C901
         "warnings": sorted(
             set(market.get("warnings", []))
             | set(reconcile["snapshot_check"].get("warnings", []))
+            | owner_attestation_warnings
         ),
         "evidence_checklist": [
             *reconcile["snapshot_check"].get("checklist", []),
@@ -8215,6 +8380,8 @@ def run_review(  # noqa: C901
     }
     if evidence.action_coverage is not None:
         report["action_coverage"] = evidence.action_coverage
+    if owner_attestation_summary is not None:
+        report["owner_attestation"] = owner_attestation_summary
     report["report_digest"] = canonical_digest(report)
     report["review_id"] = report["report_digest"][:16]
     report["status"] = report["assessment_status"]
@@ -10467,6 +10634,10 @@ def _blocked_private_report(  # noqa: C901
         order_reconciliation,
         settlement_reconciliation,
     )
+    owner_attestation_summary = _owner_attestation_report_summary(snapshot.funds)
+    owner_attestation_warnings = _owner_attestation_warnings(
+        snapshot.funds, market.get("action_rows", {})
+    )
     report: dict[str, Any] = {
         "schema": REPORT_SCHEMA,
         "policy_version": POLICY_VERSION,
@@ -10535,6 +10706,7 @@ def _blocked_private_report(  # noqa: C901
             set(market.get("warnings", []))
             | set(evidence.evidence_warnings)
             | set(snapshot_check.get("warnings", []))
+            | owner_attestation_warnings
         ),
         "evidence_checklist": [
             *snapshot_check.get("checklist", []),
@@ -10551,6 +10723,8 @@ def _blocked_private_report(  # noqa: C901
     }
     if evidence.action_coverage is not None:
         report["action_coverage"] = evidence.action_coverage
+    if owner_attestation_summary is not None:
+        report["owner_attestation"] = owner_attestation_summary
     report["report_digest"] = canonical_digest(report)
     report["review_id"] = report["report_digest"][:16]
     report["status"] = "BLOCKED"
@@ -11164,6 +11338,399 @@ def _normalized_client_code(value: Any) -> tuple[str | None, bool]:
     return None, False
 
 
+def _owner_attestation_reference_now(now: datetime | None) -> datetime:
+    if now is None:
+        return datetime.now(UTC)
+    try:
+        return _now_aware(now, "owner attestation now")
+    except ReadinessError:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID") from None
+
+
+def _owner_attestation_attested_at(value: Any, now: datetime) -> str:
+    if not isinstance(value, str):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    try:
+        parsed = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID") from None
+    if parsed.utcoffset() is None or parsed > now + timedelta(seconds=1):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    return value
+
+
+def _owner_attestation_gtt_confirmation(item: Any) -> tuple[str, str]:
+    if not isinstance(item, dict) or set(item) != {"rule_id", "status"}:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    rule_id = item["rule_id"]
+    status = item["status"]
+    if not _valid_ref_text(rule_id, 200):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    if not isinstance(status, str) or status not in TERMINAL_GTT_STATUSES:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    return rule_id, status
+
+
+def _owner_attestation_gtt_confirmations(
+    document: Mapping[str, Any],
+) -> dict[str, str]:
+    if "gtt_status_confirmations" not in document:
+        return {}
+    raw = document["gtt_status_confirmations"]
+    if type(raw) is not list or len(raw) > 100:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    normalized: dict[str, str] = {}
+    for item in raw:
+        rule_id, status = _owner_attestation_gtt_confirmation(item)
+        if rule_id in normalized:
+            raise ReadinessError("OWNER_ATTESTATION_INVALID")
+        normalized[rule_id] = status
+    return dict(sorted(normalized.items()))
+
+
+def _owner_attestation_validated(document: Any, now: datetime) -> dict[str, Any]:
+    if not isinstance(document, dict) or not (
+        _OWNER_ATTESTATION_REQUIRED_KEYS <= set(document) <= _OWNER_ATTESTATION_KEYS
+    ):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    if document.get("schema") != _OWNER_ATTESTATION_SCHEMA:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    account_id = document["account_id"]
+    if not _valid_local_account_id(account_id):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    for field in ("confirmed_by", "reference"):
+        if not _valid_ref_text(document[field], 200):
+            raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    attested_at = _owner_attestation_attested_at(document["attested_at"], now)
+    reserve_bps = document["cash_reserve_bps"]
+    if type(reserve_bps) is not int or not 0 <= reserve_bps <= 9999:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    payout = document["attested_utilised_payout_paise"]
+    if type(payout) is not int or not 0 <= payout <= 10**14:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    for flag in (
+        "accept_null_utilised_as_zero",
+        "accept_warning_only_action_coverage",
+    ):
+        if document[flag] is not True:
+            raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    confirmations = _owner_attestation_gtt_confirmations(document)
+    return {
+        "schema": _OWNER_ATTESTATION_SCHEMA,
+        "account_id": account_id,
+        "confirmed_by": document["confirmed_by"],
+        "attested_at": attested_at,
+        "reference": document["reference"],
+        "cash_reserve_bps": reserve_bps,
+        "attested_utilised_payout_paise": payout,
+        "accept_null_utilised_as_zero": True,
+        "accept_warning_only_action_coverage": True,
+        "gtt_status_confirmations": confirmations,
+        "gtt_status_confirmations_digest": canonical_digest(
+            sorted(confirmations.items())
+        ),
+    }
+
+
+def _owner_attestation_reload(
+    path: Path, now: datetime, prior_reads: int
+) -> dict[str, Any]:
+    try:
+        return _load_owner_attestation(path, now=now)
+    except ReadinessError:
+        if prior_reads > 0:
+            raise ReadinessError("OWNER_ATTESTATION_CHANGED") from None
+        raise
+
+
+def _load_owner_attestation(
+    path: Path, *, now: datetime | None = None
+) -> dict[str, Any]:
+    """Load one strict owner-private rotation4-owner-attestation@v1 file."""
+    reference_now = _owner_attestation_reference_now(now)
+    try:
+        raw, digest = _read_private_bytes_input(Path(path), "owner attestation")
+    except (ReadinessError, OSError, ValueError, TypeError):
+        raise ReadinessError("OWNER_ATTESTATION_UNSAFE") from None
+    try:
+        document = _parse_json_strict(
+            raw, "OWNER_ATTESTATION_INVALID", "OWNER_ATTESTATION_INVALID"
+        )
+        validated = _owner_attestation_validated(document, reference_now)
+    except ReadinessError:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID") from None
+    return {**validated, "digest": digest}
+
+
+def _owner_rms_entries_well_formed(rms: Any) -> bool:
+    if not isinstance(rms, Mapping) or set(rms) != set(_RMS_FIELD_NAMES):
+        return False
+    for entry in rms.values():
+        if not (
+            isinstance(entry, tuple)
+            and len(entry) == 2
+            and entry[0] in _OWNER_RMS_STATUSES
+        ):
+            return False
+        if entry[1] is not None and type(entry[1]) is not int:
+            return False
+    return True
+
+
+def _owner_base_guard_ok(rms: Mapping[str, Any]) -> bool:
+    return all(
+        rms[field][0] == "PRESENT" and type(rms[field][1]) is int and rms[field][1] == 0
+        for field in _OWNER_BASE_GUARD_FIELDS
+    )
+
+
+def _owner_nullable_guard_ok(rms: Mapping[str, Any]) -> bool:
+    for field in _OWNER_NULLABLE_GUARD_FIELDS:
+        status, value = rms[field]
+        if status == "PRESENT":
+            if type(value) is not int or value != 0:
+                return False
+        elif status not in {"NULL", "MISSING", "BLANK"}:
+            return False
+    return True
+
+
+def _owner_positions_clear(snapshot: BrokerSnapshot) -> bool:
+    for row in snapshot.positions.rows:
+        if not isinstance(row, Mapping):
+            return False
+        quantity = row.get("quantity", 0)
+        if type(quantity) is not int or quantity != 0:
+            return False
+    return True
+
+
+def _owner_cash_guard_ok(funds: FundsSnapshot, rms_well_formed: bool, rms: Any) -> bool:
+    if funds.provider_status != "OK":
+        return False
+    available = funds.available_paise
+    net = funds.net_paise
+    if type(available) is not int or available < 0 or type(net) is not int or net < 0:
+        return False
+    if not rms_well_formed:
+        return True
+    available_entry = rms["availablecash"]
+    net_entry = rms["net"]
+    return (
+        available_entry[0] == "PRESENT"
+        and available_entry[1] == available
+        and net_entry[0] == "PRESENT"
+        and net_entry[1] == net
+    )
+
+
+def _owner_payout_guard_ok(
+    funds: FundsSnapshot,
+    rms_well_formed: bool,
+    rms: Any,
+    attested_payout: int,
+) -> bool:
+    payout = funds.utilised_payout_paise
+    if type(payout) is not int or payout < 0 or payout != attested_payout:
+        return False
+    if not rms_well_formed:
+        return True
+    status, value = rms["utilisedpayout"]
+    return status == "PRESENT" and type(value) is int and value == attested_payout
+
+
+def _owner_gtt_confirmation_pairs(
+    attestation: Mapping[str, Any],
+) -> tuple[tuple[str, str], ...] | None:
+    if "gtt_status_confirmations" not in attestation:
+        return ()
+    raw = attestation["gtt_status_confirmations"]
+    if not isinstance(raw, Mapping):
+        return None
+    pairs: list[tuple[str, str]] = []
+    for rule_id, status in raw.items():
+        if not _valid_ref_text(rule_id, 200):
+            return None
+        if not isinstance(status, str) or status not in TERMINAL_GTT_STATUSES:
+            return None
+        pairs.append((rule_id, status))
+    return tuple(sorted(pairs))
+
+
+def _owner_blank_gtt_status(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _owner_gtt_confirmation_snapshot(
+    snapshot: BrokerSnapshot, attestation: Mapping[str, Any]
+) -> tuple[BrokerSnapshot, bool]:
+    pairs = _owner_gtt_confirmation_pairs(attestation)
+    if pairs is None:
+        return snapshot, True
+    if not pairs:
+        return snapshot, False
+    rows = list(snapshot.gtts.rows)
+    wanted = {rule_id for rule_id, _status in pairs}
+    matches: dict[str, list[int]] = defaultdict(list)
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = row.get("rule_id")
+        if isinstance(rule_id, str) and rule_id in wanted:
+            matches[rule_id].append(index)
+    for rule_id, status in pairs:
+        indices = matches.get(rule_id, [])
+        if len(indices) != 1:
+            return snapshot, True
+        index = indices[0]
+        row = rows[index]
+        if not _owner_blank_gtt_status(row.get("status")):
+            return snapshot, True
+        updated_row = dict(row)
+        updated_row["status"] = status
+        rows[index] = updated_row
+    new_section = replace(snapshot.gtts, rows=tuple(rows))
+    return replace(snapshot, gtts=new_section), False
+
+
+def _owner_attestation_provenance(
+    attestation: Mapping[str, Any], *, applied: bool
+) -> dict[str, Any]:
+    pairs = _owner_gtt_confirmation_pairs(attestation) or ()
+    return {
+        "owner_attestation": applied,
+        "owner_attestation_reference": attestation["reference"],
+        "owner_attestation_digest": attestation["digest"],
+        "owner_attestation_reserve_bps": attestation["cash_reserve_bps"],
+        "owner_attestation_attested_at": attestation["attested_at"],
+        "owner_attestation_gtt_confirmations": pairs,
+        "owner_attestation_gtt_confirmations_digest": canonical_digest(pairs),
+    }
+
+
+def _owner_attestation_failure_snapshot(
+    snapshot: BrokerSnapshot,
+    attestation: Mapping[str, Any],
+    blockers: Iterable[str],
+) -> BrokerSnapshot:
+    raw = snapshot.funds
+    errors = tuple(sorted(set(raw.evidence_errors or ()) | set(blockers)))
+    updated = _owner_attestation_provenance(attestation, applied=False)
+    updated["evidence_errors"] = errors
+    return replace(snapshot, funds=replace(raw, **updated))
+
+
+def _owner_attestation_guard_blockers(
+    snapshot: BrokerSnapshot,
+    attestation: Mapping[str, Any],
+) -> set[str]:
+    raw = snapshot.funds
+    rms = raw.rms_fields
+    rms_well_formed = _owner_rms_entries_well_formed(rms)
+    blockers: set[str] = set()
+    if snapshot.account_id != attestation["account_id"]:
+        blockers.add("OWNER_ATTESTATION_ACCOUNT_MISMATCH")
+    if not _owner_cash_guard_ok(raw, rms_well_formed, rms):
+        blockers.add("OWNER_ATTESTATION_CASH_INVALID")
+    if not rms_well_formed or not (
+        _owner_base_guard_ok(rms) and _owner_nullable_guard_ok(rms)
+    ):
+        blockers.add("OWNER_ATTESTATION_GUARD_FAILED")
+    if not _owner_positions_clear(snapshot):
+        blockers.add("OWNER_ATTESTATION_GUARD_FAILED")
+    if not _owner_payout_guard_ok(
+        raw,
+        rms_well_formed,
+        rms,
+        attestation["attested_utilised_payout_paise"],
+    ):
+        blockers.add("OWNER_ATTESTATION_PAYOUT_CHANGED")
+    return blockers
+
+
+def _apply_owner_attestation(
+    snapshot: BrokerSnapshot, attestation: Mapping[str, Any]
+) -> BrokerSnapshot:
+    """Apply the owner-attested usable-cash policy to one fresh raw read."""
+    raw = snapshot.funds
+    blockers = _owner_attestation_guard_blockers(snapshot, attestation)
+    confirmed_snapshot, gtt_confirmation_invalid = _owner_gtt_confirmation_snapshot(
+        snapshot, attestation
+    )
+    if gtt_confirmation_invalid:
+        blockers.add("OWNER_ATTESTATION_GTT_CONFIRMATION_INVALID")
+    if blockers:
+        return _owner_attestation_failure_snapshot(snapshot, attestation, blockers)
+    ceiling = min(raw.available_paise, raw.net_paise)
+    reserve = (ceiling * attestation["cash_reserve_bps"] + 9999) // 10000
+    usable = ceiling - reserve
+    if usable <= 0:
+        return _owner_attestation_failure_snapshot(
+            snapshot,
+            attestation,
+            {"OWNER_ATTESTATION_RESERVE_EXHAUSTS_CASH"},
+        )
+    payout = attestation["attested_utilised_payout_paise"]
+    reference = attestation["reference"]
+    normalized_rms = {
+        **raw.rms_fields,
+        **dict.fromkeys(_OWNER_NULLABLE_GUARD_FIELDS, ("PRESENT", 0)),
+    }
+    updated = {
+        "rms_fields": normalized_rms,
+        "withdrawable_paise": usable,
+        "component_inclusion": {},
+        "component_attested_paise": {"payout": payout} if payout > 0 else None,
+        "payout_status": "COMPLETED" if payout > 0 else "NONE",
+        "payout_resolved": payout > 0,
+        "payout_reference": reference if payout > 0 else None,
+        "statement_reference": reference,
+        "statement_date": None,
+        "semantics": None,
+        "evidence_schema": None,
+        "evidence_errors": (),
+        **_owner_attestation_provenance(attestation, applied=True),
+    }
+    return replace(confirmed_snapshot, funds=replace(raw, **updated))
+
+
+def _owner_attestation_report_summary(
+    funds: FundsSnapshot,
+) -> dict[str, Any] | None:
+    if not _owner_attestation_provenance_active(funds):
+        return None
+    return {
+        "applied": bool(funds.owner_attestation),
+        "cash_reserve_bps": funds.owner_attestation_reserve_bps,
+        "reference": funds.owner_attestation_reference,
+        "attested_at": funds.owner_attestation_attested_at,
+        "digest": funds.owner_attestation_digest,
+    }
+
+
+def _owner_attestation_warnings(
+    funds: FundsSnapshot, action_rows: Mapping[str, Any]
+) -> set[str]:
+    if not _owner_attestation_provenance_active(funds):
+        return set()
+    warnings = {"OWNER_ATTESTED_FUNDS_MODE"}
+    if funds.owner_attestation_reserve_bps is not None:
+        warnings.add(
+            f"OWNER_ATTESTED_CASH_RESERVE_BPS:{funds.owner_attestation_reserve_bps}"
+        )
+    if any(
+        isinstance(row, Mapping) and row.get("status") == "WARNINGS_ONLY_ACCEPTED"
+        for row in action_rows.values()
+    ):
+        warnings.add("OWNER_ATTESTED_ACTION_COVERAGE")
+    if funds.owner_attestation is True and funds.owner_attestation_gtt_confirmations:
+        warnings.add(
+            "OWNER_ATTESTED_GTT_CONFIRMATIONS:"
+            f"{len(funds.owner_attestation_gtt_confirmations)}"
+        )
+    return warnings
+
+
 def build_rms_capture_document(
     raw_response: Any,
     *,
@@ -11682,10 +12249,21 @@ def run_private_review(  # noqa: C901
     expected_client_code: str | None = None,
     action_coverage_path: Path | None = None,
     admit_recovered_reference: bool = False,
+    owner_attestation_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run the real on-demand private review against registered read-only evidence."""
     stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
     cap_path = Path(rms_capture_path) if rms_capture_path is not None else None
+    owner_path = (
+        Path(owner_attestation_path) if owner_attestation_path is not None else None
+    )
+    if owner_path is not None and (
+        funds_evidence_path is not None
+        or stmt_path is not None
+        or cap_path is not None
+        or action_coverage_path is not None
+    ):
+        raise ReadinessError("OWNER_ATTESTATION_SOURCE_CONFLICT")
     if funds_evidence_path is not None and (
         stmt_path is not None or cap_path is not None
     ):
@@ -11696,6 +12274,17 @@ def run_private_review(  # noqa: C901
     root = _validate_private_data_root(root)
     if now is not None:
         _now_aware(now, "request_time")
+    owner_attestation = (
+        _load_owner_attestation(
+            owner_path, now=now if now is not None else datetime.now(UTC)
+        )
+        if owner_path is not None
+        else None
+    )
+    owner_accept_warnings = bool(
+        owner_attestation is not None
+        and owner_attestation["accept_warning_only_action_coverage"]
+    )
     funds_path = Path(funds_evidence_path) if funds_evidence_path is not None else None
     if funds_path is not None:
         _load_funds_evidence(funds_path)
@@ -11757,10 +12346,40 @@ def run_private_review(  # noqa: C901
     )
     reader = snapshot_reader or _default_private_snapshot_reader
     builder = market_builder or build_real_market_evidence
+    owner_reads = 0
+    owner_seen_digest: str | None = None
 
     def read_pair() -> tuple[BrokerSnapshot, MarketEvidence]:
+        nonlocal owner_reads, owner_seen_digest
         observed_at = now if now is not None else datetime.now(UTC)
-        if not statement_mode:
+        if owner_path is not None:
+            owner_before = _owner_attestation_reload(
+                owner_path, observed_at, owner_reads
+            )
+            raw_snapshot = reader(root, observed_at, account_id)
+            owner_after = _owner_attestation_reload(
+                owner_path, observed_at, owner_reads
+            )
+            if owner_before["digest"] != owner_after["digest"] or (
+                owner_seen_digest is not None
+                and owner_after["digest"] != owner_seen_digest
+            ):
+                raise ReadinessError("OWNER_ATTESTATION_CHANGED")
+            owner_seen_digest = owner_after["digest"]
+            owner_reads += 1
+            snapshot = _apply_owner_attestation(raw_snapshot, owner_after)
+            evidence = builder(
+                root=root,
+                ledger_symbols=ledger_symbols,
+                now=now,
+                admit_recovered_reference=admit_recovered_reference,
+            )
+            owner_final = _owner_attestation_reload(
+                owner_path, observed_at, owner_reads
+            )
+            if owner_final["digest"] != owner_after["digest"]:
+                raise ReadinessError("OWNER_ATTESTATION_CHANGED")
+        elif not statement_mode:
             resolution = (
                 _load_funds_evidence(funds_path) if funds_path is not None else None
             )
@@ -11835,6 +12454,7 @@ def run_private_review(  # noqa: C901
             evidence,
             required_symbols=required,
             admit_recovered_reference=admit_recovered_reference,
+            accept_warning_only_action_coverage=owner_accept_warnings,
         )
         blockers: set[str] = {
             "OPENING_LEDGER_MISSING",
@@ -11849,6 +12469,8 @@ def run_private_review(  # noqa: C901
             second_snapshot, second_evidence = read_pair()
         except ReadinessError as exc:
             recheck_issues = sorted({"RECHECK_FAILED", f"RECHECK_FAILED_{exc.code}"})
+            if exc.code == "OWNER_ATTESTATION_CHANGED":
+                recheck_issues = sorted({*recheck_issues, "OWNER_ATTESTATION_CHANGED"})
             blockers.update(recheck_issues)
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
             recheck_issues = ["RECHECK_FAILED"]
@@ -11862,6 +12484,7 @@ def run_private_review(  # noqa: C901
                 second_evidence,
                 required_symbols=required,
                 admit_recovered_reference=admit_recovered_reference,
+                accept_warning_only_action_coverage=owner_accept_warnings,
             )
             blockers.update(recheck_issues)
         new_check = _refreshed_snapshot_check(
@@ -11899,6 +12522,7 @@ def run_private_review(  # noqa: C901
         cost_bps=cost_bps,
         recheck=recheck,
         admit_recovered_reference=admit_recovered_reference,
+        accept_warning_only_action_coverage=owner_accept_warnings,
     )
     record_status = None
     if record:
@@ -12998,6 +13622,7 @@ def run_opening_proposal(  # noqa: C901
     expected_client_code: str | None = None,
     account_mode: str = "SHARED",
     transition_from_ledger_path: Path | None = None,
+    owner_attestation_path: Path | None = None,
 ) -> dict[str, Any]:
     """Read the registered account once and show a proposed opening inventory."""
     if account_mode not in {"SHARED", "DEDICATED"}:
@@ -13029,6 +13654,13 @@ def run_opening_proposal(  # noqa: C901
         }
     stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
     cap_path = Path(rms_capture_path) if rms_capture_path is not None else None
+    owner_path = (
+        Path(owner_attestation_path) if owner_attestation_path is not None else None
+    )
+    if owner_path is not None and (
+        funds_evidence_path is not None or stmt_path is not None or cap_path is not None
+    ):
+        raise ReadinessError("OWNER_ATTESTATION_SOURCE_CONFLICT")
     if funds_evidence_path is not None and (
         stmt_path is not None or cap_path is not None
     ):
@@ -13037,6 +13669,11 @@ def run_opening_proposal(  # noqa: C901
     root = _validate_private_data_root(root)
     clock = now if now is not None else datetime.now(UTC)
     _now_aware(clock, "request_time")
+    owner_initial = (
+        _load_owner_attestation(owner_path, now=clock)
+        if owner_path is not None
+        else None
+    )
     funds_evidence = (
         _load_funds_evidence(Path(funds_evidence_path))
         if funds_evidence_path is not None and not statement_mode
@@ -13066,6 +13703,14 @@ def run_opening_proposal(  # noqa: C901
             raise ReadinessError("OPENING_SESSION_UNVERIFIED")
     _date_parse(opening_session, "opening_session")
     snapshot = reader(root, clock, expected)
+    if owner_path is not None:
+        try:
+            owner_current = _load_owner_attestation(owner_path, now=clock)
+        except ReadinessError:
+            raise ReadinessError("OWNER_ATTESTATION_CHANGED") from None
+        if owner_initial is None or owner_current["digest"] != owner_initial["digest"]:
+            raise ReadinessError("OWNER_ATTESTATION_CHANGED")
+        snapshot = _apply_owner_attestation(snapshot, owner_current)
     if statement_mode:
         verifier = client_code_verifier
         if verifier is None and snapshot_reader is None:
@@ -15463,6 +16108,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     opening.add_argument("--funds-evidence", type=Path)
     opening.add_argument("--funds-statement", type=Path)
     opening.add_argument("--rms-capture", type=Path)
+    opening.add_argument("--owner-attestation", type=Path)
     opening.add_argument("--requested-at")
     opening.add_argument("--output", type=Path)
     opening.add_argument("--account-mode", default="SHARED")
@@ -15499,6 +16145,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     review_command.add_argument("--funds-evidence", type=Path)
     review_command.add_argument("--funds-statement", type=Path)
     review_command.add_argument("--rms-capture", type=Path)
+    review_command.add_argument("--owner-attestation", type=Path)
     review_command.add_argument("--output", type=Path)
     review_command.add_argument("--record", action="store_true")
     review_command.add_argument("--action-coverage", type=Path, default=None)
@@ -15795,6 +16442,12 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
             )
             return 0
         if args.command == "opening-proposal":
+            if args.owner_attestation is not None and (
+                args.funds_evidence is not None
+                or args.funds_statement is not None
+                or args.rms_capture is not None
+            ):
+                raise ReadinessError("OWNER_ATTESTATION_SOURCE_CONFLICT")
             proposal = run_opening_proposal(
                 args.data_root,
                 opening_session=args.opening_session,
@@ -15809,6 +16462,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 else None,
                 account_mode=args.account_mode,
                 transition_from_ledger_path=args.transition_from_ledger,
+                owner_attestation_path=args.owner_attestation,
             )
             print(
                 json.dumps(
@@ -15855,6 +16509,13 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
             )
             return 0
         if args.command == "review":
+            if args.owner_attestation is not None and (
+                args.funds_evidence is not None
+                or args.funds_statement is not None
+                or args.rms_capture is not None
+                or args.action_coverage is not None
+            ):
+                raise ReadinessError("OWNER_ATTESTATION_SOURCE_CONFLICT")
             requested = (
                 _iso_parse(args.requested_at, "requested_at")
                 if args.requested_at
@@ -15872,6 +16533,7 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 record=args.record,
                 action_coverage_path=args.action_coverage,
                 admit_recovered_reference=args.admit_recovered_reference,
+                owner_attestation_path=args.owner_attestation,
             )
             report = result["report"]
             if args.output is not None:
