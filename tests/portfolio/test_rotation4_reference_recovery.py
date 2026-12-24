@@ -397,7 +397,7 @@ class SyntheticFixture:
             daily = doc["records"]["daily"]
             payload = [float(CAPITAL), *(float(row[1]) for row in daily)]
             return preview.digest(payload)
-        except (KeyError, IndexError, TypeError, ValueError):
+        except (KeyError, IndexError, OverflowError, TypeError, ValueError):
             return self.nav_digests[extra]
 
     def sync_manifests(self) -> None:
@@ -678,6 +678,24 @@ TRIAL_MANIFEST_EDITS = [
         "set",
         NAN,
         id="nan-daily-extra",
+    ),
+    pytest.param(
+        ("results", 0, "daily", "extra_round_trip_bps"),
+        "set",
+        False,
+        id="daily-extra-bool",
+    ),
+    pytest.param(
+        ("results", 0, "daily", "extra_round_trip_bps"),
+        "set",
+        0.0,
+        id="daily-extra-float",
+    ),
+    pytest.param(
+        ("results", 1, "daily", "extra_round_trip_bps"),
+        "set",
+        25.0,
+        id="daily-extra-25-float",
     ),
 ]
 
@@ -1425,6 +1443,166 @@ def test_recovery_and_cli_are_read_only(
     assert _invoke_main(["--data-root", str(synthetic.root)], monkeypatch) == 0
     capsys.readouterr()
     assert _snapshot_tree(tmp_path) == before
+
+
+def _write_huge_int_account(
+    synthetic: SyntheticFixture, field: str, value: int
+) -> None:
+    doc = synthetic.docs[0]
+    if field == "capital":
+        doc["records"]["capital"] = value
+    else:
+        doc["records"]["daily"][10][1] = value
+    synthetic.write_account(0, doc)
+    synthetic.sync_manifests()
+
+
+HUGE_INT_CASES = [
+    pytest.param("capital", 10**400, id="huge-capital-int"),
+    pytest.param("nav", 10**400, id="huge-nav-int"),
+]
+
+
+@pytest.mark.parametrize(("field", "value"), HUGE_INT_CASES)
+def test_huge_integer_capital_and_nav_rejected(
+    synthetic: SyntheticFixture, field: str, value: int
+) -> None:
+    _write_huge_int_account(synthetic, field, value)
+    _assert_error("REFERENCE_RECOVERY_CAPTURE_INVALID", synthetic.root)
+
+
+@pytest.mark.parametrize(("field", "value"), HUGE_INT_CASES)
+def test_cli_huge_integer_capital_and_nav_blocked(
+    synthetic: SyntheticFixture,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    field: str,
+    value: int,
+) -> None:
+    _write_huge_int_account(synthetic, field, value)
+    capsys.readouterr()
+    assert _invoke_main(["--data-root", str(synthetic.root)], monkeypatch) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    lines = captured.out.splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0]) == {
+        "status": "BLOCKED",
+        "error": "REFERENCE_RECOVERY_CAPTURE_INVALID",
+    }
+    combined = captured.out + captured.err
+    assert "OverflowError" not in combined
+    assert "REFERENCE_RECOVERY_FAILED" not in combined
+    assert str(value) not in combined
+
+
+def _write_extreme_nav_transition(
+    synthetic: SyntheticFixture, opening: float, closing: float
+) -> None:
+    doc = synthetic.docs[0]
+    doc["records"]["daily"][-2][1] = opening
+    doc["records"]["daily"][-1][1] = closing
+    synthetic.write_account(0, doc)
+    synthetic.sync_manifests()
+
+
+EXTREME_TRANSITIONS = [
+    pytest.param(1e20, 1.0, id="return-minus-one-1e20"),
+    pytest.param(1e308, 5e-324, id="return-minus-one-1e308"),
+    pytest.param(5e-324, 1.7e308, id="return-overflow"),
+]
+
+
+@pytest.mark.parametrize(("opening", "closing"), EXTREME_TRANSITIONS)
+def test_extreme_finite_nav_transitions_rejected(
+    synthetic: SyntheticFixture, opening: float, closing: float
+) -> None:
+    _write_extreme_nav_transition(synthetic, opening, closing)
+    _assert_error("REFERENCE_RECOVERY_DECISION_MISMATCH", synthetic.root)
+
+
+@pytest.mark.parametrize(("opening", "closing"), EXTREME_TRANSITIONS)
+def test_cli_extreme_finite_nav_transitions_blocked(
+    synthetic: SyntheticFixture,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    opening: float,
+    closing: float,
+) -> None:
+    _write_extreme_nav_transition(synthetic, opening, closing)
+    capsys.readouterr()
+    assert _invoke_main(["--data-root", str(synthetic.root)], monkeypatch) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    lines = captured.out.splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0]) == {
+        "status": "BLOCKED",
+        "error": "REFERENCE_RECOVERY_DECISION_MISMATCH",
+    }
+    combined = captured.out + captured.err
+    assert "RECOVERED" not in combined
+    assert "REFERENCE_RECOVERY_FAILED" not in combined
+    assert "AttributeError" not in combined
+    assert "OverflowError" not in combined
+    assert "Traceback" not in combined
+
+
+@pytest.mark.parametrize("call", ["fstat", "read"])
+def test_capture_descriptor_oserror_mapped_to_unsafe(
+    synthetic: SyntheticFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    call: str,
+) -> None:
+    closed: list[int] = []
+    real_close = os.close
+
+    def failing(*_args: object) -> object:
+        raise OSError("secret descriptor failure")
+
+    def record_close(fd: int) -> None:
+        closed.append(fd)
+        real_close(fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(recovery.os, call, failing)
+        patch.setattr(recovery.os, "close", record_close)
+        _assert_error("REFERENCE_RECOVERY_CAPTURE_UNSAFE", synthetic.root)
+    assert len(closed) == 1
+
+
+@pytest.mark.parametrize("mode", ["raise", "unserializable"])
+def test_cli_summary_failure_falls_back_sanitized(
+    synthetic: SyntheticFixture,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+) -> None:
+    def broken_summary(_result: dict) -> dict:
+        if mode == "raise":
+            raise RuntimeError("secret /private/accounts.json 424242")
+        return {"status": "RECOVERED", "secret": object()}
+
+    monkeypatch.setattr(recovery, "_cli_summary", broken_summary)
+    capsys.readouterr()
+    assert _invoke_main(["--data-root", str(synthetic.root)], monkeypatch) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    lines = captured.out.splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0]) == {
+        "status": "BLOCKED",
+        "error": "REFERENCE_RECOVERY_FAILED",
+    }
+    combined = captured.out + captured.err
+    for forbidden in (
+        "secret",
+        "424242",
+        "accounts.json",
+        "Traceback",
+        "TypeError",
+    ):
+        assert forbidden not in combined
 
 
 def test_recovery_module_does_not_import_readiness_admission() -> None:
