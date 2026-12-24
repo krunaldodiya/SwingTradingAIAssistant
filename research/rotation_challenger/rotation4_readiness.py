@@ -508,6 +508,8 @@ class FundsSnapshot:
     owner_attestation_digest: str | None = None
     owner_attestation_reserve_bps: int | None = None
     owner_attestation_attested_at: str | None = None
+    owner_attestation_gtt_confirmations: tuple[tuple[str, str], ...] = ()
+    owner_attestation_gtt_confirmations_digest: str | None = None
 
     def __repr__(self) -> str:
         return "FundsSnapshot(<redacted>)"
@@ -528,6 +530,8 @@ _OWNER_ATTESTATION_PROVENANCE_FIELDS = (
     "owner_attestation_digest",
     "owner_attestation_reserve_bps",
     "owner_attestation_attested_at",
+    "owner_attestation_gtt_confirmations",
+    "owner_attestation_gtt_confirmations_digest",
 )
 
 
@@ -538,6 +542,8 @@ def _owner_attestation_provenance_active(funds: FundsSnapshot) -> bool:
         or funds.owner_attestation_digest is not None
         or funds.owner_attestation_reserve_bps is not None
         or funds.owner_attestation_attested_at is not None
+        or funds.owner_attestation_gtt_confirmations
+        or funds.owner_attestation_gtt_confirmations_digest is not None
     )
 
 
@@ -709,7 +715,7 @@ _RMS_CAPTURE_KEYS = frozenset(
     {"schema", "account_id", "client_code", "retrieved_at", "response"}
 )
 _OWNER_ATTESTATION_SCHEMA = "rotation4-owner-attestation@v1"
-_OWNER_ATTESTATION_KEYS = frozenset(
+_OWNER_ATTESTATION_REQUIRED_KEYS = frozenset(
     {
         "schema",
         "account_id",
@@ -722,6 +728,9 @@ _OWNER_ATTESTATION_KEYS = frozenset(
         "accept_warning_only_action_coverage",
     }
 )
+_OWNER_ATTESTATION_KEYS = _OWNER_ATTESTATION_REQUIRED_KEYS | {
+    "gtt_status_confirmations"
+}
 _OWNER_BASE_GUARD_FIELDS = (
     "availableintradaypayin",
     "availablelimitmargin",
@@ -11348,8 +11357,39 @@ def _owner_attestation_attested_at(value: Any, now: datetime) -> str:
     return value
 
 
+def _owner_attestation_gtt_confirmation(item: Any) -> tuple[str, str]:
+    if not isinstance(item, dict) or set(item) != {"rule_id", "status"}:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    rule_id = item["rule_id"]
+    status = item["status"]
+    if not _valid_ref_text(rule_id, 200):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    if not isinstance(status, str) or status not in TERMINAL_GTT_STATUSES:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    return rule_id, status
+
+
+def _owner_attestation_gtt_confirmations(
+    document: Mapping[str, Any],
+) -> dict[str, str]:
+    if "gtt_status_confirmations" not in document:
+        return {}
+    raw = document["gtt_status_confirmations"]
+    if type(raw) is not list or len(raw) > 100:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    normalized: dict[str, str] = {}
+    for item in raw:
+        rule_id, status = _owner_attestation_gtt_confirmation(item)
+        if rule_id in normalized:
+            raise ReadinessError("OWNER_ATTESTATION_INVALID")
+        normalized[rule_id] = status
+    return dict(sorted(normalized.items()))
+
+
 def _owner_attestation_validated(document: Any, now: datetime) -> dict[str, Any]:
-    if not isinstance(document, dict) or set(document) != set(_OWNER_ATTESTATION_KEYS):
+    if not isinstance(document, dict) or not (
+        _OWNER_ATTESTATION_REQUIRED_KEYS <= set(document) <= _OWNER_ATTESTATION_KEYS
+    ):
         raise ReadinessError("OWNER_ATTESTATION_INVALID")
     if document.get("schema") != _OWNER_ATTESTATION_SCHEMA:
         raise ReadinessError("OWNER_ATTESTATION_INVALID")
@@ -11372,6 +11412,7 @@ def _owner_attestation_validated(document: Any, now: datetime) -> dict[str, Any]
     ):
         if document[flag] is not True:
             raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    confirmations = _owner_attestation_gtt_confirmations(document)
     return {
         "schema": _OWNER_ATTESTATION_SCHEMA,
         "account_id": account_id,
@@ -11382,6 +11423,10 @@ def _owner_attestation_validated(document: Any, now: datetime) -> dict[str, Any]
         "attested_utilised_payout_paise": payout,
         "accept_null_utilised_as_zero": True,
         "accept_warning_only_action_coverage": True,
+        "gtt_status_confirmations": confirmations,
+        "gtt_status_confirmations_digest": canonical_digest(
+            sorted(confirmations.items())
+        ),
     }
 
 
@@ -11492,15 +11537,72 @@ def _owner_payout_guard_ok(
     return status == "PRESENT" and type(value) is int and value == attested_payout
 
 
+def _owner_gtt_confirmation_pairs(
+    attestation: Mapping[str, Any],
+) -> tuple[tuple[str, str], ...] | None:
+    if "gtt_status_confirmations" not in attestation:
+        return ()
+    raw = attestation["gtt_status_confirmations"]
+    if not isinstance(raw, Mapping):
+        return None
+    pairs: list[tuple[str, str]] = []
+    for rule_id, status in raw.items():
+        if not _valid_ref_text(rule_id, 200):
+            return None
+        if not isinstance(status, str) or status not in TERMINAL_GTT_STATUSES:
+            return None
+        pairs.append((rule_id, status))
+    return tuple(sorted(pairs))
+
+
+def _owner_blank_gtt_status(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _owner_gtt_confirmation_snapshot(
+    snapshot: BrokerSnapshot, attestation: Mapping[str, Any]
+) -> tuple[BrokerSnapshot, bool]:
+    pairs = _owner_gtt_confirmation_pairs(attestation)
+    if pairs is None:
+        return snapshot, True
+    if not pairs:
+        return snapshot, False
+    rows = list(snapshot.gtts.rows)
+    wanted = {rule_id for rule_id, _status in pairs}
+    matches: dict[str, list[int]] = defaultdict(list)
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = row.get("rule_id")
+        if isinstance(rule_id, str) and rule_id in wanted:
+            matches[rule_id].append(index)
+    for rule_id, status in pairs:
+        indices = matches.get(rule_id, [])
+        if len(indices) != 1:
+            return snapshot, True
+        index = indices[0]
+        row = rows[index]
+        if not _owner_blank_gtt_status(row.get("status")):
+            return snapshot, True
+        updated_row = dict(row)
+        updated_row["status"] = status
+        rows[index] = updated_row
+    new_section = replace(snapshot.gtts, rows=tuple(rows))
+    return replace(snapshot, gtts=new_section), False
+
+
 def _owner_attestation_provenance(
     attestation: Mapping[str, Any], *, applied: bool
 ) -> dict[str, Any]:
+    pairs = _owner_gtt_confirmation_pairs(attestation) or ()
     return {
         "owner_attestation": applied,
         "owner_attestation_reference": attestation["reference"],
         "owner_attestation_digest": attestation["digest"],
         "owner_attestation_reserve_bps": attestation["cash_reserve_bps"],
         "owner_attestation_attested_at": attestation["attested_at"],
+        "owner_attestation_gtt_confirmations": pairs,
+        "owner_attestation_gtt_confirmations_digest": canonical_digest(pairs),
     }
 
 
@@ -11550,6 +11652,11 @@ def _apply_owner_attestation(
     """Apply the owner-attested usable-cash policy to one fresh raw read."""
     raw = snapshot.funds
     blockers = _owner_attestation_guard_blockers(snapshot, attestation)
+    confirmed_snapshot, gtt_confirmation_invalid = _owner_gtt_confirmation_snapshot(
+        snapshot, attestation
+    )
+    if gtt_confirmation_invalid:
+        blockers.add("OWNER_ATTESTATION_GTT_CONFIRMATION_INVALID")
     if blockers:
         return _owner_attestation_failure_snapshot(snapshot, attestation, blockers)
     ceiling = min(raw.available_paise, raw.net_paise)
@@ -11582,7 +11689,7 @@ def _apply_owner_attestation(
         "evidence_errors": (),
         **_owner_attestation_provenance(attestation, applied=True),
     }
-    return replace(snapshot, funds=replace(raw, **updated))
+    return replace(confirmed_snapshot, funds=replace(raw, **updated))
 
 
 def _owner_attestation_report_summary(
@@ -11614,6 +11721,11 @@ def _owner_attestation_warnings(
         for row in action_rows.values()
     ):
         warnings.add("OWNER_ATTESTED_ACTION_COVERAGE")
+    if funds.owner_attestation is True and funds.owner_attestation_gtt_confirmations:
+        warnings.add(
+            "OWNER_ATTESTED_GTT_CONFIRMATIONS:"
+            f"{len(funds.owner_attestation_gtt_confirmations)}"
+        )
     return warnings
 
 
