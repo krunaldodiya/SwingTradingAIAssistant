@@ -646,14 +646,16 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
   `verify-action-coverage` prints `VERIFIED` and exits 0 only for a verified
   chain with no blockers, otherwise prints `BLOCKED` with sorted blockers and
   exits 2. Empty deltas cannot erase active events, garbage releases after
-  the cutoff are excluded from the observable prefix, and prior cross-source
-  warnings/observations must be explained by chain history or remain
-  `CONFLICT` vetoes. `review --action-coverage` is read-only and fail-closed
-  before broker/ledger access: `KNOWN_CORPORATE_ACTION`,
+  the cutoff are excluded from the observable prefix, prior cross-source
+  observations must be explained by chain history or remain `CONFLICT`
+  vetoes, and dated prior warnings are preserved on resolution.
+  `review --action-coverage` is read-only and fail-closed: loader-level
+  missing/unsafe/non-`0600`/schema/JSON input errors block
+  (`PRIVATE_INPUT_MISSING`/`UNSAFE_PRIVATE_INPUT`/`ACTION_COVERAGE_*`)
+  before broker/ledger access, and contract/chain errors block the review
+  through `action_coverage` blockers; `KNOWN_CORPORATE_ACTION`,
   `ACTION_UNSUPPORTED_TERMS` or `ACTION_CONFLICTING_EVENTS` withhold plan
-  quantities; missing/invalid/non-`0600` inputs block
-  (`PRIVATE_INPUT_MISSING`/`UNSAFE_PRIVATE_INPUT`/`ACTION_COVERAGE_*`);
-  recheck detects bundle swap/deletion during calculation. No corporate-action
+  quantities. Recheck detects bundle swap/deletion during calculation. No corporate-action
   subscription, credentials, network download, ledger mutation,
   adjusted-price/lot/cash entitlement booking, order/GTT change or real-account
   admission is added; public warning-only feeds remain vetoes only and real
