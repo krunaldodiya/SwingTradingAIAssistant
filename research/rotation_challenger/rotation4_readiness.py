@@ -13915,14 +13915,25 @@ def _verify_action_coverage_impl(  # noqa: C901
         total = _action_bundle_total(bundle)
         per_symbol: dict[str, dict[str, Any]] = {}
         for sym in per_symbols_keys:
+            sec = securities.get(sym) if securities_is_mapping else None
+            row_isin = (
+                sec.isin
+                if isinstance(sec, Security) and type(sec.isin) is str
+                else None
+            )
+            row_series = (
+                sec.series
+                if isinstance(sec, Security) and type(sec.series) is str
+                else None
+            )
             prior = _action_prior_for_symbol(prior_checks, sym)
             prior_warnings = list(prior.warnings) if prior is not None else []
             prior_observations = list(prior.events) if prior is not None else []
             unsupported = _action_sorted_prior_terms(prior)
             per_symbol[sym] = _action_report_row(
                 symbol=sym,
-                isin=None,
-                series=None,
+                isin=row_isin,
+                series=row_series,
                 outcome="FAILED_LOOKUP",
                 detail="ACTION_REQUIRED_INPUT_INVALID",
                 verified_absence=False,
