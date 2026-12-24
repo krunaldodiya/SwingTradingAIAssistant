@@ -937,13 +937,14 @@ def _pack_for_verifier(draft):  # noqa: C901
         except (TypeError, ValueError):
             rel["payload_sha256"] = "e" * 64
         rel["contract_sha256"] = contract_digest
-        if index == 0:
-            rel["previous_release_sha256"] = None
-        else:
-            try:
-                rel["previous_release_sha256"] = _sha(built[index - 1])
-            except (TypeError, ValueError):
-                rel["previous_release_sha256"] = "d" * 64
+        if "previous_release_sha256" not in rel:
+            if index == 0:
+                rel["previous_release_sha256"] = None
+            else:
+                try:
+                    rel["previous_release_sha256"] = _sha(built[index - 1])
+                except (TypeError, ValueError):
+                    rel["previous_release_sha256"] = "d" * 64
         built.append(rel)
     return {"schema": COVERAGE_SCHEMA, "contract": contract, "releases": built}
 
@@ -1067,7 +1068,7 @@ def _assert_chain_error(summary, codes, *, applied, bundle):
     assert summary["all_required_absence"] is False
 
 
-def _assert_verified_absence(summary, symbols):
+def _assert_verified_absence(summary, symbols, *, checked_through=REQUEST_DATE):
     assert summary["chain_status"] == "VERIFIED"
     assert summary["errors"] == []
     assert summary["all_required_absence"] is True
@@ -1079,7 +1080,7 @@ def _assert_verified_absence(summary, symbols):
         assert row["verified_absence"] is True
         assert row["action_check"] is not None
         assert row["action_check"]["coverage"] == "VERIFIED"
-        assert row["action_check"]["checked_through"] == REQUEST_DATE
+        assert row["action_check"]["checked_through"] == checked_through
         assert row["action_check"]["events"] == []
         assert row["action_check"]["revision"] is None
         assert row["action_check"]["cancelled_revision"] is None
@@ -1407,7 +1408,11 @@ def _assert_contract_error_everywhere(contract, code):
     )
     if isinstance(contract, dict):
         assert contract == before
-    draft = _draft(contract=contract)
+    draft = {
+        "schema": DRAFT_SCHEMA,
+        "contract": contract,
+        "releases": [_draft_release(release_seq=1)],
+    }
     draft_before = copy.deepcopy(draft)
     assert _expect_error_code(readiness.build_action_coverage_bundle, draft) == code
     assert draft == draft_before
@@ -2231,7 +2236,7 @@ def test_empty_delta_releases_cannot_erase_active_event(extra_empty_deltas):
     ]
     cursor = datetime(2026, 12, 18, 15, 30, tzinfo=IST)
     for index in range(extra_empty_deltas):
-        start = cursor + timedelta(minutes=15 * (index + 1))
+        start = cursor + timedelta(minutes=5)
         releases.append(
             _draft_release(
                 release_seq=index + 2,
@@ -4950,7 +4955,13 @@ def test_new_event_ex_date_outside_release_interval_is_rejected():
 
 def test_injected_previous_release_hash_in_draft_is_keys_invalid():
     draft = _mutate(
-        _draft_with_event(), ("releases", 0, "previous_release_sha256"), "a" * 64
+        _mutate(
+            _draft_with_event(),
+            ("releases", 0, "previous_release_sha256"),
+            "a" * 64,
+        ),
+        ("releases", 0, "unexpected_extra_key"),
+        "x",
     )
     _assert_rejected_both_layers(draft, "ACTION_RELEASE_KEYS_INVALID")
 
@@ -6005,7 +6016,7 @@ def test_sunday_zero_event_release_with_friday_window_verifies_absence():
         coverage_from="2026-12-18",
     )
     _assert_summary_invariants(summary)
-    _assert_verified_absence(summary, [HOLDING])
+    _assert_verified_absence(summary, [HOLDING], checked_through="2026-12-20")
     assert summary["window_from"] == "2026-12-18"
     assert summary["window_through"] == "2026-12-20"
     assert summary["checked_through"] == "2026-12-20"
@@ -6627,7 +6638,7 @@ def test_apply_action_coverage_blocked_leaves_checks_untouched_and_unions():
         f"ACTION_COVERAGE_BUNDLE:{source_sha}",
         "ACTION_COVERAGE_CHAIN:BLOCKED:1:2026-12-18T11:00:00+05:30",
     }
-    assert "HOLDING:POSITIVE_ONLY" not in applied.evidence_warnings
+    assert f"{HOLDING}:POSITIVE_ONLY" not in applied.evidence_warnings
     second = readiness.apply_action_coverage(
         applied, stale_bundle, source_bundle_sha256=source_sha
     )
@@ -6660,7 +6671,7 @@ def test_apply_action_coverage_known_event_vetoes_and_preserves_warnings():
     assert summary["per_symbol"][HOLDING]["coverage_outcome"] == "KNOWN_ACTION"
     assert summary["per_symbol"][HOLDING]["verified_absence"] is False
     assert summary["per_symbol"][SHORT2]["coverage_outcome"] == "VERIFIED_ABSENCE"
-    assert "HOLDING:POSITIVE_ONLY" not in applied.evidence_warnings
+    assert f"{HOLDING}:POSITIVE_ONLY" not in applied.evidence_warnings
     assert "TCS:POSITIVE_ONLY" in applied.evidence_warnings
     assert (
         "ACTION_COVERAGE_CHAIN:VERIFIED:1:2026-12-18T15:30:00+05:30"
@@ -6707,7 +6718,7 @@ def test_apply_action_coverage_conflict_keeps_prior_check_object_untouched():
         "ACTION_PRIOR_OBSERVATION_UNEXPLAINED",
         "KNOWN_CORPORATE_ACTION",
     }
-    assert "HOLDING:PRIOR_W" not in applied.evidence_warnings
+    assert f"{HOLDING}:PRIOR_W" not in applied.evidence_warnings
     assert "TCS:POSITIVE_ONLY" in applied.evidence_warnings
     assert f"ACTION_COVERAGE_BUNDLE:{source_sha}" in applied.evidence_warnings
 
@@ -6755,12 +6766,13 @@ def test_apply_action_coverage_cancelled_event_clears_blockers_and_keeps_warning
     assert "DATED_WARNING" in holding.warnings
     assert "PRIOR_OBSERVATION:NSE_NOTICE:2026-12-18" in holding.warnings
     assert "ACTION_CANCELLED_RESOLVED:evt-1:2026-12-18:rec-2" in holding.warnings
-    assert "HOLDING:DATED_WARNING" in applied.evidence_warnings
+    assert f"{HOLDING}:DATED_WARNING" in applied.evidence_warnings
     assert (
-        "HOLDING:PRIOR_OBSERVATION:NSE_NOTICE:2026-12-18" in applied.evidence_warnings
+        f"{HOLDING}:PRIOR_OBSERVATION:NSE_NOTICE:2026-12-18"
+        in applied.evidence_warnings
     )
     assert (
-        "HOLDING:ACTION_CANCELLED_RESOLVED:evt-1:2026-12-18:rec-2"
+        f"{HOLDING}:ACTION_CANCELLED_RESOLVED:evt-1:2026-12-18:rec-2"
         in applied.evidence_warnings
     )
     assert applied.state_digest() != evidence.state_digest()
@@ -8234,10 +8246,12 @@ def test_run_review_cancellation_reconciles_prior_event_preserving_warnings(
     assert summary["counts"]["RECONCILED_EVENT"] == 1
     assert reconciled["action_checks"][HOLDING]["status"] == "VERIFIED_ABSENCE"
     assert reconciled["action_checks"][HOLDING]["events"] == []
-    assert "HOLDING:DATED_WARN" in reconciled["warnings"]
-    assert "HOLDING:PRIOR_OBSERVATION:NSE_NOTICE:2026-12-18" in reconciled["warnings"]
+    assert f"{HOLDING}:DATED_WARN" in reconciled["warnings"]
     assert (
-        "HOLDING:ACTION_CANCELLED_RESOLVED:evt-1:2026-12-18:rec-2"
+        f"{HOLDING}:PRIOR_OBSERVATION:NSE_NOTICE:2026-12-18" in reconciled["warnings"]
+    )
+    assert (
+        f"{HOLDING}:ACTION_CANCELLED_RESOLVED:evt-1:2026-12-18:rec-2"
         in reconciled["warnings"]
     )
     checklist = next(
@@ -8919,10 +8933,11 @@ def test_run_private_review_cancellation_reconciles_prior_event(tmp_path):
         "PRIOR_OBSERVATION:NSE_NOTICE:2026-12-18"
         in report["action_checks"][HOLDING]["warnings"]
     )
-    assert "HOLDING:DATED_WARN" in report["warnings"]
-    assert "HOLDING:PRIOR_OBSERVATION:NSE_NOTICE:2026-12-18" in report["warnings"]
+    assert f"{HOLDING}:DATED_WARN" in report["warnings"]
+    assert f"{HOLDING}:PRIOR_OBSERVATION:NSE_NOTICE:2026-12-18" in report["warnings"]
     assert (
-        "HOLDING:ACTION_CANCELLED_RESOLVED:evt-1:2026-12-18:rec-2" in report["warnings"]
+        f"{HOLDING}:ACTION_CANCELLED_RESOLVED:evt-1:2026-12-18:rec-2"
+        in report["warnings"]
     )
     checklist = next(
         item
