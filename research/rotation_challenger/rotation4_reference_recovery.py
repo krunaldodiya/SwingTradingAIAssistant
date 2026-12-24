@@ -63,6 +63,18 @@ def _is_strict_int(value: object) -> bool:
     return type(value) is int
 
 
+def _finite_number(value: object) -> float | None:
+    if type(value) not in (int, float):
+        return None
+    try:
+        converted = float(value)
+    except (OverflowError, ValueError):
+        return None
+    if not isfinite(converted):
+        return None
+    return converted
+
+
 def _strict_json(raw: bytes, code: str) -> object:
     def pairs(items: list[tuple[str, object]]) -> dict[str, object]:
         result: dict[str, object] = {}
@@ -153,11 +165,12 @@ def _validate_trial_manifest() -> tuple[dict[str, Any], dict[int, dict[str, Any]
             raise ReferenceRecoveryError(code)
         extra = row.get("extra")
         daily = row.get("daily")
+        if not _is_strict_int(extra) or extra in results or not isinstance(daily, dict):
+            raise ReferenceRecoveryError(code)
+        daily_extra = daily.get("extra_round_trip_bps")
         if (
-            not _is_strict_int(extra)
-            or extra in results
-            or not isinstance(daily, dict)
-            or daily.get("extra_round_trip_bps") != extra
+            not _is_strict_int(daily_extra)
+            or daily_extra != extra
             or daily.get("status") != "VERIFIED"
             or not _is_hex_digest(daily.get("nav_sha256"))
         ):
@@ -211,7 +224,10 @@ def _private_directory(root: Path, extra: int) -> Path:
 
 def _read_capture_descriptor(fd: int) -> bytes:
     unsafe = "REFERENCE_RECOVERY_CAPTURE_UNSAFE"
-    info = os.fstat(fd)
+    try:
+        info = os.fstat(fd)
+    except OSError:
+        raise ReferenceRecoveryError(unsafe) from None
     if (
         not stat.S_ISREG(info.st_mode)
         or info.st_uid != os.geteuid()
@@ -226,7 +242,10 @@ def _read_capture_descriptor(fd: int) -> bytes:
     chunks: list[bytes] = []
     remaining = MAX_CAPTURE_BYTES + 1
     while remaining > 0:
-        chunk = os.read(fd, min(1_048_576, remaining))
+        try:
+            chunk = os.read(fd, min(1_048_576, remaining))
+        except OSError:
+            raise ReferenceRecoveryError(unsafe) from None
         if not chunk:
             break
         chunks.append(chunk)
@@ -285,7 +304,8 @@ def _validate_daily(daily: list[object]) -> list[str]:
             raise ReferenceRecoveryError(code) from None
         if canonical != day or day <= previous:
             raise ReferenceRecoveryError(code)
-        if type(nav) not in (int, float) or not isfinite(nav) or nav <= 0:
+        nav_value = _finite_number(nav)
+        if nav_value is None or nav_value <= 0:
             raise ReferenceRecoveryError(code)
         if type(cash) is not int or type(third) is not int:
             raise ReferenceRecoveryError(code)
@@ -331,11 +351,8 @@ def _parse_account(
     }:
         raise ReferenceRecoveryError(code)
     capital = records["capital"]
-    if (
-        type(capital) not in (int, float)
-        or not isfinite(capital)
-        or capital != 1_000_000
-    ):
+    capital_value = _finite_number(capital)
+    if capital_value is None or capital_value != 1_000_000:
         raise ReferenceRecoveryError(code)
     account_extra = records["extra"]
     if type(account_extra) is not int or account_extra != extra:
@@ -388,12 +405,26 @@ def _causal_states(rows: list[object], capital: float) -> list[str | None]:
             state = reference.volatility(
                 values[start], values[start + 1 : position + 1]
             )
-        except ValueError:
+        except (ValueError, ArithmeticError, AttributeError, TypeError):
             raise ReferenceRecoveryError(code) from None
         if state not in (None, "calm", "elevated"):
             raise ReferenceRecoveryError(code)
         states.append(state)
     return states
+
+
+def _compute_returns(closes: list[float]) -> list[float]:
+    code = "REFERENCE_RECOVERY_DECISION_MISMATCH"
+    returns: list[float] = []
+    for index in range(1, len(closes)):
+        try:
+            value = closes[index] / closes[index - 1] - 1.0
+        except ArithmeticError:
+            raise ReferenceRecoveryError(code) from None
+        if not isfinite(value) or not value > -1.0:
+            raise ReferenceRecoveryError(code)
+        returns.append(value)
+    return returns
 
 
 def _recover_profile(
@@ -417,12 +448,10 @@ def _recover_profile(
     closes = [float(row[1]) for row in rows[-WINDOW_CLOSES:]]
     sessions = [str(row[0]) for row in rows[-WINDOW_CLOSES:]]
     return_sessions = sessions[1:]
-    returns = [
-        closes[index] / closes[index - 1] - 1.0 for index in range(1, len(closes))
-    ]
+    returns = _compute_returns(closes)
     try:
         volatility = reference.volatility(closes[0], closes[1:])
-    except ValueError:
+    except (ValueError, ArithmeticError, AttributeError, TypeError):
         volatility = None
     if volatility not in ("calm", "elevated") or volatility != states[-1]:
         raise ReferenceRecoveryError(code)
@@ -545,6 +574,13 @@ def _cli_summary(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _blocked_line(code: str) -> str:
+    return json.dumps(
+        {"status": "BLOCKED", "error": code},
+        separators=(",", ":"),
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -557,22 +593,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         result = recover_reference_history(args.data_root, end_session=args.end_session)
     except ReferenceRecoveryError as exc:
-        print(
-            json.dumps(
-                {"status": "BLOCKED", "error": exc.code},
-                separators=(",", ":"),
-            )
-        )
+        print(_blocked_line(exc.code))
         return 2
     except Exception:
-        print(
-            json.dumps(
-                {"status": "BLOCKED", "error": "REFERENCE_RECOVERY_FAILED"},
-                separators=(",", ":"),
-            )
-        )
+        print(_blocked_line("REFERENCE_RECOVERY_FAILED"))
         return 2
-    print(json.dumps(_cli_summary(result), separators=(",", ":")))
+    try:
+        encoded = json.dumps(_cli_summary(result), separators=(",", ":"))
+    except Exception:
+        print(_blocked_line("REFERENCE_RECOVERY_FAILED"))
+        return 2
+    print(encoded)
     return 0
 
 
