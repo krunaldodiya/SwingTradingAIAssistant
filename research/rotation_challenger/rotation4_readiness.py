@@ -12,6 +12,7 @@ import base64
 import copy
 import csv
 import fcntl
+import gzip
 import hashlib
 import io
 import json
@@ -19,12 +20,14 @@ import os
 import re
 import stat
 import tempfile
+import zlib
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal
+from email.utils import parsedate_to_datetime
 from math import isfinite
 from pathlib import Path
 from statistics import stdev
@@ -70,6 +73,14 @@ SECONDARY_COVERAGE = "SECONDARY_COVERAGE_UNVERIFIED"
 DEFAULT_OPENING_CASH_PAISE = 100_000_000
 CLEAR_ACTION = "ACTION_COVERAGE_VERIFIED"
 QUOTE_MAX_AGE = timedelta(minutes=15)
+UPSTOX_MARKET_STATUS_URL = "https://api.upstox.com/v2/market/status/NSE"
+UPSTOX_SUSPENDED_INSTRUMENTS_URL = (
+    "https://assets.upstox.com/market-quote/instruments/exchange/"
+    "suspended-instrument.json.gz"
+)
+QUOTE_STATUS_MAX_FILE_AGE = timedelta(hours=24)
+QUOTE_STATUS_MAX_COMPRESSED_BYTES = 4_000_000
+QUOTE_STATUS_MAX_DECOMPRESSED_BYTES = 50_000_000
 TERMINAL_ORDER_STATES = {"REJECTED", "CANCELLED", "COMPLETE", "FILLED", "EXPIRED"}
 ACTIVE_GTT_STATUSES = frozenset({"NEW"})
 TERMINAL_GTT_STATUSES = frozenset({"CANCELLED", "CANCELED", "TRIGGERED", "EXPIRED"})
@@ -9596,8 +9607,270 @@ def _retained_reference_histories(  # noqa: C901
     return histories, sorted(set(warnings))
 
 
+def _valid_quote_status_token(value: object) -> bool:
+    return (
+        type(value) is str
+        and 1 <= len(value) <= 4096
+        and all(0x21 <= ord(character) <= 0x7E for character in value)
+    )
+
+
+def _decompress_quote_status_gzip(
+    compressed: bytes, *, max_decompressed_bytes: int
+) -> bytes:
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(compressed), mode="rb") as archive:
+            payload = archive.read(max_decompressed_bytes + 1)
+    except (EOFError, gzip.BadGzipFile, zlib.error, OSError, ValueError):
+        raise ValueError("invalid quote status gzip") from None
+    if len(payload) > max_decompressed_bytes:
+        raise ValueError("quote status gzip too large")
+    return payload
+
+
+def _parse_market_status_payload(raw: bytes, now: datetime) -> str:  # noqa: C901
+    document = _parse_json_strict(
+        raw,
+        "INVALID_QUOTE_STATUS_MARKET_STATUS",
+        "INVALID_QUOTE_STATUS_MARKET_STATUS",
+    )
+    if (
+        not isinstance(document, dict)
+        or set(document) != {"status", "data"}
+        or document.get("status") != "success"
+    ):
+        raise ValueError("invalid market status envelope")
+    data = document.get("data")
+    if not isinstance(data, dict):
+        raise ValueError("invalid market status data")
+    data_keys = set(data)
+    required_keys = {"exchange", "last_updated", "status"}
+    if not required_keys <= data_keys or not data_keys <= required_keys | {
+        "cas_eligible_status"
+    }:
+        raise ValueError("invalid market status data keys")
+    if (
+        data["exchange"] != "NSE"
+        or type(data["status"]) is not str
+        or not data["status"]
+    ):
+        raise ValueError("invalid market status fields")
+    last_updated = data["last_updated"]
+    if type(last_updated) is not int or last_updated < 0:
+        raise ValueError("invalid market status timestamp")
+    if "cas_eligible_status" in data:
+        cas = data["cas_eligible_status"]
+        if (
+            not isinstance(cas, dict)
+            or set(cas) != {"status", "last_updated"}
+            or type(cas["status"]) is not str
+            or type(cas["last_updated"]) is not int
+        ):
+            raise ValueError("invalid market cas status")
+    seconds, millis = divmod(last_updated, 1000)
+    stamp = datetime.fromtimestamp(seconds, UTC).replace(microsecond=millis * 1000)
+    if stamp > now + timedelta(seconds=1):
+        raise ValueError("future market status")
+    if stamp.astimezone(IST).date() != now.astimezone(IST).date():
+        raise ValueError("stale market status")
+    return str(data["status"])
+
+
+def _fetch_quote_status_market_status(
+    transport: Any, token_value: str, now: datetime
+) -> str:
+    url = UPSTOX_MARKET_STATUS_URL
+    response = transport.get(
+        url,
+        {
+            "Accept": "application/json",
+            "Authorization": f"Bearer {token_value}",
+        },
+    )
+    if (
+        response.status_code != 200
+        or response.response_url not in {None, url}
+        or type(response.body) is not bytes
+        or len(response.body) > QUOTE_STATUS_MAX_COMPRESSED_BYTES
+    ):
+        raise ValueError("market status response invalid")
+    return _parse_market_status_payload(response.body, now)
+
+
+def _read_quote_status_catalog(  # noqa: C901
+    transport: Any, url: str, now: datetime
+) -> Any:
+    from swing_trading_ai_assistant.market_data.instruments import (  # noqa: PLC0415
+        InstrumentCatalog,
+        InstrumentCatalogPayloadError,
+    )
+
+    response = transport.get(url, {"Accept": "application/json"})
+    if response.status_code != 200 or response.response_url not in {None, url}:
+        raise ValueError("quote status catalog response invalid")
+    last_modified_value = response.headers.get_single("Last-Modified")
+    if type(last_modified_value) is not str or not last_modified_value.strip():
+        raise ValueError("quote status catalog last-modified missing")
+    try:
+        last_modified = parsedate_to_datetime(last_modified_value)
+    except (TypeError, ValueError, IndexError, OverflowError):
+        raise ValueError("quote status catalog last-modified invalid") from None
+    if last_modified.tzinfo is None or last_modified.utcoffset() is None:
+        raise ValueError("quote status catalog last-modified naive")
+    if last_modified > now + timedelta(seconds=1):
+        raise ValueError("quote status catalog last-modified future")
+    if now - last_modified > QUOTE_STATUS_MAX_FILE_AGE:
+        raise ValueError("quote status catalog last-modified stale")
+    body = response.body
+    if type(body) is not bytes or len(body) > QUOTE_STATUS_MAX_COMPRESSED_BYTES:
+        raise ValueError("quote status catalog body invalid")
+    payload = _decompress_quote_status_gzip(
+        body, max_decompressed_bytes=QUOTE_STATUS_MAX_DECOMPRESSED_BYTES
+    )
+    try:
+        catalog = InstrumentCatalog.from_json_bytes(payload)
+    except InstrumentCatalogPayloadError:
+        raise ValueError("quote status catalog payload invalid") from None
+    if not getattr(catalog, "_instruments", ()):
+        raise ValueError("quote status catalog empty")
+    return catalog
+
+
+def _classify_quote_status_symbol(  # noqa: C901
+    securities: Mapping[str, Security],
+    symbol: str,
+    bod_catalog: Any,
+    suspended_catalog: Any,
+) -> str:
+    from swing_trading_ai_assistant.market_data.instruments import (  # noqa: PLC0415
+        AmbiguousInstrumentError,
+        InstrumentNotFoundError,
+    )
+
+    try:
+        security = securities.get(symbol)
+        if (
+            type(security) is not Security
+            or security.symbol != symbol
+            or security.exchange != "NSE"
+            or security.series != "EQ"
+            or type(security.isin) is not str
+            or not valid_isin(security.isin)
+        ):
+            return "UNVERIFIED"
+        criteria = {
+            "segment": "NSE_EQ",
+            "isin": security.isin,
+            "instrument_key": f"NSE_EQ|{security.isin}",
+            "symbol": symbol,
+            "instrument_type": "EQ",
+        }
+        try:
+            suspended_catalog.resolve(**criteria)
+        except InstrumentNotFoundError:
+            pass
+        except AmbiguousInstrumentError:
+            return "UNVERIFIED"
+        except Exception:
+            return "UNVERIFIED"
+        else:
+            return "SUSPENDED"
+        try:
+            bod_catalog.resolve(**criteria)
+        except InstrumentNotFoundError:
+            return "UNVERIFIED"
+        except AmbiguousInstrumentError:
+            return "UNVERIFIED"
+        except Exception:
+            return "UNVERIFIED"
+        return "ACTIVE"
+    except Exception:
+        return "UNVERIFIED"
+
+
+def _read_public_quote_trading_statuses(  # noqa: C901
+    securities: Mapping[str, Security],
+    symbols: set[str],
+    token: Any,
+    now: datetime,
+) -> tuple[dict[str, str], set[str]]:
+    try:
+        requested = list(symbols)
+        statuses = dict.fromkeys(requested, "UNVERIFIED")
+    except Exception:
+        return {}, {"QUOTE_TRADING_STATUS_PROVIDER_UNAVAILABLE"}
+    provider_unavailable = "QUOTE_TRADING_STATUS_PROVIDER_UNAVAILABLE"
+    try:
+        if not isinstance(now, datetime) or now.utcoffset() is None:
+            raise ValueError("invalid status clock")
+        from swing_trading_ai_assistant.market_data.credentials import (  # noqa: PLC0415
+            AccessToken,
+        )
+        from swing_trading_ai_assistant.market_data.http import (  # noqa: PLC0415
+            UrllibHttpTransport,
+        )
+        from swing_trading_ai_assistant.market_data.instruments import (  # noqa: PLC0415
+            UPSTOX_NSE_INSTRUMENTS_URL,
+        )
+
+        if type(token) is not AccessToken:
+            raise ValueError("invalid status token")
+        token_value = token.reveal()
+        if not _valid_quote_status_token(token_value):
+            raise ValueError("invalid status token")
+        transport = UrllibHttpTransport(
+            max_body_bytes=QUOTE_STATUS_MAX_COMPRESSED_BYTES
+        )
+        market_status = _fetch_quote_status_market_status(transport, token_value, now)
+        if market_status != "NORMAL_OPEN":
+            return (
+                dict.fromkeys(requested, "BLOCKED"),
+                {"QUOTE_TRADING_STATUS_EXCHANGE_NOT_OPEN"},
+            )
+        bod_catalog = _read_quote_status_catalog(
+            transport, UPSTOX_NSE_INSTRUMENTS_URL, now
+        )
+        suspended_catalog = _read_quote_status_catalog(
+            transport, UPSTOX_SUSPENDED_INSTRUMENTS_URL, now
+        )
+    except Exception:
+        return (
+            dict.fromkeys(requested, "UNVERIFIED"),
+            {provider_unavailable},
+        )
+    warnings = {"QUOTE_TRADING_STATUS_UPSTOX_AVAILABILITY_EVIDENCE"}
+    for symbol in requested:
+        status = _classify_quote_status_symbol(
+            securities, symbol, bod_catalog, suspended_catalog
+        )
+        statuses[symbol] = status
+        if status == "UNVERIFIED":
+            warnings.add("QUOTE_TRADING_STATUS_UNVERIFIED")
+        elif status == "SUSPENDED":
+            warnings.add("QUOTE_TRADING_STATUS_SUSPENDED")
+    return statuses, warnings
+
+
+def _quote_status_value(statuses: Mapping[str, str], symbol: str) -> str:
+    try:
+        value = statuses.get(symbol, "UNVERIFIED")
+    except Exception:
+        return "UNVERIFIED"
+    if type(value) is not str or value not in {
+        "ACTIVE",
+        "SUSPENDED",
+        "BLOCKED",
+        "UNVERIFIED",
+    }:
+        return "UNVERIFIED"
+    return value
+
+
 def _read_public_open_quotes(
-    securities: Mapping[str, Security], symbols: set[str]
+    securities: Mapping[str, Security],
+    symbols: set[str],
+    *,
+    now: datetime | None = None,
 ) -> tuple[dict[str, Quote], str | None, set[str]]:  # noqa: C901
     """Fetch public shortlist quotes only; never send private holding identities."""
     from swing_trading_ai_assistant.market_data.credentials import (  # noqa: PLC0415
@@ -9618,6 +9891,15 @@ def _read_public_open_quotes(
         token = EnvironmentAccessTokenProvider().get_access_token()
     except (CredentialNotFoundError, ValueError):
         return {}, "QUOTE_PROVIDER_UNAVAILABLE", {"QUOTE_PROVIDER_UNAVAILABLE"}
+    status_now = datetime.now(UTC) if now is None else now
+    try:
+        statuses, status_warnings = _read_public_quote_trading_statuses(
+            securities, symbols, token, status_now
+        )
+        warnings.update(status_warnings)
+    except Exception:
+        statuses = {}
+        warnings.add("QUOTE_TRADING_STATUS_PROVIDER_UNAVAILABLE")
     client = UpstoxFullQuoteV3Client(
         UrllibHttpTransport(max_body_bytes=1024 * 1024),
         clock=lambda: datetime.now(UTC),
@@ -9644,7 +9926,7 @@ def _read_public_open_quotes(
                 isin=security.isin,
                 exchange=security.exchange,
                 series=security.series,
-                trading_status="UNVERIFIED",
+                trading_status=_quote_status_value(statuses, symbol),
                 bid_paise=_decimal_paise(row.best_bid, "quote bid"),
                 ask_paise=_decimal_paise(row.best_ask, "quote ask"),
                 last_paise=_decimal_paise(row.last_price, "quote last"),
@@ -9820,7 +10102,7 @@ def build_real_market_evidence(  # noqa: C901
     ):
         public_symbols = set(scan.shortlist)
         quotes, quote_error, quote_warnings = _read_public_open_quotes(
-            scan.securities, public_symbols
+            scan.securities, public_symbols, now=read_clock
         )
         warnings.extend(quote_warnings)
         if ledger_set - public_symbols:

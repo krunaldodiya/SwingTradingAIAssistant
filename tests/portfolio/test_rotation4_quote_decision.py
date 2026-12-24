@@ -322,6 +322,9 @@ def _patch_reader(monkeypatch, rows_by_symbol, calls=None):
                 raise result
             return result
 
+    def fake_statuses(securities, symbols, token, now):
+        return dict.fromkeys(symbols, "UNVERIFIED"), set()
+
     monkeypatch.setattr(
         "swing_trading_ai_assistant.market_data.credentials."
         "EnvironmentAccessTokenProvider",
@@ -336,6 +339,7 @@ def _patch_reader(monkeypatch, rows_by_symbol, calls=None):
         "UpstoxFullQuoteV3Client",
         FakeClient,
     )
+    monkeypatch.setattr(readiness, "_read_public_quote_trading_statuses", fake_statuses)
 
 
 def _plan_quote(symbol: str, *, bid: int, ask: int, last: int) -> readiness.Quote:
