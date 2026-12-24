@@ -6,7 +6,7 @@
 
 **Decision.** On request, research the latest completed Nifty 500 session, refresh the registered Angel One account, review every holding and return one understandable portfolio report. Test using the whole eligible budget from the first review. Target 95–100% invested while respecting risk, cost, liquidity and settlement constraints. Execution stays manual. No profile is approved for live trading.
 
-**What remains open.** The current ranking, simulations and read-only checks exist. The pooled strategy, complete evidence chain and verified account quantities are unfinished. An agent must be able to reproduce the work from this document and the repository without access to earlier conversations. Update this record and the parent decision log with each material decision, dated evidence, exceptions and remaining work.
+**What remains open.** The current ranking, simulations and read-only checks exist. The pooled research implementation exists. Full-history validation, the complete evidence chain and verified account quantities remain open at the [23 December handoff](2026-12-15-long-horizon-swing-research-prd.md#decision-handoff-for-issue-561). An agent must be able to reproduce the work from this document and the repository without access to earlier conversations. Update this record and the parent decision log with each material decision, dated evidence, exceptions and remaining work.
 
 ## 4-session review
 
